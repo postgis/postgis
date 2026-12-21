@@ -9,7 +9,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PostGIS\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2023-07-29 10:16+0000\n"
+"POT-Creation-Date: 2026-12-21 23:37+0000\n"
 "PO-Revision-Date: 2019-03-11 09:09+0000\n"
 "Last-Translator: Andreas Schild <andreas.schild@bfw.gv.at>\n"
 "Language-Team: German (http://www.transifex.com/postgis/postgis/language/"
@@ -21,13 +21,11 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 #. Tag: title
-#: installation.xml:3
 #, no-c-format
 msgid "PostGIS Installation"
 msgstr "PostGIS Installation"
 
 #. Tag: para
-#: installation.xml:5
 #, no-c-format
 msgid "This chapter details the steps required to install PostGIS."
 msgstr ""
@@ -35,20 +33,17 @@ msgstr ""
 "PostGIS."
 
 #. Tag: title
-#: installation.xml:10
 #, no-c-format
 msgid "Short Version"
 msgstr "Kurzfassung"
 
 #. Tag: para
-#: installation.xml:11
 #, no-c-format
 msgid "To compile assuming you have all the dependencies in your search path:"
 msgstr ""
 "Zum Kompilieren müssen die Abhängigkeiten im Suchpfad eingetragen sein:"
 
 #. Tag: para
-#: installation.xml:13
 #, fuzzy, no-c-format
 msgid ""
 "Once PostGIS is installed, it needs to be enabled (<xref "
@@ -59,14 +54,12 @@ msgstr ""
 "es verwendet werden soll, aktiviert werden."
 
 #. Tag: title
-#: installation.xml:23
 #, fuzzy, no-c-format
 msgid "Compiling and Install from Source"
 msgstr ""
 "Kompilierung und Installation des Quellcodes: Detaillierte Beschreibung"
 
 #. Tag: para
-#: installation.xml:26
 #, no-c-format
 msgid ""
 "Many OS systems now include pre-built packages for PostgreSQL/PostGIS. In "
@@ -79,7 +72,6 @@ msgstr ""
 "zustänig ist."
 
 #. Tag: para
-#: installation.xml:31
 #, no-c-format
 msgid ""
 "This section includes general compilation instructions, if you are compiling "
@@ -90,7 +82,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:33
 #, no-c-format
 msgid ""
 "Pre-Built Packages for various OS are listed in <ulink url=\"https://trac."
@@ -98,7 +89,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:34
 #, fuzzy, no-c-format
 msgid ""
 "If you are a windows user, you can get stable builds via Stackbuilder or "
@@ -118,7 +108,6 @@ msgstr ""
 "befindlichen PostGIS Releases experimentieren."
 
 #. Tag: para
-#: installation.xml:39
 #, no-c-format
 msgid ""
 "The PostGIS module is an extension to the PostgreSQL backend server. As "
@@ -129,7 +118,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:47
 #, no-c-format
 msgid ""
 "Refer to the PostgreSQL installation guides if you haven't already installed "
@@ -138,7 +126,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:57
 #, no-c-format
 msgid ""
 "For GEOS functionality, when you install PostgresSQL you may need to "
@@ -148,7 +135,6 @@ msgstr ""
 "PostgreSQL explizit gegen die Standard C++ Bibliothek gelinkt werden:"
 
 #. Tag: para
-#: installation.xml:64
 #, no-c-format
 msgid ""
 "This is a workaround for bogus C++ exceptions interaction with older "
@@ -162,7 +148,6 @@ msgstr ""
 "Trick. Dies verlangt natürlich die Kompilation von PostgreSQL von Grund auf."
 
 #. Tag: para
-#: installation.xml:72
 #, no-c-format
 msgid ""
 "The following steps outline the configuration and compilation of the PostGIS "
@@ -173,13 +158,11 @@ msgstr ""
 "für Windows oder Mac."
 
 #. Tag: title
-#: installation.xml:79
 #, no-c-format
 msgid "Getting the Source"
 msgstr "Nutzung des Quellcodes"
 
 #. Tag: para
-#: installation.xml:81
 #, no-c-format
 msgid ""
 "Retrieve the PostGIS source archive from the downloads website <ulink "
@@ -190,7 +173,6 @@ msgstr ""
 "werden."
 
 #. Tag: para
-#: installation.xml:90
 #, no-c-format
 msgid ""
 "This will create a directory called <varname>postgis-&last_release_version;</"
@@ -200,7 +182,6 @@ msgstr ""
 "varname> im aktuellen Arbeitsverzeichnis erzeugt."
 
 #. Tag: para
-#: installation.xml:96
 #, fuzzy, no-c-format
 msgid ""
 "Alternatively, checkout the source from the <ulink url=\"https://git-scm.com/"
@@ -212,7 +193,6 @@ msgstr ""
 "trunk/\">http://svn.osgeo.org/postgis/trunk/</ulink> bezogen werden."
 
 #. Tag: para
-#: installation.xml:110
 #, fuzzy, no-c-format
 msgid ""
 "Change into the newly created <varname>postgis</varname> directory to "
@@ -222,13 +202,11 @@ msgstr ""
 "<varname>postgis-&last_release_version;</varname> zu wechseln."
 
 #. Tag: title
-#: installation.xml:119
 #, no-c-format
 msgid "Install Requirements"
 msgstr "Systemvoraussetzungen"
 
 #. Tag: para
-#: installation.xml:121
 #, no-c-format
 msgid "PostGIS has the following requirements for building and usage:"
 msgstr ""
@@ -236,13 +214,11 @@ msgstr ""
 "Systemanforderungen:"
 
 #. Tag: emphasis
-#: installation.xml:126
 #, no-c-format
 msgid "Required"
 msgstr "Notwendige Systemvoraussetzungen"
 
 #. Tag: para
-#: installation.xml:131
 #, no-c-format
 msgid ""
 "PostgreSQL &min_postgres_version; - &max_postgres_version;. A complete "
@@ -252,7 +228,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:140
 #, no-c-format
 msgid ""
 "For a full PostgreSQL / PostGIS support matrix and PostGIS/GEOS support "
@@ -262,7 +237,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:146
 #, no-c-format
 msgid ""
 "GNU C compiler (<filename>gcc</filename>). Some other ANSI C compilers can "
@@ -274,7 +248,6 @@ msgstr ""
 "<filename>gcc</filename> macht die geringsten Probleme."
 
 #. Tag: para
-#: installation.xml:154
 #, no-c-format
 msgid ""
 "GNU Make (<filename>gmake</filename> or <filename>make</filename>). For many "
@@ -290,7 +263,6 @@ msgstr ""
 "<filename>Makefile</filename> nicht richtig ausführen."
 
 #. Tag: para
-#: installation.xml:164
 #, no-c-format
 msgid ""
 "Proj reprojection library. Proj 6.1 or above is required. The Proj library "
@@ -300,7 +272,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:176
 #, no-c-format
 msgid ""
 "GEOS geometry library, version 3.6 or greater, but GEOS 3.12+ is required to "
@@ -310,7 +281,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:184
 #, no-c-format
 msgid ""
 "LibXML2, version 2.5.x or higher. LibXML2 is currently used in some imports "
@@ -320,7 +290,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:191
 #, no-c-format
 msgid ""
 "JSON-C, version 0.9 or higher. JSON-C is currently used to import GeoJSON "
@@ -334,7 +303,6 @@ msgstr ""
 "json-c/releases/</ulink> bezogen werden."
 
 #. Tag: para
-#: installation.xml:199
 #, no-c-format
 msgid ""
 "GDAL, version 2+ is required 3+ is preferred. This is required for raster "
@@ -343,7 +311,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:207
 #, no-c-format
 msgid ""
 "If compiling with PostgreSQL+JIT, LLVM version &gt;=6 is required <ulink "
@@ -355,13 +322,11 @@ msgstr ""
 "https://trac.osgeo.org/postgis/ticket/4125 </ulink>."
 
 #. Tag: emphasis
-#: installation.xml:216
 #, no-c-format
 msgid "Optional"
 msgstr "Optionale Systemanforderungen"
 
 #. Tag: para
-#: installation.xml:221
 #, no-c-format
 msgid ""
 "GDAL (pseudo optional) only if you don't want raster you can leave it out. "
@@ -374,7 +339,6 @@ msgstr ""
 "sind."
 
 #. Tag: para
-#: installation.xml:229
 #, no-c-format
 msgid ""
 "GTK (requires GTK+2.0, 2.8+) to compile the shp2pgsql-gui shape file loader. "
@@ -385,7 +349,6 @@ msgstr ""
 "ulink> ."
 
 #. Tag: para
-#: installation.xml:239
 #, no-c-format
 msgid ""
 "SFCGAL, version 1.3.1 (or higher), 1.4.1 or higher is recommended and "
@@ -396,14 +359,12 @@ msgid ""
 "or ST_Area, for instance). A PostgreSQL configuration variable <code>postgis."
 "backend</code> allow end user to control which backend he want to use if "
 "SFCGAL is installed (GEOS by default). Nota: SFCGAL 1.2 require at least "
-"CGAL 4.3 and Boost 1.54 (cf: <ulink url=\"https://oslandia.gitlab.io/SFCGAL/"
-"dev.html\">https://oslandia.gitlab.io/SFCGAL/dev.html</ulink>) <ulink "
-"url=\"https://gitlab.com/Oslandia/SFCGAL/\">https://gitlab.com/Oslandia/"
-"SFCGAL/</ulink>."
+"CGAL 4.3 and Boost 1.54 (cf: <ulink url=\"https://sfcgal.org\">https://"
+"sfcgal.org</ulink>) <ulink url=\"https://gitlab.com/sfcgal/SFCGAL/\">https://"
+"gitlab.com/sfcgal/SFCGAL/</ulink>."
 msgstr ""
 
 #. Tag: para
-#: installation.xml:247
 #, no-c-format
 msgid ""
 "In order to build the <xref linkend=\"Address_Standardizer\"/> you will also "
@@ -415,7 +376,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:254
 #, fuzzy, no-c-format
 msgid ""
 "To enable ST_AsMVT protobuf-c library 1.1.0 or higher (for usage) and the "
@@ -434,7 +394,6 @@ msgstr ""
 "c\">protobuf-c</ulink>."
 
 #. Tag: para
-#: installation.xml:263
 #, no-c-format
 msgid ""
 "CUnit (<filename>CUnit</filename>). This is needed for regression testing. "
@@ -446,7 +405,6 @@ msgstr ""
 "ulink>"
 
 #. Tag: para
-#: installation.xml:269
 #, no-c-format
 msgid ""
 "DocBook (<filename>xsltproc</filename>) is required for building the "
@@ -458,7 +416,6 @@ msgstr ""
 "org/\"> http://www.docbook.org/ </ulink> zur Verfügung."
 
 #. Tag: para
-#: installation.xml:280
 #, no-c-format
 msgid ""
 "DBLatex (<filename>dblatex</filename>) is required for building the "
@@ -470,25 +427,23 @@ msgstr ""
 "sourceforge.net/\"> http://dblatex.sourceforge.net/ </ulink> vor."
 
 #. Tag: para
-#: installation.xml:291
 #, no-c-format
 msgid ""
-"ImageMagick (<filename>convert</filename>) is required to generate the "
-"images used in the documentation. ImageMagick is available from <ulink "
-"url=\"http://www.imagemagick.org/\"> http://www.imagemagick.org/ </ulink> ."
+"GraphicsMagick (<filename>gm convert</filename>) is preferred to generate "
+"the images used in the documentation. If GraphicsMagick is unavailable, "
+"ImageMagick (<filename>convert</filename> or <filename>magick convert</"
+"filename>) provides the same command-line syntax. GraphicsMagick is "
+"available from <ulink url=\"http://www.graphicsmagick.org/\"> http://www."
+"graphicsmagick.org/ </ulink> and ImageMagick from <ulink url=\"http://www."
+"imagemagick.org/\"> http://www.imagemagick.org/ </ulink> ."
 msgstr ""
-"ImageMagick (<filename>convert</filename>) wird zur Erzeugung von Bildern "
-"für die Dokumentation benötigt. ImageMagick kann von <ulink url=\"http://www."
-"imagemagick.org/\"> http://www.imagemagick.org/ </ulink> bezogen werden."
 
 #. Tag: title
-#: installation.xml:305
 #, fuzzy, no-c-format
 msgid "Build configuration"
 msgstr "Konfiguration"
 
 #. Tag: para
-#: installation.xml:307
 #, no-c-format
 msgid ""
 "As with most linux installations, the first step is to generate the Makefile "
@@ -500,7 +455,6 @@ msgstr ""
 "verwendet wird. Dies wird durch einen Aufruf des Shell Scripts erreicht."
 
 #. Tag: para
-#: installation.xml:317
 #, no-c-format
 msgid ""
 "With no additional parameters, this command will attempt to automatically "
@@ -517,7 +471,6 @@ msgstr ""
 "den Standardverzeichnissen befinden."
 
 #. Tag: para
-#: installation.xml:325
 #, no-c-format
 msgid ""
 "The following list shows only the most commonly used parameters. For a "
@@ -529,7 +482,6 @@ msgstr ""
 "oder <command>--help=short</command> ."
 
 #. Tag: para
-#: installation.xml:335
 #, no-c-format
 msgid ""
 "Starting with PostGIS 3.0, the library files generated by default will no "
@@ -542,7 +494,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:350
 #, fuzzy, no-c-format
 msgid ""
 "This is the location the PostGIS loader executables and shared libs will be "
@@ -554,7 +505,6 @@ msgstr ""
 "installatiert wurde."
 
 #. Tag: para
-#: installation.xml:357
 #, no-c-format
 msgid ""
 "This parameter is currently broken, as the package will only install into "
@@ -568,7 +518,6 @@ msgstr ""
 "org/postgis/ticket/635 </ulink> verfolgt werden."
 
 #. Tag: para
-#: installation.xml:372
 #, no-c-format
 msgid ""
 "PostgreSQL provides a utility called <command>pg_config</command> to enable "
@@ -585,7 +534,6 @@ msgstr ""
 "werden soll."
 
 #. Tag: para
-#: installation.xml:386
 #, no-c-format
 msgid ""
 "GDAL, a required library, provides functionality needed for raster support "
@@ -602,7 +550,6 @@ msgstr ""
 "Installation zu definieren, gegen die PostGIS kompiliert werden soll."
 
 #. Tag: para
-#: installation.xml:400
 #, no-c-format
 msgid ""
 "GEOS, a required geometry library, provides a utility called <command>geos-"
@@ -619,7 +566,6 @@ msgstr ""
 "werden soll."
 
 #. Tag: para
-#: installation.xml:414
 #, no-c-format
 msgid ""
 "LibXML is the library required for doing GeomFromKML/GML processes. It "
@@ -641,7 +587,6 @@ msgstr ""
 "kompiliert werden soll."
 
 #. Tag: para
-#: installation.xml:432
 #, fuzzy, no-c-format
 msgid ""
 "Proj is a reprojection library required by PostGIS. Use this parameter "
@@ -654,13 +599,11 @@ msgstr ""
 "anzugeben, für das PostGIS kompiliert werden soll."
 
 #. Tag: para
-#: installation.xml:444
 #, no-c-format
 msgid "Directory where iconv is installed."
 msgstr "Das Verzeichnis in dem iconv installiert ist."
 
 #. Tag: para
-#: installation.xml:453
 #, no-c-format
 msgid ""
 "<ulink url=\"http://oss.metaparadigm.com/json-c/\">JSON-C</ulink> is an MIT-"
@@ -676,7 +619,6 @@ msgstr ""
 "Installationsverzeichnis anzugeben, für das PostGIS kompiliert werden soll."
 
 #. Tag: para
-#: installation.xml:465
 #, no-c-format
 msgid ""
 "<ulink url=\"http://www.pcre.org/\">PCRE</ulink> is an BSD-licensed Perl "
@@ -693,7 +635,6 @@ msgstr ""
 "werden soll."
 
 #. Tag: para
-#: installation.xml:477
 #, no-c-format
 msgid ""
 "Compile the data import GUI (requires GTK+2.0). This will create shp2pgsql-"
@@ -703,13 +644,11 @@ msgstr ""
 "graphische Schnittstelle \"shp2pgsql-gui\" für shp2pgsql."
 
 #. Tag: para
-#: installation.xml:486
 #, no-c-format
 msgid "Compile without raster support."
 msgstr "Ohne Rasterunterstützung kompilieren."
 
 #. Tag: para
-#: installation.xml:494
 #, no-c-format
 msgid ""
 "Disable topology support. There is no corresponding library as all logic "
@@ -720,7 +659,6 @@ msgstr ""
 "&last_release_version; Bibliothek befindet."
 
 #. Tag: para
-#: installation.xml:503
 #, no-c-format
 msgid ""
 "By default PostGIS will try to detect gettext support and compile with it, "
@@ -743,7 +681,6 @@ msgstr ""
 "noch experimentell ist."
 
 #. Tag: para
-#: installation.xml:514
 #, no-c-format
 msgid ""
 "By default PostGIS will not install with sfcgal support without this switch. "
@@ -755,7 +692,6 @@ msgstr ""
 "alternativen Pfad zu sfcgal-config angibt."
 
 #. Tag: para
-#: installation.xml:523
 #, no-c-format
 msgid ""
 "Disable updating postgis_revision.h to match current HEAD of the git "
@@ -763,7 +699,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:530
 #, no-c-format
 msgid ""
 "If you obtained PostGIS from the <ulink url=\"https://trac.osgeo.org/postgis/"
@@ -775,7 +710,6 @@ msgstr ""
 "allererst das Skript ausführen "
 
 #. Tag: para
-#: installation.xml:542
 #, no-c-format
 msgid ""
 "This script will generate the <command>configure</command> script that in "
@@ -785,7 +719,6 @@ msgstr ""
 "seinerseits zur Anpassung der Installation von PostGIS eingesetzt wird."
 
 #. Tag: para
-#: installation.xml:547
 #, no-c-format
 msgid ""
 "If you instead obtained PostGIS as a tarball, running <command>./autogen.sh</"
@@ -797,13 +730,11 @@ msgstr ""
 "<command>configure</command> bereits erzeugt wurde."
 
 #. Tag: title
-#: installation.xml:556
 #, no-c-format
 msgid "Building"
 msgstr "Build-Prozess"
 
 #. Tag: para
-#: installation.xml:558
 #, no-c-format
 msgid ""
 "Once the Makefile has been generated, building PostGIS is as simple as "
@@ -813,7 +744,6 @@ msgstr ""
 "einfach wie"
 
 #. Tag: para
-#: installation.xml:567
 #, no-c-format
 msgid ""
 "The last line of the output should be \"<code>PostGIS was built "
@@ -823,7 +753,6 @@ msgstr ""
 "Ready to install.</code>\" enthalten"
 
 #. Tag: para
-#: installation.xml:572
 #, no-c-format
 msgid ""
 "As of PostGIS v1.4.0, all the functions have comments generated from the "
@@ -845,13 +774,11 @@ msgstr ""
 "EXTENSION\" angelegt."
 
 #. Tag: command
-#: installation.xml:582 installation.xml:606
 #, no-c-format
 msgid "make comments"
 msgstr "make comments"
 
 #. Tag: para
-#: installation.xml:585
 #, no-c-format
 msgid ""
 "Introduced in PostGIS 2.0. This generates html cheat sheets suitable for "
@@ -870,7 +797,6 @@ msgstr ""
 "html</filename>"
 
 #. Tag: para
-#: installation.xml:590
 #, no-c-format
 msgid ""
 "You can download some pre-built ones available in html and pdf from <ulink "
@@ -882,19 +808,16 @@ msgstr ""
 "heruntergeladen werden"
 
 #. Tag: command
-#: installation.xml:593
 #, no-c-format
 msgid "make cheatsheets"
 msgstr "make cheatsheets"
 
 #. Tag: title
-#: installation.xml:598
 #, no-c-format
 msgid "Building PostGIS Extensions and Deploying them"
 msgstr "Build-Prozess für die PostGIS Extensions und deren Bereitstellung"
 
 #. Tag: para
-#: installation.xml:600
 #, no-c-format
 msgid ""
 "The PostGIS extensions are built and installed automatically if you are "
@@ -904,7 +827,6 @@ msgstr ""
 "kompiliert und installiert."
 
 #. Tag: para
-#: installation.xml:603
 #, no-c-format
 msgid ""
 "If you are building from source repository, you need to build the function "
@@ -917,7 +839,6 @@ msgstr ""
 "folgender Anweisung kompilieren:"
 
 #. Tag: para
-#: installation.xml:608
 #, no-c-format
 msgid ""
 "Building the comments is not necessary if you are building from a release "
@@ -928,7 +849,6 @@ msgstr ""
 "sind."
 
 #. Tag: para
-#: installation.xml:609
 #, fuzzy, no-c-format
 msgid ""
 "The extensions should automatically build as part of the make install "
@@ -941,7 +861,6 @@ msgstr ""
 "oder die Dateien auf einen anderen Server kopieren."
 
 #. Tag: para
-#: installation.xml:612
 #, no-c-format
 msgid ""
 "<code>make check</code> uses psql to run tests and as such can use psql "
@@ -952,7 +871,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:614
 #, fuzzy, no-c-format
 msgid ""
 "The extension files will always be the same for the same version of PostGIS "
@@ -966,7 +884,6 @@ msgstr ""
 "solange die Binärdateien von PostGIS bereits installiert sind."
 
 #. Tag: para
-#: installation.xml:616
 #, no-c-format
 msgid ""
 "If you want to install the extensions manually on a separate server "
@@ -982,7 +899,6 @@ msgstr ""
 "PostGIS, falls sich PostGIS noch nicht auf dem Server befindet."
 
 #. Tag: para
-#: installation.xml:623
 #, no-c-format
 msgid ""
 "These are the control files that denote information such as the version of "
@@ -994,7 +910,6 @@ msgstr ""
 "<filename>postgis.control, postgis_topology.control</filename>."
 
 #. Tag: para
-#: installation.xml:629
 #, no-c-format
 msgid ""
 "All the files in the /sql folder of each extension. Note that these need to "
@@ -1008,7 +923,6 @@ msgstr ""
 "sql</filename> kopiert werden"
 
 #. Tag: para
-#: installation.xml:635
 #, no-c-format
 msgid ""
 "Once you do that, you should see <varname>postgis</varname>, "
@@ -1020,7 +934,6 @@ msgstr ""
 "> extensions sehen."
 
 #. Tag: para
-#: installation.xml:636
 #, no-c-format
 msgid ""
 "If you are using psql, you can verify that the extensions are installed by "
@@ -1030,7 +943,6 @@ msgstr ""
 "folgendermaßen abfragen:"
 
 #. Tag: para
-#: installation.xml:639
 #, no-c-format
 msgid ""
 "If you have the extension installed in the database you are querying, you'll "
@@ -1050,7 +962,6 @@ msgstr ""
 "oder eine Deinstallation über einen Rechtsklick."
 
 #. Tag: para
-#: installation.xml:643
 #, no-c-format
 msgid ""
 "If you have the extensions available, you can install postgis extension in "
@@ -1062,7 +973,6 @@ msgstr ""
 "Befehle in einer beliebigen Datenbank installieren: "
 
 #. Tag: para
-#: installation.xml:646
 #, no-c-format
 msgid ""
 "In psql you can use to see what versions you have installed and also what "
@@ -1072,7 +982,6 @@ msgstr ""
 "Datenbankschemen in denen sie  installiert sind, anzeigen zu lassen."
 
 #. Tag: para
-#: installation.xml:651
 #, no-c-format
 msgid ""
 "Extension tables <varname>spatial_ref_sys</varname>, <varname>layer</"
@@ -1104,7 +1013,6 @@ msgstr ""
 "ändern können."
 
 #. Tag: para
-#: installation.xml:656
 #, fuzzy, no-c-format
 msgid ""
 "If you installed &last_release_version;, without using our wonderful "
@@ -1119,25 +1027,21 @@ msgstr ""
 "Erweiterungen paketieren."
 
 #. Tag: title
-#: installation.xml:667
 #, no-c-format
 msgid "Testing"
 msgstr "Softwaretest"
 
 #. Tag: para
-#: installation.xml:669
 #, no-c-format
 msgid "If you wish to test the PostGIS build, run"
 msgstr "Wenn Sie die Kompilation von PostGIS überprüfen wollen:"
 
 #. Tag: command
-#: installation.xml:674
 #, no-c-format
 msgid "make check"
 msgstr "make check"
 
 #. Tag: para
-#: installation.xml:677
 #, no-c-format
 msgid ""
 "The above command will run through various checks and regression tests using "
@@ -1147,7 +1051,6 @@ msgstr ""
 "die angelegte Bibliothek in einer aktuellen PostgreSQL Datenbank ausführt."
 
 #. Tag: para
-#: installation.xml:683
 #, fuzzy, no-c-format
 msgid ""
 "If you configured PostGIS using non-standard PostgreSQL, GEOS, or Proj "
@@ -1160,7 +1063,6 @@ msgstr ""
 "Umgebungsvariablen \"LD_LIBRARY_PATH\" eintragen müssen."
 
 #. Tag: para
-#: installation.xml:691
 #, no-c-format
 msgid ""
 "Currently, the <command>make check</command> relies on the <code>PATH</code> "
@@ -1180,7 +1082,6 @@ msgstr ""
 "seien Sie auf drohende Kopfschmerzen vorbereitet."
 
 #. Tag: para
-#: installation.xml:703
 #, no-c-format
 msgid ""
 "If successful, make check will produce the output of almost 500 tests. The "
@@ -1188,7 +1089,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:710
 #, fuzzy, no-c-format
 msgid ""
 "The <varname>postgis_tiger_geocoder</varname> and "
@@ -1205,19 +1105,16 @@ msgstr ""
 "Quellcode durchgeführt haben."
 
 #. Tag: para
-#: installation.xml:711
 #, no-c-format
 msgid "For address_standardizer:"
 msgstr "Für den address_standardizer:"
 
 #. Tag: para
-#: installation.xml:714
 #, no-c-format
 msgid "Output should look like:"
 msgstr "Die Ausgabe sollte folgendermaßen aussehen:"
 
 #. Tag: para
-#: installation.xml:717
 #, no-c-format
 msgid ""
 "For tiger geocoder, make sure you have postgis and fuzzystrmatch extensions "
@@ -1230,31 +1127,26 @@ msgstr ""
 "\"address_standardizer\" Unterstützung kompiliert haben:"
 
 #. Tag: para
-#: installation.xml:719
 #, no-c-format
 msgid "output should look like:"
 msgstr "Die Ausgabe sollte folgendermaßen aussehen:"
 
 #. Tag: title
-#: installation.xml:724
 #, no-c-format
 msgid "Installation"
 msgstr "Installation"
 
 #. Tag: para
-#: installation.xml:726
 #, no-c-format
 msgid "To install PostGIS, type"
 msgstr "Um PostGIS zu installieren geben Sie bitte folgendes ein"
 
 #. Tag: command
-#: installation.xml:731
 #, no-c-format
 msgid "make install"
 msgstr "make install"
 
 #. Tag: para
-#: installation.xml:734
 #, no-c-format
 msgid ""
 "This will copy the PostGIS installation files into their appropriate "
@@ -1266,7 +1158,6 @@ msgstr ""
 "prefix</command> bestimmt wird. Insbesondere:"
 
 #. Tag: para
-#: installation.xml:742
 #, no-c-format
 msgid ""
 "The loader and dumper binaries are installed in <filename>[prefix]/bin</"
@@ -1276,7 +1167,6 @@ msgstr ""
 "filename> installiert."
 
 #. Tag: para
-#: installation.xml:749
 #, no-c-format
 msgid ""
 "The SQL files, such as <filename>postgis.sql</filename>, are installed in "
@@ -1286,7 +1176,6 @@ msgstr ""
 "<filename>[prefix]/share/contrib</filename> installiert."
 
 #. Tag: para
-#: installation.xml:756
 #, no-c-format
 msgid ""
 "The PostGIS libraries are installed in <filename>[prefix]/lib</filename>."
@@ -1295,7 +1184,6 @@ msgstr ""
 "installiert."
 
 #. Tag: para
-#: installation.xml:763
 #, no-c-format
 msgid ""
 "If you previously ran the <command>make comments</command> command to "
@@ -1309,13 +1197,11 @@ msgstr ""
 "Dateien folgendermaßen installieren:"
 
 #. Tag: command
-#: installation.xml:770
 #, no-c-format
 msgid "make comments-install"
 msgstr "make comments-install"
 
 #. Tag: para
-#: installation.xml:774
 #, no-c-format
 msgid ""
 "<filename>postgis_comments.sql</filename>, <filename>raster_comments.sql</"
@@ -1329,13 +1215,11 @@ msgstr ""
 "<command>xsltproc</command> eine zusätzliche Abhängigkeit haben."
 
 #. Tag: title
-#: installation.xml:783
 #, no-c-format
 msgid "Installing and Using the address standardizer"
 msgstr "Installation und Verwendung des Adressennormierers"
 
 #. Tag: para
-#: installation.xml:784
 #, no-c-format
 msgid ""
 "The <code>address_standardizer</code> extension used to be a separate "
@@ -1351,7 +1235,6 @@ msgstr ""
 "linkend=\"Address_Standardizer\"/>."
 
 #. Tag: para
-#: installation.xml:786
 #, no-c-format
 msgid ""
 "This standardizer can be used in conjunction with the PostGIS packaged tiger "
@@ -1369,7 +1252,6 @@ msgstr ""
 "für die Normierung von Adressen um diese leichter vergleichbar zu machen."
 
 #. Tag: para
-#: installation.xml:790
 #, no-c-format
 msgid ""
 "The address standardizer relies on PCRE which is usually already installed "
@@ -1392,7 +1274,6 @@ msgstr ""
 "Root-Ordner Ihrer Verzeichnisse \"include\" und \"lib\" von PCRE ist."
 
 #. Tag: para
-#: installation.xml:793
 #, no-c-format
 msgid ""
 "For Windows users, the PostGIS 2.1+ bundle is packaged with the "
@@ -1405,7 +1286,6 @@ msgstr ""
 "EXTENSION</code> ausgeführt werden."
 
 #. Tag: para
-#: installation.xml:796
 #, no-c-format
 msgid ""
 "Once you have installed, you can connect to your database and run the SQL:"
@@ -1414,25 +1294,21 @@ msgstr ""
 "verbinden und folgenden SQL-Befehl ausführen:"
 
 #. Tag: para
-#: installation.xml:799
 #, no-c-format
 msgid "The following test requires no rules, gaz, or lex tables"
 msgstr "Der folgende Test benötigt keine rules-, gaz- oder lex-Tabellen"
 
 #. Tag: para
-#: installation.xml:801
 #, no-c-format
 msgid "Output should be"
 msgstr "Die Ausgabe sollte wie folgt sein:"
 
 #. Tag: title
-#: installation.xml:807
 #, no-c-format
 msgid "Installing, Upgrading Tiger Geocoder, and loading data"
 msgstr ""
 
 #. Tag: para
-#: installation.xml:809
 #, no-c-format
 msgid ""
 "Extras like Tiger geocoder may not be packaged in your PostGIS distribution. "
@@ -1455,13 +1331,11 @@ msgstr ""
 "Erweiterung eine reine SQL/plpgsql Anwendung ist."
 
 #. Tag: title
-#: installation.xml:813
 #, no-c-format
 msgid "Tiger Geocoder Enabling your PostGIS database"
 msgstr ""
 
 #. Tag: para
-#: installation.xml:815
 #, no-c-format
 msgid ""
 "These directions assume your PostgreSQL installation already has the "
@@ -1469,7 +1343,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:816
 #, no-c-format
 msgid ""
 "Connect to your database via psql or pgAdmin or some other tool and run the "
@@ -1486,7 +1359,6 @@ msgstr ""
 "auch den zweiten Schritt nicht ausführen."
 
 #. Tag: para
-#: installation.xml:819
 #, no-c-format
 msgid ""
 "If you already have postgis_tiger_geocoder extension installed, and just "
@@ -1496,7 +1368,6 @@ msgstr ""
 "nur auf den letzten Stand updaten wollen:"
 
 #. Tag: para
-#: installation.xml:821
 #, no-c-format
 msgid ""
 "If you made custom entries or changes to <varname>tiger.loader_platform</"
@@ -1508,7 +1379,6 @@ msgstr ""
 "gemacht wurden, müssen diese aktualisiert werden."
 
 #. Tag: para
-#: installation.xml:823
 #, no-c-format
 msgid ""
 "To confirm your install is working correctly, run this sql in your database:"
@@ -1517,13 +1387,11 @@ msgstr ""
 "folgenden SQL-Befehl in Ihrer Datenbank aus:"
 
 #. Tag: para
-#: installation.xml:825
 #, no-c-format
 msgid "Which should output"
 msgstr "Dies sollte folgendes ausgeben:"
 
 #. Tag: para
-#: installation.xml:829
 #, no-c-format
 msgid ""
 "Create a new record in <varname>tiger.loader_platform</varname> table with "
@@ -1534,7 +1402,6 @@ msgstr ""
 "und zum Server beinhaltet."
 
 #. Tag: para
-#: installation.xml:830
 #, no-c-format
 msgid ""
 "So for example to create a profile called debbie that follows <code>sh</"
@@ -1544,7 +1411,6 @@ msgstr ""
 "<code>sh</code> Konvention folgt, können Sie folgendes tun:"
 
 #. Tag: para
-#: installation.xml:832
 #, no-c-format
 msgid ""
 "And then edit the paths in the <emphasis>declare_sect</emphasis> column to "
@@ -1555,7 +1421,6 @@ msgstr ""
 "\"nzip\", \"shp2pgsql\", \"psql\", etc. übereinstimmen."
 
 #. Tag: para
-#: installation.xml:834
 #, no-c-format
 msgid ""
 "If you don't edit this <varname>loader_platform</varname> table, it will "
@@ -1567,7 +1432,6 @@ msgstr ""
 "erzeugte Skript editieren, nachdem es erzeugt wurde."
 
 #. Tag: para
-#: installation.xml:836
 #, no-c-format
 msgid ""
 "As of PostGIS 2.4.1 the Zip code-5 digit tabulation area <varname>zcta5</"
@@ -1585,13 +1449,11 @@ msgstr ""
 "selten verwendet wird."
 
 #. Tag: para
-#: installation.xml:838
 #, no-c-format
 msgid "To enable it, do the following:"
 msgstr "Folgendermaßen können Sie deise aktivieren:"
 
 #. Tag: para
-#: installation.xml:840
 #, no-c-format
 msgid ""
 "If present the <xref linkend=\"Geocode\"/> function can use it if a boundary "
@@ -1606,7 +1468,6 @@ msgstr ""
 "Geokodierung von Highways auftritt."
 
 #. Tag: para
-#: installation.xml:843
 #, no-c-format
 msgid ""
 "Create a folder called <filename>gisdata</filename> on root of server or "
@@ -1626,7 +1487,6 @@ msgstr ""
 "varname> in der Tabelle <varname>tiger.loader_variables</varname> editieren."
 
 #. Tag: para
-#: installation.xml:845
 #, fuzzy, no-c-format
 msgid ""
 "Create a folder called temp in the <filename>gisdata</filename> folder or "
@@ -1639,7 +1499,6 @@ msgstr ""
 "extrahiert."
 
 #. Tag: para
-#: installation.xml:847
 #, no-c-format
 msgid ""
 "Then run the <xref linkend=\"Loader_Generate_Nation_Script\"/> SQL function "
@@ -1653,7 +1512,6 @@ msgstr ""
 "einer Nation zu erzeugen:"
 
 #. Tag: para
-#: installation.xml:851
 #, no-c-format
 msgid "Run the generated nation load commandline scripts."
 msgstr ""
@@ -1661,7 +1519,6 @@ msgstr ""
 "aus."
 
 #. Tag: para
-#: installation.xml:855
 #, no-c-format
 msgid ""
 "After you are done running the nation script, you should have three tables "
@@ -1674,7 +1531,11 @@ msgstr ""
 "aus, um dies sicher zu stellen"
 
 #. Tag: para
-#: installation.xml:862
+#, no-c-format
+msgid "This will only have data if you marked zcta520 to be loaded"
+msgstr ""
+
+#. Tag: para
 #, no-c-format
 msgid ""
 "By default the tables corresponding to <varname>bg</varname>, "
@@ -1685,7 +1546,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:865
 #, no-c-format
 msgid ""
 "Alternatively you can load just these tables after loading state data using "
@@ -1696,7 +1556,6 @@ msgstr ""
 "verwenden"
 
 #. Tag: para
-#: installation.xml:867
 #, no-c-format
 msgid ""
 "For each state you want to load data for, generate a state script <xref "
@@ -1706,7 +1565,6 @@ msgstr ""
 "linkend=\"Loader_Generate_Script\"/> erstellen."
 
 #. Tag: para
-#: installation.xml:867
 #, no-c-format
 msgid ""
 "DO NOT Generate the state script until you have already loaded the nation "
@@ -1717,13 +1575,11 @@ msgstr ""
 "durch das \"nation\"-Skript geladen wird."
 
 #. Tag: para
-#: installation.xml:871
 #, no-c-format
 msgid "Run the generated commandline scripts."
 msgstr "Die vorher erzeugten, befehlszeilenorientierten Skripts ausführen."
 
 #. Tag: para
-#: installation.xml:874
 #, no-c-format
 msgid ""
 "After you are done loading all data or at a stopping point, it's a good idea "
@@ -1734,14 +1590,12 @@ msgstr ""
 "(inklusive vererbter Statistik) zu aktualisieren "
 
 #. Tag: title
-#: installation.xml:880
 #, no-c-format
 msgid "Using Address Standardizer Extension with Tiger geocoder"
 msgstr ""
 "Die Adressennormierer-Extension zusammen mit dem Tiger Geokodierer verwenden"
 
 #. Tag: para
-#: installation.xml:881
 #, no-c-format
 msgid ""
 "One of the many complaints of folks is the address normalizer function <xref "
@@ -1765,7 +1619,6 @@ msgstr ""
 "und als Extension in Ihrer Datenbank installieren."
 
 #. Tag: para
-#: installation.xml:884
 #, no-c-format
 msgid ""
 "Once you install this extension in the same database as you have installed "
@@ -1792,13 +1645,11 @@ msgstr ""
 "die eigenen Bedürfnisse anzupassen."
 
 #. Tag: title
-#: installation.xml:887
 #, no-c-format
 msgid "Required tools for tiger data loading"
 msgstr ""
 
 #. Tag: para
-#: installation.xml:888
 #, no-c-format
 msgid ""
 "The load process downloads data from the census website for the respective "
@@ -1821,19 +1672,16 @@ msgstr ""
 "nicht mehr benötigen."
 
 #. Tag: para
-#: installation.xml:890
 #, no-c-format
 msgid "In order to be able to load data you'll need the following tools:"
 msgstr "Um Daten laden zu können benötigen Sie folgende Werkzeuge:"
 
 #. Tag: para
-#: installation.xml:892
 #, no-c-format
 msgid "A tool to unzip the zip files from census website."
 msgstr "Ein Werkzeug, um die Zip-Dateien der Census Webseite zu entpacken."
 
 #. Tag: para
-#: installation.xml:893
 #, no-c-format
 msgid ""
 "For Unix like systems: <varname>unzip</varname> executable which is usually "
@@ -1844,7 +1692,6 @@ msgstr ""
 "ist."
 
 #. Tag: para
-#: installation.xml:894
 #, no-c-format
 msgid ""
 "For Windows, 7-zip which is a free compress/uncompress tool you can download "
@@ -1855,7 +1702,6 @@ msgstr ""
 "herunterladen können."
 
 #. Tag: para
-#: installation.xml:896
 #, no-c-format
 msgid ""
 "<filename>shp2pgsql</filename> commandline which is installed by default "
@@ -1865,7 +1711,6 @@ msgstr ""
 "standardmäßig mit PostGIS mitinstalliert wird."
 
 #. Tag: para
-#: installation.xml:897
 #, no-c-format
 msgid ""
 "<filename>wget</filename> which is a web grabber tool usually installed on "
@@ -1875,7 +1720,6 @@ msgstr ""
 "meisten UNIX/Linux Systemen vorinstalliert ist."
 
 #. Tag: para
-#: installation.xml:898
 #, no-c-format
 msgid ""
 "If you are on windows, you can get pre-compiled binaries from <ulink "
@@ -1887,7 +1731,6 @@ msgstr ""
 "packages/wget.htm</ulink> herunterladen"
 
 #. Tag: para
-#: installation.xml:901
 #, no-c-format
 msgid ""
 "If you are upgrading from tiger_2010, you'll need to first generate and run "
@@ -1900,7 +1743,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:903
 #, no-c-format
 msgid ""
 "To load state data refer to <xref linkend=\"Loader_Generate_Script\"/> to "
@@ -1915,7 +1757,6 @@ msgstr ""
 "können sie laden wenn Sie diese benötigen."
 
 #. Tag: para
-#: installation.xml:906
 #, no-c-format
 msgid ""
 "After the states you desire have been loaded, make sure to run the: "
@@ -1927,7 +1768,6 @@ msgstr ""
 "<programlisting>SELECT install_missing_indexes();</programlisting> aus."
 
 #. Tag: para
-#: installation.xml:908
 #, no-c-format
 msgid ""
 "To test that things are working as they should, try to run a geocode on an "
@@ -1938,19 +1778,16 @@ msgstr ""
 "linkend=\"Geocode\"/> verwenden"
 
 #. Tag: title
-#: installation.xml:911
 #, no-c-format
 msgid "Upgrading your Tiger Geocoder Install and Data"
 msgstr ""
 
 #. Tag: para
-#: installation.xml:912
 #, no-c-format
 msgid "First upgrade your postgis_tiger_geocoder extension as follows:"
 msgstr ""
 
 #. Tag: para
-#: installation.xml:914
 #, no-c-format
 msgid ""
 "Next drop all nation tables and load up the new ones. Generate a drop script "
@@ -1963,13 +1800,11 @@ msgstr ""
 "Anweisungen"
 
 #. Tag: para
-#: installation.xml:916
 #, no-c-format
 msgid "Run the generated drop SQL statements."
 msgstr "Führen Sie die erstellten SQL \"drop\"-Anweisungen aus."
 
 #. Tag: para
-#: installation.xml:917
 #, no-c-format
 msgid ""
 "Generate a nation load script with this SELECT statement as detailed in "
@@ -1980,19 +1815,16 @@ msgstr ""
 "linkend=\"Loader_Generate_Nation_Script\"/>."
 
 #. Tag: emphasis
-#: installation.xml:918
 #, no-c-format
 msgid "For windows"
 msgstr "Auf Windows:"
 
 #. Tag: emphasis
-#: installation.xml:920
 #, no-c-format
 msgid "For unix/linux"
 msgstr "Auf Unix/Linux:"
 
 #. Tag: para
-#: installation.xml:922
 #, no-c-format
 msgid ""
 "Refer to <xref linkend=\"install_tiger_geocoder_extension\"/> for "
@@ -2001,7 +1833,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:923
 #, no-c-format
 msgid ""
 "You can have a mix of different year state tables and can upgrade each state "
@@ -2011,13 +1842,11 @@ msgid ""
 msgstr ""
 
 #. Tag: title
-#: installation.xml:930
 #, no-c-format
 msgid "Common Problems during installation"
 msgstr "Übliche Probleme bei der Installation"
 
 #. Tag: para
-#: installation.xml:931
 #, no-c-format
 msgid ""
 "There are several things to check when your installation or upgrade doesn't "
@@ -2027,7 +1856,6 @@ msgstr ""
 "ganze Reihe von Dingen zu überprüfen."
 
 #. Tag: para
-#: installation.xml:938
 #, no-c-format
 msgid ""
 "Check that you have installed PostgreSQL &min_postgres_version; or newer, "
@@ -2053,7 +1881,6 @@ msgstr ""
 "folgende Anfrage ausführen:"
 
 #. Tag: para
-#: installation.xml:953
 #, no-c-format
 msgid ""
 "If you are running an RPM based distribution, you can check for the "
@@ -2065,7 +1892,6 @@ msgstr ""
 "<command>rpm -qa | grep postgresql</command>"
 
 #. Tag: para
-#: installation.xml:961
 #, no-c-format
 msgid ""
 "If your upgrade fails, make sure you are restoring into a database that "
@@ -2075,7 +1901,6 @@ msgstr ""
 "Datenbank die Sie wiederherstellen wollen, installiert ist."
 
 #. Tag: para
-#: installation.xml:966
 #, fuzzy, no-c-format
 msgid ""
 "Also check that configure has correctly detected the location and version of "
@@ -2086,7 +1911,6 @@ msgstr ""
 "gefunden hat."
 
 #. Tag: para
-#: installation.xml:973
 #, no-c-format
 msgid ""
 "The output from configure is used to generate the <filename>postgis_config."

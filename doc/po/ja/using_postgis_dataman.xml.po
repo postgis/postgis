@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PostGIS\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2023-07-15 12:17+0000\n"
+"POT-Creation-Date: 2026-12-21 23:37+0000\n"
 "PO-Revision-Date: 2022-11-01 14:52+0000\n"
 "Last-Translator: Teramoto Ikuhiro <yellow@affrc.go.jp>\n"
 "Language-Team: Japanese <https://weblate.osgeo.org/projects/postgis/"
@@ -19,25 +19,21 @@ msgstr ""
 "X-Generator: Weblate 4.14.1\n"
 
 #. Tag: title
-#: using_postgis_dataman.xml:3
 #, no-c-format
 msgid "Data Management"
 msgstr "データ管理"
 
 #. Tag: title
-#: using_postgis_dataman.xml:6
 #, no-c-format
 msgid "Spatial Data Model"
 msgstr "空間データ モデル"
 
 #. Tag: title
-#: using_postgis_dataman.xml:9
 #, no-c-format
 msgid "OGC Geometry"
 msgstr "OGC ジオメトリ"
 
 #. Tag: para
-#: using_postgis_dataman.xml:11
 #, no-c-format
 msgid ""
 "The Open Geospatial Consortium (OGC) developed the <ulink url=\"https://www."
@@ -59,7 +55,6 @@ msgstr ""
 "linkend=\"PostGIS_Geography\">geography</link>として実装しています。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:21
 #, no-c-format
 msgid ""
 "Geometry is an <emphasis>abstract</emphasis> type. Geometry values belong to "
@@ -100,7 +95,6 @@ msgstr ""
 "linkend=\"TIN\">TIN</link>が追加されています。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:42
 #, no-c-format
 msgid ""
 "Geometry models shapes in the 2-dimensional Cartesian plane. The "
@@ -120,7 +114,6 @@ msgstr ""
 "れ、線分は二つの座標値から定められます。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:50
 #, no-c-format
 msgid ""
 "Coordinates may contain optional Z and M ordinate values. The Z ordinate is "
@@ -138,7 +131,6 @@ msgstr ""
 "標次元</emphasis>は三次元です。Z値とM値の両方を持っている場合には四次元です。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:58
 #, no-c-format
 msgid ""
 "Geometry values are associated with a <emphasis role=\"bold\">spatial "
@@ -160,7 +152,6 @@ msgstr ""
 "を表します。<xref linkend=\"spatial_ref_sys\"/>を参照して下さい。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:71
 #, no-c-format
 msgid ""
 "The geometry <emphasis role=\"bold\">dimension</emphasis> is a property of "
@@ -173,7 +164,6 @@ msgstr ""
 "元、コレクションは要素の次元の最大値、となります。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:77
 #, no-c-format
 msgid ""
 "A geometry value may be <emphasis role=\"bold\">empty</emphasis>. Empty "
@@ -185,7 +175,6 @@ msgstr ""
 "ションでは要素を持っていないという意味です。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:82
 #, no-c-format
 msgid ""
 "An important property of geometry values is their spatial <emphasis "
@@ -203,7 +192,6 @@ msgstr ""
 "二つのジオメトリの相互関係をチェックするための、効率の良い方法です。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:90
 #, no-c-format
 msgid ""
 "The geometry model allows evaluating topological spatial relationships as "
@@ -222,7 +210,6 @@ msgstr ""
 "常に境界を持っています。境界の次元はジオメトリの次元より1小さくなります。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:101
 #, no-c-format
 msgid ""
 "The OGC geometry model defines validity rules for each geometry type. These "
@@ -240,13 +227,11 @@ msgstr ""
 "を参照して下さい。"
 
 #. Tag: title
-#: using_postgis_dataman.xml:112
 #, no-c-format
 msgid "Point"
 msgstr "ポイント (Point)"
 
 #. Tag: para
-#: using_postgis_dataman.xml:113
 #, no-c-format
 msgid ""
 "A Point is a 0-dimensional geometry that represents a single location in "
@@ -254,13 +239,11 @@ msgid ""
 msgstr "ポイントは、座標空間内の一つの位置を表現する0次元ジオメトリです。"
 
 #. Tag: title
-#: using_postgis_dataman.xml:118
 #, no-c-format
 msgid "LineString"
 msgstr "ラインストリング (LineString)"
 
 #. Tag: para
-#: using_postgis_dataman.xml:119
 #, no-c-format
 msgid ""
 "A LineString is a 1-dimensional line formed by a contiguous sequence of line "
@@ -281,13 +264,11 @@ msgstr ""
 "は、ラインストリングは<emphasis role=\"bold\">単純</emphasis>です。"
 
 #. Tag: title
-#: using_postgis_dataman.xml:132
 #, no-c-format
 msgid "LinearRing"
 msgstr "リニアリング (LinearRing)"
 
 #. Tag: para
-#: using_postgis_dataman.xml:133
 #, no-c-format
 msgid ""
 "A LinearRing is a LineString which is both closed and simple. The first and "
@@ -297,13 +278,11 @@ msgstr ""
 "ければなりませんし、ラインは自己交差してはなりません。"
 
 #. Tag: title
-#: using_postgis_dataman.xml:139
 #, no-c-format
 msgid "Polygon"
 msgstr "ポリゴン (Polygon)"
 
 #. Tag: para
-#: using_postgis_dataman.xml:140
 #, no-c-format
 msgid ""
 "A Polygon is a 2-dimensional planar region, delimited by an exterior "
@@ -315,25 +294,21 @@ msgstr ""
 "</link>です。"
 
 #. Tag: title
-#: using_postgis_dataman.xml:149
 #, no-c-format
 msgid "MultiPoint"
 msgstr "マルチポイント (MultiPoint)"
 
 #. Tag: para
-#: using_postgis_dataman.xml:150
 #, no-c-format
 msgid "A MultiPoint is a collection of Points."
 msgstr "マルチポイントはポイントのコレクションです。"
 
 #. Tag: title
-#: using_postgis_dataman.xml:155
 #, no-c-format
 msgid "MultiLineString"
 msgstr "マルチラインストリング (MultiLineString)"
 
 #. Tag: para
-#: using_postgis_dataman.xml:156
 #, no-c-format
 msgid ""
 "A MultiLineString is a collection of LineStrings. A MultiLineString is "
@@ -343,13 +318,11 @@ msgstr ""
 "る場合には、そのマルチラインストリングは閉じています。"
 
 #. Tag: title
-#: using_postgis_dataman.xml:163
 #, no-c-format
 msgid "MultiPolygon"
 msgstr "マルチポリゴン (MultiPolygon)"
 
 #. Tag: para
-#: using_postgis_dataman.xml:164
 #, no-c-format
 msgid ""
 "A MultiPolygon is a collection of non-overlapping, non-adjacent Polygons. "
@@ -359,26 +332,22 @@ msgstr ""
 "す。コレクション内のポリゴンの接触は有限数のポイントでのみ可能です。"
 
 #. Tag: title
-#: using_postgis_dataman.xml:171
 #, no-c-format
 msgid "GeometryCollection"
 msgstr "ジオメトリコレクション (GeometryCollection)"
 
 #. Tag: para
-#: using_postgis_dataman.xml:172
 #, no-c-format
 msgid ""
 "A GeometryCollection is a heterogeneous (mixed) collection of geometries."
 msgstr "ジオメトリコレクションは、ジオメトリの異種 (混合)のコレクションです。"
 
 #. Tag: title
-#: using_postgis_dataman.xml:177
 #, no-c-format
 msgid "PolyhedralSurface"
 msgstr "多面体サーフェス (PolyhedralSurface)"
 
 #. Tag: para
-#: using_postgis_dataman.xml:178
 #, no-c-format
 msgid ""
 "A PolyhedralSurface is a contiguous collection of patches or facets which "
@@ -390,13 +359,11 @@ msgstr ""
 "スは3次元になります。"
 
 #. Tag: title
-#: using_postgis_dataman.xml:185
 #, no-c-format
 msgid "Triangle"
 msgstr "三角形 (Triangle)"
 
 #. Tag: para
-#: using_postgis_dataman.xml:186
 #, no-c-format
 msgid ""
 "A Triangle is a polygon defined by three distinct non-collinear vertices. "
@@ -407,13 +374,11 @@ msgstr ""
 "ので、四つの座標で指定され、一つ目と四つ目は同じです。"
 
 #. Tag: title
-#: using_postgis_dataman.xml:194
 #, no-c-format
 msgid "<title>TIN</title>"
 msgstr "<title>TIN</title>"
 
 #. Tag: para
-#: using_postgis_dataman.xml:195
 #, no-c-format
 msgid ""
 "A TIN is a collection of non-overlapping <link "
@@ -427,13 +392,11 @@ msgstr ""
 "ンです。"
 
 #. Tag: title
-#: using_postgis_dataman.xml:206
 #, no-c-format
 msgid "SQL/MM Part 3 - Curves"
 msgstr "SQL/MM Part 3 - 曲線"
 
 #. Tag: para
-#: using_postgis_dataman.xml:208
 #, no-c-format
 msgid ""
 "The <ulink url=\"https://www.iso.org/obp/ui/#iso:std:iso-iec:13249:-3:ed-5:"
@@ -448,7 +411,6 @@ msgstr ""
 "ます。SQL/MMタイプはXYM, XYZ, XYZMに対応します。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:215
 #, no-c-format
 msgid ""
 "All floating point comparisons within the SQL-MM implementation are "
@@ -458,13 +420,11 @@ msgstr ""
 "1E-8です。"
 
 #. Tag: title
-#: using_postgis_dataman.xml:220
 #, no-c-format
 msgid "CircularString"
 msgstr "曲線ストリング (CircularStringCircularString)"
 
 #. Tag: para
-#: using_postgis_dataman.xml:222
 #, no-c-format
 msgid ""
 "CircularString is the basic curve type, similar to a LineString in the "
@@ -483,13 +443,11 @@ msgstr ""
 "同じです。よって曲線ストリングは1以上の奇数個のポイントを持つことになります。"
 
 #. Tag: title
-#: using_postgis_dataman.xml:237
 #, no-c-format
 msgid "CompoundCurve"
 msgstr "複合曲線 (CompoundCurve)"
 
 #. Tag: para
-#: using_postgis_dataman.xml:238
 #, no-c-format
 msgid ""
 "A CompoundCurve is a single continuous curve that may contain both circular "
@@ -502,13 +460,11 @@ msgstr ""
 "は次の要素の最初のポイントでなければならないことを意味します。"
 
 #. Tag: title
-#: using_postgis_dataman.xml:247
 #, no-c-format
 msgid "CurvePolygon"
 msgstr "曲線ポリゴン (CurvePolygon)"
 
 #. Tag: para
-#: using_postgis_dataman.xml:248
 #, no-c-format
 msgid ""
 "A CurvePolygon is like a polygon, with an outer ring and zero or more inner "
@@ -520,7 +476,6 @@ msgstr ""
 "は曲線ストリングまたは複合ストリングである点です。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:252
 #, no-c-format
 msgid "As of PostGIS 1.4 PostGIS supports compound curves in a curve polygon."
 msgstr ""
@@ -528,7 +483,6 @@ msgstr ""
 "た。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:256
 #, no-c-format
 msgid ""
 "Example: A CurvePolygon with the shell defined by a CompoundCurve containing "
@@ -538,13 +492,11 @@ msgstr ""
 "CIRCULARSTRINGで定義される穴を持つCURVEPOLYGON"
 
 #. Tag: title
-#: using_postgis_dataman.xml:263
 #, no-c-format
 msgid "MultiCurve"
 msgstr "マルチ曲線 (Multicurve)"
 
 #. Tag: para
-#: using_postgis_dataman.xml:264
 #, no-c-format
 msgid ""
 "A MultiCurve is a collection of curves which can include LineStrings, "
@@ -554,13 +506,11 @@ msgstr ""
 "を含むことができます。"
 
 #. Tag: title
-#: using_postgis_dataman.xml:270
 #, no-c-format
 msgid "MultiSurface"
 msgstr "マルチサーフェス (MultiSurface)"
 
 #. Tag: para
-#: using_postgis_dataman.xml:271
 #, no-c-format
 msgid ""
 "A MultiSurface is a collection of surfaces, which can be (linear) Polygons "
@@ -570,13 +520,11 @@ msgstr ""
 "たは曲線ポリゴンとなることができます。"
 
 #. Tag: title
-#: using_postgis_dataman.xml:281
 #, no-c-format
 msgid "WKT and WKB"
 msgstr "WKTとWKB"
 
 #. Tag: para
-#: using_postgis_dataman.xml:283
 #, no-c-format
 msgid ""
 "The OGC SFA specification defines two formats for representing geometry "
@@ -590,7 +538,6 @@ msgstr ""
 "す。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:288
 #, no-c-format
 msgid ""
 "Well-Known Text (WKT) provides a standard textual representation of spatial "
@@ -600,73 +547,61 @@ msgstr ""
 "トのWKT表現の例を次に挙げます。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:293
 #, no-c-format
 msgid "POINT(0 0)"
 msgstr "POINT(0 0)"
 
 #. Tag: para
-#: using_postgis_dataman.xml:297
 #, no-c-format
 msgid "POINT Z (0 0 0)"
 msgstr "POINT Z (0 0 0)"
 
 #. Tag: para
-#: using_postgis_dataman.xml:301
 #, no-c-format
 msgid "POINT ZM (0 0 0 0)"
 msgstr "POINT ZM (0 0 0 0)"
 
 #. Tag: para
-#: using_postgis_dataman.xml:305
 #, no-c-format
 msgid "POINT EMPTY"
 msgstr "POINT EMPTY"
 
 #. Tag: para
-#: using_postgis_dataman.xml:309
 #, no-c-format
 msgid "LINESTRING(0 0,1 1,1 2)"
 msgstr "LINESTRING(0 0,1 1,1 2)"
 
 #. Tag: para
-#: using_postgis_dataman.xml:313
 #, no-c-format
 msgid "LINESTRING EMPTY"
 msgstr "LINESTRING EMPTY"
 
 #. Tag: para
-#: using_postgis_dataman.xml:317
 #, no-c-format
 msgid "POLYGON((0 0,4 0,4 4,0 4,0 0),(1 1, 2 1, 2 2, 1 2,1 1))"
 msgstr "POLYGON((0 0,4 0,4 4,0 4,0 0),(1 1, 2 1, 2 2, 1 2,1 1))"
 
 #. Tag: para
-#: using_postgis_dataman.xml:321
 #, no-c-format
 msgid "MULTIPOINT((0 0),(1 2))"
 msgstr "MULTIPOINT((0 0),(1 2))"
 
 #. Tag: para
-#: using_postgis_dataman.xml:325
 #, no-c-format
 msgid "MULTIPOINT Z ((0 0 0),(1 2 3))"
 msgstr "MULTIPOINT Z ((0 0 0),(1 2 3))"
 
 #. Tag: para
-#: using_postgis_dataman.xml:329
 #, no-c-format
 msgid "MULTIPOINT EMPTY"
 msgstr "MULTIPOINT EMPTY"
 
 #. Tag: para
-#: using_postgis_dataman.xml:333
 #, no-c-format
 msgid "MULTILINESTRING((0 0,1 1,1 2),(2 3,3 2,5 4))"
 msgstr "MULTILINESTRING((0 0,1 1,1 2),(2 3,3 2,5 4))"
 
 #. Tag: para
-#: using_postgis_dataman.xml:337
 #, no-c-format
 msgid ""
 "MULTIPOLYGON(((0 0,4 0,4 4,0 4,0 0),(1 1,2 1,2 2,1 2,1 1)), ((-1 -1,-1 -2,-2 "
@@ -676,19 +611,16 @@ msgstr ""
 "-2,-2 -1,-1 -1)))"
 
 #. Tag: para
-#: using_postgis_dataman.xml:342
 #, no-c-format
 msgid "GEOMETRYCOLLECTION(POINT(2 3),LINESTRING(2 3,3 4))"
 msgstr "GEOMETRYCOLLECTION(POINT(2 3),LINESTRING(2 3,3 4))"
 
 #. Tag: para
-#: using_postgis_dataman.xml:346
 #, no-c-format
 msgid "GEOMETRYCOLLECTION EMPTY"
 msgstr "GEOMETRYCOLLECTION EMPTY"
 
 #. Tag: para
-#: using_postgis_dataman.xml:350
 #, no-c-format
 msgid ""
 "Input and output of WKT is provided by the functions <xref "
@@ -698,7 +630,6 @@ msgstr ""
 "linkend=\"ST_GeomFromText\"/>によって提供されます。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:355
 #, no-c-format
 msgid ""
 "For example, a statement to create and insert a spatial object from WKT and "
@@ -708,7 +639,6 @@ msgstr ""
 "です。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:359
 #, no-c-format
 msgid ""
 "Well-Known Binary (WKB) provides a portable, full-precision representation "
@@ -719,25 +649,21 @@ msgstr ""
 "かつ正確な表現です。空間オブジェクトのWKB表現を次に挙げます。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:365
 #, no-c-format
 msgid "WKT: POINT(1 1)"
 msgstr "WKT: POINT(1 1)"
 
 #. Tag: para
-#: using_postgis_dataman.xml:366
 #, no-c-format
 msgid "WKB: 0101000000000000000000F03F000000000000F03"
 msgstr "WKB: 0101000000000000000000F03F000000000000F03"
 
 #. Tag: para
-#: using_postgis_dataman.xml:370
 #, no-c-format
 msgid "WKT: LINESTRING (2 2, 9 9)"
 msgstr "WKT: LINESTRING (2 2, 9 9)"
 
 #. Tag: para
-#: using_postgis_dataman.xml:371
 #, no-c-format
 msgid ""
 "WKB: "
@@ -747,7 +673,6 @@ msgstr ""
 "0102000000020000000000000000000040000000000000004000000000000022400000000000002240"
 
 #. Tag: para
-#: using_postgis_dataman.xml:375
 #, no-c-format
 msgid ""
 "Input and output of WKB is provided by the functions <xref "
@@ -757,20 +682,17 @@ msgstr ""
 "linkend=\"ST_GeomFromWKB\"/>が提供されています。次のように使います。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:380
 #, no-c-format
 msgid ""
 "For example, a statement to create and insert a spatial object from WKB is:"
 msgstr "たとえば、WKBから空間オブジェクトの生成、挿入は次のようにします。"
 
 #. Tag: title
-#: using_postgis_dataman.xml:389
 #, no-c-format
 msgid "Geometry Data Type"
 msgstr "ジオメトリデータタイプ"
 
 #. Tag: para
-#: using_postgis_dataman.xml:391
 #, no-c-format
 msgid ""
 "PostGIS implements the OGC Simple Features model by defining a PostgreSQL "
@@ -787,7 +709,6 @@ msgstr ""
 "の行として、空間地物をモデリングすることが可能となります。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:399
 #, no-c-format
 msgid ""
 "The <varname>geometry</varname> data type is <emphasis>opaque</emphasis>, "
@@ -809,7 +730,6 @@ msgstr ""
 "ご覧下さい。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:410
 #, no-c-format
 msgid ""
 "PostGIS follows the SFA standard by prefixing spatial functions with "
@@ -823,7 +743,6 @@ msgstr ""
 "す。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:417
 #, no-c-format
 msgid ""
 "The SFA standard specifies that spatial objects include a Spatial Reference "
@@ -837,7 +756,6 @@ msgstr ""
 "<xref linkend=\"spatial_ref_sys\"/>をご覧下さい。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:422
 #, no-c-format
 msgid ""
 "To make querying geometry efficient PostGIS defines various kinds of spatial "
@@ -849,13 +767,11 @@ msgstr ""
 "linkend=\"using-query-indexes\"/>をご覧下さい。"
 
 #. Tag: title
-#: using_postgis_dataman.xml:428
 #, no-c-format
 msgid "PostGIS EWKB and EWKT"
 msgstr "PostGIS EWKBとEWKT"
 
 #. Tag: para
-#: using_postgis_dataman.xml:430
 #, no-c-format
 msgid ""
 "OGC SFA specifications initially supported only 2D geometries, and the "
@@ -870,7 +786,6 @@ msgstr ""
 "込みは依然行われていません。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:436
 #, no-c-format
 msgid ""
 "Because of these limitations PostGIS defined extended EWKB and EWKT formats. "
@@ -884,7 +799,6 @@ msgstr ""
 "等)として使えるようになりました。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:442
 #, no-c-format
 msgid ""
 "EWKB and EWKT are used for the \"canonical forms\" of PostGIS data objects. "
@@ -902,7 +816,6 @@ msgstr ""
 "HEXEWKB (HEXエンコードを施したEWKB)です。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:451
 #, no-c-format
 msgid ""
 "For example this statement creates a geometry by casting from an EWKT text "
@@ -912,67 +825,56 @@ msgstr ""
 "て、HEXWKBのカノニカルな形式を使った出力を行います。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:456
 #, no-c-format
 msgid "PostGIS EWKT output has a few differences to OGC WKT:"
 msgstr "PostGIS EWKT出力はOGC WKTと次の通り相違点があります。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:460
 #, no-c-format
 msgid "For 3DZ geometries the Z qualifier is omitted:"
 msgstr "XYZジオメトリでZ修飾子が省略されます。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:461
 #, no-c-format
 msgid "OGC: POINT Z (1 2 3)"
 msgstr "OGC: POINT Z (1 2 3)"
 
 #. Tag: para
-#: using_postgis_dataman.xml:462
 #, no-c-format
 msgid "EWKT: POINT (1 2 3)"
 msgstr "EWKT: POINT (1 2 3)"
 
 #. Tag: para
-#: using_postgis_dataman.xml:465
 #, no-c-format
 msgid "For 3DM geometries the M qualifier is included:"
 msgstr "M値を含むXYMジオメトリ:"
 
 #. Tag: para
-#: using_postgis_dataman.xml:466
 #, no-c-format
 msgid "OGC: POINT M (1 2 3)"
 msgstr "OGC: POINT M (1 2 3)"
 
 #. Tag: para
-#: using_postgis_dataman.xml:467
 #, no-c-format
 msgid "EWKT: POINTM (1 2 3)"
 msgstr "EWKT: POINTM (1 2 3)"
 
 #. Tag: para
-#: using_postgis_dataman.xml:470
 #, no-c-format
 msgid "For 4D geometries the ZM qualifier is omitted:"
 msgstr "4次元ジオメトリでZM修飾子を省略:"
 
 #. Tag: para
-#: using_postgis_dataman.xml:471
 #, no-c-format
 msgid "OGC: POINT ZM (1 2 3 4)"
 msgstr "OGC: POINT ZM (1 2 3 4)"
 
 #. Tag: para
-#: using_postgis_dataman.xml:472
 #, no-c-format
 msgid "EWKT: POINT (1 2 3 4)"
 msgstr "EWKT: POINT (1 2 3 4)"
 
 #. Tag: para
-#: using_postgis_dataman.xml:476
 #, no-c-format
 msgid ""
 "EWKT avoids over-specifying dimensionality and the inconsistencies that can "
@@ -981,25 +883,21 @@ msgstr ""
 "EWKTは、次のようにOGC/ISO書式で発生しうる過剰次元と不整合を回避しています。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:482
 #, no-c-format
 msgid "POINT ZM (1 1)"
 msgstr "POINT ZM (1 1)"
 
 #. Tag: para
-#: using_postgis_dataman.xml:485
 #, no-c-format
 msgid "POINT ZM (1 1 1)"
 msgstr "POINT ZM (1 1 1)"
 
 #. Tag: para
-#: using_postgis_dataman.xml:488
 #, no-c-format
 msgid "POINT (1 1 1 1)"
 msgstr "POINT (1 1 1 1)"
 
 #. Tag: para
-#: using_postgis_dataman.xml:493
 #, no-c-format
 msgid ""
 "PostGIS extended formats are currently a superset of the OGC ones, so that "
@@ -1013,49 +911,41 @@ msgstr ""
 "べきではありません*!"
 
 #. Tag: para
-#: using_postgis_dataman.xml:500
 #, no-c-format
 msgid "Examples of the EWKT text representation of spatial objects are:"
 msgstr "空間オブジェクトのEWKTテキスト表現の例:"
 
 #. Tag: para
-#: using_postgis_dataman.xml:504
 #, no-c-format
 msgid "POINT(0 0 0) -- XYZ"
 msgstr "POINT(0 0 0) -- XYZ"
 
 #. Tag: para
-#: using_postgis_dataman.xml:508
 #, no-c-format
 msgid "SRID=32632;POINT(0 0) -- XY with SRID"
 msgstr "SRID=32632;POINT(0 0) -- SRID付きXY"
 
 #. Tag: para
-#: using_postgis_dataman.xml:512
 #, no-c-format
 msgid "POINTM(0 0 0) -- XYM"
 msgstr "POINTM(0 0 0) -- XYM"
 
 #. Tag: para
-#: using_postgis_dataman.xml:516
 #, no-c-format
 msgid "POINT(0 0 0 0) -- XYZM"
 msgstr "POINT(0 0 0 0) -- XYZM"
 
 #. Tag: para
-#: using_postgis_dataman.xml:520
 #, no-c-format
 msgid "SRID=4326;MULTIPOINTM(0 0 0,1 2 1) -- XYM with SRID"
 msgstr "SRID=4326;MULTIPOINTM(0 0 0,1 2 1) -- SRID付きXYM"
 
 #. Tag: para
-#: using_postgis_dataman.xml:524
 #, no-c-format
 msgid "MULTILINESTRING((0 0 0,1 1 0,1 2 1),(2 3 1,3 2 1,5 4 1))"
 msgstr "MULTILINESTRING((0 0 0,1 1 0,1 2 1),(2 3 1,3 2 1,5 4 1))"
 
 #. Tag: para
-#: using_postgis_dataman.xml:529
 #, no-c-format
 msgid ""
 "POLYGON((0 0 0,4 0 0,4 4 0,0 4 0,0 0 0),(1 1 0,2 1 0,2 2 0,1 2 0,1 1 0))"
@@ -1063,7 +953,6 @@ msgstr ""
 "POLYGON((0 0 0,4 0 0,4 4 0,0 4 0,0 0 0),(1 1 0,2 1 0,2 2 0,1 2 0,1 1 0))"
 
 #. Tag: para
-#: using_postgis_dataman.xml:534
 #, no-c-format
 msgid ""
 "MULTIPOLYGON(((0 0 0,4 0 0,4 4 0,0 4 0,0 0 0),(1 1 0,2 1 0,2 2 0,1 2 0,1 1 "
@@ -1073,19 +962,16 @@ msgstr ""
 "0)),((-1 -1 0,-1 -2 0,-2 -2 0,-2 -1 0,-1 -1 0)))"
 
 #. Tag: para
-#: using_postgis_dataman.xml:539
 #, no-c-format
 msgid "GEOMETRYCOLLECTIONM( POINTM(2 3 9), LINESTRINGM(2 3 4, 3 4 5) )"
 msgstr "GEOMETRYCOLLECTIONM( POINTM(2 3 9), LINESTRINGM(2 3 4, 3 4 5) )"
 
 #. Tag: para
-#: using_postgis_dataman.xml:543
 #, no-c-format
 msgid "MULTICURVE( (0 0, 5 5), CIRCULARSTRING(4 0, 4 4, 8 4) )"
 msgstr "MULTICURVE( (0 0, 5 5), CIRCULARSTRING(4 0, 4 4, 8 4) )"
 
 #. Tag: para
-#: using_postgis_dataman.xml:547
 #, no-c-format
 msgid ""
 "POLYHEDRALSURFACE( ((0 0 0, 0 0 1, 0 1 1, 0 1 0, 0 0 0)), ((0 0 0, 0 1 0, 1 "
@@ -1099,19 +985,16 @@ msgstr ""
 "1, 1 1 1, 0 1 1, 0 0 1)) )"
 
 #. Tag: para
-#: using_postgis_dataman.xml:553
 #, no-c-format
 msgid "TRIANGLE ((0 0, 0 10, 10 0, 0 0))"
 msgstr "TRIANGLE ((0 0, 0 10, 10 0, 0 0))"
 
 #. Tag: para
-#: using_postgis_dataman.xml:557
 #, no-c-format
 msgid "TIN( ((0 0 0, 0 0 1, 0 1 0, 0 0 0)), ((0 0 0, 0 1 0, 1 1 0, 0 0 0)) )"
 msgstr "TIN( ((0 0 0, 0 0 1, 0 1 0, 0 0 0)), ((0 0 0, 0 1 0, 1 1 0, 0 0 0)) )"
 
 #. Tag: para
-#: using_postgis_dataman.xml:562
 #, no-c-format
 msgid ""
 "Input and output using these formats is available using the following "
@@ -1119,7 +1002,6 @@ msgid ""
 msgstr "これらの書式を使う入出力は次の関数を使うと有効です。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:566
 #, no-c-format
 msgid ""
 "For example, a statement to create and insert a PostGIS spatial object using "
@@ -1129,13 +1011,11 @@ msgstr ""
 "は次の通りです。"
 
 #. Tag: title
-#: using_postgis_dataman.xml:575
 #, no-c-format
 msgid "Geography Data Type"
 msgstr "ジオグラフィデータタイプ"
 
 #. Tag: para
-#: using_postgis_dataman.xml:577
 #, no-c-format
 msgid ""
 "The PostGIS <varname>geography</varname> data type provides native support "
@@ -1148,7 +1028,6 @@ msgstr ""
 "できます。地理座標系は角度 (度)単位で表現される球面座標系です。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:579
 #, no-c-format
 msgid ""
 "The basis for the PostGIS geometry data type is a plane. The shortest path "
@@ -1164,7 +1043,6 @@ msgstr ""
 "が、地球の球面の上にあるデータについては不正確になります。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:587
 #, no-c-format
 msgid ""
 "The PostGIS geography data type is based on a spherical model. The shortest "
@@ -1179,7 +1057,6 @@ msgstr ""
 "り正確な結果が得られます。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:592
 #, no-c-format
 msgid ""
 "Because the underlying mathematics is more complicated, there are fewer "
@@ -1194,7 +1071,6 @@ msgstr ""
 "リ型とジオグラフィ型との相互変換が可能です。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:596
 #, no-c-format
 msgid ""
 "Like the geometry data type, geography data is associated with a spatial "
@@ -1213,7 +1089,6 @@ msgstr ""
 "ることもできます。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:602
 #, no-c-format
 msgid ""
 "For all spatial reference systems the units returned by measurement "
@@ -1227,13 +1102,11 @@ msgstr ""
 "間参照系の単位は、メートルです。"
 
 #. Tag: title
-#: using_postgis_dataman.xml:607
 #, no-c-format
 msgid "Creating Geography Tables"
 msgstr "ジオグラフィテーブルの生成"
 
 #. Tag: para
-#: using_postgis_dataman.xml:609
 #, no-c-format
 msgid ""
 "You can create a table to store geography data using the <ulink "
@@ -1249,13 +1122,11 @@ msgstr ""
 "オグラフィカラムを持つテーブルを生成する例を次に示します。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:617
 #, no-c-format
 msgid "The geography type supports two optional type modifiers:"
 msgstr "二つの任意の型修飾子に対応するジオグラフィ型:"
 
 #. Tag: para
-#: using_postgis_dataman.xml:621
 #, no-c-format
 msgid ""
 "the spatial type modifier restricts the kind of shapes and dimensions "
@@ -1277,7 +1148,6 @@ msgstr ""
 "求められます。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:630
 #, no-c-format
 msgid ""
 "the SRID modifier restricts the spatial reference system SRID to a "
@@ -1289,13 +1159,11 @@ msgstr ""
 "なります。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:638
 #, no-c-format
 msgid "Examples of creating tables with geography columns:"
 msgstr "ジオグラフィカラムを持つテーブルの生成の例を次に挙げます。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:641
 #, no-c-format
 msgid ""
 "Create a table with 2D POINT geography with the default SRID 4326 (WGS84 "
@@ -1305,20 +1173,17 @@ msgstr ""
 "テーブルの生成:"
 
 #. Tag: para
-#: using_postgis_dataman.xml:645
 #, no-c-format
 msgid "Create a table with 2D POINT geography in NAD83 longlat:"
 msgstr "NAD83緯度/経度の2次元ポイントジオグラフィを持つテーブルの生成:"
 
 #. Tag: para
-#: using_postgis_dataman.xml:649
 #, no-c-format
 msgid "Create a table with 3D (XYZ) POINTs and an explicit SRID of 4326:"
 msgstr ""
 "SRIDを4326で明示した3次元 (XYZ)ポイントジオグラフィを持つテーブルの生成:"
 
 #. Tag: para
-#: using_postgis_dataman.xml:653
 #, no-c-format
 msgid "Create a table with 2D LINESTRING geography with the default SRID 4326:"
 msgstr ""
@@ -1326,7 +1191,6 @@ msgstr ""
 "生成:"
 
 #. Tag: para
-#: using_postgis_dataman.xml:657
 #, no-c-format
 msgid ""
 "Create a table with 2D POLYGON geography with the SRID 4267 (NAD 1927 long "
@@ -1336,7 +1200,6 @@ msgstr ""
 "ルの生成:"
 
 #. Tag: para
-#: using_postgis_dataman.xml:676
 #, no-c-format
 msgid ""
 "Geography fields are registered in the <varname>geography_columns</varname> "
@@ -1348,7 +1211,6 @@ msgstr ""
 "を見るには、次の通りにします。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:681
 #, no-c-format
 msgid ""
 "Creating a spatial index works the same as for geometry columns. PostGIS "
@@ -1360,13 +1222,11 @@ msgstr ""
 "スでなく、球面を基にした適切なインデックスを生成します。"
 
 #. Tag: title
-#: using_postgis_dataman.xml:689
 #, no-c-format
 msgid "Using Geography Tables"
 msgstr "ジオグラフィテーブルの使用"
 
 #. Tag: para
-#: using_postgis_dataman.xml:691
 #, no-c-format
 msgid ""
 "You can insert data into geography tables in the same way as geometry. "
@@ -1380,7 +1240,6 @@ msgstr ""
 "うことができます。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:698
 #, no-c-format
 msgid ""
 "Any geodetic (long/lat) spatial reference system listed in "
@@ -1392,7 +1251,6 @@ msgstr ""
 "生します。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:709
 #, no-c-format
 msgid ""
 "Query and measurement functions use units of meters. So distance parameters "
@@ -1403,7 +1261,6 @@ msgstr ""
 "(面積の場合は平方メートル)単位となります。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:714
 #, no-c-format
 msgid ""
 "You can see the power of geography in action by calculating how close a "
@@ -1417,7 +1274,6 @@ msgstr ""
 "bin/gc?PATH=SEA-LHR\">航路の地図表示</ulink>)。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:720
 #, no-c-format
 msgid ""
 "The geography type calculates the true shortest distance of 122.235 km over "
@@ -1428,7 +1284,6 @@ msgstr ""
 "て、球面上で122.235 kmという本当の最短距離を計算します。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:725
 #, no-c-format
 msgid ""
 "The geometry type calculates a meaningless cartesian distance between "
@@ -1443,13 +1298,11 @@ msgstr ""
 "不正確です。"
 
 #. Tag: title
-#: using_postgis_dataman.xml:737
 #, no-c-format
 msgid "When to use the Geography data type"
 msgstr "ジオグラフィ型を使用すべき時"
 
 #. Tag: para
-#: using_postgis_dataman.xml:738
 #, no-c-format
 msgid ""
 "The geography data type allows you to store data in longitude/latitude "
@@ -1462,7 +1315,6 @@ msgstr ""
 "かかる、というところが犠牲になっています。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:739
 #, no-c-format
 msgid ""
 "The data type you choose should be determined by the expected working area "
@@ -1473,7 +1325,6 @@ msgstr ""
 "すべきです。使用するデータは地球全体か、大陸か、州か、自治体か?"
 
 #. Tag: para
-#: using_postgis_dataman.xml:741
 #, no-c-format
 msgid ""
 "If your data is contained in a small area, you might find that choosing an "
@@ -1484,7 +1335,6 @@ msgstr ""
 "が、効率面でも機能面でも最も良い方法です。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:742
 #, no-c-format
 msgid ""
 "If your data is global or covers a continental region, you may find that "
@@ -1497,7 +1347,6 @@ msgstr ""
 "た関数使います。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:744
 #, no-c-format
 msgid ""
 "If you don't understand projections, and you don't want to learn about them, "
@@ -1510,7 +1359,6 @@ msgstr ""
 "にデータを経度/緯度でロードして、そこから進めて下さい。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:747
 #, no-c-format
 msgid ""
 "Refer to <xref linkend=\"PostGIS_TypeFunctionMatrix\"/> for compare between "
@@ -1524,19 +1372,16 @@ msgstr ""
 "下さい。"
 
 #. Tag: title
-#: using_postgis_dataman.xml:753
 #, no-c-format
 msgid "Geography Advanced FAQ"
 msgstr "ジオグラフィに関する高度なよくある質問"
 
 #. Tag: para
-#: using_postgis_dataman.xml:757
 #, no-c-format
 msgid "Do you calculate on the sphere or the spheroid?"
 msgstr "球または回転楕円体のどちらで計算するのでしょうか?"
 
 #. Tag: para
-#: using_postgis_dataman.xml:761
 #, no-c-format
 msgid ""
 "By default, all distance and area calculations are done on the spheroid. You "
@@ -1550,7 +1395,6 @@ msgstr ""
 "場合は、回転楕円体計算は、投影平面上でのどの計算よりも精度が高くなります。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:764
 #, no-c-format
 msgid ""
 "All the geography functions have the option of using a sphere calculation, "
@@ -1562,13 +1406,11 @@ msgstr ""
 "る場合に計算を速くするためのものです。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:770
 #, no-c-format
 msgid "What about the date-line and the poles?"
 msgstr "日付変更線や極に関してはどうなっていますか?"
 
 #. Tag: para
-#: using_postgis_dataman.xml:774
 #, no-c-format
 msgid ""
 "All the calculations have no conception of date-line or poles, the "
@@ -1581,13 +1423,11 @@ msgstr ""
 "ん。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:782
 #, no-c-format
 msgid "What is the longest arc you can process?"
 msgstr "処理できる最も長い弧はどうなりますか?"
 
 #. Tag: para
-#: using_postgis_dataman.xml:786
 #, no-c-format
 msgid ""
 "We use great circle arcs as the \"interpolation line\" between two points. "
@@ -1603,7 +1443,6 @@ msgstr ""
 "180度以上の弧を持つ形状は正しくモデル化されません。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:793
 #, no-c-format
 msgid ""
 "Why is it so slow to calculate the area of Europe / Russia / insert big "
@@ -1612,7 +1451,6 @@ msgstr ""
 "なぜヨーロッパやロシアといった大きな範囲の面積計算はとても遅いのですか?"
 
 #. Tag: para
-#: using_postgis_dataman.xml:797
 #, no-c-format
 msgid ""
 "Because the polygon is so darned huge! Big areas are bad for two reasons: "
@@ -1628,7 +1466,6 @@ msgstr ""
 "方のフィーチャーの頂点数)回、頂点を横断しなければならないためです。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:802
 #, no-c-format
 msgid ""
 "As with GEOMETRY, we recommend that when you have very large polygons, but "
@@ -1647,13 +1484,11 @@ msgstr ""
 "格納できる*からといって、*そうすべき*だというわけではありません。"
 
 #. Tag: title
-#: using_postgis_dataman.xml:811
 #, no-c-format
 msgid "Geometry Validation"
 msgstr "ジオメトリ検証"
 
 #. Tag: para
-#: using_postgis_dataman.xml:813
 #, no-c-format
 msgid ""
 "PostGIS is compliant with the Open Geospatial Consortium’s (OGC) Simple "
@@ -1672,13 +1507,11 @@ msgstr ""
 "SQL/MMとにおいては、単純性と妥当性について同じ定義です)。"
 
 #. Tag: title
-#: using_postgis_dataman.xml:824
 #, no-c-format
 msgid "Simple Geometry"
 msgstr "単純ジオメトリ"
 
 #. Tag: para
-#: using_postgis_dataman.xml:826
 #, no-c-format
 msgid ""
 "A <emphasis>simple</emphasis> geometry is one that has no anomalous "
@@ -1688,7 +1521,6 @@ msgstr ""
 "学上のポイントを持たないジオメトリです。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:831
 #, no-c-format
 msgid ""
 "A <varname>POINT</varname> is inherently <emphasis>simple</emphasis> as a 0-"
@@ -1698,7 +1530,6 @@ msgstr ""
 "</emphasis>です。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:834
 #, no-c-format
 msgid ""
 "<varname>MULTIPOINT</varname>s are <emphasis>simple</emphasis> if no two "
@@ -1709,7 +1540,6 @@ msgstr ""
 "varname>)が同じでないなら<emphasis>単純</emphasis>です。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:838
 #, no-c-format
 msgid ""
 "A <varname>LINESTRING</varname> is <emphasis>simple</emphasis> if it does "
@@ -1722,7 +1552,6 @@ msgstr ""
 "閉じている</emphasis>とされ、線形リングと呼ばれます。"
 
 #. Tag: emphasis
-#: using_postgis_dataman.xml:847
 #, no-c-format
 msgid ""
 "<emphasis role=\"bold\">(a)</emphasis> and <emphasis role=\"bold\">(c)</"
@@ -1736,31 +1565,26 @@ msgstr ""
 "はありません。<emphasis role=\"bold\">(c)</emphasis>は閉じた線形リングです。"
 
 #. Tag: emphasis
-#: using_postgis_dataman.xml:865
 #, no-c-format
 msgid "<emphasis>(a)</emphasis>"
 msgstr "<emphasis>(a)</emphasis>"
 
 #. Tag: emphasis
-#: using_postgis_dataman.xml:875
 #, no-c-format
 msgid "<emphasis>(b)</emphasis>"
 msgstr "<emphasis>(b)</emphasis>"
 
 #. Tag: emphasis
-#: using_postgis_dataman.xml:887
 #, no-c-format
 msgid "<emphasis>(c)</emphasis>"
 msgstr "<emphasis>(c)</emphasis>"
 
 #. Tag: emphasis
-#: using_postgis_dataman.xml:897
 #, no-c-format
 msgid "<emphasis>(d)</emphasis>"
 msgstr "<emphasis>(d)</emphasis>"
 
 #. Tag: para
-#: using_postgis_dataman.xml:906
 #, no-c-format
 msgid ""
 "A <varname>MULTILINESTRING</varname> is <emphasis>simple</emphasis> only if "
@@ -1772,7 +1596,6 @@ msgstr ""
 "emphasis>です。"
 
 #. Tag: emphasis
-#: using_postgis_dataman.xml:915
 #, no-c-format
 msgid ""
 "<emphasis role=\"bold\">(e)</emphasis> and <emphasis role=\"bold\">(f)</"
@@ -1784,25 +1607,21 @@ msgstr ""
 "role=\"bold\">(g)</emphasis>は単純ではありません。"
 
 #. Tag: emphasis
-#: using_postgis_dataman.xml:933
 #, no-c-format
 msgid "<emphasis>(e)</emphasis>"
 msgstr "<emphasis>(e)</emphasis>"
 
 #. Tag: emphasis
-#: using_postgis_dataman.xml:943
 #, no-c-format
 msgid "<emphasis>(f)</emphasis>"
 msgstr "<emphasis>(f)</emphasis>"
 
 #. Tag: emphasis
-#: using_postgis_dataman.xml:953
 #, no-c-format
 msgid "<emphasis>(g)</emphasis>"
 msgstr "<emphasis>(g)</emphasis>"
 
 #. Tag: para
-#: using_postgis_dataman.xml:961
 #, no-c-format
 msgid ""
 "<varname>POLYGON</varname>s are formed from linear rings, so valid polygonal "
@@ -1812,7 +1631,6 @@ msgstr ""
 "メトリは常に<emphasis>単純</emphasis>です。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:964
 #, no-c-format
 msgid ""
 "To test if a geometry is simple use the <xref linkend=\"ST_IsSimple\"/> "
@@ -1822,7 +1640,6 @@ msgstr ""
 "す。次のようにします。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:969
 #, no-c-format
 msgid ""
 "Generally, PostGIS functions do not require geometric arguments to be "
@@ -1839,13 +1656,11 @@ msgstr ""
 "linkend=\"ST_UnaryUnion\"/>を使って単純にできます。"
 
 #. Tag: title
-#: using_postgis_dataman.xml:978
 #, no-c-format
 msgid "Valid Geometry"
 msgstr "妥当なジオメトリ"
 
 #. Tag: para
-#: using_postgis_dataman.xml:980
 #, no-c-format
 msgid ""
 "Geometry validity primarily applies to 2-dimensional geometries "
@@ -1858,14 +1673,12 @@ msgstr ""
 "平面領域を明確にモデル化できる規則によって定義されます。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:986
 #, no-c-format
 msgid "A <varname>POLYGON</varname> is <emphasis>valid</emphasis> if:"
 msgstr ""
 "<varname>POLYGON</varname>は次の条件では<emphasis>妥当</emphasis>です。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:990
 #, no-c-format
 msgid ""
 "the polygon boundary rings (the exterior shell ring and interior hole rings) "
@@ -1881,13 +1694,11 @@ msgstr ""
 "現されなけれならないことを意味します。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:997
 #, no-c-format
 msgid "boundary rings do not cross"
 msgstr "境界リングがクロスしないこと"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1000
 #, no-c-format
 msgid ""
 "boundary rings may touch at points but only as a tangent (i.e. not in a line)"
@@ -1896,13 +1707,11 @@ msgstr ""
 "せん)"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1003
 #, no-c-format
 msgid "interior rings are contained in the exterior ring"
 msgstr "内側リングは外側リング内にあること"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1006
 #, no-c-format
 msgid ""
 "the polygon interior is simply connected (i.e. the rings must not touch in a "
@@ -1912,7 +1721,6 @@ msgstr ""
 "に接触してはなりません)"
 
 #. Tag: emphasis
-#: using_postgis_dataman.xml:1016
 #, no-c-format
 msgid ""
 "<emphasis role=\"bold\">(h)</emphasis> and <emphasis role=\"bold\">(i)</"
@@ -1926,68 +1734,57 @@ msgstr ""
 "<varname>MULTIPOLYGON</varname>として表すことができます。"
 
 #. Tag: emphasis
-#: using_postgis_dataman.xml:1035
 #, no-c-format
 msgid "<emphasis>(h)</emphasis>"
 msgstr "<emphasis>(h)</emphasis>"
 
 #. Tag: emphasis
-#: using_postgis_dataman.xml:1045
 #, no-c-format
 msgid "<emphasis>(i)</emphasis>"
 msgstr "<emphasis>(i)</emphasis>"
 
 #. Tag: emphasis
-#: using_postgis_dataman.xml:1055
 #, no-c-format
 msgid "<emphasis>(j)</emphasis>"
 msgstr "<emphasis>(j)</emphasis>"
 
 #. Tag: emphasis
-#: using_postgis_dataman.xml:1067
 #, no-c-format
 msgid "<emphasis>(k)</emphasis>"
 msgstr "<emphasis>(k)</emphasis>"
 
 #. Tag: emphasis
-#: using_postgis_dataman.xml:1077
 #, no-c-format
 msgid "<emphasis>(l)</emphasis>"
 msgstr "<emphasis>(l)</emphasis>"
 
 #. Tag: emphasis
-#: using_postgis_dataman.xml:1087
 #, no-c-format
 msgid "<emphasis>(m)</emphasis>"
 msgstr "<emphasis>(m)</emphasis>"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1095
 #, no-c-format
 msgid "A <varname>MULTIPOLYGON</varname> is <emphasis>valid</emphasis> if:"
 msgstr ""
 "<varname>MULTIPOLYGON</varname>は次の条件では<emphasis>妥当</emphasis>です。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1099
 #, no-c-format
 msgid "its element <varname>POLYGON</varname>s are valid"
 msgstr "要素となる<varname>POLYGON</varname>が妥当であること"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1102
 #, no-c-format
 msgid "elements do not overlap (i.e. their interiors must not intersect)"
 msgstr "要素がオーバラップしない (内部同士がインタセクトしない)こと"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1105
 #, no-c-format
 msgid "elements touch only at points (i.e. not along a line)"
 msgstr "要素同士の接触が点でけである (線に沿って接触しない)こと"
 
 #. Tag: emphasis
-#: using_postgis_dataman.xml:1114
 #, no-c-format
 msgid ""
 "<emphasis role=\"bold\">(n)</emphasis> is a valid <varname>MULTIPOLYGON</"
@@ -1999,25 +1796,21 @@ msgstr ""
 "emphasis>は不正です。"
 
 #. Tag: emphasis
-#: using_postgis_dataman.xml:1130
 #, no-c-format
 msgid "<emphasis>(n)</emphasis>"
 msgstr "<emphasis>(n)</emphasis>"
 
 #. Tag: emphasis
-#: using_postgis_dataman.xml:1140
 #, no-c-format
 msgid "<emphasis>(o)</emphasis>"
 msgstr "<emphasis>(o)</emphasis>"
 
 #. Tag: emphasis
-#: using_postgis_dataman.xml:1150
 #, no-c-format
 msgid "<emphasis>(p)</emphasis>"
 msgstr "<emphasis>(p)</emphasis>"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1158
 #, no-c-format
 msgid ""
 "These rules mean that valid polygonal geometry is also <emphasis>simple</"
@@ -2027,7 +1820,6 @@ msgstr ""
 "示しています。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1161
 #, no-c-format
 msgid ""
 "For linear geometry the only validity rule is that <varname>LINESTRING</"
@@ -2040,7 +1832,6 @@ msgstr ""
 "いうのが唯一の妥当性規則です。単純でない (自己交差がある)ラインは妥当です。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1169
 #, no-c-format
 msgid ""
 "<varname>POINT</varname> and <varname>MULTIPOINT</varname> geometries have "
@@ -2050,13 +1841,11 @@ msgstr ""
 "ません。"
 
 #. Tag: title
-#: using_postgis_dataman.xml:1175
 #, no-c-format
 msgid "Managing Validity"
 msgstr "妥当性の管理"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1177
 #, no-c-format
 msgid ""
 "PostGIS allows creating and storing both valid and invalid Geometry. This "
@@ -2070,7 +1859,6 @@ msgstr ""
 "であることもあります。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1183
 #, no-c-format
 msgid ""
 "Many of the functions provided by PostGIS rely on the assumption that "
@@ -2094,7 +1882,6 @@ msgstr ""
 "より、PostGIS関数を安全に連鎖させられます。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1196
 #, no-c-format
 msgid ""
 "If you encounter unexpected error messages when calling PostGIS functions "
@@ -2108,7 +1895,6 @@ msgstr ""
 "確認を検討して下さい。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1203
 #, no-c-format
 msgid ""
 "If a function reports an error with valid inputs, then you may have found an "
@@ -2122,7 +1908,6 @@ msgstr ""
 "合も同様です。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1210
 #, no-c-format
 msgid ""
 "To test if a geometry is valid use the <xref linkend=\"ST_IsValid\"/> "
@@ -2132,7 +1917,6 @@ msgstr ""
 "す。次のようにします。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1214
 #, no-c-format
 msgid ""
 "Information about the nature and location of an geometry invalidity are "
@@ -2142,7 +1926,6 @@ msgstr ""
 "linkend=\"ST_IsValidDetail\"/>関数で得られます。次のようにします。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1219
 #, no-c-format
 msgid ""
 "In some situations it is desirable to correct invalid geometry "
@@ -2155,7 +1938,6 @@ msgstr ""
 "不正な入力を<emphasis>許す</emphasis>特別な関数です)。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1224
 #, no-c-format
 msgid ""
 "By default, PostGIS does not check for validity when loading geometry, "
@@ -2169,13 +1951,11 @@ msgstr ""
 "することができます。次のようにします。"
 
 #. Tag: title
-#: using_postgis_dataman.xml:1236
 #, no-c-format
 msgid "Spatial Reference Systems"
 msgstr "空間参照系"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1238
 #, no-c-format
 msgid ""
 "A <ulink url=\"https://en.wikipedia.org/wiki/"
@@ -2189,7 +1969,6 @@ msgstr ""
 "参照するかを定義しています。SRSには次の通り三種あります。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1244
 #, no-c-format
 msgid ""
 "A <emphasis role=\"bold\">geodetic</emphasis> SRS uses angular coordinates "
@@ -2199,7 +1978,6 @@ msgstr ""
 "応付けられる極座標系 (経度と緯度)を使います。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1247
 #, no-c-format
 msgid ""
 "A <emphasis role=\"bold\">projected</emphasis> SRS uses a mathematical "
@@ -2221,7 +1999,6 @@ msgstr ""
 "なっています。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1258
 #, no-c-format
 msgid ""
 "A <emphasis role=\"bold\">local</emphasis> SRS is a Cartesian coordinate "
@@ -2232,7 +2009,6 @@ msgstr ""
 "カルト座標系です。PostGISではSRID値を0に指定します。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1263
 #, no-c-format
 msgid ""
 "There are many different spatial reference systems in use. Common SRSes are "
@@ -2248,7 +2024,6 @@ msgstr ""
 "す。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1272
 #, no-c-format
 msgid ""
 "A geometry is associated with a Spatial Reference System by its SRID value, "
@@ -2267,7 +2042,6 @@ msgstr ""
 "は<code>SRID=n;</code>を前置することでSRIDに対応できます。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1280
 #, no-c-format
 msgid ""
 "Spatial functions processing pairs of geometries (such as <link "
@@ -2287,13 +2061,11 @@ msgstr ""
 "るジオメトリは、入力ジオメトリと同じ空間参照系になります。"
 
 #. Tag: title
-#: using_postgis_dataman.xml:1291
 #, no-c-format
 msgid "SPATIAL_REF_SYS Table"
 msgstr "SPATIAL_REF_SYSテーブル"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1293
 #, no-c-format
 msgid ""
 "The <varname>SPATIAL_REF_SYS</varname> table used by PostGIS is an OGC-"
@@ -2306,25 +2078,21 @@ msgstr ""
 "持ち、文字列で座標系の記述を持っています。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1299
 #, no-c-format
 msgid "The <varname>spatial_ref_sys</varname> table definition is:"
 msgstr "<varname>spatial_ref_sys</varname>の定義は次の通りです。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1303 using_postgis_dataman.xml:1514
 #, no-c-format
 msgid "The columns are:"
 msgstr "カラムは次の通りです。"
 
 #. Tag: term
-#: using_postgis_dataman.xml:1307 using_postgis_dataman.xml:1545
 #, no-c-format
 msgid "srid"
 msgstr "srid"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1310
 #, no-c-format
 msgid ""
 "An integer code that uniquely identifies the <ulink url=\"http://en."
@@ -2335,13 +2103,11 @@ msgstr ""
 "Reference System</ulink> (SRS, 空間参照系)で一意に識別される整数コードです。"
 
 #. Tag: term
-#: using_postgis_dataman.xml:1316
 #, no-c-format
 msgid "auth_name"
 msgstr "auth_name"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1319
 #, no-c-format
 msgid ""
 "The name of the standard or standards body that is being cited for this "
@@ -2352,13 +2118,11 @@ msgstr ""
 "「EPSG」は妥当な<varname>auth_name</varname>です。"
 
 #. Tag: term
-#: using_postgis_dataman.xml:1326
 #, no-c-format
 msgid "auth_srid"
 msgstr "auth_srid"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1329
 #, no-c-format
 msgid ""
 "The ID of the Spatial Reference System as defined by the Authority cited in "
@@ -2368,13 +2132,11 @@ msgstr ""
 "ます。ここがEPSGの場合には、これはEPSGコードです。"
 
 #. Tag: term
-#: using_postgis_dataman.xml:1336
 #, no-c-format
 msgid "srtext"
 msgstr "srtext"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1339
 #, no-c-format
 msgid ""
 "The Well-Known Text representation of the Spatial Reference System. An "
@@ -2384,7 +2146,6 @@ msgstr ""
 "なります。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1344
 #, no-c-format
 msgid ""
 "For a discussion of SRS WKT, see the OGC standard <ulink url=\"http://docs."
@@ -2396,13 +2157,11 @@ msgstr ""
 "reference systems</ulink>をご覧下さい。"
 
 #. Tag: term
-#: using_postgis_dataman.xml:1351
 #, no-c-format
 msgid "proj4text"
 msgstr "proj4text"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1354
 #, no-c-format
 msgid ""
 "PostGIS uses the PROJ library to provide coordinate transformation "
@@ -2414,7 +2173,6 @@ msgstr ""
 "入ります。たとえば次のようになります。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1361
 #, no-c-format
 msgid ""
 "For more information see the <ulink url=\"https://proj.org/\">PROJ web site</"
@@ -2428,7 +2186,6 @@ msgstr ""
 "あります。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1370
 #, no-c-format
 msgid ""
 "When retrieving spatial reference system definitions for use in "
@@ -2436,7 +2193,6 @@ msgid ""
 msgstr "投影変換で空間参照系の定義を使用する場合には、次の戦略を取ります。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1374
 #, no-c-format
 msgid ""
 "If <varname>auth_name</varname> and <varname>auth_srid</varname> are present "
@@ -2446,7 +2202,6 @@ msgstr ""
 "場合には、これに基づいてPROJSRSを使います (存在する場合)。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1378
 #, no-c-format
 msgid ""
 "If <varname>srtext</varname> is present create a SRS using it, if possible."
@@ -2455,7 +2210,6 @@ msgstr ""
 "す。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1381
 #, no-c-format
 msgid ""
 "If <varname>proj4text</varname> is present create a SRS using it, if "
@@ -2465,13 +2219,11 @@ msgstr ""
 "ます。"
 
 #. Tag: title
-#: using_postgis_dataman.xml:1387
 #, no-c-format
 msgid "User-Defined Spatial Reference Systems"
 msgstr "ユーザ定義空間参照系"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1389
 #, no-c-format
 msgid ""
 "The PostGIS <varname>spatial_ref_sys</varname> table contains over 3000 of "
@@ -2492,7 +2244,6 @@ msgstr ""
 "のであり、目的の範囲外で使用する場合は意味を持たない点に注意してください。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1399
 #, no-c-format
 msgid ""
 "A resource for finding spatial reference systems not defined in the core set "
@@ -2504,7 +2255,6 @@ msgstr ""
 "ulink>にあります。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1401
 #, no-c-format
 msgid ""
 "Some commonly used spatial reference systems are: <ulink url=\"http://"
@@ -2531,7 +2281,6 @@ msgstr ""
 "ulink>を参照してください)。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1410
 #, no-c-format
 msgid ""
 "US states use State Plane spatial reference systems (meter or feet based) - "
@@ -2547,7 +2296,6 @@ msgstr ""
 "る必要があります。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1416
 #, no-c-format
 msgid ""
 "You can even define non-Earth-based coordinate systems, such as <ulink "
@@ -2562,7 +2310,6 @@ msgstr ""
 "でなくメートル単位で長さや近接測定値を取得することができます。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1422
 #, no-c-format
 msgid ""
 "Here is an example of loading a custom coordinate system using an unassigned "
@@ -2572,19 +2319,16 @@ msgstr ""
 "ロードする例を次に示します。"
 
 #. Tag: title
-#: using_postgis_dataman.xml:1432
 #, no-c-format
 msgid "Spatial Tables"
 msgstr "空間テーブル"
 
 #. Tag: title
-#: using_postgis_dataman.xml:1435
 #, no-c-format
 msgid "Creating a Spatial Table"
 msgstr "空間テーブルを作る"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1437
 #, no-c-format
 msgid ""
 "You can create a table to store geometry data using the <ulink url=\"https://"
@@ -2600,7 +2344,6 @@ msgstr ""
 "るジオメトリカラムを持つテーブルを生成します。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1445
 #, no-c-format
 msgid ""
 "The <varname>geometry</varname> type supports two optional <emphasis "
@@ -2610,7 +2353,6 @@ msgstr ""
 "role=\"bold\">型修飾子</emphasis>に対応しています。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1449
 #, no-c-format
 msgid ""
 "the <emphasis role=\"bold\">spatial type modifier</emphasis> restricts the "
@@ -2632,7 +2374,6 @@ msgstr ""
 "許します。同様に、'POINTZM'では4次元 (XYZM)データが求められます。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1460
 #, no-c-format
 msgid ""
 "the <emphasis role=\"bold\">SRID modifier</emphasis> restricts the <link "
@@ -2644,38 +2385,32 @@ msgstr ""
 "省略した場合には、デフォルトは0となります。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1469
 #, no-c-format
 msgid "Examples of creating tables with geometry columns:"
 msgstr "ジオグラフィカラムを持つテーブルの生成の例を次に挙げます。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1472
 #, no-c-format
 msgid "Create a table holding any kind of geometry with the default SRID:"
 msgstr "デフォルトSRIDであらゆる種類のジオメトリを保持するテーブルの生成:"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1476
 #, no-c-format
 msgid "Create a table with 2D POINT geometry with the default SRID:"
 msgstr "2次元ポイントでSRIDがデフォルトのテーブル作成:"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1480
 #, no-c-format
 msgid "Create a table with 3D (XYZ) POINTs and an explicit SRID of 3005:"
 msgstr "3次元 (XYZ)ポイントでSRIDが3005のテーブル作成:"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1484
 #, no-c-format
 msgid ""
 "Create a table with 4D (XYZM) LINESTRING geometry with the default SRID:"
 msgstr "4次元 (XYZM)ラインストリングでSRIDがデフォルトのテーブル作成:"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1488
 #, no-c-format
 msgid ""
 "Create a table with 2D POLYGON geometry with the SRID 4267 (NAD 1927 long "
@@ -2683,7 +2418,6 @@ msgid ""
 msgstr "2次元ポリゴンでSRIDが4276 (NAD 1927地理座標系)のテーブル作成:"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1493
 #, no-c-format
 msgid ""
 "It is possible to have more than one geometry column in a table. This can be "
@@ -2698,13 +2432,11 @@ msgstr ""
 "現できます。次に3次元ラインストリングを格納するカラムを追加する例を示します。"
 
 #. Tag: title
-#: using_postgis_dataman.xml:1503
 #, no-c-format
 msgid "GEOMETRY_COLUMNS View"
 msgstr "GEOMETRY_COLUMNSビュー"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1505
 #, no-c-format
 msgid ""
 "The OGC <emphasis>Simple Features Specification for SQL</emphasis> defines "
@@ -2721,13 +2453,11 @@ msgstr ""
 "メタデータ情報が常に現在定義されているテーブルやビューと矛盾しなくなります。"
 
 #. Tag: term
-#: using_postgis_dataman.xml:1518
 #, no-c-format
 msgid "f_table_catalog, f_table_schema, f_table_name"
 msgstr "f_table_catalog, f_table_schema, f_table_name"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1521
 #, no-c-format
 msgid ""
 "The fully qualified name of the feature table containing the geometry "
@@ -2741,31 +2471,26 @@ msgstr ""
 "です)。"
 
 #. Tag: term
-#: using_postgis_dataman.xml:1529
 #, no-c-format
 msgid "f_geometry_column"
 msgstr "f_geometry_column"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1532
 #, no-c-format
 msgid "The name of the geometry column in the feature table."
 msgstr "フィーチャーテーブル内のジオメトリカラムの名前。"
 
 #. Tag: term
-#: using_postgis_dataman.xml:1537
 #, no-c-format
 msgid "coord_dimension"
 msgstr "coord_dimension"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1540
 #, no-c-format
 msgid "The coordinate dimension (2, 3 or 4) of the column."
 msgstr "カラムの座標次元 (2, 3, 4)。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1548
 #, no-c-format
 msgid ""
 "The ID of the spatial reference system used for the coordinate geometry in "
@@ -2777,13 +2502,11 @@ msgstr ""
 "linkend=\"spatial_ref_sys_table\"/>を参照して下さい)。"
 
 #. Tag: term
-#: using_postgis_dataman.xml:1556
 #, no-c-format
 msgid "type"
 msgstr "type"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1559
 #, no-c-format
 msgid ""
 "The type of the spatial object. To restrict the spatial column to a single "
@@ -2801,13 +2524,11 @@ msgstr ""
 "す。"
 
 #. Tag: title
-#: using_postgis_dataman.xml:1572
 #, no-c-format
 msgid "Manually Registering Geometry Columns"
 msgstr "手動でジオメトリカラムをgeometry_columnsに登録する"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1574
 #, no-c-format
 msgid ""
 "Two of the cases where you may need this are the case of SQL Views and bulk "
@@ -2827,7 +2548,6 @@ msgstr ""
 "す。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1582
 #, no-c-format
 msgid ""
 "Although the old-constraint based method is still supported, a constraint-"
@@ -2841,32 +2561,27 @@ msgstr ""
 "制約に基づくカラムの定義とを行っています。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1586
 #, no-c-format
 msgid "If we run in psql"
 msgstr "psqlで次を実行します。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1588
 #, no-c-format
 msgid ""
 "We observe they are defined differently -- one is typmod, one is constraint"
 msgstr "型修飾子と制約に基づくのとでは異なった定義になっているのが見えます。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1590
 #, no-c-format
 msgid "In geometry_columns, they both register correctly"
 msgstr "geometry_columnsでは、両方とも正しく登録されています。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1593
 #, no-c-format
 msgid "However -- if we were to create a view like this"
 msgstr "しかし、次のようにビューを作ろうとします。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1595
 #, no-c-format
 msgid ""
 "The typmod based geom view column registers correctly, but the constraint "
@@ -2876,7 +2591,6 @@ msgstr ""
 "しく登録されません。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1599
 #, no-c-format
 msgid ""
 "This may change in future versions of PostGIS, but for now to force the "
@@ -2886,13 +2600,11 @@ msgstr ""
 "基づくビューカラムを正しく登録させるには、次のようにします。"
 
 #. Tag: title
-#: using_postgis_dataman.xml:1609
 #, no-c-format
 msgid "Loading Spatial Data"
 msgstr "空間データのロード"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1611
 #, no-c-format
 msgid ""
 "Once you have created a spatial table, you are ready to upload spatial data "
@@ -2906,13 +2618,11 @@ msgstr ""
 "う、という二つの方法があります。"
 
 #. Tag: title
-#: using_postgis_dataman.xml:1617
 #, no-c-format
 msgid "Using SQL to Load Data"
 msgstr "SQLを使ってロードする"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1619
 #, no-c-format
 msgid ""
 "If spatial data can be converted to a text representation (as either WKT or "
@@ -2926,7 +2636,6 @@ msgstr ""
 "PostGIS/PostgreSQLに一括読み込みできます。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1624
 #, no-c-format
 msgid ""
 "A SQL load file (<filename>roads.sql</filename> for example) might look like "
@@ -2936,7 +2645,6 @@ msgstr ""
 "になるでしょう。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1629
 #, no-c-format
 msgid "The SQL file can be loaded into PostgreSQL using <code>psql</code>:"
 msgstr ""
@@ -2944,13 +2652,11 @@ msgstr ""
 "ます。"
 
 #. Tag: title
-#: using_postgis_dataman.xml:1635
 #, no-c-format
 msgid "Using the Shapefile Loader"
 msgstr "シェープファイルローダを使う"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1637
 #, no-c-format
 msgid ""
 "The <filename>shp2pgsql</filename> data loader converts Shapefiles into SQL "
@@ -2964,7 +2670,6 @@ msgstr ""
 "る、いくつかの操作モードがあります。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1642
 #, no-c-format
 msgid ""
 "There is also a <filename>shp2pgsql-gui</filename> graphical interface with "
@@ -2978,19 +2683,16 @@ msgstr ""
 "簡単に使用できます。PgAdminIIIのプラグインとすることもできます。"
 
 #. Tag: term
-#: using_postgis_dataman.xml:1650
 #, no-c-format
 msgid "(c|a|d|p) These are mutually exclusive options:"
 msgstr "(c|a|d|p) 相互に排他的なオプションです。"
 
 #. Tag: term
-#: using_postgis_dataman.xml:1655
 #, no-c-format
 msgid "<term>-c</term>"
 msgstr "<term>-c</term>"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1657
 #, no-c-format
 msgid ""
 "Creates a new table and populates it from the Shapefile. <emphasis>This is "
@@ -3000,13 +2702,11 @@ msgstr ""
 "<emphasis>これがデフォルトモードです</emphasis>。"
 
 #. Tag: term
-#: using_postgis_dataman.xml:1665
 #, no-c-format
 msgid "<term>-a</term>"
 msgstr "<term>-a</term>"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1667
 #, no-c-format
 msgid ""
 "Appends data from the Shapefile into the database table. Note that to use "
@@ -3018,13 +2718,11 @@ msgstr ""
 "じデータ型を持つ必要があります。"
 
 #. Tag: term
-#: using_postgis_dataman.xml:1676
 #, no-c-format
 msgid "<term>-d</term>"
 msgstr "<term>-d</term>"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1678
 #, no-c-format
 msgid ""
 "Drops the database table before creating a new table with the data in the "
@@ -3034,13 +2732,11 @@ msgstr ""
 "テーブルを削除します。"
 
 #. Tag: term
-#: using_postgis_dataman.xml:1685
 #, no-c-format
 msgid "<term>-p</term>"
 msgstr "<term>-p</term>"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1687
 #, no-c-format
 msgid ""
 "Only produces the table creation SQL code, without adding any actual data. "
@@ -3051,25 +2747,21 @@ msgstr ""
 "ドは、テーブル作成とデータロードとを完全に分けたい場合に使用します。"
 
 #. Tag: term
-#: using_postgis_dataman.xml:1700
 #, no-c-format
 msgid "<term>-?</term>"
 msgstr "<term>-?</term>"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1702
 #, no-c-format
 msgid "Display help screen."
 msgstr "ヘルプ画面を表示します。"
 
 #. Tag: term
-#: using_postgis_dataman.xml:1709
 #, no-c-format
 msgid "<term>-D</term>"
 msgstr "<term>-D</term>"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1711
 #, no-c-format
 msgid ""
 "Use the PostgreSQL \"dump\" format for the output data. This can be combined "
@@ -3081,13 +2773,11 @@ msgstr ""
 "きます。大きなデータセットではこちらを使用して下さい。"
 
 #. Tag: term
-#: using_postgis_dataman.xml:1720
 #, no-c-format
 msgid "-s [&lt;FROM_SRID&gt;:]&lt;SRID&gt;"
 msgstr "-s [&lt;FROM_SRID&gt;:]&lt;SRID&gt;"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1722
 #, no-c-format
 msgid ""
 "Creates and populates the geometry tables with the specified SRID. "
@@ -3099,29 +2789,24 @@ msgstr ""
 "リは変更先SRIDに投影変換します。"
 
 #. Tag: term
-#: using_postgis_dataman.xml:1732
 #, no-c-format
 msgid "<term>-k</term>"
 msgstr "<term>-k</term>"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1734
 #, no-c-format
 msgid ""
-"Keep identifiers' case (column, schema and attributes). Note that attributes "
-"in Shapefile are all UPPERCASE."
+"Preserve the case of table, schema and column names. By default, "
+"<command>shp2pgsql</command> lowercases ASCII letters in these names. UTF-8 "
+"characters outside ASCII retain their original spelling."
 msgstr ""
-"識別子 (カラム、スキーマおよび属性)の大文字小文字を保持します。シェープファイ"
-"ルの属性は全て大文字であることに注意して下さい。"
 
 #. Tag: term
-#: using_postgis_dataman.xml:1742
 #, no-c-format
 msgid "<term>-i</term>"
 msgstr "<term>-i</term>"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1744
 #, no-c-format
 msgid ""
 "Coerce all integers to standard 32-bit integers, do not create 64-bit "
@@ -3131,25 +2816,21 @@ msgstr ""
 "しても、64ビットのbigintを生成しません。"
 
 #. Tag: term
-#: using_postgis_dataman.xml:1752
 #, no-c-format
 msgid "<term>-I</term>"
 msgstr "<term>-I</term>"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1754
 #, no-c-format
 msgid "Create a GiST index on the geometry column."
 msgstr "ジオメトリカラムにGiSTインデックスを生成します。"
 
 #. Tag: term
-#: using_postgis_dataman.xml:1761
 #, no-c-format
 msgid "<term>-m</term>"
 msgstr "<term>-m</term>"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1763
 #, no-c-format
 msgid ""
 "-m <filename>a_file_name</filename> Specify a file containing a set of "
@@ -3162,13 +2843,11 @@ msgstr ""
 "りで二つの名前を持ち、行頭行末に空白を入れません。例を次に示します。"
 
 #. Tag: term
-#: using_postgis_dataman.xml:1774
 #, no-c-format
 msgid "<term>-S</term>"
 msgstr "<term>-S</term>"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1776
 #, no-c-format
 msgid ""
 "Generate simple geometries instead of MULTI geometries. Will only succeed if "
@@ -3180,13 +2859,11 @@ msgstr ""
 "MULTIPOINT)場合にのみ成功します。"
 
 #. Tag: term
-#: using_postgis_dataman.xml:1785
 #, no-c-format
 msgid "-t &lt;dimensionality&gt;"
 msgstr "-t &lt;次元&gt;"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1787
 #, no-c-format
 msgid ""
 "Force the output geometry to have the specified dimensionality. Use the "
@@ -3196,7 +2873,6 @@ msgstr ""
 "字列を使います。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1791
 #, no-c-format
 msgid ""
 "If the input has fewer dimensions that specified, the output will have those "
@@ -3207,13 +2883,11 @@ msgstr ""
 "合には、外されます。"
 
 #. Tag: term
-#: using_postgis_dataman.xml:1800
 #, no-c-format
 msgid "<term>-w</term>"
 msgstr "<term>-w</term>"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1802
 #, no-c-format
 msgid ""
 "Output WKT format, instead of WKB. Note that this can introduce coordinate "
@@ -3223,13 +2897,11 @@ msgstr ""
 "意が必要です。"
 
 #. Tag: term
-#: using_postgis_dataman.xml:1810
 #, no-c-format
 msgid "<term>-e</term>"
 msgstr "<term>-e</term>"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1812
 #, no-c-format
 msgid ""
 "Execute each statement on its own, without using a transaction. This allows "
@@ -3243,13 +2915,11 @@ msgstr ""
 "グを指定している場合には使えません。"
 
 #. Tag: term
-#: using_postgis_dataman.xml:1822
 #, no-c-format
 msgid "-W &lt;encoding&gt;"
 msgstr "-W &lt;エンコーディング&gt;"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1824
 #, no-c-format
 msgid ""
 "Specify encoding of the input data (dbf file). When used, all attributes of "
@@ -3264,13 +2934,11 @@ msgstr ""
 "データベースが内部利用のために設定したエンコーディングに再変換できます。"
 
 #. Tag: term
-#: using_postgis_dataman.xml:1834
 #, no-c-format
 msgid "-N &lt;policy&gt;"
 msgstr "-N &lt;方針&gt;"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1836
 #, no-c-format
 msgid "NULL geometries handling policy (insert*,skip,abort)"
 msgstr ""
@@ -3278,13 +2946,11 @@ msgstr ""
 "す。"
 
 #. Tag: term
-#: using_postgis_dataman.xml:1842
 #, no-c-format
 msgid "<term>-n</term>"
 msgstr "<term>-n</term>"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1844
 #, no-c-format
 msgid ""
 "-n Only import DBF file. If your data has no corresponding shapefile, it "
@@ -3298,13 +2964,11 @@ msgstr ""
 "くない時のみ使用します。"
 
 #. Tag: term
-#: using_postgis_dataman.xml:1852
 #, no-c-format
 msgid "<term>-G</term>"
 msgstr "<term>-G</term>"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1854
 #, no-c-format
 msgid ""
 "Use geography type instead of geometry (requires lon/lat data) in WGS84 long "
@@ -3314,13 +2978,11 @@ msgstr ""
 "す (経度緯度データが必要です)。"
 
 #. Tag: term
-#: using_postgis_dataman.xml:1860
 #, no-c-format
 msgid "-T &lt;tablespace&gt;"
 msgstr "-T &lt;tablespace&gt;"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1862
 #, no-c-format
 msgid ""
 "Specify the tablespace for the new table. Indexes will still use the default "
@@ -3332,13 +2994,11 @@ msgstr ""
 "ブル空間を用いるべき時に関する良い文書があります。"
 
 #. Tag: term
-#: using_postgis_dataman.xml:1870
 #, no-c-format
 msgid "-X &lt;tablespace&gt;"
 msgstr "-X &lt;tablespace&gt;"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1872
 #, no-c-format
 msgid ""
 "Specify the tablespace for the new table's indexes. This applies to the "
@@ -3349,13 +3009,11 @@ msgstr ""
 "適用されます。"
 
 #. Tag: term
-#: using_postgis_dataman.xml:1879
 #, no-c-format
 msgid "<term>-Z</term>"
 msgstr "<term>-Z</term>"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1881
 #, no-c-format
 msgid ""
 "When used, this flag will prevent the generation of <code>ANALYZE</code> "
@@ -3367,7 +3025,6 @@ msgstr ""
 "ます。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1890
 #, no-c-format
 msgid ""
 "An example session using the loader to create an input file and loading it "
@@ -3377,19 +3034,16 @@ msgstr ""
 "す。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1897
 #, no-c-format
 msgid "A conversion and load can be done in one step using UNIX pipes:"
 msgstr "変換とアップロードはUNIXのパイプを使うと一回で実行できます。"
 
 #. Tag: title
-#: using_postgis_dataman.xml:1906
 #, no-c-format
 msgid "Extracting Spatial Data"
 msgstr "空間データの抽出"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1908
 #, no-c-format
 msgid ""
 "Spatial data can be extracted from the database using either SQL or the "
@@ -3400,13 +3054,11 @@ msgstr ""
 "テーブルで比較とクエリに使用できる関数を示します。"
 
 #. Tag: title
-#: using_postgis_dataman.xml:1914
 #, no-c-format
 msgid "Using SQL to Extract Data"
 msgstr "SQLを使ってデータを抽出する"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1916
 #, no-c-format
 msgid ""
 "The most straightforward way of extracting spatial data out of the database "
@@ -3418,7 +3070,6 @@ msgstr ""
 "イルにダンプすることです。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1923
 #, no-c-format
 msgid ""
 "There will be times when some kind of restriction is necessary to cut down "
@@ -3431,26 +3082,22 @@ msgstr ""
 "空間に制限をかけるには次の関数を使います。"
 
 #. Tag: term
-#: using_postgis_dataman.xml:1931
 #, no-c-format
 msgid "ST_Intersects"
 msgstr "ST_Intersects"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1934
 #, no-c-format
 msgid "This function tells whether two geometries share any space."
 msgstr ""
 "この関数は、二つのジオメトリが空間を共有しているかどうかをテストします。"
 
 #. Tag: term
-#: using_postgis_dataman.xml:1939
 #, no-c-format
 msgid "<term>=</term>"
 msgstr "<term>=</term>"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1942
 #, no-c-format
 msgid ""
 "This tests whether two geometries are geometrically identical. For example, "
@@ -3462,7 +3109,6 @@ msgstr ""
 "見ることができます (これは同じとなります)。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1950
 #, no-c-format
 msgid ""
 "Next, you can use these operators in queries. Note that when specifying "
@@ -3476,7 +3122,6 @@ msgstr ""
 "空の空間参照系番号で、ここでのデータに合致しています。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1958
 #, no-c-format
 msgid ""
 "The above query would return the single record from the \"ROADS_GEOM\" table "
@@ -3486,7 +3131,6 @@ msgstr ""
 "します。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1961
 #, no-c-format
 msgid ""
 "To check whether some of the roads passes in the area defined by a polygon:"
@@ -3495,7 +3139,6 @@ msgstr ""
 "す。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1967
 #, no-c-format
 msgid ""
 "The most common spatial query will probably be a \"frame-based\" query, used "
@@ -3507,7 +3150,6 @@ msgstr ""
 "ウェブマッパのようなクライアントソフトウェアに使われます。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1970
 #, no-c-format
 msgid ""
 "When using the \"&amp;&amp;\" operator, you can specify either a BOX3D as "
@@ -3519,13 +3161,11 @@ msgstr ""
 "比較に使われます。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1974
 #, no-c-format
 msgid "Using a \"BOX3D\" object for the frame, such a query looks like this:"
 msgstr "次に示すクエリのように、フレームにBOX3Dオブジェクトを使います。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1978
 #, no-c-format
 msgid ""
 "Note the use of the SRID 312, to specify the projection of the envelope."
@@ -3533,13 +3173,11 @@ msgstr ""
 "エンベロープの投影を指定するためにSRID 312を使っていることに注意して下さい。"
 
 #. Tag: title
-#: using_postgis_dataman.xml:1984
 #, no-c-format
 msgid "Using the Shapefile Dumper"
 msgstr "ダンパを使う"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1986
 #, no-c-format
 msgid ""
 "The <filename>pgsql2shp</filename> table dumper connects to the database and "
@@ -3551,79 +3189,66 @@ msgstr ""
 "のです。基本的な文は次の通りです。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1994
 #, no-c-format
 msgid "The commandline options are:"
 msgstr "コマンドラインオプションは次の通りです。"
 
 #. Tag: term
-#: using_postgis_dataman.xml:1998
 #, no-c-format
 msgid "-f &lt;filename&gt;"
 msgstr "-f &lt;ファイル名&gt;"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2001
 #, no-c-format
 msgid "Write the output to a particular filename."
 msgstr "特定のファイル名に出力を書きこみます。"
 
 #. Tag: term
-#: using_postgis_dataman.xml:2006
 #, no-c-format
 msgid "-h &lt;host&gt;"
 msgstr "-h &lt;ホスト&gt;"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2009
 #, no-c-format
 msgid "The database host to connect to."
 msgstr "接続先データベースのホスト名。"
 
 #. Tag: term
-#: using_postgis_dataman.xml:2014
 #, no-c-format
 msgid "-p &lt;port&gt;"
 msgstr "-p &lt;ポート&gt;"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2017
 #, no-c-format
 msgid "The port to connect to on the database host."
 msgstr "接続先データベースのポート。"
 
 #. Tag: term
-#: using_postgis_dataman.xml:2022
 #, no-c-format
 msgid "-P &lt;password&gt;"
 msgstr "-P &lt;パスワード&gt;"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2025
 #, no-c-format
 msgid "The password to use when connecting to the database."
 msgstr "データベースに接続するためのパスワード。"
 
 #. Tag: term
-#: using_postgis_dataman.xml:2030
 #, no-c-format
 msgid "-u &lt;user&gt;"
 msgstr "-u &lt;ユーザ名&gt;"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2033
 #, no-c-format
 msgid "The username to use when connecting to the database."
 msgstr "データベースに接続する際のユーザ名。"
 
 #. Tag: term
-#: using_postgis_dataman.xml:2038
 #, no-c-format
 msgid "-g &lt;geometry column&gt;"
 msgstr "-g &lt;ジオメトリカラム&gt;"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2041
 #, no-c-format
 msgid ""
 "In the case of tables with multiple geometry columns, the geometry column to "
@@ -3633,13 +3258,11 @@ msgstr ""
 "るジオメトリカラム。"
 
 #. Tag: term
-#: using_postgis_dataman.xml:2047
 #, no-c-format
 msgid "<term>-b</term>"
 msgstr "<term>-b</term>"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2050
 #, no-c-format
 msgid ""
 "Use a binary cursor. This will make the operation faster, but will not work "
@@ -3649,13 +3272,11 @@ msgstr ""
 "メトリ属性がテキストへのキャストを持っていない場合には、動作しません。"
 
 #. Tag: term
-#: using_postgis_dataman.xml:2057
 #, no-c-format
 msgid "<term>-r</term>"
 msgstr "<term>-r</term>"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2060
 #, no-c-format
 msgid ""
 "Raw mode. Do not drop the <varname>gid</varname> field, or escape column "
@@ -3665,31 +3286,32 @@ msgstr ""
 "してはいけません。"
 
 #. Tag: term
-#: using_postgis_dataman.xml:2066
 #, no-c-format
 msgid "-m <varname>filename</varname>"
 msgstr "-m <varname>ファイル名</varname>"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2068
 #, no-c-format
 msgid ""
-"Remap identifiers to ten character names. The content of the file is lines "
-"of two symbols separated by a single white space and no trailing or leading "
-"space: VERYLONGSYMBOL SHORTONE ANOTHERVERYLONGSYMBOL SHORTER etc."
+"Remap identifiers to names of at most ten bytes. DBF field names are clipped "
+"at a character boundary. By default, <command>pgsql2shp</command> uppercases "
+"ASCII letters and preserves other characters."
 msgstr ""
-"識別名を10文字名に再割り当てします。 ファイルの中身は、一つの空白で区切られ、"
-"前と後に空白が無い二つのシンボルの行からなります。VERYLONGSYMBOL SHORTONE "
-"ANOTHERVERYLONGSYMBOL SHORTER等となります。"
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"The content of the file is lines of two symbols separated by a single white "
+"space and no trailing or leading space: VERYLONGSYMBOL SHORTONE "
+"ANOTHERVERYLONGSYMBOL SHORTER etc."
+msgstr ""
 
 #. Tag: title
-#: using_postgis_dataman.xml:2081
 #, no-c-format
 msgid "Spatial Indexes"
 msgstr "空間インデックス"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2083
 #, no-c-format
 msgid ""
 "Spatial indexes make using a spatial database for large data sets possible. "
@@ -3703,7 +3325,6 @@ msgstr ""
 "ド探索のために早く移動できる構造を構築するので、検索速度が向上します。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2089
 #, no-c-format
 msgid ""
 "The B-tree index method commonly used for attribute data is not very useful "
@@ -3722,7 +3343,6 @@ msgstr ""
 "デックス手法を提供していることです。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2099
 #, no-c-format
 msgid ""
 "<emphasis role=\"bold\">GiST (Generalized Search Tree)</emphasis> indexes "
@@ -3739,7 +3359,6 @@ msgstr ""
 "多目的なインデックス手法で、非常に良好な問い合わせ効率を提供しています。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2109
 #, no-c-format
 msgid ""
 "<emphasis role=\"bold\">BRIN (Block Range Index)</emphasis> indexes operate "
@@ -3755,7 +3374,6 @@ msgstr ""
 "に小さくなります。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2119
 #, no-c-format
 msgid ""
 "<emphasis role=\"bold\">SP-GiST (Space-Partitioned Generalized Search Tree)</"
@@ -3767,7 +3385,6 @@ msgstr ""
 "インデックス手法です。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2126
 #, no-c-format
 msgid ""
 "Spatial indexes store only the bounding box of geometries. Spatial queries "
@@ -3786,7 +3403,6 @@ msgstr ""
 "詳細情報については<xref linkend=\"using-query-indexes\"/>をご覧下さい。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2134
 #, no-c-format
 msgid ""
 "See also the <ulink url=\"https://postgis.net/workshops/postgis-intro/"
@@ -3800,13 +3416,11 @@ msgstr ""
 "manual</ulink>もご覧下さい。"
 
 #. Tag: title
-#: using_postgis_dataman.xml:2140
 #, no-c-format
 msgid "GiST Indexes"
 msgstr "GiSTインデックス"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2142
 #, no-c-format
 msgid ""
 "GiST stands for \"Generalized Search Tree\" and is a generic form of "
@@ -3829,7 +3443,6 @@ msgstr ""
 "ulink>をご覧ください。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2152
 #, no-c-format
 msgid ""
 "Once a spatial data table exceeds a few thousand rows, you will want to "
@@ -3842,14 +3455,12 @@ msgstr ""
 "デックスを属性フィールドに追加します)。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2157
 #, no-c-format
 msgid ""
 "The syntax for building a GiST index on a \"geometry\" column is as follows:"
 msgstr "GiSTインデックスをジオメトリカラムに追加するための文は次の通りです。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2162
 #, no-c-format
 msgid ""
 "The above syntax will always build a 2D-index. To get the an n-dimensional "
@@ -3859,7 +3470,6 @@ msgstr ""
 "で使うには、次の文でインデックスを生成できます。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2165
 #, no-c-format
 msgid ""
 "Building a spatial index is a computationally intensive exercise. It also "
@@ -3871,7 +3481,6 @@ msgstr ""
 "り遅いCONCURRENTLYを選択するかも知れません。次のようにします。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2168 using_postgis_dataman.xml:2340
 #, no-c-format
 msgid ""
 "After building an index, it is sometimes helpful to force PostgreSQL to "
@@ -3881,13 +3490,11 @@ msgstr ""
 "ます。クエリプランの最適化に使われます。"
 
 #. Tag: title
-#: using_postgis_dataman.xml:2176
 #, no-c-format
 msgid "BRIN Indexes"
 msgstr "BRINインデックス"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2178
 #, no-c-format
 msgid ""
 "BRIN stands for \"Block Range Index\". It is a general-purpose index method "
@@ -3914,7 +3521,6 @@ msgstr ""
 "manual</ulink>をご覧ください。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2194
 #, no-c-format
 msgid ""
 "Once a spatial table exceeds a few thousand rows, you will want to build an "
@@ -3932,7 +3538,6 @@ msgstr ""
 "スを代替に考えることができます。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2201
 #, no-c-format
 msgid ""
 "A BRIN index stores the bounding box enclosing all the geometries contained "
@@ -3954,7 +3559,6 @@ msgstr ""
 "スより悪くなります。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2211
 #, no-c-format
 msgid ""
 "Building a BRIN index is much less CPU-intensive than building a GiST index. "
@@ -3970,7 +3574,6 @@ msgstr ""
 "スを1000倍少なくできます。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2217
 #, no-c-format
 msgid ""
 "You can choose the number of blocks to summarize in a range. If you decrease "
@@ -3981,7 +3584,6 @@ msgstr ""
 "は大きくなりますが、効率向上の助けになる可能性があります。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2221
 #, no-c-format
 msgid ""
 "For BRIN to be effective, the table data should be stored in a physical "
@@ -4001,7 +3603,6 @@ msgstr ""
 "曲線オーダーが使われています)。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2232
 #, no-c-format
 msgid ""
 "Alternatively, data can be sorted in-place by using a GeoHash as a "
@@ -4011,7 +3612,6 @@ msgstr ""
 "クスでクラスタリングを行うことによって適切に並べ替えることができます。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2239
 #, no-c-format
 msgid ""
 "The syntax for building a BRIN index on a <code>geometry</code> column is:"
@@ -4020,7 +3620,6 @@ msgstr ""
 "す。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2243
 #, no-c-format
 msgid ""
 "The above syntax builds a 2D index. To build a 3D-dimensional index, use "
@@ -4030,13 +3629,11 @@ msgstr ""
 "の文を使います。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2247
 #, no-c-format
 msgid "You can also get a 4D-dimensional index using the 4D operator class:"
 msgstr "また、4次元演算子クラスを使う4次元インデックスを使うこともできます。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2251
 #, no-c-format
 msgid ""
 "The above commands use the default number of blocks in a range, which is "
@@ -4046,7 +3643,6 @@ msgstr ""
 "範囲のブロック数を指定するには、この文を使います。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2256
 #, no-c-format
 msgid ""
 "Keep in mind that a BRIN index only stores one index entry for a large "
@@ -4061,7 +3657,6 @@ msgstr ""
 "の次元数の最小値となる演算子クラスを選択します。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2264
 #, no-c-format
 msgid ""
 "The <code>geography</code> datatype is supported for BRIN indexing. The "
@@ -4071,7 +3666,6 @@ msgstr ""
 "「ジオグラフィ」カラムに構築するための文は次の通りです。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2269
 #, no-c-format
 msgid ""
 "The above syntax builds a 2D-index for geospatial objects on the spheroid."
@@ -4080,7 +3674,6 @@ msgstr ""
 "ます。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2271
 #, no-c-format
 msgid ""
 "Currently, only \"inclusion support\" is provided, meaning that just the "
@@ -4096,7 +3689,6 @@ msgstr ""
 "えます。しばらくはKNN検索に対応しません。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2278
 #, no-c-format
 msgid ""
 "An important difference between BRIN and other index types is that the "
@@ -4120,38 +3712,32 @@ msgstr ""
 "ご覧下さい。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2288
 #, no-c-format
 msgid "To summarize using BRIN for spatial data:"
 msgstr "空間データにBRINを使用して集計するには:"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2292
 #, no-c-format
 msgid "Index build time is very fast, and index size is very small."
 msgstr ""
 "インデックス構築時間は非常に速く、インデックスサイズは非常に小さいです。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2293
 #, no-c-format
 msgid "Index query time is slower than GiST, but can still be very acceptable."
 msgstr "インデックスのクエリ時間はGiSTより遅いですが、十分許容できます。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2294
 #, no-c-format
 msgid "Requires table data to be sorted in a spatial ordering."
 msgstr "テーブルデータを空間順序で並べ替える必要があります。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2295
 #, no-c-format
 msgid "Requires manual index maintenance."
 msgstr "手動でインデックスの保守をする必要があります。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2296
 #, no-c-format
 msgid ""
 "Most appropriate for very large tables, with low or no overlap (e.g. "
@@ -4161,7 +3747,6 @@ msgstr ""
 "頻繁には変更しないようなものに、最も適しています。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2299
 #, no-c-format
 msgid ""
 "More effective for queries which return relatively large numbers of data "
@@ -4169,13 +3754,11 @@ msgid ""
 msgstr "比較的多数のデータレコードを返すクエリでの使用が、より効果的です。"
 
 #. Tag: title
-#: using_postgis_dataman.xml:2305
 #, no-c-format
 msgid "SP-GiST Indexes"
 msgstr "SP-GiSTインデックス"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2307
 #, no-c-format
 msgid ""
 "SP-GiST stands for \"Space-Partitioned Generalized Search Tree\" and is a "
@@ -4198,7 +3781,6 @@ msgstr ""
 "manual</ulink>をご覧下さい。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2319
 #, no-c-format
 msgid ""
 "As it is the case for GiST indexes, SP-GiST indexes are lossy, in the sense "
@@ -4210,7 +3792,6 @@ msgstr ""
 "クスは、GiSTインデックスの代替と考えることができます。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2323
 #, no-c-format
 msgid ""
 "Once a GIS data table exceeds a few thousand rows, an SP-GiST index may be "
@@ -4222,7 +3803,6 @@ msgstr ""
 "クスを構築するための文は次の通りです。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2329
 #, no-c-format
 msgid ""
 "The above syntax will build a 2-dimensional index. A 3-dimensional index for "
@@ -4232,7 +3812,6 @@ msgstr ""
 "は、次のように、3次元演算子クラスを使用して生成します。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2334
 #, no-c-format
 msgid ""
 "Building a spatial index is a computationally intensive operation. It also "
@@ -4244,7 +3823,6 @@ msgstr ""
 "より遅いCONCURRENTLYを選択するかも知れません。次のようにします。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2345
 #, no-c-format
 msgid ""
 "An SP-GiST index can accelerate queries involving the following operators:"
@@ -4252,7 +3830,6 @@ msgstr ""
 "SP-GiSTインデックスは次の演算子を含むクエリの実行速度を向上させられます。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2347
 #, no-c-format
 msgid ""
 "&lt;&lt;, &amp;&lt;, &amp;&gt;, &gt;&gt;, &lt;&lt;|, &amp;&lt;|, |&amp;&gt;, "
@@ -4262,26 +3839,22 @@ msgstr ""
 "&lt;|, &amp;&lt;|, |&amp;&gt;, |&gt;&gt;, &amp;&amp;, @&gt;, &lt;@, ~=です。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2348
 #, no-c-format
 msgid "&amp;/&amp;, ~==, @&gt;&gt;, and &lt;&lt;@, for 3-dimensional indexes."
 msgstr ""
 "3次元インデックスについては &amp;/&amp;, ~==, @&gt;&gt;, and &lt;&lt;@ 。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2350
 #, no-c-format
 msgid "There is no support for kNN searches at the moment."
 msgstr "現時点ではkNN探索に対応していません。"
 
 #. Tag: title
-#: using_postgis_dataman.xml:2353
 #, no-c-format
 msgid "Tuning Index Usage"
 msgstr "インデックス使用のチューニング"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2355
 #, no-c-format
 msgid ""
 "Ordinarily, indexes invisibly speed up data access: once an index is built, "
@@ -4296,7 +3869,6 @@ msgstr ""
 "クスを選択せず、遅いシーケンシャルスキャンを使い続ける場合があります。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2361
 #, no-c-format
 msgid ""
 "If you find your spatial indexes are not being used, there are a few things "
@@ -4306,7 +3878,6 @@ msgstr ""
 "ます。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2366
 #, no-c-format
 msgid ""
 "Examine the query plan and check your query actually computes the thing you "
@@ -4320,7 +3891,6 @@ msgstr ""
 "<code>EXPLAIN</code>を付けて実行します。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2373
 #, no-c-format
 msgid ""
 "Make sure statistics are gathered about the number and distributions of "
@@ -4333,7 +3903,6 @@ msgstr ""
 "す。<command>VACUUM ANALYZE</command>は両方を計算します。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2378
 #, no-c-format
 msgid ""
 "You should regularly vacuum your databases anyways. Many PostgreSQL DBAs run "
@@ -4344,7 +3913,6 @@ msgstr ""
 "command>を実行します。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2383
 #, no-c-format
 msgid ""
 "If vacuuming does not help, you can temporarily force the planner to use the "
@@ -4365,7 +3933,6 @@ msgstr ""
 "のクエリでは通常操作にすることを忘れないでください。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2395
 #, no-c-format
 msgid ""
 "If <command>SET ENABLE_SEQSCAN TO OFF;</command> helps your query to run "
@@ -4387,7 +3954,6 @@ msgstr ""
 "ンナがインデックススキャンをしやすくなります。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2406
 #, no-c-format
 msgid ""
 "If <command>SET ENABLE_SEQSCAN TO OFF;</command> does not help your query, "
@@ -4404,7 +3970,6 @@ msgstr ""
 "LATERAL JOINを使うように書き換えることができます。"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2415
 #, no-c-format
 msgid ""
 "For more information see the Postgres manual section on <ulink url=\"https://"

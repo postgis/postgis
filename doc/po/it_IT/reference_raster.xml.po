@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PostGIS\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2023-10-26 10:22+0000\n"
+"POT-Creation-Date: 2026-12-21 23:37+0000\n"
 "PO-Revision-Date: 2022-05-07 19:23+0000\n"
 "Last-Translator: Regina Obe <regina@arrival3d.com>\n"
 "Language-Team: Italian <https://weblate.osgeo.org/projects/postgis/"
@@ -103,8 +103,8 @@ msgstr ""
 "referenziato dal campo .geom e da val, un valore a doppia precisione che "
 "rappresenta il valore del pixel in una particolare posizione geometrica in "
 "una banda raster. Viene utilizzato dalla famiglia di funzioni "
-"ST_DumpAsPolygon e Raster intersection come tipo di output per esplodere una"
-" banda raster in poligoni geometrici."
+"ST_DumpAsPolygon e Raster intersection come tipo di output per esplodere una "
+"banda raster in poligoni geometrici."
 
 #. Tag: title
 #, no-c-format
@@ -117,9 +117,8 @@ msgid ""
 "<refpurpose>A composite type used as input into the ST_AddBand function "
 "defining the attributes and initial value of the new band.</refpurpose>"
 msgstr ""
-"<refpurpose>Un tipo composito usato come input nella funzione ST_AddBand che"
-" definisce gli attributi e il valore iniziale della nuova "
-"banda.</refpurpose>"
+"<refpurpose>Un tipo composito usato come input nella funzione ST_AddBand che "
+"definisce gli attributi e il valore iniziale della nuova banda.</refpurpose>"
 
 #. Tag: para
 #, no-c-format
@@ -432,8 +431,8 @@ msgid ""
 "refpurpose>"
 msgstr ""
 "<refpurpose>Un tipo composito usato come input nella funzione ST_Union che "
-"definisce le bande da elaborare e il comportamento dell'operazione "
-"UNION.</refpurpose>"
+"definisce le bande da elaborare e il comportamento dell'operazione UNION.</"
+"refpurpose>"
 
 #. Tag: para
 #, no-c-format
@@ -442,8 +441,8 @@ msgid ""
 "bands to be processed and behavior of the UNION operation.</para>"
 msgstr ""
 "<para>Un tipo composito usato come input nella funzione ST_Union che "
-"definisce le bande da elaborare e il comportamento dell'operazione "
-"UNION.</para>"
+"definisce le bande da elaborare e il comportamento dell'operazione UNION.</"
+"para>"
 
 #. Tag: para
 #, no-c-format
@@ -493,11 +492,11 @@ msgid ""
 "resides in. The <varname>srid</varname> must be an integer value reference "
 "to an entry in the SPATIAL_REF_SYS table."
 msgstr ""
-"Genera vincoli su una colonna raster che vengono utilizzati per visualizzare"
-" le informazioni nel catalogo raster <varname>raster_columns</varname>. "
+"Genera vincoli su una colonna raster che vengono utilizzati per visualizzare "
+"le informazioni nel catalogo raster <varname>raster_columns</varname>. "
 "<varname> rastschema</varname> è il nome dello schema della tabella in cui "
-"risiede la tabella. <varname> srid</varname> deve essere un valore intero di"
-" riferimento a una voce della tabella SPATIAL_REF_SYS."
+"risiede la tabella. <varname> srid</varname> deve essere un valore intero di "
+"riferimento a una voce della tabella SPATIAL_REF_SYS."
 
 #. Tag: para
 #, no-c-format
@@ -580,8 +579,8 @@ msgid ""
 msgstr ""
 "<varname>same_alignment</varname> assicura che tutte le tessere abbiano lo "
 "stesso allineamento, il che significa che ogni due tessere confrontate "
-"restituiranno true. Fare riferimento a <xref "
-"linkend=\"RT_ST_SameAlignment\"/>."
+"restituiranno true. Fare riferimento a <xref linkend=\"RT_ST_SameAlignment\"/"
+">."
 
 #. Tag: para
 #, no-c-format
@@ -612,8 +611,8 @@ msgid ""
 "your data has changed."
 msgstr ""
 "Se è necessario caricare altri dati nelle tabelle dopo aver applicato i "
-"vincoli, è possibile eseguire DropRasterConstraints se l'estensione dei dati"
-" è cambiata."
+"vincoli, è possibile eseguire DropRasterConstraints se l'estensione dei dati "
+"è cambiata."
 
 #. Tag: para
 #, no-c-format
@@ -648,8 +647,8 @@ msgid ""
 "if you need to reload data or update your raster column data."
 msgstr ""
 "Elimina i vincoli raster di PostGIS che fanno riferimento a una colonna "
-"della tabella raster. Utile se è necessario ricaricare i dati o aggiornare i"
-" dati delle colonne raster."
+"della tabella raster. Utile se è necessario ricaricare i dati o aggiornare i "
+"dati delle colonne raster."
 
 #. Tag: para
 #, no-c-format
@@ -660,11 +659,10 @@ msgid ""
 "do this if you want to get rid of a raster table or a raster column."
 msgstr ""
 "Elimina i vincoli raster di PostGIS che fanno riferimento a una colonna "
-"della tabella raster, aggiunti da <xref "
-"linkend=\"RT_AddRasterConstraints\"/>. Utile se è necessario caricare altri "
-"dati o aggiornare i dati delle colonne raster. Non è necessario eseguire "
-"questa operazione se si vuole eliminare una tabella raster o una colonna "
-"raster."
+"della tabella raster, aggiunti da <xref linkend=\"RT_AddRasterConstraints\"/"
+">. Utile se è necessario caricare altri dati o aggiornare i dati delle "
+"colonne raster. Non è necessario eseguire questa operazione se si vuole "
+"eliminare una tabella raster o una colonna raster."
 
 #. Tag: para
 #, no-c-format
@@ -710,8 +708,8 @@ msgid ""
 "the <varname>raster_overviews</varname> raster catalog."
 msgstr ""
 "Aggiunge vincoli su una colonna raster che vengono utilizzati per "
-"visualizzare le informazioni nel catalogo raster "
-"<varname>raster_overviews</varname>."
+"visualizzare le informazioni nel catalogo raster <varname>raster_overviews</"
+"varname>."
 
 #. Tag: para
 #, no-c-format
@@ -730,9 +728,9 @@ msgid ""
 "parameters are omitted, the first table found scanning the "
 "<varname>search_path</varname> will be used."
 msgstr ""
-"Quando i parametri <varname>ovschema</varname> e "
-"<varname>refschema</varname> sono omessi, verrà utilizzata la prima tabella "
-"trovata scansionando il percorso <varname>search_path</varname>."
+"Quando i parametri <varname>ovschema</varname> e <varname>refschema</"
+"varname> sono omessi, verrà utilizzata la prima tabella trovata scansionando "
+"il percorso <varname>search_path</varname>."
 
 #. Tag: para
 #, no-c-format
@@ -756,8 +754,8 @@ msgid ""
 "catalog."
 msgstr ""
 "Rimuove da una colonna raster i vincoli utilizzati per mostrarla come "
-"panoramica di un'altra nel catalogo raster "
-"<varname>raster_overviews</varname>."
+"panoramica di un'altra nel catalogo raster <varname>raster_overviews</"
+"varname>."
 
 #. Tag: para
 #, no-c-format
@@ -882,8 +880,8 @@ msgid ""
 "varname>, <varname>description</varname> and set of <varname>VALUE</varname> "
 "for each creator option for the specific driver."
 msgstr ""
-"Restituisce un elenco di formati raster nome_corto, nome_lungo e opzioni del"
-" creatore di ciascun formato supportato da GDAL. Utilizzare il nome_breve "
+"Restituisce un elenco di formati raster nome_corto, nome_lungo e opzioni del "
+"creatore di ciascun formato supportato da GDAL. Utilizzare il nome_breve "
 "come input nel parametro <varname>format</varname> di <xref "
 "linkend=\"RT_ST_AsGDALRaster\"/>. Le opzioni variano a seconda dei driver "
 "con cui è stata compilata libgdal. <varname>create_options</varname> "
@@ -1438,9 +1436,9 @@ msgid ""
 msgstr ""
 "Il parametro opzionale <varname>touched</varname> è predefinito a false e "
 "corrisponde all'opzione di rasterizzazione GDAL ALL_TOUCHED, che determina "
-"se i pixel toccati da linee o poligoni saranno bruciati. Non solo quelli sul"
-" percorso di rendering della linea o il cui punto centrale è all'interno del"
-" poligono."
+"se i pixel toccati da linee o poligoni saranno bruciati. Non solo quelli sul "
+"percorso di rendering della linea o il cui punto centrale è all'interno del "
+"poligono."
 
 #. Tag: para
 #, no-c-format
@@ -1508,9 +1506,9 @@ msgid ""
 "for deleting a band."
 msgstr ""
 "Restituisce una o più bande di un raster esistente come un nuovo raster. "
-"Utile per creare nuovi raster da raster esistenti o per esportare solo bande"
-" selezionate di un raster o riorganizzare l'ordine delle bande in un raster."
-" Se non viene specificata alcuna banda o se una delle bande specificate non "
+"Utile per creare nuovi raster da raster esistenti o per esportare solo bande "
+"selezionate di un raster o riorganizzare l'ordine delle bande in un raster. "
+"Se non viene specificata alcuna banda o se una delle bande specificate non "
 "esiste nel raster, vengono restituite tutte le bande. Utilizzata come "
 "funzione ausiliaria in varie funzioni, ad esempio per l'eliminazione di una "
 "banda."
@@ -1604,13 +1602,12 @@ msgstr ""
 "Creare un insieme di mattonelle raster con <xref "
 "linkend=\"RT_ST_MakeEmptyRaster\"/>. La dimensione della griglia è "
 "<varname>width</varname> &amp; <varname> height</varname>. La dimensione "
-"della piastrella è <varname>tilewidth</varname> &amp; <varname> "
-"tileheight</varname>. L'area coperta georeferenziata va dall'angolo "
-"superiore sinistro (<varname>upperleftx</varname>, "
-"<varname>upperlefty</varname>) all'angolo inferiore destro "
-"(<varname>upperleftx</varname> + <varname>width</varname> * "
-"<varname>scalex</varname>, <varname>upperlefty</varname> + "
-"<varname>height</varname> * <varname>scaley</varname>)."
+"della piastrella è <varname>tilewidth</varname> &amp; <varname> tileheight</"
+"varname>. L'area coperta georeferenziata va dall'angolo superiore sinistro "
+"(<varname>upperleftx</varname>, <varname>upperlefty</varname>) all'angolo "
+"inferiore destro (<varname>upperleftx</varname> + <varname>width</varname> * "
+"<varname>scalex</varname>, <varname>upperlefty</varname> + <varname>height</"
+"varname> * <varname>scaley</varname>)."
 
 #. Tag: para
 #, no-c-format
@@ -1639,8 +1636,8 @@ msgid ""
 "Create 16 tiles in a 4x4 grid to cover the WGS84 area from upper left corner "
 "(22, 77) to lower right corner (55, 33)."
 msgstr ""
-"Creare 16 piastrelle in una griglia 4x4 per coprire l'area WGS84 dall'angolo"
-" superiore sinistro (22, 77) all'angolo inferiore destro (55, 33)."
+"Creare 16 piastrelle in una griglia 4x4 per coprire l'area WGS84 dall'angolo "
+"superiore sinistro (22, 77) all'angolo inferiore destro (55, 33)."
 
 #. Tag: refpurpose
 #, no-c-format
@@ -1725,8 +1722,8 @@ msgid ""
 "raster based upon the desired dimensions of the output rasters.</refpurpose>"
 msgstr ""
 "<refpurpose>Restituisce un insieme di raster risultanti dalla suddivisione "
-"del raster di input in base alle dimensioni desiderate dei raster di "
-"output.</refpurpose>"
+"del raster di input in base alle dimensioni desiderate dei raster di output."
+"</refpurpose>"
 
 #. Tag: para
 #, no-c-format
@@ -1735,8 +1732,8 @@ msgid ""
 "based upon the desired dimensions of the output rasters.</para>"
 msgstr ""
 "<para>Restituisce un insieme di raster risultanti dalla suddivisione del "
-"raster di input in base alle dimensioni desiderate dei raster di "
-"output.</para>"
+"raster di input in base alle dimensioni desiderate dei raster di output.</"
+"para>"
 
 #. Tag: para
 #, no-c-format
@@ -1752,8 +1749,8 @@ msgstr ""
 "destro e inferiore del raster possono avere dimensioni diverse dal resto "
 "delle tessere. Se <varname>padwithnodata</varname> = TRUE, tutte le tessere "
 "avranno le stesse dimensioni, con la possibilità che le tessere dei bordi "
-"vengano imbottite con valori NODATA. Se le bande del raster non hanno valori"
-" NODATA specificati, è possibile specificarne uno impostando "
+"vengano imbottite con valori NODATA. Se le bande del raster non hanno valori "
+"NODATA specificati, è possibile specificarne uno impostando "
 "<varname>nodataval</varname>."
 
 #. Tag: para
@@ -1802,11 +1799,11 @@ msgid ""
 "data coming from the specified raster coverage (<varname>tab</varname>, "
 "<varname>col</varname>)."
 msgstr ""
-"Restituisce un insieme di tessere con la scala specificata "
-"(<varname>sfx</varname>, <varname>sfy</varname>) e la dimensione massima "
-"(<varname>tw</varname>, <varname>th</varname>) e che coprono l'estensione "
-"specificata (<varname>ext</varname>) con dati provenienti dalla copertura "
-"raster specificata (<varname>tab</varname>, <varname>col</varname>)."
+"Restituisce un insieme di tessere con la scala specificata (<varname>sfx</"
+"varname>, <varname>sfy</varname>) e la dimensione massima (<varname>tw</"
+"varname>, <varname>th</varname>) e che coprono l'estensione specificata "
+"(<varname>ext</varname>) con dati provenienti dalla copertura raster "
+"specificata (<varname>tab</varname>, <varname>col</varname>)."
 
 #. Tag: refpurpose
 #, no-c-format
@@ -1828,9 +1825,17 @@ msgid ""
 "Returns a raster from a supported GDAL raster file. <varname>gdaldata</"
 "varname> is of type bytea and should be the contents of the GDAL raster file."
 msgstr ""
-"Restituisce un raster da un file raster GDAL supportato. "
-"<varname>gdaldata</varname> è di tipo bytea e deve essere il contenuto del "
-"file raster GDAL."
+"Restituisce un raster da un file raster GDAL supportato. <varname>gdaldata</"
+"varname> è di tipo bytea e deve essere il contenuto del file raster GDAL."
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"When <varname>postgis.enable_outdb_rasters</varname> is disabled, the "
+"function only accepts self-contained raster files. The setting "
+"<varname>postgis.gdal_enabled_drivers</varname> can also disallow a driver, "
+"including for a self-contained file."
+msgstr ""
 
 #. Tag: para
 #, no-c-format
@@ -1855,8 +1860,8 @@ msgid ""
 "Returns the georeference meta data in GDAL or ESRI format as commonly seen "
 "in a world file. Default is GDAL."
 msgstr ""
-"Restituisce i metadati di georeferenziazione in formato GDAL o ESRI, come si"
-" vede comunemente in un file world. L'impostazione predefinita è GDAL."
+"Restituisce i metadati di georeferenziazione in formato GDAL o ESRI, come si "
+"vede comunemente in un file world. L'impostazione predefinita è GDAL."
 
 #. Tag: funcprototype
 #, no-c-format
@@ -1925,8 +1930,8 @@ msgid ""
 "<refpurpose>Returns true if the raster is empty (width = 0 and height = 0). "
 "Otherwise, returns false.</refpurpose>"
 msgstr ""
-"<refpurpose>Restituisce true se il raster è vuoto (larghezza = 0 e altezza ="
-" 0). Altrimenti, restituisce false.</refpurpose>"
+"<refpurpose>Restituisce true se il raster è vuoto (larghezza = 0 e altezza = "
+"0). Altrimenti, restituisce false.</refpurpose>"
 
 #. Tag: funcprototype
 #, no-c-format
@@ -1952,8 +1957,8 @@ msgid ""
 "<refpurpose>Returns the amount of space (in bytes) the raster takes.</"
 "refpurpose>"
 msgstr ""
-"<refpurpose>Restituisce la quantità di spazio (in byte) occupato dal "
-"raster.</refpurpose>"
+"<refpurpose>Restituisce la quantità di spazio (in byte) occupato dal raster."
+"</refpurpose>"
 
 #. Tag: funcprototype
 #, no-c-format
@@ -1966,8 +1971,7 @@ msgstr ""
 #, no-c-format
 msgid "<para>Returns the amount of space (in bytes) the raster takes.</para>"
 msgstr ""
-"<para>Restituisce la quantità di spazio (in byte) occupato dal "
-"raster.</para>"
+"<para>Restituisce la quantità di spazio (in byte) occupato dal raster.</para>"
 
 #. Tag: para
 #, no-c-format
@@ -2426,8 +2430,8 @@ msgid ""
 "<refpurpose>Returns a text summary of the contents of the raster.</"
 "refpurpose>"
 msgstr ""
-"<refpurpose>Restituisce un testo riassuntivo del contenuto del "
-"raster.</refpurpose>"
+"<refpurpose>Restituisce un testo riassuntivo del contenuto del raster.</"
+"refpurpose>"
 
 #. Tag: funcprototype
 #, no-c-format
@@ -4393,14 +4397,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#, no-c-format
-msgid ""
-"Internally, this method replaces the PostGIS raster's band at index "
-"<varname>band</varname> with a new band instead of updating the existing "
-"path information."
-msgstr ""
-
-#. Tag: para
 #, fuzzy, no-c-format
 msgid ", <xref linkend=\"RT_ST_SetBandIndex\"/>"
 msgstr ", <xref linkend=\"RT_ST_SetSRID\"/>"
@@ -4441,6 +4437,14 @@ msgid ""
 "compatibility (e.g. alignment, pixel support) between the external raster "
 "file and the PostGIS raster. This mode is intended for where bands are moved "
 "around in the external raster file."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"Internally, this method replaces the PostGIS raster's band at index "
+"<varname>band</varname> with a new band instead of updating the existing "
+"path information."
 msgstr ""
 
 #. Tag: para
@@ -4654,7 +4658,7 @@ msgstr ""
 #, no-c-format
 msgid ""
 "Returns summarystats consisting of count, sum, mean, stddev, min, max for a "
-"given raster band of a raster or raster coverage. Band 1 is assumed is no "
+"given raster band of a raster or raster coverage. Band 1 is assumed if no "
 "band is specified."
 msgstr ""
 
@@ -4722,7 +4726,7 @@ msgstr ""
 #, no-c-format
 msgid ""
 "Aggregate. Returns summarystats consisting of count, sum, mean, stddev, min, "
-"max for a given raster band of a set of raster. Band 1 is assumed is no band "
+"max for a given raster band of a set of raster. Band 1 is assumed if no band "
 "is specified."
 msgstr ""
 
@@ -6454,7 +6458,7 @@ msgstr ""
 #, no-c-format
 msgid ""
 "1 band version - Creates a new one band raster formed by applying a valid "
-"PostgreSQL function on the input raster band and of pixeltype prodived. Band "
+"PostgreSQL function on the input raster band and of pixeltype provided. Band "
 "1 is assumed if no band is specified."
 msgstr ""
 
@@ -6547,7 +6551,7 @@ msgstr ""
 #, no-c-format
 msgid ""
 "2 band version - Creates a new one band raster formed by applying a valid "
-"PostgreSQL function on the 2 input raster bands and of pixeltype prodived. "
+"PostgreSQL function on the 2 input raster bands and of pixeltype provided. "
 "Band 1 is assumed if no band is specified. Extent type defaults to "
 "INTERSECTION if not specified."
 msgstr ""
@@ -8293,7 +8297,7 @@ msgstr ""
 
 #. Tag: para
 #, no-c-format
-msgid "Enhanced: 2.1.0 addition of Aggegrate variant"
+msgid "Enhanced: 2.1.0 addition of Aggregate variant"
 msgstr ""
 
 #. Tag: title

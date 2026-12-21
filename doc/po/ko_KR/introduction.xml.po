@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PostGIS\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2023-10-26 10:22+0000\n"
+"POT-Creation-Date: 2026-12-21 23:37+0000\n"
 "PO-Revision-Date: 2018-07-22 02:48+0000\n"
 "Last-Translator: georgersilva <georger.silva@gmail.com>\n"
 "Language-Team: Korean (Korea) (http://www.transifex.com/postgis/postgis/"
@@ -158,6 +158,16 @@ msgid ""
 msgstr ""
 "거리 함수 개선(3D 거리와 관계 함수 포함) 및 추가 작업, TWKB(Tiny WKB) 출력 포"
 "맷(개발중), 개괄적인 사용자 지원을 담당"
+
+#. Tag: term
+#, no-c-format
+msgid "Loïc Bartoletti"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "SFCGAL enhancements and maintenance and ci support"
+msgstr ""
 
 #. Tag: term
 #, no-c-format
@@ -471,6 +481,11 @@ msgstr ""
 
 #. Tag: member
 #, no-c-format
+msgid "Chris Mayo"
+msgstr ""
+
+#. Tag: member
+#, no-c-format
 msgid "Christian Schroeder"
 msgstr ""
 
@@ -513,6 +528,11 @@ msgstr "다피트 츠바르크(David Zwarg)"
 #, fuzzy, no-c-format
 msgid "David Techer"
 msgstr "다피트 츠바르크(David Zwarg)"
+
+#. Tag: member
+#, no-c-format
+msgid "Dian M Fay"
+msgstr ""
 
 #. Tag: member
 #, no-c-format
@@ -631,6 +651,11 @@ msgstr ""
 
 #. Tag: member
 #, no-c-format
+msgid "James Addison"
+msgstr ""
+
+#. Tag: member
+#, no-c-format
 msgid "Jeff Adams"
 msgstr ""
 
@@ -697,11 +722,6 @@ msgstr ""
 #. Tag: member
 #, no-c-format
 msgid "Leo Hsu"
-msgstr ""
-
-#. Tag: member
-#, no-c-format
-msgid "Loïc Bartoletti"
 msgstr ""
 
 #. Tag: member
@@ -944,6 +964,11 @@ msgstr ""
 msgid "Volf Tomáš"
 msgstr ""
 
+#. Tag: member
+#, no-c-format
+msgid "Wim Nederend"
+msgstr ""
+
 #. Tag: term
 #, no-c-format
 msgid "Corporate Sponsors"
@@ -1165,6 +1190,11 @@ msgstr ""
 
 #. Tag: ulink
 #, no-c-format
+msgid "Université libre de Bruxelles"
+msgstr ""
+
+#. Tag: ulink
+#, no-c-format
 msgid "U.S. Department of State (HIU)"
 msgstr ""
 
@@ -1267,14 +1297,10 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#, fuzzy, no-c-format
+#, no-c-format
 msgid ""
-"Last but not least, <ulink url=\"http://www.postgresql.org\">PostgreSQL</"
+"Last but not least, <ulink url=\"https://www.postgresql.org\">PostgreSQL</"
 "ulink>, the giant that PostGIS stands on. Much of the speed and flexibility "
 "of PostGIS would not be possible without the extensibility, great query "
 "planner, GIST index, and plethora of SQL features provided by PostgreSQL."
 msgstr ""
-"마지막으로 그러나 역시 중요한, PostGIS의 기반이 된 <ulink url=\"http://www."
-"postgresql.org\">PostgreSQL DBMS</ulink> - PostGIS의 유동성과 속도의 대부분"
-"은 PostgreSQL가 제공하는 확장성, 강력한 쿼리 플래너, GiST 인덱스, 그리고 다양"
-"한 SQL 기능들 없이는 불가능했습니다."

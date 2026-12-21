@@ -68,7 +68,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2023-08-03 01:03+0000\n"
+"POT-Creation-Date: 2025-04-28 10:11+0000\n"
 "PO-Revision-Date: 2023-06-30 09:08+0000\n"
 "Last-Translator: Vincent Bre <vincent.bre@oslandia.com>\n"
 "Language-Team: French <https://weblate.osgeo.org/projects/postgis/xsl-config/"
@@ -118,13 +118,11 @@ msgstr ""
 "X-Generator: Weblate 4.16.4\n"
 
 #. Tag: title
-#: xsl-config.xml:41
 #, no-c-format
 msgid "PostGIS Functions new or enhanced in %"
 msgstr "Fonctions PostGIS nouvelles ou améliorées en %"
 
 #. Tag: para
-#: xsl-config.xml:42
 #, no-c-format
 msgid ""
 "The functions given below are PostGIS functions that were added or enhanced."
@@ -133,37 +131,31 @@ msgstr ""
 "ajoutées ou améliorées."
 
 #. Tag: para
-#: xsl-config.xml:53
 #, no-c-format
 msgid "Functions new in PostGIS %"
 msgstr "Fonctions nouvelles dans PostGIS %"
 
 #. Tag: para
-#: xsl-config.xml:56
 #, no-c-format
 msgid "Functions enhanced in PostGIS %"
 msgstr "Fonctions améliorées dans PostGIS %"
 
 #. Tag: para
-#: xsl-config.xml:59
 #, no-c-format
 msgid "Functions changed in PostGIS %"
 msgstr "Fonctions modifiées dans PostGIS %"
 
 #. Tag: para
-#: xsl-config.xml:70
 #, no-c-format
 msgid "This method needs address_standardizer extension."
 msgstr "Cette méthode nécessite l'extension address_standardizer."
 
 #. Tag: para
-#: xsl-config.xml:77
 #, no-c-format
 msgid "This method supports Circular Strings and Curves."
 msgstr "Cette méthode prend en charge les types Circular String et Curve."
 
 #. Tag: para
-#: xsl-config.xml:84
 #, no-c-format
 msgid ""
 "For geography this is a thin wrapper around the geometry implementation."
@@ -172,7 +164,6 @@ msgstr ""
 "l'implémentation de la géométrie."
 
 #. Tag: para
-#: xsl-config.xml:88
 #, no-c-format
 msgid ""
 "This function automatically includes a bounding box comparison that makes "
@@ -182,31 +173,26 @@ msgstr ""
 "tous les index disponibles sur les géométries."
 
 #. Tag: para
-#: xsl-config.xml:97
 #, no-c-format
 msgid "This function supports M coordinates."
 msgstr "Cette fonction prend en charge les coordonnées M."
 
 #. Tag: para
-#: xsl-config.xml:106
 #, no-c-format
 msgid "This function supports Polyhedral surfaces."
 msgstr "Cette fonction prend en charge les surfaces Polyhedral."
 
 #. Tag: para
-#: xsl-config.xml:115
 #, no-c-format
 msgid "This method is also provided by SFCGAL backend."
 msgstr "Cette méthode est également fournie par le backend SFCGAL."
 
 #. Tag: para
-#: xsl-config.xml:124
 #, no-c-format
 msgid "This method needs SFCGAL backend."
 msgstr "Cette méthode nécessite le backend SFCGAL."
 
 #. Tag: para
-#: xsl-config.xml:133
 #, no-c-format
 msgid ""
 "This method implements the <ulink url=\"http://www.opengeospatial.org/"
@@ -218,13 +204,11 @@ msgstr ""
 "Specification for SQL 1.1.</ulink>"
 
 #. Tag: para
-#: xsl-config.xml:144
 #, no-c-format
 msgid "This method implements the SQL/MM specification."
 msgstr "Cette méthode implémente la spécification SQL/MM."
 
 #. Tag: para
-#: xsl-config.xml:153
 #, no-c-format
 msgid ""
 "This function supports Triangles and Triangulated Irregular Network Surfaces "
@@ -234,49 +218,51 @@ msgstr ""
 "triangulés (TIN)."
 
 #. Tag: para
-#: xsl-config.xml:162
 #, no-c-format
 msgid "This function supports 3d and will not drop the z-index."
 msgstr "Cette fonction prend en charge la 3D et ne supprime pas l'indice z."
 
 #. Tag: para
-#: xsl-config.xml:169
+#, no-c-format
+msgid ""
+"If the optional <code>gridSize</code> parameter is given (GEOS-3.9.0 or "
+"higher required), all result vertices are guaranteed to fall on a grid of "
+"the specified size. For the operation to give predictable results all the "
+"input vertices must fall already on the specified grid, see <xref "
+"linkend=\"ST_ReducePrecision\"/>."
+msgstr ""
+
+#. Tag: para
 #, no-c-format
 msgid "New in this release"
 msgstr "Nouveautés de cette version"
 
 #. Tag: para
-#: xsl-config.xml:172
 #, no-c-format
 msgid "Enhanced in this release"
 msgstr "Améliorations dans cette version"
 
 #. Tag: para
-#: xsl-config.xml:175
 #, no-c-format
 msgid "Aggregate"
 msgstr "Agrégat"
 
 #. Tag: para
-#: xsl-config.xml:178
 #, no-c-format
 msgid "Window function"
 msgstr "Fonction Window"
 
 #. Tag: para
-#: xsl-config.xml:181
 #, no-c-format
 msgid "Requires GEOS (3.9,3.10,3.11,3.12) or higher"
 msgstr "Nécessite GEOS (3.9,3.10,3.11,3.12) ou une version plus récente"
 
 #. Tag: para
-#: xsl-config.xml:184
 #, no-c-format
 msgid "2.5/3D support"
 msgstr "Support 2.5/3D"
 
 #. Tag: para
-#: xsl-config.xml:187
 #, no-c-format
 msgid "Supports geography"
 msgstr "Prise en charge du type geography"

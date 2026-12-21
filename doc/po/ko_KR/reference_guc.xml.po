@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PostGIS\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2023-07-18 20:22+0000\n"
+"POT-Creation-Date: 2026-12-21 23:37+0000\n"
 "PO-Revision-Date: 2018-07-23 18:00+0000\n"
 "Last-Translator: Regina Obe\n"
 "Language-Team: Korean (Korea) (http://www.transifex.com/postgis/postgis/"
@@ -18,7 +18,6 @@ msgstr ""
 "Plural-Forms: nplurals=1; plural=0;\n"
 
 #. Tag: para
-#: reference_guc.xml:5
 #, fuzzy, no-c-format
 msgid ""
 "This section lists custom PostGIS Grand Unified Custom Variables (GUC). "
@@ -31,76 +30,11 @@ msgstr ""
 "장 좋습니다."
 
 #. Tag: title
-#: reference_guc.xml:9
 #, fuzzy, no-c-format
 msgid "Grand Unified Custom Variables (GUCs)"
 msgstr "PostGIS GUC(Grand Unified Custom Variable)"
 
 #. Tag: refpurpose
-#: reference_guc.xml:14
-#, no-c-format
-msgid ""
-"The backend to service a function where GEOS and SFCGAL overlap. Options: "
-"geos or sfcgal. Defaults to geos."
-msgstr ""
-"GEOS와 SFCGAL 양쪽의 겹치는 함수를 서비스하는 백엔드입니다. geos 또는 sfcgal"
-"을 선택할 수 있는데, 기본값은 geos입니다."
-
-#. Tag: title
-#: reference_guc.xml:18 reference_guc.xml:46 reference_guc.xml:96
-#: reference_guc.xml:188 reference_guc.xml:246
-#, no-c-format
-msgid "Description"
-msgstr "설명"
-
-#. Tag: para
-#: reference_guc.xml:19
-#, no-c-format
-msgid ""
-"This GUC is only relevant if you compiled PostGIS with sfcgal support. By "
-"default <varname>geos</varname> backend is used for functions where both "
-"GEOS and SFCGAL have the same named function. This variable allows you to "
-"override and make sfcgal the backend to service the request."
-msgstr ""
-"PostGIS를 sfcgal 지원과 함께 컴파일했을 경우에만 GUC가 유의미해집니다. GEOS"
-"와 SFCGAL의 동일한 함수명을 가진 함수를 위해 이용되는 <varname>geos</"
-"varname> 백엔드가 기본값입니다. 이 변수를 변경하면 기본값을 무시하고 요청을 "
-"서비스하는 백엔드를 sfcgal로 바꿀 수 있습니다."
-
-#. Tag: para
-#: reference_guc.xml:20
-#, no-c-format
-msgid "Availability: 2.1.0"
-msgstr "2.1.0 버전부터 사용할 수 있습니다."
-
-#. Tag: title
-#: reference_guc.xml:24 reference_guc.xml:70 reference_guc.xml:147
-#: reference_guc.xml:214 reference_guc.xml:256
-#, no-c-format
-msgid "Examples"
-msgstr "예시"
-
-#. Tag: para
-#: reference_guc.xml:25
-#, no-c-format
-msgid "Sets backend just for life of connection"
-msgstr "연결이 유지될 동안만 백엔드를 설정해봅시다."
-
-#. Tag: para
-#: reference_guc.xml:28
-#, no-c-format
-msgid "Sets backend for new connections to database"
-msgstr "데이터베이스와의 새 연결에 백엔드를 설정해봅시다."
-
-#. Tag: title
-#: reference_guc.xml:32 reference_guc.xml:80 reference_guc.xml:167
-#: reference_guc.xml:228 reference_guc.xml:266
-#, no-c-format
-msgid "See Also"
-msgstr "참고"
-
-#. Tag: refpurpose
-#: reference_guc.xml:40
 #, no-c-format
 msgid ""
 "A configuration option to assign the value of GDAL's GDAL_DATA option. If "
@@ -109,8 +43,12 @@ msgstr ""
 "GDAL의 GDAL_DATA 옵션의 값을 할당하는 설정 옵션입니다. 설정하지 않을 경우, 환"
 "경적으로 설정된 GDAL_DATA 변수를 사용합니다."
 
+#. Tag: title
+#, no-c-format
+msgid "Description"
+msgstr "설명"
+
 #. Tag: para
-#: reference_guc.xml:47
 #, no-c-format
 msgid ""
 "A PostgreSQL GUC variable for setting the value of GDAL's GDAL_DATA option. "
@@ -122,7 +60,6 @@ msgstr ""
 "완전한 물리적 경로여야 합니다."
 
 #. Tag: para
-#: reference_guc.xml:50
 #, no-c-format
 msgid ""
 "This configuration option is of most use for Windows platforms where GDAL's "
@@ -134,7 +71,6 @@ msgstr ""
 "GDAL의 예상 경로에 없을 때 이 옵션을 설정해야 합니다."
 
 #. Tag: para
-#: reference_guc.xml:55
 #, no-c-format
 msgid ""
 "This option can be set in PostgreSQL's configuration file postgresql.conf. "
@@ -144,13 +80,11 @@ msgstr ""
 "또 연결이나 상호처리 단계에서도 설정할 수 있습니다."
 
 #. Tag: para
-#: reference_guc.xml:59 reference_guc.xml:142 reference_guc.xml:209
 #, no-c-format
 msgid "Availability: 2.2.0"
 msgstr "2.2.0 버전부터 사용할 수 있습니다."
 
 #. Tag: para
-#: reference_guc.xml:62
 #, no-c-format
 msgid ""
 "Additional information about GDAL_DATA is available at GDAL's <ulink "
@@ -160,27 +94,33 @@ msgstr ""
 "GDAL의 <ulink url=\"http://trac.osgeo.org/gdal/wiki/ConfigOptions\">설정 옵션"
 "</ulink> 페이지에서 GDAL_DATA에 대한 추가 정보를 찾아볼 수 있습니다."
 
+#. Tag: title
+#, no-c-format
+msgid "Examples"
+msgstr "예시"
+
 #. Tag: para
-#: reference_guc.xml:71
 #, no-c-format
 msgid "Set and reset <varname>postgis.gdal_datapath</varname>"
 msgstr ""
 "<varname>postgis.gdal_datapath</varname> 를 설정한 다음 재설정해보십시오."
 
 #. Tag: para
-#: reference_guc.xml:75
 #, no-c-format
 msgid "Setting on windows for a particular database"
 msgstr "특정 데이터베이스를 대상으로 윈도우 상에서 설정해보십시오."
 
+#. Tag: title
+#, no-c-format
+msgid "See Also"
+msgstr "참고"
+
 #. Tag: para
-#: reference_guc.xml:81
 #, no-c-format
 msgid ", <xref linkend=\"RT_ST_Transform\"/>"
 msgstr ", <xref linkend=\"RT_ST_Transform\"/>"
 
 #. Tag: refpurpose
-#: reference_guc.xml:90
 #, no-c-format
 msgid ""
 "A configuration option to set the enabled GDAL drivers in the PostGIS "
@@ -190,7 +130,6 @@ msgstr ""
 "GDAL 설정 변수 GDAL_SKIP에 영향을 미칩니다."
 
 #. Tag: para
-#: reference_guc.xml:97
 #, no-c-format
 msgid ""
 "A configuration option to set the enabled GDAL drivers in the PostGIS "
@@ -204,7 +143,6 @@ msgstr ""
 "계에서도 설정할 수 있습니다."
 
 #. Tag: para
-#: reference_guc.xml:101
 #, no-c-format
 msgid ""
 "The initial value of <varname>postgis.gdal_enabled_drivers</varname> may "
@@ -218,7 +156,6 @@ msgstr ""
 "니다."
 
 #. Tag: para
-#: reference_guc.xml:105
 #, no-c-format
 msgid ""
 "Enabled GDAL specified drivers can be specified by the driver's short-name "
@@ -232,7 +169,6 @@ msgstr ""
 "버 사이에 공백을 삽입하면 복수의 드라이버를 지정할 수 있습니다."
 
 #. Tag: para
-#: reference_guc.xml:110
 #, no-c-format
 msgid ""
 "There are three special codes available for <varname>postgis."
@@ -242,7 +178,6 @@ msgstr ""
 "코드가 세 개 있습니다. 이 코드들은 대소문자를 구분합니다."
 
 #. Tag: para
-#: reference_guc.xml:115
 #, no-c-format
 msgid ""
 "<varname>DISABLE_ALL</varname> disables all GDAL drivers. If present, "
@@ -254,23 +189,37 @@ msgstr ""
 "gdal_enabled_drivers</varname> 안에 있는 다른 모든 값을 무시합니다."
 
 #. Tag: para
-#: reference_guc.xml:118
 #, no-c-format
 msgid "<varname>ENABLE_ALL</varname> enables all GDAL drivers."
 msgstr "<varname>ENABLE_ALL</varname> 은 모든 GDAL 드라이버를 활성화시킵니다."
 
 #. Tag: para
-#: reference_guc.xml:121
 #, no-c-format
 msgid ""
-"<varname>VSICURL</varname> enables GDAL's <varname>/vsicurl/</varname> "
-"virtual file system."
+"<varname>VSICURL</varname> permits network access through GDAL: <varname>/"
+"vsicurl/</varname>, the cloud storage and other network virtual file "
+"systems, and plain URLs."
 msgstr ""
-"<varname>VSICURL</varname> 은 GDAL의 <varname>/vsicurl/</varname> 가상 파일 "
-"시스템을 활성화시킵니다."
 
 #. Tag: para
-#: reference_guc.xml:125
+#, no-c-format
+msgid ""
+"Without <varname>VSICURL</varname> or <varname>ENABLE_ALL</varname> an out-"
+"db raster path that needs the network is neither opened nor inspected: "
+"<function>ST_BandFileSize</function>, <function>ST_BandFileTimestamp</"
+"function> and <function>ST_BandMetaData</function> do not contact it. A path "
+"that chains virtual file systems, such as <varname>/vsizip//vsicurl/...</"
+"varname>, or that names a URL counts as network access. Opening a raster "
+"through any <varname>/vsi</varname> path other than <varname>/vsimem/</"
+"varname> needs <varname>VSICURL</varname>, as before. The three metadata "
+"functions still read a local archive such as <varname>/vsizip//data/tiles."
+"zip/1.tif</varname> without it when GDAL is 3.6 or later. Older GDAL cannot "
+"tell local from network virtual file systems, so there they need "
+"<varname>VSICURL</varname> for every <varname>/vsi</varname> path other than "
+"<varname>/vsimem/</varname>."
+msgstr ""
+
+#. Tag: para
 #, no-c-format
 msgid ""
 "When <varname>postgis.gdal_enabled_drivers</varname> is set to DISABLE_ALL, "
@@ -283,7 +232,20 @@ msgstr ""
 "입니다."
 
 #. Tag: para
-#: reference_guc.xml:131
+#, no-c-format
+msgid ""
+"When these drivers are enabled for out-db rasters, any role that can run SQL "
+"can make the server, as the PostgreSQL operating-system user, open any path "
+"it names through GDAL. Readable files can be returned as pixel values. A "
+"GDAL or format-library bug triggered by a crafted file can crash the backend "
+"and restart all sessions. With <varname>VSICURL</varname> or "
+"<varname>ENABLE_ALL</varname>, the server can also make requests to URLs "
+"chosen by that role. Enable only the drivers you need, such as "
+"<literal>GTiff COG</literal>, and do not enable out-db rasters in databases "
+"with untrusted users."
+msgstr ""
+
+#. Tag: para
 #, no-c-format
 msgid ""
 "In the standard PostGIS installation, <varname>postgis.gdal_enabled_drivers</"
@@ -293,7 +255,6 @@ msgstr ""
 "DISABLE_ALL로 설정됩니다."
 
 #. Tag: para
-#: reference_guc.xml:137
 #, no-c-format
 msgid ""
 "Additional information about GDAL_SKIP is available at GDAL's <ulink "
@@ -304,7 +265,6 @@ msgstr ""
 "wiki/ConfigOptions\">Configuration Options</ulink> 에서 찾아볼 수 있습니다."
 
 #. Tag: para
-#: reference_guc.xml:148
 #, no-c-format
 msgid "Set and reset <varname>postgis.gdal_enabled_drivers</varname>"
 msgstr ""
@@ -312,13 +272,11 @@ msgstr ""
 "오."
 
 #. Tag: para
-#: reference_guc.xml:150
 #, no-c-format
 msgid "Sets backend for all new connections to database"
 msgstr "데이터베이스와의 모든 새 연결에 백엔드를 설정해봅시다."
 
 #. Tag: para
-#: reference_guc.xml:153
 #, fuzzy, no-c-format
 msgid ""
 "Sets default enabled drivers for all new connections to server. Requires "
@@ -330,19 +288,16 @@ msgstr ""
 "단계에서 이 설정을 무시할 수 없습니다."
 
 #. Tag: para
-#: reference_guc.xml:159
 #, no-c-format
 msgid "Enable all GDAL Drivers"
 msgstr "모든 GDAL 드라이버를 활성화시키십시오."
 
 #. Tag: para
-#: reference_guc.xml:162
 #, no-c-format
 msgid "Disable all GDAL Drivers"
 msgstr "모든 GDAL 드라이버를 비활성화시키십시오."
 
 #. Tag: para
-#: reference_guc.xml:168
 #, no-c-format
 msgid ""
 ", <xref linkend=\"RT_ST_AsGDALRaster\"/>, <xref linkend=\"RT_ST_AsTIFF\"/>, "
@@ -354,13 +309,11 @@ msgstr ""
 "linkend=\"postgis_enable_outdb_rasters\"/>"
 
 #. Tag: refpurpose
-#: reference_guc.xml:182
 #, no-c-format
 msgid "A boolean configuration option to enable access to out-db raster bands."
 msgstr "DB 외부 래스터 밴드에 접근할 수 있게 해주는 불 설정 옵션입니다."
 
 #. Tag: para
-#: reference_guc.xml:189
 #, no-c-format
 msgid ""
 "A boolean configuration option to enable access to out-db raster bands. This "
@@ -372,7 +325,6 @@ msgstr ""
 "호처리 단계에서도 설정할 수 있습니다."
 
 #. Tag: para
-#: reference_guc.xml:193
 #, no-c-format
 msgid ""
 "The initial value of <varname>postgis.enable_outdb_rasters</varname> may "
@@ -386,7 +338,6 @@ msgstr ""
 "니다."
 
 #. Tag: para
-#: reference_guc.xml:198
 #, fuzzy, no-c-format
 msgid ""
 "Even if <varname>postgis.enable_outdb_rasters</varname> is True, the GUC "
@@ -398,7 +349,20 @@ msgstr ""
 "결정합니다."
 
 #. Tag: para
-#: reference_guc.xml:204
+#, no-c-format
+msgid ""
+"When out-db rasters are enabled, any role that can run SQL can make the "
+"server, as the PostgreSQL operating-system user, open any path it names "
+"through GDAL. Readable files can be returned as pixel values. A GDAL or "
+"format-library bug triggered by a crafted file can crash the backend and "
+"restart all sessions. With <varname>VSICURL</varname> or "
+"<varname>ENABLE_ALL</varname>, the server can also make requests to URLs "
+"chosen by that role. Enable only the drivers you need, such as "
+"<literal>GTiff COG</literal>, and do not enable out-db rasters in databases "
+"with untrusted users."
+msgstr ""
+
+#. Tag: para
 #, no-c-format
 msgid ""
 "In the standard PostGIS installation, <varname>postgis.enable_outdb_rasters</"
@@ -408,7 +372,6 @@ msgstr ""
 "으로 설정됩니다."
 
 #. Tag: para
-#: reference_guc.xml:215
 #, fuzzy, no-c-format
 msgid ""
 "Set and reset <varname>postgis.enable_outdb_rasters</varname> for current "
@@ -418,13 +381,11 @@ msgstr ""
 "오."
 
 #. Tag: para
-#: reference_guc.xml:219
 #, no-c-format
 msgid "Set for specific database"
 msgstr ""
 
 #. Tag: para
-#: reference_guc.xml:223
 #, no-c-format
 msgid ""
 "Setting for whole database cluster. You need to reconnect to the database "
@@ -432,7 +393,6 @@ msgid ""
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_guc.xml:240
 #, fuzzy, no-c-format
 msgid ""
 "A string configuration to set options used when working with an out-db "
@@ -440,7 +400,6 @@ msgid ""
 msgstr "DB 외부 래스터 밴드에 접근할 수 있게 해주는 불 설정 옵션입니다."
 
 #. Tag: para
-#: reference_guc.xml:247
 #, no-c-format
 msgid ""
 "A string configuration to set options used when working with an out-db "
@@ -451,13 +410,11 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_guc.xml:251
 #, fuzzy, no-c-format
 msgid "Availability: 3.2.0"
 msgstr "2.2.0 버전부터 사용할 수 있습니다."
 
 #. Tag: para
-#: reference_guc.xml:257
 #, fuzzy, no-c-format
 msgid "Set <varname>postgis.gdal_vsi_options</varname> for current session:"
 msgstr ""
@@ -465,7 +422,6 @@ msgstr ""
 "오."
 
 #. Tag: para
-#: reference_guc.xml:261
 #, no-c-format
 msgid ""
 "Set <varname>postgis.gdal_vsi_options</varname> just for the "

@@ -12,7 +12,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PostGIS\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2023-10-26 10:22+0000\n"
+"POT-Creation-Date: 2026-12-21 23:37+0000\n"
 "PO-Revision-Date: 2023-08-28 12:08+0000\n"
 "Last-Translator: Regina Obe <regina@arrival3d.com>\n"
 "Language-Team: Italian <https://weblate.osgeo.org/projects/postgis/"
@@ -185,6 +185,16 @@ msgstr ""
 "Miglioramenti e aggiunte alla funzione di distanza (comprese le funzioni di "
 "distanza e di relazione 3D), formato di output Tiny WKB (TWKB) (in sviluppo) "
 "e supporto generale agli utenti"
+
+#. Tag: term
+#, no-c-format
+msgid "Loïc Bartoletti"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "SFCGAL enhancements and maintenance and ci support"
+msgstr ""
 
 #. Tag: term
 #, no-c-format
@@ -505,6 +515,11 @@ msgstr ""
 
 #. Tag: member
 #, no-c-format
+msgid "Chris Mayo"
+msgstr ""
+
+#. Tag: member
+#, no-c-format
 msgid "Christian Schroeder"
 msgstr ""
 
@@ -546,6 +561,11 @@ msgstr ""
 #. Tag: member
 #, no-c-format
 msgid "David Techer"
+msgstr ""
+
+#. Tag: member
+#, no-c-format
+msgid "Dian M Fay"
 msgstr ""
 
 #. Tag: member
@@ -665,6 +685,11 @@ msgstr ""
 
 #. Tag: member
 #, no-c-format
+msgid "James Addison"
+msgstr ""
+
+#. Tag: member
+#, no-c-format
 msgid "Jeff Adams"
 msgstr ""
 
@@ -731,11 +756,6 @@ msgstr ""
 #. Tag: member
 #, no-c-format
 msgid "Leo Hsu"
-msgstr ""
-
-#. Tag: member
-#, no-c-format
-msgid "Loïc Bartoletti"
 msgstr ""
 
 #. Tag: member
@@ -978,6 +998,11 @@ msgstr ""
 msgid "Volf Tomáš"
 msgstr ""
 
+#. Tag: member
+#, no-c-format
+msgid "Wim Nederend"
+msgstr ""
+
 #. Tag: term
 #, no-c-format
 msgid "Corporate Sponsors"
@@ -1200,6 +1225,11 @@ msgstr ""
 
 #. Tag: ulink
 #, no-c-format
+msgid "Université libre de Bruxelles"
+msgstr ""
+
+#. Tag: ulink
+#, no-c-format
 msgid "U.S. Department of State (HIU)"
 msgstr ""
 
@@ -1295,15 +1325,10 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#, fuzzy, no-c-format
+#, no-c-format
 msgid ""
-"Last but not least, <ulink url=\"http://www.postgresql.org\">PostgreSQL</"
+"Last but not least, <ulink url=\"https://www.postgresql.org\">PostgreSQL</"
 "ulink>, the giant that PostGIS stands on. Much of the speed and flexibility "
 "of PostGIS would not be possible without the extensibility, great query "
 "planner, GIST index, and plethora of SQL features provided by PostgreSQL."
 msgstr ""
-"Ultimo, ma non ultimo, il database <ulink url=\"http://www.postgresql."
-"org\">PostgreSQL</ulink>, il gigante sulle cui spalle sta PostGIS. Molta "
-"della velolcità e flessibilità di PostGIS non sarebbe possibile senza "
-"l'estensibilità, il grande query planner, l'indice GIST, e la varietà di "
-"caratteristiche SQL rese disponibili da PostgreSQL."

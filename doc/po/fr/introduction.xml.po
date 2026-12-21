@@ -12,7 +12,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PostGIS\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2023-10-26 10:22+0000\n"
+"POT-Creation-Date: 2026-12-21 23:37+0000\n"
 "PO-Revision-Date: 2023-06-22 22:07+0000\n"
 "Last-Translator: Thomas Muguet <thomas.muguet@oslandia.com>\n"
 "Language-Team: French <https://weblate.osgeo.org/projects/postgis/"
@@ -200,6 +200,16 @@ msgstr ""
 "Améliorations et ajouts de fonctions de distance (notamment fonctions de "
 "distance 3D et relations), format de sortie Tiny WKB (TWKB) et support "
 "utilisateur"
+
+#. Tag: term
+#, no-c-format
+msgid "Loïc Bartoletti"
+msgstr "Loïc Bartoletti"
+
+#. Tag: para
+#, no-c-format
+msgid "SFCGAL enhancements and maintenance and ci support"
+msgstr ""
 
 #. Tag: term
 #, no-c-format
@@ -532,6 +542,11 @@ msgstr "Charlie Savage"
 
 #. Tag: member
 #, no-c-format
+msgid "Chris Mayo"
+msgstr ""
+
+#. Tag: member
+#, no-c-format
 msgid "Christian Schroeder"
 msgstr "Christian Schroeder"
 
@@ -574,6 +589,11 @@ msgstr "David Skea"
 #, no-c-format
 msgid "David Techer"
 msgstr "David Techer"
+
+#. Tag: member
+#, no-c-format
+msgid "Dian M Fay"
+msgstr ""
 
 #. Tag: member
 #, no-c-format
@@ -692,6 +712,11 @@ msgstr "Jason Smith"
 
 #. Tag: member
 #, no-c-format
+msgid "James Addison"
+msgstr ""
+
+#. Tag: member
+#, no-c-format
 msgid "Jeff Adams"
 msgstr "Jeff Adams"
 
@@ -759,11 +784,6 @@ msgstr "Lars Roessiger"
 #, no-c-format
 msgid "Leo Hsu"
 msgstr "Leo Hsu"
-
-#. Tag: member
-#, no-c-format
-msgid "Loïc Bartoletti"
-msgstr "Loïc Bartoletti"
 
 #. Tag: member
 #, no-c-format
@@ -1005,6 +1025,11 @@ msgstr "Vincent Picavet"
 msgid "Volf Tomáš"
 msgstr "Volf Tomáš"
 
+#. Tag: member
+#, no-c-format
+msgid "Wim Nederend"
+msgstr ""
+
 #. Tag: term
 #, no-c-format
 msgid "Corporate Sponsors"
@@ -1227,6 +1252,11 @@ msgstr "Université Laval"
 
 #. Tag: ulink
 #, no-c-format
+msgid "Université libre de Bruxelles"
+msgstr ""
+
+#. Tag: ulink
+#, no-c-format
 msgid "U.S. Department of State (HIU)"
 msgstr "U.S. Department of State (HIU)"
 
@@ -1341,13 +1371,8 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid ""
-"Last but not least, <ulink url=\"http://www.postgresql.org\">PostgreSQL</"
+"Last but not least, <ulink url=\"https://www.postgresql.org\">PostgreSQL</"
 "ulink>, the giant that PostGIS stands on. Much of the speed and flexibility "
 "of PostGIS would not be possible without the extensibility, great query "
 "planner, GIST index, and plethora of SQL features provided by PostgreSQL."
 msgstr ""
-"Enfin, mais non des moindres, le projet de SGBD <ulink url=\"http://www."
-"postgresql.org\">PostgreSQL</ulink>, géant sur les épaules duquel PostGIS "
-"s'appuie. La rapidité et flexibilité de PostGIS serait impossible sans "
-"l'extensibilité, le planificateur de requêtes, les index GiST et les "
-"nombreuses fonctionnalités SQL que fournit PostgreSQL."

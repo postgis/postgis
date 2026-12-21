@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PostGIS\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2023-07-18 20:22+0000\n"
+"POT-Creation-Date: 2026-12-21 23:37+0000\n"
 "PO-Revision-Date: 2018-07-23 18:01+0000\n"
 "Last-Translator: Kwon.Yongchan <ruvyn@naver.com>\n"
 "Language-Team: Korean (Korea) (http://www.transifex.com/postgis/postgis/"
@@ -19,7 +19,6 @@ msgstr ""
 "Plural-Forms: nplurals=1; plural=0;\n"
 
 #. Tag: para
-#: reference_measure.xml:5
 #, no-c-format
 msgid ""
 "These functions compute measurements of distance, area and angles. There are "
@@ -27,37 +26,21 @@ msgid ""
 msgstr ""
 
 #. Tag: title
-#: reference_measure.xml:10
 #, no-c-format
 msgid "Measurement Functions"
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_measure.xml:16
 #, fuzzy, no-c-format
 msgid "Returns the area of a polygonal geometry."
 msgstr "도형의 기하학적 중심을 반환합니다."
 
 #. Tag: title
-#: reference_measure.xml:34 reference_measure.xml:97 reference_measure.xml:181
-#: reference_measure.xml:252 reference_measure.xml:321
-#: reference_measure.xml:402 reference_measure.xml:478
-#: reference_measure.xml:528 reference_measure.xml:575
-#: reference_measure.xml:631 reference_measure.xml:703
-#: reference_measure.xml:787 reference_measure.xml:843
-#: reference_measure.xml:875 reference_measure.xml:919
-#: reference_measure.xml:973 reference_measure.xml:1059
-#: reference_measure.xml:1126 reference_measure.xml:1178
-#: reference_measure.xml:1220 reference_measure.xml:1302
-#: reference_measure.xml:1345 reference_measure.xml:1396
-#: reference_measure.xml:1431 reference_measure.xml:1485
-#: reference_measure.xml:1552
 #, no-c-format
 msgid "Description"
 msgstr "설명"
 
 #. Tag: para
-#: reference_measure.xml:36
 #, fuzzy, no-c-format
 msgid ""
 "Returns the area of a polygonal geometry. For geometry types a 2D Cartesian "
@@ -73,14 +56,12 @@ msgstr ""
 "만 더 빠르게 측정하려면, ST_Area(geog,false) 함수를 이용하십시오."
 
 #. Tag: para
-#: reference_measure.xml:41
 #, no-c-format
 msgid "Enhanced: 2.0.0 - support for 2D polyhedral surfaces was introduced."
 msgstr ""
 "개선 사항: 2.0.0 버전부터 2차원 다면체 표면(polyhedral surface)을 지원합니다."
 
 #. Tag: para
-#: reference_measure.xml:42 reference_measure.xml:419
 #, fuzzy, no-c-format
 msgid ""
 "Enhanced: 2.2.0 - measurement on spheroid performed with GeographicLib for "
@@ -92,33 +73,26 @@ msgstr ""
 "버전이 필요합니다."
 
 #. Tag: para
-#: reference_measure.xml:43 reference_measure.xml:420
 #, no-c-format
 msgid "Changed: 3.0.0 - does not depend on SFCGAL anymore."
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:44 reference_measure.xml:412
 #, no-c-format
 msgid "&sfs_compliant;"
 msgstr "&sfs_compliant;"
 
 #. Tag: para
-#: reference_measure.xml:45
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 8.1.2, 9.5.3"
 msgstr "&sqlmm_compliant; SQL-MM 3: 8.1.2, 9.5.3"
 
 #. Tag: para
-#: reference_measure.xml:46 reference_measure.xml:328 reference_measure.xml:485
-#: reference_measure.xml:1071 reference_measure.xml:1185
-#: reference_measure.xml:1568
 #, no-c-format
 msgid "&P_support;"
 msgstr "&P_support;"
 
 #. Tag: para
-#: reference_measure.xml:47
 #, no-c-format
 msgid ""
 "For polyhedral surfaces, only supports 2D polyhedral surfaces (not 2.5D). "
@@ -130,22 +104,11 @@ msgstr ""
 "이는 면들의 면적만 반환하는 것입니다."
 
 #. Tag: title
-#: reference_measure.xml:52 reference_measure.xml:119 reference_measure.xml:199
-#: reference_measure.xml:264 reference_measure.xml:334
-#: reference_measure.xml:494 reference_measure.xml:542
-#: reference_measure.xml:592 reference_measure.xml:657
-#: reference_measure.xml:734 reference_measure.xml:886
-#: reference_measure.xml:936 reference_measure.xml:991
-#: reference_measure.xml:1075 reference_measure.xml:1140
-#: reference_measure.xml:1192 reference_measure.xml:1268
-#: reference_measure.xml:1314 reference_measure.xml:1442
-#: reference_measure.xml:1499 reference_measure.xml:1572
 #, no-c-format
 msgid "Examples"
 msgstr "예시"
 
 #. Tag: para
-#: reference_measure.xml:53
 #, no-c-format
 msgid ""
 "Return area in square feet for a plot of Massachusetts land and multiply by "
@@ -157,7 +120,6 @@ msgstr ""
 "평면이기 때문에 평방피트 단위의 값을 반환한다는 점에 주의하십시오."
 
 #. Tag: para
-#: reference_measure.xml:57
 #, no-c-format
 msgid ""
 "Return area square feet and transform to Massachusetts state plane meters "
@@ -171,7 +133,6 @@ msgstr ""
 "위 평면이기 때문에 변환된 면적이 평방미터 단위가 된다는 점에 주의하십시오."
 
 #. Tag: para
-#: reference_measure.xml:62
 #, no-c-format
 msgid ""
 "Return area square feet and square meters using geography data type. Note "
@@ -187,31 +148,16 @@ msgstr ""
 "이미 사용자 테이블에 지리형 데이터 유형으로 저장되어 있을 겁니다."
 
 #. Tag: para
-#: reference_measure.xml:67
 #, no-c-format
 msgid "If your data is in geography already:"
 msgstr ""
 
 #. Tag: title
-#: reference_measure.xml:71 reference_measure.xml:152 reference_measure.xml:213
-#: reference_measure.xml:292 reference_measure.xml:360
-#: reference_measure.xml:449 reference_measure.xml:501
-#: reference_measure.xml:549 reference_measure.xml:599
-#: reference_measure.xml:663 reference_measure.xml:761
-#: reference_measure.xml:821 reference_measure.xml:852
-#: reference_measure.xml:895 reference_measure.xml:943
-#: reference_measure.xml:1030 reference_measure.xml:1101
-#: reference_measure.xml:1151 reference_measure.xml:1198
-#: reference_measure.xml:1274 reference_measure.xml:1319
-#: reference_measure.xml:1373 reference_measure.xml:1408
-#: reference_measure.xml:1449 reference_measure.xml:1525
-#: reference_measure.xml:1598
 #, no-c-format
 msgid "See Also"
 msgstr "참고"
 
 #. Tag: para
-#: reference_measure.xml:72
 #, fuzzy, no-c-format
 msgid ""
 ", <xref linkend=\"ST_GeomFromText\"/>, <xref "
@@ -222,13 +168,11 @@ msgstr ""
 ">, <xref linkend=\"ST_Perimeter\"/>, <xref linkend=\"ST_Transform\"/>"
 
 #. Tag: refpurpose
-#: reference_measure.xml:80
 #, fuzzy, no-c-format
 msgid "Returns the north-based azimuth of a line between two points."
 msgstr "두 도형 사이의 2차원 최단 라인을 반환합니다."
 
 #. Tag: para
-#: reference_measure.xml:99
 #, no-c-format
 msgid ""
 "Returns the azimuth in radians of the target point from the origin point, or "
@@ -240,7 +184,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:105
 #, no-c-format
 msgid ""
 "For the geography type, the azimuth solution is known as the <ulink "
@@ -249,7 +192,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:107
 #, no-c-format
 msgid ""
 "The azimuth is a mathematical concept defined as the angle between a "
@@ -259,7 +201,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:110
 #, fuzzy, no-c-format
 msgid ""
 "Azimuth can be used in conjunction with <xref linkend=\"ST_Translate\"/> to "
@@ -275,19 +216,16 @@ msgstr ""
 "upgis_lineshift 단원을 살펴보십시오."
 
 #. Tag: para
-#: reference_measure.xml:113
 #, no-c-format
 msgid "Availability: 1.1.0"
 msgstr "1.1.0 버전부터 사용할 수 있습니다."
 
 #. Tag: para
-#: reference_measure.xml:114
 #, no-c-format
 msgid "Enhanced: 2.0.0 support for geography was introduced."
 msgstr "개선 사항: 2.0.0 버전부터 지리형을 지원합니다."
 
 #. Tag: para
-#: reference_measure.xml:115
 #, fuzzy, no-c-format
 msgid ""
 "Enhanced: 2.2.0 measurement on spheroid performed with GeographicLib for "
@@ -299,13 +237,11 @@ msgstr ""
 "버전이 필요합니다."
 
 #. Tag: para
-#: reference_measure.xml:120
 #, no-c-format
 msgid "Geometry Azimuth in degrees"
 msgstr "도 단위의 도형 방위각"
 
 #. Tag: para
-#: reference_measure.xml:131
 #, no-c-format
 msgid ""
 "Blue: origin Point(25,45); Green: target Point(75, 100); Yellow: Y axis or "
@@ -313,7 +249,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:141
 #, no-c-format
 msgid ""
 "Blue: origin Point(75, 100); Green: target Point(25, 45); Yellow: Y axis or "
@@ -321,7 +256,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:153
 #, fuzzy, no-c-format
 msgid ""
 ", <xref linkend=\"ST_Point\"/>, <xref linkend=\"ST_Translate\"/>, <xref "
@@ -333,20 +267,17 @@ msgstr ""
 "html\">PostgreSQL Math Functions</ulink>"
 
 #. Tag: refpurpose
-#: reference_measure.xml:162
 #, fuzzy, no-c-format
 msgid ""
 "Returns the angle between two vectors defined by 3 or 4 points, or 2 lines."
 msgstr "두 도형 사이의 3차원 최장(longest) 라인을 반환합니다."
 
 #. Tag: para
-#: reference_measure.xml:183
 #, fuzzy, no-c-format
 msgid "Computes the clockwise angle between two vectors."
 msgstr "두 도형 사이의 3차원 최장(longest) 라인을 반환합니다."
 
 #. Tag: para
-#: reference_measure.xml:186
 #, no-c-format
 msgid ""
 "<emphasis role=\"bold\">Variant 1:</emphasis> computes the angle enclosed by "
@@ -355,7 +286,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:187
 #, no-c-format
 msgid ""
 "<emphasis role=\"bold\">Variant 2:</emphasis> computes the angle between two "
@@ -364,7 +294,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:191
 #, fuzzy, no-c-format
 msgid ""
 "The result is a positive angle between 0 and 2&#x03C0; radians. The radian "
@@ -376,38 +305,32 @@ msgstr ""
 "할 수 있습니다. 예시 코드를 확인해보십시오."
 
 #. Tag: para
-#: reference_measure.xml:194
 #, no-c-format
 msgid ""
 "Note that <varname>ST_Angle(P1,P2,P3) = ST_Angle(P2,P1,P2,P3)</varname>."
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:195
 #, no-c-format
 msgid "Availability: 2.5.0"
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:201
 #, fuzzy, no-c-format
 msgid "Angle between three points"
 msgstr "폴리곤과 폴리곤 사이의 최장 라인"
 
 #. Tag: para
-#: reference_measure.xml:204
 #, no-c-format
 msgid "Angle between vectors defined by four points"
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:207
 #, no-c-format
 msgid "Angle between vectors defined by the start and end points of lines"
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_measure.xml:223
 #, no-c-format
 msgid ""
 "Returns the 2D point on g1 that is closest to g2. This is the first point of "
@@ -415,7 +338,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:254
 #, no-c-format
 msgid ""
 "Returns the 2-dimensional point on <varname>geom1</varname> that is closest "
@@ -424,7 +346,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:258
 #, no-c-format
 msgid ""
 "If you have a 3D Geometry, you may prefer to use <xref "
@@ -434,21 +355,16 @@ msgstr ""
 "이 좋습니다."
 
 #. Tag: para
-#: reference_measure.xml:259
 #, no-c-format
 msgid "Enhanced: 3.4.0 - Support for geography."
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:260 reference_measure.xml:729
-#: reference_measure.xml:986 reference_measure.xml:1137
-#: reference_measure.xml:1495
 #, no-c-format
 msgid "Availability: 1.5.0"
 msgstr "1.5.0 버전부터 사용할 수 있습니다."
 
 #. Tag: para
-#: reference_measure.xml:271
 #, no-c-format
 msgid ""
 "The closest point for a Point and a LineString is the point itself. The "
@@ -456,13 +372,11 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:283
 #, no-c-format
 msgid "The closest point on polygon A to polygon B"
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:294
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_Distance\"/>, <xref linkend=\"ST_LongestLine\"/>, <xref "
@@ -470,7 +384,6 @@ msgid ""
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_measure.xml:302
 #, fuzzy, no-c-format
 msgid ""
 "Returns the 3D point on g1 that is closest to g2. This is the first point of "
@@ -480,7 +393,6 @@ msgstr ""
 "단 라인의 첫 번째 포인트입니다."
 
 #. Tag: funcprototype
-#: reference_measure.xml:308
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_3DClosestPoint</function></funcdef> "
@@ -492,7 +404,6 @@ msgstr ""
 "<paramdef><type>geometry </type> <parameter>g2</parameter></paramdef>"
 
 #. Tag: para
-#: reference_measure.xml:323
 #, no-c-format
 msgid ""
 "Returns the 3-dimensional point on g1 that is closest to g2. This is the "
@@ -503,25 +414,16 @@ msgstr ""
 "단 라인의 첫 번째 포인트입니다. 3D 최단 라인의 3D 길이가 3D 거리입니다."
 
 #. Tag: para
-#: reference_measure.xml:326 reference_measure.xml:483
-#: reference_measure.xml:879 reference_measure.xml:932
-#: reference_measure.xml:1069 reference_measure.xml:1183
-#: reference_measure.xml:1435 reference_measure.xml:1566
 #, no-c-format
 msgid "&Z_support;"
 msgstr "&Z_support;"
 
 #. Tag: para
-#: reference_measure.xml:329 reference_measure.xml:488
-#: reference_measure.xml:1067 reference_measure.xml:1187
-#: reference_measure.xml:1564
 #, no-c-format
 msgid "Availability: 2.0.0"
 msgstr "2.0.0 버전부터 사용할 수 있습니다."
 
 #. Tag: para
-#: reference_measure.xml:330 reference_measure.xml:1068
-#: reference_measure.xml:1565
 #, no-c-format
 msgid ""
 "Changed: 2.2.0 - if 2 2D geometries are input, a 2D point is returned "
@@ -533,25 +435,21 @@ msgstr ""
 "Z가 없을 때 Z를 0으로 가정하지 않습니다."
 
 #. Tag: para
-#: reference_measure.xml:339
 #, no-c-format
 msgid "linestring and point -- both 3d and 2d closest point"
 msgstr "라인스트링과 포인트 -- 3D, 2D 모두의 최근접점(closest point)"
 
 #. Tag: para
-#: reference_measure.xml:344
 #, no-c-format
 msgid "linestring and multipoint -- both 3d and 2d closest point"
 msgstr "라인스트링과 멀티포인트 -- 3D, 2D 모두의 최근접점(closest point)"
 
 #. Tag: para
-#: reference_measure.xml:349
 #, no-c-format
 msgid "Multilinestring and polygon both 3d and 2d closest point"
 msgstr "멀티라인스트링과 폴리곤 -- 3D, 2D 모두의 최근접점(closest point)"
 
 #. Tag: para
-#: reference_measure.xml:362
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_ClosestPoint\"/>, <xref linkend=\"ST_3DDistance\"/>, "
@@ -561,13 +459,11 @@ msgstr ""
 "<xref linkend=\"ST_3DShortestLine\"/>"
 
 #. Tag: refpurpose
-#: reference_measure.xml:370
 #, fuzzy, no-c-format
 msgid "Returns the distance between two geometry or geography values."
 msgstr "두 도형 사이의 3차원 최장(longest) 라인을 반환합니다."
 
 #. Tag: para
-#: reference_measure.xml:404
 #, fuzzy, no-c-format
 msgid ""
 "For <xref linkend=\"geometry\"/> types returns the minimum 2D Cartesian "
@@ -578,7 +474,6 @@ msgstr ""
 "위(SRS 단위)로 반환합니다."
 
 #. Tag: para
-#: reference_measure.xml:407
 #, no-c-format
 msgid ""
 "For <xref linkend=\"geography\"/> types defaults to return the minimum "
@@ -588,19 +483,16 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:413
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 5.1.23"
 msgstr "&sqlmm_compliant; SQL-MM 3: 5.1.23"
 
 #. Tag: para
-#: reference_measure.xml:414
 #, no-c-format
 msgid "&curve_support;"
 msgstr "&curve_support;"
 
 #. Tag: para
-#: reference_measure.xml:416
 #, no-c-format
 msgid ""
 "Availability: 1.5.0 geography support was introduced in 1.5. Speed "
@@ -610,31 +502,24 @@ msgstr ""
 "더 잘 처리하기 위해 평면에 대한 속도를 향상시켰습니다."
 
 #. Tag: para
-#: reference_measure.xml:417
 #, no-c-format
 msgid ""
-"Enhanced: 2.1.0 improved speed for geography. See <ulink url=\"http://"
-"boundlessgeo.com/2012/07/making-geography-faster/\">Making Geography faster</"
-"ulink> for details."
+"Enhanced: 2.1.0 improved speed for geography. See <ulink url=\"https://web."
+"archive.org/web/20160827203903/http://boundlessgeo.com/2012/07/making-"
+"geography-faster/\">Making Geography faster</ulink> for details."
 msgstr ""
-"개선 사항: 2.1.0 버전부터 지리형에 대한 속도가 향상됐습니다. 자세한 내용은 "
-"<ulink url=\"http://boundlessgeo.com/2012/07/making-geography-faster/"
-"\">Making Geography faster</ulink> 를 참조하십시오."
 
 #. Tag: para
-#: reference_measure.xml:418
 #, no-c-format
 msgid "Enhanced: 2.1.0 - support for curved geometries was introduced."
 msgstr "개선 사항: 2.1.0 버전부터 만곡 도형을 지원하기 시작했습니다."
 
 #. Tag: title
-#: reference_measure.xml:424 reference_measure.xml:810
 #, no-c-format
 msgid "Geometry Examples"
 msgstr "도형 예시"
 
 #. Tag: para
-#: reference_measure.xml:426
 #, no-c-format
 msgid ""
 "Geometry example - units in planar degrees 4326 is WGS 84 long lat, units "
@@ -642,7 +527,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:429
 #, no-c-format
 msgid ""
 "Geometry example - units in meters (SRID: 3857, proportional to pixels on "
@@ -651,7 +535,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:434
 #, no-c-format
 msgid ""
 "Geometry example - units in meters (SRID: 3857 as above, but corrected by "
@@ -659,7 +542,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:437
 #, no-c-format
 msgid ""
 "Geometry example - units in meters (SRID: 26986 Massachusetts state plane "
@@ -667,7 +549,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:440
 #, no-c-format
 msgid ""
 "Geometry example - units in meters (SRID: 2163 US National Atlas Equal area) "
@@ -675,13 +556,11 @@ msgid ""
 msgstr ""
 
 #. Tag: title
-#: reference_measure.xml:444 reference_measure.xml:816
 #, no-c-format
 msgid "Geography Examples"
 msgstr "지리형 예시"
 
 #. Tag: para
-#: reference_measure.xml:445
 #, no-c-format
 msgid ""
 "Same as geometry example but note units in meters - use sphere for slightly "
@@ -689,7 +568,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:451
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_DWithin\"/>, <xref linkend=\"ST_DistanceSphere\"/>, "
@@ -699,7 +577,6 @@ msgid ""
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_measure.xml:460
 #, fuzzy, no-c-format
 msgid ""
 "Returns the 3D cartesian minimum distance (based on spatial ref) between two "
@@ -709,7 +586,6 @@ msgstr ""
 "영 단위로 반환합니다."
 
 #. Tag: funcprototype
-#: reference_measure.xml:465
 #, no-c-format
 msgid ""
 "<funcdef>float <function>ST_3DDistance</function></funcdef> "
@@ -721,7 +597,6 @@ msgstr ""
 "<paramdef><type>geometry </type> <parameter>g2</parameter></paramdef>"
 
 #. Tag: para
-#: reference_measure.xml:480
 #, fuzzy, no-c-format
 msgid ""
 "Returns the 3-dimensional minimum cartesian distance between two geometries "
@@ -731,13 +606,11 @@ msgstr ""
 "위(SRS 단위)로 반환합니다."
 
 #. Tag: para
-#: reference_measure.xml:486
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM ISO/IEC 13249-3"
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:489 reference_measure.xml:1188
 #, no-c-format
 msgid ""
 "Changed: 2.2.0 - In case of 2D and 3D, Z is no longer assumed to be 0 for "
@@ -747,13 +620,11 @@ msgstr ""
 "하지 않습니다."
 
 #. Tag: para
-#: reference_measure.xml:490
 #, no-c-format
 msgid "Changed: 3.0.0 - SFCGAL version removed"
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:503
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_3DClosestPoint\"/>, <xref linkend=\"ST_3DDWithin\"/>, "
@@ -765,7 +636,6 @@ msgstr ""
 "<xref linkend=\"ST_Transform\"/>"
 
 #. Tag: refpurpose
-#: reference_measure.xml:511
 #, fuzzy, no-c-format
 msgid ""
 "Returns minimum distance in meters between two lon/lat geometries using a "
@@ -775,7 +645,6 @@ msgstr ""
 "PostGIS 1.5 미만 버전은 포인트만 지원했습니다."
 
 #. Tag: funcprototype
-#: reference_measure.xml:518
 #, no-c-format
 msgid ""
 "<funcdef>float <function>ST_DistanceSphere</function></funcdef> "
@@ -786,7 +655,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:530
 #, no-c-format
 msgid ""
 "Returns minimum distance in meters between two lon/lat points. Uses a "
@@ -800,7 +668,6 @@ msgstr ""
 "집니다. PostGIS 1.5 미만 버전에서는 포인트에 대해서만 구현돼 있었습니다."
 
 #. Tag: para
-#: reference_measure.xml:536 reference_measure.xml:586
 #, no-c-format
 msgid ""
 "Availability: 1.5 - support for other geometry types besides points was "
@@ -810,7 +677,6 @@ msgstr ""
 "버전에서는 포인트에 대해서만 구현돼 있었습니다."
 
 #. Tag: para
-#: reference_measure.xml:537
 #, no-c-format
 msgid ""
 "Changed: 2.2.0 In prior versions this used to be called ST_Distance_Sphere"
@@ -818,13 +684,11 @@ msgstr ""
 "변경 사항: 2.2.0 미만 버전에서는 ST_Distance_Sphere라는 명칭이었습니다."
 
 #. Tag: para
-#: reference_measure.xml:551
 #, no-c-format
 msgid ", <xref linkend=\"ST_Distance_Spheroid\"/>"
 msgstr ", <xref linkend=\"ST_Distance_Spheroid\"/>"
 
 #. Tag: refpurpose
-#: reference_measure.xml:559
 #, fuzzy, no-c-format
 msgid ""
 "Returns the minimum distance between two lon/lat geometries using a "
@@ -834,7 +698,6 @@ msgstr ""
 "PostGIS 1.5 미만 버전은 포인트만 지원했습니다."
 
 #. Tag: funcprototype
-#: reference_measure.xml:565
 #, no-c-format
 msgid ""
 "<funcdef>float <function>ST_DistanceSpheroid</function></funcdef> "
@@ -845,7 +708,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:577
 #, fuzzy, no-c-format
 msgid ""
 "Returns minimum distance in meters between two lon/lat geometries given a "
@@ -857,7 +719,6 @@ msgstr ""
 "십시오. PostGIS 1.5 미만 버전은 포인트만 지원했습니다."
 
 #. Tag: para
-#: reference_measure.xml:581
 #, fuzzy, no-c-format
 msgid ""
 "This function does not look at the SRID of the geometry. It assumes the "
@@ -867,26 +728,22 @@ msgstr ""
 "다고 가정할 것입니다. 이 함수의 이전 버전은 포인트만 지원했습니다."
 
 #. Tag: para
-#: reference_measure.xml:587
 #, fuzzy, no-c-format
 msgid "Changed: 2.2.0 In prior versions this was called ST_Distance_Spheroid"
 msgstr ""
 "변경 사항: 2.2.0 미만 버전에서는 ST_Distance_Spheroid라는 명칭이었습니다."
 
 #. Tag: para
-#: reference_measure.xml:601
 #, no-c-format
 msgid ", <xref linkend=\"ST_DistanceSphere\"/>"
 msgstr ", <xref linkend=\"ST_DistanceSphere\"/>"
 
 #. Tag: refpurpose
-#: reference_measure.xml:610
 #, fuzzy, no-c-format
 msgid "Returns the Fréchet distance between two geometries."
 msgstr "두 도형 사이의 3차원 최단(shortest) 라인을 반환합니다."
 
 #. Tag: funcprototype
-#: reference_measure.xml:615
 #, no-c-format
 msgid ""
 "<funcdef>float <function>ST_FrechetDistance</function></funcdef> "
@@ -897,7 +754,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:633
 #, no-c-format
 msgid ""
 "Implements algorithm for computing the Fréchet distance restricted to "
@@ -910,7 +766,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:635
 #, no-c-format
 msgid ""
 "When the optional densifyFrac is specified, this function performs a segment "
@@ -921,14 +776,12 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:638 reference_measure.xml:718
 #, no-c-format
 msgid ""
 "Units are in the units of the spatial reference system of the geometries."
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:642
 #, no-c-format
 msgid ""
 "The current implementation supports only vertices as the discrete locations. "
@@ -938,7 +791,6 @@ msgstr ""
 "들을 사용할 수 있도록 확장할 수 있습니다."
 
 #. Tag: para
-#: reference_measure.xml:647
 #, no-c-format
 msgid ""
 "The smaller densifyFrac we specify, the more acurate Fréchet distance we "
@@ -947,25 +799,21 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:651 reference_measure.xml:1309
 #, fuzzy, no-c-format
 msgid "Performed by the GEOS module."
 msgstr "GEOS 모듈로 실행"
 
 #. Tag: para
-#: reference_measure.xml:652
 #, no-c-format
 msgid "Availability: 2.4.0 - requires GEOS &gt;= 3.7.0"
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_measure.xml:673
 #, fuzzy, no-c-format
 msgid "Returns the Hausdorff distance between two geometries."
 msgstr "두 도형 사이의 3차원 최단(shortest) 라인을 반환합니다."
 
 #. Tag: para
-#: reference_measure.xml:705
 #, no-c-format
 msgid ""
 "Returns the <ulink url=\"http://en.wikipedia.org/wiki/"
@@ -975,7 +823,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:710
 #, no-c-format
 msgid ""
 "The function actually computes the \"Discrete Hausdorff Distance\". This is "
@@ -988,7 +835,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:722
 #, no-c-format
 msgid ""
 "This algorithm is NOT equivalent to the standard Hausdorff distance. "
@@ -999,13 +845,11 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:741
 #, no-c-format
 msgid "Hausdorff distance (red) and distance (yellow) between two lines"
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:748
 #, no-c-format
 msgid ""
 "<emphasis role=\"bold\">Example:</emphasis> Hausdorff distance with "
@@ -1013,7 +857,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:751
 #, no-c-format
 msgid ""
 "<emphasis role=\"bold\">Example:</emphasis> For each building, find the "
@@ -1024,13 +867,11 @@ msgid ""
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_measure.xml:771
 #, fuzzy, no-c-format
 msgid "Returns the 2D length of a linear geometry."
 msgstr "도형의 기하학적 중심을 반환합니다."
 
 #. Tag: para
-#: reference_measure.xml:789
 #, fuzzy, no-c-format
 msgid ""
 "For geometry types: returns the 2D Cartesian length of the geometry if it is "
@@ -1044,7 +885,6 @@ msgstr ""
 "형의 경우, 도형의 공간 참조 시스템이 해당 길이의 측정 단위를 설정합니다."
 
 #. Tag: para
-#: reference_measure.xml:793
 #, no-c-format
 msgid ""
 "For geography types: computation is performed using the inverse geodesic "
@@ -1055,7 +895,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:798
 #, no-c-format
 msgid ""
 "Currently for geometry this is an alias for ST_Length2D, but this may change "
@@ -1065,7 +904,6 @@ msgstr ""
 "하기 위해 변경될 수도 있습니다."
 
 #. Tag: para
-#: reference_measure.xml:800
 #, no-c-format
 msgid ""
 "Changed: 2.0.0 Breaking change -- in prior versions applying this to a MULTI/"
@@ -1080,7 +918,6 @@ msgstr ""
 "경됐습니다. 폴리곤의 둘레를 원한다면 ST_Perimeter 함수를 이용하십시오."
 
 #. Tag: para
-#: reference_measure.xml:803
 #, fuzzy, no-c-format
 msgid ""
 "For geography the calculation defaults to using a spheroidal model. To use "
@@ -1090,25 +927,21 @@ msgstr ""
 "를 이용하려면 ST_Length(gg,false); 를 쓰십시오."
 
 #. Tag: para
-#: reference_measure.xml:804 reference_measure.xml:1356
 #, no-c-format
 msgid "&sfs_compliant; s2.1.5.1"
 msgstr "&sfs_compliant; s2.1.5.1"
 
 #. Tag: para
-#: reference_measure.xml:805
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 7.1.2, 9.3.4"
 msgstr "&sqlmm_compliant; SQL-MM 3: 7.1.2, 9.3.4"
 
 #. Tag: para
-#: reference_measure.xml:806
 #, no-c-format
 msgid "Availability: 1.5.0 geography support was introduced in 1.5."
 msgstr "1.5.0 버전부터 지리형을 지원합니다."
 
 #. Tag: para
-#: reference_measure.xml:811
 #, no-c-format
 msgid ""
 "Return length in feet for line string. Note this is in feet because "
@@ -1118,13 +951,11 @@ msgstr ""
 "피트 단위 평면이기 때문에 피트 단위라는 사실을 주의하십시오."
 
 #. Tag: para
-#: reference_measure.xml:817
 #, no-c-format
 msgid "Return length of WGS 84 geography line"
 msgstr "WGS84 지리형 라인의 길이를 반환합니다."
 
 #. Tag: para
-#: reference_measure.xml:822
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_GeomFromEWKT\"/>, <xref linkend=\"ST_Length_Spheroid\"/"
@@ -1134,7 +965,6 @@ msgstr ""
 ">, <xref linkend=\"ST_Perimeter\"/>, <xref linkend=\"ST_Transform\"/>"
 
 #. Tag: refpurpose
-#: reference_measure.xml:830
 #, fuzzy, no-c-format
 msgid ""
 "Returns the 2D length of a linear geometry. Alias for <varname>ST_Length</"
@@ -1144,7 +974,6 @@ msgstr ""
 "이 함수는 <varname>ST_Length</varname> 와 동일합니다."
 
 #. Tag: funcprototype
-#: reference_measure.xml:835
 #, no-c-format
 msgid ""
 "<funcdef>float <function>ST_Length2D</function></funcdef> "
@@ -1156,7 +985,6 @@ msgstr ""
 "paramdef>"
 
 #. Tag: para
-#: reference_measure.xml:845
 #, fuzzy, no-c-format
 msgid ""
 "Returns the 2D length of the geometry if it is a linestring or multi-"
@@ -1166,19 +994,16 @@ msgstr ""
 "이 함수는 <varname>ST_Length</varname> 와 동일합니다."
 
 #. Tag: para
-#: reference_measure.xml:854
 #, no-c-format
 msgid ", <xref linkend=\"ST_3DLength\"/>"
 msgstr ", <xref linkend=\"ST_3DLength\"/>"
 
 #. Tag: refpurpose
-#: reference_measure.xml:862
 #, fuzzy, no-c-format
 msgid "Returns the 3D length of a linear geometry."
 msgstr "도형의 기하학적 중심을 반환합니다."
 
 #. Tag: funcprototype
-#: reference_measure.xml:867
 #, no-c-format
 msgid ""
 "<funcdef>float <function>ST_3DLength</function></funcdef> "
@@ -1190,7 +1015,6 @@ msgstr ""
 "paramdef>"
 
 #. Tag: para
-#: reference_measure.xml:877
 #, fuzzy, no-c-format
 msgid ""
 "Returns the 3-dimensional or 2-dimensional length of the geometry if it is a "
@@ -1202,19 +1026,16 @@ msgstr ""
 "ST_Length2D와 동일합니다)."
 
 #. Tag: para
-#: reference_measure.xml:880
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM IEC 13249-3: 7.1, 10.3"
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:881
 #, no-c-format
 msgid "Changed: 2.0.0 In prior versions this used to be called ST_Length3D"
 msgstr "변경 사항: 2.0.0 미만 버전에서는 ST_Length3D라는 명칭이었습니다."
 
 #. Tag: para
-#: reference_measure.xml:888
 #, no-c-format
 msgid ""
 "Return length in feet for a 3D cable. Note this is in feet because EPSG:2249 "
@@ -1224,20 +1045,17 @@ msgstr ""
 "주 피트 단위 평면이기 때문에 피트 단위라는 사실을 주의하십시오."
 
 #. Tag: para
-#: reference_measure.xml:897
 #, no-c-format
 msgid ", <xref linkend=\"ST_Length2D\"/>"
 msgstr ", <xref linkend=\"ST_Length2D\"/>"
 
 #. Tag: refpurpose
-#: reference_measure.xml:905
 #, fuzzy, no-c-format
 msgid ""
 "Returns the 2D or 3D length/perimeter of a lon/lat geometry on a spheroid."
 msgstr "도형의 기하학적 중심을 반환합니다."
 
 #. Tag: funcprototype
-#: reference_measure.xml:910
 #, no-c-format
 msgid ""
 "<funcdef>float <function>ST_LengthSpheroid</function></funcdef> "
@@ -1251,7 +1069,6 @@ msgstr ""
 "parameter></paramdef>"
 
 #. Tag: para
-#: reference_measure.xml:921
 #, fuzzy, no-c-format
 msgid ""
 "Calculates the length or perimeter of a geometry on an ellipsoid. This is "
@@ -1264,7 +1081,6 @@ msgstr ""
 "인 데이터베이스 유형으로 다음과 같이 작성할 수 있습니다:"
 
 #. Tag: literallayout
-#: reference_measure.xml:926
 #, no-c-format
 msgid ""
 "SPHEROID[&lt;NAME&gt;,&lt;SEMI-MAJOR AXIS&gt;,&lt;INVERSE FLATTENING&gt;]"
@@ -1272,25 +1088,21 @@ msgstr ""
 "SPHEROID[&lt;NAME&gt;,&lt;SEMI-MAJOR AXIS&gt;,&lt;INVERSE FLATTENING&gt;]"
 
 #. Tag: para
-#: reference_measure.xml:927
 #, fuzzy, no-c-format
 msgid "For example:"
 msgstr "도형 예시"
 
 #. Tag: literallayout
-#: reference_measure.xml:928
 #, no-c-format
 msgid "SPHEROID[\"GRS_1980\",6378137,298.257222101]"
 msgstr "SPHEROID[\"GRS_1980\",6378137,298.257222101]"
 
 #. Tag: para
-#: reference_measure.xml:930
 #, no-c-format
 msgid "Availability: 1.2.2"
 msgstr "1.2.2 버전부터 사용할 수 있습니다."
 
 #. Tag: para
-#: reference_measure.xml:931
 #, fuzzy, no-c-format
 msgid ""
 "Changed: 2.2.0 In prior versions this was called ST_Length_Spheroid and had "
@@ -1300,19 +1112,16 @@ msgstr ""
 "ST_3DLength_Spheroid라는 동일 함수가 있었습니다."
 
 #. Tag: para
-#: reference_measure.xml:945
 #, no-c-format
 msgid ", <xref linkend=\"ST_Length\"/>"
 msgstr ", <xref linkend=\"ST_Length\"/>"
 
 #. Tag: refpurpose
-#: reference_measure.xml:954
 #, fuzzy, no-c-format
 msgid "Returns the 2D longest line between two geometries."
 msgstr "두 도형 사이의 3차원 최장(longest) 라인을 반환합니다."
 
 #. Tag: funcprototype
-#: reference_measure.xml:960
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_LongestLine</function></funcdef> "
@@ -1324,7 +1133,6 @@ msgstr ""
 "<paramdef><type>geometry </type> <parameter>g2</parameter></paramdef>"
 
 #. Tag: para
-#: reference_measure.xml:975
 #, no-c-format
 msgid ""
 "Returns the 2-dimensional longest line between the points of two geometries. "
@@ -1333,7 +1141,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:978
 #, no-c-format
 msgid ""
 "The longest line always occurs between two vertices. The function returns "
@@ -1342,7 +1149,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:982
 #, no-c-format
 msgid ""
 "If g1 and g2 are the same geometry, returns the line between the two "
@@ -1351,19 +1157,16 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:997
 #, fuzzy, no-c-format
 msgid "Longest line between a point and a line"
 msgstr "포인트와 라인 사이의 최장 라인"
 
 #. Tag: para
-#: reference_measure.xml:1009
 #, fuzzy, no-c-format
 msgid "Longest line between two polygons"
 msgstr "폴리곤과 폴리곤 사이의 최장 라인"
 
 #. Tag: para
-#: reference_measure.xml:1020
 #, no-c-format
 msgid ""
 "Longest line across a single geometry. The length of the line is equal to "
@@ -1372,7 +1175,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1032
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_ShortestLine\"/>, <xref linkend=\"ST_3DLongestLine\"/>, "
@@ -1380,13 +1182,11 @@ msgid ""
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_measure.xml:1041
 #, fuzzy, no-c-format
 msgid "Returns the 3D longest line between two geometries"
 msgstr "두 도형 사이의 3차원 최장(longest) 라인을 반환합니다."
 
 #. Tag: funcprototype
-#: reference_measure.xml:1046
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_3DLongestLine</function></funcdef> "
@@ -1398,7 +1198,6 @@ msgstr ""
 "<paramdef><type>geometry </type> <parameter>g2</parameter></paramdef>"
 
 #. Tag: para
-#: reference_measure.xml:1061
 #, fuzzy, no-c-format
 msgid ""
 "Returns the 3-dimensional longest line between two geometries. The function "
@@ -1413,25 +1212,21 @@ msgstr ""
 "제나 동일합니다."
 
 #. Tag: para
-#: reference_measure.xml:1080
 #, no-c-format
 msgid "linestring and point -- both 3d and 2d longest line"
 msgstr "라인스트링과 포인트 -- 3D, 2D 모두의 최장 라인"
 
 #. Tag: para
-#: reference_measure.xml:1085
 #, no-c-format
 msgid "linestring and multipoint -- both 3d and 2d longest line"
 msgstr "라인스트링과 멀티포인트 -- 3D, 2D 모두의 최장 라인"
 
 #. Tag: para
-#: reference_measure.xml:1090
 #, fuzzy, no-c-format
 msgid "MultiLineString and Polygon both 3d and 2d longest line"
 msgstr "멀티라인스트링과 폴리곤 -- 3D, 2D 모두의 최장 라인"
 
 #. Tag: para
-#: reference_measure.xml:1103
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_3DDistance\"/>, <xref linkend=\"ST_LongestLine\"/>, "
@@ -1441,14 +1236,12 @@ msgstr ""
 "<xref linkend=\"ST_3DShortestLine\"/>, <xref linkend=\"ST_3DMaxDistance\"/>"
 
 #. Tag: refpurpose
-#: reference_measure.xml:1111
 #, fuzzy, no-c-format
 msgid ""
 "Returns the 2D largest distance between two geometries in projected units."
 msgstr "두 도형 사이의 2차원 최장 거리를 투영 단위로 반환합니다."
 
 #. Tag: funcprototype
-#: reference_measure.xml:1117
 #, no-c-format
 msgid ""
 "<funcdef>float <function>ST_MaxDistance</function></funcdef> "
@@ -1460,7 +1253,6 @@ msgstr ""
 "<paramdef><type>geometry </type> <parameter>g2</parameter></paramdef>"
 
 #. Tag: para
-#: reference_measure.xml:1129
 #, fuzzy, no-c-format
 msgid ""
 "Returns the 2-dimensional maximum distance between two geometries, in "
@@ -1473,7 +1265,6 @@ msgstr ""
 "리를 반환합니다."
 
 #. Tag: para
-#: reference_measure.xml:1133
 #, fuzzy, no-c-format
 msgid ""
 "If g1 and g2 are the same geometry, returns the distance between the two "
@@ -1484,19 +1275,16 @@ msgstr ""
 "리를 반환합니다."
 
 #. Tag: para
-#: reference_measure.xml:1142
 #, fuzzy, no-c-format
 msgid "Maximum distance between a point and lines."
 msgstr "포인트와 라인 사이의 최장 라인"
 
 #. Tag: para
-#: reference_measure.xml:1145
 #, no-c-format
 msgid "Maximum distance between vertices of a single geometry."
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1152
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_LongestLine\"/>, <xref linkend=\"ST_DFullyWithin\"/>"
@@ -1504,7 +1292,6 @@ msgstr ""
 ", <xref linkend=\"ST_LongestLine\"/>, <xref linkend=\"ST_DFullyWithin\"/>"
 
 #. Tag: refpurpose
-#: reference_measure.xml:1160
 #, fuzzy, no-c-format
 msgid ""
 "Returns the 3D cartesian maximum distance (based on spatial ref) between two "
@@ -1514,7 +1301,6 @@ msgstr ""
 "영 단위로 반환합니다."
 
 #. Tag: funcprototype
-#: reference_measure.xml:1165
 #, no-c-format
 msgid ""
 "<funcdef>float <function>ST_3DMaxDistance</function></funcdef> "
@@ -1526,7 +1312,6 @@ msgstr ""
 "<paramdef><type>geometry </type> <parameter>g2</parameter></paramdef>"
 
 #. Tag: para
-#: reference_measure.xml:1180
 #, fuzzy, no-c-format
 msgid ""
 "Returns the 3-dimensional maximum cartesian distance between two geometries "
@@ -1536,7 +1321,6 @@ msgstr ""
 "위(SRS 단위)로 반환합니다."
 
 #. Tag: para
-#: reference_measure.xml:1200
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_3DDWithin\"/>, <xref linkend=\"ST_3DMaxDistance\"/>, "
@@ -1546,7 +1330,6 @@ msgstr ""
 "<xref linkend=\"ST_Transform\"/>"
 
 #. Tag: refpurpose
-#: reference_measure.xml:1207
 #, no-c-format
 msgid ""
 "Returns the minimum clearance of a geometry, a measure of a geometry's "
@@ -1555,7 +1338,6 @@ msgstr ""
 "도형의 튼튼함(robustness)의 척도인 도형의 최소 여유(clearance)를 반환합니다."
 
 #. Tag: funcprototype
-#: reference_measure.xml:1212
 #, no-c-format
 msgid ""
 "<funcdef>float <function>ST_MinimumClearance</function></funcdef> "
@@ -1565,7 +1347,6 @@ msgstr ""
 "<paramdef><type>geometry </type><parameter>g</parameter></paramdef>"
 
 #. Tag: para
-#: reference_measure.xml:1222
 #, fuzzy, no-c-format
 msgid ""
 "It is possible for a geometry to meet the criteria for validity according to "
@@ -1582,7 +1363,6 @@ msgstr ""
 "면 유효하지 않아지는 도형이 그렇게 희귀한 것은 아닙니다."
 
 #. Tag: para
-#: reference_measure.xml:1230
 #, no-c-format
 msgid ""
 "The minimum clearance is a quantitative measure of a geometry's robustness "
@@ -1592,7 +1372,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1236
 #, fuzzy, no-c-format
 msgid "If a geometry has a minimum clearance of <varname>e</varname>, then:"
 msgstr ""
@@ -1600,7 +1379,6 @@ msgstr ""
 "할 수 있습니다:"
 
 #. Tag: para
-#: reference_measure.xml:1240
 #, fuzzy, no-c-format
 msgid ""
 "No two distinct vertices in the geometry are closer than the distance "
@@ -1610,7 +1388,6 @@ msgstr ""
 "있지 않습니다."
 
 #. Tag: para
-#: reference_measure.xml:1245
 #, no-c-format
 msgid ""
 "No vertex is closer than <varname>e</varname> to a line segement of which it "
@@ -1620,7 +1397,6 @@ msgstr ""
 "있을 수는 없습니다."
 
 #. Tag: para
-#: reference_measure.xml:1252
 #, fuzzy, no-c-format
 msgid ""
 "If no minimum clearance exists for a geometry (e.g. a single point, or a "
@@ -1632,7 +1408,6 @@ msgstr ""
 "것입니다."
 
 #. Tag: para
-#: reference_measure.xml:1257
 #, no-c-format
 msgid ""
 "To avoid validity issues caused by precision loss, <xref "
@@ -1641,13 +1416,11 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1263
 #, no-c-format
 msgid "Availability: 2.3.0"
 msgstr "2.3.0 버전부터 사용할 수 있습니다."
 
 #. Tag: para
-#: reference_measure.xml:1276
 #, fuzzy, no-c-format
 msgid ""
 ", <xref linkend=\"ST_IsSimple\"/>, <xref linkend=\"ST_IsValid\"/>, <xref "
@@ -1657,7 +1430,6 @@ msgstr ""
 "linkend=\"ST_Intersects\"/>"
 
 #. Tag: refpurpose
-#: reference_measure.xml:1288
 #, no-c-format
 msgid ""
 "Returns the two-point LineString spanning a geometry's minimum clearance."
@@ -1665,7 +1437,6 @@ msgstr ""
 "포인트 2개로 이루어진, 도형의 최소 여유를 나타내는 라인스트링을 반환합니다."
 
 #. Tag: funcprototype
-#: reference_measure.xml:1293
 #, no-c-format
 msgid ""
 "<funcdef>Geometry <function>ST_MinimumClearanceLine</function></funcdef> "
@@ -1675,7 +1446,6 @@ msgstr ""
 "<paramdef><type>geometry </type> <parameter>g</parameter></paramdef>"
 
 #. Tag: para
-#: reference_measure.xml:1304
 #, no-c-format
 msgid ""
 "Returns the two-point LineString spanning a geometry's minimum clearance. If "
@@ -1684,20 +1454,17 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1310
 #, no-c-format
 msgid "Availability: 2.3.0 - requires GEOS &gt;= 3.6.0"
 msgstr "2.3.0 버전부터 사용할 수 있습니다. GEOS 3.6.0 이상 버전이 필요합니다."
 
 #. Tag: refpurpose
-#: reference_measure.xml:1328
 #, no-c-format
 msgid ""
 "Returns the length of the boundary of a polygonal geometry or geography."
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1347
 #, no-c-format
 msgid ""
 "Returns the 2D perimeter of the geometry/geography if it is a ST_Surface, "
@@ -1712,7 +1479,6 @@ msgstr ""
 "형의 공간 참조 시스템이 해당 둘레의 측정 단위를 설정합니다."
 
 #. Tag: para
-#: reference_measure.xml:1350
 #, no-c-format
 msgid ""
 "For geography types, the calculations are performed using the inverse "
@@ -1723,7 +1489,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1354
 #, no-c-format
 msgid ""
 "Currently this is an alias for ST_Perimeter2D, but this may change to "
@@ -1733,25 +1498,21 @@ msgstr ""
 "해 변경될 수도 있습니다."
 
 #. Tag: para
-#: reference_measure.xml:1357
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 8.1.3, 9.5.4"
 msgstr "&sqlmm_compliant; SQL-MM 3: 8.1.3, 9.5.4"
 
 #. Tag: para
-#: reference_measure.xml:1358
 #, no-c-format
 msgid "Availability 2.0.0: Support for geography was introduced"
 msgstr "개선 사항: 2.0.0 버전부터 지리형을 지원합니다."
 
 #. Tag: title
-#: reference_measure.xml:1362
 #, no-c-format
 msgid "Examples: Geometry"
 msgstr "예시: 도형"
 
 #. Tag: para
-#: reference_measure.xml:1363
 #, no-c-format
 msgid ""
 "Return perimeter in feet for Polygon and MultiPolygon. Note this is in feet "
@@ -1761,13 +1522,11 @@ msgstr ""
 "추세츠 주 피트 단위 평면이기 때문에 피트 단위라는 사실을 주의하십시오."
 
 #. Tag: title
-#: reference_measure.xml:1368
 #, no-c-format
 msgid "Examples: Geography"
 msgstr "예시: 지리형"
 
 #. Tag: para
-#: reference_measure.xml:1369
 #, no-c-format
 msgid ""
 "Return perimeter in meters and feet for Polygon and MultiPolygon. Note this "
@@ -1777,13 +1536,11 @@ msgstr ""
 "체가 WGS84 경위도라는 점에 주의하십시오."
 
 #. Tag: para
-#: reference_measure.xml:1374
 #, no-c-format
 msgid ", <xref linkend=\"ST_GeomFromText\"/>, <xref linkend=\"ST_Length\"/>"
 msgstr ", <xref linkend=\"ST_GeomFromText\"/>, <xref linkend=\"ST_Length\"/>"
 
 #. Tag: refpurpose
-#: reference_measure.xml:1382
 #, no-c-format
 msgid ""
 "Returns the 2D perimeter of a polygonal geometry. Alias for "
@@ -1791,7 +1548,6 @@ msgid ""
 msgstr ""
 
 #. Tag: funcprototype
-#: reference_measure.xml:1388
 #, no-c-format
 msgid ""
 "<funcdef>float <function>ST_Perimeter2D</function></funcdef> "
@@ -1801,13 +1557,11 @@ msgstr ""
 "<paramdef><type>geometry </type> <parameter>geomA</parameter></paramdef>"
 
 #. Tag: para
-#: reference_measure.xml:1398
 #, fuzzy, no-c-format
 msgid "Returns the 2-dimensional perimeter of a polygonal geometry."
 msgstr "도형이 폴리곤 또는 멀티폴리곤일 경우 도형의 2차원 둘레를 반환합니다."
 
 #. Tag: para
-#: reference_measure.xml:1402
 #, no-c-format
 msgid ""
 "This is currently an alias for ST_Perimeter. In future versions ST_Perimeter "
@@ -1819,13 +1573,11 @@ msgstr ""
 "도 있습니다. 이는 아직 고려 대상입니다."
 
 #. Tag: refpurpose
-#: reference_measure.xml:1418
 #, fuzzy, no-c-format
 msgid "Returns the 3D perimeter of a polygonal geometry."
 msgstr "도형의 기하학적 중심을 반환합니다."
 
 #. Tag: funcprototype
-#: reference_measure.xml:1423
 #, no-c-format
 msgid ""
 "<funcdef>float <function>ST_3DPerimeter</function></funcdef> "
@@ -1835,7 +1587,6 @@ msgstr ""
 "<paramdef><type>geometry </type> <parameter>geomA</parameter></paramdef>"
 
 #. Tag: para
-#: reference_measure.xml:1433
 #, no-c-format
 msgid ""
 "Returns the 3-dimensional perimeter of the geometry, if it is a polygon or "
@@ -1846,19 +1597,16 @@ msgstr ""
 "형의 경우 2차원 둘레를 반환할 것입니다."
 
 #. Tag: para
-#: reference_measure.xml:1436
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM ISO/IEC 13249-3: 8.1, 10.5"
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1437
 #, no-c-format
 msgid "Changed: 2.0.0 In prior versions this used to be called ST_Perimeter3D"
 msgstr "변경 사항: 2.0.0 미만 버전에서는 ST_Perimeter3D라는 명칭이었습니다."
 
 #. Tag: para
-#: reference_measure.xml:1443
 #, no-c-format
 msgid ""
 "Perimeter of a slightly elevated polygon in the air in Massachusetts state "
@@ -1866,19 +1614,16 @@ msgid ""
 msgstr "매사추세츠 주 피트 단위 평면에서 공중에 살짝 떠 있는 폴리곤의 둘레"
 
 #. Tag: para
-#: reference_measure.xml:1451
 #, no-c-format
 msgid ", <xref linkend=\"ST_Perimeter\"/>, <xref linkend=\"ST_Perimeter2D\"/>"
 msgstr ", <xref linkend=\"ST_Perimeter\"/>, <xref linkend=\"ST_Perimeter2D\"/>"
 
 #. Tag: refpurpose
-#: reference_measure.xml:1459
 #, fuzzy, no-c-format
 msgid "Returns the 2D shortest line between two geometries"
 msgstr "두 도형 사이의 2차원 최단 라인을 반환합니다."
 
 #. Tag: para
-#: reference_measure.xml:1487
 #, no-c-format
 msgid ""
 "Returns the 2-dimensional shortest line between two geometries. The line "
@@ -1890,25 +1635,21 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1494
 #, no-c-format
 msgid "Enhanced: 3.4.0 - support for geography."
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1505
 #, no-c-format
 msgid "Shortest line between Point and LineString"
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1516
 #, no-c-format
 msgid "Shortest line between Polygons"
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1527
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_Distance\"/>, <xref linkend=\"ST_LongestLine\"/>, <xref "
@@ -1918,13 +1659,11 @@ msgstr ""
 "linkend=\"ST_MaxDistance\"/>"
 
 #. Tag: refpurpose
-#: reference_measure.xml:1534
 #, fuzzy, no-c-format
 msgid "Returns the 3D shortest line between two geometries"
 msgstr "두 도형 사이의 3차원 최단(shortest) 라인을 반환합니다."
 
 #. Tag: funcprototype
-#: reference_measure.xml:1539
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_3DShortestLine</function></funcdef> "
@@ -1936,7 +1675,6 @@ msgstr ""
 "<paramdef><type>geometry </type> <parameter>g2</parameter></paramdef>"
 
 #. Tag: para
-#: reference_measure.xml:1554
 #, no-c-format
 msgid ""
 "Returns the 3-dimensional shortest line between two geometries. The function "
@@ -1960,25 +1698,21 @@ msgstr ""
 "합니다."
 
 #. Tag: para
-#: reference_measure.xml:1577
 #, no-c-format
 msgid "linestring and point -- both 3d and 2d shortest line"
 msgstr "라인스트링과 포인트 -- 3D, 2D 모두의 최단 라인"
 
 #. Tag: para
-#: reference_measure.xml:1582
 #, no-c-format
 msgid "linestring and multipoint -- both 3d and 2d shortest line"
 msgstr "라인스트링과 멀티포인트 -- 3D, 2D 모두의 최단 라인"
 
 #. Tag: para
-#: reference_measure.xml:1587
 #, fuzzy, no-c-format
 msgid "MultiLineString and polygon both 3d and 2d shortest line"
 msgstr "멀티라인스트링과 폴리곤 -- 3D, 2D 모두의 최단 라인"
 
 #. Tag: para
-#: reference_measure.xml:1600
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_3DDistance\"/>, <xref linkend=\"ST_LongestLine\"/>, "

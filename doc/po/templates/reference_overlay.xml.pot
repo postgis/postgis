@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2025-04-28 10:11+0000\n"
+"POT-Creation-Date: 2026-12-21 23:37+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <kde-i18n-doc@kde.org>\n"
@@ -48,8 +48,8 @@ msgstr ""
 #: reference_overlay.xml:31 reference_overlay.xml:80 reference_overlay.xml:194
 #: reference_overlay.xml:283 reference_overlay.xml:337
 #: reference_overlay.xml:400 reference_overlay.xml:529
-#: reference_overlay.xml:649 reference_overlay.xml:743
-#: reference_overlay.xml:836
+#: reference_overlay.xml:655 reference_overlay.xml:749
+#: reference_overlay.xml:842
 #, no-c-format
 msgid "Description"
 msgstr ""
@@ -65,14 +65,14 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_overlay.xml:40 reference_overlay.xml:354 reference_overlay.xml:556
-#: reference_overlay.xml:872
+#: reference_overlay.xml:40 reference_overlay.xml:354 reference_overlay.xml:562
+#: reference_overlay.xml:878
 #, no-c-format
 msgid "Performed by the GEOS module."
 msgstr ""
 
 #. Tag: para
-#: reference_overlay.xml:42 reference_overlay.xml:557
+#: reference_overlay.xml:42 reference_overlay.xml:563
 #, no-c-format
 msgid "Availability: 2.2.0"
 msgstr ""
@@ -80,8 +80,8 @@ msgstr ""
 #. Tag: title
 #: reference_overlay.xml:47 reference_overlay.xml:103 reference_overlay.xml:228
 #: reference_overlay.xml:304 reference_overlay.xml:363
-#: reference_overlay.xml:428 reference_overlay.xml:564
-#: reference_overlay.xml:672 reference_overlay.xml:894
+#: reference_overlay.xml:428 reference_overlay.xml:570
+#: reference_overlay.xml:678 reference_overlay.xml:900
 #, no-c-format
 msgid "Examples"
 msgstr ""
@@ -89,9 +89,9 @@ msgstr ""
 #. Tag: title
 #: reference_overlay.xml:51 reference_overlay.xml:144 reference_overlay.xml:247
 #: reference_overlay.xml:311 reference_overlay.xml:375
-#: reference_overlay.xml:504 reference_overlay.xml:618
-#: reference_overlay.xml:713 reference_overlay.xml:786
-#: reference_overlay.xml:905
+#: reference_overlay.xml:504 reference_overlay.xml:624
+#: reference_overlay.xml:719 reference_overlay.xml:792
+#: reference_overlay.xml:911
 #, no-c-format
 msgid "See Also"
 msgstr ""
@@ -140,22 +140,22 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_overlay.xml:90 reference_overlay.xml:203 reference_overlay.xml:540
-#: reference_overlay.xml:657 reference_overlay.xml:773
-#: reference_overlay.xml:864
+#: reference_overlay.xml:90 reference_overlay.xml:203 reference_overlay.xml:546
+#: reference_overlay.xml:663 reference_overlay.xml:779
+#: reference_overlay.xml:870
 #, no-c-format
 msgid "&overlay_gridsize_arg;"
 msgstr ""
 
 #. Tag: para
-#: reference_overlay.xml:92 reference_overlay.xml:215 reference_overlay.xml:659
+#: reference_overlay.xml:92 reference_overlay.xml:215 reference_overlay.xml:665
 #, no-c-format
 msgid "Performed by the GEOS module"
 msgstr ""
 
 #. Tag: para
-#: reference_overlay.xml:93 reference_overlay.xml:559 reference_overlay.xml:661
-#: reference_overlay.xml:777 reference_overlay.xml:880
+#: reference_overlay.xml:93 reference_overlay.xml:565 reference_overlay.xml:667
+#: reference_overlay.xml:783 reference_overlay.xml:886
 #, no-c-format
 msgid "Enhanced: 3.1.0 accept a gridSize parameter."
 msgstr ""
@@ -167,8 +167,8 @@ msgid "Requires GEOS &gt;= 3.9.0 to use the gridSize parameter."
 msgstr ""
 
 #. Tag: para
-#: reference_overlay.xml:96 reference_overlay.xml:222 reference_overlay.xml:664
-#: reference_overlay.xml:885
+#: reference_overlay.xml:96 reference_overlay.xml:222 reference_overlay.xml:670
+#: reference_overlay.xml:891
 #, no-c-format
 msgid "&sfs_compliant; s2.1.1.3"
 msgstr ""
@@ -181,8 +181,8 @@ msgstr ""
 
 #. Tag: para
 #: reference_overlay.xml:98 reference_overlay.xml:224 reference_overlay.xml:298
-#: reference_overlay.xml:666 reference_overlay.xml:775
-#: reference_overlay.xml:889
+#: reference_overlay.xml:672 reference_overlay.xml:781
+#: reference_overlay.xml:895
 #, no-c-format
 msgid ""
 "&Z_support; However, the result is computed using XY only. The result Z "
@@ -214,7 +214,7 @@ msgid "The difference of 3D points."
 msgstr ""
 
 #. Tag: para
-#: reference_overlay.xml:146 reference_overlay.xml:715
+#: reference_overlay.xml:146 reference_overlay.xml:721
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_Intersection\"/>, <xref linkend=\"ST_Union\"/>, <xref "
@@ -290,15 +290,15 @@ msgid "Enhanced: 3.1.0 accept a gridSize parameter"
 msgstr ""
 
 #. Tag: para
-#: reference_overlay.xml:218 reference_overlay.xml:560
-#: reference_overlay.xml:662 reference_overlay.xml:778
-#: reference_overlay.xml:881
+#: reference_overlay.xml:218 reference_overlay.xml:566
+#: reference_overlay.xml:668 reference_overlay.xml:784
+#: reference_overlay.xml:887
 #, no-c-format
 msgid "Requires GEOS &gt;= 3.9.0 to use the gridSize parameter"
 msgstr ""
 
 #. Tag: para
-#: reference_overlay.xml:219 reference_overlay.xml:882
+#: reference_overlay.xml:219 reference_overlay.xml:888
 #, no-c-format
 msgid "Changed: 3.0.0 does not depend on SFCGAL."
 msgstr ""
@@ -448,7 +448,7 @@ msgid "&Z_support;"
 msgstr ""
 
 #. Tag: para
-#: reference_overlay.xml:355 reference_overlay.xml:779
+#: reference_overlay.xml:355 reference_overlay.xml:785
 #, no-c-format
 msgid "Availability: 2.0.0"
 msgstr ""
@@ -622,7 +622,20 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_overlay.xml:542
+#: reference_overlay.xml:540
+#, no-c-format
+msgid ""
+"When casting a subdivided geometry to geography, the resulting geography may "
+"differ from the original. Subdivision adds vertices in planar (geometry) "
+"space. If vertices are inserted along the boundary, they will alter the "
+"geographical representation, where edges are interpreted as geodesic "
+"segments. To minimize distortion, first densify the geography using <xref "
+"linkend=\"ST_Segmentize\"/> to add geodesic vertices, then cast to geometry "
+"before subdivision."
+msgstr ""
+
+#. Tag: para
+#: reference_overlay.xml:548
 #, no-c-format
 msgid ""
 "Point-in-polygon and other spatial operations are normally faster for "
@@ -633,7 +646,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_overlay.xml:549
+#: reference_overlay.xml:555
 #, no-c-format
 msgid ""
 "This is a <ulink url=\"https://www.postgresql.org/docs/current/queries-table-"
@@ -644,7 +657,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_overlay.xml:558
+#: reference_overlay.xml:564
 #, no-c-format
 msgid ""
 "Enhanced: 2.5.0 reuses existing points on polygon split, vertex count is "
@@ -652,7 +665,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_overlay.xml:566
+#: reference_overlay.xml:572
 #, no-c-format
 msgid ""
 "<emphasis role=\"bold\">Example:</emphasis> Subdivide a polygon into parts "
@@ -660,13 +673,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_overlay.xml:576
+#: reference_overlay.xml:582
 #, no-c-format
 msgid "Subdivided to maximum 10 vertices"
 msgstr ""
 
 #. Tag: para
-#: reference_overlay.xml:582
+#: reference_overlay.xml:588
 #, no-c-format
 msgid ""
 "<emphasis role=\"bold\">Example:</emphasis> Densify a long geography line "
@@ -675,13 +688,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_overlay.xml:591
+#: reference_overlay.xml:597
 #, no-c-format
 msgid "The densified and split lines."
 msgstr ""
 
 #. Tag: para
-#: reference_overlay.xml:597
+#: reference_overlay.xml:603
 #, no-c-format
 msgid ""
 "<emphasis role=\"bold\">Example:</emphasis> Subdivide the complex geometries "
@@ -691,7 +704,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_overlay.xml:605
+#: reference_overlay.xml:611
 #, no-c-format
 msgid ""
 "<emphasis role=\"bold\">Example:</emphasis> Create a new table containing "
@@ -702,7 +715,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_overlay.xml:619
+#: reference_overlay.xml:625
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_Segmentize\"/>, <xref linkend=\"ST_Split\"/>, <xref "
@@ -710,7 +723,7 @@ msgid ""
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_overlay.xml:633
+#: reference_overlay.xml:639
 #, no-c-format
 msgid ""
 "Computes a geometry representing the portions of geometries A and B that do "
@@ -718,7 +731,7 @@ msgid ""
 msgstr ""
 
 #. Tag: funcprototype
-#: reference_overlay.xml:639
+#: reference_overlay.xml:645
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_SymDifference</function></funcdef> "
@@ -729,7 +742,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_overlay.xml:651
+#: reference_overlay.xml:657
 #, no-c-format
 msgid ""
 "Returns a geometry representing the portions of geonetries A and B that do "
@@ -739,31 +752,31 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_overlay.xml:665
+#: reference_overlay.xml:671
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 5.1.21"
 msgstr ""
 
 #. Tag: para
-#: reference_overlay.xml:685
+#: reference_overlay.xml:691
 #, no-c-format
 msgid "The original linestrings shown together"
 msgstr ""
 
 #. Tag: para
-#: reference_overlay.xml:697
+#: reference_overlay.xml:703
 #, no-c-format
 msgid "The symmetric difference of the two linestrings"
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_overlay.xml:728
+#: reference_overlay.xml:734
 #, no-c-format
 msgid "Computes the union of the components of a single geometry."
 msgstr ""
 
 #. Tag: funcprototype
-#: reference_overlay.xml:733
+#: reference_overlay.xml:739
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_UnaryUnion</function></funcdef> "
@@ -773,7 +786,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_overlay.xml:745
+#: reference_overlay.xml:751
 #, no-c-format
 msgid ""
 "A single-input variant of <xref linkend=\"ST_Union\"/>. The input may be a "
@@ -782,7 +795,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_overlay.xml:750
+#: reference_overlay.xml:756
 #, no-c-format
 msgid ""
 "This function can be used to fix MultiPolygons which are invalid due to "
@@ -792,7 +805,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_overlay.xml:758
+#: reference_overlay.xml:764
 #, no-c-format
 msgid ""
 "Another use of this function is to node and dissolve a collection of "
@@ -802,7 +815,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_overlay.xml:766
+#: reference_overlay.xml:772
 #, no-c-format
 msgid ""
 "It is possible to combine ST_UnaryUnion with <xref linkend=\"ST_Collect\"/> "
@@ -812,7 +825,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_overlay.xml:788
+#: reference_overlay.xml:794
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_MemUnion\"/>, <xref linkend=\"ST_MakeValid\"/>, <xref "
@@ -821,14 +834,14 @@ msgid ""
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_overlay.xml:802
+#: reference_overlay.xml:808
 #, no-c-format
 msgid ""
 "Computes a geometry representing the point-set union of the input geometries."
 msgstr ""
 
 #. Tag: para
-#: reference_overlay.xml:837
+#: reference_overlay.xml:843
 #, no-c-format
 msgid ""
 "Unions the input geometries, merging geometry to produce a result geometry "
@@ -837,7 +850,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_overlay.xml:842
+#: reference_overlay.xml:848
 #, no-c-format
 msgid ""
 "<emphasis role=\"bold\">Two-input variant:</emphasis> returns a geometry "
@@ -846,7 +859,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_overlay.xml:847
+#: reference_overlay.xml:853
 #, no-c-format
 msgid ""
 "<emphasis role=\"bold\">Array variant:</emphasis> returns a geometry that is "
@@ -854,7 +867,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_overlay.xml:851
+#: reference_overlay.xml:857
 #, no-c-format
 msgid ""
 "<emphasis role=\"bold\">Aggregate variant:</emphasis> returns a geometry "
@@ -865,7 +878,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_overlay.xml:858
+#: reference_overlay.xml:864
 #, no-c-format
 msgid ""
 "See <xref linkend=\"ST_UnaryUnion\"/> for a non-aggregate, single-input "
@@ -873,7 +886,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_overlay.xml:860
+#: reference_overlay.xml:866
 #, no-c-format
 msgid ""
 "The ST_Union array and set variants use the fast Cascaded Union algorithm "
@@ -883,7 +896,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_overlay.xml:866
+#: reference_overlay.xml:872
 #, no-c-format
 msgid ""
 "may sometimes be used in place of ST_Union, if the result is not required to "
@@ -892,7 +905,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_overlay.xml:873
+#: reference_overlay.xml:879
 #, no-c-format
 msgid ""
 "ST_Union creates MultiLineString and does not sew LineStrings into a single "
@@ -900,7 +913,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_overlay.xml:876
+#: reference_overlay.xml:882
 #, no-c-format
 msgid ""
 "NOTE: this function was formerly called GeomUnion(), which was renamed from "
@@ -908,7 +921,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_overlay.xml:883
+#: reference_overlay.xml:889
 #, no-c-format
 msgid ""
 "Availability: 1.4.0 - ST_Union was enhanced. ST_Union(geomarray) was "
@@ -916,13 +929,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_overlay.xml:886
+#: reference_overlay.xml:892
 #, no-c-format
 msgid "Aggregate version is not explicitly defined in OGC SPEC."
 msgstr ""
 
 #. Tag: para
-#: reference_overlay.xml:887
+#: reference_overlay.xml:893
 #, no-c-format
 msgid ""
 "&sqlmm_compliant; SQL-MM 3: 5.1.19 the z-index (elevation) when polygons are "
@@ -930,31 +943,31 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_overlay.xml:895
+#: reference_overlay.xml:901
 #, no-c-format
 msgid "Aggregate example"
 msgstr ""
 
 #. Tag: para
-#: reference_overlay.xml:897
+#: reference_overlay.xml:903
 #, no-c-format
 msgid "Non-Aggregate example"
 msgstr ""
 
 #. Tag: para
-#: reference_overlay.xml:899
+#: reference_overlay.xml:905
 #, no-c-format
 msgid "3D example - sort of supports 3D (and with mixed dimensions!)"
 msgstr ""
 
 #. Tag: para
-#: reference_overlay.xml:901
+#: reference_overlay.xml:907
 #, no-c-format
 msgid "3d example not mixing dimensions"
 msgstr ""
 
 #. Tag: para
-#: reference_overlay.xml:906
+#: reference_overlay.xml:912
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_UnaryUnion\"/>, <xref linkend=\"ST_MemUnion\"/>, <xref "

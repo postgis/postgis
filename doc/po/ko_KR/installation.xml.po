@@ -9,7 +9,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PostGIS\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2023-07-29 10:16+0000\n"
+"POT-Creation-Date: 2026-12-21 23:37+0000\n"
 "PO-Revision-Date: 2022-10-02 02:04+0000\n"
 "Last-Translator: Regina Obe <regina@arrival3d.com>\n"
 "Language-Team: Korean <https://weblate.osgeo.org/projects/postgis/"
@@ -22,31 +22,26 @@ msgstr ""
 "X-Generator: Weblate 4.14.1\n"
 
 #. Tag: title
-#: installation.xml:3
 #, no-c-format
 msgid "PostGIS Installation"
 msgstr "PostGIS 설치"
 
 #. Tag: para
-#: installation.xml:5
 #, no-c-format
 msgid "This chapter details the steps required to install PostGIS."
 msgstr "이 장에서는 PostGIS 설치에 요구되는 모든 과정을 설명합니다."
 
 #. Tag: title
-#: installation.xml:10
 #, no-c-format
 msgid "Short Version"
 msgstr "짧은 설명"
 
 #. Tag: para
-#: installation.xml:11
 #, no-c-format
 msgid "To compile assuming you have all the dependencies in your search path:"
 msgstr "사용자의 검색 경로에 모든 의존성이 설정되어 있을 때 컴파일하려면:"
 
 #. Tag: para
-#: installation.xml:13
 #, no-c-format
 msgid ""
 "Once PostGIS is installed, it needs to be enabled (<xref "
@@ -58,13 +53,11 @@ msgstr ""
 "linkend=\"upgrading\"/>)해야 합니다."
 
 #. Tag: title
-#: installation.xml:23
 #, no-c-format
 msgid "Compiling and Install from Source"
 msgstr "소스를 컴파일하고 설치하기"
 
 #. Tag: para
-#: installation.xml:26
 #, no-c-format
 msgid ""
 "Many OS systems now include pre-built packages for PostgreSQL/PostGIS. In "
@@ -76,7 +69,6 @@ msgstr ""
 "파일할 필요가 없습니다."
 
 #. Tag: para
-#: installation.xml:31
 #, no-c-format
 msgid ""
 "This section includes general compilation instructions, if you are compiling "
@@ -87,7 +79,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:33
 #, no-c-format
 msgid ""
 "Pre-Built Packages for various OS are listed in <ulink url=\"https://trac."
@@ -95,7 +86,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:34
 #, fuzzy, no-c-format
 msgid ""
 "If you are a windows user, you can get stable builds via Stackbuilder or "
@@ -114,7 +104,6 @@ msgstr ""
 "있습니다. 사용자는 이를 통해 진행중인 PostGIS 배포본을 실행해볼 수 있습니다."
 
 #. Tag: para
-#: installation.xml:39
 #, no-c-format
 msgid ""
 "The PostGIS module is an extension to the PostgreSQL backend server. As "
@@ -125,7 +114,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:47
 #, no-c-format
 msgid ""
 "Refer to the PostgreSQL installation guides if you haven't already installed "
@@ -134,7 +122,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:57
 #, no-c-format
 msgid ""
 "For GEOS functionality, when you install PostgresSQL you may need to "
@@ -144,7 +131,6 @@ msgstr ""
 "할 수도 있습니다."
 
 #. Tag: para
-#: installation.xml:64
 #, no-c-format
 msgid ""
 "This is a workaround for bogus C++ exceptions interaction with older "
@@ -157,7 +143,6 @@ msgstr ""
 "를 겪는다면 PostgreSQL을 다시 컴파일해야 할 수도 있습니다."
 
 #. Tag: para
-#: installation.xml:72
 #, no-c-format
 msgid ""
 "The following steps outline the configuration and compilation of the PostGIS "
@@ -167,13 +152,11 @@ msgstr ""
 "한 설명이므로 윈도우 또는 맥 사용자에겐 해당되지 않습니다. "
 
 #. Tag: title
-#: installation.xml:79
 #, no-c-format
 msgid "Getting the Source"
 msgstr "소스 획득"
 
 #. Tag: para
-#: installation.xml:81
 #, no-c-format
 msgid ""
 "Retrieve the PostGIS source archive from the downloads website <ulink "
@@ -183,7 +166,6 @@ msgstr ""
 "\"> &postgis_download_url; </ulink> 에서 다운로드하십시오."
 
 #. Tag: para
-#: installation.xml:90
 #, no-c-format
 msgid ""
 "This will create a directory called <varname>postgis-&last_release_version;</"
@@ -193,7 +175,6 @@ msgstr ""
 "&last_release_version;</varname> (이)라는 명칭의 디렉터리가 생길 것입니다."
 
 #. Tag: para
-#: installation.xml:96
 #, fuzzy, no-c-format
 msgid ""
 "Alternatively, checkout the source from the <ulink url=\"https://git-scm.com/"
@@ -205,7 +186,6 @@ msgstr ""
 "org/postgis/trunk/ </ulink>에서 소스를 체크아웃(checkout)할 수 있습니다."
 
 #. Tag: para
-#: installation.xml:110
 #, fuzzy, no-c-format
 msgid ""
 "Change into the newly created <varname>postgis</varname> directory to "
@@ -215,13 +195,11 @@ msgstr ""
 "varname> 디렉터리로 이동합니다."
 
 #. Tag: title
-#: installation.xml:119
 #, no-c-format
 msgid "Install Requirements"
 msgstr "설치 요구사항"
 
 #. Tag: para
-#: installation.xml:121
 #, no-c-format
 msgid "PostGIS has the following requirements for building and usage:"
 msgstr ""
@@ -229,13 +207,11 @@ msgstr ""
 "다."
 
 #. Tag: emphasis
-#: installation.xml:126
 #, no-c-format
 msgid "Required"
 msgstr "필수 사항"
 
 #. Tag: para
-#: installation.xml:131
 #, no-c-format
 msgid ""
 "PostgreSQL &min_postgres_version; - &max_postgres_version;. A complete "
@@ -245,7 +221,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:140
 #, no-c-format
 msgid ""
 "For a full PostgreSQL / PostGIS support matrix and PostGIS/GEOS support "
@@ -255,7 +230,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:146
 #, no-c-format
 msgid ""
 "GNU C compiler (<filename>gcc</filename>). Some other ANSI C compilers can "
@@ -267,7 +241,6 @@ msgstr ""
 "했을 경우 오류가 훨씬 적게 발생합니다. "
 
 #. Tag: para
-#: installation.xml:154
 #, no-c-format
 msgid ""
 "GNU Make (<filename>gmake</filename> or <filename>make</filename>). For many "
@@ -282,7 +255,6 @@ msgstr ""
 "PostGIS <filename>Makefile</filename>을 제대로 처리하지 못 할 수도 있습니다."
 
 #. Tag: para
-#: installation.xml:164
 #, no-c-format
 msgid ""
 "Proj reprojection library. Proj 6.1 or above is required. The Proj library "
@@ -292,7 +264,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:176
 #, no-c-format
 msgid ""
 "GEOS geometry library, version 3.6 or greater, but GEOS 3.12+ is required to "
@@ -302,7 +273,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:184
 #, no-c-format
 msgid ""
 "LibXML2, version 2.5.x or higher. LibXML2 is currently used in some imports "
@@ -312,7 +282,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:191
 #, no-c-format
 msgid ""
 "JSON-C, version 0.9 or higher. JSON-C is currently used to import GeoJSON "
@@ -326,7 +295,6 @@ msgstr ""
 "releases/</ulink> 에서 다운로드할 수 있습니다."
 
 #. Tag: para
-#: installation.xml:199
 #, no-c-format
 msgid ""
 "GDAL, version 2+ is required 3+ is preferred. This is required for raster "
@@ -335,7 +303,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:207
 #, fuzzy, no-c-format
 msgid ""
 "If compiling with PostgreSQL+JIT, LLVM version &gt;=6 is required <ulink "
@@ -348,13 +315,11 @@ msgstr ""
 "를 참조하십시오."
 
 #. Tag: emphasis
-#: installation.xml:216
 #, no-c-format
 msgid "Optional"
 msgstr "선택 사항"
 
 #. Tag: para
-#: installation.xml:221
 #, fuzzy, no-c-format
 msgid ""
 "GDAL (pseudo optional) only if you don't want raster you can leave it out. "
@@ -365,7 +330,6 @@ msgstr ""
 "길 원하는 드라이버를 활성화하는 작업도 잊지 마십시오."
 
 #. Tag: para
-#: installation.xml:229
 #, no-c-format
 msgid ""
 "GTK (requires GTK+2.0, 2.8+) to compile the shp2pgsql-gui shape file loader. "
@@ -375,7 +339,6 @@ msgstr ""
 "<ulink url=\"http://www.gtk.org/\">http://www.gtk.org/</ulink>."
 
 #. Tag: para
-#: installation.xml:239
 #, no-c-format
 msgid ""
 "SFCGAL, version 1.3.1 (or higher), 1.4.1 or higher is recommended and "
@@ -386,14 +349,12 @@ msgid ""
 "or ST_Area, for instance). A PostgreSQL configuration variable <code>postgis."
 "backend</code> allow end user to control which backend he want to use if "
 "SFCGAL is installed (GEOS by default). Nota: SFCGAL 1.2 require at least "
-"CGAL 4.3 and Boost 1.54 (cf: <ulink url=\"https://oslandia.gitlab.io/SFCGAL/"
-"dev.html\">https://oslandia.gitlab.io/SFCGAL/dev.html</ulink>) <ulink "
-"url=\"https://gitlab.com/Oslandia/SFCGAL/\">https://gitlab.com/Oslandia/"
-"SFCGAL/</ulink>."
+"CGAL 4.3 and Boost 1.54 (cf: <ulink url=\"https://sfcgal.org\">https://"
+"sfcgal.org</ulink>) <ulink url=\"https://gitlab.com/sfcgal/SFCGAL/\">https://"
+"gitlab.com/sfcgal/SFCGAL/</ulink>."
 msgstr ""
 
 #. Tag: para
-#: installation.xml:247
 #, no-c-format
 msgid ""
 "In order to build the <xref linkend=\"Address_Standardizer\"/> you will also "
@@ -405,7 +366,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:254
 #, no-c-format
 msgid ""
 "To enable ST_AsMVT protobuf-c library 1.1.0 or higher (for usage) and the "
@@ -419,7 +379,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:263
 #, no-c-format
 msgid ""
 "CUnit (<filename>CUnit</filename>). This is needed for regression testing. "
@@ -430,7 +389,6 @@ msgstr ""
 "url=\"http://cunit.sourceforge.net/\">http://cunit.sourceforge.net/</ulink>"
 
 #. Tag: para
-#: installation.xml:269
 #, no-c-format
 msgid ""
 "DocBook (<filename>xsltproc</filename>) is required for building the "
@@ -442,7 +400,6 @@ msgstr ""
 "ulink>에서 다운로드할 수 있습니다."
 
 #. Tag: para
-#: installation.xml:280
 #, no-c-format
 msgid ""
 "DBLatex (<filename>dblatex</filename>) is required for building the "
@@ -454,25 +411,23 @@ msgstr ""
 "sourceforge.net/ </ulink>에서 다운로드할 수 있습니다."
 
 #. Tag: para
-#: installation.xml:291
 #, no-c-format
 msgid ""
-"ImageMagick (<filename>convert</filename>) is required to generate the "
-"images used in the documentation. ImageMagick is available from <ulink "
-"url=\"http://www.imagemagick.org/\"> http://www.imagemagick.org/ </ulink> ."
+"GraphicsMagick (<filename>gm convert</filename>) is preferred to generate "
+"the images used in the documentation. If GraphicsMagick is unavailable, "
+"ImageMagick (<filename>convert</filename> or <filename>magick convert</"
+"filename>) provides the same command-line syntax. GraphicsMagick is "
+"available from <ulink url=\"http://www.graphicsmagick.org/\"> http://www."
+"graphicsmagick.org/ </ulink> and ImageMagick from <ulink url=\"http://www."
+"imagemagick.org/\"> http://www.imagemagick.org/ </ulink> ."
 msgstr ""
-"ImageMagick(<filename>convert</filename>)은 문서에 사용되는 이미지를 생성하"
-"는 데 필요합니다. ImageMagick은 <ulink url=\"http://www.imagemagick.org/\"> "
-"http://www.imagemagick.org/ </ulink>에서 다운로드할 수 있습니다."
 
 #. Tag: title
-#: installation.xml:305
 #, fuzzy, no-c-format
 msgid "Build configuration"
 msgstr "설정"
 
 #. Tag: para
-#: installation.xml:307
 #, no-c-format
 msgid ""
 "As with most linux installations, the first step is to generate the Makefile "
@@ -483,7 +438,6 @@ msgstr ""
 "Makeﬁle을 생성하는 것입니다. 셸 스크립트를 실행해서 Makeﬁle을 작성합니다."
 
 #. Tag: para
-#: installation.xml:317
 #, no-c-format
 msgid ""
 "With no additional parameters, this command will attempt to automatically "
@@ -499,7 +453,6 @@ msgstr ""
 "몇 파라미터를 받습니다."
 
 #. Tag: para
-#: installation.xml:325
 #, no-c-format
 msgid ""
 "The following list shows only the most commonly used parameters. For a "
@@ -511,7 +464,6 @@ msgstr ""
 "용하십시오. "
 
 #. Tag: para
-#: installation.xml:335
 #, no-c-format
 msgid ""
 "Starting with PostGIS 3.0, the library files generated by default will no "
@@ -524,7 +476,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:350
 #, fuzzy, no-c-format
 msgid ""
 "This is the location the PostGIS loader executables and shared libs will be "
@@ -535,7 +486,6 @@ msgstr ""
 "가 설치된 경로와 같은 곳에 설치됩니다."
 
 #. Tag: para
-#: installation.xml:357
 #, no-c-format
 msgid ""
 "This parameter is currently broken, as the package will only install into "
@@ -549,7 +499,6 @@ msgstr ""
 "를 참조하십시오."
 
 #. Tag: para
-#: installation.xml:372
 #, no-c-format
 msgid ""
 "PostgreSQL provides a utility called <command>pg_config</command> to enable "
@@ -565,7 +514,6 @@ msgstr ""
 "사용하십시오."
 
 #. Tag: para
-#: installation.xml:386
 #, no-c-format
 msgid ""
 "GDAL, a required library, provides functionality needed for raster support "
@@ -581,7 +529,6 @@ msgstr ""
 "config</command>)를 사용하십시오."
 
 #. Tag: para
-#: installation.xml:400
 #, no-c-format
 msgid ""
 "GEOS, a required geometry library, provides a utility called <command>geos-"
@@ -597,7 +544,6 @@ msgstr ""
 "command>)를 사용하십시오."
 
 #. Tag: para
-#: installation.xml:414
 #, no-c-format
 msgid ""
 "LibXML is the library required for doing GeomFromKML/GML processes. It "
@@ -617,7 +563,6 @@ msgstr ""
 "config</command>)를 사용하십시오."
 
 #. Tag: para
-#: installation.xml:432
 #, fuzzy, no-c-format
 msgid ""
 "Proj is a reprojection library required by PostGIS. Use this parameter "
@@ -629,13 +574,11 @@ msgstr ""
 "projdir=/path/to/projdir</command>)를 사용하십시오."
 
 #. Tag: para
-#: installation.xml:444
 #, no-c-format
 msgid "Directory where iconv is installed."
 msgstr "iconv 설치 경로"
 
 #. Tag: para
-#: installation.xml:453
 #, no-c-format
 msgid ""
 "<ulink url=\"http://oss.metaparadigm.com/json-c/\">JSON-C</ulink> is an MIT-"
@@ -651,7 +594,6 @@ msgstr ""
 "시오."
 
 #. Tag: para
-#: installation.xml:465
 #, no-c-format
 msgid ""
 "<ulink url=\"http://www.pcre.org/\">PCRE</ulink> is an BSD-licensed Perl "
@@ -667,7 +609,6 @@ msgstr ""
 "십시오."
 
 #. Tag: para
-#: installation.xml:477
 #, no-c-format
 msgid ""
 "Compile the data import GUI (requires GTK+2.0). This will create shp2pgsql-"
@@ -677,13 +618,11 @@ msgstr ""
 "픽 인테페이스를 생성합니다."
 
 #. Tag: para
-#: installation.xml:486
 #, fuzzy, no-c-format
 msgid "Compile without raster support."
 msgstr "래스터 지원 설치"
 
 #. Tag: para
-#: installation.xml:494
 #, no-c-format
 msgid ""
 "Disable topology support. There is no corresponding library as all logic "
@@ -691,7 +630,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:503
 #, no-c-format
 msgid ""
 "By default PostGIS will try to detect gettext support and compile with it, "
@@ -712,7 +650,6 @@ msgstr ""
 "증중에 있는 GUI 로더 용 국제 도움말/라벨 지원에 사용됩니다."
 
 #. Tag: para
-#: installation.xml:514
 #, no-c-format
 msgid ""
 "By default PostGIS will not install with sfcgal support without this switch. "
@@ -724,7 +661,6 @@ msgstr ""
 "주는 선택적인 인자입니다."
 
 #. Tag: para
-#: installation.xml:523
 #, no-c-format
 msgid ""
 "Disable updating postgis_revision.h to match current HEAD of the git "
@@ -732,7 +668,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:530
 #, fuzzy, no-c-format
 msgid ""
 "If you obtained PostGIS from the <ulink url=\"https://trac.osgeo.org/postgis/"
@@ -743,7 +678,6 @@ msgstr ""
 "ulink> 에서 얻었다면, 먼저 다음 스크립트를 실행하십시오."
 
 #. Tag: para
-#: installation.xml:542
 #, no-c-format
 msgid ""
 "This script will generate the <command>configure</command> script that in "
@@ -753,7 +687,6 @@ msgstr ""
 "는 PostGIS의 사용자 지정 설치를 위해 이용됩니다."
 
 #. Tag: para
-#: installation.xml:547
 #, no-c-format
 msgid ""
 "If you instead obtained PostGIS as a tarball, running <command>./autogen.sh</"
@@ -764,13 +697,11 @@ msgstr ""
 "생성되었기 때문에 <command>./autogen.sh</command> 를 실행할 필요는 없습니다."
 
 #. Tag: title
-#: installation.xml:556
 #, no-c-format
 msgid "Building"
 msgstr "빌드"
 
 #. Tag: para
-#: installation.xml:558
 #, no-c-format
 msgid ""
 "Once the Makefile has been generated, building PostGIS is as simple as "
@@ -778,7 +709,6 @@ msgid ""
 msgstr "일단 Makefile이 생성되면 PostGIS 빌드 작업은 실행만큼이나 쉽습니다."
 
 #. Tag: para
-#: installation.xml:567
 #, no-c-format
 msgid ""
 "The last line of the output should be \"<code>PostGIS was built "
@@ -788,7 +718,6 @@ msgstr ""
 "install.</code>\"이란 문장이 보여야 합니다."
 
 #. Tag: para
-#: installation.xml:572
 #, no-c-format
 msgid ""
 "As of PostGIS v1.4.0, all the functions have comments generated from the "
@@ -801,13 +730,11 @@ msgid ""
 msgstr ""
 
 #. Tag: command
-#: installation.xml:582 installation.xml:606
 #, no-c-format
 msgid "make comments"
 msgstr "make comments"
 
 #. Tag: para
-#: installation.xml:585
 #, no-c-format
 msgid ""
 "Introduced in PostGIS 2.0. This generates html cheat sheets suitable for "
@@ -825,7 +752,6 @@ msgstr ""
 "html</filename> 4개의 파일을 생성할 것입니다."
 
 #. Tag: para
-#: installation.xml:590
 #, no-c-format
 msgid ""
 "You can download some pre-built ones available in html and pdf from <ulink "
@@ -837,19 +763,16 @@ msgstr ""
 "을 수 있습니다."
 
 #. Tag: command
-#: installation.xml:593
 #, no-c-format
 msgid "make cheatsheets"
 msgstr "make cheatsheets"
 
 #. Tag: title
-#: installation.xml:598
 #, no-c-format
 msgid "Building PostGIS Extensions and Deploying them"
 msgstr "PostGIS Extensions 빌드 및 배포"
 
 #. Tag: para
-#: installation.xml:600
 #, no-c-format
 msgid ""
 "The PostGIS extensions are built and installed automatically if you are "
@@ -859,7 +782,6 @@ msgstr ""
 "설치됩니다. "
 
 #. Tag: para
-#: installation.xml:603
 #, no-c-format
 msgid ""
 "If you are building from source repository, you need to build the function "
@@ -871,7 +793,6 @@ msgstr ""
 "성할 수도 있습니다: "
 
 #. Tag: para
-#: installation.xml:608
 #, no-c-format
 msgid ""
 "Building the comments is not necessary if you are building from a release "
@@ -881,7 +802,6 @@ msgstr ""
 "과 함께 배포됨으로 comments를 따로 빌드할 필요가 없습니다. "
 
 #. Tag: para
-#: installation.xml:609
 #, fuzzy, no-c-format
 msgid ""
 "The extensions should automatically build as part of the make install "
@@ -893,7 +813,6 @@ msgstr ""
 "또는 다른 서버에서 필요한 파일을 복사할 수 있습니다. "
 
 #. Tag: para
-#: installation.xml:612
 #, no-c-format
 msgid ""
 "<code>make check</code> uses psql to run tests and as such can use psql "
@@ -904,7 +823,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:614
 #, fuzzy, no-c-format
 msgid ""
 "The extension files will always be the same for the same version of PostGIS "
@@ -917,7 +835,6 @@ msgstr ""
 "다. "
 
 #. Tag: para
-#: installation.xml:616
 #, no-c-format
 msgid ""
 "If you want to install the extensions manually on a separate server "
@@ -932,7 +849,6 @@ msgstr ""
 "버에 필요한 바이너리 파일들을 넣어 주십시오."
 
 #. Tag: para
-#: installation.xml:623
 #, no-c-format
 msgid ""
 "These are the control files that denote information such as the version of "
@@ -944,7 +860,6 @@ msgstr ""
 "filename>."
 
 #. Tag: para
-#: installation.xml:629
 #, no-c-format
 msgid ""
 "All the files in the /sql folder of each extension. Note that these need to "
@@ -958,7 +873,6 @@ msgstr ""
 "postgis_topology/sql/*.sql</filename>"
 
 #. Tag: para
-#: installation.xml:635
 #, no-c-format
 msgid ""
 "Once you do that, you should see <varname>postgis</varname>, "
@@ -970,7 +884,6 @@ msgstr ""
 "볼 수 있을 것입니다."
 
 #. Tag: para
-#: installation.xml:636
 #, no-c-format
 msgid ""
 "If you are using psql, you can verify that the extensions are installed by "
@@ -979,7 +892,6 @@ msgstr ""
 "만약 psql을 이용 중이라면 다음의 쿼리를 실행함으로써 확인할 수 있습니다."
 
 #. Tag: para
-#: installation.xml:639
 #, no-c-format
 msgid ""
 "If you have the extension installed in the database you are querying, you'll "
@@ -997,7 +909,6 @@ msgstr ""
 "또는 삭제를 허용합니다. "
 
 #. Tag: para
-#: installation.xml:643
 #, no-c-format
 msgid ""
 "If you have the extensions available, you can install postgis extension in "
@@ -1009,7 +920,6 @@ msgstr ""
 "수 있습니다:"
 
 #. Tag: para
-#: installation.xml:646
 #, no-c-format
 msgid ""
 "In psql you can use to see what versions you have installed and also what "
@@ -1019,7 +929,6 @@ msgstr ""
 "는지 알 수 있습니다."
 
 #. Tag: para
-#: installation.xml:651
 #, no-c-format
 msgid ""
 "Extension tables <varname>spatial_ref_sys</varname>, <varname>layer</"
@@ -1046,7 +955,6 @@ msgstr ""
 "문에 조치를 취할 수 있는 방법이 없습니다. "
 
 #. Tag: para
-#: installation.xml:656
 #, fuzzy, no-c-format
 msgid ""
 "If you installed &last_release_version;, without using our wonderful "
@@ -1062,25 +970,21 @@ msgstr ""
 "<filename>topology_upgrade_22_minor.sql</filename>."
 
 #. Tag: title
-#: installation.xml:667
 #, no-c-format
 msgid "Testing"
 msgstr "테스트"
 
 #. Tag: para
-#: installation.xml:669
 #, no-c-format
 msgid "If you wish to test the PostGIS build, run"
 msgstr "만약 PostGIS 빌드를 테스트하고 싶다면, 실행하십시오."
 
 #. Tag: command
-#: installation.xml:674
 #, no-c-format
 msgid "make check"
 msgstr "make check"
 
 #. Tag: para
-#: installation.xml:677
 #, no-c-format
 msgid ""
 "The above command will run through various checks and regression tests using "
@@ -1090,7 +994,6 @@ msgstr ""
 "여 다양한 확인과 회귀 테스트를 실행할 것입니다. "
 
 #. Tag: para
-#: installation.xml:683
 #, fuzzy, no-c-format
 msgid ""
 "If you configured PostGIS using non-standard PostgreSQL, GEOS, or Proj "
@@ -1101,7 +1004,6 @@ msgstr ""
 "LD_LIBRARY_PATH 환경 변수에 해당 라이브러리 경로를 설정해주어야 합니다."
 
 #. Tag: para
-#: installation.xml:691
 #, no-c-format
 msgid ""
 "Currently, the <command>make check</command> relies on the <code>PATH</code> "
@@ -1119,7 +1021,6 @@ msgstr ""
 "도록 PATH를 수정해주십시오."
 
 #. Tag: para
-#: installation.xml:703
 #, no-c-format
 msgid ""
 "If successful, make check will produce the output of almost 500 tests. The "
@@ -1127,7 +1028,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:710
 #, fuzzy, no-c-format
 msgid ""
 "The <varname>postgis_tiger_geocoder</varname> and "
@@ -1143,19 +1043,16 @@ msgstr ""
 "습니다."
 
 #. Tag: para
-#: installation.xml:711
 #, no-c-format
 msgid "For address_standardizer:"
 msgstr "address_standardizer의 경우:"
 
 #. Tag: para
-#: installation.xml:714
 #, no-c-format
 msgid "Output should look like:"
 msgstr "다음과 같은 결과가 나와야 합니다:"
 
 #. Tag: para
-#: installation.xml:717
 #, no-c-format
 msgid ""
 "For tiger geocoder, make sure you have postgis and fuzzystrmatch extensions "
@@ -1168,31 +1065,26 @@ msgstr ""
 "테스트도 함께 실행될 것입니다."
 
 #. Tag: para
-#: installation.xml:719
 #, no-c-format
 msgid "output should look like:"
 msgstr "다음과 같은 결과가 나와야 합니다:"
 
 #. Tag: title
-#: installation.xml:724
 #, no-c-format
 msgid "Installation"
 msgstr "설치"
 
 #. Tag: para
-#: installation.xml:726
 #, no-c-format
 msgid "To install PostGIS, type"
 msgstr "PostGIS 설치를 위해서 다음을 입력하십시오."
 
 #. Tag: command
-#: installation.xml:731
 #, no-c-format
 msgid "make install"
 msgstr "make install"
 
 #. Tag: para
-#: installation.xml:734
 #, no-c-format
 msgid ""
 "This will copy the PostGIS installation files into their appropriate "
@@ -1203,7 +1095,6 @@ msgstr ""
 "PostGIS 설치 파일을 복사할 것입니다."
 
 #. Tag: para
-#: installation.xml:742
 #, no-c-format
 msgid ""
 "The loader and dumper binaries are installed in <filename>[prefix]/bin</"
@@ -1213,7 +1104,6 @@ msgstr ""
 "니다."
 
 #. Tag: para
-#: installation.xml:749
 #, no-c-format
 msgid ""
 "The SQL files, such as <filename>postgis.sql</filename>, are installed in "
@@ -1223,14 +1113,12 @@ msgstr ""
 "share/contrib</filename>에 설치됩니다."
 
 #. Tag: para
-#: installation.xml:756
 #, no-c-format
 msgid ""
 "The PostGIS libraries are installed in <filename>[prefix]/lib</filename>."
 msgstr "PostGIS 라이브러리들은 <filename>[prefix]/lib</filename>에 설치됩니다."
 
 #. Tag: para
-#: installation.xml:763
 #, no-c-format
 msgid ""
 "If you previously ran the <command>make comments</command> command to "
@@ -1244,13 +1132,11 @@ msgstr ""
 "설치하십시오."
 
 #. Tag: command
-#: installation.xml:770
 #, no-c-format
 msgid "make comments-install"
 msgstr "make comments-install"
 
 #. Tag: para
-#: installation.xml:774
 #, no-c-format
 msgid ""
 "<filename>postgis_comments.sql</filename>, <filename>raster_comments.sql</"
@@ -1263,13 +1149,11 @@ msgstr ""
 "filename>, <filename>topology_comments.sql</filename>는 분리되었습니다."
 
 #. Tag: title
-#: installation.xml:783
 #, no-c-format
 msgid "Installing and Using the address standardizer"
 msgstr "주소 표준화 도구 설치 및 활용"
 
 #. Tag: para
-#: installation.xml:784
 #, no-c-format
 msgid ""
 "The <code>address_standardizer</code> extension used to be a separate "
@@ -1284,7 +1168,6 @@ msgstr ""
 "는 <xref linkend=\"Address_Standardizer\"/> 를 참조하십시오."
 
 #. Tag: para
-#: installation.xml:786
 #, no-c-format
 msgid ""
 "This standardizer can be used in conjunction with the PostGIS packaged tiger "
@@ -1302,7 +1185,6 @@ msgstr ""
 "준화하는 데 사용할 수도 있습니다."
 
 #. Tag: para
-#: installation.xml:790
 #, no-c-format
 msgid ""
 "The address standardizer relies on PCRE which is usually already installed "
@@ -1324,7 +1206,6 @@ msgstr ""
 "include 및 lib 디렉터리의 루트 폴더를 입력하십시오."
 
 #. Tag: para
-#: installation.xml:793
 #, no-c-format
 msgid ""
 "For Windows users, the PostGIS 2.1+ bundle is packaged with the "
@@ -1336,7 +1217,6 @@ msgstr ""
 "code> 단계로 건너뛸 수 있습니다."
 
 #. Tag: para
-#: installation.xml:796
 #, no-c-format
 msgid ""
 "Once you have installed, you can connect to your database and run the SQL:"
@@ -1344,25 +1224,21 @@ msgstr ""
 "설치를 완료했다면 사용자 데이터베이스에 연결해서 SQL을 실행할 수 있습니다:"
 
 #. Tag: para
-#: installation.xml:799
 #, no-c-format
 msgid "The following test requires no rules, gaz, or lex tables"
 msgstr "다음 테스트에는 어떤 rules, gaz, 또는 lex 테이블도 필요없습니다."
 
 #. Tag: para
-#: installation.xml:801
 #, no-c-format
 msgid "Output should be"
 msgstr "다음과 같은 결과가 나와야 합니다:"
 
 #. Tag: title
-#: installation.xml:807
 #, no-c-format
 msgid "Installing, Upgrading Tiger Geocoder, and loading data"
 msgstr ""
 
 #. Tag: para
-#: installation.xml:809
 #, no-c-format
 msgid ""
 "Extras like Tiger geocoder may not be packaged in your PostGIS distribution. "
@@ -1376,13 +1252,11 @@ msgid ""
 msgstr ""
 
 #. Tag: title
-#: installation.xml:813
 #, no-c-format
 msgid "Tiger Geocoder Enabling your PostGIS database"
 msgstr ""
 
 #. Tag: para
-#: installation.xml:815
 #, no-c-format
 msgid ""
 "These directions assume your PostgreSQL installation already has the "
@@ -1390,7 +1264,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:816
 #, no-c-format
 msgid ""
 "Connect to your database via psql or pgAdmin or some other tool and run the "
@@ -1406,7 +1279,6 @@ msgstr ""
 "단계도 수행할 필요가 없습니다."
 
 #. Tag: para
-#: installation.xml:819
 #, no-c-format
 msgid ""
 "If you already have postgis_tiger_geocoder extension installed, and just "
@@ -1416,7 +1288,6 @@ msgstr ""
 "만 하고자 할 경우:"
 
 #. Tag: para
-#: installation.xml:821
 #, no-c-format
 msgid ""
 "If you made custom entries or changes to <varname>tiger.loader_platform</"
@@ -1428,7 +1299,6 @@ msgstr ""
 "해야 할 수도 있습니다."
 
 #. Tag: para
-#: installation.xml:823
 #, no-c-format
 msgid ""
 "To confirm your install is working correctly, run this sql in your database:"
@@ -1436,13 +1306,11 @@ msgstr ""
 "제대로 설치되었는지 확인하려면 사용자 데이터베이스에 다음 SQL을 실행하십시오:"
 
 #. Tag: para
-#: installation.xml:825
 #, no-c-format
 msgid "Which should output"
 msgstr "다음과 같은 결과가 나와야 합니다:"
 
 #. Tag: para
-#: installation.xml:829
 #, no-c-format
 msgid ""
 "Create a new record in <varname>tiger.loader_platform</varname> table with "
@@ -1452,7 +1320,6 @@ msgstr ""
 "의 경로를 새 레코드로 생성하십시오."
 
 #. Tag: para
-#: installation.xml:830
 #, no-c-format
 msgid ""
 "So for example to create a profile called debbie that follows <code>sh</"
@@ -1462,7 +1329,6 @@ msgstr ""
 "성하려면 다음과 같이 해야 합니다."
 
 #. Tag: para
-#: installation.xml:832
 #, no-c-format
 msgid ""
 "And then edit the paths in the <emphasis>declare_sect</emphasis> column to "
@@ -1472,7 +1338,6 @@ msgstr ""
 "<emphasis>declare_sect</emphasis> 열의 경로를 편집하십시오."
 
 #. Tag: para
-#: installation.xml:834
 #, no-c-format
 msgid ""
 "If you don't edit this <varname>loader_platform</varname> table, it will "
@@ -1484,7 +1349,6 @@ msgstr ""
 "트를 직접 편집해야 할 것입니다."
 
 #. Tag: para
-#: installation.xml:836
 #, no-c-format
 msgid ""
 "As of PostGIS 2.4.1 the Zip code-5 digit tabulation area <varname>zcta5</"
@@ -1495,13 +1359,11 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:838
 #, no-c-format
 msgid "To enable it, do the following:"
 msgstr ""
 
 #. Tag: para
-#: installation.xml:840
 #, no-c-format
 msgid ""
 "If present the <xref linkend=\"Geocode\"/> function can use it if a boundary "
@@ -1511,7 +1373,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:843
 #, no-c-format
 msgid ""
 "Create a folder called <filename>gisdata</filename> on root of server or "
@@ -1530,7 +1391,6 @@ msgstr ""
 "집하십시오."
 
 #. Tag: para
-#: installation.xml:845
 #, fuzzy, no-c-format
 msgid ""
 "Create a folder called temp in the <filename>gisdata</filename> folder or "
@@ -1542,7 +1402,6 @@ msgstr ""
 "데이터를 로더가 이 temp 폴더에 압축해제할 것입니다."
 
 #. Tag: para
-#: installation.xml:847
 #, no-c-format
 msgid ""
 "Then run the <xref linkend=\"Loader_Generate_Nation_Script\"/> SQL function "
@@ -1551,13 +1410,11 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:851
 #, no-c-format
 msgid "Run the generated nation load commandline scripts."
 msgstr ""
 
 #. Tag: para
-#: installation.xml:855
 #, no-c-format
 msgid ""
 "After you are done running the nation script, you should have three tables "
@@ -1566,7 +1423,11 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:862
+#, no-c-format
+msgid "This will only have data if you marked zcta520 to be loaded"
+msgstr ""
+
+#. Tag: para
 #, no-c-format
 msgid ""
 "By default the tables corresponding to <varname>bg</varname>, "
@@ -1577,7 +1438,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:865
 #, no-c-format
 msgid ""
 "Alternatively you can load just these tables after loading state data using "
@@ -1585,7 +1445,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:867
 #, no-c-format
 msgid ""
 "For each state you want to load data for, generate a state script <xref "
@@ -1593,7 +1452,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:867
 #, no-c-format
 msgid ""
 "DO NOT Generate the state script until you have already loaded the nation "
@@ -1601,13 +1459,11 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:871
 #, no-c-format
 msgid "Run the generated commandline scripts."
 msgstr "생성된 명령어 스크립트를 실행하십시오."
 
 #. Tag: para
-#: installation.xml:874
 #, no-c-format
 msgid ""
 "After you are done loading all data or at a stopping point, it's a good idea "
@@ -1617,13 +1473,11 @@ msgstr ""
 "서 (상속된 통계를 포함한) 통계(stat)를 업데이트하는 것이 좋습니다."
 
 #. Tag: title
-#: installation.xml:880
 #, no-c-format
 msgid "Using Address Standardizer Extension with Tiger geocoder"
 msgstr "주소 표준화 도구를 TIGER 지오코딩 도구와 함께 사용"
 
 #. Tag: para
-#: installation.xml:881
 #, no-c-format
 msgid ""
 "One of the many complaints of folks is the address normalizer function <xref "
@@ -1645,7 +1499,6 @@ msgstr ""
 "십시오."
 
 #. Tag: para
-#: installation.xml:884
 #, no-c-format
 msgid ""
 "Once you install this extension in the same database as you have installed "
@@ -1671,13 +1524,11 @@ msgstr ""
 "화 작업 과정을 향상시킬 수 있습니다."
 
 #. Tag: title
-#: installation.xml:887
 #, no-c-format
 msgid "Required tools for tiger data loading"
 msgstr ""
 
 #. Tag: para
-#: installation.xml:888
 #, no-c-format
 msgid ""
 "The load process downloads data from the census website for the respective "
@@ -1696,19 +1547,16 @@ msgstr ""
 "의 작업을 실시할 수 있습니다."
 
 #. Tag: para
-#: installation.xml:890
 #, no-c-format
 msgid "In order to be able to load data you'll need the following tools:"
 msgstr "데이터를 로딩하기 위해서는 다음과 같은 도구들이 필요합니다:"
 
 #. Tag: para
-#: installation.xml:892
 #, no-c-format
 msgid "A tool to unzip the zip files from census website."
 msgstr "인구조사 웹사이트에서 받은 압축 파일을 풀기 위한 툴"
 
 #. Tag: para
-#: installation.xml:893
 #, no-c-format
 msgid ""
 "For Unix like systems: <varname>unzip</varname> executable which is usually "
@@ -1718,7 +1566,6 @@ msgstr ""
 "다."
 
 #. Tag: para
-#: installation.xml:894
 #, no-c-format
 msgid ""
 "For Windows, 7-zip which is a free compress/uncompress tool you can download "
@@ -1728,7 +1575,6 @@ msgstr ""
 "org/\">http://www.7-zip.org/</ulink>에서 다운로드 가능합니다."
 
 #. Tag: para
-#: installation.xml:896
 #, no-c-format
 msgid ""
 "<filename>shp2pgsql</filename> commandline which is installed by default "
@@ -1736,7 +1582,6 @@ msgid ""
 msgstr "PostGIS 기본 설치시 설치되는 <filename>shp2pgsql</filename> 명령"
 
 #. Tag: para
-#: installation.xml:897
 #, no-c-format
 msgid ""
 "<filename>wget</filename> which is a web grabber tool usually installed on "
@@ -1746,7 +1591,6 @@ msgstr ""
 "되어 있습니다."
 
 #. Tag: para
-#: installation.xml:898
 #, no-c-format
 msgid ""
 "If you are on windows, you can get pre-compiled binaries from <ulink "
@@ -1758,7 +1602,6 @@ msgstr ""
 "로드 가능합니다."
 
 #. Tag: para
-#: installation.xml:901
 #, no-c-format
 msgid ""
 "If you are upgrading from tiger_2010, you'll need to first generate and run "
@@ -1771,7 +1614,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:903
 #, no-c-format
 msgid ""
 "To load state data refer to <xref linkend=\"Loader_Generate_Script\"/> to "
@@ -1785,7 +1627,6 @@ msgstr ""
 "정구역을 한번에 로드하지 않아도 됩니다. 필요할 때마다 로드할 수 있습니다."
 
 #. Tag: para
-#: installation.xml:906
 #, no-c-format
 msgid ""
 "After the states you desire have been loaded, make sure to run the: "
@@ -1797,7 +1638,6 @@ msgstr ""
 "install_missing_indexes();</programlisting>"
 
 #. Tag: para
-#: installation.xml:908
 #, no-c-format
 msgid ""
 "To test that things are working as they should, try to run a geocode on an "
@@ -1807,19 +1647,16 @@ msgstr ""
 "주소를 변환시켜 보십시오. "
 
 #. Tag: title
-#: installation.xml:911
 #, no-c-format
 msgid "Upgrading your Tiger Geocoder Install and Data"
 msgstr ""
 
 #. Tag: para
-#: installation.xml:912
 #, no-c-format
 msgid "First upgrade your postgis_tiger_geocoder extension as follows:"
 msgstr ""
 
 #. Tag: para
-#: installation.xml:914
 #, no-c-format
 msgid ""
 "Next drop all nation tables and load up the new ones. Generate a drop script "
@@ -1831,13 +1668,11 @@ msgstr ""
 "linkend=\"Drop_Nation_Tables_Generate_Script\"/>"
 
 #. Tag: para
-#: installation.xml:916
 #, no-c-format
 msgid "Run the generated drop SQL statements."
 msgstr "생성된 drop SQL 문장을 실행하십시오."
 
 #. Tag: para
-#: installation.xml:917
 #, no-c-format
 msgid ""
 "Generate a nation load script with this SELECT statement as detailed in "
@@ -1847,19 +1682,16 @@ msgstr ""
 "고하십시오. <xref linkend=\"Loader_Generate_Nation_Script\"/>"
 
 #. Tag: emphasis
-#: installation.xml:918
 #, no-c-format
 msgid "For windows"
 msgstr "윈도우용"
 
 #. Tag: emphasis
-#: installation.xml:920
 #, no-c-format
 msgid "For unix/linux"
 msgstr "unix/linux 용"
 
 #. Tag: para
-#: installation.xml:922
 #, no-c-format
 msgid ""
 "Refer to <xref linkend=\"install_tiger_geocoder_extension\"/> for "
@@ -1868,7 +1700,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:923
 #, no-c-format
 msgid ""
 "You can have a mix of different year state tables and can upgrade each state "
@@ -1878,13 +1709,11 @@ msgid ""
 msgstr ""
 
 #. Tag: title
-#: installation.xml:930
 #, no-c-format
 msgid "Common Problems during installation"
 msgstr "설치 과정에서 흔히 발생하는 문제들"
 
 #. Tag: para
-#: installation.xml:931
 #, no-c-format
 msgid ""
 "There are several things to check when your installation or upgrade doesn't "
@@ -1894,7 +1723,6 @@ msgstr ""
 "같습니다."
 
 #. Tag: para
-#: installation.xml:938
 #, no-c-format
 msgid ""
 "Check that you have installed PostgreSQL &min_postgres_version; or newer, "
@@ -1917,7 +1745,6 @@ msgstr ""
 "베이스에 접속해 다음의 쿼리를 실행하십시오:"
 
 #. Tag: para
-#: installation.xml:953
 #, no-c-format
 msgid ""
 "If you are running an RPM based distribution, you can check for the "
@@ -1928,7 +1755,6 @@ msgstr ""
 "의 존재를 확인할 수 있습니다:  <command>rpm -qa | grep postgresql</command>"
 
 #. Tag: para
-#: installation.xml:961
 #, no-c-format
 msgid ""
 "If your upgrade fails, make sure you are restoring into a database that "
@@ -1937,7 +1763,6 @@ msgstr ""
 "만약 업그레이드가 실패하면 기존 PostGIS설치 버전으로 복원하셔야 합니다. "
 
 #. Tag: para
-#: installation.xml:966
 #, fuzzy, no-c-format
 msgid ""
 "Also check that configure has correctly detected the location and version of "
@@ -1947,7 +1772,6 @@ msgstr ""
 "한 설정이 올바른지 확인하십시오."
 
 #. Tag: para
-#: installation.xml:973
 #, no-c-format
 msgid ""
 "The output from configure is used to generate the <filename>postgis_config."

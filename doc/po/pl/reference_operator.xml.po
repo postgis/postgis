@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PostGIS\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2023-07-18 20:22+0000\n"
+"POT-Creation-Date: 2026-12-21 23:37+0000\n"
 "PO-Revision-Date: 2015-09-29 12:24+0000\n"
 "Last-Translator: Sandro Santilli <strk@kbt.io>\n"
 "Language-Team: Polish (http://www.transifex.com/postgis/postgis/language/"
@@ -20,19 +20,16 @@ msgstr ""
 "|| n%100>=20) ? 1 : 2);\n"
 
 #. Tag: title
-#: reference_operator.xml:3
 #, no-c-format
 msgid "Operators"
 msgstr "Operatory"
 
 #. Tag: title
-#: reference_operator.xml:6
 #, no-c-format
 msgid "Bounding Box Operators"
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_operator.xml:12
 #, no-c-format
 msgid ""
 "Returns <varname>TRUE</varname> if A's 2D bounding box intersects B's 2D "
@@ -42,28 +39,11 @@ msgstr ""
 "obiektu A przecina dwuwymiarowe (2D) pole ograniczające obiektu B."
 
 #. Tag: title
-#: reference_operator.xml:54 reference_operator.xml:118
-#: reference_operator.xml:179 reference_operator.xml:240
-#: reference_operator.xml:301 reference_operator.xml:363
-#: reference_operator.xml:420 reference_operator.xml:477
-#: reference_operator.xml:537 reference_operator.xml:595
-#: reference_operator.xml:656 reference_operator.xml:714
-#: reference_operator.xml:767 reference_operator.xml:837
-#: reference_operator.xml:909 reference_operator.xml:962
-#: reference_operator.xml:1014 reference_operator.xml:1075
-#: reference_operator.xml:1136 reference_operator.xml:1200
-#: reference_operator.xml:1258 reference_operator.xml:1311
-#: reference_operator.xml:1361 reference_operator.xml:1422
-#: reference_operator.xml:1483 reference_operator.xml:1547
-#: reference_operator.xml:1633 reference_operator.xml:1708
-#: reference_operator.xml:1769 reference_operator.xml:1823
-#: reference_operator.xml:1888
 #, no-c-format
 msgid "Description"
 msgstr "Opis"
 
 #. Tag: para
-#: reference_operator.xml:56
 #, no-c-format
 msgid ""
 "The <varname>&amp;&amp;</varname> operator returns <varname>TRUE</varname> "
@@ -75,13 +55,6 @@ msgstr ""
 "pole ograniczające geometrii B."
 
 #. Tag: para
-#: reference_operator.xml:58 reference_operator.xml:305
-#: reference_operator.xml:543 reference_operator.xml:604
-#: reference_operator.xml:662 reference_operator.xml:719
-#: reference_operator.xml:772 reference_operator.xml:914
-#: reference_operator.xml:968 reference_operator.xml:1206
-#: reference_operator.xml:1263 reference_operator.xml:1316
-#: reference_operator.xml:1552
 #, no-c-format
 msgid ""
 "This operand will make use of any indexes that may be available on the "
@@ -89,86 +62,36 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:61
 #, no-c-format
 msgid "Enhanced: 2.0.0 support for Polyhedral surfaces was introduced."
 msgstr "Ulepszenie: 2.0.0 wprowadzono wsparcie dla powierzchni wielościanowych"
 
 #. Tag: para
-#: reference_operator.xml:62
 #, no-c-format
 msgid "Availability: 1.5.0 support for geography was introduced."
 msgstr "Dostępność: 1.5.0 wprowadzono wsparcie dla danych geograficznych."
 
 #. Tag: para
-#: reference_operator.xml:63 reference_operator.xml:126
-#: reference_operator.xml:187 reference_operator.xml:248
-#: reference_operator.xml:309 reference_operator.xml:371
-#: reference_operator.xml:428 reference_operator.xml:485
-#: reference_operator.xml:601 reference_operator.xml:859
-#: reference_operator.xml:1022 reference_operator.xml:1083
-#: reference_operator.xml:1144 reference_operator.xml:1369
-#: reference_operator.xml:1430 reference_operator.xml:1491
 #, no-c-format
 msgid "&curve_support;"
 msgstr "&curve_support;"
 
 #. Tag: para
-#: reference_operator.xml:64 reference_operator.xml:127
-#: reference_operator.xml:188 reference_operator.xml:249
-#: reference_operator.xml:310 reference_operator.xml:372
-#: reference_operator.xml:429 reference_operator.xml:486
-#: reference_operator.xml:602 reference_operator.xml:860
-#: reference_operator.xml:1023 reference_operator.xml:1084
-#: reference_operator.xml:1145 reference_operator.xml:1370
-#: reference_operator.xml:1431 reference_operator.xml:1492
-#: reference_operator.xml:1556
 #, no-c-format
 msgid "&P_support;"
 msgstr "&P_support;"
 
 #. Tag: title
-#: reference_operator.xml:68 reference_operator.xml:131
-#: reference_operator.xml:192 reference_operator.xml:253
-#: reference_operator.xml:378 reference_operator.xml:435
-#: reference_operator.xml:492 reference_operator.xml:548
-#: reference_operator.xml:609 reference_operator.xml:667
-#: reference_operator.xml:724 reference_operator.xml:777
-#: reference_operator.xml:865 reference_operator.xml:919
-#: reference_operator.xml:974 reference_operator.xml:1027
-#: reference_operator.xml:1088 reference_operator.xml:1149
-#: reference_operator.xml:1211 reference_operator.xml:1268
-#: reference_operator.xml:1321 reference_operator.xml:1374
-#: reference_operator.xml:1435 reference_operator.xml:1496
-#: reference_operator.xml:1571 reference_operator.xml:1656
-#: reference_operator.xml:1726 reference_operator.xml:1783
 #, no-c-format
 msgid "Examples"
 msgstr "Przykłady"
 
 #. Tag: title
-#: reference_operator.xml:75 reference_operator.xml:137
-#: reference_operator.xml:198 reference_operator.xml:259
-#: reference_operator.xml:329 reference_operator.xml:384
-#: reference_operator.xml:441 reference_operator.xml:498
-#: reference_operator.xml:554 reference_operator.xml:615
-#: reference_operator.xml:673 reference_operator.xml:730
-#: reference_operator.xml:783 reference_operator.xml:871
-#: reference_operator.xml:925 reference_operator.xml:980
-#: reference_operator.xml:1033 reference_operator.xml:1094
-#: reference_operator.xml:1155 reference_operator.xml:1217
-#: reference_operator.xml:1274 reference_operator.xml:1327
-#: reference_operator.xml:1380 reference_operator.xml:1441
-#: reference_operator.xml:1502 reference_operator.xml:1575
-#: reference_operator.xml:1672 reference_operator.xml:1730
-#: reference_operator.xml:1787 reference_operator.xml:1850
-#: reference_operator.xml:1906
 #, no-c-format
 msgid "See Also"
 msgstr "Zobacz także"
 
 #. Tag: para
-#: reference_operator.xml:77
 #, fuzzy, no-c-format
 msgid ""
 ", <xref linkend=\"ST_Extent\"/>, <xref linkend=\"ST_Geometry_Overabove\"/>, "
@@ -183,7 +106,6 @@ msgstr ""
 "linkend=\"ST_Geometry_Contained\"/>"
 
 #. Tag: refpurpose
-#: reference_operator.xml:94
 #, fuzzy, no-c-format
 msgid ""
 "Returns <varname>TRUE</varname> if a geometry's (cached) 2D bounding box "
@@ -193,7 +115,6 @@ msgstr ""
 "obiektu A przecina dwuwymiarowe (2D) pole ograniczające obiektu B."
 
 #. Tag: funcprototype
-#: reference_operator.xml:99
 #, fuzzy, no-c-format
 msgid ""
 "<funcdef>boolean <function>&amp;&amp;</function></funcdef> <paramdef> "
@@ -205,7 +126,6 @@ msgstr ""
 "<type>geometry </type> <parameter>B</parameter> </paramdef>"
 
 #. Tag: para
-#: reference_operator.xml:120
 #, fuzzy, no-c-format
 msgid ""
 "The <varname>&amp;&amp;</varname> operator returns <varname>TRUE</varname> "
@@ -219,10 +139,6 @@ msgstr ""
 "pole ograniczające geometrii B."
 
 #. Tag: para
-#: reference_operator.xml:122 reference_operator.xml:183
-#: reference_operator.xml:1018 reference_operator.xml:1079
-#: reference_operator.xml:1140 reference_operator.xml:1365
-#: reference_operator.xml:1426 reference_operator.xml:1487
 #, no-c-format
 msgid ""
 "This operand is intended to be used internally by BRIN indexes, more than by "
@@ -230,12 +146,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:125 reference_operator.xml:186
-#: reference_operator.xml:247 reference_operator.xml:370
-#: reference_operator.xml:427 reference_operator.xml:484
-#: reference_operator.xml:1021 reference_operator.xml:1082
-#: reference_operator.xml:1143 reference_operator.xml:1368
-#: reference_operator.xml:1429 reference_operator.xml:1490
 #, fuzzy, no-c-format
 msgid ""
 "Availability: 2.3.0 support for Block Range INdexes (BRIN) was introduced. "
@@ -243,7 +153,6 @@ msgid ""
 msgstr "Dostępność: 1.5.0 wprowadzono wsparcie dla danych geograficznych."
 
 #. Tag: para
-#: reference_operator.xml:139 reference_operator.xml:200
 #, no-c-format
 msgid ""
 ", <xref linkend=\"overlaps_box2df_box2df\"/>, <xref "
@@ -256,7 +165,6 @@ msgid ""
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_operator.xml:155
 #, fuzzy, no-c-format
 msgid ""
 "Returns <varname>TRUE</varname> if a 2D float precision bounding box "
@@ -266,7 +174,6 @@ msgstr ""
 "obiektu A przecina dwuwymiarowe (2D) pole ograniczające obiektu B."
 
 #. Tag: funcprototype
-#: reference_operator.xml:160
 #, fuzzy, no-c-format
 msgid ""
 "<funcdef>boolean <function>&amp;&amp;</function></funcdef> <paramdef> "
@@ -278,7 +185,6 @@ msgstr ""
 "<type>geometry </type> <parameter>B</parameter> </paramdef>"
 
 #. Tag: para
-#: reference_operator.xml:181
 #, fuzzy, no-c-format
 msgid ""
 "The <varname>&amp;&amp;</varname> operator returns <varname>TRUE</varname> "
@@ -292,7 +198,6 @@ msgstr ""
 "pole ograniczające geometrii B."
 
 #. Tag: refpurpose
-#: reference_operator.xml:216
 #, fuzzy, no-c-format
 msgid ""
 "Returns <varname>TRUE</varname> if two 2D float precision bounding boxes "
@@ -302,7 +207,6 @@ msgstr ""
 "obiektu A przecina dwuwymiarowe (2D) pole ograniczające obiektu B."
 
 #. Tag: funcprototype
-#: reference_operator.xml:221
 #, fuzzy, no-c-format
 msgid ""
 "<funcdef>boolean <function>&amp;&amp;</function></funcdef> <paramdef> "
@@ -314,7 +218,6 @@ msgstr ""
 "<type>geometry </type> <parameter>B</parameter> </paramdef>"
 
 #. Tag: para
-#: reference_operator.xml:242
 #, fuzzy, no-c-format
 msgid ""
 "The <varname>&amp;&amp;</varname> operator returns <varname>TRUE</varname> "
@@ -327,8 +230,6 @@ msgstr ""
 "pole ograniczające geometrii B."
 
 #. Tag: para
-#: reference_operator.xml:244 reference_operator.xml:367
-#: reference_operator.xml:424 reference_operator.xml:481
 #, no-c-format
 msgid ""
 "This operator is intended to be used internally by BRIN indexes, more than "
@@ -336,7 +237,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:261
 #, fuzzy, no-c-format
 msgid ""
 ", <xref linkend=\"overlaps_box2df_geometry\"/>, <xref "
@@ -353,7 +253,6 @@ msgstr ""
 "linkend=\"ST_Geometry_Contained\"/>"
 
 #. Tag: refpurpose
-#: reference_operator.xml:277
 #, no-c-format
 msgid ""
 "Returns <varname>TRUE</varname> if A's n-D bounding box intersects B's n-D "
@@ -361,7 +260,6 @@ msgid ""
 msgstr ""
 
 #. Tag: funcprototype
-#: reference_operator.xml:282
 #, no-c-format
 msgid ""
 "<funcdef>boolean <function>&amp;&amp;&amp;</function></funcdef> <paramdef> "
@@ -373,7 +271,6 @@ msgstr ""
 "<type>geometry </type> <parameter>B</parameter> </paramdef>"
 
 #. Tag: para
-#: reference_operator.xml:303
 #, no-c-format
 msgid ""
 "The <varname>&amp;&amp;&amp;</varname> operator returns <varname>TRUE</"
@@ -385,39 +282,31 @@ msgstr ""
 "wymiarowe (n-D) pole ograniczające geometrii B."
 
 #. Tag: para
-#: reference_operator.xml:308
 #, no-c-format
 msgid "Availability: 2.0.0"
 msgstr "Dostępność: 2.0.0"
 
 #. Tag: para
-#: reference_operator.xml:311 reference_operator.xml:373
-#: reference_operator.xml:430 reference_operator.xml:487
 #, no-c-format
 msgid "&T_support;"
 msgstr "&T_support;"
 
 #. Tag: para
-#: reference_operator.xml:312 reference_operator.xml:374
-#: reference_operator.xml:431 reference_operator.xml:488
 #, no-c-format
 msgid "&Z_support;"
 msgstr "&Z_support;"
 
 #. Tag: title
-#: reference_operator.xml:316
 #, no-c-format
 msgid "Examples: 3D LineStrings"
 msgstr "Przykłady: 3D LineStrings"
 
 #. Tag: title
-#: reference_operator.xml:322
 #, no-c-format
 msgid "Examples: 3M LineStrings"
 msgstr "Przykłady: 3M LineStrings"
 
 #. Tag: refpurpose
-#: reference_operator.xml:339
 #, fuzzy, no-c-format
 msgid ""
 "Returns <varname>TRUE</varname> if a geometry's (cached) n-D bounding box "
@@ -427,7 +316,6 @@ msgstr ""
 "obiektu A przecina dwuwymiarowe (2D) pole ograniczające obiektu B."
 
 #. Tag: funcprototype
-#: reference_operator.xml:344
 #, fuzzy, no-c-format
 msgid ""
 "<funcdef>boolean <function>&amp;&amp;&amp;</function></funcdef> <paramdef> "
@@ -439,7 +327,6 @@ msgstr ""
 "<type>geometry </type> <parameter>B</parameter> </paramdef>"
 
 #. Tag: para
-#: reference_operator.xml:365
 #, fuzzy, no-c-format
 msgid ""
 "The <varname>&amp;&amp;&amp;</varname> operator returns <varname>TRUE</"
@@ -453,13 +340,11 @@ msgstr ""
 "wymiarowe (n-D) pole ograniczające geometrii B."
 
 #. Tag: para
-#: reference_operator.xml:386 reference_operator.xml:443
 #, fuzzy, no-c-format
 msgid ", <xref linkend=\"overlaps_nd_gidx_gidx\"/>"
 msgstr ", <xref linkend=\"geometry_overlaps\"/>"
 
 #. Tag: refpurpose
-#: reference_operator.xml:396
 #, fuzzy, no-c-format
 msgid ""
 "Returns <varname>TRUE</varname> if a n-D float precision bounding box (GIDX) "
@@ -469,7 +354,6 @@ msgstr ""
 "obiektu A przecina dwuwymiarowe (2D) pole ograniczające obiektu B."
 
 #. Tag: funcprototype
-#: reference_operator.xml:401
 #, fuzzy, no-c-format
 msgid ""
 "<funcdef>boolean <function>&amp;&amp;&amp;</function></funcdef> <paramdef> "
@@ -481,7 +365,6 @@ msgstr ""
 "<type>geometry </type> <parameter>B</parameter> </paramdef>"
 
 #. Tag: para
-#: reference_operator.xml:422
 #, fuzzy, no-c-format
 msgid ""
 "The <varname>&amp;&amp;&amp;</varname> operator returns <varname>TRUE</"
@@ -495,7 +378,6 @@ msgstr ""
 "wymiarowe (n-D) pole ograniczające geometrii B."
 
 #. Tag: refpurpose
-#: reference_operator.xml:453
 #, fuzzy, no-c-format
 msgid ""
 "Returns <varname>TRUE</varname> if two n-D float precision bounding boxes "
@@ -505,7 +387,6 @@ msgstr ""
 "obiektu A przecina dwuwymiarowe (2D) pole ograniczające obiektu B."
 
 #. Tag: funcprototype
-#: reference_operator.xml:458
 #, fuzzy, no-c-format
 msgid ""
 "<funcdef>boolean <function>&amp;&amp;&amp;</function></funcdef> <paramdef> "
@@ -517,7 +398,6 @@ msgstr ""
 "<type>geometry </type> <parameter>B</parameter> </paramdef>"
 
 #. Tag: para
-#: reference_operator.xml:479
 #, fuzzy, no-c-format
 msgid ""
 "The <varname>&amp;&amp;&amp;</varname> operator returns <varname>TRUE</"
@@ -530,13 +410,11 @@ msgstr ""
 "wymiarowe (n-D) pole ograniczające geometrii B."
 
 #. Tag: para
-#: reference_operator.xml:500
 #, fuzzy, no-c-format
 msgid ", <xref linkend=\"overlaps_nd_gidx_geometry\"/>"
 msgstr ", <xref linkend=\"geometry_overlaps\"/>"
 
 #. Tag: refpurpose
-#: reference_operator.xml:510
 #, no-c-format
 msgid ""
 "Returns <varname>TRUE</varname> if A's bounding box overlaps or is to the "
@@ -547,7 +425,6 @@ msgstr ""
 "lewej stronie pola ograniczającego B."
 
 #. Tag: funcprototype
-#: reference_operator.xml:515
 #, no-c-format
 msgid ""
 "<funcdef>boolean <function>&amp;&lt;</function></funcdef> <paramdef> "
@@ -559,7 +436,6 @@ msgstr ""
 "<type>geometry </type> <parameter>B</parameter> </paramdef>"
 
 #. Tag: para
-#: reference_operator.xml:539
 #, no-c-format
 msgid ""
 "The <varname>&amp;&lt;</varname> operator returns <varname>TRUE</varname> if "
@@ -569,7 +445,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:556
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_Geometry_Overabove\"/>, <xref "
@@ -581,14 +456,12 @@ msgstr ""
 ">"
 
 #. Tag: refpurpose
-#: reference_operator.xml:568
 #, no-c-format
 msgid ""
 "Returns <varname>TRUE</varname> if A's bounding box overlaps or is below B's."
 msgstr ""
 
 #. Tag: funcprototype
-#: reference_operator.xml:573
 #, no-c-format
 msgid ""
 "<funcdef>boolean <function>&amp;&lt;|</function></funcdef> <paramdef> "
@@ -600,7 +473,6 @@ msgstr ""
 "<type>geometry </type> <parameter>B</parameter> </paramdef>"
 
 #. Tag: para
-#: reference_operator.xml:597
 #, no-c-format
 msgid ""
 "The <varname>&amp;&lt;|</varname> operator returns <varname>TRUE</varname> "
@@ -610,7 +482,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:617
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_Geometry_Overabove\"/>, <xref "
@@ -620,7 +491,6 @@ msgstr ""
 "linkend=\"ST_Geometry_Overright\"/>, <xref linkend=\"ST_Geometry_Overleft\"/>"
 
 #. Tag: refpurpose
-#: reference_operator.xml:629
 #, no-c-format
 msgid ""
 "Returns <varname>TRUE</varname> if A' bounding box overlaps or is to the "
@@ -628,7 +498,6 @@ msgid ""
 msgstr ""
 
 #. Tag: funcprototype
-#: reference_operator.xml:634
 #, no-c-format
 msgid ""
 "<funcdef>boolean <function>&amp;&gt;</function></funcdef> <paramdef> "
@@ -640,7 +509,6 @@ msgstr ""
 "<type>geometry </type> <parameter>B</parameter> </paramdef>"
 
 #. Tag: para
-#: reference_operator.xml:658
 #, no-c-format
 msgid ""
 "The <varname>&amp;&gt;</varname> operator returns <varname>TRUE</varname> if "
@@ -650,7 +518,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:675
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_Geometry_Overabove\"/>, <xref "
@@ -660,7 +527,6 @@ msgstr ""
 "linkend=\"ST_Geometry_Overbelow\"/>, <xref linkend=\"ST_Geometry_Overleft\"/>"
 
 #. Tag: refpurpose
-#: reference_operator.xml:687
 #, no-c-format
 msgid ""
 "Returns <varname>TRUE</varname> if A's bounding box is strictly to the left "
@@ -668,7 +534,6 @@ msgid ""
 msgstr ""
 
 #. Tag: funcprototype
-#: reference_operator.xml:692
 #, no-c-format
 msgid ""
 "<funcdef>boolean <function>&lt;&lt;</function></funcdef> <paramdef> "
@@ -680,7 +545,6 @@ msgstr ""
 "<type>geometry </type> <parameter>B</parameter> </paramdef>"
 
 #. Tag: para
-#: reference_operator.xml:716
 #, no-c-format
 msgid ""
 "The <varname>&lt;&lt;</varname> operator returns <varname>TRUE</varname> if "
@@ -689,7 +553,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:732 reference_operator.xml:927
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_Geometry_Above\"/>, <xref linkend=\"ST_Geometry_Below\"/"
@@ -699,14 +562,12 @@ msgstr ""
 ">"
 
 #. Tag: refpurpose
-#: reference_operator.xml:740
 #, no-c-format
 msgid ""
 "Returns <varname>TRUE</varname> if A's bounding box is strictly below B's."
 msgstr ""
 
 #. Tag: funcprototype
-#: reference_operator.xml:745
 #, no-c-format
 msgid ""
 "<funcdef>boolean <function>&lt;&lt;|</function></funcdef> <paramdef> "
@@ -718,7 +579,6 @@ msgstr ""
 "<type>geometry </type> <parameter>B</parameter> </paramdef>"
 
 #. Tag: para
-#: reference_operator.xml:769
 #, no-c-format
 msgid ""
 "The <varname>&lt;&lt;|</varname> operator returns <varname>TRUE</varname> if "
@@ -727,7 +587,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:785
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_Geometry_Right\"/>, <xref linkend=\"ST_Geometry_Above\"/"
@@ -737,7 +596,6 @@ msgstr ""
 ">"
 
 #. Tag: refpurpose
-#: reference_operator.xml:793
 #, no-c-format
 msgid ""
 "Returns <varname>TRUE</varname> if the coordinates and coordinate order "
@@ -746,7 +604,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:839
 #, no-c-format
 msgid ""
 "The <varname>&#61;</varname> operator returns <varname>TRUE</varname> if the "
@@ -758,7 +615,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:844
 #, no-c-format
 msgid ""
 "Only geometry/geography that are exactly equal in all respects, with the "
@@ -770,7 +626,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:853
 #, no-c-format
 msgid ""
 "This operand will NOT make use of any indexes that may be available on the "
@@ -779,7 +634,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:857
 #, no-c-format
 msgid ""
 "Changed: 2.4.0, in prior versions this was bounding box equality not a "
@@ -788,7 +642,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:873
 #, fuzzy, no-c-format
 msgid ""
 ", <xref linkend=\"ST_OrderingEquals\"/>, <xref linkend=\"ST_Geometry_Same\"/>"
@@ -796,7 +649,6 @@ msgstr ""
 ", <xref linkend=\"ST_OrderingEquals\"/>, <xref linkend=\"ST_Geometry_EQ\"/>"
 
 #. Tag: refpurpose
-#: reference_operator.xml:882
 #, no-c-format
 msgid ""
 "Returns <varname>TRUE</varname> if A's bounding box is strictly to the right "
@@ -804,7 +656,6 @@ msgid ""
 msgstr ""
 
 #. Tag: funcprototype
-#: reference_operator.xml:887
 #, no-c-format
 msgid ""
 "<funcdef>boolean <function>&gt;&gt;</function></funcdef> <paramdef> "
@@ -816,7 +667,6 @@ msgstr ""
 "<type>geometry </type> <parameter>B</parameter> </paramdef>"
 
 #. Tag: para
-#: reference_operator.xml:911
 #, no-c-format
 msgid ""
 "The <varname>&gt;&gt;</varname> operator returns <varname>TRUE</varname> if "
@@ -825,14 +675,12 @@ msgid ""
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_operator.xml:935
 #, no-c-format
 msgid ""
 "Returns <varname>TRUE</varname> if A's bounding box is contained by B's."
 msgstr ""
 
 #. Tag: funcprototype
-#: reference_operator.xml:940
 #, no-c-format
 msgid ""
 "<funcdef>boolean <function>@</function></funcdef> <paramdef> <type>geometry "
@@ -844,7 +692,6 @@ msgstr ""
 "type> <parameter>B</parameter> </paramdef>"
 
 #. Tag: para
-#: reference_operator.xml:964
 #, no-c-format
 msgid ""
 "The <varname>@</varname> operator returns <varname>TRUE</varname> if the "
@@ -853,13 +700,11 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:982 reference_operator.xml:1329
 #, no-c-format
 msgid ", <xref linkend=\"geometry_overlaps\"/>"
 msgstr ", <xref linkend=\"geometry_overlaps\"/>"
 
 #. Tag: refpurpose
-#: reference_operator.xml:990
 #, fuzzy, no-c-format
 msgid ""
 "Returns <varname>TRUE</varname> if a geometry's 2D bounding box is contained "
@@ -869,7 +714,6 @@ msgstr ""
 "obiektu A przecina dwuwymiarowe (2D) pole ograniczające obiektu B."
 
 #. Tag: funcprototype
-#: reference_operator.xml:995
 #, fuzzy, no-c-format
 msgid ""
 "<funcdef>boolean <function>@</function></funcdef> <paramdef> <type>geometry "
@@ -881,7 +725,6 @@ msgstr ""
 "type> <parameter>B</parameter> </paramdef>"
 
 #. Tag: para
-#: reference_operator.xml:1016
 #, no-c-format
 msgid ""
 "The <varname>@</varname> operator returns <varname>TRUE</varname> if the A "
@@ -891,7 +734,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:1035
 #, fuzzy, no-c-format
 msgid ""
 ", <xref linkend=\"overlaps_box2df_geometry\"/>, <xref "
@@ -908,7 +750,6 @@ msgstr ""
 "linkend=\"ST_Geometry_Contained\"/>"
 
 #. Tag: refpurpose
-#: reference_operator.xml:1051
 #, fuzzy, no-c-format
 msgid ""
 "Returns <varname>TRUE</varname> if a 2D float precision bounding box "
@@ -918,7 +759,6 @@ msgstr ""
 "obiektu A przecina dwuwymiarowe (2D) pole ograniczające obiektu B."
 
 #. Tag: funcprototype
-#: reference_operator.xml:1056
 #, fuzzy, no-c-format
 msgid ""
 "<funcdef>boolean <function>@</function></funcdef> <paramdef> <type>box2df </"
@@ -930,7 +770,6 @@ msgstr ""
 "type> <parameter>B</parameter> </paramdef>"
 
 #. Tag: para
-#: reference_operator.xml:1077
 #, no-c-format
 msgid ""
 "The <varname>@</varname> operator returns <varname>TRUE</varname> if the 2D "
@@ -940,7 +779,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:1096
 #, fuzzy, no-c-format
 msgid ""
 ", <xref linkend=\"overlaps_box2df_geometry\"/>, <xref "
@@ -957,7 +795,6 @@ msgstr ""
 "linkend=\"ST_Geometry_Contained\"/>"
 
 #. Tag: refpurpose
-#: reference_operator.xml:1112
 #, fuzzy, no-c-format
 msgid ""
 "Returns <varname>TRUE</varname> if a 2D float precision bounding box "
@@ -967,7 +804,6 @@ msgstr ""
 "obiektu A przecina dwuwymiarowe (2D) pole ograniczające obiektu B."
 
 #. Tag: funcprototype
-#: reference_operator.xml:1117
 #, fuzzy, no-c-format
 msgid ""
 "<funcdef>boolean <function>@</function></funcdef> <paramdef> <type>box2df </"
@@ -979,7 +815,6 @@ msgstr ""
 "type> <parameter>B</parameter> </paramdef>"
 
 #. Tag: para
-#: reference_operator.xml:1138
 #, no-c-format
 msgid ""
 "The <varname>@</varname> operator returns <varname>TRUE</varname> if the 2D "
@@ -989,7 +824,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:1157
 #, fuzzy, no-c-format
 msgid ""
 ", <xref linkend=\"overlaps_box2df_geometry\"/>, <xref "
@@ -1006,14 +840,12 @@ msgstr ""
 "linkend=\"ST_Geometry_Contained\"/>"
 
 #. Tag: refpurpose
-#: reference_operator.xml:1173
 #, no-c-format
 msgid ""
 "Returns <varname>TRUE</varname> if A's bounding box overlaps or is above B's."
 msgstr ""
 
 #. Tag: funcprototype
-#: reference_operator.xml:1178
 #, no-c-format
 msgid ""
 "<funcdef>boolean <function>|&amp;&gt;</function></funcdef> <paramdef> "
@@ -1025,7 +857,6 @@ msgstr ""
 "<type>geometry </type> <parameter>B</parameter> </paramdef>"
 
 #. Tag: para
-#: reference_operator.xml:1202
 #, no-c-format
 msgid ""
 "The <varname>|&amp;&gt;</varname> operator returns <varname>TRUE</varname> "
@@ -1035,7 +866,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:1219
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_Geometry_Overright\"/>, <xref "
@@ -1045,14 +875,12 @@ msgstr ""
 "linkend=\"ST_Geometry_Overbelow\"/>, <xref linkend=\"ST_Geometry_Overleft\"/>"
 
 #. Tag: refpurpose
-#: reference_operator.xml:1231
 #, no-c-format
 msgid ""
 "Returns <varname>TRUE</varname> if A's bounding box is strictly above B's."
 msgstr ""
 
 #. Tag: funcprototype
-#: reference_operator.xml:1236
 #, no-c-format
 msgid ""
 "<funcdef>boolean <function>|&gt;&gt;</function></funcdef> <paramdef> "
@@ -1064,7 +892,6 @@ msgstr ""
 "<type>geometry </type> <parameter>B</parameter> </paramdef>"
 
 #. Tag: para
-#: reference_operator.xml:1260
 #, fuzzy, no-c-format
 msgid ""
 "The <varname>|&gt;&gt;</varname> operator returns <varname>TRUE</varname> if "
@@ -1076,7 +903,6 @@ msgstr ""
 "pole ograniczające geometrii B."
 
 #. Tag: para
-#: reference_operator.xml:1276
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_Geometry_Right\"/>, <xref linkend=\"ST_Geometry_Below\"/"
@@ -1086,13 +912,11 @@ msgstr ""
 ">"
 
 #. Tag: refpurpose
-#: reference_operator.xml:1284
 #, no-c-format
 msgid "Returns <varname>TRUE</varname> if A's bounding box contains B's."
 msgstr ""
 
 #. Tag: funcprototype
-#: reference_operator.xml:1289
 #, no-c-format
 msgid ""
 "<funcdef>boolean <function>~</function></funcdef> <paramdef> <type>geometry "
@@ -1104,7 +928,6 @@ msgstr ""
 "type> <parameter>B</parameter> </paramdef>"
 
 #. Tag: para
-#: reference_operator.xml:1313
 #, no-c-format
 msgid ""
 "The <varname>~</varname> operator returns <varname>TRUE</varname> if the "
@@ -1113,7 +936,6 @@ msgid ""
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_operator.xml:1337
 #, fuzzy, no-c-format
 msgid ""
 "Returns <varname>TRUE</varname> if a geometry's 2D bonding box contains a 2D "
@@ -1123,7 +945,6 @@ msgstr ""
 "obiektu A przecina dwuwymiarowe (2D) pole ograniczające obiektu B."
 
 #. Tag: funcprototype
-#: reference_operator.xml:1342
 #, fuzzy, no-c-format
 msgid ""
 "<funcdef>boolean <function>~</function></funcdef> <paramdef> <type>geometry "
@@ -1135,7 +956,6 @@ msgstr ""
 "type> <parameter>B</parameter> </paramdef>"
 
 #. Tag: para
-#: reference_operator.xml:1363
 #, fuzzy, no-c-format
 msgid ""
 "The <varname>~</varname> operator returns <varname>TRUE</varname> if the 2D "
@@ -1148,7 +968,6 @@ msgstr ""
 "pole ograniczające geometrii B."
 
 #. Tag: para
-#: reference_operator.xml:1382
 #, no-c-format
 msgid ""
 ", <xref linkend=\"overlaps_box2df_geometry\"/>, <xref "
@@ -1161,7 +980,6 @@ msgid ""
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_operator.xml:1398
 #, fuzzy, no-c-format
 msgid ""
 "Returns <varname>TRUE</varname> if a 2D float precision bounding box "
@@ -1171,7 +989,6 @@ msgstr ""
 "obiektu A przecina dwuwymiarowe (2D) pole ograniczające obiektu B."
 
 #. Tag: funcprototype
-#: reference_operator.xml:1403
 #, fuzzy, no-c-format
 msgid ""
 "<funcdef>boolean <function>~</function></funcdef> <paramdef> <type>box2df </"
@@ -1183,7 +1000,6 @@ msgstr ""
 "type> <parameter>B</parameter> </paramdef>"
 
 #. Tag: para
-#: reference_operator.xml:1424
 #, no-c-format
 msgid ""
 "The <varname>~</varname> operator returns <varname>TRUE</varname> if the 2D "
@@ -1193,7 +1009,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:1443
 #, no-c-format
 msgid ""
 ", <xref linkend=\"overlaps_box2df_geometry\"/>, <xref "
@@ -1206,7 +1021,6 @@ msgid ""
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_operator.xml:1459
 #, fuzzy, no-c-format
 msgid ""
 "Returns <varname>TRUE</varname> if a 2D float precision bounding box "
@@ -1216,7 +1030,6 @@ msgstr ""
 "obiektu A przecina dwuwymiarowe (2D) pole ograniczające obiektu B."
 
 #. Tag: funcprototype
-#: reference_operator.xml:1464
 #, fuzzy, no-c-format
 msgid ""
 "<funcdef>boolean <function>~</function></funcdef> <paramdef> <type>box2df </"
@@ -1228,7 +1041,6 @@ msgstr ""
 "type> <parameter>B</parameter> </paramdef>"
 
 #. Tag: para
-#: reference_operator.xml:1485
 #, no-c-format
 msgid ""
 "The <varname>~</varname> operator returns <varname>TRUE</varname> if the 2D "
@@ -1238,7 +1050,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:1504
 #, fuzzy, no-c-format
 msgid ""
 ", <xref linkend=\"overlaps_box2df_geometry\"/>, <xref "
@@ -1255,13 +1066,11 @@ msgstr ""
 "linkend=\"ST_Geometry_Contained\"/>"
 
 #. Tag: refpurpose
-#: reference_operator.xml:1520
 #, no-c-format
 msgid "Returns <varname>TRUE</varname> if A's bounding box is the same as B's."
 msgstr ""
 
 #. Tag: funcprototype
-#: reference_operator.xml:1525
 #, no-c-format
 msgid ""
 "<funcdef>boolean <function>~=</function></funcdef> <paramdef> <type>geometry "
@@ -1273,7 +1082,6 @@ msgstr ""
 "type> <parameter>B</parameter> </paramdef>"
 
 #. Tag: para
-#: reference_operator.xml:1549
 #, no-c-format
 msgid ""
 "The <varname>~=</varname> operator returns <varname>TRUE</varname> if the "
@@ -1282,13 +1090,11 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:1555
 #, no-c-format
 msgid "Availability: 1.5.0 changed behavior"
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:1559
 #, no-c-format
 msgid ""
 "This operator has changed behavior in PostGIS 1.5 from testing for actual "
@@ -1300,7 +1106,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:1576
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_OrderingEquals\"/>, <xref linkend=\"ST_Geometry_EQ\"/>"
@@ -1308,19 +1113,16 @@ msgstr ""
 ", <xref linkend=\"ST_OrderingEquals\"/>, <xref linkend=\"ST_Geometry_EQ\"/>"
 
 #. Tag: title
-#: reference_operator.xml:1584
 #, fuzzy, no-c-format
 msgid "Distance Operators"
 msgstr "Operatory"
 
 #. Tag: refpurpose
-#: reference_operator.xml:1591
 #, no-c-format
 msgid "Returns the 2D distance between A and B."
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:1635
 #, no-c-format
 msgid ""
 "The <varname>&lt;-&gt;</varname> operator returns the 2D distance between "
@@ -1332,7 +1134,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:1644
 #, no-c-format
 msgid ""
 "This operand will make use of 2D GiST indexes that may be available on the "
@@ -1342,7 +1143,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:1645 reference_operator.xml:1838
 #, no-c-format
 msgid ""
 "Index only kicks in if one of the geometries is a constant (not in a "
@@ -1351,7 +1151,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:1646
 #, no-c-format
 msgid ""
 "Refer to <ulink url=\"https://postgis.net/workshops/postgis-intro/knn."
@@ -1360,7 +1159,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:1648
 #, no-c-format
 msgid ""
 "Enhanced: 2.2.0 -- True KNN (\"K nearest neighbor\") behavior for geometry "
@@ -1370,7 +1168,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:1649
 #, no-c-format
 msgid ""
 "Changed: 2.2.0 -- For PostgreSQL 9.5 users, old Hybrid syntax may be slower, "
@@ -1379,7 +1176,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:1650
 #, no-c-format
 msgid ""
 "Availability: 2.0.0 -- Weak KNN provides nearest neighbors based on geometry "
@@ -1388,13 +1184,11 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:1658
 #, no-c-format
 msgid "Then the KNN raw answer:"
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:1662
 #, no-c-format
 msgid ""
 "If you run \"EXPLAIN ANALYZE\" on the two queries you would see a "
@@ -1402,7 +1196,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:1666
 #, no-c-format
 msgid ""
 "For users running with PostgreSQL &lt; 9.5, use a hybrid query to find the "
@@ -1411,7 +1204,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:1673
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_Distance\"/>, <xref linkend=\"geometry_distance_box\"/>"
@@ -1419,7 +1211,6 @@ msgstr ""
 ", <xref linkend=\"ST_Distance\"/>, <xref linkend=\"geometry_distance_box\"/>"
 
 #. Tag: refpurpose
-#: reference_operator.xml:1681
 #, no-c-format
 msgid ""
 "Returns the distance between A and B trajectories at their closest point of "
@@ -1427,7 +1218,6 @@ msgid ""
 msgstr ""
 
 #. Tag: funcprototype
-#: reference_operator.xml:1688
 #, no-c-format
 msgid ""
 "<funcdef>double precision <function>|=|</function></funcdef> <paramdef> "
@@ -1436,7 +1226,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:1710
 #, no-c-format
 msgid ""
 "The <varname>|=|</varname> operator returns the 3D distance between two "
@@ -1447,7 +1236,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:1718
 #, no-c-format
 msgid ""
 "This operand will make use of ND GiST indexes that may be available on the "
@@ -1457,7 +1245,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:1719
 #, no-c-format
 msgid ""
 "Index only kicks in if one of the geometries is a constant (not in a "
@@ -1466,13 +1253,11 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:1721
 #, no-c-format
 msgid "Availability: 2.2.0. Index-supported only available for PostgreSQL 9.5+"
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:1731
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_ClosestPointOfApproach\"/>, <xref "
@@ -1480,13 +1265,11 @@ msgid ""
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_operator.xml:1743
 #, no-c-format
 msgid "Returns the 2D distance between A and B bounding boxes."
 msgstr ""
 
 #. Tag: funcprototype
-#: reference_operator.xml:1750
 #, no-c-format
 msgid ""
 "<funcdef>double precision <function>&lt;#&gt;</function></funcdef> "
@@ -1498,7 +1281,6 @@ msgstr ""
 "<paramdef> <type>geometry </type> <parameter>B</parameter> </paramdef>"
 
 #. Tag: para
-#: reference_operator.xml:1771
 #, no-c-format
 msgid ""
 "The <varname>&lt;#&gt;</varname> operator returns distance between two "
@@ -1508,7 +1290,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:1773 reference_operator.xml:1892
 #, no-c-format
 msgid ""
 "This operand will make use of any indexes that may be available on the "
@@ -1518,7 +1299,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:1776
 #, no-c-format
 msgid ""
 "Index only kicks in if one of the geometries is a constant e.g. ORDER BY "
@@ -1526,27 +1306,23 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:1778
 #, no-c-format
 msgid "Availability: 2.0.0 -- KNN only available for PostgreSQL 9.1+"
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:1788
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_Distance\"/>, <xref linkend=\"geometry_distance_knn\"/>"
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_operator.xml:1796
 #, no-c-format
 msgid ""
-"Returns the n-D distance between the centroids of A and B bounding boxes."
+"Returns the n-D distance between the A and B geometries or bounding boxes."
 msgstr ""
 
 #. Tag: funcprototype
-#: reference_operator.xml:1804
 #, no-c-format
 msgid ""
 "<funcdef>double precision <function>&lt;&lt;-&gt;&gt;</function></funcdef> "
@@ -1555,7 +1331,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:1825
 #, no-c-format
 msgid ""
 "The <varname>&lt;&lt;-&gt;&gt;</varname> operator returns the n-D "
@@ -1565,7 +1340,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:1832
 #, no-c-format
 msgid ""
 "This operand will make use of n-D GiST indexes that may be available on the "
@@ -1575,53 +1349,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:1844 reference_operator.xml:1901
 #, no-c-format
 msgid "Availability: 2.2.0 -- KNN only available for PostgreSQL 9.1+"
-msgstr ""
-
-#. Tag: para
-#: reference_operator.xml:1851
-#, no-c-format
-msgid ", <xref linkend=\"geometry_distance_knn\"/>"
-msgstr ""
-
-#. Tag: refpurpose
-#: reference_operator.xml:1862
-#, no-c-format
-msgid "Returns the n-D distance between A and B bounding boxes."
-msgstr ""
-
-#. Tag: funcprototype
-#: reference_operator.xml:1869
-#, no-c-format
-msgid ""
-"<funcdef>double precision <function>&lt;&lt;#&gt;&gt;</function></funcdef> "
-"<paramdef> <type>geometry </type> <parameter>A</parameter> </paramdef> "
-"<paramdef> <type>geometry </type> <parameter>B</parameter> </paramdef>"
-msgstr ""
-
-#. Tag: para
-#: reference_operator.xml:1890
-#, no-c-format
-msgid ""
-"The <varname>&lt;&lt;#&gt;&gt;</varname> operator returns distance between "
-"two floating point bounding boxes, possibly reading them from a spatial "
-"index (PostgreSQL 9.1+ required). Useful for doing nearest neighbor "
-"<emphasis role=\"strong\">approximate</emphasis> distance ordering."
-msgstr ""
-
-#. Tag: para
-#: reference_operator.xml:1895
-#, no-c-format
-msgid ""
-"Index only kicks in if one of the geometries is a constant e.g. ORDER BY "
-"(ST_GeomFromText('POINT(1 2)') &lt;&lt;#&gt;&gt; geom) instead of g1.geom "
-"&lt;&lt;#&gt;&gt;."
-msgstr ""
-
-#. Tag: para
-#: reference_operator.xml:1907
-#, no-c-format
-msgid ", <xref linkend=\"geometry_distance_box\"/>"
 msgstr ""

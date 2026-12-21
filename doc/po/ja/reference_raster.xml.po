@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PostGIS\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2023-10-26 10:22+0000\n"
+"POT-Creation-Date: 2026-12-21 23:37+0000\n"
 "PO-Revision-Date: 2023-07-20 04:36+0000\n"
 "Last-Translator: Teramoto Ikuhiro <yellow@affrc.go.jp>\n"
 "Language-Team: Japanese <https://weblate.osgeo.org/projects/postgis/"
@@ -1047,8 +1047,9 @@ msgid ""
 "normally zero, but could be different. To generate 10m contours at 5, 15, "
 "25, ... the LEVEL_BASE would be 5."
 msgstr ""
-"等高線の標高間隔に適用される相対値の「基礎値」です。通常は 0ですが、そうでない場合もあります。10m 等高線であって、5, 15, 25 "
-"...で等高線を生成する場合には、LEVEL_BASE は 5になります。"
+"等高線の標高間隔に適用される相対値の「基礎値」です。通常は 0ですが、そうでな"
+"い場合もあります。10m 等高線であって、5, 15, 25 ...で等高線を生成する場合に"
+"は、LEVEL_BASE は 5になります。"
 
 #. Tag: varname
 #, no-c-format
@@ -1065,7 +1066,9 @@ msgstr ""
 msgid ""
 "If <literal>true</literal>, contour polygons will be created, rather than "
 "polygon lines."
-msgstr "<literal>true</literal> の場合には、等高線ポリゴンが作られます。ラインストリングではありません。"
+msgstr ""
+"<literal>true</literal> の場合には、等高線ポリゴンが作られます。ラインストリ"
+"ングではありません。"
 
 #. Tag: para
 #, no-c-format
@@ -1962,6 +1965,15 @@ msgid ""
 msgstr ""
 "対応するGDALラスタファイルからラスタを返します。<varname>gdaldata</varname>は"
 "bytea型で、GDALラスタファイルの中身です。"
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"When <varname>postgis.enable_outdb_rasters</varname> is disabled, the "
+"function only accepts self-contained raster files. The setting "
+"<varname>postgis.gdal_enabled_drivers</varname> can also disallow a driver, "
+"including for a self-contained file."
+msgstr ""
 
 #. Tag: para
 #, no-c-format
@@ -4972,16 +4984,6 @@ msgstr ""
 
 #. Tag: para
 #, no-c-format
-msgid ""
-"Internally, this method replaces the PostGIS raster's band at index "
-"<varname>band</varname> with a new band instead of updating the existing "
-"path information."
-msgstr ""
-"内部的には、このメソッドは、存在するパス情報を更新する替わりに、PostGISラスタ"
-"の<varname>band</varname>で指定したバンドを新しいバンドに置き換えます。"
-
-#. Tag: para
-#, no-c-format
 msgid ", <xref linkend=\"RT_ST_SetBandIndex\"/>"
 msgstr ", <xref linkend=\"RT_ST_SetBandIndex\"/>"
 
@@ -5027,6 +5029,16 @@ msgstr ""
 "<varname>force</varname>がTRUEの場合には、外部ラスタファイルとPostGISラスタと"
 "の互換性 (例：アラインメント、ピクセル対応)確認のためのテストを行いません。こ"
 "のモードは、バンドが外部ラスタファイル内で移動する場所を対象としています。"
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"Internally, this method replaces the PostGIS raster's band at index "
+"<varname>band</varname> with a new band instead of updating the existing "
+"path information."
+msgstr ""
+"内部的には、このメソッドは、存在するパス情報を更新する替わりに、PostGISラスタ"
+"の<varname>band</varname>で指定したバンドを新しいバンドに置き換えます。"
 
 #. Tag: para
 #, no-c-format
@@ -5294,12 +5306,9 @@ msgstr ""
 #, no-c-format
 msgid ""
 "Returns summarystats consisting of count, sum, mean, stddev, min, max for a "
-"given raster band of a raster or raster coverage. Band 1 is assumed is no "
+"given raster band of a raster or raster coverage. Band 1 is assumed if no "
 "band is specified."
 msgstr ""
-"ラスタまたはラスタカバレッジの指定したバンドについて、ピクセル数、合計値、平"
-"均値、標準偏差、最小値、最大値からなる統計情報の概要を返します。バンドを指定"
-"しない場合には、1番と仮定します。"
 
 #. Tag: para
 #, no-c-format
@@ -5381,12 +5390,9 @@ msgstr ""
 #, no-c-format
 msgid ""
 "Aggregate. Returns summarystats consisting of count, sum, mean, stddev, min, "
-"max for a given raster band of a set of raster. Band 1 is assumed is no band "
+"max for a given raster band of a set of raster. Band 1 is assumed if no band "
 "is specified."
 msgstr ""
-"集約関数です。ラスタ集合の指定したバンドについて、ピクセル数、合計値、平均"
-"値、標準偏差、最小値、最大値からなる統計情報の概要を返します。バンドを指定し"
-"ない場合には、1番と仮定します。"
 
 #. Tag: para
 #, no-c-format
@@ -7540,12 +7546,9 @@ msgstr ""
 #, no-c-format
 msgid ""
 "1 band version - Creates a new one band raster formed by applying a valid "
-"PostgreSQL function on the input raster band and of pixeltype prodived. Band "
+"PostgreSQL function on the input raster band and of pixeltype provided. Band "
 "1 is assumed if no band is specified."
 msgstr ""
-"1バンド版 - 入力バンドに対する妥当なPostgreSQL関数で形成された、指定したピク"
-"セルタイプとなる1バンドラスタを生成します。バンドを指定しない場合には、1番と"
-"仮定します。"
 
 #. Tag: para
 #, no-c-format
@@ -7663,13 +7666,10 @@ msgstr ""
 #, no-c-format
 msgid ""
 "2 band version - Creates a new one band raster formed by applying a valid "
-"PostgreSQL function on the 2 input raster bands and of pixeltype prodived. "
+"PostgreSQL function on the 2 input raster bands and of pixeltype provided. "
 "Band 1 is assumed if no band is specified. Extent type defaults to "
 "INTERSECTION if not specified."
 msgstr ""
-"2バンド版 - 二つの入力バンドに対する妥当なPostgreSQL関数で形成された、指定し"
-"たピクセルタイプとなる1バンドラスタを生成します。バンドを指定しない場合には、"
-"1番と仮定します。\"extenttype\"のデフォルトはINTERSECTIONです。"
 
 #. Tag: para
 #, no-c-format
@@ -9848,8 +9848,8 @@ msgstr ""
 
 #. Tag: para
 #, no-c-format
-msgid "Enhanced: 2.1.0 addition of Aggegrate variant"
-msgstr "Enhanced: 2.1.0 集約関数版の追加"
+msgid "Enhanced: 2.1.0 addition of Aggregate variant"
+msgstr ""
 
 #. Tag: title
 #, no-c-format

@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2025-04-28 10:11+0000\n"
+"POT-Creation-Date: 2026-12-21 23:37+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <kde-i18n-doc@kde.org>\n"
@@ -136,20 +136,20 @@ msgstr ""
 #: extras_topology.xml:1325 extras_topology.xml:1374 extras_topology.xml:1434
 #: extras_topology.xml:1480 extras_topology.xml:1527 extras_topology.xml:1584
 #: extras_topology.xml:1650 extras_topology.xml:1722 extras_topology.xml:1790
-#: extras_topology.xml:1854 extras_topology.xml:1909 extras_topology.xml:1957
-#: extras_topology.xml:2004 extras_topology.xml:2055 extras_topology.xml:2109
-#: extras_topology.xml:2150 extras_topology.xml:2197 extras_topology.xml:2248
-#: extras_topology.xml:2303 extras_topology.xml:2342 extras_topology.xml:2392
-#: extras_topology.xml:2434 extras_topology.xml:2476 extras_topology.xml:2519
-#: extras_topology.xml:2569 extras_topology.xml:2614 extras_topology.xml:2675
-#: extras_topology.xml:2734 extras_topology.xml:2775 extras_topology.xml:2832
-#: extras_topology.xml:2877 extras_topology.xml:2949 extras_topology.xml:2983
-#: extras_topology.xml:3046 extras_topology.xml:3115 extras_topology.xml:3191
-#: extras_topology.xml:3226 extras_topology.xml:3273 extras_topology.xml:3315
-#: extras_topology.xml:3359 extras_topology.xml:3400 extras_topology.xml:3439
-#: extras_topology.xml:3477 extras_topology.xml:3525 extras_topology.xml:3569
-#: extras_topology.xml:3664 extras_topology.xml:3718 extras_topology.xml:3785
-#: extras_topology.xml:3834
+#: extras_topology.xml:1855 extras_topology.xml:1910 extras_topology.xml:1958
+#: extras_topology.xml:2005 extras_topology.xml:2056 extras_topology.xml:2110
+#: extras_topology.xml:2151 extras_topology.xml:2198 extras_topology.xml:2249
+#: extras_topology.xml:2304 extras_topology.xml:2343 extras_topology.xml:2393
+#: extras_topology.xml:2435 extras_topology.xml:2477 extras_topology.xml:2520
+#: extras_topology.xml:2570 extras_topology.xml:2615 extras_topology.xml:2676
+#: extras_topology.xml:2735 extras_topology.xml:2776 extras_topology.xml:2833
+#: extras_topology.xml:2878 extras_topology.xml:2950 extras_topology.xml:2984
+#: extras_topology.xml:3047 extras_topology.xml:3116 extras_topology.xml:3192
+#: extras_topology.xml:3227 extras_topology.xml:3274 extras_topology.xml:3316
+#: extras_topology.xml:3360 extras_topology.xml:3401 extras_topology.xml:3440
+#: extras_topology.xml:3478 extras_topology.xml:3526 extras_topology.xml:3570
+#: extras_topology.xml:3665 extras_topology.xml:3719 extras_topology.xml:3786
+#: extras_topology.xml:3835
 #, no-c-format
 msgid "Description"
 msgstr ""
@@ -275,20 +275,20 @@ msgstr ""
 #: extras_topology.xml:1255 extras_topology.xml:1296 extras_topology.xml:1345
 #: extras_topology.xml:1394 extras_topology.xml:1455 extras_topology.xml:1502
 #: extras_topology.xml:1558 extras_topology.xml:1623 extras_topology.xml:1695
-#: extras_topology.xml:1763 extras_topology.xml:1828 extras_topology.xml:1877
-#: extras_topology.xml:1926 extras_topology.xml:1976 extras_topology.xml:2032
-#: extras_topology.xml:2081 extras_topology.xml:2127 extras_topology.xml:2168
-#: extras_topology.xml:2222 extras_topology.xml:2278 extras_topology.xml:2315
-#: extras_topology.xml:2365 extras_topology.xml:2407 extras_topology.xml:2449
-#: extras_topology.xml:2491 extras_topology.xml:2542 extras_topology.xml:2587
-#: extras_topology.xml:2647 extras_topology.xml:2700 extras_topology.xml:2750
-#: extras_topology.xml:2809 extras_topology.xml:2849 extras_topology.xml:2926
-#: extras_topology.xml:2961 extras_topology.xml:3001 extras_topology.xml:3076
-#: extras_topology.xml:3164 extras_topology.xml:3205 extras_topology.xml:3242
-#: extras_topology.xml:3292 extras_topology.xml:3333 extras_topology.xml:3376
-#: extras_topology.xml:3424 extras_topology.xml:3496 extras_topology.xml:3543
-#: extras_topology.xml:3586 extras_topology.xml:3696 extras_topology.xml:3749
-#: extras_topology.xml:3810 extras_topology.xml:3863
+#: extras_topology.xml:1763 extras_topology.xml:1829 extras_topology.xml:1878
+#: extras_topology.xml:1927 extras_topology.xml:1977 extras_topology.xml:2033
+#: extras_topology.xml:2082 extras_topology.xml:2128 extras_topology.xml:2169
+#: extras_topology.xml:2223 extras_topology.xml:2279 extras_topology.xml:2316
+#: extras_topology.xml:2366 extras_topology.xml:2408 extras_topology.xml:2450
+#: extras_topology.xml:2492 extras_topology.xml:2543 extras_topology.xml:2588
+#: extras_topology.xml:2648 extras_topology.xml:2701 extras_topology.xml:2751
+#: extras_topology.xml:2810 extras_topology.xml:2850 extras_topology.xml:2927
+#: extras_topology.xml:2962 extras_topology.xml:3002 extras_topology.xml:3077
+#: extras_topology.xml:3165 extras_topology.xml:3206 extras_topology.xml:3243
+#: extras_topology.xml:3293 extras_topology.xml:3334 extras_topology.xml:3377
+#: extras_topology.xml:3425 extras_topology.xml:3497 extras_topology.xml:3544
+#: extras_topology.xml:3587 extras_topology.xml:3697 extras_topology.xml:3750
+#: extras_topology.xml:3811 extras_topology.xml:3864
 #, no-c-format
 msgid "See Also"
 msgstr ""
@@ -402,17 +402,17 @@ msgstr ""
 #: extras_topology.xml:1098 extras_topology.xml:1151 extras_topology.xml:1200
 #: extras_topology.xml:1249 extras_topology.xml:1448 extras_topology.xml:1495
 #: extras_topology.xml:1551 extras_topology.xml:1616 extras_topology.xml:1688
-#: extras_topology.xml:1756 extras_topology.xml:1822 extras_topology.xml:1871
-#: extras_topology.xml:2026 extras_topology.xml:2075 extras_topology.xml:2121
-#: extras_topology.xml:2162 extras_topology.xml:2214 extras_topology.xml:2271
-#: extras_topology.xml:2357 extras_topology.xml:2401 extras_topology.xml:2443
-#: extras_topology.xml:2485 extras_topology.xml:2535 extras_topology.xml:2581
-#: extras_topology.xml:2803 extras_topology.xml:2843 extras_topology.xml:2920
-#: extras_topology.xml:3155 extras_topology.xml:3201 extras_topology.xml:3233
-#: extras_topology.xml:3286 extras_topology.xml:3327 extras_topology.xml:3370
-#: extras_topology.xml:3418 extras_topology.xml:3489 extras_topology.xml:3536
-#: extras_topology.xml:3581 extras_topology.xml:3687 extras_topology.xml:3754
-#: extras_topology.xml:3803 extras_topology.xml:3856
+#: extras_topology.xml:1756 extras_topology.xml:1823 extras_topology.xml:1872
+#: extras_topology.xml:2027 extras_topology.xml:2076 extras_topology.xml:2122
+#: extras_topology.xml:2163 extras_topology.xml:2215 extras_topology.xml:2272
+#: extras_topology.xml:2358 extras_topology.xml:2402 extras_topology.xml:2444
+#: extras_topology.xml:2486 extras_topology.xml:2536 extras_topology.xml:2582
+#: extras_topology.xml:2804 extras_topology.xml:2844 extras_topology.xml:2921
+#: extras_topology.xml:3156 extras_topology.xml:3202 extras_topology.xml:3234
+#: extras_topology.xml:3287 extras_topology.xml:3328 extras_topology.xml:3371
+#: extras_topology.xml:3419 extras_topology.xml:3490 extras_topology.xml:3537
+#: extras_topology.xml:3582 extras_topology.xml:3688 extras_topology.xml:3755
+#: extras_topology.xml:3804 extras_topology.xml:3857
 #, no-c-format
 msgid "Examples"
 msgstr ""
@@ -518,10 +518,10 @@ msgstr ""
 #. Tag: para
 #: extras_topology.xml:287 extras_topology.xml:381 extras_topology.xml:470
 #: extras_topology.xml:1092 extras_topology.xml:1194 extras_topology.xml:1442
-#: extras_topology.xml:1489 extras_topology.xml:1864 extras_topology.xml:2069
-#: extras_topology.xml:2115 extras_topology.xml:2156 extras_topology.xml:2396
-#: extras_topology.xml:2480 extras_topology.xml:2575 extras_topology.xml:3054
-#: extras_topology.xml:3484
+#: extras_topology.xml:1489 extras_topology.xml:1865 extras_topology.xml:2070
+#: extras_topology.xml:2116 extras_topology.xml:2157 extras_topology.xml:2397
+#: extras_topology.xml:2481 extras_topology.xml:2576 extras_topology.xml:3055
+#: extras_topology.xml:3485
 #, no-c-format
 msgid "Availability: 1.1"
 msgstr ""
@@ -560,7 +560,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:339 extras_topology.xml:422 extras_topology.xml:3229
+#: extras_topology.xml:339 extras_topology.xml:422 extras_topology.xml:3230
 #, no-c-format
 msgid "Availability: 3.4.0"
 msgstr ""
@@ -744,11 +744,11 @@ msgstr ""
 
 #. Tag: para
 #: extras_topology.xml:550 extras_topology.xml:1146 extras_topology.xml:1290
-#: extras_topology.xml:1339 extras_topology.xml:1388 extras_topology.xml:2017
-#: extras_topology.xml:2209 extras_topology.xml:2267 extras_topology.xml:2352
-#: extras_topology.xml:2438 extras_topology.xml:2641 extras_topology.xml:2745
-#: extras_topology.xml:2798 extras_topology.xml:2839 extras_topology.xml:2915
-#: extras_topology.xml:3196 extras_topology.xml:3531 extras_topology.xml:3682
+#: extras_topology.xml:1339 extras_topology.xml:1388 extras_topology.xml:2018
+#: extras_topology.xml:2210 extras_topology.xml:2268 extras_topology.xml:2353
+#: extras_topology.xml:2439 extras_topology.xml:2642 extras_topology.xml:2746
+#: extras_topology.xml:2799 extras_topology.xml:2840 extras_topology.xml:2916
+#: extras_topology.xml:3197 extras_topology.xml:3532 extras_topology.xml:3683
 #, no-c-format
 msgid "Availability: 2.0.0"
 msgstr ""
@@ -1242,7 +1242,7 @@ msgstr ""
 
 #. Tag: para
 #: extras_topology.xml:863 extras_topology.xml:916 extras_topology.xml:971
-#: extras_topology.xml:2312 extras_topology.xml:3575
+#: extras_topology.xml:2313 extras_topology.xml:3576
 #, no-c-format
 msgid "Availability: 3.2.0"
 msgstr ""
@@ -1520,9 +1520,9 @@ msgstr ""
 
 #. Tag: para
 #: extras_topology.xml:1243 extras_topology.xml:1545 extras_topology.xml:1610
-#: extras_topology.xml:1682 extras_topology.xml:1750 extras_topology.xml:1919
-#: extras_topology.xml:1969 extras_topology.xml:2529 extras_topology.xml:2695
-#: extras_topology.xml:3151
+#: extras_topology.xml:1682 extras_topology.xml:1750 extras_topology.xml:1920
+#: extras_topology.xml:1970 extras_topology.xml:2530 extras_topology.xml:2696
+#: extras_topology.xml:3152
 #, no-c-format
 msgid "Availability: 2.0"
 msgstr ""
@@ -2061,30 +2061,31 @@ msgstr ""
 #, no-c-format
 msgid ""
 "If moving the edge from old to new position would hit an obstacle then an "
-"error is thrown."
+"error is thrown. An isolated edge in the universal face may sweep over "
+"isolated nodes in that face. The new curve must still avoid those nodes."
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:1810 extras_topology.xml:3794 extras_topology.xml:3847
+#: extras_topology.xml:1811 extras_topology.xml:3795 extras_topology.xml:3848
 #, no-c-format
 msgid "Availability: 1.1.0"
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:1813
+#: extras_topology.xml:1814
 #, no-c-format
 msgid "Enhanced: 2.0.0 adds topological consistency enforcement"
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:1817
+#: extras_topology.xml:1818
 #, no-c-format
 msgid ""
 "&sqlmm_compliant; SQL-MM: Topo-Geo and Topo-Net 3: Routine Details X.3.6"
 msgstr ""
 
 #. Tag: refpurpose
-#: extras_topology.xml:1839
+#: extras_topology.xml:1840
 #, no-c-format
 msgid ""
 "Split an edge by creating a new node along an existing edge, modifying the "
@@ -2092,7 +2093,7 @@ msgid ""
 msgstr ""
 
 #. Tag: funcprototype
-#: extras_topology.xml:1844
+#: extras_topology.xml:1845
 #, no-c-format
 msgid ""
 "<funcdef>integer <function>ST_ModEdgeSplit</function></funcdef> "
@@ -2102,7 +2103,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:1856
+#: extras_topology.xml:1857
 #, no-c-format
 msgid ""
 "Split an edge by creating a new node along an existing edge, modifying the "
@@ -2111,20 +2112,20 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:1865
+#: extras_topology.xml:1866
 #, no-c-format
 msgid "Changed: 2.0 - In prior versions, this was misnamed ST_ModEdgesSplit"
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:1866 extras_topology.xml:1920 extras_topology.xml:1970
+#: extras_topology.xml:1867 extras_topology.xml:1921 extras_topology.xml:1971
 #, no-c-format
 msgid ""
 "&sqlmm_compliant; SQL-MM: Topo-Geo and Topo-Net 3: Routine Details: X.3.9"
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:1878
+#: extras_topology.xml:1879
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_ModEdgeHeal\"/>, <xref linkend=\"ST_NewEdgeHeal\"/>, "
@@ -2132,7 +2133,7 @@ msgid ""
 msgstr ""
 
 #. Tag: refpurpose
-#: extras_topology.xml:1891
+#: extras_topology.xml:1892
 #, no-c-format
 msgid ""
 "Heals two edges by deleting the node connecting them, modifying the first "
@@ -2140,7 +2141,7 @@ msgid ""
 msgstr ""
 
 #. Tag: funcprototype
-#: extras_topology.xml:1899
+#: extras_topology.xml:1900
 #, no-c-format
 msgid ""
 "<funcdef>int <function>ST_ModEdgeHeal</function></funcdef> "
@@ -2150,7 +2151,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:1911
+#: extras_topology.xml:1912
 #, no-c-format
 msgid ""
 "Heals two edges by deleting the node connecting them, modifying the first "
@@ -2159,7 +2160,7 @@ msgid ""
 msgstr ""
 
 #. Tag: refpurpose
-#: extras_topology.xml:1938
+#: extras_topology.xml:1939
 #, no-c-format
 msgid ""
 "Heals two edges by deleting the node connecting them, deleting both edges, "
@@ -2168,7 +2169,7 @@ msgid ""
 msgstr ""
 
 #. Tag: funcprototype
-#: extras_topology.xml:1947
+#: extras_topology.xml:1948
 #, no-c-format
 msgid ""
 "<funcdef>int <function>ST_NewEdgeHeal</function></funcdef> "
@@ -2178,7 +2179,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:1959
+#: extras_topology.xml:1960
 #, no-c-format
 msgid ""
 "Heals two edges by deleting the node connecting them, deleting both edges, "
@@ -2188,7 +2189,7 @@ msgid ""
 msgstr ""
 
 #. Tag: refpurpose
-#: extras_topology.xml:1989
+#: extras_topology.xml:1990
 #, no-c-format
 msgid ""
 "Moves an isolated node in a topology from one point to another. If new "
@@ -2197,7 +2198,7 @@ msgid ""
 msgstr ""
 
 #. Tag: funcprototype
-#: extras_topology.xml:1994
+#: extras_topology.xml:1995
 #, no-c-format
 msgid ""
 "<funcdef>text <function>ST_MoveIsoNode</function></funcdef> "
@@ -2207,7 +2208,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2006
+#: extras_topology.xml:2007
 #, no-c-format
 msgid ""
 "Moves an isolated node in a topology from one point to another. If new "
@@ -2215,7 +2216,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2007
+#: extras_topology.xml:2008
 #, no-c-format
 msgid ""
 "If any arguments are null, the <varname>apoint</varname> is not a point, the "
@@ -2226,7 +2227,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2013
+#: extras_topology.xml:2014
 #, no-c-format
 msgid ""
 "If the spatial reference system (srid) of the point geometry is not the same "
@@ -2234,19 +2235,19 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2018
+#: extras_topology.xml:2019
 #, no-c-format
 msgid "Enhanced: 3.2.0 ensures the nod cannot be moved in a different face"
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2021
+#: extras_topology.xml:2022
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM: Topo-Net Routines: X.3.2"
 msgstr ""
 
 #. Tag: refpurpose
-#: extras_topology.xml:2040
+#: extras_topology.xml:2041
 #, no-c-format
 msgid ""
 "Split an edge by creating a new node along an existing edge, deleting the "
@@ -2255,7 +2256,7 @@ msgid ""
 msgstr ""
 
 #. Tag: funcprototype
-#: extras_topology.xml:2045
+#: extras_topology.xml:2046
 #, no-c-format
 msgid ""
 "<funcdef>integer <function>ST_NewEdgesSplit</function></funcdef> "
@@ -2265,7 +2266,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2057
+#: extras_topology.xml:2058
 #, no-c-format
 msgid ""
 "Split an edge with edge id <varname>anedge</varname> by creating a new node "
@@ -2276,7 +2277,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2065
+#: extras_topology.xml:2066
 #, no-c-format
 msgid ""
 "If the spatial reference system (srid) of the point geometry is not the same "
@@ -2287,13 +2288,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2070
+#: extras_topology.xml:2071
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM: Topo-Net Routines: X.3.8"
 msgstr ""
 
 #. Tag: refpurpose
-#: extras_topology.xml:2095
+#: extras_topology.xml:2096
 #, no-c-format
 msgid ""
 "<refpurpose>Removes an isolated node and returns description of action. If "
@@ -2302,7 +2303,7 @@ msgid ""
 msgstr ""
 
 #. Tag: funcprototype
-#: extras_topology.xml:2100
+#: extras_topology.xml:2101
 #, no-c-format
 msgid ""
 "<funcdef>text <function>ST_RemoveIsoNode</function></funcdef> "
@@ -2311,7 +2312,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2111
+#: extras_topology.xml:2112
 #, no-c-format
 msgid ""
 "<para>Removes an isolated node and returns description of action. If the "
@@ -2320,14 +2321,14 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2116 extras_topology.xml:2157
+#: extras_topology.xml:2117 extras_topology.xml:2158
 #, no-c-format
 msgid ""
 "&sqlmm_compliant; SQL-MM: Topo-Geo and Topo-Net 3: Routine Details: X+1.3.3"
 msgstr ""
 
 #. Tag: refpurpose
-#: extras_topology.xml:2136
+#: extras_topology.xml:2137
 #, no-c-format
 msgid ""
 "<refpurpose>Removes an isolated edge and returns description of action. If "
@@ -2335,7 +2336,7 @@ msgid ""
 msgstr ""
 
 #. Tag: funcprototype
-#: extras_topology.xml:2141
+#: extras_topology.xml:2142
 #, no-c-format
 msgid ""
 "<funcdef>text <function>ST_RemoveIsoEdge</function></funcdef> "
@@ -2344,7 +2345,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2152
+#: extras_topology.xml:2153
 #, no-c-format
 msgid ""
 "<para>Removes an isolated edge and returns description of action. If the "
@@ -2352,19 +2353,19 @@ msgid ""
 msgstr ""
 
 #. Tag: title
-#: extras_topology.xml:2176
+#: extras_topology.xml:2177
 #, no-c-format
 msgid "Topology Accessors"
 msgstr ""
 
 #. Tag: refpurpose
-#: extras_topology.xml:2181
+#: extras_topology.xml:2182
 #, no-c-format
 msgid "Finds the edge-id of an edge that intersects a given point."
 msgstr ""
 
 #. Tag: funcprototype
-#: extras_topology.xml:2186
+#: extras_topology.xml:2187
 #, no-c-format
 msgid ""
 "<funcdef>integer <function>GetEdgeByPoint</function></funcdef> "
@@ -2374,13 +2375,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2199
+#: extras_topology.xml:2200
 #, no-c-format
 msgid "Retrieves the id of an edge that intersects a Point."
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2200
+#: extras_topology.xml:2201
 #, no-c-format
 msgid ""
 "The function returns an integer (id-edge) given a topology, a POINT and a "
@@ -2388,14 +2389,14 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2201
+#: extras_topology.xml:2202
 #, no-c-format
 msgid ""
 "If <varname>apoint</varname> doesn't intersect an edge, returns 0 (zero)."
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2202
+#: extras_topology.xml:2203
 #, no-c-format
 msgid ""
 "If use tolerance > 0 and there is more than one edge near the point then an "
@@ -2403,40 +2404,40 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2206 extras_topology.xml:2349
+#: extras_topology.xml:2207 extras_topology.xml:2350
 #, no-c-format
 msgid ""
 "If tolerance = 0, the function uses ST_Intersects otherwise uses ST_DWithin."
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2208 extras_topology.xml:2351 extras_topology.xml:2838
-#: extras_topology.xml:2956
+#: extras_topology.xml:2209 extras_topology.xml:2352 extras_topology.xml:2839
+#: extras_topology.xml:2957
 #, no-c-format
 msgid "Performed by the GEOS module."
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2215 extras_topology.xml:2358
+#: extras_topology.xml:2216 extras_topology.xml:2359
 #, no-c-format
 msgid "These examples use edges we created in <xref linkend=\"AddEdge\"/>"
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2224
+#: extras_topology.xml:2225
 #, no-c-format
 msgid ""
 ", <xref linkend=\"GetNodeByPoint\"/>, <xref linkend=\"GetFaceByPoint\"/>"
 msgstr ""
 
 #. Tag: refpurpose
-#: extras_topology.xml:2235
+#: extras_topology.xml:2236
 #, no-c-format
 msgid "Finds face intersecting a given point."
 msgstr ""
 
 #. Tag: funcprototype
-#: extras_topology.xml:2239
+#: extras_topology.xml:2240
 #, no-c-format
 msgid ""
 "<funcdef>integer <function>GetFaceByPoint</function></funcdef> "
@@ -2446,13 +2447,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2250
+#: extras_topology.xml:2251
 #, no-c-format
 msgid "Finds a face referenced by a Point, with given tolerance."
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2254
+#: extras_topology.xml:2255
 #, no-c-format
 msgid ""
 "The function will effectively look for a face intersecting a circle having "
@@ -2460,7 +2461,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2259
+#: extras_topology.xml:2260
 #, no-c-format
 msgid ""
 "If no face intersects the given query location, 0 is returned (universal "
@@ -2468,14 +2469,14 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2263
+#: extras_topology.xml:2264
 #, no-c-format
 msgid ""
 "If more than one face intersect the query location an exception is thrown."
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2268
+#: extras_topology.xml:2269
 #, no-c-format
 msgid ""
 "Enhanced: 3.2.0 more efficient implementation and clearer contract, stops "
@@ -2483,7 +2484,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2279
+#: extras_topology.xml:2280
 #, no-c-format
 msgid ""
 ", <xref linkend=\"AddFace\"/>, <xref linkend=\"GetNodeByPoint\"/>, <xref "
@@ -2491,13 +2492,13 @@ msgid ""
 msgstr ""
 
 #. Tag: refpurpose
-#: extras_topology.xml:2291
+#: extras_topology.xml:2292
 #, no-c-format
 msgid "Finds the face containing a point."
 msgstr ""
 
 #. Tag: funcprototype
-#: extras_topology.xml:2295
+#: extras_topology.xml:2296
 #, no-c-format
 msgid ""
 "<funcdef>integer <function>GetFaceContainingPoint</function></funcdef> "
@@ -2506,19 +2507,19 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2305
+#: extras_topology.xml:2306
 #, no-c-format
 msgid "Returns the id of the face containing a point."
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2306
+#: extras_topology.xml:2307
 #, no-c-format
 msgid "An exception is thrown if the point falls on a face boundary."
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2309
+#: extras_topology.xml:2310
 #, no-c-format
 msgid ""
 "The function relies on a valid topology, using edge linking and face "
@@ -2526,13 +2527,13 @@ msgid ""
 msgstr ""
 
 #. Tag: refpurpose
-#: extras_topology.xml:2326
+#: extras_topology.xml:2327
 #, no-c-format
 msgid "Finds the node-id of a node at a point location."
 msgstr ""
 
 #. Tag: funcprototype
-#: extras_topology.xml:2331
+#: extras_topology.xml:2332
 #, no-c-format
 msgid ""
 "<funcdef>integer <function>GetNodeByPoint</function></funcdef> "
@@ -2542,13 +2543,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2344
+#: extras_topology.xml:2345
 #, no-c-format
 msgid "Retrieves the id of a node at a point location."
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2345
+#: extras_topology.xml:2346
 #, no-c-format
 msgid ""
 "The function returns an integer (id-node) given a topology, a POINT and a "
@@ -2557,14 +2558,14 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2346
+#: extras_topology.xml:2347
 #, no-c-format
 msgid ""
 "If <varname>apoint</varname> doesn't intersect a node, returns 0 (zero)."
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2347
+#: extras_topology.xml:2348
 #, no-c-format
 msgid ""
 "If use tolerance > 0 and there is more than one node near the point then an "
@@ -2572,14 +2573,14 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2367
+#: extras_topology.xml:2368
 #, no-c-format
 msgid ""
 ", <xref linkend=\"GetEdgeByPoint\"/>, <xref linkend=\"GetFaceByPoint\"/>"
 msgstr ""
 
 #. Tag: refpurpose
-#: extras_topology.xml:2379
+#: extras_topology.xml:2380
 #, no-c-format
 msgid ""
 "<refpurpose>Returns the id of a topology in the topology.topology table "
@@ -2587,7 +2588,7 @@ msgid ""
 msgstr ""
 
 #. Tag: funcprototype
-#: extras_topology.xml:2384 extras_topology.xml:2426
+#: extras_topology.xml:2385 extras_topology.xml:2427
 #, no-c-format
 msgid ""
 "<funcdef>integer <function>GetTopologyID</function></funcdef> "
@@ -2595,7 +2596,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2394
+#: extras_topology.xml:2395
 #, no-c-format
 msgid ""
 "<para>Returns the id of a topology in the topology.topology table given the "
@@ -2603,7 +2604,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2408
+#: extras_topology.xml:2409
 #, no-c-format
 msgid ""
 ", <xref linkend=\"DropTopology\"/>, <xref linkend=\"GetTopologyName\"/>, "
@@ -2611,7 +2612,7 @@ msgid ""
 msgstr ""
 
 #. Tag: refpurpose
-#: extras_topology.xml:2421
+#: extras_topology.xml:2422
 #, no-c-format
 msgid ""
 "Returns the SRID of a topology in the topology.topology table given the name "
@@ -2619,7 +2620,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2436
+#: extras_topology.xml:2437
 #, no-c-format
 msgid ""
 "Returns the spatial reference id of a topology in the topology.topology "
@@ -2627,7 +2628,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2450
+#: extras_topology.xml:2451
 #, no-c-format
 msgid ""
 ", <xref linkend=\"DropTopology\"/>, <xref linkend=\"GetTopologyName\"/>, "
@@ -2635,13 +2636,13 @@ msgid ""
 msgstr ""
 
 #. Tag: refpurpose
-#: extras_topology.xml:2463
+#: extras_topology.xml:2464
 #, no-c-format
 msgid "Returns the name of a topology (schema) given the id of the topology."
 msgstr ""
 
 #. Tag: funcprototype
-#: extras_topology.xml:2468
+#: extras_topology.xml:2469
 #, no-c-format
 msgid ""
 "<funcdef>varchar <function>GetTopologyName</function></funcdef> "
@@ -2649,7 +2650,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2478
+#: extras_topology.xml:2479
 #, no-c-format
 msgid ""
 "Returns the topology name (schema) of a topology from the topology.topology "
@@ -2657,7 +2658,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2492
+#: extras_topology.xml:2493
 #, no-c-format
 msgid ""
 ", <xref linkend=\"DropTopology\"/>, <xref linkend=\"GetTopologyID\"/>, <xref "
@@ -2665,13 +2666,13 @@ msgid ""
 msgstr ""
 
 #. Tag: refpurpose
-#: extras_topology.xml:2505
+#: extras_topology.xml:2506
 #, no-c-format
 msgid "Returns a set of ordered edges that bound <varname>aface</varname>."
 msgstr ""
 
 #. Tag: funcprototype
-#: extras_topology.xml:2510
+#: extras_topology.xml:2511
 #, no-c-format
 msgid ""
 "<funcdef>getfaceedges_returntype <function>ST_GetFaceEdges</function></"
@@ -2681,7 +2682,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2521
+#: extras_topology.xml:2522
 #, no-c-format
 msgid ""
 "Returns a set of ordered edges that bound <varname>aface</varname>. Each "
@@ -2690,7 +2691,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2523
+#: extras_topology.xml:2524
 #, no-c-format
 msgid ""
 "Enumeration of each ring edges start from the edge with smallest identifier. "
@@ -2699,26 +2700,26 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2530
+#: extras_topology.xml:2531
 #, no-c-format
 msgid ""
 "&sqlmm_compliant; SQL-MM 3 Topo-Geo and Topo-Net 3: Routine Details: X.3.5"
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2543
+#: extras_topology.xml:2544
 #, no-c-format
 msgid ", <xref linkend=\"AddFace\"/>, <xref linkend=\"ST_GetFaceGeometry\"/>"
 msgstr ""
 
 #. Tag: refpurpose
-#: extras_topology.xml:2555
+#: extras_topology.xml:2556
 #, no-c-format
 msgid "Returns the polygon in the given topology with the specified face id."
 msgstr ""
 
 #. Tag: funcprototype
-#: extras_topology.xml:2560
+#: extras_topology.xml:2561
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_GetFaceGeometry</function></funcdef> "
@@ -2727,7 +2728,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2571
+#: extras_topology.xml:2572
 #, no-c-format
 msgid ""
 "Returns the polygon in the given topology with the specified face id. Builds "
@@ -2735,14 +2736,14 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2576
+#: extras_topology.xml:2577
 #, no-c-format
 msgid ""
 "&sqlmm_compliant; SQL-MM 3 Topo-Geo and Topo-Net 3: Routine Details: X.3.16"
 msgstr ""
 
 #. Tag: refpurpose
-#: extras_topology.xml:2596
+#: extras_topology.xml:2597
 #, no-c-format
 msgid ""
 "Returns the ordered set of signed edge identifiers met by walking on an a "
@@ -2750,7 +2751,7 @@ msgid ""
 msgstr ""
 
 #. Tag: funcprototype
-#: extras_topology.xml:2604
+#: extras_topology.xml:2605
 #, no-c-format
 msgid ""
 "<funcdef>getfaceedges_returntype <function>GetRingEdges</function></funcdef> "
@@ -2761,7 +2762,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2616
+#: extras_topology.xml:2617
 #, no-c-format
 msgid ""
 "Returns the ordered set of signed edge identifiers met by walking on an a "
@@ -2770,7 +2771,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2623
+#: extras_topology.xml:2624
 #, no-c-format
 msgid ""
 "If you pass a positive edge id, the walk starts on the left side of the "
@@ -2779,7 +2780,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2630
+#: extras_topology.xml:2631
 #, no-c-format
 msgid ""
 "If <varname>max_edges</varname> is not null no more than those records are "
@@ -2788,25 +2789,25 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2636
+#: extras_topology.xml:2637
 #, no-c-format
 msgid "This function uses edge ring linking metadata."
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2648
+#: extras_topology.xml:2649
 #, no-c-format
 msgid ", <xref linkend=\"GetNodeEdges\"/>"
 msgstr ""
 
 #. Tag: refpurpose
-#: extras_topology.xml:2659
+#: extras_topology.xml:2660
 #, no-c-format
 msgid "Returns an ordered set of edges incident to the given node."
 msgstr ""
 
 #. Tag: funcprototype
-#: extras_topology.xml:2666
+#: extras_topology.xml:2667
 #, no-c-format
 msgid ""
 "<funcdef>getfaceedges_returntype <function>GetNodeEdges</function></funcdef> "
@@ -2815,7 +2816,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2677
+#: extras_topology.xml:2678
 #, no-c-format
 msgid ""
 "Returns an ordered set of edges incident to the given node. Each output "
@@ -2826,7 +2827,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2688
+#: extras_topology.xml:2689
 #, no-c-format
 msgid ""
 "This function computes ordering rather than deriving from metadata and is "
@@ -2834,13 +2835,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2701
+#: extras_topology.xml:2702
 #, no-c-format
 msgid ", <xref linkend=\"GetRingEdges\"/>, <xref linkend=\"ST_Azimuth\"/>"
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2715
+#: extras_topology.xml:2716
 #, no-c-format
 msgid ""
 "This section covers the functions for processing topologies in non-standard "
@@ -2848,19 +2849,19 @@ msgid ""
 msgstr ""
 
 #. Tag: title
-#: extras_topology.xml:2718
+#: extras_topology.xml:2719
 #, no-c-format
 msgid "Topology Processing"
 msgstr ""
 
 #. Tag: refpurpose
-#: extras_topology.xml:2722
+#: extras_topology.xml:2723
 #, no-c-format
 msgid "Finds and registers all faces defined by topology edges."
 msgstr ""
 
 #. Tag: funcprototype
-#: extras_topology.xml:2726
+#: extras_topology.xml:2727
 #, no-c-format
 msgid ""
 "<funcdef>text <function>Polygonize</function></funcdef> "
@@ -2868,19 +2869,19 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2736
+#: extras_topology.xml:2737
 #, no-c-format
 msgid "Registers all faces that can be built out a topology edge primitives."
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2737
+#: extras_topology.xml:2738
 #, no-c-format
 msgid "The target topology is assumed to contain no self-intersecting edges."
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2738
+#: extras_topology.xml:2739
 #, no-c-format
 msgid ""
 "Already known faces are recognized, so it is safe to call Polygonize "
@@ -2888,7 +2889,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2739 extras_topology.xml:2891
+#: extras_topology.xml:2740 extras_topology.xml:2892
 #, no-c-format
 msgid ""
 "This function does not use nor set the next_left_edge and next_right_edge "
@@ -2896,13 +2897,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2751
+#: extras_topology.xml:2752
 #, no-c-format
 msgid ", <xref linkend=\"ST_Polygonize\"/>"
 msgstr ""
 
 #. Tag: refpurpose
-#: extras_topology.xml:2759
+#: extras_topology.xml:2760
 #, no-c-format
 msgid ""
 "Adds a point node to the node table in the specified topology schema and "
@@ -2911,7 +2912,7 @@ msgid ""
 msgstr ""
 
 #. Tag: funcprototype
-#: extras_topology.xml:2764
+#: extras_topology.xml:2765
 #, no-c-format
 msgid ""
 "<funcdef>integer <function>AddNode</function></funcdef> "
@@ -2924,7 +2925,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2777
+#: extras_topology.xml:2778
 #, no-c-format
 msgid ""
 "Adds a point node to the node table in the specified topology schema. The "
@@ -2933,7 +2934,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2784
+#: extras_topology.xml:2785
 #, no-c-format
 msgid ""
 "If any edge crossing the node is found either an exception is raised or the "
@@ -2942,7 +2943,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2790
+#: extras_topology.xml:2791
 #, no-c-format
 msgid ""
 "If <varname>computeContainingFace</varname> is true a newly added node would "
@@ -2950,7 +2951,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2795
+#: extras_topology.xml:2796
 #, no-c-format
 msgid ""
 "If the <varname>apoint</varname> geometry already exists as a node, the node "
@@ -2958,13 +2959,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2810
+#: extras_topology.xml:2811
 #, no-c-format
 msgid ", <xref linkend=\"CreateTopology\"/>"
 msgstr ""
 
 #. Tag: refpurpose
-#: extras_topology.xml:2818
+#: extras_topology.xml:2819
 #, no-c-format
 msgid ""
 "Adds a linestring edge to the edge table and associated start and end points "
@@ -2974,7 +2975,7 @@ msgid ""
 msgstr ""
 
 #. Tag: funcprototype
-#: extras_topology.xml:2823
+#: extras_topology.xml:2824
 #, no-c-format
 msgid ""
 "<funcdef>integer <function>AddEdge</function></funcdef> "
@@ -2983,7 +2984,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2834
+#: extras_topology.xml:2835
 #, no-c-format
 msgid ""
 "Adds an edge to the edge table and associated nodes to the nodes table of "
@@ -2993,7 +2994,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2836
+#: extras_topology.xml:2837
 #, no-c-format
 msgid ""
 "If the <varname>aline</varname> geometry crosses, overlaps, contains or is "
@@ -3002,7 +3003,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2837
+#: extras_topology.xml:2838
 #, no-c-format
 msgid ""
 "The geometry of <varname>aline</varname> must have the same <varname>srid</"
@@ -3011,14 +3012,14 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2850 extras_topology.xml:2927
+#: extras_topology.xml:2851 extras_topology.xml:2928
 #, no-c-format
 msgid ""
 ", <xref linkend=\"CreateTopology\"/>, <xref linkend=\"spatial_ref_sys\"/>"
 msgstr ""
 
 #. Tag: refpurpose
-#: extras_topology.xml:2862
+#: extras_topology.xml:2863
 #, no-c-format
 msgid ""
 "<refpurpose>Registers a face primitive to a topology and gets its identifier."
@@ -3026,7 +3027,7 @@ msgid ""
 msgstr ""
 
 #. Tag: funcprototype
-#: extras_topology.xml:2867
+#: extras_topology.xml:2868
 #, no-c-format
 msgid ""
 "<funcdef>integer <function>AddFace</function></funcdef> "
@@ -3037,7 +3038,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2879
+#: extras_topology.xml:2880
 #, no-c-format
 msgid ""
 "<para>Registers a face primitive to a topology and gets its identifier.</"
@@ -3045,7 +3046,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2883
+#: extras_topology.xml:2884
 #, no-c-format
 msgid ""
 "For a newly added face, the edges forming its boundaries and the ones "
@@ -3055,7 +3056,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2895
+#: extras_topology.xml:2896
 #, no-c-format
 msgid ""
 "The target topology is assumed to be valid (containing no self-intersecting "
@@ -3064,7 +3065,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2897
+#: extras_topology.xml:2898
 #, no-c-format
 msgid ""
 "If the <varname>apolygon</varname> geometry already exists as a face, then: "
@@ -3074,7 +3075,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2905
+#: extras_topology.xml:2906
 #, no-c-format
 msgid ""
 "When a new registration of an existing face is performed (force_new=true), "
@@ -3084,7 +3085,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2912
+#: extras_topology.xml:2913
 #, no-c-format
 msgid ""
 "The <varname>apolygon</varname> geometry must have the same <varname>srid</"
@@ -3093,7 +3094,7 @@ msgid ""
 msgstr ""
 
 #. Tag: refpurpose
-#: extras_topology.xml:2934
+#: extras_topology.xml:2935
 #, no-c-format
 msgid ""
 "Returns a \"simplified\" geometry version of the given TopoGeometry using "
@@ -3101,7 +3102,7 @@ msgid ""
 msgstr ""
 
 #. Tag: funcprototype
-#: extras_topology.xml:2940
+#: extras_topology.xml:2941
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_Simplify</function></funcdef> "
@@ -3110,7 +3111,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2950
+#: extras_topology.xml:2951
 #, no-c-format
 msgid ""
 "Returns a \"simplified\" geometry version of the given TopoGeometry using "
@@ -3118,25 +3119,25 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2953
+#: extras_topology.xml:2954
 #, no-c-format
 msgid "The returned geometry may be non-simple or non-valid."
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2954
+#: extras_topology.xml:2955
 #, no-c-format
 msgid "Splitting component edges may help retaining simplicity/validity."
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2957 extras_topology.xml:3742
+#: extras_topology.xml:2958 extras_topology.xml:3743
 #, no-c-format
 msgid "Availability: 2.1.0"
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2962
+#: extras_topology.xml:2963
 #, no-c-format
 msgid ""
 "Geometry <xref linkend=\"ST_Simplify\"/>, <xref linkend=\"ST_IsSimple\"/>, "
@@ -3144,7 +3145,7 @@ msgid ""
 msgstr ""
 
 #. Tag: refpurpose
-#: extras_topology.xml:2969
+#: extras_topology.xml:2970
 #, no-c-format
 msgid ""
 "Removes topology primitives which not needed to define existing TopoGeometry "
@@ -3152,7 +3153,7 @@ msgid ""
 msgstr ""
 
 #. Tag: funcprototype
-#: extras_topology.xml:2974
+#: extras_topology.xml:2975
 #, no-c-format
 msgid ""
 "<funcdef>int <function>RemoveUnusedPrimitives</function></funcdef> "
@@ -3161,7 +3162,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2984
+#: extras_topology.xml:2985
 #, no-c-format
 msgid ""
 "Finds all primitives (nodes, edges, faces) that are not strictly needed to "
@@ -3171,7 +3172,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2991
+#: extras_topology.xml:2992
 #, no-c-format
 msgid ""
 "No new primitive identifiers are created, but rather existing primitives are "
@@ -3180,32 +3181,32 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:2997
+#: extras_topology.xml:2998
 #, no-c-format
 msgid "Availability: 3.3.0"
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3002
+#: extras_topology.xml:3003
 #, no-c-format
 msgid ", <xref linkend=\"ST_RemEdgeModFace\"/>"
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3015
+#: extras_topology.xml:3016
 #, no-c-format
 msgid ""
 "This section covers the topology functions for creating new topogeometries."
 msgstr ""
 
 #. Tag: title
-#: extras_topology.xml:3018
+#: extras_topology.xml:3019
 #, no-c-format
 msgid "TopoGeometry Constructors"
 msgstr ""
 
 #. Tag: refpurpose
-#: extras_topology.xml:3023
+#: extras_topology.xml:3024
 #, no-c-format
 msgid ""
 "Creates a new topo geometry object from topo element array - tg_type: 1:"
@@ -3213,7 +3214,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3048
+#: extras_topology.xml:3049
 #, no-c-format
 msgid ""
 "Creates a topogeometry object for layer denoted by <varname>layer_id</"
@@ -3222,7 +3223,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3049
+#: extras_topology.xml:3050
 #, no-c-format
 msgid ""
 "<varname>tg_type</varname> is an integer: 1:[multi]point (punctal), 2:"
@@ -3231,7 +3232,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3050
+#: extras_topology.xml:3051
 #, no-c-format
 msgid ""
 "punctal layers are formed from set of nodes, lineal layers are formed from a "
@@ -3240,20 +3241,20 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3052
+#: extras_topology.xml:3053
 #, no-c-format
 msgid ""
 "Omitting the array of components generates an empty TopoGeometry object."
 msgstr ""
 
 #. Tag: title
-#: extras_topology.xml:3059
+#: extras_topology.xml:3060
 #, no-c-format
 msgid "Examples: Form from existing edges"
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3060
+#: extras_topology.xml:3061
 #, no-c-format
 msgid ""
 "Create a topogeom in ri_topo schema for layer 2 (our ri_roads), of type (2) "
@@ -3261,13 +3262,13 @@ msgid ""
 msgstr ""
 
 #. Tag: title
-#: extras_topology.xml:3066
+#: extras_topology.xml:3067
 #, no-c-format
 msgid "Examples: Convert an areal geometry to best guess topogeometry"
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3067
+#: extras_topology.xml:3068
 #, no-c-format
 msgid ""
 "Lets say we have geometries that should be formed from a collection of "
@@ -3277,7 +3278,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3077
+#: extras_topology.xml:3078
 #, no-c-format
 msgid ""
 ", <xref linkend=\"toTopoGeom\"/> <xref linkend=\"ST_CreateTopoGeo\"/>, <xref "
@@ -3286,19 +3287,19 @@ msgid ""
 msgstr ""
 
 #. Tag: refpurpose
-#: extras_topology.xml:3092
+#: extras_topology.xml:3093
 #, no-c-format
 msgid "Converts a simple Geometry into a topo geometry."
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3117
+#: extras_topology.xml:3118
 #, no-c-format
 msgid "Converts a simple Geometry into a <xref linkend=\"topogeometry\"/>."
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3121
+#: extras_topology.xml:3122
 #, no-c-format
 msgid ""
 "Topological primitives required to represent the input geometry will be "
@@ -3308,7 +3309,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3128
+#: extras_topology.xml:3129
 #, no-c-format
 msgid ""
 "Existing TopoGeometry objects (with the possible exception of "
@@ -3316,7 +3317,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3133
+#: extras_topology.xml:3134
 #, no-c-format
 msgid ""
 "When <varname>tolerance</varname> is given it will be used to snap the input "
@@ -3324,7 +3325,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3138
+#: extras_topology.xml:3139
 #, no-c-format
 msgid ""
 "In the first form a new TopoGeometry will be created for the given layer "
@@ -3333,7 +3334,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3143
+#: extras_topology.xml:3144
 #, no-c-format
 msgid ""
 "In the second form the primitives resulting from the conversion will be "
@@ -3343,19 +3344,19 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3152
+#: extras_topology.xml:3153
 #, no-c-format
 msgid "Enhanced: 2.1.0 adds the version taking an existing TopoGeometry."
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3156 extras_topology.xml:3234
+#: extras_topology.xml:3157 extras_topology.xml:3235
 #, no-c-format
 msgid "This is a full self-contained workflow"
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3165
+#: extras_topology.xml:3166
 #, no-c-format
 msgid ""
 ", <xref linkend=\"AddTopoGeometryColumn\"/>, <xref "
@@ -3364,7 +3365,7 @@ msgid ""
 msgstr ""
 
 #. Tag: refpurpose
-#: extras_topology.xml:3178
+#: extras_topology.xml:3179
 #, no-c-format
 msgid ""
 "Returns a <varname>topoelementarray</varname> for a set of element_id, type "
@@ -3372,7 +3373,7 @@ msgid ""
 msgstr ""
 
 #. Tag: funcprototype
-#: extras_topology.xml:3183
+#: extras_topology.xml:3184
 #, no-c-format
 msgid ""
 "<funcdef>topoelementarray <function>TopoElementArray_Agg</function></"
@@ -3381,7 +3382,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3193
+#: extras_topology.xml:3194
 #, no-c-format
 msgid ""
 "Used to create a <xref linkend=\"topoelementarray\"/> from a set of <xref "
@@ -3389,19 +3390,19 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3206 extras_topology.xml:3497
+#: extras_topology.xml:3207 extras_topology.xml:3498
 #, no-c-format
 msgid ", <xref linkend=\"topoelementarray\"/>"
 msgstr ""
 
 #. Tag: refpurpose
-#: extras_topology.xml:3213
+#: extras_topology.xml:3214
 #, no-c-format
 msgid "Converts a topogeometry to a topoelement."
 msgstr ""
 
 #. Tag: funcprototype
-#: extras_topology.xml:3218
+#: extras_topology.xml:3219
 #, no-c-format
 msgid ""
 "<funcdef>topoelement <function>TopoElement</function></funcdef> "
@@ -3409,7 +3410,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3227
+#: extras_topology.xml:3228
 #, no-c-format
 msgid ""
 "Converts a <xref linkend=\"topogeometry\"/> to a <xref "
@@ -3417,13 +3418,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3243
+#: extras_topology.xml:3244
 #, no-c-format
 msgid ", <xref linkend=\"topogeometry\"/>, <xref linkend=\"topoelement\"/>"
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3251
+#: extras_topology.xml:3252
 #, no-c-format
 msgid ""
 "This section covers the topology functions for editing existing "
@@ -3431,19 +3432,19 @@ msgid ""
 msgstr ""
 
 #. Tag: title
-#: extras_topology.xml:3254
+#: extras_topology.xml:3255
 #, no-c-format
 msgid "TopoGeometry Editors"
 msgstr ""
 
 #. Tag: refpurpose
-#: extras_topology.xml:3260
+#: extras_topology.xml:3261
 #, no-c-format
 msgid "Clears the content of a topo geometry."
 msgstr ""
 
 #. Tag: funcprototype
-#: extras_topology.xml:3265
+#: extras_topology.xml:3266
 #, no-c-format
 msgid ""
 "<funcdef>topogeometry <function>clearTopoGeom</function></funcdef> "
@@ -3452,7 +3453,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3275
+#: extras_topology.xml:3276
 #, no-c-format
 msgid ""
 "Clears the content a <xref linkend=\"topogeometry\"/> turning it into an "
@@ -3462,19 +3463,19 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3283
+#: extras_topology.xml:3284
 #, no-c-format
 msgid "Availability: 2.1"
 msgstr ""
 
 #. Tag: refpurpose
-#: extras_topology.xml:3302
+#: extras_topology.xml:3303
 #, no-c-format
 msgid "Adds an element to the definition of a TopoGeometry."
 msgstr ""
 
 #. Tag: funcprototype
-#: extras_topology.xml:3306
+#: extras_topology.xml:3307
 #, no-c-format
 msgid ""
 "<funcdef>topogeometry <function>TopoGeom_addElement</function></funcdef> "
@@ -3483,7 +3484,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3317
+#: extras_topology.xml:3318
 #, no-c-format
 msgid ""
 "Adds a <xref linkend=\"topoelement\"/> to the definition of a TopoGeometry "
@@ -3491,25 +3492,25 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3324 extras_topology.xml:3367
+#: extras_topology.xml:3325 extras_topology.xml:3368
 #, no-c-format
 msgid "Availability: 2.3"
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3334 extras_topology.xml:3377
+#: extras_topology.xml:3335 extras_topology.xml:3378
 #, no-c-format
 msgid ", <xref linkend=\"CreateTopoGeom\"/>"
 msgstr ""
 
 #. Tag: refpurpose
-#: extras_topology.xml:3345
+#: extras_topology.xml:3346
 #, no-c-format
 msgid "Removes an element from the definition of a TopoGeometry."
 msgstr ""
 
 #. Tag: funcprototype
-#: extras_topology.xml:3350
+#: extras_topology.xml:3351
 #, no-c-format
 msgid ""
 "<funcdef>topogeometry <function>TopoGeom_remElement</function></funcdef> "
@@ -3518,7 +3519,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3361
+#: extras_topology.xml:3362
 #, no-c-format
 msgid ""
 "Removes a <xref linkend=\"topoelement\"/> from the definition of a "
@@ -3526,14 +3527,14 @@ msgid ""
 msgstr ""
 
 #. Tag: refpurpose
-#: extras_topology.xml:3387
+#: extras_topology.xml:3388
 #, no-c-format
 msgid ""
 "Adds element of a TopoGeometry to the definition of another TopoGeometry."
 msgstr ""
 
 #. Tag: funcprototype
-#: extras_topology.xml:3391
+#: extras_topology.xml:3392
 #, no-c-format
 msgid ""
 "<funcdef>topogeometry <function>TopoGeom_addTopoGeom</function></funcdef> "
@@ -3542,7 +3543,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3402
+#: extras_topology.xml:3403
 #, no-c-format
 msgid ""
 "Adds the elements of a <xref linkend=\"topogeometry\"/> to the definition of "
@@ -3551,7 +3552,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3408
+#: extras_topology.xml:3409
 #, no-c-format
 msgid ""
 "The two TopoGeometry objects need be defined against the *same* topology "
@@ -3560,37 +3561,37 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3415
+#: extras_topology.xml:3416
 #, no-c-format
 msgid "Availability: 3.2"
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3425
+#: extras_topology.xml:3426
 #, no-c-format
 msgid ", <xref linkend=\"clearTopoGeom\"/>, <xref linkend=\"CreateTopoGeom\"/>"
 msgstr ""
 
 #. Tag: refpurpose
-#: extras_topology.xml:3436
+#: extras_topology.xml:3437
 #, no-c-format
 msgid "Adds a geometry shape to an existing topo geometry."
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3440
+#: extras_topology.xml:3441
 #, no-c-format
 msgid "Refer to <xref linkend=\"toTopoGeom\"/>."
 msgstr ""
 
 #. Tag: title
-#: extras_topology.xml:3450
+#: extras_topology.xml:3451
 #, no-c-format
 msgid "TopoGeometry Accessors"
 msgstr ""
 
 #. Tag: refpurpose
-#: extras_topology.xml:3456
+#: extras_topology.xml:3457
 #, no-c-format
 msgid ""
 "Returns a <varname>topoelementarray</varname> (an array of topoelements) "
@@ -3599,7 +3600,7 @@ msgid ""
 msgstr ""
 
 #. Tag: funcprototype
-#: extras_topology.xml:3461
+#: extras_topology.xml:3462
 #, no-c-format
 msgid ""
 "<funcdef>topoelementarray <function>GetTopoGeomElementArray</function></"
@@ -3610,7 +3611,7 @@ msgid ""
 msgstr ""
 
 #. Tag: funcprototype
-#: extras_topology.xml:3469
+#: extras_topology.xml:3470
 #, no-c-format
 msgid ""
 "<funcdef>topoelementarray <function>GetTopoGeomElementArray</function></"
@@ -3619,7 +3620,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3479
+#: extras_topology.xml:3480
 #, no-c-format
 msgid ""
 "Returns a <xref linkend=\"topoelementarray\"/> containing the topological "
@@ -3629,7 +3630,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3481 extras_topology.xml:3528
+#: extras_topology.xml:3482 extras_topology.xml:3529
 #, no-c-format
 msgid ""
 "tg_id is the topogeometry id of the topogeometry object in the topology in "
@@ -3637,7 +3638,7 @@ msgid ""
 msgstr ""
 
 #. Tag: refpurpose
-#: extras_topology.xml:3504
+#: extras_topology.xml:3505
 #, no-c-format
 msgid ""
 "Returns a set of <varname>topoelement</varname> objects containing the "
@@ -3646,7 +3647,7 @@ msgid ""
 msgstr ""
 
 #. Tag: funcprototype
-#: extras_topology.xml:3509
+#: extras_topology.xml:3510
 #, no-c-format
 msgid ""
 "<funcdef>setof topoelement <function>GetTopoGeomElements</function></"
@@ -3657,7 +3658,7 @@ msgid ""
 msgstr ""
 
 #. Tag: funcprototype
-#: extras_topology.xml:3517
+#: extras_topology.xml:3518
 #, no-c-format
 msgid ""
 "<funcdef>setof topoelement <function>GetTopoGeomElements</function></"
@@ -3666,7 +3667,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3527
+#: extras_topology.xml:3528
 #, no-c-format
 msgid ""
 "Returns a set of element_id,element_type (topoelements) corresponding to "
@@ -3676,7 +3677,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3544
+#: extras_topology.xml:3545
 #, no-c-format
 msgid ""
 ", <xref linkend=\"topoelement\"/>, <xref linkend=\"TopoGeom_addElement\"/>, "
@@ -3684,13 +3685,13 @@ msgid ""
 msgstr ""
 
 #. Tag: refpurpose
-#: extras_topology.xml:3556
+#: extras_topology.xml:3557
 #, no-c-format
 msgid "Returns the spatial reference identifier for a topogeometry."
 msgstr ""
 
 #. Tag: funcprototype
-#: extras_topology.xml:3561
+#: extras_topology.xml:3562
 #, no-c-format
 msgid ""
 "<funcdef>integer <function>ST_SRID</function></funcdef> "
@@ -3698,7 +3699,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3571
+#: extras_topology.xml:3572
 #, no-c-format
 msgid ""
 "Returns the spatial reference identifier for the ST_Geometry as defined in "
@@ -3706,7 +3707,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3572
+#: extras_topology.xml:3573
 #, no-c-format
 msgid ""
 "spatial_ref_sys table is a table that catalogs all spatial reference systems "
@@ -3716,13 +3717,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3576
+#: extras_topology.xml:3577
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 14.1.5"
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3588
+#: extras_topology.xml:3589
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_SetSRID\"/>, <xref linkend=\"ST_Transform\"/>, <xref "
@@ -3730,19 +3731,19 @@ msgid ""
 msgstr ""
 
 #. Tag: title
-#: extras_topology.xml:3596
+#: extras_topology.xml:3597
 #, no-c-format
 msgid "TopoGeometry Outputs"
 msgstr ""
 
 #. Tag: refpurpose
-#: extras_topology.xml:3601
+#: extras_topology.xml:3602
 #, no-c-format
 msgid "Returns the GML representation of a topogeometry."
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3666
+#: extras_topology.xml:3667
 #, no-c-format
 msgid ""
 "Returns the GML representation of a topogeometry in version GML3 format. If "
@@ -3753,7 +3754,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3668
+#: extras_topology.xml:3669
 #, no-c-format
 msgid ""
 "The <varname>visitedTable</varname> parameter, if given, is used for keeping "
@@ -3768,7 +3769,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3677
+#: extras_topology.xml:3678
 #, no-c-format
 msgid ""
 "The <varname>idprefix</varname> parameter, if given, will be prepended to "
@@ -3776,7 +3777,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3679
+#: extras_topology.xml:3680
 #, no-c-format
 msgid ""
 "The <varname>gmlver</varname> parameter, if given, will be passed to the "
@@ -3784,32 +3785,32 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3688
+#: extras_topology.xml:3689
 #, no-c-format
 msgid ""
 "This uses the topo geometry we created in <xref linkend=\"CreateTopoGeom\"/>"
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3690
+#: extras_topology.xml:3691
 #, no-c-format
 msgid "Same exercise as previous without namespace"
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3697
+#: extras_topology.xml:3698
 #, no-c-format
 msgid ", <xref linkend=\"ST_CreateTopoGeo\"/>"
 msgstr ""
 
 #. Tag: refpurpose
-#: extras_topology.xml:3704
+#: extras_topology.xml:3705
 #, no-c-format
 msgid "Returns the TopoJSON representation of a topogeometry."
 msgstr ""
 
 #. Tag: funcprototype
-#: extras_topology.xml:3709
+#: extras_topology.xml:3710
 #, no-c-format
 msgid ""
 "<funcdef>text <function>AsTopoJSON</function></funcdef> "
@@ -3819,7 +3820,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3720
+#: extras_topology.xml:3721
 #, no-c-format
 msgid ""
 "Returns the TopoJSON representation of a topogeometry. If "
@@ -3829,7 +3830,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3723
+#: extras_topology.xml:3724
 #, no-c-format
 msgid ""
 "The table, if given, is expected to have an \"arc_id\" field of type "
@@ -3838,7 +3839,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3728
+#: extras_topology.xml:3729
 #, no-c-format
 msgid ""
 "Arc indices in the TopoJSON output are 0-based but they are 1-based in the "
@@ -3846,7 +3847,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3734
+#: extras_topology.xml:3735
 #, no-c-format
 msgid ""
 "A full TopoJSON document will be need to contain, in addition to the "
@@ -3856,13 +3857,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3743
+#: extras_topology.xml:3744
 #, no-c-format
 msgid "Enhanced: 2.2.1 added support for puntal inputs"
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3763
+#: extras_topology.xml:3764
 #, no-c-format
 msgid ""
 "This section lists the Topology functions used to check relationships "
@@ -3870,13 +3871,13 @@ msgid ""
 msgstr ""
 
 #. Tag: title
-#: extras_topology.xml:3766
+#: extras_topology.xml:3767
 #, no-c-format
 msgid "Topology Spatial Relationships"
 msgstr ""
 
 #. Tag: refpurpose
-#: extras_topology.xml:3771
+#: extras_topology.xml:3772
 #, no-c-format
 msgid ""
 "Returns true if two topogeometries are composed of the same topology "
@@ -3884,7 +3885,7 @@ msgid ""
 msgstr ""
 
 #. Tag: funcprototype
-#: extras_topology.xml:3776
+#: extras_topology.xml:3777
 #, no-c-format
 msgid ""
 "<funcdef>boolean <function>Equals</function></funcdef> "
@@ -3893,7 +3894,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3787
+#: extras_topology.xml:3788
 #, no-c-format
 msgid ""
 "Returns true if two topogeometries are composed of the same topology "
@@ -3901,7 +3902,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3791
+#: extras_topology.xml:3792
 #, no-c-format
 msgid ""
 "This function not supported for topogeometries that are geometry "
@@ -3910,19 +3911,19 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3798 extras_topology.xml:3851
+#: extras_topology.xml:3799 extras_topology.xml:3852
 #, no-c-format
 msgid "&Z_support;"
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3812
+#: extras_topology.xml:3813
 #, no-c-format
 msgid ", <xref linkend=\"ST_Equals\"/>"
 msgstr ""
 
 #. Tag: refpurpose
-#: extras_topology.xml:3820
+#: extras_topology.xml:3821
 #, no-c-format
 msgid ""
 "<refpurpose>Returns true if any pair of primitives from the two "
@@ -3930,7 +3931,7 @@ msgid ""
 msgstr ""
 
 #. Tag: funcprototype
-#: extras_topology.xml:3825
+#: extras_topology.xml:3826
 #, no-c-format
 msgid ""
 "<funcdef>boolean <function>Intersects</function></funcdef> "
@@ -3939,7 +3940,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3836
+#: extras_topology.xml:3837
 #, no-c-format
 msgid ""
 "<para>Returns true if any pair of primitives from the two topogeometries "
@@ -3947,7 +3948,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3843
+#: extras_topology.xml:3844
 #, no-c-format
 msgid ""
 "This function not supported for topogeometries that are geometry "
@@ -3957,13 +3958,13 @@ msgid ""
 msgstr ""
 
 #. Tag: title
-#: extras_topology.xml:3871
+#: extras_topology.xml:3872
 #, no-c-format
 msgid "Importing and exporting Topologies"
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3873
+#: extras_topology.xml:3874
 #, no-c-format
 msgid ""
 "Once you have created topologies, and maybe associated topological layers, "
@@ -3972,7 +3973,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3879
+#: extras_topology.xml:3880
 #, no-c-format
 msgid ""
 "Using the standard dump/restore tools of PostgreSQL is problematic because "
@@ -3984,7 +3985,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3888
+#: extras_topology.xml:3889
 #, no-c-format
 msgid ""
 "In order to simplify export/restore of topologies a pair of executables are "
@@ -3993,13 +3994,13 @@ msgid ""
 msgstr ""
 
 #. Tag: title
-#: extras_topology.xml:3896
+#: extras_topology.xml:3897
 #, no-c-format
 msgid "Using the Topology exporter"
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3898
+#: extras_topology.xml:3899
 #, no-c-format
 msgid ""
 "The <filename>pgtopo_export</filename> script takes the name of a database "
@@ -4008,7 +4009,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3904
+#: extras_topology.xml:3905
 #, no-c-format
 msgid ""
 "By default <filename>pgtopo_export</filename> writes the dump file to the "
@@ -4019,7 +4020,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3912
+#: extras_topology.xml:3913
 #, no-c-format
 msgid ""
 "By default <filename>pgtopo_export</filename> includes a dump of all layers "
@@ -4030,7 +4031,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3921
+#: extras_topology.xml:3922
 #, no-c-format
 msgid ""
 "Invoking <filename>pgtopo_export</filename> with the <code>--help</code> (or "
@@ -4038,7 +4039,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3928
+#: extras_topology.xml:3929
 #, no-c-format
 msgid ""
 "The dump file format is a compressed tar archive of a "
@@ -4052,13 +4053,13 @@ msgid ""
 msgstr ""
 
 #. Tag: title
-#: extras_topology.xml:3944
+#: extras_topology.xml:3945
 #, no-c-format
 msgid "Using the Topology importer"
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3946
+#: extras_topology.xml:3947
 #, no-c-format
 msgid ""
 "The <filename>pgtopo_import</filename> script takes a <code>pgtopo_export</"
@@ -4067,7 +4068,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3954
+#: extras_topology.xml:3955
 #, no-c-format
 msgid ""
 "The generated SQL file will contain statements that create a topology with "
@@ -4077,7 +4078,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3962
+#: extras_topology.xml:3963
 #, no-c-format
 msgid ""
 "By default <filename>pgtopo_import</filename> reads the dump from the "
@@ -4087,7 +4088,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3970
+#: extras_topology.xml:3971
 #, no-c-format
 msgid ""
 "By default <filename>pgtopo_import</filename> includes in the output SQL "
@@ -4095,7 +4096,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3975
+#: extras_topology.xml:3976
 #, no-c-format
 msgid ""
 "This may be unwanted or non-working in case your target database already "
@@ -4105,7 +4106,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_topology.xml:3982
+#: extras_topology.xml:3983
 #, no-c-format
 msgid ""
 "SQL to only load and link layers to a named topology can be generated using "

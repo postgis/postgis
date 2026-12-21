@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PostGIS\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2023-07-29 10:16+0000\n"
+"POT-Creation-Date: 2026-12-21 23:37+0000\n"
 "PO-Revision-Date: 2023-08-01 03:08+0000\n"
 "Last-Translator: Teramoto Ikuhiro <yellow@affrc.go.jp>\n"
 "Language-Team: Japanese <https://weblate.osgeo.org/projects/postgis/"
@@ -19,31 +19,26 @@ msgstr ""
 "X-Generator: Weblate 4.16.4\n"
 
 #. Tag: title
-#: installation.xml:3
 #, no-c-format
 msgid "PostGIS Installation"
 msgstr "PostGISインストール"
 
 #. Tag: para
-#: installation.xml:5
 #, no-c-format
 msgid "This chapter details the steps required to install PostGIS."
 msgstr "本章では、PostGISのインストールに必要な手順について説明します。"
 
 #. Tag: title
-#: installation.xml:10
 #, no-c-format
 msgid "Short Version"
 msgstr "簡略版"
 
 #. Tag: para
-#: installation.xml:11
 #, no-c-format
 msgid "To compile assuming you have all the dependencies in your search path:"
 msgstr "全ての依存がパスに入っているとする場合、次のようにコンパイルします。"
 
 #. Tag: para
-#: installation.xml:13
 #, no-c-format
 msgid ""
 "Once PostGIS is installed, it needs to be enabled (<xref "
@@ -55,13 +50,11 @@ msgstr ""
 "linkend=\"upgrading\"/>)する必要があります。"
 
 #. Tag: title
-#: installation.xml:23
 #, no-c-format
 msgid "Compiling and Install from Source"
 msgstr "ソースからのコンパイルとインストール"
 
 #. Tag: para
-#: installation.xml:26
 #, no-c-format
 msgid ""
 "Many OS systems now include pre-built packages for PostgreSQL/PostGIS. In "
@@ -73,7 +66,6 @@ msgstr ""
 "ンスを行う人ぐらいです。"
 
 #. Tag: para
-#: installation.xml:31
 #, no-c-format
 msgid ""
 "This section includes general compilation instructions, if you are compiling "
@@ -89,7 +81,6 @@ msgstr ""
 "ulink>で、より詳細な助けが見つかるかも知れません。"
 
 #. Tag: para
-#: installation.xml:33
 #, no-c-format
 msgid ""
 "Pre-Built Packages for various OS are listed in <ulink url=\"https://trac."
@@ -100,7 +91,6 @@ msgstr ""
 "す。"
 
 #. Tag: para
-#: installation.xml:34
 #, no-c-format
 msgid ""
 "If you are a windows user, you can get stable builds via Stackbuilder or "
@@ -119,7 +109,6 @@ msgstr ""
 "の進行中のリリースでの試験に使用します。"
 
 #. Tag: para
-#: installation.xml:39
 #, no-c-format
 msgid ""
 "The PostGIS module is an extension to the PostgreSQL backend server. As "
@@ -135,7 +124,6 @@ msgstr ""
 "ポートされません</emphasis>。"
 
 #. Tag: para
-#: installation.xml:47
 #, no-c-format
 msgid ""
 "Refer to the PostgreSQL installation guides if you haven't already installed "
@@ -147,7 +135,6 @@ msgstr ""
 "</ulink>にあります。"
 
 #. Tag: para
-#: installation.xml:57
 #, no-c-format
 msgid ""
 "For GEOS functionality, when you install PostgresSQL you may need to "
@@ -157,7 +144,6 @@ msgstr ""
 "ラリに対する明示的なリンクが必要になる場合があります。"
 
 #. Tag: para
-#: installation.xml:64
 #, no-c-format
 msgid ""
 "This is a workaround for bogus C++ exceptions interaction with older "
@@ -171,7 +157,6 @@ msgstr ""
 "めからコンパイルし直す必要があります。"
 
 #. Tag: para
-#: installation.xml:72
 #, no-c-format
 msgid ""
 "The following steps outline the configuration and compilation of the PostGIS "
@@ -182,13 +167,11 @@ msgstr ""
 "ません。"
 
 #. Tag: title
-#: installation.xml:79
 #, no-c-format
 msgid "Getting the Source"
 msgstr "ソースの取得"
 
 #. Tag: para
-#: installation.xml:81
 #, no-c-format
 msgid ""
 "Retrieve the PostGIS source archive from the downloads website <ulink "
@@ -198,7 +181,6 @@ msgstr ""
 "&postgis_download_url; </ulink>からソースのアーカイブを入手します。"
 
 #. Tag: para
-#: installation.xml:90
 #, no-c-format
 msgid ""
 "This will create a directory called <varname>postgis-&last_release_version;</"
@@ -208,7 +190,6 @@ msgstr ""
 "varname>ができます。"
 
 #. Tag: para
-#: installation.xml:96
 #, no-c-format
 msgid ""
 "Alternatively, checkout the source from the <ulink url=\"https://git-scm.com/"
@@ -220,7 +201,6 @@ msgstr ""
 "gitea/postgis/postgis/ </ulink>からチェックアウトします。"
 
 #. Tag: para
-#: installation.xml:110
 #, no-c-format
 msgid ""
 "Change into the newly created <varname>postgis</varname> directory to "
@@ -230,25 +210,21 @@ msgstr ""
 "ルを続けます。"
 
 #. Tag: title
-#: installation.xml:119
 #, no-c-format
 msgid "Install Requirements"
 msgstr "インストール要件"
 
 #. Tag: para
-#: installation.xml:121
 #, no-c-format
 msgid "PostGIS has the following requirements for building and usage:"
 msgstr "PostGISのビルドと利用のために、次のものが必要です。"
 
 #. Tag: emphasis
-#: installation.xml:126
 #, no-c-format
 msgid "Required"
 msgstr "必須"
 
 #. Tag: para
-#: installation.xml:131
 #, no-c-format
 msgid ""
 "PostgreSQL &min_postgres_version; - &max_postgres_version;. A complete "
@@ -262,7 +238,6 @@ msgstr ""
 "ます。"
 
 #. Tag: para
-#: installation.xml:140
 #, no-c-format
 msgid ""
 "For a full PostgreSQL / PostGIS support matrix and PostGIS/GEOS support "
@@ -276,7 +251,6 @@ msgstr ""
 "い。"
 
 #. Tag: para
-#: installation.xml:146
 #, no-c-format
 msgid ""
 "GNU C compiler (<filename>gcc</filename>). Some other ANSI C compilers can "
@@ -288,7 +262,6 @@ msgstr ""
 "のが最も問題が少ないと見ています。"
 
 #. Tag: para
-#: installation.xml:154
 #, no-c-format
 msgid ""
 "GNU Make (<filename>gmake</filename> or <filename>make</filename>). For many "
@@ -304,7 +277,6 @@ msgstr ""
 "処理しきれないかもしれません。"
 
 #. Tag: para
-#: installation.xml:164
 #, no-c-format
 msgid ""
 "Proj reprojection library. Proj 6.1 or above is required. The Proj library "
@@ -317,7 +289,6 @@ msgstr ""
 "https://proj.org/ </ulink>からダウンロードできます。"
 
 #. Tag: para
-#: installation.xml:176
 #, no-c-format
 msgid ""
 "GEOS geometry library, version 3.6 or greater, but GEOS 3.12+ is required to "
@@ -330,7 +301,6 @@ msgstr ""
 "https://libgeos.org/ </ulink>からダウンロードできます。"
 
 #. Tag: para
-#: installation.xml:184
 #, no-c-format
 msgid ""
 "LibXML2, version 2.5.x or higher. LibXML2 is currently used in some imports "
@@ -344,7 +314,6 @@ msgstr ""
 "releases</ulink>からダウンロードできます。"
 
 #. Tag: para
-#: installation.xml:191
 #, no-c-format
 msgid ""
 "JSON-C, version 0.9 or higher. JSON-C is currently used to import GeoJSON "
@@ -358,7 +327,6 @@ msgstr ""
 "す。"
 
 #. Tag: para
-#: installation.xml:199
 #, no-c-format
 msgid ""
 "GDAL, version 2+ is required 3+ is preferred. This is required for raster "
@@ -370,7 +338,6 @@ msgstr ""
 "ulink>。"
 
 #. Tag: para
-#: installation.xml:207
 #, no-c-format
 msgid ""
 "If compiling with PostgreSQL+JIT, LLVM version &gt;=6 is required <ulink "
@@ -382,13 +349,11 @@ msgstr ""
 "postgis/ticket/4125</ulink>を参照して下さい。"
 
 #. Tag: emphasis
-#: installation.xml:216
 #, no-c-format
 msgid "Optional"
 msgstr "オプション"
 
 #. Tag: para
-#: installation.xml:221
 #, no-c-format
 msgid ""
 "GDAL (pseudo optional) only if you don't want raster you can leave it out. "
@@ -400,7 +365,6 @@ msgstr ""
 "てください。"
 
 #. Tag: para
-#: installation.xml:229
 #, no-c-format
 msgid ""
 "GTK (requires GTK+2.0, 2.8+) to compile the shp2pgsql-gui shape file loader. "
@@ -411,7 +375,6 @@ msgstr ""
 "にあります。"
 
 #. Tag: para
-#: installation.xml:239
 #, no-c-format
 msgid ""
 "SFCGAL, version 1.3.1 (or higher), 1.4.1 or higher is recommended and "
@@ -422,25 +385,12 @@ msgid ""
 "or ST_Area, for instance). A PostgreSQL configuration variable <code>postgis."
 "backend</code> allow end user to control which backend he want to use if "
 "SFCGAL is installed (GEOS by default). Nota: SFCGAL 1.2 require at least "
-"CGAL 4.3 and Boost 1.54 (cf: <ulink url=\"https://oslandia.gitlab.io/SFCGAL/"
-"dev.html\">https://oslandia.gitlab.io/SFCGAL/dev.html</ulink>) <ulink "
-"url=\"https://gitlab.com/Oslandia/SFCGAL/\">https://gitlab.com/Oslandia/"
-"SFCGAL/</ulink>."
+"CGAL 4.3 and Boost 1.54 (cf: <ulink url=\"https://sfcgal.org\">https://"
+"sfcgal.org</ulink>) <ulink url=\"https://gitlab.com/sfcgal/SFCGAL/\">https://"
+"gitlab.com/sfcgal/SFCGAL/</ulink>."
 msgstr ""
-"SFCGL 1.3.1 (以上)、1.4.1以上が推奨で、全ての機能を使うに必要です。SFCGALは"
-"<xref linkend=\"reference_sfcgal\"/>に示すような追加的な2次元や3次元の高度な"
-"解析関数をPostGISに与えることができます。GEOSと両方のバックエンドから提供され"
-"る2次元関数 (ST_IntersectionやST_Areaなど)で、SFCGALを使用することもできま"
-"す。SFCGALがインストールされている場合には、PostgreSQLコンフィギュレーション"
-"変数<code>postgis.backend</code>を使ってエンドユーザがどちらのバックエンドを"
-"使うか選択できます (デフォルトはGEOS)。ご注意: SFCGAL 1.2は少なくともCGAL 4.3"
-"とBooset 1.54が必要です (<ulink url=\"https://oslandia.gitlab.io/SFCGAL/dev."
-"html\">https://oslandia.gitlab.io/SFCGAL/dev.html</ulink>) <ulink "
-"url=\"https://gitlab.com/Oslandia/SFCGAL/\">https://gitlab.com/Oslandia/"
-"SFCGAL/</ulink>。"
 
 #. Tag: para
-#: installation.xml:247
 #, no-c-format
 msgid ""
 "In order to build the <xref linkend=\"Address_Standardizer\"/> you will also "
@@ -458,7 +408,6 @@ msgstr ""
 "す。"
 
 #. Tag: para
-#: installation.xml:254
 #, no-c-format
 msgid ""
 "To enable ST_AsMVT protobuf-c library 1.1.0 or higher (for usage) and the "
@@ -480,7 +429,6 @@ msgstr ""
 "wagyu</varname>を指定します。"
 
 #. Tag: para
-#: installation.xml:263
 #, no-c-format
 msgid ""
 "CUnit (<filename>CUnit</filename>). This is needed for regression testing. "
@@ -492,7 +440,6 @@ msgstr ""
 "あります。"
 
 #. Tag: para
-#: installation.xml:269
 #, no-c-format
 msgid ""
 "DocBook (<filename>xsltproc</filename>) is required for building the "
@@ -503,7 +450,6 @@ msgstr ""
 "url=\"http://www.docbook.org/\">http://www.docbook.org/</ulink>にあります。"
 
 #. Tag: para
-#: installation.xml:280
 #, no-c-format
 msgid ""
 "DBLatex (<filename>dblatex</filename>) is required for building the "
@@ -515,25 +461,23 @@ msgstr ""
 "</ulink>にあります。"
 
 #. Tag: para
-#: installation.xml:291
 #, no-c-format
 msgid ""
-"ImageMagick (<filename>convert</filename>) is required to generate the "
-"images used in the documentation. ImageMagick is available from <ulink "
-"url=\"http://www.imagemagick.org/\"> http://www.imagemagick.org/ </ulink> ."
+"GraphicsMagick (<filename>gm convert</filename>) is preferred to generate "
+"the images used in the documentation. If GraphicsMagick is unavailable, "
+"ImageMagick (<filename>convert</filename> or <filename>magick convert</"
+"filename>) provides the same command-line syntax. GraphicsMagick is "
+"available from <ulink url=\"http://www.graphicsmagick.org/\"> http://www."
+"graphicsmagick.org/ </ulink> and ImageMagick from <ulink url=\"http://www."
+"imagemagick.org/\"> http://www.imagemagick.org/ </ulink> ."
 msgstr ""
-"ImageMagick (<filename>convert</filename>)。文書で使う画像を生成するのに必要"
-"です。<ulink url=\"http://www.imagemagick.org/\">http://www.imagemagick.org/"
-"</ulink>にあります。"
 
 #. Tag: title
-#: installation.xml:305
 #, no-c-format
 msgid "Build configuration"
 msgstr "コンフィギュレーション"
 
 #. Tag: para
-#: installation.xml:307
 #, no-c-format
 msgid ""
 "As with most linux installations, the first step is to generate the Makefile "
@@ -544,7 +488,6 @@ msgstr ""
 "ドに使われるMakefileを生成します。これは、シェルスクリプトが行います。"
 
 #. Tag: para
-#: installation.xml:317
 #, no-c-format
 msgid ""
 "With no additional parameters, this command will attempt to automatically "
@@ -560,7 +503,6 @@ msgstr ""
 "タを受け付けます。"
 
 #. Tag: para
-#: installation.xml:325
 #, no-c-format
 msgid ""
 "The following list shows only the most commonly used parameters. For a "
@@ -572,7 +514,6 @@ msgstr ""
 "使って下さい。"
 
 #. Tag: para
-#: installation.xml:335
 #, no-c-format
 msgid ""
 "Starting with PostGIS 3.0, the library files generated by default will no "
@@ -592,7 +533,6 @@ msgstr ""
 "加します。"
 
 #. Tag: para
-#: installation.xml:350
 #, no-c-format
 msgid ""
 "This is the location the PostGIS loader executables and shared libs will be "
@@ -603,7 +543,6 @@ msgstr ""
 "は、検出されたPostgreSQLのインストール先と同じになります。"
 
 #. Tag: para
-#: installation.xml:357
 #, no-c-format
 msgid ""
 "This parameter is currently broken, as the package will only install into "
@@ -617,7 +556,6 @@ msgstr ""
 "ulink>をご覧ください。"
 
 #. Tag: para
-#: installation.xml:372
 #, no-c-format
 msgid ""
 "PostgreSQL provides a utility called <command>pg_config</command> to enable "
@@ -633,7 +571,6 @@ msgstr ""
 "す。"
 
 #. Tag: para
-#: installation.xml:386
 #, no-c-format
 msgid ""
 "GDAL, a required library, provides functionality needed for raster support "
@@ -649,7 +586,6 @@ msgstr ""
 "command>)を使います。"
 
 #. Tag: para
-#: installation.xml:400
 #, no-c-format
 msgid ""
 "GEOS, a required geometry library, provides a utility called <command>geos-"
@@ -665,7 +601,6 @@ msgstr ""
 "使います。"
 
 #. Tag: para
-#: installation.xml:414
 #, no-c-format
 msgid ""
 "LibXML is the library required for doing GeomFromKML/GML processes. It "
@@ -684,7 +619,6 @@ msgstr ""
 "path/to/xml2-config</command>)を使います。"
 
 #. Tag: para
-#: installation.xml:432
 #, no-c-format
 msgid ""
 "Proj is a reprojection library required by PostGIS. Use this parameter "
@@ -696,13 +630,11 @@ msgstr ""
 "with-projdir=/path/to/projdir</command>)を使います。"
 
 #. Tag: para
-#: installation.xml:444
 #, no-c-format
 msgid "Directory where iconv is installed."
 msgstr "iconvのインストール先ディレクトリを指定します。"
 
 #. Tag: para
-#: installation.xml:453
 #, no-c-format
 msgid ""
 "<ulink url=\"http://oss.metaparadigm.com/json-c/\">JSON-C</ulink> is an MIT-"
@@ -717,7 +649,6 @@ msgstr ""
 "jsondir=/path/to/jsondir</command>)を使います。"
 
 #. Tag: para
-#: installation.xml:465
 #, no-c-format
 msgid ""
 "<ulink url=\"http://www.pcre.org/\">PCRE</ulink> is an BSD-licensed Perl "
@@ -732,7 +663,6 @@ msgstr ""
 "with-pcredir=/path/to/pcredir</command>)を使います。"
 
 #. Tag: para
-#: installation.xml:477
 #, no-c-format
 msgid ""
 "Compile the data import GUI (requires GTK+2.0). This will create shp2pgsql-"
@@ -743,13 +673,11 @@ msgstr ""
 "れます。"
 
 #. Tag: para
-#: installation.xml:486
 #, no-c-format
 msgid "Compile without raster support."
 msgstr "ラスタ機能なしでコンパイルします。"
 
 #. Tag: para
-#: installation.xml:494
 #, no-c-format
 msgid ""
 "Disable topology support. There is no corresponding library as all logic "
@@ -760,7 +688,6 @@ msgstr ""
 "りません。"
 
 #. Tag: para
-#: installation.xml:503
 #, no-c-format
 msgid ""
 "By default PostGIS will try to detect gettext support and compile with it, "
@@ -781,7 +708,6 @@ msgstr ""
 "ける内部のヘルプ/ラベル機能に使われています。"
 
 #. Tag: para
-#: installation.xml:514
 #, no-c-format
 msgid ""
 "By default PostGIS will not install with sfcgal support without this switch. "
@@ -793,7 +719,6 @@ msgstr ""
 "な引数です。"
 
 #. Tag: para
-#: installation.xml:523
 #, no-c-format
 msgid ""
 "Disable updating postgis_revision.h to match current HEAD of the git "
@@ -803,7 +728,6 @@ msgstr ""
 "ます。"
 
 #. Tag: para
-#: installation.xml:530
 #, no-c-format
 msgid ""
 "If you obtained PostGIS from the <ulink url=\"https://trac.osgeo.org/postgis/"
@@ -815,7 +739,6 @@ msgstr ""
 "す。"
 
 #. Tag: para
-#: installation.xml:542
 #, no-c-format
 msgid ""
 "This script will generate the <command>configure</command> script that in "
@@ -825,7 +748,6 @@ msgstr ""
 "これはPostGISのインストールに関するカスタマイズに使われます。"
 
 #. Tag: para
-#: installation.xml:547
 #, no-c-format
 msgid ""
 "If you instead obtained PostGIS as a tarball, running <command>./autogen.sh</"
@@ -836,13 +758,11 @@ msgstr ""
 "既に生成されているので<command>./autogen.sh</command>は不要です。"
 
 #. Tag: title
-#: installation.xml:556
 #, no-c-format
 msgid "Building"
 msgstr "ビルド"
 
 #. Tag: para
-#: installation.xml:558
 #, no-c-format
 msgid ""
 "Once the Makefile has been generated, building PostGIS is as simple as "
@@ -851,7 +771,6 @@ msgstr ""
 "Makefileが生成されたら、PostGISのビルドは、次のコマンドを実行するだけです。"
 
 #. Tag: para
-#: installation.xml:567
 #, no-c-format
 msgid ""
 "The last line of the output should be \"<code>PostGIS was built "
@@ -861,7 +780,6 @@ msgstr ""
 "code>\"と出れば終わりです。"
 
 #. Tag: para
-#: installation.xml:572
 #, no-c-format
 msgid ""
 "As of PostGIS v1.4.0, all the functions have comments generated from the "
@@ -880,13 +798,11 @@ msgstr ""
 "ルの一部として取り込まれます。"
 
 #. Tag: command
-#: installation.xml:582 installation.xml:606
 #, no-c-format
 msgid "make comments"
 msgstr "make comments"
 
 #. Tag: para
-#: installation.xml:585
 #, no-c-format
 msgid ""
 "Introduced in PostGIS 2.0. This generates html cheat sheets suitable for "
@@ -904,7 +820,6 @@ msgstr ""
 "html</filename>の4ファイルが生成されます。"
 
 #. Tag: para
-#: installation.xml:590
 #, no-c-format
 msgid ""
 "You can download some pre-built ones available in html and pdf from <ulink "
@@ -915,19 +830,16 @@ msgstr ""
 "study_guides\">PostGIS / PostgreSQL Study Guides</ulink>にあります。"
 
 #. Tag: command
-#: installation.xml:593
 #, no-c-format
 msgid "make cheatsheets"
 msgstr "make cheatsheets"
 
 #. Tag: title
-#: installation.xml:598
 #, no-c-format
 msgid "Building PostGIS Extensions and Deploying them"
 msgstr "PostGISエクステンションのビルドとデプロイ"
 
 #. Tag: para
-#: installation.xml:600
 #, no-c-format
 msgid ""
 "The PostGIS extensions are built and installed automatically if you are "
@@ -937,7 +849,6 @@ msgstr ""
 "ド、インストールされます。"
 
 #. Tag: para
-#: installation.xml:603
 #, no-c-format
 msgid ""
 "If you are building from source repository, you need to build the function "
@@ -949,7 +860,6 @@ msgstr ""
 "インストールするには次のようにします。"
 
 #. Tag: para
-#: installation.xml:608
 #, no-c-format
 msgid ""
 "Building the comments is not necessary if you are building from a release "
@@ -959,7 +869,6 @@ msgstr ""
 "のビルドは必須ではありません。"
 
 #. Tag: para
-#: installation.xml:609
 #, no-c-format
 msgid ""
 "The extensions should automatically build as part of the make install "
@@ -971,7 +880,6 @@ msgstr ""
 "ドできますし、他のサーバで必要ならファイルの複製ができます。"
 
 #. Tag: para
-#: installation.xml:612
 #, no-c-format
 msgid ""
 "<code>make check</code> uses psql to run tests and as such can use psql "
@@ -987,7 +895,6 @@ msgstr ""
 "変数</ulink>を参照して下さい。"
 
 #. Tag: para
-#: installation.xml:614
 #, no-c-format
 msgid ""
 "The extension files will always be the same for the same version of PostGIS "
@@ -1000,7 +907,6 @@ msgstr ""
 "るOSから別のものに複写して大丈夫です。"
 
 #. Tag: para
-#: installation.xml:616
 #, no-c-format
 msgid ""
 "If you want to install the extensions manually on a separate server "
@@ -1015,7 +921,6 @@ msgstr ""
 "share / extension</filename>フォルダに複写します。"
 
 #. Tag: para
-#: installation.xml:623
 #, no-c-format
 msgid ""
 "These are the control files that denote information such as the version of "
@@ -1026,7 +931,6 @@ msgstr ""
 "ファイ<filename>postgis.control, postgis_topology.control</filename>。"
 
 #. Tag: para
-#: installation.xml:629
 #, no-c-format
 msgid ""
 "All the files in the /sql folder of each extension. Note that these need to "
@@ -1040,7 +944,6 @@ msgstr ""
 "ることに注意して下さい。"
 
 #. Tag: para
-#: installation.xml:635
 #, no-c-format
 msgid ""
 "Once you do that, you should see <varname>postgis</varname>, "
@@ -1051,7 +954,6 @@ msgstr ""
 "<varname>postgis_topology</varname>が有効なエクステンションとして見えます。"
 
 #. Tag: para
-#: installation.xml:636
 #, no-c-format
 msgid ""
 "If you are using psql, you can verify that the extensions are installed by "
@@ -1061,7 +963,6 @@ msgstr ""
 "ることを確認できます。"
 
 #. Tag: para
-#: installation.xml:639
 #, no-c-format
 msgid ""
 "If you have the extension installed in the database you are querying, you'll "
@@ -1079,7 +980,6 @@ msgstr ""
 "トールできます。"
 
 #. Tag: para
-#: installation.xml:643
 #, no-c-format
 msgid ""
 "If you have the extensions available, you can install postgis extension in "
@@ -1091,7 +991,6 @@ msgstr ""
 "トールできます。"
 
 #. Tag: para
-#: installation.xml:646
 #, no-c-format
 msgid ""
 "In psql you can use to see what versions you have installed and also what "
@@ -1101,7 +1000,6 @@ msgstr ""
 "す。"
 
 #. Tag: para
-#: installation.xml:651
 #, no-c-format
 msgid ""
 "Extension tables <varname>spatial_ref_sys</varname>, <varname>layer</"
@@ -1134,7 +1032,6 @@ msgstr ""
 "れているため、これについては何もできません。"
 
 #. Tag: para
-#: installation.xml:656
 #, no-c-format
 msgid ""
 "If you installed &last_release_version;, without using our wonderful "
@@ -1150,25 +1047,21 @@ msgstr ""
 "アップグレードする前にエクステンションをビルドするように変更するべきです。"
 
 #. Tag: title
-#: installation.xml:667
 #, no-c-format
 msgid "Testing"
 msgstr "テスト"
 
 #. Tag: para
-#: installation.xml:669
 #, no-c-format
 msgid "If you wish to test the PostGIS build, run"
 msgstr "PostGISのテストを行うには、次のコマンドを実行します。"
 
 #. Tag: command
-#: installation.xml:674
 #, no-c-format
 msgid "make check"
 msgstr "make check"
 
 #. Tag: para
-#: installation.xml:677
 #, no-c-format
 msgid ""
 "The above command will run through various checks and regression tests using "
@@ -1178,7 +1071,6 @@ msgstr ""
 "した、様々なチェックとレグレッションテストを行います。"
 
 #. Tag: para
-#: installation.xml:683
 #, no-c-format
 msgid ""
 "If you configured PostGIS using non-standard PostgreSQL, GEOS, or Proj "
@@ -1190,7 +1082,6 @@ msgstr ""
 "あるかも知れません。"
 
 #. Tag: para
-#: installation.xml:691
 #, no-c-format
 msgid ""
 "Currently, the <command>make check</command> relies on the <code>PATH</code> "
@@ -1209,7 +1100,6 @@ msgstr ""
 "痛の準備をしておいて下さい。"
 
 #. Tag: para
-#: installation.xml:703
 #, no-c-format
 msgid ""
 "If successful, make check will produce the output of almost 500 tests. The "
@@ -1219,7 +1109,6 @@ msgstr ""
 "になります (かなりの行を省略しています)。"
 
 #. Tag: para
-#: installation.xml:710
 #, no-c-format
 msgid ""
 "The <varname>postgis_tiger_geocoder</varname> and "
@@ -1235,19 +1124,16 @@ msgstr ""
 "重要ではありません。"
 
 #. Tag: para
-#: installation.xml:711
 #, no-c-format
 msgid "For address_standardizer:"
 msgstr "address_standardizer用:"
 
 #. Tag: para
-#: installation.xml:714
 #, no-c-format
 msgid "Output should look like:"
 msgstr "出力は次のようなかんじになります。"
 
 #. Tag: para
-#: installation.xml:717
 #, no-c-format
 msgid ""
 "For tiger geocoder, make sure you have postgis and fuzzystrmatch extensions "
@@ -1259,31 +1145,26 @@ msgstr ""
 "付きでビルドした場合は、address_standardizerのテストも行います。"
 
 #. Tag: para
-#: installation.xml:719
 #, no-c-format
 msgid "output should look like:"
 msgstr "出力は次のようなかんじになります。"
 
 #. Tag: title
-#: installation.xml:724
 #, no-c-format
 msgid "Installation"
 msgstr "インストール"
 
 #. Tag: para
-#: installation.xml:726
 #, no-c-format
 msgid "To install PostGIS, type"
 msgstr "PostGISをインストールするには、次のコマンドを実行します。"
 
 #. Tag: command
-#: installation.xml:731
 #, no-c-format
 msgid "make install"
 msgstr "make install"
 
 #. Tag: para
-#: installation.xml:734
 #, no-c-format
 msgid ""
 "This will copy the PostGIS installation files into their appropriate "
@@ -1295,7 +1176,6 @@ msgstr ""
 "ディレクトリを示します。"
 
 #. Tag: para
-#: installation.xml:742
 #, no-c-format
 msgid ""
 "The loader and dumper binaries are installed in <filename>[prefix]/bin</"
@@ -1305,7 +1185,6 @@ msgstr ""
 "す。"
 
 #. Tag: para
-#: installation.xml:749
 #, no-c-format
 msgid ""
 "The SQL files, such as <filename>postgis.sql</filename>, are installed in "
@@ -1315,7 +1194,6 @@ msgstr ""
 "<filename>[prefix]/share/contrib</filename>です。"
 
 #. Tag: para
-#: installation.xml:756
 #, no-c-format
 msgid ""
 "The PostGIS libraries are installed in <filename>[prefix]/lib</filename>."
@@ -1323,7 +1201,6 @@ msgstr ""
 "PostGISライブラリのインストール先は<filename>[prefix]/lib</filename>です。"
 
 #. Tag: para
-#: installation.xml:763
 #, no-c-format
 msgid ""
 "If you previously ran the <command>make comments</command> command to "
@@ -1336,13 +1213,11 @@ msgstr ""
 "は、次のコマンドを実行すると、これらのSQLファイルがインストールされます。"
 
 #. Tag: command
-#: installation.xml:770
 #, no-c-format
 msgid "make comments-install"
 msgstr "make comments-install"
 
 #. Tag: para
-#: installation.xml:774
 #, no-c-format
 msgid ""
 "<filename>postgis_comments.sql</filename>, <filename>raster_comments.sql</"
@@ -1356,13 +1231,11 @@ msgstr ""
 "た。"
 
 #. Tag: title
-#: installation.xml:783
 #, no-c-format
 msgid "Installing and Using the address standardizer"
 msgstr "PAGC住所標準化ツールのインストールと使用"
 
 #. Tag: para
-#: installation.xml:784
 #, no-c-format
 msgid ""
 "The <code>address_standardizer</code> extension used to be a separate "
@@ -1377,7 +1250,6 @@ msgstr ""
 "については、<xref linkend=\"Address_Standardizer\"/>をご覧下さい。"
 
 #. Tag: para
-#: installation.xml:786
 #, no-c-format
 msgid ""
 "This standardizer can be used in conjunction with the PostGIS packaged tiger "
@@ -1394,7 +1266,6 @@ msgstr ""
 "所の比較を簡単にするために住所を標準化するために使うことができます。"
 
 #. Tag: para
-#: installation.xml:790
 #, no-c-format
 msgid ""
 "The address standardizer relies on PCRE which is usually already installed "
@@ -1416,7 +1287,6 @@ msgstr ""
 "フォルダです。"
 
 #. Tag: para
-#: installation.xml:793
 #, no-c-format
 msgid ""
 "For Windows users, the PostGIS 2.1+ bundle is packaged with the "
@@ -1428,32 +1298,27 @@ msgstr ""
 "ます。"
 
 #. Tag: para
-#: installation.xml:796
 #, no-c-format
 msgid ""
 "Once you have installed, you can connect to your database and run the SQL:"
 msgstr "インストールしたら、対象データベースに接続して次のSQLが実行できます。"
 
 #. Tag: para
-#: installation.xml:799
 #, no-c-format
 msgid "The following test requires no rules, gaz, or lex tables"
 msgstr "次のテストでは、rules, gaz, lexテーブルは必要ありません。"
 
 #. Tag: para
-#: installation.xml:801
 #, no-c-format
 msgid "Output should be"
 msgstr "出力は次のようになります。"
 
 #. Tag: title
-#: installation.xml:807
 #, no-c-format
 msgid "Installing, Upgrading Tiger Geocoder, and loading data"
 msgstr "Tigerジオコーダのインストールとアップグレードとデータロード"
 
 #. Tag: para
-#: installation.xml:809
 #, no-c-format
 msgid ""
 "Extras like Tiger geocoder may not be packaged in your PostGIS distribution. "
@@ -1475,13 +1340,11 @@ msgstr ""
 "他のOSでも動作します。"
 
 #. Tag: title
-#: installation.xml:813
 #, no-c-format
 msgid "Tiger Geocoder Enabling your PostGIS database"
 msgstr "TigerジオコーダをPostGISデータベースで有効にする"
 
 #. Tag: para
-#: installation.xml:815
 #, no-c-format
 msgid ""
 "These directions assume your PostgreSQL installation already has the "
@@ -1491,7 +1354,6 @@ msgstr ""
 "がインストールされていると仮定します。"
 
 #. Tag: para
-#: installation.xml:816
 #, no-c-format
 msgid ""
 "Connect to your database via psql or pgAdmin or some other tool and run the "
@@ -1506,7 +1368,6 @@ msgstr ""
 "トールされている場合は、二つ目の手順は不要です。"
 
 #. Tag: para
-#: installation.xml:819
 #, no-c-format
 msgid ""
 "If you already have postgis_tiger_geocoder extension installed, and just "
@@ -1516,7 +1377,6 @@ msgstr ""
 "新するだけの場合には、次を実行します。"
 
 #. Tag: para
-#: installation.xml:821
 #, no-c-format
 msgid ""
 "If you made custom entries or changes to <varname>tiger.loader_platform</"
@@ -1528,7 +1388,6 @@ msgstr ""
 "プデートしなければならないことがあります。"
 
 #. Tag: para
-#: installation.xml:823
 #, no-c-format
 msgid ""
 "To confirm your install is working correctly, run this sql in your database:"
@@ -1537,13 +1396,11 @@ msgstr ""
 "次のSQLを実行します。"
 
 #. Tag: para
-#: installation.xml:825
 #, no-c-format
 msgid "Which should output"
 msgstr "出力は次のようになります。"
 
 #. Tag: para
-#: installation.xml:829
 #, no-c-format
 msgid ""
 "Create a new record in <varname>tiger.loader_platform</varname> table with "
@@ -1553,7 +1410,6 @@ msgstr ""
 "スを持つ新しいレコードを生成します。"
 
 #. Tag: para
-#: installation.xml:830
 #, no-c-format
 msgid ""
 "So for example to create a profile called debbie that follows <code>sh</"
@@ -1563,7 +1419,6 @@ msgstr ""
 "て、次のコマンドを実行します。"
 
 #. Tag: para
-#: installation.xml:832
 #, no-c-format
 msgid ""
 "And then edit the paths in the <emphasis>declare_sect</emphasis> column to "
@@ -1573,7 +1428,6 @@ msgstr ""
 "pg, unzip, shp2pgsql, psql他のパス位置に適応するようにします。"
 
 #. Tag: para
-#: installation.xml:834
 #, no-c-format
 msgid ""
 "If you don't edit this <varname>loader_platform</varname> table, it will "
@@ -1585,7 +1439,6 @@ msgstr ""
 "ればなりません。"
 
 #. Tag: para
-#: installation.xml:836
 #, no-c-format
 msgid ""
 "As of PostGIS 2.4.1 the Zip code-5 digit tabulation area <varname>zcta5</"
@@ -1602,13 +1455,11 @@ msgstr ""
 "には使わないためです。"
 
 #. Tag: para
-#: installation.xml:838
 #, no-c-format
 msgid "To enable it, do the following:"
 msgstr "有効にするには、次のようにします。"
 
 #. Tag: para
-#: installation.xml:840
 #, no-c-format
 msgid ""
 "If present the <xref linkend=\"Geocode\"/> function can use it if a boundary "
@@ -1622,7 +1473,6 @@ msgstr ""
 "ばしば高速道路での逆ジオコーディングで発生します)、これを使います。"
 
 #. Tag: para
-#: installation.xml:843
 #, no-c-format
 msgid ""
 "Create a folder called <filename>gisdata</filename> on root of server or "
@@ -1641,7 +1491,6 @@ msgstr ""
 "を編集します。"
 
 #. Tag: para
-#: installation.xml:845
 #, no-c-format
 msgid ""
 "Create a folder called temp in the <filename>gisdata</filename> folder or "
@@ -1653,7 +1502,6 @@ msgstr ""
 "ダウンロードしたTigerデータを展開する場所です。"
 
 #. Tag: para
-#: installation.xml:847
 #, no-c-format
 msgid ""
 "Then run the <xref linkend=\"Loader_Generate_Nation_Script\"/> SQL function "
@@ -1666,13 +1514,11 @@ msgstr ""
 "します。"
 
 #. Tag: para
-#: installation.xml:851
 #, no-c-format
 msgid "Run the generated nation load commandline scripts."
 msgstr "生成された国データをロードするコマンドラインスクリプトを実行します。"
 
 #. Tag: para
-#: installation.xml:855
 #, no-c-format
 msgid ""
 "After you are done running the nation script, you should have three tables "
@@ -1684,7 +1530,11 @@ msgstr ""
 "ます。"
 
 #. Tag: para
-#: installation.xml:862
+#, no-c-format
+msgid "This will only have data if you marked zcta520 to be loaded"
+msgstr ""
+
+#. Tag: para
 #, no-c-format
 msgid ""
 "By default the tables corresponding to <varname>bg</varname>, "
@@ -1699,7 +1549,6 @@ msgstr ""
 "ドの一部としてロードするには、次の手続きを実行して有効にします。"
 
 #. Tag: para
-#: installation.xml:865
 #, no-c-format
 msgid ""
 "Alternatively you can load just these tables after loading state data using "
@@ -1709,7 +1558,6 @@ msgstr ""
 "をロードした後に、これらのテーブルだけをロードできます。"
 
 #. Tag: para
-#: installation.xml:867
 #, no-c-format
 msgid ""
 "For each state you want to load data for, generate a state script <xref "
@@ -1719,7 +1567,6 @@ msgstr ""
 "スクリプトを作ります。"
 
 #. Tag: para
-#: installation.xml:867
 #, no-c-format
 msgid ""
 "DO NOT Generate the state script until you have already loaded the nation "
@@ -1729,13 +1576,11 @@ msgstr ""
 "トは国スクリプトでロードされる国リストを利用するためです。"
 
 #. Tag: para
-#: installation.xml:871
 #, no-c-format
 msgid "Run the generated commandline scripts."
 msgstr "生成されたコマンドラインスクリプトを実行します。"
 
 #. Tag: para
-#: installation.xml:874
 #, no-c-format
 msgid ""
 "After you are done loading all data or at a stopping point, it's a good idea "
@@ -1746,14 +1591,12 @@ msgstr ""
 "です。"
 
 #. Tag: title
-#: installation.xml:880
 #, no-c-format
 msgid "Using Address Standardizer Extension with Tiger geocoder"
 msgstr ""
 "TigerジオコーダをPostGISデータベースで有効にする: エクステンションを使用"
 
 #. Tag: para
-#: installation.xml:881
 #, no-c-format
 msgid ""
 "One of the many complaints of folks is the address normalizer function <xref "
@@ -1774,7 +1617,6 @@ msgstr ""
 "ションをコンパイルし、使用するデータベースにインストールします。"
 
 #. Tag: para
-#: installation.xml:884
 #, no-c-format
 msgid ""
 "Once you install this extension in the same database as you have installed "
@@ -1799,13 +1641,11 @@ msgstr ""
 "の改善のために追加や更新ができます。"
 
 #. Tag: title
-#: installation.xml:887
 #, no-c-format
 msgid "Required tools for tiger data loading"
 msgstr "Tigerデータのロードに必要なツール"
 
 #. Tag: para
-#: installation.xml:888
 #, no-c-format
 msgid ""
 "The load process downloads data from the census website for the respective "
@@ -1827,19 +1667,16 @@ msgstr ""
 "削除するクエリを出すことができます。"
 
 #. Tag: para
-#: installation.xml:890
 #, no-c-format
 msgid "In order to be able to load data you'll need the following tools:"
 msgstr "データのロードを可能にするためには次のツールが必要です。"
 
 #. Tag: para
-#: installation.xml:892
 #, no-c-format
 msgid "A tool to unzip the zip files from census website."
 msgstr "センサスウェブサイトから取得するZIPファイルを展開するツール。"
 
 #. Tag: para
-#: installation.xml:893
 #, no-c-format
 msgid ""
 "For Unix like systems: <varname>unzip</varname> executable which is usually "
@@ -1849,7 +1686,6 @@ msgstr ""
 "どのUnix系プラットフォームで既にインストールされています。"
 
 #. Tag: para
-#: installation.xml:894
 #, no-c-format
 msgid ""
 "For Windows, 7-zip which is a free compress/uncompress tool you can download "
@@ -1859,7 +1695,6 @@ msgstr ""
 "org/</ulink>からダウンロードできる無償の圧縮解凍ツールです。"
 
 #. Tag: para
-#: installation.xml:896
 #, no-c-format
 msgid ""
 "<filename>shp2pgsql</filename> commandline which is installed by default "
@@ -1869,7 +1704,6 @@ msgstr ""
 "ンストールされます。"
 
 #. Tag: para
-#: installation.xml:897
 #, no-c-format
 msgid ""
 "<filename>wget</filename> which is a web grabber tool usually installed on "
@@ -1879,7 +1713,6 @@ msgstr ""
 "トールされている、ウェブ取得ツールです。"
 
 #. Tag: para
-#: installation.xml:898
 #, no-c-format
 msgid ""
 "If you are on windows, you can get pre-compiled binaries from <ulink "
@@ -1891,7 +1724,6 @@ msgstr ""
 "wget.htm</ulink>から取得できます。"
 
 #. Tag: para
-#: installation.xml:901
 #, no-c-format
 msgid ""
 "If you are upgrading from tiger_2010, you'll need to first generate and run "
@@ -1911,7 +1743,6 @@ msgstr ""
 "linkend=\"Loader_Generate_Nation_Script\"/>の回数は1回です。"
 
 #. Tag: para
-#: installation.xml:903
 #, no-c-format
 msgid ""
 "To load state data refer to <xref linkend=\"Loader_Generate_Script\"/> to "
@@ -1926,7 +1757,6 @@ msgstr ""
 "要なだけダウンロードできます。"
 
 #. Tag: para
-#: installation.xml:906
 #, no-c-format
 msgid ""
 "After the states you desire have been loaded, make sure to run the: "
@@ -1938,7 +1768,6 @@ msgstr ""
 "programlisting>を実行するようにして下さい。"
 
 #. Tag: para
-#: installation.xml:908
 #, no-c-format
 msgid ""
 "To test that things are working as they should, try to run a geocode on an "
@@ -1948,20 +1777,17 @@ msgstr ""
 "る州の中の住所についてジオコーダを実行してみます。"
 
 #. Tag: title
-#: installation.xml:911
 #, no-c-format
 msgid "Upgrading your Tiger Geocoder Install and Data"
 msgstr "Tigerジオコーダとデータのアップグレード"
 
 #. Tag: para
-#: installation.xml:912
 #, no-c-format
 msgid "First upgrade your postgis_tiger_geocoder extension as follows:"
 msgstr ""
 "まずpostgis_tiger_geocoderエクステンションを次のようにアップグレードします。"
 
 #. Tag: para
-#: installation.xml:914
 #, no-c-format
 msgid ""
 "Next drop all nation tables and load up the new ones. Generate a drop script "
@@ -1973,13 +1799,11 @@ msgstr ""
 "テートメントを使った削除スクリプトを生成します。"
 
 #. Tag: para
-#: installation.xml:916
 #, no-c-format
 msgid "Run the generated drop SQL statements."
 msgstr "生成した削除SQLステートメントを実行します。"
 
 #. Tag: para
-#: installation.xml:917
 #, no-c-format
 msgid ""
 "Generate a nation load script with this SELECT statement as detailed in "
@@ -1989,19 +1813,16 @@ msgstr ""
 "ステートメントを使った削除スクリプトを生成します。"
 
 #. Tag: emphasis
-#: installation.xml:918
 #, no-c-format
 msgid "For windows"
 msgstr "Windows向け"
 
 #. Tag: emphasis
-#: installation.xml:920
 #, no-c-format
 msgid "For unix/linux"
 msgstr "Unix/Linux向け"
 
 #. Tag: para
-#: installation.xml:922
 #, no-c-format
 msgid ""
 "Refer to <xref linkend=\"install_tiger_geocoder_extension\"/> for "
@@ -2013,7 +1834,6 @@ msgstr ""
 "け実行する必要があります。"
 
 #. Tag: para
-#: installation.xml:923
 #, no-c-format
 msgid ""
 "You can have a mix of different year state tables and can upgrade each state "
@@ -2027,13 +1847,11 @@ msgstr ""
 "を削除する必要があります。"
 
 #. Tag: title
-#: installation.xml:930
 #, no-c-format
 msgid "Common Problems during installation"
 msgstr "共通の問題"
 
 #. Tag: para
-#: installation.xml:931
 #, no-c-format
 msgid ""
 "There are several things to check when your installation or upgrade doesn't "
@@ -2043,7 +1861,6 @@ msgstr ""
 "かあります。"
 
 #. Tag: para
-#: installation.xml:938
 #, no-c-format
 msgid ""
 "Check that you have installed PostgreSQL &min_postgres_version; or newer, "
@@ -2066,7 +1883,6 @@ msgstr ""
 "エリを実行して下さい。"
 
 #. Tag: para
-#: installation.xml:953
 #, no-c-format
 msgid ""
 "If you are running an RPM based distribution, you can check for the "
@@ -2078,7 +1894,6 @@ msgstr ""
 "<command>rpm -qa | grep postgresql</command>でチェックできます。"
 
 #. Tag: para
-#: installation.xml:961
 #, no-c-format
 msgid ""
 "If your upgrade fails, make sure you are restoring into a database that "
@@ -2088,7 +1903,6 @@ msgstr ""
 "にリストアしているか確認して下さい。"
 
 #. Tag: para
-#: installation.xml:966
 #, no-c-format
 msgid ""
 "Also check that configure has correctly detected the location and version of "
@@ -2098,7 +1912,6 @@ msgstr ""
 "ストール先を検出したかチェックして下さい。"
 
 #. Tag: para
-#: installation.xml:973
 #, no-c-format
 msgid ""
 "The output from configure is used to generate the <filename>postgis_config."

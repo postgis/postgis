@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PostGIS\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2023-10-26 10:22+0000\n"
+"POT-Creation-Date: 2026-12-21 23:37+0000\n"
 "PO-Revision-Date: 2023-06-27 07:08+0000\n"
 "Last-Translator: Thomas Muguet <thomas.muguet@oslandia.com>\n"
 "Language-Team: French <https://weblate.osgeo.org/projects/postgis/"
@@ -1086,10 +1086,10 @@ msgid ""
 "normally zero, but could be different. To generate 10m contours at 5, 15, "
 "25, ... the LEVEL_BASE would be 5."
 msgstr ""
-"La \"base\" par rapport à laquelle les intervalles de contour sont appliqués"
-" ; elle est normalement égale à zéro, mais peut être différente. Pour "
-"générer des courbes de niveau de 10 m à 5, 15, 25, ... le LEVEL_BASE serait "
-"de 5."
+"La \"base\" par rapport à laquelle les intervalles de contour sont "
+"appliqués ; elle est normalement égale à zéro, mais peut être différente. "
+"Pour générer des courbes de niveau de 10 m à 5, 15, 25, ... le LEVEL_BASE "
+"serait de 5."
 
 #. Tag: varname
 #, no-c-format
@@ -2042,6 +2042,15 @@ msgstr ""
 "Retourne un raster depuis un fichier raster supporté par GDAL. Le paramètre "
 "<varname>gdaldata</varname> de type bytea est le contenu du fichier raster "
 "GDAL."
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"When <varname>postgis.enable_outdb_rasters</varname> is disabled, the "
+"function only accepts self-contained raster files. The setting "
+"<varname>postgis.gdal_enabled_drivers</varname> can also disallow a driver, "
+"including for a self-contained file."
+msgstr ""
 
 #. Tag: para
 #, no-c-format
@@ -5192,17 +5201,6 @@ msgstr ""
 
 #. Tag: para
 #, no-c-format
-msgid ""
-"Internally, this method replaces the PostGIS raster's band at index "
-"<varname>band</varname> with a new band instead of updating the existing "
-"path information."
-msgstr ""
-"En interne, cette méthode remplacement la bande du raster PostGIS à l'index "
-"<varname>band</varname> avec la nouvelle bande, au lieu de mettre à jour les "
-"informations de chemin existantes."
-
-#. Tag: para
-#, no-c-format
 msgid ", <xref linkend=\"RT_ST_SetBandIndex\"/>"
 msgstr ", <xref linkend=\"RT_ST_SetBandIndex\"/>"
 
@@ -5249,6 +5247,17 @@ msgstr ""
 "la compatibilité (e.g., l'alignement, le support des pixels) entre le "
 "fichier raster externe et le raster PostGIS. Ce mode est destiné aux cas où "
 "les bandes sont déplacées dans le fichier raster externe."
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"Internally, this method replaces the PostGIS raster's band at index "
+"<varname>band</varname> with a new band instead of updating the existing "
+"path information."
+msgstr ""
+"En interne, cette méthode remplacement la bande du raster PostGIS à l'index "
+"<varname>band</varname> avec la nouvelle bande, au lieu de mettre à jour les "
+"informations de chemin existantes."
 
 #. Tag: para
 #, no-c-format
@@ -5530,12 +5539,9 @@ msgstr ""
 #, no-c-format
 msgid ""
 "Returns summarystats consisting of count, sum, mean, stddev, min, max for a "
-"given raster band of a raster or raster coverage. Band 1 is assumed is no "
+"given raster band of a raster or raster coverage. Band 1 is assumed if no "
 "band is specified."
 msgstr ""
-"Retourne des résumés statistiques (count, sum, mean, stddev, min, max) pour "
-"une bande raster ou une couverture raster spécifiée. Si aucune bande n'est "
-"spécifiée, la bande 1 est utilisée."
 
 #. Tag: para
 #, no-c-format
@@ -5621,12 +5627,9 @@ msgstr ""
 #, no-c-format
 msgid ""
 "Aggregate. Returns summarystats consisting of count, sum, mean, stddev, min, "
-"max for a given raster band of a set of raster. Band 1 is assumed is no band "
+"max for a given raster band of a set of raster. Band 1 is assumed if no band "
 "is specified."
 msgstr ""
-"Agrégat. Retourne des résumés statistiques (count, sum, mean, stddev, min, "
-"max) pour une bande raster spécifiée pour une ensemble de rasters. Si aucune "
-"bande n'est spécifiée, la bande 1 est utilisée."
 
 #. Tag: para
 #, no-c-format
@@ -7026,8 +7029,8 @@ msgid ""
 msgstr ""
 "Passer un argument de type <type>regprocedure</type> à une fonction SQL "
 "nécessite de passer la signature complète de la fonction, puis de la "
-"convertir en un type <type>regprocedure</type>. Pour passer la fonction "
-"PL/pgSQL ci-dessus en tant qu'argument, le code SQL de l'argument est le "
+"convertir en un type <type>regprocedure</type>. Pour passer la fonction PL/"
+"pgSQL ci-dessus en tant qu'argument, le code SQL de l'argument est le "
 "suivant :"
 
 #. Tag: para
@@ -7037,9 +7040,9 @@ msgid ""
 "function arguments, quotes around the name and argument types, and a cast to "
 "a <type>regprocedure</type>."
 msgstr ""
-"Notez que l'argument contient le nom de la fonction, les types des arguments"
-" de la fonction, des guillemets autour du nom et des types d'arguments, "
-"ainsi qu'un cast vers un <type>regprocedure</type>."
+"Notez que l'argument contient le nom de la fonction, les types des arguments "
+"de la fonction, des guillemets autour du nom et des types d'arguments, ainsi "
+"qu'un cast vers un <type>regprocedure</type>."
 
 #. Tag: term
 #, no-c-format
@@ -7879,13 +7882,9 @@ msgstr ""
 #, no-c-format
 msgid ""
 "1 band version - Creates a new one band raster formed by applying a valid "
-"PostgreSQL function on the input raster band and of pixeltype prodived. Band "
+"PostgreSQL function on the input raster band and of pixeltype provided. Band "
 "1 is assumed if no band is specified."
 msgstr ""
-"Version à 1 bande - Crée un nouveau raster à une bande formé par "
-"l'application d'une fonction PostgreSQL valide sur la bande d'entrée du "
-"raster et sur le type de pixel fourni. La bande 1 est utilisée si aucune "
-"bande n'est spécifiée."
 
 #. Tag: para
 #, no-c-format
@@ -7936,9 +7935,9 @@ msgstr ""
 "La <varname>fonction utilisateur</varname> peut accepter deux ou trois "
 "arguments : une valeur flottante, un tableau d'entiers facultatif et un "
 "tableau de texte variable. Le premier argument est la valeur d'une cellule "
-"matricielle individuelle (quel que soit le type de données matricielles). Le"
-" deuxième argument est la position de la cellule de traitement actuelle sous"
-" la forme '{x,y}'. Le troisième argument indique que tous les paramètres "
+"matricielle individuelle (quel que soit le type de données matricielles). Le "
+"deuxième argument est la position de la cellule de traitement actuelle sous "
+"la forme '{x,y}'. Le troisième argument indique que tous les paramètres "
 "restants de <xref linkend=\"RT_ST_MapAlgebraFct\"/> doivent être transmis à "
 "la <varname>fonction utilisateur</varname>."
 
@@ -7952,8 +7951,8 @@ msgid ""
 msgstr ""
 "Passer un argument de type <type>regprodedure</type> à une fonction SQL "
 "nécessite de passer la signature complète de la fonction, puis de la "
-"convertir en un type <type>regprocedure</type>. Pour passer la fonction "
-"PL/pgSQL ci-dessus en tant qu'argument, le code SQL de l'argument est le "
+"convertir en un type <type>regprocedure</type>. Pour passer la fonction PL/"
+"pgSQL ci-dessus en tant qu'argument, le code SQL de l'argument est le "
 "suivant :"
 
 #. Tag: para
@@ -8011,15 +8010,10 @@ msgstr ""
 #, no-c-format
 msgid ""
 "2 band version - Creates a new one band raster formed by applying a valid "
-"PostgreSQL function on the 2 input raster bands and of pixeltype prodived. "
+"PostgreSQL function on the 2 input raster bands and of pixeltype provided. "
 "Band 1 is assumed if no band is specified. Extent type defaults to "
 "INTERSECTION if not specified."
 msgstr ""
-"Version à 2 bandes - Crée un nouveau raster à une bande formé par "
-"l'application d'une fonction PostgreSQL valide sur les 2 bandes d'entrée du "
-"raster et sur le type de pixel fourni. La bande 1 est utilisée si aucune "
-"bande n'est spécifiée. Le type d'étendue INTERSECTION est utilisé si non "
-"spécifié."
 
 #. Tag: para
 #, no-c-format
@@ -8079,8 +8073,8 @@ msgstr ""
 "arguments : une valeur de double précision, une valeur de double précision, "
 "un tableau d'entiers facultatif et un tableau de texte variable. Le premier "
 "argument est la valeur d'une cellule matricielle individuelle dans "
-"<varname>rast1</varname> (quel que soit le type de données matricielles). Le"
-" deuxième argument est la valeur d'une cellule de trame individuelle dans "
+"<varname>rast1</varname> (quel que soit le type de données matricielles). Le "
+"deuxième argument est la valeur d'une cellule de trame individuelle dans "
 "<varname>rast2</varname>. Le troisième argument est la position de la "
 "cellule de traitement actuelle sous la forme '{x,y}'. Le quatrième argument "
 "indique que tous les paramètres restants de <xref "
@@ -10317,8 +10311,8 @@ msgstr ""
 
 #. Tag: para
 #, no-c-format
-msgid "Enhanced: 2.1.0 addition of Aggegrate variant"
-msgstr "Amélioration : 2.1.0 ajout de la variante agrégée"
+msgid "Enhanced: 2.1.0 addition of Aggregate variant"
+msgstr ""
 
 #. Tag: title
 #, no-c-format

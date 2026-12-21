@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PostGIS\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2023-07-18 20:22+0000\n"
+"POT-Creation-Date: 2026-12-21 23:37+0000\n"
 "PO-Revision-Date: 2022-05-07 19:23+0000\n"
 "Last-Translator: Regina Obe <regina@arrival3d.com>\n"
 "Language-Team: Korean <https://weblate.osgeo.org/projects/postgis/"
@@ -21,13 +21,11 @@ msgstr ""
 "X-Generator: Weblate 4.11.2\n"
 
 #. Tag: title
-#: extras_address_standardizer.xml:3
 #, no-c-format
 msgid "Address Standardizer"
 msgstr "주소 표준화 도구"
 
 #. Tag: para
-#: extras_address_standardizer.xml:4
 #, no-c-format
 msgid ""
 "This is a fork of the <ulink url=\"http://www.pagcgeo.org/docs/html/pagc-11."
@@ -41,7 +39,6 @@ msgstr ""
 "postgresql\">PAGC PostgreSQL 주소 표준화 도구</ulink> 였습니다)."
 
 #. Tag: para
-#: extras_address_standardizer.xml:5
 #, no-c-format
 msgid ""
 "The address standardizer is a single line address parser that takes an input "
@@ -55,7 +52,6 @@ msgstr ""
 "화합니다."
 
 #. Tag: para
-#: extras_address_standardizer.xml:6
 #, fuzzy, no-c-format
 msgid ""
 "The code is built into a single PostgreSQL extension library called "
@@ -75,7 +71,6 @@ msgstr ""
 "이 확장 프로그램을 설치할 수 있습니다."
 
 #. Tag: para
-#: extras_address_standardizer.xml:7
 #, no-c-format
 msgid ""
 "The code for this extension can be found in the PostGIS <filename>extensions/"
@@ -85,7 +80,6 @@ msgstr ""
 "로그램을 위한 코드를 찾을 수 있으며, 현재 독립적으로 돼 있습니다."
 
 #. Tag: para
-#: extras_address_standardizer.xml:8
 #, no-c-format
 msgid ""
 "For installation instructions refer to: <xref "
@@ -95,13 +89,11 @@ msgstr ""
 "linkend=\"installing_pagc_address_standardizer\"/> 를 참조하십시오."
 
 #. Tag: title
-#: extras_address_standardizer.xml:9
 #, no-c-format
 msgid "How the Parser Works"
 msgstr "파싱 도구의 작동 방식"
 
 #. Tag: para
-#: extras_address_standardizer.xml:10
 #, no-c-format
 msgid ""
 "The parser works from right to left looking first at the macro elements for "
@@ -117,13 +109,11 @@ msgstr ""
 "다."
 
 #. Tag: term
-#: extras_address_standardizer.xml:17
 #, no-c-format
 msgid "Country code"
 msgstr "국가 코드"
 
 #. Tag: para
-#: extras_address_standardizer.xml:18
 #, no-c-format
 msgid ""
 "Assumed to be US or CA based on: postcode as US or Canada state/province as "
@@ -133,13 +123,11 @@ msgstr ""
 "나다로 가정합니다."
 
 #. Tag: term
-#: extras_address_standardizer.xml:21
 #, no-c-format
 msgid "Postcode/zipcode"
 msgstr "우편번호/집코드(zip code)"
 
 #. Tag: para
-#: extras_address_standardizer.xml:22
 #, no-c-format
 msgid ""
 "These are recognized using Perl compatible regular expressions. These regexs "
@@ -151,13 +139,11 @@ msgstr ""
 "수 있습니다."
 
 #. Tag: term
-#: extras_address_standardizer.xml:27
 #, no-c-format
 msgid "State/province"
 msgstr "주/도"
 
 #. Tag: para
-#: extras_address_standardizer.xml:28
 #, no-c-format
 msgid ""
 "These are recognized using Perl compatible regular expressions. These regexs "
@@ -169,7 +155,6 @@ msgstr ""
 "해 \"includes\"로 이동할 수도 있습니다."
 
 #. Tag: para
-#: extras_address_standardizer.xml:37
 #, no-c-format
 msgid ""
 "This section lists the PostgreSQL data types installed by Address "
@@ -181,13 +166,11 @@ msgstr ""
 "성(cast behavior)을 설명한다는 점에 주의하십시오."
 
 #. Tag: title
-#: extras_address_standardizer.xml:42
 #, no-c-format
 msgid "Address Standardizer Types"
 msgstr "주소 표준화 도구 유형"
 
 #. Tag: refpurpose
-#: extras_address_standardizer.xml:46
 #, no-c-format
 msgid ""
 "A composite type that consists of the elements of an address. This is the "
@@ -197,16 +180,11 @@ msgstr ""
 "varname> 함수가 이 유형을 반환합니다."
 
 #. Tag: title
-#: extras_address_standardizer.xml:49 extras_address_standardizer.xml:153
-#: extras_address_standardizer.xml:486 extras_address_standardizer.xml:528
-#: extras_address_standardizer.xml:590 extras_address_standardizer.xml:667
-#: extras_address_standardizer.xml:727
 #, no-c-format
 msgid "Description"
 msgstr "설명"
 
 #. Tag: para
-#: extras_address_standardizer.xml:50
 #, no-c-format
 msgid ""
 "A composite type that consists of elements of an address. This is the return "
@@ -220,7 +198,6 @@ msgstr ""
 "Attributes</ulink> 에서 요소들에 대한 몇몇 설명을 빌려왔습니다."
 
 #. Tag: para
-#: extras_address_standardizer.xml:51
 #, no-c-format
 msgid ""
 "The token numbers denote the output reference number in the <xref "
@@ -230,20 +207,16 @@ msgstr ""
 "볼 수 있습니다."
 
 #. Tag: para
-#: extras_address_standardizer.xml:52 extras_address_standardizer.xml:622
-#: extras_address_standardizer.xml:674 extras_address_standardizer.xml:736
 #, no-c-format
 msgid "&address_standardizer_required;"
 msgstr "&address_standardizer_required;"
 
 #. Tag: term
-#: extras_address_standardizer.xml:55
 #, no-c-format
 msgid "building"
 msgstr "building"
 
 #. Tag: para
-#: extras_address_standardizer.xml:57
 #, no-c-format
 msgid ""
 "is text (token number <code>0</code>): Refers to building number or name. "
@@ -254,13 +227,11 @@ msgstr ""
 "있습니다."
 
 #. Tag: term
-#: extras_address_standardizer.xml:60
 #, no-c-format
 msgid "house_num"
 msgstr "house_num"
 
 #. Tag: para
-#: extras_address_standardizer.xml:62 extras_address_standardizer.xml:397
 #, no-c-format
 msgid ""
 "is a text (token number <code>1</code>): This is the street number on a "
@@ -270,13 +241,11 @@ msgstr ""
 "State Street</code> 의 <emphasis>75</emphasis> 번지"
 
 #. Tag: term
-#: extras_address_standardizer.xml:65 extras_address_standardizer.xml:400
 #, no-c-format
 msgid "predir"
 msgstr "predir"
 
 #. Tag: para
-#: extras_address_standardizer.xml:66 extras_address_standardizer.xml:401
 #, no-c-format
 msgid ""
 "is text (token number <code>2</code>): STREET NAME PRE-DIRECTIONAL such as "
@@ -286,13 +255,11 @@ msgstr ""
 "향을 나타내는 도로명 접두사(STREET NAME PRE-DIRECTIONAL)입니다."
 
 #. Tag: term
-#: extras_address_standardizer.xml:68 extras_address_standardizer.xml:403
 #, no-c-format
 msgid "qual"
 msgstr "qual"
 
 #. Tag: para
-#: extras_address_standardizer.xml:70 extras_address_standardizer.xml:405
 #, no-c-format
 msgid ""
 "is text (token number <code>3</code>): STREET NAME PRE-MODIFIER Example "
@@ -303,13 +270,11 @@ msgstr ""
 "emphasis>"
 
 #. Tag: term
-#: extras_address_standardizer.xml:73 extras_address_standardizer.xml:408
 #, no-c-format
 msgid "pretype"
 msgstr "pretype"
 
 #. Tag: para
-#: extras_address_standardizer.xml:75 extras_address_standardizer.xml:410
 #, no-c-format
 msgid "is text (token number <code>4</code>): STREET PREFIX TYPE"
 msgstr ""
@@ -317,25 +282,21 @@ msgstr ""
 "입니다."
 
 #. Tag: term
-#: extras_address_standardizer.xml:78
 #, no-c-format
 msgid "name"
 msgstr "name"
 
 #. Tag: para
-#: extras_address_standardizer.xml:80 extras_address_standardizer.xml:415
 #, no-c-format
 msgid "is text (token number <code>5</code>): STREET NAME"
 msgstr "문자형(토큰 번호 <code>5</code>)입니다: 도로명(STREET NAME)입니다."
 
 #. Tag: term
-#: extras_address_standardizer.xml:83 extras_address_standardizer.xml:418
 #, no-c-format
 msgid "suftype"
 msgstr "suftype"
 
 #. Tag: para
-#: extras_address_standardizer.xml:85 extras_address_standardizer.xml:420
 #, no-c-format
 msgid ""
 "is text (token number <code>6</code>): STREET POST TYPE e.g. St, Ave, Cir. A "
@@ -347,13 +308,11 @@ msgstr ""
 "<code>75 State Street</code> 에서 <emphasis>STREET</emphasis>"
 
 #. Tag: term
-#: extras_address_standardizer.xml:88 extras_address_standardizer.xml:423
 #, no-c-format
 msgid "sufdir"
 msgstr "sufdir"
 
 #. Tag: para
-#: extras_address_standardizer.xml:90 extras_address_standardizer.xml:425
 #, no-c-format
 msgid ""
 "is text (token number <code>7</code>): STREET POST-DIRECTIONAL A directional "
@@ -365,13 +324,11 @@ msgstr ""
 "<code>3715 TENTH AVENUE WEST</code> 에서 <emphasis>WEST</emphasis>"
 
 #. Tag: term
-#: extras_address_standardizer.xml:93
 #, no-c-format
 msgid "ruralroute"
 msgstr "ruralroute"
 
 #. Tag: para
-#: extras_address_standardizer.xml:95
 #, no-c-format
 msgid ""
 "is text (token number <code>8</code>): RURAL ROUTE . Example <emphasis>7</"
@@ -379,62 +336,52 @@ msgid ""
 msgstr ""
 
 #. Tag: term
-#: extras_address_standardizer.xml:98
 #, no-c-format
 msgid "extra"
 msgstr "extra"
 
 #. Tag: para
-#: extras_address_standardizer.xml:100
 #, no-c-format
 msgid "is text: Extra information like Floor number."
 msgstr "문자형입니다: 층수 같은 추가 정보입니다."
 
 #. Tag: term
-#: extras_address_standardizer.xml:103
 #, no-c-format
 msgid "city"
 msgstr "city"
 
 #. Tag: para
-#: extras_address_standardizer.xml:105
 #, no-c-format
 msgid "is text (token number <code>10</code>): Example Boston."
 msgstr "문자형(토큰 번호 <code>10</code>)입니다: 예: 보스턴 시"
 
 #. Tag: term
-#: extras_address_standardizer.xml:108
 #, no-c-format
 msgid "state"
 msgstr "state"
 
 #. Tag: para
-#: extras_address_standardizer.xml:110
 #, no-c-format
 msgid ""
 "is text (token number <code>11</code>): Example <code>MASSACHUSETTS</code>"
 msgstr "문자형(토큰 번호 <code>11</code>)입니다: 예: 매사추세츠 주"
 
 #. Tag: term
-#: extras_address_standardizer.xml:113
 #, no-c-format
 msgid "country"
 msgstr "country"
 
 #. Tag: para
-#: extras_address_standardizer.xml:115
 #, no-c-format
 msgid "is text (token number <code>12</code>): Example <code>USA</code>"
 msgstr "문자형(토큰 번호 <code>12</code>)입니다: 예: <code>USA</code>"
 
 #. Tag: term
-#: extras_address_standardizer.xml:118
 #, no-c-format
 msgid "postcode"
 msgstr "postcode"
 
 #. Tag: para
-#: extras_address_standardizer.xml:120
 #, no-c-format
 msgid ""
 "is text POSTAL CODE (ZIP CODE) (token number <code>13</code>): Example "
@@ -444,13 +391,11 @@ msgstr ""
 "<code>02109</code>"
 
 #. Tag: term
-#: extras_address_standardizer.xml:123
 #, no-c-format
 msgid "<term>box</term>"
 msgstr "<term>box</term>"
 
 #. Tag: para
-#: extras_address_standardizer.xml:125
 #, no-c-format
 msgid ""
 "is text POSTAL BOX NUMBER (token number <code>14 and 15</code>): Example "
@@ -460,13 +405,11 @@ msgstr ""
 "NUMBER)입니다: 예: <code>02109</code>"
 
 #. Tag: term
-#: extras_address_standardizer.xml:128
 #, no-c-format
 msgid "unit"
 msgstr "unit"
 
 #. Tag: para
-#: extras_address_standardizer.xml:130
 #, no-c-format
 msgid ""
 "is text Apartment number or Suite Number (token number <code>17</code>): "
@@ -476,7 +419,6 @@ msgstr ""
 "3B</code> 에서 <emphasis>3B</emphasis>"
 
 #. Tag: para
-#: extras_address_standardizer.xml:141
 #, no-c-format
 msgid ""
 "This section lists the PostgreSQL table formats used by the "
@@ -493,7 +435,6 @@ msgstr ""
 "을 쓸 수 있습니다. 주소 표준화 도구 함수에 이 테이블들의 명칭을 넘겨줍니다."
 
 #. Tag: para
-#: extras_address_standardizer.xml:143
 #, no-c-format
 msgid ""
 "The packaged extension <varname>address_standardizer_data_us</varname> "
@@ -503,13 +444,11 @@ msgstr ""
 "국 주소를 표준화하기 위한 데이터를 담고 있습니다."
 
 #. Tag: title
-#: extras_address_standardizer.xml:146
 #, no-c-format
 msgid "Address Standardizer Tables"
 msgstr "주소 표준화 도구 테이블"
 
 #. Tag: refpurpose
-#: extras_address_standardizer.xml:150
 #, no-c-format
 msgid ""
 "The rules table contains a set of rules that maps address input sequence "
@@ -523,7 +462,6 @@ msgstr ""
 "시하는 번호, 그 뒤에 규칙의 순위를 나열해서 하나의 규칙을 정의합니다."
 
 #. Tag: para
-#: extras_address_standardizer.xml:154
 #, no-c-format
 msgid ""
 "A rules table must have at least the following columns, though you are "
@@ -533,27 +471,21 @@ msgstr ""
 "라 더 많은 열을 추가할 수도 있습니다."
 
 #. Tag: term
-#: extras_address_standardizer.xml:158 extras_address_standardizer.xml:492
-#: extras_address_standardizer.xml:534
 #, no-c-format
 msgid "<term>id</term>"
 msgstr "<term>id</term>"
 
 #. Tag: para
-#: extras_address_standardizer.xml:160 extras_address_standardizer.xml:494
-#: extras_address_standardizer.xml:536
 #, no-c-format
 msgid "Primary key of table"
 msgstr "테이블의 기본 키"
 
 #. Tag: term
-#: extras_address_standardizer.xml:163
 #, no-c-format
 msgid "rule"
 msgstr "rule"
 
 #. Tag: para
-#: extras_address_standardizer.xml:165
 #, no-c-format
 msgid ""
 "text field denoting the rule. Details at <ulink url=\"http://www.pagcgeo.org/"
@@ -565,7 +497,6 @@ msgstr ""
 "에서 자세히 설명하고 있습니다."
 
 #. Tag: para
-#: extras_address_standardizer.xml:166
 #, no-c-format
 msgid ""
 "A rule consists of a set of non-negative integers representing input tokens, "
@@ -581,7 +512,6 @@ msgstr ""
 "고) 17까지입니다."
 
 #. Tag: para
-#: extras_address_standardizer.xml:167
 #, no-c-format
 msgid ""
 "So for example the rule <code>2 0 2 22 3 -1 5 5 6 7 3 -1 2 6</code> maps to "
@@ -595,7 +525,6 @@ msgstr ""
 "에 매핑됩니다. 규칙은 6순위의 ARC_C 규칙입니다."
 
 #. Tag: para
-#: extras_address_standardizer.xml:168
 #, no-c-format
 msgid ""
 "Numbers for corresponding output tokens are listed in <xref "
@@ -605,13 +534,11 @@ msgstr ""
 "습니다."
 
 #. Tag: title
-#: extras_address_standardizer.xml:174
 #, no-c-format
 msgid "Input Tokens"
 msgstr "입력 토큰"
 
 #. Tag: para
-#: extras_address_standardizer.xml:175
 #, no-c-format
 msgid ""
 "Each rule starts with a set of input tokens followed by a terminator "
@@ -624,19 +551,16 @@ msgstr ""
 "Input Tokens</ulink> 에서 발췌한 유효한 입력 토큰들은 다음과 같습니다:"
 
 #. Tag: emphasis
-#: extras_address_standardizer.xml:176
 #, no-c-format
 msgid "Form-Based Input Tokens"
 msgstr "서식 기반 입력 토큰"
 
 #. Tag: term
-#: extras_address_standardizer.xml:179
 #, no-c-format
 msgid "AMPERS"
 msgstr "AMPERS"
 
 #. Tag: para
-#: extras_address_standardizer.xml:181
 #, no-c-format
 msgid ""
 "(13). The ampersand (&amp;) is frequently used to abbreviate the word "
@@ -644,49 +568,41 @@ msgid ""
 msgstr "(13). 앰퍼샌드(&amp;)는 단어 \"and\"를 축약하는 데 자주 쓰입니다."
 
 #. Tag: term
-#: extras_address_standardizer.xml:186
 #, no-c-format
 msgid "DASH"
 msgstr "DASH"
 
 #. Tag: para
-#: extras_address_standardizer.xml:188
 #, no-c-format
 msgid "(9). A punctuation character."
 msgstr "(9). 구두법(句讀法; punctuation) 문자입니다."
 
 #. Tag: term
-#: extras_address_standardizer.xml:193
 #, no-c-format
 msgid "DOUBLE"
 msgstr "DOUBLE"
 
 #. Tag: para
-#: extras_address_standardizer.xml:195
 #, no-c-format
 msgid "(21). A sequence of two letters. Often used as identifiers."
 msgstr "(21). 문자 2개의 배열입니다. 식별자로 종종 쓰입니다."
 
 #. Tag: term
-#: extras_address_standardizer.xml:200
 #, no-c-format
 msgid "FRACT"
 msgstr "FRACT"
 
 #. Tag: para
-#: extras_address_standardizer.xml:202
 #, no-c-format
 msgid "(25). Fractions are sometimes used in civic numbers or unit numbers."
 msgstr "(25). 분수는 가끔 가구 번호 또는 동호수에 쓰입니다."
 
 #. Tag: term
-#: extras_address_standardizer.xml:207
 #, no-c-format
 msgid "MIXED"
 msgstr "MIXED"
 
 #. Tag: para
-#: extras_address_standardizer.xml:209
 #, no-c-format
 msgid ""
 "(23). An alphanumeric string that contains both letters and digits. Used for "
@@ -695,43 +611,36 @@ msgstr ""
 "(23). 문자와 숫자 모두를 담고 있는 영숫자 스트링입니다. 식별자로 쓰입니다."
 
 #. Tag: term
-#: extras_address_standardizer.xml:214
 #, no-c-format
 msgid "NUMBER"
 msgstr "NUMBER"
 
 #. Tag: para
-#: extras_address_standardizer.xml:216
 #, no-c-format
 msgid "(0). A string of digits."
 msgstr "(0). 숫자 스트링입니다."
 
 #. Tag: term
-#: extras_address_standardizer.xml:221 extras_address_standardizer.xml:228
 #, no-c-format
 msgid "<term>ORD</term>"
 msgstr "<term>ORD</term>"
 
 #. Tag: para
-#: extras_address_standardizer.xml:223
 #, no-c-format
 msgid "(15). Representations such as First or 1st. Often used in street names."
 msgstr "(15). \"First\" 또는 \"1st\" 같은 표현입니다. 도로명에 자주 쓰입니다."
 
 #. Tag: para
-#: extras_address_standardizer.xml:230
 #, no-c-format
 msgid "(18). A single letter."
 msgstr "(18). 단일 문자입니다."
 
 #. Tag: term
-#: extras_address_standardizer.xml:235
 #, no-c-format
 msgid "WORD"
 msgstr "WORD"
 
 #. Tag: para
-#: extras_address_standardizer.xml:237
 #, no-c-format
 msgid ""
 "(1). A word is a string of letters of arbitrary length. A single letter can "
@@ -740,19 +649,16 @@ msgstr ""
 "(1). 임의의 길이의 문자열입니다. 단일 문자는 SINGLE도, WORD도 될 수 있습니다."
 
 #. Tag: emphasis
-#: extras_address_standardizer.xml:242
 #, no-c-format
 msgid "Function-based Input Tokens"
 msgstr "기능 기반 입력 토큰"
 
 #. Tag: term
-#: extras_address_standardizer.xml:245 extras_address_standardizer.xml:446
 #, no-c-format
 msgid "BOXH"
 msgstr "BOXH"
 
 #. Tag: para
-#: extras_address_standardizer.xml:247
 #, no-c-format
 msgid ""
 "(14). Words used to denote post office boxes. For example <emphasis>Box</"
@@ -762,13 +668,11 @@ msgstr ""
 "emphasis> 또는 <emphasis>PO Box</emphasis> 처럼 말이죠."
 
 #. Tag: term
-#: extras_address_standardizer.xml:252
 #, no-c-format
 msgid "BUILDH"
 msgstr "BUILDH"
 
 #. Tag: para
-#: extras_address_standardizer.xml:254
 #, no-c-format
 msgid ""
 "(19). Words used to denote buildings or building complexes, usually as a "
@@ -779,13 +683,11 @@ msgstr ""
 "입니다. 예: <emphasis>Tower 7A</emphasis> 에서 <emphasis>Tower</emphasis>"
 
 #. Tag: term
-#: extras_address_standardizer.xml:259
 #, no-c-format
 msgid "BUILDT"
 msgstr "BUILDT"
 
 #. Tag: para
-#: extras_address_standardizer.xml:261
 #, no-c-format
 msgid ""
 "(24). Words and abbreviations used to denote buildings or building "
@@ -796,13 +698,11 @@ msgstr ""
 "어입니다. 예: <emphasis>Shopping Centre</emphasis>"
 
 #. Tag: term
-#: extras_address_standardizer.xml:266
 #, no-c-format
 msgid "DIRECT"
 msgstr "DIRECT"
 
 #. Tag: para
-#: extras_address_standardizer.xml:268
 #, no-c-format
 msgid ""
 "(22). Words used to denote directions, for example <emphasis>North</"
@@ -811,13 +711,11 @@ msgstr ""
 "(22). 방향을 표시하는 데 쓰이는 단어입니다. 예: <emphasis>North</emphasis>"
 
 #. Tag: term
-#: extras_address_standardizer.xml:273
 #, no-c-format
 msgid "MILE"
 msgstr "MILE"
 
 #. Tag: para
-#: extras_address_standardizer.xml:275
 #, no-c-format
 msgid "(20). Words used to denote milepost addresses."
 msgstr ""
@@ -825,13 +723,11 @@ msgstr ""
 "표시하는 데 쓰이는 단어입니다."
 
 #. Tag: term
-#: extras_address_standardizer.xml:280
 #, no-c-format
 msgid "ROAD"
 msgstr "ROAD"
 
 #. Tag: para
-#: extras_address_standardizer.xml:282
 #, no-c-format
 msgid ""
 "(6). Words and abbreviations used to denote highways and roads. For example: "
@@ -841,13 +737,11 @@ msgstr ""
 "<emphasis>Interstate 5</emphasis> 에서 <emphasis>Interstate</emphasis>"
 
 #. Tag: term
-#: extras_address_standardizer.xml:287 extras_address_standardizer.xml:456
 #, no-c-format
 msgid "<term>RR</term>"
 msgstr "<term>RR</term>"
 
 #. Tag: para
-#: extras_address_standardizer.xml:289
 #, no-c-format
 msgid ""
 "(8). Words and abbreviations used to denote rural routes. <emphasis>RR</"
@@ -857,75 +751,60 @@ msgstr ""
 "다. <emphasis>RR</emphasis>."
 
 #. Tag: term
-#: extras_address_standardizer.xml:294
 #, no-c-format
 msgid "TYPE"
 msgstr "TYPE"
 
 #. Tag: para
-#: extras_address_standardizer.xml:296
 #, no-c-format
 msgid ""
-"(2). Words and abbreviation used to denote street typess. For example: "
+"(2). Words and abbreviations used to denote street types. For example: "
 "<emphasis>ST</emphasis> or <emphasis>AVE</emphasis>."
 msgstr ""
-"(2). 도로 유형을 표시하는 데 쓰이는 단어 및 약어입니다. 예: <emphasis>ST</"
-"emphasis> 또는 <emphasis>AVE</emphasis>"
 
 #. Tag: term
-#: extras_address_standardizer.xml:301 extras_address_standardizer.xml:461
 #, no-c-format
 msgid "UNITH"
 msgstr "UNITH"
 
 #. Tag: para
-#: extras_address_standardizer.xml:303
 #, no-c-format
 msgid ""
-"(16). Words and abbreviation used to denote internal subaddresses. For "
+"(16). Words and abbreviations used to denote internal subaddresses. For "
 "example, <emphasis>APT</emphasis> or <emphasis>UNIT</emphasis>."
 msgstr ""
-"(16). 내부 하위주소를 표시하는 데 쓰이는 단어 및 약어입니다. 예: "
-"<emphasis>APT</emphasis> 또는 <emphasis>UNIT</emphasis>"
 
 #. Tag: emphasis
-#: extras_address_standardizer.xml:308
 #, no-c-format
 msgid "Postal Type Input Tokens"
 msgstr "우편 유형 입력 토큰"
 
 #. Tag: term
-#: extras_address_standardizer.xml:311
 #, no-c-format
 msgid "QUINT"
 msgstr "QUINT"
 
 #. Tag: para
-#: extras_address_standardizer.xml:313
 #, no-c-format
 msgid "(28). A 5 digit number. Identifies a Zip Code"
 msgstr "(28). 다섯 자리 숫자입니다. 집코드(Zip Code)를 식별합니다."
 
 #. Tag: term
-#: extras_address_standardizer.xml:318
 #, no-c-format
 msgid "QUAD"
 msgstr "QUAD"
 
 #. Tag: para
-#: extras_address_standardizer.xml:320
 #, no-c-format
 msgid "(29). A 4 digit number. Identifies ZIP4."
 msgstr "(29). 네 자리 숫자입니다. ZIP4를 식별합니다."
 
 #. Tag: term
-#: extras_address_standardizer.xml:325
 #, no-c-format
 msgid "<term>PCH</term>"
 msgstr "<term>PCH</term>"
 
 #. Tag: para
-#: extras_address_standardizer.xml:327
 #, no-c-format
 msgid ""
 "(27). A 3 character sequence of letter number letter. Identifies an FSA, the "
@@ -935,13 +814,11 @@ msgstr ""
 "호의 처음 세 문자인 FSA를 식별합니다."
 
 #. Tag: term
-#: extras_address_standardizer.xml:332
 #, no-c-format
 msgid "<term>PCT</term>"
 msgstr "<term>PCT</term>"
 
 #. Tag: para
-#: extras_address_standardizer.xml:334
 #, no-c-format
 msgid ""
 "(26). A 3 character sequence of number letter number. Identifies an LDU, the "
@@ -951,13 +828,11 @@ msgstr ""
 "호의 마지막 세 문자인 LDU를 식별합니다."
 
 #. Tag: emphasis
-#: extras_address_standardizer.xml:339
 #, no-c-format
 msgid "Stopwords"
 msgstr "불용어(不用語; stopword)"
 
 #. Tag: para
-#: extras_address_standardizer.xml:340
 #, no-c-format
 msgid ""
 "STOPWORDS combine with WORDS. In rules a string of multiple WORDs and "
@@ -967,13 +842,11 @@ msgstr ""
 "WORD 토큰으로 표현할 것입니다."
 
 #. Tag: term
-#: extras_address_standardizer.xml:343
 #, no-c-format
 msgid "STOPWORD"
 msgstr "STOPWORD"
 
 #. Tag: para
-#: extras_address_standardizer.xml:345
 #, no-c-format
 msgid ""
 "(7). A word with low lexical significance, that can be omitted in parsing. "
@@ -983,13 +856,11 @@ msgstr ""
 "<emphasis>THE</emphasis>"
 
 #. Tag: title
-#: extras_address_standardizer.xml:354
 #, no-c-format
 msgid "Output Tokens"
 msgstr "출력 토큰"
 
 #. Tag: para
-#: extras_address_standardizer.xml:355
 #, no-c-format
 msgid ""
 "After the first -1 (terminator), follows the output tokens and their order, "
@@ -1005,13 +876,11 @@ msgstr ""
 "대해 유효한 출력 토큰 목록을 볼 수 있습니다."
 
 #. Tag: title
-#: extras_address_standardizer.xml:358
 #, no-c-format
 msgid "Rule Types and Rank"
 msgstr "규칙 유형 및 순위"
 
 #. Tag: para
-#: extras_address_standardizer.xml:359
 #, no-c-format
 msgid ""
 "The final part of the rule is the rule type which is denoted by one of the "
@@ -1022,13 +891,11 @@ msgstr ""
 "에 오는 규칙 순위입니다. 규칙의 순위는 (최저) 0부터 (최고) 17까지입니다."
 
 #. Tag: emphasis
-#: extras_address_standardizer.xml:361
 #, no-c-format
 msgid "MACRO_C"
 msgstr "MACRO_C"
 
 #. Tag: para
-#: extras_address_standardizer.xml:362
 #, no-c-format
 msgid ""
 "(token number = \"<emphasis role=\"bold\">0</emphasis>\"). The class of "
@@ -1038,7 +905,6 @@ msgstr ""
 "STATE ZIP</emphasis> 같은 MACRO 절을 파싱하기 위한 규칙 클래스입니다."
 
 #. Tag: para
-#: extras_address_standardizer.xml:363
 #, no-c-format
 msgid ""
 "<emphasis role=\"bold\">MACRO_C output tokens</emphasis> (excerpted from "
@@ -1050,37 +916,31 @@ msgstr ""
 "docs/html/pagc-12.html#--r-typ--</ulink> 에서 발췌)"
 
 #. Tag: term
-#: extras_address_standardizer.xml:366
 #, no-c-format
 msgid "CITY"
 msgstr "CITY"
 
 #. Tag: para
-#: extras_address_standardizer.xml:368
 #, no-c-format
 msgid "(token number \"10\"). Example \"Albany\""
 msgstr "(토큰 번호 \"10\"). 예: \"Albany\""
 
 #. Tag: term
-#: extras_address_standardizer.xml:372
 #, no-c-format
 msgid "STATE"
 msgstr "STATE"
 
 #. Tag: para
-#: extras_address_standardizer.xml:374
 #, no-c-format
 msgid "(token number \"11\"). Example \"NY\""
 msgstr "(토큰 번호 \"11\"). 예: \"NY\""
 
 #. Tag: term
-#: extras_address_standardizer.xml:378
 #, no-c-format
 msgid "NATION"
 msgstr "NATION"
 
 #. Tag: para
-#: extras_address_standardizer.xml:380
 #, no-c-format
 msgid ""
 "(token number \"12\"). This attribute is not used in most reference files. "
@@ -1090,13 +950,11 @@ msgstr ""
 "\"USA\""
 
 #. Tag: term
-#: extras_address_standardizer.xml:384
 #, no-c-format
 msgid "POSTAL"
 msgstr "POSTAL"
 
 #. Tag: para
-#: extras_address_standardizer.xml:386
 #, no-c-format
 msgid ""
 "(token number \"13\"). (SADS elements \"ZIP CODE\" , \"PLUS 4\" ). This "
@@ -1106,13 +964,11 @@ msgstr ""
 "다 우편 번호 모두 이 속성을 이용합니다."
 
 #. Tag: emphasis
-#: extras_address_standardizer.xml:391
 #, no-c-format
 msgid "MICRO_C"
 msgstr "MICRO_C"
 
 #. Tag: para
-#: extras_address_standardizer.xml:392
 #, no-c-format
 msgid ""
 "(token number = \"<emphasis role=\"bold\">1</emphasis>\"). The class of "
@@ -1126,7 +982,6 @@ msgstr ""
 "다."
 
 #. Tag: para
-#: extras_address_standardizer.xml:393
 #, no-c-format
 msgid ""
 "<emphasis role=\"bold\">MICRO_C output tokens</emphasis> (excerpted from "
@@ -1138,25 +993,21 @@ msgstr ""
 "docs/html/pagc-12.html#--r-typ--</ulink> 에서 발췌)."
 
 #. Tag: term
-#: extras_address_standardizer.xml:395
 #, no-c-format
 msgid "HOUSE"
 msgstr "HOUSE"
 
 #. Tag: term
-#: extras_address_standardizer.xml:413
 #, no-c-format
 msgid "street"
 msgstr "street"
 
 #. Tag: emphasis
-#: extras_address_standardizer.xml:430
 #, no-c-format
 msgid "ARC_C"
 msgstr "ARC_C"
 
 #. Tag: para
-#: extras_address_standardizer.xml:431
 #, no-c-format
 msgid ""
 "(token number = \"<emphasis role=\"bold\">2</emphasis>\"). The class of "
@@ -1168,13 +1019,11 @@ msgstr ""
 "MICRO_C 출력 토큰 집합을 이용합니다."
 
 #. Tag: emphasis
-#: extras_address_standardizer.xml:433
 #, no-c-format
 msgid "CIVIC_C"
 msgstr "CIVIC_C"
 
 #. Tag: para
-#: extras_address_standardizer.xml:434
 #, no-c-format
 msgid ""
 "(token number = \"<emphasis role=\"bold\">3</emphasis>\"). The class of "
@@ -1184,13 +1033,11 @@ msgstr ""
 "기 위한 규칙 클래스입니다."
 
 #. Tag: emphasis
-#: extras_address_standardizer.xml:436
 #, no-c-format
 msgid "EXTRA_C"
 msgstr "EXTRA_C"
 
 #. Tag: para
-#: extras_address_standardizer.xml:437
 #, no-c-format
 msgid ""
 "(token number = \"<emphasis role=\"bold\">4</emphasis>\"). The class of "
@@ -1202,7 +1049,6 @@ msgstr ""
 "들을 이용하지 않습니다."
 
 #. Tag: para
-#: extras_address_standardizer.xml:439
 #, no-c-format
 msgid ""
 "<emphasis role=\"bold\">EXTRA_C output tokens</emphasis> (excerpted from "
@@ -1214,19 +1060,16 @@ msgstr ""
 "docs/html/pagc-12.html#--r-typ--</ulink> 에서 발췌)."
 
 #. Tag: term
-#: extras_address_standardizer.xml:441
 #, no-c-format
 msgid "BLDNG"
 msgstr "BLDNG"
 
 #. Tag: para
-#: extras_address_standardizer.xml:443
 #, no-c-format
 msgid "(token number <code>0</code>): Unparsed building identifiers and types."
 msgstr "(토큰 번호 <code>0</code>): 파싱되지 않은 건물 식별자 및 유형입니다."
 
 #. Tag: para
-#: extras_address_standardizer.xml:448
 #, no-c-format
 msgid ""
 "(token number <code>14</code>): The <emphasis role=\"bold\">BOX</emphasis> "
@@ -1234,13 +1077,11 @@ msgid ""
 msgstr ""
 
 #. Tag: term
-#: extras_address_standardizer.xml:451
 #, no-c-format
 msgid "BOXT"
 msgstr "BOXT"
 
 #. Tag: para
-#: extras_address_standardizer.xml:453
 #, no-c-format
 msgid ""
 "(token number <code>15</code>): The <emphasis role=\"bold\">3B</emphasis> in "
@@ -1250,7 +1091,6 @@ msgstr ""
 "role=\"bold\">3B</emphasis>"
 
 #. Tag: para
-#: extras_address_standardizer.xml:458
 #, no-c-format
 msgid ""
 "(token number <code>8</code>): The <emphasis role=\"bold\">RR</emphasis> in "
@@ -1260,7 +1100,6 @@ msgstr ""
 "role=\"bold\">RR</emphasis>"
 
 #. Tag: para
-#: extras_address_standardizer.xml:463
 #, no-c-format
 msgid ""
 "(token number <code>16</code>): The <emphasis role=\"bold\">APT</emphasis> "
@@ -1270,13 +1109,11 @@ msgstr ""
 "role=\"bold\">APT</emphasis>"
 
 #. Tag: term
-#: extras_address_standardizer.xml:466
 #, no-c-format
 msgid "UNITT"
 msgstr "UNITT"
 
 #. Tag: para
-#: extras_address_standardizer.xml:468
 #, no-c-format
 msgid ""
 "(token number <code>17</code>): The <emphasis role=\"bold\">3B</emphasis> in "
@@ -1286,19 +1123,16 @@ msgstr ""
 "role=\"bold\">3B</emphasis>"
 
 #. Tag: term
-#: extras_address_standardizer.xml:471
 #, no-c-format
 msgid "UNKNWN"
 msgstr "UNKNWN"
 
 #. Tag: para
-#: extras_address_standardizer.xml:473
 #, no-c-format
 msgid "(token number <code>9</code>): An otherwise unclassified output."
 msgstr "(토큰 번호 <code>9</code>): 따로 분류되지 않은 출력물입니다."
 
 #. Tag: refpurpose
-#: extras_address_standardizer.xml:483
 #, no-c-format
 msgid ""
 "A lex table is used to classify alphanumeric input and associate that input "
@@ -1310,7 +1144,6 @@ msgstr ""
 "는 데 쓰입니다."
 
 #. Tag: para
-#: extras_address_standardizer.xml:487
 #, no-c-format
 msgid ""
 "A lex (short for lexicon) table is used to classify alphanumeric input and "
@@ -1324,7 +1157,6 @@ msgstr ""
 "<code>1</code> 로 매핑된 것을 찾아볼 수 있습니다."
 
 #. Tag: para
-#: extras_address_standardizer.xml:489
 #, no-c-format
 msgid "A lex has at least the following columns in the table. You may add"
 msgstr ""
@@ -1332,49 +1164,41 @@ msgstr ""
 "가할 수도 있습니다."
 
 #. Tag: term
-#: extras_address_standardizer.xml:497 extras_address_standardizer.xml:539
 #, no-c-format
 msgid "<term>seq</term>"
 msgstr "<term>seq</term>"
 
 #. Tag: para
-#: extras_address_standardizer.xml:499
 #, no-c-format
 msgid "integer: definition number?"
 msgstr "정수형: 정의 번호?"
 
 #. Tag: term
-#: extras_address_standardizer.xml:503 extras_address_standardizer.xml:544
 #, no-c-format
 msgid "word"
 msgstr "word"
 
 #. Tag: para
-#: extras_address_standardizer.xml:505 extras_address_standardizer.xml:546
 #, no-c-format
 msgid "text: the input word"
 msgstr "문자형: 입력 단어"
 
 #. Tag: term
-#: extras_address_standardizer.xml:508 extras_address_standardizer.xml:549
 #, no-c-format
 msgid "stdword"
 msgstr "stdword"
 
 #. Tag: para
-#: extras_address_standardizer.xml:510 extras_address_standardizer.xml:551
 #, no-c-format
 msgid "text: the standardized replacement word"
 msgstr "문자형: 표준화된 대체 단어"
 
 #. Tag: term
-#: extras_address_standardizer.xml:513 extras_address_standardizer.xml:554
 #, no-c-format
 msgid "token"
 msgstr "token"
 
 #. Tag: para
-#: extras_address_standardizer.xml:515 extras_address_standardizer.xml:556
 #, no-c-format
 msgid ""
 "integer: the kind of word it is. Only if it is used in this context will it "
@@ -1386,7 +1210,6 @@ msgstr ""
 "tok--\">PAGC Tokens</ulink> 를 참조하십시오."
 
 #. Tag: refpurpose
-#: extras_address_standardizer.xml:525
 #, no-c-format
 msgid ""
 "A gaz table is used to standardize place names and associate that input with "
@@ -1398,7 +1221,6 @@ msgstr ""
 "입니다."
 
 #. Tag: para
-#: extras_address_standardizer.xml:529
 #, no-c-format
 msgid ""
 "A gaz (short for gazeteer) table is used to standardize place names and "
@@ -1408,7 +1230,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_address_standardizer.xml:531
 #, no-c-format
 msgid ""
 "A gaz table has at least the following columns in the table. You may add "
@@ -1418,27 +1239,23 @@ msgstr ""
 "라 더 많은 열을 추가할 수도 있습니다."
 
 #. Tag: para
-#: extras_address_standardizer.xml:541
 #, no-c-format
 msgid ""
 "integer: definition number? - identifer used for that instance of the word"
 msgstr "정수형: 정의 번호? - 단어의 해당 인스턴스에 쓰이는 식별자"
 
 #. Tag: title
-#: extras_address_standardizer.xml:567
 #, no-c-format
 msgid "Address Standardizer Functions"
 msgstr "주소 표준화 도구 함수"
 
 #. Tag: refpurpose
-#: extras_address_standardizer.xml:573
 #, no-c-format
 msgid ""
 "Returns a json formatted text listing the parse tokens and standardizations"
 msgstr ""
 
 #. Tag: funcprototype
-#: extras_address_standardizer.xml:578
 #, no-c-format
 msgid ""
 "<funcdef>text <function>debug_standardize_address</function></funcdef> "
@@ -1451,7 +1268,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_address_standardizer.xml:592
 #, no-c-format
 msgid ""
 "This is a function for debugging address standardizer rules and lex/gaz "
@@ -1463,13 +1279,11 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_address_standardizer.xml:594
 #, no-c-format
 msgid "For single line addresses use just <varname>micro</varname>"
 msgstr ""
 
 #. Tag: para
-#: extras_address_standardizer.xml:595
 #, no-c-format
 msgid ""
 "For two line address A <varname>micro</varname> consisting of standard first "
@@ -1479,19 +1293,16 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_address_standardizer.xml:597
 #, no-c-format
 msgid "Elements returned in the json document are"
 msgstr ""
 
 #. Tag: term
-#: extras_address_standardizer.xml:600
 #, no-c-format
 msgid "input_tokens"
 msgstr ""
 
 #. Tag: para
-#: extras_address_standardizer.xml:602
 #, no-c-format
 msgid ""
 "For each word in the input address, returns the position of the word, token "
@@ -1501,13 +1312,11 @@ msgid ""
 msgstr ""
 
 #. Tag: term
-#: extras_address_standardizer.xml:608
 #, no-c-format
 msgid "rules"
 msgstr ""
 
 #. Tag: para
-#: extras_address_standardizer.xml:610
 #, no-c-format
 msgid ""
 "The set of rules matching the input and the corresponding score for each. "
@@ -1515,13 +1324,11 @@ msgid ""
 msgstr ""
 
 #. Tag: term
-#: extras_address_standardizer.xml:614
 #, no-c-format
 msgid "<term>stdaddr</term>"
 msgstr ""
 
 #. Tag: para
-#: extras_address_standardizer.xml:616
 #, no-c-format
 msgid ""
 "The standardized address elements <xref linkend=\"stdaddr\"/> that would be "
@@ -1529,32 +1336,26 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_address_standardizer.xml:621
 #, no-c-format
 msgid "Availability: 3.4.0"
 msgstr ""
 
 #. Tag: title
-#: extras_address_standardizer.xml:627 extras_address_standardizer.xml:679
-#: extras_address_standardizer.xml:741
 #, no-c-format
 msgid "Examples"
 msgstr "예시"
 
 #. Tag: para
-#: extras_address_standardizer.xml:628 extras_address_standardizer.xml:742
 #, no-c-format
 msgid "Using address_standardizer_data_us extension"
 msgstr "address_standardizer_data_us 확장 프로그램 이용"
 
 #. Tag: para
-#: extras_address_standardizer.xml:631
 #, no-c-format
 msgid "Variant 1: Single line address and returning the input tokens"
 msgstr ""
 
 #. Tag: para
-#: extras_address_standardizer.xml:635
 #, no-c-format
 msgid ""
 "Variant 2: Multi line address and returning first rule input mappings and "
@@ -1562,14 +1363,11 @@ msgid ""
 msgstr ""
 
 #. Tag: title
-#: extras_address_standardizer.xml:643 extras_address_standardizer.xml:692
-#: extras_address_standardizer.xml:763
 #, no-c-format
 msgid "See Also"
 msgstr "참고"
 
 #. Tag: para
-#: extras_address_standardizer.xml:645 extras_address_standardizer.xml:765
 #, no-c-format
 msgid ""
 ", <xref linkend=\"rulestab\"/>, <xref linkend=\"lextab\"/>, <xref "
@@ -1579,13 +1377,11 @@ msgstr ""
 "linkend=\"gaztab\"/>, <xref linkend=\"Pagc_Normalize_Address\"/>"
 
 #. Tag: refpurpose
-#: extras_address_standardizer.xml:653
 #, no-c-format
 msgid "Takes a 1 line address and breaks into parts"
 msgstr "한 줄로 된 주소를 입력받아 부분들로 분해합니다."
 
 #. Tag: funcprototype
-#: extras_address_standardizer.xml:658
 #, no-c-format
 msgid ""
 "<funcdef>record <function>parse_address</function></funcdef> "
@@ -1595,7 +1391,6 @@ msgstr ""
 "<paramdef><type>text </type> <parameter>address</parameter></paramdef>"
 
 #. Tag: para
-#: extras_address_standardizer.xml:669
 #, no-c-format
 msgid ""
 "Returns takes an address as input, and returns a record output consisting of "
@@ -1606,25 +1401,21 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: extras_address_standardizer.xml:673 extras_address_standardizer.xml:735
 #, no-c-format
 msgid "Availability: 2.2.0"
 msgstr "2.2.0 버전부터 사용할 수 있습니다."
 
 #. Tag: para
-#: extras_address_standardizer.xml:681
 #, no-c-format
 msgid "Single Addresss"
 msgstr "단일 주소"
 
 #. Tag: para
-#: extras_address_standardizer.xml:685
 #, no-c-format
 msgid "Table of addresses"
 msgstr "주소 테이블"
 
 #. Tag: refpurpose
-#: extras_address_standardizer.xml:702
 #, no-c-format
 msgid ""
 "Returns an stdaddr form of an input address utilizing lex, gaz, and rule "
@@ -1634,7 +1425,6 @@ msgstr ""
 "합니다."
 
 #. Tag: para
-#: extras_address_standardizer.xml:729
 #, no-c-format
 msgid ""
 "Returns an <xref linkend=\"stdaddr\"/> form of an input address utilizing "
@@ -1646,13 +1436,11 @@ msgstr ""
 "linkend=\"stdaddr\"/> 형식을 반환합니다."
 
 #. Tag: para
-#: extras_address_standardizer.xml:731
 #, no-c-format
 msgid "Variant 1: Takes an address as a single line."
 msgstr "변종 1: 주소를 단일 행으로 입력받습니다."
 
 #. Tag: para
-#: extras_address_standardizer.xml:732
 #, no-c-format
 msgid ""
 "Variant 2: Takes an address as 2 parts. A <varname>micro</varname> "
@@ -1666,7 +1454,6 @@ msgstr ""
 "으로 이루어진 <varname>macro</varname> 절입니다."
 
 #. Tag: para
-#: extras_address_standardizer.xml:745
 #, no-c-format
 msgid ""
 "Variant 1: Single line address. This doesn't work well with non-US addresses"
@@ -1675,7 +1462,6 @@ msgstr ""
 "않습니다."
 
 #. Tag: para
-#: extras_address_standardizer.xml:748
 #, no-c-format
 msgid ""
 "Using tables packaged with tiger geocoder. This example only works if you "
@@ -1685,7 +1471,6 @@ msgstr ""
 "<varname>postgis_tiger_geocoder</varname> 를 설치했을 경우에만 동작합니다.)"
 
 #. Tag: para
-#: extras_address_standardizer.xml:751
 #, no-c-format
 msgid ""
 "Make easier to read we'll dump output using hstore extension CREATE "
@@ -1696,7 +1481,6 @@ msgstr ""
 "다."
 
 #. Tag: para
-#: extras_address_standardizer.xml:755
 #, no-c-format
 msgid "Variant 2: As a two part Address"
 msgstr "변종 2: 주소를 두 부분으로 입력받습니다."

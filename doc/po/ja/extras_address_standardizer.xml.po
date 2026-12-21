@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PostGIS\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2023-07-18 20:22+0000\n"
+"POT-Creation-Date: 2026-12-21 23:37+0000\n"
 "PO-Revision-Date: 2023-06-21 09:08+0000\n"
 "Last-Translator: Teramoto Ikuhiro <yellow@affrc.go.jp>\n"
 "Language-Team: Japanese <https://weblate.osgeo.org/projects/postgis/"
@@ -20,13 +20,11 @@ msgstr ""
 "X-Generator: Weblate 4.16.4\n"
 
 #. Tag: title
-#: extras_address_standardizer.xml:3
 #, no-c-format
 msgid "Address Standardizer"
 msgstr "住所標準化"
 
 #. Tag: para
-#: extras_address_standardizer.xml:4
 #, no-c-format
 msgid ""
 "This is a fork of the <ulink url=\"http://www.pagcgeo.org/docs/html/pagc-11."
@@ -40,7 +38,6 @@ msgstr ""
 "postgresql\">PAGC PostgreSQL Address Standardizer</ulink>にあります)。"
 
 #. Tag: para
-#: extras_address_standardizer.xml:5
 #, no-c-format
 msgid ""
 "The address standardizer is a single line address parser that takes an input "
@@ -52,7 +49,6 @@ msgstr ""
 "規化します。"
 
 #. Tag: para
-#: extras_address_standardizer.xml:6
 #, no-c-format
 msgid ""
 "The code is built into a single PostgreSQL extension library called "
@@ -72,7 +68,6 @@ msgstr ""
 "address_standardizer_data_us;</code>でインストールできます。"
 
 #. Tag: para
-#: extras_address_standardizer.xml:7
 #, no-c-format
 msgid ""
 "The code for this extension can be found in the PostGIS <filename>extensions/"
@@ -82,7 +77,6 @@ msgstr ""
 "address_standardizer</filename>内にあり、現在は自己充足しています。"
 
 #. Tag: para
-#: extras_address_standardizer.xml:8
 #, no-c-format
 msgid ""
 "For installation instructions refer to: <xref "
@@ -92,13 +86,11 @@ msgstr ""
 "linkend=\"installing_pagc_address_standardizer\"/>を参照してください。"
 
 #. Tag: title
-#: extras_address_standardizer.xml:9
 #, no-c-format
 msgid "How the Parser Works"
 msgstr "パーサの動作"
 
 #. Tag: para
-#: extras_address_standardizer.xml:10
 #, no-c-format
 msgid ""
 "The parser works from right to left looking first at the macro elements for "
@@ -113,13 +105,11 @@ msgstr ""
 "は導入できると思います。"
 
 #. Tag: term
-#: extras_address_standardizer.xml:17
 #, no-c-format
 msgid "Country code"
 msgstr "国別コード"
 
 #. Tag: para
-#: extras_address_standardizer.xml:18
 #, no-c-format
 msgid ""
 "Assumed to be US or CA based on: postcode as US or Canada state/province as "
@@ -129,13 +119,11 @@ msgstr ""
 "い場合は米国とします。"
 
 #. Tag: term
-#: extras_address_standardizer.xml:21
 #, no-c-format
 msgid "Postcode/zipcode"
 msgstr "郵便番号"
 
 #. Tag: para
-#: extras_address_standardizer.xml:22
 #, no-c-format
 msgid ""
 "These are recognized using Perl compatible regular expressions. These regexs "
@@ -146,13 +134,11 @@ msgstr ""
 "あり、必要な際の変更は比較的簡単です。"
 
 #. Tag: term
-#: extras_address_standardizer.xml:27
 #, no-c-format
 msgid "State/province"
 msgstr "州/県"
 
 #. Tag: para
-#: extras_address_standardizer.xml:28
 #, no-c-format
 msgid ""
 "These are recognized using Perl compatible regular expressions. These regexs "
@@ -164,7 +150,6 @@ msgstr ""
 "移動するかも知れません。"
 
 #. Tag: para
-#: extras_address_standardizer.xml:37
 #, no-c-format
 msgid ""
 "This section lists the PostgreSQL data types installed by Address "
@@ -175,13 +160,11 @@ msgstr ""
 "自関数をデザインする時に特に重要となるキャストの振る舞いを記述しています。"
 
 #. Tag: title
-#: extras_address_standardizer.xml:42
 #, no-c-format
 msgid "Address Standardizer Types"
 msgstr "住所標準化の型"
 
 #. Tag: refpurpose
-#: extras_address_standardizer.xml:46
 #, no-c-format
 msgid ""
 "A composite type that consists of the elements of an address. This is the "
@@ -191,16 +174,11 @@ msgstr ""
 "す型です。"
 
 #. Tag: title
-#: extras_address_standardizer.xml:49 extras_address_standardizer.xml:153
-#: extras_address_standardizer.xml:486 extras_address_standardizer.xml:528
-#: extras_address_standardizer.xml:590 extras_address_standardizer.xml:667
-#: extras_address_standardizer.xml:727
 #, no-c-format
 msgid "Description"
 msgstr "説明"
 
 #. Tag: para
-#: extras_address_standardizer.xml:50
 #, no-c-format
 msgid ""
 "A composite type that consists of elements of an address. This is the return "
@@ -213,7 +191,6 @@ msgstr ""
 "html/pagc-12.html#ss12.1\">PAGC Postal Attributes</ulink>から借りています。"
 
 #. Tag: para
-#: extras_address_standardizer.xml:51
 #, no-c-format
 msgid ""
 "The token numbers denote the output reference number in the <xref "
@@ -222,20 +199,16 @@ msgstr ""
 "トークン番号は、<xref linkend=\"rulestab\"/>内の出力参照番号を示します。"
 
 #. Tag: para
-#: extras_address_standardizer.xml:52 extras_address_standardizer.xml:622
-#: extras_address_standardizer.xml:674 extras_address_standardizer.xml:736
 #, no-c-format
 msgid "&address_standardizer_required;"
 msgstr "&address_standardizer_required;"
 
 #. Tag: term
-#: extras_address_standardizer.xml:55
 #, no-c-format
 msgid "building"
 msgstr "building"
 
 #. Tag: para
-#: extras_address_standardizer.xml:57
 #, no-c-format
 msgid ""
 "is text (token number <code>0</code>): Refers to building number or name. "
@@ -245,13 +218,11 @@ msgstr ""
 "いない建物識別子と型です。一般的に、ほとんどの住所では空白です。"
 
 #. Tag: term
-#: extras_address_standardizer.xml:60
 #, no-c-format
 msgid "house_num"
 msgstr "house_num"
 
 #. Tag: para
-#: extras_address_standardizer.xml:62 extras_address_standardizer.xml:397
 #, no-c-format
 msgid ""
 "is a text (token number <code>1</code>): This is the street number on a "
@@ -261,13 +232,11 @@ msgstr ""
 "Street</code>では <emphasis>75</emphasis>にあたります。"
 
 #. Tag: term
-#: extras_address_standardizer.xml:65 extras_address_standardizer.xml:400
 #, no-c-format
 msgid "predir"
 msgstr "predir"
 
 #. Tag: para
-#: extras_address_standardizer.xml:66 extras_address_standardizer.xml:401
 #, no-c-format
 msgid ""
 "is text (token number <code>2</code>): STREET NAME PRE-DIRECTIONAL such as "
@@ -277,13 +246,11 @@ msgstr ""
 "リート名の方角前置語です。"
 
 #. Tag: term
-#: extras_address_standardizer.xml:68 extras_address_standardizer.xml:403
 #, no-c-format
 msgid "qual"
 msgstr "qual"
 
 #. Tag: para
-#: extras_address_standardizer.xml:70 extras_address_standardizer.xml:405
 #, no-c-format
 msgid ""
 "is text (token number <code>3</code>): STREET NAME PRE-MODIFIER Example "
@@ -293,13 +260,11 @@ msgstr ""
 "<code>3715 OLD HIGHWAY 99</code>では<emphasis>OLD</emphasis>にあたります。"
 
 #. Tag: term
-#: extras_address_standardizer.xml:73 extras_address_standardizer.xml:408
 #, no-c-format
 msgid "pretype"
 msgstr "pretype"
 
 #. Tag: para
-#: extras_address_standardizer.xml:75 extras_address_standardizer.xml:410
 #, no-c-format
 msgid "is text (token number <code>4</code>): STREET PREFIX TYPE"
 msgstr ""
@@ -307,25 +272,21 @@ msgstr ""
 "詞の種別)"
 
 #. Tag: term
-#: extras_address_standardizer.xml:78
 #, no-c-format
 msgid "name"
 msgstr "name"
 
 #. Tag: para
-#: extras_address_standardizer.xml:80 extras_address_standardizer.xml:415
 #, no-c-format
 msgid "is text (token number <code>5</code>): STREET NAME"
 msgstr "文字列 (トークン番号 <code>5</code>): ストリート名"
 
 #. Tag: term
-#: extras_address_standardizer.xml:83 extras_address_standardizer.xml:418
 #, no-c-format
 msgid "suftype"
 msgstr "suftype"
 
 #. Tag: para
-#: extras_address_standardizer.xml:85 extras_address_standardizer.xml:420
 #, no-c-format
 msgid ""
 "is text (token number <code>6</code>): STREET POST TYPE e.g. St, Ave, Cir. A "
@@ -337,13 +298,11 @@ msgstr ""
 "<emphasis>STREET</emphasis>が該当します。"
 
 #. Tag: term
-#: extras_address_standardizer.xml:88 extras_address_standardizer.xml:423
 #, no-c-format
 msgid "sufdir"
 msgstr "sufdir"
 
 #. Tag: para
-#: extras_address_standardizer.xml:90 extras_address_standardizer.xml:425
 #, no-c-format
 msgid ""
 "is text (token number <code>7</code>): STREET POST-DIRECTIONAL A directional "
@@ -355,13 +314,11 @@ msgstr ""
 "code>では<emphasis>WEST</emphasis>が該当します。"
 
 #. Tag: term
-#: extras_address_standardizer.xml:93
 #, no-c-format
 msgid "ruralroute"
 msgstr "ruralroute"
 
 #. Tag: para
-#: extras_address_standardizer.xml:95
 #, no-c-format
 msgid ""
 "is text (token number <code>8</code>): RURAL ROUTE . Example <emphasis>7</"
@@ -371,38 +328,32 @@ msgstr ""
 "<emphasis>8</emphasis>が<code>RR 7</code>では該当します。"
 
 #. Tag: term
-#: extras_address_standardizer.xml:98
 #, no-c-format
 msgid "extra"
 msgstr "extra"
 
 #. Tag: para
-#: extras_address_standardizer.xml:100
 #, no-c-format
 msgid "is text: Extra information like Floor number."
 msgstr "文字列: 階番号のような追加的情報です。"
 
 #. Tag: term
-#: extras_address_standardizer.xml:103
 #, no-c-format
 msgid "city"
 msgstr "city"
 
 #. Tag: para
-#: extras_address_standardizer.xml:105
 #, no-c-format
 msgid "is text (token number <code>10</code>): Example Boston."
 msgstr ""
 "文字列 (トークン番号 <code>10</code>): 市名です。Boston等が該当します。"
 
 #. Tag: term
-#: extras_address_standardizer.xml:108
 #, no-c-format
 msgid "state"
 msgstr "state"
 
 #. Tag: para
-#: extras_address_standardizer.xml:110
 #, no-c-format
 msgid ""
 "is text (token number <code>11</code>): Example <code>MASSACHUSETTS</code>"
@@ -411,13 +362,11 @@ msgstr ""
 "該当します。"
 
 #. Tag: term
-#: extras_address_standardizer.xml:113
 #, no-c-format
 msgid "country"
 msgstr "country"
 
 #. Tag: para
-#: extras_address_standardizer.xml:115
 #, no-c-format
 msgid "is text (token number <code>12</code>): Example <code>USA</code>"
 msgstr ""
@@ -425,13 +374,11 @@ msgstr ""
 "す。"
 
 #. Tag: term
-#: extras_address_standardizer.xml:118
 #, no-c-format
 msgid "postcode"
 msgstr "postcode"
 
 #. Tag: para
-#: extras_address_standardizer.xml:120
 #, no-c-format
 msgid ""
 "is text POSTAL CODE (ZIP CODE) (token number <code>13</code>): Example "
@@ -441,13 +388,11 @@ msgstr ""
 "<code>02109</code>等です。"
 
 #. Tag: term
-#: extras_address_standardizer.xml:123
 #, no-c-format
 msgid "<term>box</term>"
 msgstr "<term>box</term>"
 
 #. Tag: para
-#: extras_address_standardizer.xml:125
 #, no-c-format
 msgid ""
 "is text POSTAL BOX NUMBER (token number <code>14 and 15</code>): Example "
@@ -457,13 +402,11 @@ msgstr ""
 "<code>02109</code>等です。"
 
 #. Tag: term
-#: extras_address_standardizer.xml:128
 #, no-c-format
 msgid "unit"
 msgstr "unit"
 
 #. Tag: para
-#: extras_address_standardizer.xml:130
 #, no-c-format
 msgid ""
 "is text Apartment number or Suite Number (token number <code>17</code>): "
@@ -473,7 +416,6 @@ msgstr ""
 "<emphasis>3B</emphasis>が該当します。"
 
 #. Tag: para
-#: extras_address_standardizer.xml:141
 #, no-c-format
 msgid ""
 "This section lists the PostgreSQL table formats used by the "
@@ -490,7 +432,6 @@ msgstr ""
 "所標準化関数に渡されます。"
 
 #. Tag: para
-#: extras_address_standardizer.xml:143
 #, no-c-format
 msgid ""
 "The packaged extension <varname>address_standardizer_data_us</varname> "
@@ -500,13 +441,11 @@ msgstr ""
 "には、米国の住所標準化のためのデータがあります。"
 
 #. Tag: title
-#: extras_address_standardizer.xml:146
 #, no-c-format
 msgid "Address Standardizer Tables"
 msgstr "住所標準化テーブル"
 
 #. Tag: refpurpose
-#: extras_address_standardizer.xml:150
 #, no-c-format
 msgid ""
 "The rules table contains a set of rules that maps address input sequence "
@@ -519,7 +458,6 @@ msgstr ""
 "クン、-1、規則の種類を示す数字、規則の階級、からなります。"
 
 #. Tag: para
-#: extras_address_standardizer.xml:154
 #, no-c-format
 msgid ""
 "A rules table must have at least the following columns, though you are "
@@ -529,27 +467,21 @@ msgstr ""
 "してもかまいません。"
 
 #. Tag: term
-#: extras_address_standardizer.xml:158 extras_address_standardizer.xml:492
-#: extras_address_standardizer.xml:534
 #, no-c-format
 msgid "<term>id</term>"
 msgstr "<term>id</term>"
 
 #. Tag: para
-#: extras_address_standardizer.xml:160 extras_address_standardizer.xml:494
-#: extras_address_standardizer.xml:536
 #, no-c-format
 msgid "Primary key of table"
 msgstr "テーブルの主キー"
 
 #. Tag: term
-#: extras_address_standardizer.xml:163
 #, no-c-format
 msgid "rule"
 msgstr "rule"
 
 #. Tag: para
-#: extras_address_standardizer.xml:165
 #, no-c-format
 msgid ""
 "text field denoting the rule. Details at <ulink url=\"http://www.pagcgeo.org/"
@@ -561,7 +493,6 @@ msgstr ""
 "情報があります。"
 
 #. Tag: para
-#: extras_address_standardizer.xml:166
 #, no-c-format
 msgid ""
 "A rule consists of a set of non-negative integers representing input tokens, "
@@ -575,7 +506,6 @@ msgstr ""
 "る集合が入ります。規則は0 (最低)から17 (最高)まであります。"
 
 #. Tag: para
-#: extras_address_standardizer.xml:167
 #, no-c-format
 msgid ""
 "So for example the rule <code>2 0 2 22 3 -1 5 5 6 7 3 -1 2 6</code> maps to "
@@ -589,7 +519,6 @@ msgstr ""
 "則はARC_Cで、階級は6となります。"
 
 #. Tag: para
-#: extras_address_standardizer.xml:168
 #, no-c-format
 msgid ""
 "Numbers for corresponding output tokens are listed in <xref "
@@ -597,13 +526,11 @@ msgid ""
 msgstr "対応する出力トークンは<xref linkend=\"stdaddr\"/>に挙げています。"
 
 #. Tag: title
-#: extras_address_standardizer.xml:174
 #, no-c-format
 msgid "Input Tokens"
 msgstr "入力トークン"
 
 #. Tag: para
-#: extras_address_standardizer.xml:175
 #, no-c-format
 msgid ""
 "Each rule starts with a set of input tokens followed by a terminator "
@@ -616,19 +543,16 @@ msgstr ""
 "Tokens</ulink>から引用した正当な入力トークンは次の通りです。"
 
 #. Tag: emphasis
-#: extras_address_standardizer.xml:176
 #, no-c-format
 msgid "Form-Based Input Tokens"
 msgstr "書式ベースの入力トークン"
 
 #. Tag: term
-#: extras_address_standardizer.xml:179
 #, no-c-format
 msgid "AMPERS"
 msgstr "AMPERS"
 
 #. Tag: para
-#: extras_address_standardizer.xml:181
 #, no-c-format
 msgid ""
 "(13). The ampersand (&amp;) is frequently used to abbreviate the word "
@@ -638,37 +562,31 @@ msgstr ""
 "す。"
 
 #. Tag: term
-#: extras_address_standardizer.xml:186
 #, no-c-format
 msgid "DASH"
 msgstr "DASH"
 
 #. Tag: para
-#: extras_address_standardizer.xml:188
 #, no-c-format
 msgid "(9). A punctuation character."
 msgstr "(9) 区切り記号。"
 
 #. Tag: term
-#: extras_address_standardizer.xml:193
 #, no-c-format
 msgid "DOUBLE"
 msgstr "DOUBLE"
 
 #. Tag: para
-#: extras_address_standardizer.xml:195
 #, no-c-format
 msgid "(21). A sequence of two letters. Often used as identifiers."
 msgstr "(21) 二つの文字の順列。しばしば識別子に用いられます。"
 
 #. Tag: term
-#: extras_address_standardizer.xml:200
 #, no-c-format
 msgid "FRACT"
 msgstr "FRACT"
 
 #. Tag: para
-#: extras_address_standardizer.xml:202
 #, no-c-format
 msgid "(25). Fractions are sometimes used in civic numbers or unit numbers."
 msgstr ""
@@ -676,13 +594,11 @@ msgstr ""
 "号)で使われます。"
 
 #. Tag: term
-#: extras_address_standardizer.xml:207
 #, no-c-format
 msgid "MIXED"
 msgstr "MIXED"
 
 #. Tag: para
-#: extras_address_standardizer.xml:209
 #, no-c-format
 msgid ""
 "(23). An alphanumeric string that contains both letters and digits. Used for "
@@ -690,25 +606,21 @@ msgid ""
 msgstr "(23) 英数文字列。識別子に用います。"
 
 #. Tag: term
-#: extras_address_standardizer.xml:214
 #, no-c-format
 msgid "NUMBER"
 msgstr "NUMBER"
 
 #. Tag: para
-#: extras_address_standardizer.xml:216
 #, no-c-format
 msgid "(0). A string of digits."
 msgstr "(0) 数字からなる文字列。"
 
 #. Tag: term
-#: extras_address_standardizer.xml:221 extras_address_standardizer.xml:228
 #, no-c-format
 msgid "<term>ORD</term>"
 msgstr "<term>ORD</term>"
 
 #. Tag: para
-#: extras_address_standardizer.xml:223
 #, no-c-format
 msgid "(15). Representations such as First or 1st. Often used in street names."
 msgstr ""
@@ -716,19 +628,16 @@ msgstr ""
 "で使われています。"
 
 #. Tag: para
-#: extras_address_standardizer.xml:230
 #, no-c-format
 msgid "(18). A single letter."
 msgstr "(18) 一つの文字。"
 
 #. Tag: term
-#: extras_address_standardizer.xml:235
 #, no-c-format
 msgid "WORD"
 msgstr "WORD"
 
 #. Tag: para
-#: extras_address_standardizer.xml:237
 #, no-c-format
 msgid ""
 "(1). A word is a string of letters of arbitrary length. A single letter can "
@@ -737,19 +646,16 @@ msgstr ""
 "(1) 任意長を持つ文字列です。一つの文字はSINGLEおよびWORDの両方になりえます。"
 
 #. Tag: emphasis
-#: extras_address_standardizer.xml:242
 #, no-c-format
 msgid "Function-based Input Tokens"
 msgstr "機能ベースの入力トークン"
 
 #. Tag: term
-#: extras_address_standardizer.xml:245 extras_address_standardizer.xml:446
 #, no-c-format
 msgid "BOXH"
 msgstr "BOXH"
 
 #. Tag: para
-#: extras_address_standardizer.xml:247
 #, no-c-format
 msgid ""
 "(14). Words used to denote post office boxes. For example <emphasis>Box</"
@@ -759,13 +665,11 @@ msgstr ""
 "は<emphasis>PO Box</emphasis>です。"
 
 #. Tag: term
-#: extras_address_standardizer.xml:252
 #, no-c-format
 msgid "BUILDH"
 msgstr "BUILDH"
 
 #. Tag: para
-#: extras_address_standardizer.xml:254
 #, no-c-format
 msgid ""
 "(19). Words used to denote buildings or building complexes, usually as a "
@@ -776,13 +680,11 @@ msgstr ""
 "<emphasis>Tower 7A</emphasis>では<emphasis>Tower</emphasis>が該当します。"
 
 #. Tag: term
-#: extras_address_standardizer.xml:259
 #, no-c-format
 msgid "BUILDT"
 msgstr "BUILDT"
 
 #. Tag: para
-#: extras_address_standardizer.xml:261
 #, no-c-format
 msgid ""
 "(24). Words and abbreviations used to denote buildings or building "
@@ -793,13 +695,11 @@ msgstr ""
 "ります。たとえば<emphasis>Shopping Centre</emphasis>です。"
 
 #. Tag: term
-#: extras_address_standardizer.xml:266
 #, no-c-format
 msgid "DIRECT"
 msgstr "DIRECT"
 
 #. Tag: para
-#: extras_address_standardizer.xml:268
 #, no-c-format
 msgid ""
 "(22). Words used to denote directions, for example <emphasis>North</"
@@ -807,25 +707,21 @@ msgid ""
 msgstr "(22) 方位を示す語です。たとえば <emphasis>North</emphasis>です。"
 
 #. Tag: term
-#: extras_address_standardizer.xml:273
 #, no-c-format
 msgid "MILE"
 msgstr "MILE"
 
 #. Tag: para
-#: extras_address_standardizer.xml:275
 #, no-c-format
 msgid "(20). Words used to denote milepost addresses."
 msgstr "(20) 距離標の住所を示す語です。"
 
 #. Tag: term
-#: extras_address_standardizer.xml:280
 #, no-c-format
 msgid "ROAD"
 msgstr "ROAD"
 
 #. Tag: para
-#: extras_address_standardizer.xml:282
 #, no-c-format
 msgid ""
 "(6). Words and abbreviations used to denote highways and roads. For example: "
@@ -835,13 +731,11 @@ msgstr ""
 "emphasis>の<emphasis>Interstate</emphasis>です。"
 
 #. Tag: term
-#: extras_address_standardizer.xml:287 extras_address_standardizer.xml:456
 #, no-c-format
 msgid "<term>RR</term>"
 msgstr "<term>RR</term>"
 
 #. Tag: para
-#: extras_address_standardizer.xml:289
 #, no-c-format
 msgid ""
 "(8). Words and abbreviations used to denote rural routes. <emphasis>RR</"
@@ -850,75 +744,60 @@ msgstr ""
 "(8) 地方集配路線を示す語または略語です。たとえば<emphasis>RR</emphasis>です。"
 
 #. Tag: term
-#: extras_address_standardizer.xml:294
 #, no-c-format
 msgid "TYPE"
 msgstr "TYPE"
 
 #. Tag: para
-#: extras_address_standardizer.xml:296
 #, no-c-format
 msgid ""
-"(2). Words and abbreviation used to denote street typess. For example: "
+"(2). Words and abbreviations used to denote street types. For example: "
 "<emphasis>ST</emphasis> or <emphasis>AVE</emphasis>."
 msgstr ""
-"(2) ストリート種別を示す語または略語です。たとえば<emphasis>ST</emphasis>や"
-"<emphasis>AVE</emphasis>です。"
 
 #. Tag: term
-#: extras_address_standardizer.xml:301 extras_address_standardizer.xml:461
 #, no-c-format
 msgid "UNITH"
 msgstr "UNITH"
 
 #. Tag: para
-#: extras_address_standardizer.xml:303
 #, no-c-format
 msgid ""
-"(16). Words and abbreviation used to denote internal subaddresses. For "
+"(16). Words and abbreviations used to denote internal subaddresses. For "
 "example, <emphasis>APT</emphasis> or <emphasis>UNIT</emphasis>."
 msgstr ""
-"(16) 内部の部分住所を示す語または略語です。たとえば<emphasis>APT</emphasis>や"
-"<emphasis>UNIT</emphasis>です。"
 
 #. Tag: emphasis
-#: extras_address_standardizer.xml:308
 #, no-c-format
 msgid "Postal Type Input Tokens"
 msgstr "郵便型入力トークン"
 
 #. Tag: term
-#: extras_address_standardizer.xml:311
 #, no-c-format
 msgid "QUINT"
 msgstr "QUINT"
 
 #. Tag: para
-#: extras_address_standardizer.xml:313
 #, no-c-format
 msgid "(28). A 5 digit number. Identifies a Zip Code"
 msgstr "(28) 5桁の番号。ZIPコードです。"
 
 #. Tag: term
-#: extras_address_standardizer.xml:318
 #, no-c-format
 msgid "QUAD"
 msgstr "QUAD"
 
 #. Tag: para
-#: extras_address_standardizer.xml:320
 #, no-c-format
 msgid "(29). A 4 digit number. Identifies ZIP4."
 msgstr "(29) 4桁の番号。ZIP4です。"
 
 #. Tag: term
-#: extras_address_standardizer.xml:325
 #, no-c-format
 msgid "<term>PCH</term>"
 msgstr "<term>PCH</term>"
 
 #. Tag: para
-#: extras_address_standardizer.xml:327
 #, no-c-format
 msgid ""
 "(27). A 3 character sequence of letter number letter. Identifies an FSA, the "
@@ -927,13 +806,11 @@ msgstr ""
 "(27) 英数3文字の順列です。カナダの郵便番号の先頭3文字であるFSAを示します。"
 
 #. Tag: term
-#: extras_address_standardizer.xml:332
 #, no-c-format
 msgid "<term>PCT</term>"
 msgstr "<term>PCT</term>"
 
 #. Tag: para
-#: extras_address_standardizer.xml:334
 #, no-c-format
 msgid ""
 "(26). A 3 character sequence of number letter number. Identifies an LDU, the "
@@ -941,13 +818,11 @@ msgid ""
 msgstr "(26) 英数3文字の順列です。カナダの郵便番号の末尾3文字です。"
 
 #. Tag: emphasis
-#: extras_address_standardizer.xml:339
 #, no-c-format
 msgid "Stopwords"
 msgstr "ストップワード"
 
 #. Tag: para
-#: extras_address_standardizer.xml:340
 #, no-c-format
 msgid ""
 "STOPWORDS combine with WORDS. In rules a string of multiple WORDs and "
@@ -957,13 +832,11 @@ msgstr ""
 "STOPWORDの列は、単一のWORDトークンで表現されます。"
 
 #. Tag: term
-#: extras_address_standardizer.xml:343
 #, no-c-format
 msgid "STOPWORD"
 msgstr "STOPWORD"
 
 #. Tag: para
-#: extras_address_standardizer.xml:345
 #, no-c-format
 msgid ""
 "(7). A word with low lexical significance, that can be omitted in parsing. "
@@ -973,13 +846,11 @@ msgstr ""
 "が該当します。"
 
 #. Tag: title
-#: extras_address_standardizer.xml:354
 #, no-c-format
 msgid "Output Tokens"
 msgstr "出力トークン"
 
 #. Tag: para
-#: extras_address_standardizer.xml:355
 #, no-c-format
 msgid ""
 "After the first -1 (terminator), follows the output tokens and their order, "
@@ -994,13 +865,11 @@ msgstr ""
 "<xref linkend=\"rule_types_rank\"/>に挙げています。"
 
 #. Tag: title
-#: extras_address_standardizer.xml:358
 #, no-c-format
 msgid "Rule Types and Rank"
 msgstr "規則種別と階級"
 
 #. Tag: para
-#: extras_address_standardizer.xml:359
 #, no-c-format
 msgid ""
 "The final part of the rule is the rule type which is denoted by one of the "
@@ -1011,13 +880,11 @@ msgstr ""
 "階級が続きます。規則は0 (最低) から17 (最高)までに階級付けされます。"
 
 #. Tag: emphasis
-#: extras_address_standardizer.xml:361
 #, no-c-format
 msgid "MACRO_C"
 msgstr "MACRO_C"
 
 #. Tag: para
-#: extras_address_standardizer.xml:362
 #, no-c-format
 msgid ""
 "(token number = \"<emphasis role=\"bold\">0</emphasis>\"). The class of "
@@ -1027,7 +894,6 @@ msgstr ""
 "STATE ZIP</emphasis>のようなMACRO節をパースするための規則のクラス。"
 
 #. Tag: para
-#: extras_address_standardizer.xml:363
 #, no-c-format
 msgid ""
 "<emphasis role=\"bold\">MACRO_C output tokens</emphasis> (excerpted from "
@@ -1039,38 +905,32 @@ msgstr ""
 "docs/html/pagc-12.html#--r-typ--</ulink>からの引用)"
 
 #. Tag: term
-#: extras_address_standardizer.xml:366
 #, no-c-format
 msgid "CITY"
 msgstr "CITY"
 
 #. Tag: para
-#: extras_address_standardizer.xml:368
 #, no-c-format
 msgid "(token number \"10\"). Example \"Albany\""
 msgstr ""
 "(トークン番号 \"10\") たとえば\"Albany\" (訳注: ニューヨーク州の州都)等。"
 
 #. Tag: term
-#: extras_address_standardizer.xml:372
 #, no-c-format
 msgid "STATE"
 msgstr "STATE"
 
 #. Tag: para
-#: extras_address_standardizer.xml:374
 #, no-c-format
 msgid "(token number \"11\"). Example \"NY\""
 msgstr "(トークン番号 \"11\") たとえば\"NY\" (訳注: ニューヨーク州)等。"
 
 #. Tag: term
-#: extras_address_standardizer.xml:378
 #, no-c-format
 msgid "NATION"
 msgstr "NATION"
 
 #. Tag: para
-#: extras_address_standardizer.xml:380
 #, no-c-format
 msgid ""
 "(token number \"12\"). This attribute is not used in most reference files. "
@@ -1080,13 +940,11 @@ msgstr ""
 "\"USA\"等。"
 
 #. Tag: term
-#: extras_address_standardizer.xml:384
 #, no-c-format
 msgid "POSTAL"
 msgstr "POSTAL"
 
 #. Tag: para
-#: extras_address_standardizer.xml:386
 #, no-c-format
 msgid ""
 "(token number \"13\"). (SADS elements \"ZIP CODE\" , \"PLUS 4\" ). This "
@@ -1096,13 +954,11 @@ msgstr ""
 "便番号)とカナダ郵便番号の両方で使われます。"
 
 #. Tag: emphasis
-#: extras_address_standardizer.xml:391
 #, no-c-format
 msgid "MICRO_C"
 msgstr "MICRO_C"
 
 #. Tag: para
-#: extras_address_standardizer.xml:392
 #, no-c-format
 msgid ""
 "(token number = \"<emphasis role=\"bold\">1</emphasis>\"). The class of "
@@ -1115,7 +971,6 @@ msgstr ""
 "規則のクラス (ARC_CとCIVIC_Cの和)。建物フェーズでは使われません。"
 
 #. Tag: para
-#: extras_address_standardizer.xml:393
 #, no-c-format
 msgid ""
 "<emphasis role=\"bold\">MICRO_C output tokens</emphasis> (excerpted from "
@@ -1127,25 +982,21 @@ msgstr ""
 "docs/html/pagc-12.html#--r-typ--</ulink>からの引用)"
 
 #. Tag: term
-#: extras_address_standardizer.xml:395
 #, no-c-format
 msgid "HOUSE"
 msgstr "HOUSE"
 
 #. Tag: term
-#: extras_address_standardizer.xml:413
 #, no-c-format
 msgid "street"
 msgstr "street"
 
 #. Tag: emphasis
-#: extras_address_standardizer.xml:430
 #, no-c-format
 msgid "ARC_C"
 msgstr "ARC_C"
 
 #. Tag: para
-#: extras_address_standardizer.xml:431
 #, no-c-format
 msgid ""
 "(token number = \"<emphasis role=\"bold\">2</emphasis>\"). The class of "
@@ -1157,13 +1008,11 @@ msgstr ""
 "トークン集合と同じです。"
 
 #. Tag: emphasis
-#: extras_address_standardizer.xml:433
 #, no-c-format
 msgid "CIVIC_C"
 msgstr "CIVIC_C"
 
 #. Tag: para
-#: extras_address_standardizer.xml:434
 #, no-c-format
 msgid ""
 "(token number = \"<emphasis role=\"bold\">3</emphasis>\"). The class of "
@@ -1173,13 +1022,11 @@ msgstr ""
 "るための規則のクラス。"
 
 #. Tag: emphasis
-#: extras_address_standardizer.xml:436
 #, no-c-format
 msgid "EXTRA_C"
 msgstr "EXTRA_C"
 
 #. Tag: para
-#: extras_address_standardizer.xml:437
 #, no-c-format
 msgid ""
 "(token number = \"<emphasis role=\"bold\">4</emphasis>\"). The class of "
@@ -1190,7 +1037,6 @@ msgstr ""
 "ディングから除かれる属性)をパースするための規則のクラス。"
 
 #. Tag: para
-#: extras_address_standardizer.xml:439
 #, no-c-format
 msgid ""
 "<emphasis role=\"bold\">EXTRA_C output tokens</emphasis> (excerpted from "
@@ -1202,19 +1048,16 @@ msgstr ""
 "docs/html/pagc-12.html#--r-typ--</ulink>からの引用)"
 
 #. Tag: term
-#: extras_address_standardizer.xml:441
 #, no-c-format
 msgid "BLDNG"
 msgstr "BLDNG"
 
 #. Tag: para
-#: extras_address_standardizer.xml:443
 #, no-c-format
 msgid "(token number <code>0</code>): Unparsed building identifiers and types."
 msgstr "(トークン番号 <code>0</code>): パースされていない建物識別子と種別。"
 
 #. Tag: para
-#: extras_address_standardizer.xml:448
 #, no-c-format
 msgid ""
 "(token number <code>14</code>): The <emphasis role=\"bold\">BOX</emphasis> "
@@ -1224,13 +1067,11 @@ msgstr ""
 "role=\"bold\">BOX</emphasis>にあたります。"
 
 #. Tag: term
-#: extras_address_standardizer.xml:451
 #, no-c-format
 msgid "BOXT"
 msgstr "BOXT"
 
 #. Tag: para
-#: extras_address_standardizer.xml:453
 #, no-c-format
 msgid ""
 "(token number <code>15</code>): The <emphasis role=\"bold\">3B</emphasis> in "
@@ -1240,7 +1081,6 @@ msgstr ""
 "role=\"bold\">3B</emphasis>にあたります。"
 
 #. Tag: para
-#: extras_address_standardizer.xml:458
 #, no-c-format
 msgid ""
 "(token number <code>8</code>): The <emphasis role=\"bold\">RR</emphasis> in "
@@ -1250,7 +1090,6 @@ msgstr ""
 "role=\"bold\">RR</emphasis>にあたります。"
 
 #. Tag: para
-#: extras_address_standardizer.xml:463
 #, no-c-format
 msgid ""
 "(token number <code>16</code>): The <emphasis role=\"bold\">APT</emphasis> "
@@ -1260,13 +1099,11 @@ msgstr ""
 "role=\"bold\">APT</emphasis>にあたります。"
 
 #. Tag: term
-#: extras_address_standardizer.xml:466
 #, no-c-format
 msgid "UNITT"
 msgstr "UNITT"
 
 #. Tag: para
-#: extras_address_standardizer.xml:468
 #, no-c-format
 msgid ""
 "(token number <code>17</code>): The <emphasis role=\"bold\">3B</emphasis> in "
@@ -1276,19 +1113,16 @@ msgstr ""
 "role=\"bold\">3B</emphasis>にあたります。"
 
 #. Tag: term
-#: extras_address_standardizer.xml:471
 #, no-c-format
 msgid "UNKNWN"
 msgstr "UNKNWN"
 
 #. Tag: para
-#: extras_address_standardizer.xml:473
 #, no-c-format
 msgid "(token number <code>9</code>): An otherwise unclassified output."
 msgstr "(トークン番号<code>9</code>): その他分類対象外の出力。"
 
 #. Tag: refpurpose
-#: extras_address_standardizer.xml:483
 #, no-c-format
 msgid ""
 "A lex table is used to classify alphanumeric input and associate that input "
@@ -1299,7 +1133,6 @@ msgstr ""
 "linkend=\"rule_input_tokens\"/> 参照)と (b) 標準化表現 とに関連付けます。"
 
 #. Tag: para
-#: extras_address_standardizer.xml:487
 #, no-c-format
 msgid ""
 "A lex (short for lexicon) table is used to classify alphanumeric input and "
@@ -1313,55 +1146,46 @@ msgstr ""
 "対応付けされます。"
 
 #. Tag: para
-#: extras_address_standardizer.xml:489
 #, no-c-format
 msgid "A lex has at least the following columns in the table. You may add"
 msgstr "lexは少なくとも次のカラムを持ちます。追加できます。"
 
 #. Tag: term
-#: extras_address_standardizer.xml:497 extras_address_standardizer.xml:539
 #, no-c-format
 msgid "<term>seq</term>"
 msgstr "<term>seq</term>"
 
 #. Tag: para
-#: extras_address_standardizer.xml:499
 #, no-c-format
 msgid "integer: definition number?"
 msgstr "整数: 定義番号？"
 
 #. Tag: term
-#: extras_address_standardizer.xml:503 extras_address_standardizer.xml:544
 #, no-c-format
 msgid "word"
 msgstr "word"
 
 #. Tag: para
-#: extras_address_standardizer.xml:505 extras_address_standardizer.xml:546
 #, no-c-format
 msgid "text: the input word"
 msgstr "文字列: 入力単語"
 
 #. Tag: term
-#: extras_address_standardizer.xml:508 extras_address_standardizer.xml:549
 #, no-c-format
 msgid "stdword"
 msgstr "stdword"
 
 #. Tag: para
-#: extras_address_standardizer.xml:510 extras_address_standardizer.xml:551
 #, no-c-format
 msgid "text: the standardized replacement word"
 msgstr "文字列: 正規化した置き換え語"
 
 #. Tag: term
-#: extras_address_standardizer.xml:513 extras_address_standardizer.xml:554
 #, no-c-format
 msgid "token"
 msgstr "token"
 
 #. Tag: para
-#: extras_address_standardizer.xml:515 extras_address_standardizer.xml:556
 #, no-c-format
 msgid ""
 "integer: the kind of word it is. Only if it is used in this context will it "
@@ -1373,7 +1197,6 @@ msgstr ""
 "Tokens</ulink>を参照して下さい。"
 
 #. Tag: refpurpose
-#: extras_address_standardizer.xml:525
 #, no-c-format
 msgid ""
 "A gaz table is used to standardize place names and associate that input with "
@@ -1385,7 +1208,6 @@ msgstr ""
 "を関連付けるために使われます。"
 
 #. Tag: para
-#: extras_address_standardizer.xml:529
 #, no-c-format
 msgid ""
 "A gaz (short for gazeteer) table is used to standardize place names and "
@@ -1398,7 +1220,6 @@ msgstr ""
 "たとえば、米国にいる場合には、州名と略称を持つものをダウンロードできます。"
 
 #. Tag: para
-#: extras_address_standardizer.xml:531
 #, no-c-format
 msgid ""
 "A gaz table has at least the following columns in the table. You may add "
@@ -1408,27 +1229,23 @@ msgstr ""
 "できます。"
 
 #. Tag: para
-#: extras_address_standardizer.xml:541
 #, no-c-format
 msgid ""
 "integer: definition number? - identifer used for that instance of the word"
 msgstr "整数: 定義番号？ - 語のインスタンスに使われる識別子"
 
 #. Tag: title
-#: extras_address_standardizer.xml:567
 #, no-c-format
 msgid "Address Standardizer Functions"
 msgstr "住所標準化関数"
 
 #. Tag: refpurpose
-#: extras_address_standardizer.xml:573
 #, no-c-format
 msgid ""
 "Returns a json formatted text listing the parse tokens and standardizations"
 msgstr "パースしたトークンと標準化のリストをJSON形式の文字列で返します"
 
 #. Tag: funcprototype
-#: extras_address_standardizer.xml:578
 #, no-c-format
 msgid ""
 "<funcdef>text <function>debug_standardize_address</function></funcdef> "
@@ -1448,7 +1265,6 @@ msgstr ""
 "parameter></paramdef>"
 
 #. Tag: para
-#: extras_address_standardizer.xml:592
 #, no-c-format
 msgid ""
 "This is a function for debugging address standardizer rules and lex/gaz "
@@ -1465,13 +1281,11 @@ msgstr ""
 "す。"
 
 #. Tag: para
-#: extras_address_standardizer.xml:594
 #, no-c-format
 msgid "For single line addresses use just <varname>micro</varname>"
 msgstr "単一行の住所は<varname>micro</varname>だけを使います"
 
 #. Tag: para
-#: extras_address_standardizer.xml:595
 #, no-c-format
 msgid ""
 "For two line address A <varname>micro</varname> consisting of standard first "
@@ -1484,19 +1298,16 @@ msgstr ""
 "country</code>等で構成されるmacroからなります。"
 
 #. Tag: para
-#: extras_address_standardizer.xml:597
 #, no-c-format
 msgid "Elements returned in the json document are"
 msgstr "JSON文書で返される要素は次の通りです"
 
 #. Tag: term
-#: extras_address_standardizer.xml:600
 #, no-c-format
 msgid "input_tokens"
 msgstr "input_tokens"
 
 #. Tag: para
-#: extras_address_standardizer.xml:602
 #, no-c-format
 msgid ""
 "For each word in the input address, returns the position of the word, token "
@@ -1509,13 +1320,11 @@ msgstr ""
 "れることがあります。"
 
 #. Tag: term
-#: extras_address_standardizer.xml:608
 #, no-c-format
 msgid "rules"
 msgstr "rules"
 
 #. Tag: para
-#: extras_address_standardizer.xml:610
 #, no-c-format
 msgid ""
 "The set of rules matching the input and the corresponding score for each. "
@@ -1525,13 +1334,11 @@ msgstr ""
 "標準化に使われます"
 
 #. Tag: term
-#: extras_address_standardizer.xml:614
 #, no-c-format
 msgid "<term>stdaddr</term>"
 msgstr "<term>stdaddr</term>"
 
 #. Tag: para
-#: extras_address_standardizer.xml:616
 #, no-c-format
 msgid ""
 "The standardized address elements <xref linkend=\"stdaddr\"/> that would be "
@@ -1541,32 +1348,26 @@ msgstr ""
 "れた住所要素<xref linkend=\"stdaddr\"/>"
 
 #. Tag: para
-#: extras_address_standardizer.xml:621
 #, no-c-format
 msgid "Availability: 3.4.0"
 msgstr "Availability: 3.4.0"
 
 #. Tag: title
-#: extras_address_standardizer.xml:627 extras_address_standardizer.xml:679
-#: extras_address_standardizer.xml:741
 #, no-c-format
 msgid "Examples"
 msgstr "例"
 
 #. Tag: para
-#: extras_address_standardizer.xml:628 extras_address_standardizer.xml:742
 #, no-c-format
 msgid "Using address_standardizer_data_us extension"
 msgstr "address_standardizer_data_usエクステンションを使います。"
 
 #. Tag: para
-#: extras_address_standardizer.xml:631
 #, no-c-format
 msgid "Variant 1: Single line address and returning the input tokens"
 msgstr "一つ目の形式: 単一行アドレスと入力トークンの返却"
 
 #. Tag: para
-#: extras_address_standardizer.xml:635
 #, no-c-format
 msgid ""
 "Variant 2: Multi line address and returning first rule input mappings and "
@@ -1574,14 +1375,11 @@ msgid ""
 msgstr "二つ目の形式: 複数行住所と最初の入力規則の対応付けとスコアの返却"
 
 #. Tag: title
-#: extras_address_standardizer.xml:643 extras_address_standardizer.xml:692
-#: extras_address_standardizer.xml:763
 #, no-c-format
 msgid "See Also"
 msgstr "関連情報"
 
 #. Tag: para
-#: extras_address_standardizer.xml:645 extras_address_standardizer.xml:765
 #, no-c-format
 msgid ""
 ", <xref linkend=\"rulestab\"/>, <xref linkend=\"lextab\"/>, <xref "
@@ -1591,13 +1389,11 @@ msgstr ""
 "linkend=\"gaztab\"/>, <xref linkend=\"Pagc_Normalize_Address\"/>"
 
 #. Tag: refpurpose
-#: extras_address_standardizer.xml:653
 #, no-c-format
 msgid "Takes a 1 line address and breaks into parts"
 msgstr "1行の住所を取り、分割します。"
 
 #. Tag: funcprototype
-#: extras_address_standardizer.xml:658
 #, no-c-format
 msgid ""
 "<funcdef>record <function>parse_address</function></funcdef> "
@@ -1607,7 +1403,6 @@ msgstr ""
 "<paramdef><type>text </type> <parameter>address</parameter></paramdef>"
 
 #. Tag: para
-#: extras_address_standardizer.xml:669
 #, no-c-format
 msgid ""
 "Returns takes an address as input, and returns a record output consisting of "
@@ -1623,25 +1418,21 @@ msgstr ""
 "レコードを一つ返します。"
 
 #. Tag: para
-#: extras_address_standardizer.xml:673 extras_address_standardizer.xml:735
 #, no-c-format
 msgid "Availability: 2.2.0"
 msgstr "Availability: 2.2.0"
 
 #. Tag: para
-#: extras_address_standardizer.xml:681
 #, no-c-format
 msgid "Single Addresss"
 msgstr "単一の住所"
 
 #. Tag: para
-#: extras_address_standardizer.xml:685
 #, no-c-format
 msgid "Table of addresses"
 msgstr "住所テーブル"
 
 #. Tag: refpurpose
-#: extras_address_standardizer.xml:702
 #, no-c-format
 msgid ""
 "Returns an stdaddr form of an input address utilizing lex, gaz, and rule "
@@ -1651,7 +1442,6 @@ msgstr ""
 "します。"
 
 #. Tag: para
-#: extras_address_standardizer.xml:729
 #, no-c-format
 msgid ""
 "Returns an <xref linkend=\"stdaddr\"/> form of an input address utilizing "
@@ -1663,13 +1453,11 @@ msgstr ""
 "linkend=\"stdaddr\"/>形式で返します。"
 
 #. Tag: para
-#: extras_address_standardizer.xml:731
 #, no-c-format
 msgid "Variant 1: Takes an address as a single line."
 msgstr "1番目の形式: 単一行で住所を取る形式です。"
 
 #. Tag: para
-#: extras_address_standardizer.xml:732
 #, no-c-format
 msgid ""
 "Variant 2: Takes an address as 2 parts. A <varname>micro</varname> "
@@ -1683,14 +1471,12 @@ msgstr ""
 "ような、標準的な宛先書式の2行目です。"
 
 #. Tag: para
-#: extras_address_standardizer.xml:745
 #, no-c-format
 msgid ""
 "Variant 1: Single line address. This doesn't work well with non-US addresses"
 msgstr "一つ目の版: 単一行住所。米国でない住所では十分に働きません。"
 
 #. Tag: para
-#: extras_address_standardizer.xml:748
 #, no-c-format
 msgid ""
 "Using tables packaged with tiger geocoder. This example only works if you "
@@ -1701,7 +1487,6 @@ msgstr ""
 "ます。"
 
 #. Tag: para
-#: extras_address_standardizer.xml:751
 #, no-c-format
 msgid ""
 "Make easier to read we'll dump output using hstore extension CREATE "
@@ -1711,7 +1496,6 @@ msgstr ""
 "CREATE EXTENSION hstore; を実行します。"
 
 #. Tag: para
-#: extras_address_standardizer.xml:755
 #, no-c-format
 msgid "Variant 2: As a two part Address"
 msgstr "二つ目の形式: 二つの部分からなる住所"

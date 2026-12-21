@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2023-08-28 09:41+0000\n"
+"POT-Creation-Date: 2026-12-21 23:37+0000\n"
 "PO-Revision-Date: 2023-07-03 15:08+0000\n"
 "Last-Translator: Vincent Bre <vincent.bre@oslandia.com>\n"
 "Language-Team: French <https://weblate.osgeo.org/projects/postgis/"
@@ -18,7 +18,6 @@ msgstr ""
 "X-Generator: Weblate 4.16.4\n"
 
 #. Tag: para
-#: reference_overlay.xml:5
 #, no-c-format
 msgid ""
 "These functions compute results arising from the overlay of two geometries. "
@@ -31,19 +30,16 @@ msgstr ""
 "également fournies."
 
 #. Tag: title
-#: reference_overlay.xml:12
 #, no-c-format
 msgid "Overlay Functions"
 msgstr "Fonctions de superposition"
 
 #. Tag: refpurpose
-#: reference_overlay.xml:17
 #, no-c-format
 msgid "Computes the portion of a geometry falling within a rectangle."
 msgstr "Calcule la partie d'une géométrie située à l'intérieur d'un rectangle."
 
 #. Tag: funcprototype
-#: reference_overlay.xml:22
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_ClipByBox2D</function></funcdef> "
@@ -55,17 +51,11 @@ msgstr ""
 "<paramdef><type>box2d</type> <parameter>box</parameter></paramdef>"
 
 #. Tag: title
-#: reference_overlay.xml:31 reference_overlay.xml:80 reference_overlay.xml:193
-#: reference_overlay.xml:274 reference_overlay.xml:328
-#: reference_overlay.xml:391 reference_overlay.xml:520
-#: reference_overlay.xml:637 reference_overlay.xml:730
-#: reference_overlay.xml:826
 #, no-c-format
 msgid "Description"
 msgstr "Description"
 
 #. Tag: para
-#: reference_overlay.xml:33
 #, no-c-format
 msgid ""
 "Clips a geometry by a 2D box in a fast and tolerant but possibly invalid "
@@ -80,46 +70,32 @@ msgstr ""
 "peuvent être introduites)."
 
 #. Tag: para
-#: reference_overlay.xml:40 reference_overlay.xml:345 reference_overlay.xml:545
-#: reference_overlay.xml:866
 #, no-c-format
 msgid "Performed by the GEOS module."
 msgstr "Effectué par le module GEOS."
 
 #. Tag: para
-#: reference_overlay.xml:42 reference_overlay.xml:546
 #, no-c-format
 msgid "Availability: 2.2.0"
 msgstr "Disponibilité : 2.2.0"
 
 #. Tag: title
-#: reference_overlay.xml:47 reference_overlay.xml:107 reference_overlay.xml:231
-#: reference_overlay.xml:295 reference_overlay.xml:354
-#: reference_overlay.xml:419 reference_overlay.xml:553
-#: reference_overlay.xml:664 reference_overlay.xml:888
 #, no-c-format
 msgid "Examples"
 msgstr "Exemples"
 
 #. Tag: title
-#: reference_overlay.xml:51 reference_overlay.xml:148 reference_overlay.xml:250
-#: reference_overlay.xml:302 reference_overlay.xml:366
-#: reference_overlay.xml:495 reference_overlay.xml:607
-#: reference_overlay.xml:705 reference_overlay.xml:777
-#: reference_overlay.xml:899
 #, no-c-format
 msgid "See Also"
 msgstr "Voir aussi"
 
 #. Tag: para
-#: reference_overlay.xml:52
 #, no-c-format
 msgid ", <xref linkend=\"ST_MakeBox2D\"/>, <xref linkend=\"ST_MakeEnvelope\"/>"
 msgstr ""
 ", <xref linkend=\"ST_MakeBox2D\"/>, <xref linkend=\"ST_MakeEnvelope\"/>"
 
 #. Tag: refpurpose
-#: reference_overlay.xml:64
 #, no-c-format
 msgid ""
 "Computes a geometry representing the part of geometry A that does not "
@@ -129,7 +105,6 @@ msgstr ""
 "n'intersecte pas la géométrie B."
 
 #. Tag: funcprototype
-#: reference_overlay.xml:70
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_Difference</function></funcdef> "
@@ -145,7 +120,6 @@ msgstr ""
 "parameter></paramdef>"
 
 #. Tag: para
-#: reference_overlay.xml:82
 #, no-c-format
 msgid ""
 "Returns a geometry representing the part of geometry A that does not "
@@ -159,7 +133,6 @@ msgstr ""
 "géométrie atomique vide du type approprié est renvoyée."
 
 #. Tag: para
-#: reference_overlay.xml:87
 #, no-c-format
 msgid ""
 "This is the only overlay function where input order matters. "
@@ -169,54 +142,36 @@ msgstr ""
 "d'entrée est important. ST_Difference(A, B) renvoie toujours une partie de A."
 
 #. Tag: para
-#: reference_overlay.xml:90 reference_overlay.xml:202 reference_overlay.xml:645
-#: reference_overlay.xml:760
 #, no-c-format
-msgid ""
-"If the optional <code>gridSize</code> argument is provided, the inputs are "
-"snapped to a grid of the given size, and the result vertices are computed on "
-"that same grid. (Requires GEOS-3.9.0 or higher)"
+msgid "&overlay_gridsize_arg;"
 msgstr ""
-"Si l'argument optionnel <code>gridSize</code> est fourni, les entrées sont "
-"placées sur une grille de la taille donnée, et les sommets du résultat sont "
-"calculés sur cette même grille. (Nécessite GEOS-3.9.0 ou plus)"
 
 #. Tag: para
-#: reference_overlay.xml:96 reference_overlay.xml:218 reference_overlay.xml:651
 #, no-c-format
 msgid "Performed by the GEOS module"
 msgstr "Effectué par le module GEOS"
 
 #. Tag: para
-#: reference_overlay.xml:97 reference_overlay.xml:548 reference_overlay.xml:653
-#: reference_overlay.xml:768 reference_overlay.xml:874
 #, no-c-format
 msgid "Enhanced: 3.1.0 accept a gridSize parameter."
 msgstr "Amélioration : 3.1.0 accepte un paramètre gridSize."
 
 #. Tag: para
-#: reference_overlay.xml:98
 #, no-c-format
 msgid "Requires GEOS &gt;= 3.9.0 to use the gridSize parameter."
 msgstr "Nécessite GEOS &gt;= 3.9.0 pour utiliser le paramètre gridSize."
 
 #. Tag: para
-#: reference_overlay.xml:100 reference_overlay.xml:225
-#: reference_overlay.xml:656 reference_overlay.xml:879
 #, no-c-format
 msgid "&sfs_compliant; s2.1.1.3"
 msgstr "&sfs_compliant; s2.1.1.3"
 
 #. Tag: para
-#: reference_overlay.xml:101
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 5.1.20"
 msgstr "&sqlmm_compliant; SQL-MM 3: 5.1.20"
 
 #. Tag: para
-#: reference_overlay.xml:102 reference_overlay.xml:227
-#: reference_overlay.xml:289 reference_overlay.xml:658
-#: reference_overlay.xml:766 reference_overlay.xml:883
 #, no-c-format
 msgid ""
 "&Z_support; However, the result is computed using XY only. The result Z "
@@ -226,37 +181,33 @@ msgstr ""
 "Les valeurs Z résultantes sont copiées, moyennées ou interpolées."
 
 #. Tag: para
-#: reference_overlay.xml:119
 #, no-c-format
 msgid "The input linestrings"
 msgstr "Les lignes en entrée"
 
 #. Tag: para
-#: reference_overlay.xml:131
 #, no-c-format
 msgid "The difference of the two linestrings"
 msgstr "La différence entre les deux lignes"
 
 #. Tag: para
-#: reference_overlay.xml:140
 #, no-c-format
 msgid "The difference of 2D linestrings."
 msgstr "La différence entre les lignes 2D."
 
 #. Tag: para
-#: reference_overlay.xml:143
 #, no-c-format
 msgid "The difference of 3D points."
 msgstr "La différence entre les points 3D."
 
 #. Tag: para
-#: reference_overlay.xml:150 reference_overlay.xml:707
 #, no-c-format
-msgid ", <xref linkend=\"ST_Intersection\"/>, <xref linkend=\"ST_Union\"/>"
-msgstr ", <xref linkend=\"ST_Intersection\"/>, <xref linkend=\"ST_Union\"/>"
+msgid ""
+", <xref linkend=\"ST_Intersection\"/>, <xref linkend=\"ST_Union\"/>, <xref "
+"linkend=\"ST_ReducePrecision\"/>"
+msgstr ""
 
 #. Tag: refpurpose
-#: reference_overlay.xml:158
 #, no-c-format
 msgid ""
 "Computes a geometry representing the shared portion of geometries A and B."
@@ -264,7 +215,6 @@ msgstr ""
 "Calcule une géométrie représentant la partie partagée des géométries A et B."
 
 #. Tag: para
-#: reference_overlay.xml:194
 #, no-c-format
 msgid ""
 "Returns a geometry representing the point-set intersection of two "
@@ -276,7 +226,6 @@ msgstr ""
 "géométrie B qui est partagée entre les deux géométries."
 
 #. Tag: para
-#: reference_overlay.xml:199
 #, no-c-format
 msgid ""
 "If the geometries have no points in common (i.e. are disjoint) then an empty "
@@ -286,7 +235,6 @@ msgstr ""
 "disjointes), une géométrie atomique vide du type approprié est renvoyée."
 
 #. Tag: para
-#: reference_overlay.xml:208
 #, no-c-format
 msgid ""
 "ST_Intersection in conjunction with <xref linkend=\"ST_Intersects\"/> is "
@@ -301,7 +249,6 @@ msgstr ""
 "région d'intérêt."
 
 #. Tag: para
-#: reference_overlay.xml:211
 #, no-c-format
 msgid ""
 "&geography_transform; It first determines the best SRID that fits the "
@@ -320,7 +267,6 @@ msgstr ""
 "à nouveau à la géographie WGS84."
 
 #. Tag: para
-#: reference_overlay.xml:214
 #, no-c-format
 msgid "This function will drop the M coordinate values if present."
 msgstr ""
@@ -328,7 +274,6 @@ msgstr ""
 "présentes."
 
 #. Tag: para
-#: reference_overlay.xml:216
 #, no-c-format
 msgid ""
 "If working with 3D geometries, you may want to use SFGCAL based <xref "
@@ -343,27 +288,21 @@ msgstr ""
 "Z."
 
 #. Tag: para
-#: reference_overlay.xml:220
 #, no-c-format
 msgid "Enhanced: 3.1.0 accept a gridSize parameter"
 msgstr "Amélioration : 3.1.0 accepte un paramètre gridSize"
 
 #. Tag: para
-#: reference_overlay.xml:221 reference_overlay.xml:549
-#: reference_overlay.xml:654 reference_overlay.xml:769
-#: reference_overlay.xml:875
 #, no-c-format
 msgid "Requires GEOS &gt;= 3.9.0 to use the gridSize parameter"
 msgstr "Nécessite GEOS &gt;= 3.9.0 pour utiliser le paramètre gridSize"
 
 #. Tag: para
-#: reference_overlay.xml:222 reference_overlay.xml:876
 #, no-c-format
 msgid "Changed: 3.0.0 does not depend on SFCGAL."
 msgstr "Modifié : 3.0.0 ne dépend pas de SFCGAL."
 
 #. Tag: para
-#: reference_overlay.xml:223
 #, no-c-format
 msgid "Availability: 1.5 support for geography data type was introduced."
 msgstr ""
@@ -371,13 +310,11 @@ msgstr ""
 "données geography."
 
 #. Tag: para
-#: reference_overlay.xml:226
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 5.1.18"
 msgstr "&sqlmm_compliant; SQL-MM 3: 5.1.18"
 
 #. Tag: para
-#: reference_overlay.xml:233
 #, no-c-format
 msgid ""
 "Clip all lines (trails) by country. Here we assume country geom are POLYGON "
@@ -396,7 +333,6 @@ msgstr ""
 "fonctionnera pour les polys, etc. en changeant simplement la clause where."
 
 #. Tag: para
-#: reference_overlay.xml:239
 #, no-c-format
 msgid ""
 "For polys e.g. polygon landmarks, you can also use the sometimes faster hack "
@@ -414,13 +350,11 @@ msgstr ""
 "la collection)."
 
 #. Tag: title
-#: reference_overlay.xml:245
 #, no-c-format
 msgid "Examples: 2.5Dish"
 msgstr "Exemples : 2.5Dish"
 
 #. Tag: para
-#: reference_overlay.xml:246
 #, no-c-format
 msgid ""
 "Note this is not a true intersection, compare to the same example using "
@@ -430,21 +364,16 @@ msgstr ""
 "même exemple en utilisant <xref linkend=\"ST_3DIntersection\"/>."
 
 #. Tag: para
-#: reference_overlay.xml:251
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_Difference\"/>, <xref linkend=\"ST_Union\"/>, <xref "
-"linkend=\"ST_Dimension\"/>, <xref linkend=\"ST_Dump\"/>, <xref "
-"linkend=\"ST_Force2D\"/>, <xref linkend=\"ST_SymDifference\"/>, <xref "
-"linkend=\"ST_Intersects\"/>, <xref linkend=\"ST_Multi\"/>"
+"linkend=\"ST_ClipByBox2D\"/>, <xref linkend=\"ST_Dimension\"/>, <xref "
+"linkend=\"ST_Dump\"/>, <xref linkend=\"ST_Force2D\"/>, <xref "
+"linkend=\"ST_SymDifference\"/>, <xref linkend=\"ST_Intersects\"/>, <xref "
+"linkend=\"ST_Multi\"/>, <xref linkend=\"ST_ReducePrecision\"/>"
 msgstr ""
-", <xref linkend=\"ST_Difference\"/>, <xref linkend=\"ST_Union\"/>, <xref "
-"linkend=\"ST_Dimension\"/>, <xref linkend=\"ST_Dump\"/>, <xref "
-"linkend=\"ST_Force2D\"/>, <xref linkend=\"ST_SymDifference\"/>, <xref "
-"linkend=\"ST_Intersects\"/>, <xref linkend=\"ST_Multi\"/>"
 
 #. Tag: refpurpose
-#: reference_overlay.xml:260
 #, no-c-format
 msgid ""
 "Aggregate function which unions geometries in a memory-efficent but slower "
@@ -454,7 +383,6 @@ msgstr ""
 "le plan de la mémoire mais plus lente"
 
 #. Tag: funcprototype
-#: reference_overlay.xml:265
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_MemUnion</function></funcdef> "
@@ -466,7 +394,6 @@ msgstr ""
 "paramdef>"
 
 #. Tag: para
-#: reference_overlay.xml:276
 #, no-c-format
 msgid ""
 "An aggregate function that unions the input geometries, merging them to "
@@ -479,7 +406,6 @@ msgstr ""
 "Collection de Géométries."
 
 #. Tag: para
-#: reference_overlay.xml:282
 #, no-c-format
 msgid ""
 "Produces the same result as <xref linkend=\"ST_Union\"/>, but uses less "
@@ -495,13 +421,11 @@ msgstr ""
 "le contenu à l'aide d'un algorithme rapide."
 
 #. Tag: refpurpose
-#: reference_overlay.xml:312
 #, no-c-format
 msgid "Nodes a collection of lines."
 msgstr "Nœuds d'une collection de lignes."
 
 #. Tag: funcprototype
-#: reference_overlay.xml:319
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_Node</function></funcdef> "
@@ -511,7 +435,6 @@ msgstr ""
 "<paramdef><type>geometry </type> <parameter>geom</parameter></paramdef>"
 
 #. Tag: para
-#: reference_overlay.xml:330
 #, no-c-format
 msgid ""
 "Returns a (Multi)LineString representing the fully noded version of a "
@@ -525,7 +448,6 @@ msgstr ""
 "résultante est dissoute (les lignes en double sont supprimées)."
 
 #. Tag: para
-#: reference_overlay.xml:337
 #, no-c-format
 msgid ""
 "This is a good way to create fully-noded linework suitable for use as input "
@@ -535,7 +457,6 @@ msgstr ""
 "être utilisées dans <xref linkend=\"ST_Polygonize\"/>."
 
 #. Tag: para
-#: reference_overlay.xml:339
 #, no-c-format
 msgid ""
 "can also be used to node and dissolve linework. It provides an option to "
@@ -548,19 +469,16 @@ msgstr ""
 "linkend=\"ST_Union\"/> pour une variante agrégée."
 
 #. Tag: para
-#: reference_overlay.xml:344
 #, no-c-format
 msgid "&Z_support;"
 msgstr "&Z_support;"
 
 #. Tag: para
-#: reference_overlay.xml:346 reference_overlay.xml:770
 #, no-c-format
 msgid "Availability: 2.0.0"
 msgstr "Disponibilité : 2.0.0"
 
 #. Tag: para
-#: reference_overlay.xml:348
 #, no-c-format
 msgid ""
 "Changed: 2.4.0 this function uses GEOSNode internally instead of "
@@ -572,13 +490,11 @@ msgstr ""
 "lignes résultantes par rapport à PostGIS &lt; 2.4."
 
 #. Tag: para
-#: reference_overlay.xml:355
 #, no-c-format
 msgid "Noding a 3D LineString which self-intersects"
 msgstr "\"Noding\" d'une LineString 3D qui s'auto-intersecte"
 
 #. Tag: para
-#: reference_overlay.xml:358
 #, no-c-format
 msgid ""
 "Noding two LineStrings which share common linework. Note that the result "
@@ -588,13 +504,11 @@ msgstr ""
 "Notez que la ligne de résultat est dissoute."
 
 #. Tag: para
-#: reference_overlay.xml:368 reference_overlay.xml:496
 #, no-c-format
 msgid ", <xref linkend=\"ST_Union\"/>"
 msgstr ", <xref linkend=\"ST_Union\"/>"
 
 #. Tag: refpurpose
-#: reference_overlay.xml:377
 #, no-c-format
 msgid ""
 "Returns a collection of geometries created by splitting a geometry by "
@@ -604,7 +518,6 @@ msgstr ""
 "une autre géométrie."
 
 #. Tag: funcprototype
-#: reference_overlay.xml:382
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_Split</function></funcdef> "
@@ -616,7 +529,6 @@ msgstr ""
 "<paramdef><type>geometry</type> <parameter>blade</parameter></paramdef>"
 
 #. Tag: para
-#: reference_overlay.xml:392
 #, no-c-format
 msgid ""
 "The function supports splitting a LineString by a (Multi)Point, "
@@ -632,7 +544,6 @@ msgstr ""
 "toujours une collection."
 
 #. Tag: para
-#: reference_overlay.xml:400
 #, no-c-format
 msgid ""
 "This function is in a sense the opposite of <xref linkend=\"ST_Union\"/>. "
@@ -646,7 +557,6 @@ msgstr ""
 "cela puisse ne pas être exactement le cas)."
 
 #. Tag: para
-#: reference_overlay.xml:406
 #, no-c-format
 msgid ""
 "If the the input and blade do not intersect due to numerical precision "
@@ -661,13 +571,11 @@ msgstr ""
 "tolérance."
 
 #. Tag: para
-#: reference_overlay.xml:413
 #, no-c-format
 msgid "Availability: 2.0.0 requires GEOS"
 msgstr "Disponibilité : 2.0.0 nécessite GEOS"
 
 #. Tag: para
-#: reference_overlay.xml:414
 #, no-c-format
 msgid ""
 "Enhanced: 2.2.0 support for splitting a line by a multiline, a multipoint or "
@@ -677,7 +585,6 @@ msgstr ""
 "une limite multiligne, multipoint ou (multi)polygone."
 
 #. Tag: para
-#: reference_overlay.xml:415
 #, no-c-format
 msgid ""
 "Enhanced: 2.5.0 support for splitting a polygon by a multiline was "
@@ -687,25 +594,21 @@ msgstr ""
 "multiple a été introduite dans la version 2.5.0."
 
 #. Tag: para
-#: reference_overlay.xml:420
 #, no-c-format
 msgid "Split a Polygon by a Line."
 msgstr "Diviser un polygone par une ligne."
 
 #. Tag: para
-#: reference_overlay.xml:432 reference_overlay.xml:466
 #, no-c-format
 msgid "Before Split"
 msgstr "Avant la division"
 
 #. Tag: para
-#: reference_overlay.xml:444 reference_overlay.xml:478
 #, no-c-format
 msgid "After split"
 msgstr "Après la division"
 
 #. Tag: para
-#: reference_overlay.xml:454
 #, no-c-format
 msgid ""
 "Split a MultiLineString by a Point, where the point lies exactly on both "
@@ -715,7 +618,6 @@ msgstr ""
 "sur les deux éléments de la LineString."
 
 #. Tag: para
-#: reference_overlay.xml:489
 #, no-c-format
 msgid ""
 "Split a LineString by a Point, where the point does not lie exactly on the "
@@ -727,13 +629,11 @@ msgstr ""
 "accrocher la ligne au point afin de permettre son découpage."
 
 #. Tag: refpurpose
-#: reference_overlay.xml:505
 #, no-c-format
 msgid "Computes a rectilinear subdivision of a geometry."
 msgstr "Calcule une subdivision rectiligne d'une géométrie."
 
 #. Tag: funcprototype
-#: reference_overlay.xml:510
 #, no-c-format
 msgid ""
 "<funcdef>setof geometry <function>ST_Subdivide</function></funcdef> "
@@ -749,7 +649,6 @@ msgstr ""
 "-1</parameter></paramdef>"
 
 #. Tag: para
-#: reference_overlay.xml:522
 #, no-c-format
 msgid ""
 "Returns a set of geometries that are the result of dividing <varname>geom</"
@@ -761,20 +660,25 @@ msgstr ""
 "contenant pas plus de <code>max_vertices</code>."
 
 #. Tag: para
-#: reference_overlay.xml:527
 #, no-c-format
 msgid ""
 "<code>max_vertices</code> must be 5 or more, as 5 points are needed to "
-"represent a closed box. <code>gridSize</code> can be specified to have "
-"clipping work in fixed-precision space (requires GEOS-3.9.0+)."
+"represent a closed box."
 msgstr ""
-"<code>max_vertices</code> doit être égal ou supérieur à 5, car 5 points sont "
-"nécessaires pour représenter une boîte fermée. <code>gridSize</code> peut "
-"être spécifié pour que la subdivision fonctionne dans un espace de précision "
-"fixe (nécessite GEOS-3.9.0+)."
 
 #. Tag: para
-#: reference_overlay.xml:531
+#, no-c-format
+msgid ""
+"When casting a subdivided geometry to geography, the resulting geography may "
+"differ from the original. Subdivision adds vertices in planar (geometry) "
+"space. If vertices are inserted along the boundary, they will alter the "
+"geographical representation, where edges are interpreted as geodesic "
+"segments. To minimize distortion, first densify the geography using <xref "
+"linkend=\"ST_Segmentize\"/> to add geodesic vertices, then cast to geometry "
+"before subdivision."
+msgstr ""
+
+#. Tag: para
 #, no-c-format
 msgid ""
 "Point-in-polygon and other spatial operations are normally faster for "
@@ -792,7 +696,6 @@ msgstr ""
 "l'index traitent moins de points."
 
 #. Tag: para
-#: reference_overlay.xml:538
 #, no-c-format
 msgid ""
 "This is a <ulink url=\"https://www.postgresql.org/docs/current/queries-table-"
@@ -809,7 +712,6 @@ msgstr ""
 "enregistrement pour chaque géométrie de résultat."
 
 #. Tag: para
-#: reference_overlay.xml:547
 #, no-c-format
 msgid ""
 "Enhanced: 2.5.0 reuses existing points on polygon split, vertex count is "
@@ -819,7 +721,6 @@ msgstr ""
 "polygone, le nombre de vertex est réduit de 8 à 5."
 
 #. Tag: para
-#: reference_overlay.xml:555
 #, no-c-format
 msgid ""
 "<emphasis role=\"bold\">Example:</emphasis> Subdivide a polygon into parts "
@@ -830,13 +731,11 @@ msgstr ""
 "identifiant unique."
 
 #. Tag: para
-#: reference_overlay.xml:565
 #, no-c-format
 msgid "Subdivided to maximum 10 vertices"
 msgstr "Subdivisé en un maximum de 10 sommets"
 
 #. Tag: para
-#: reference_overlay.xml:571
 #, no-c-format
 msgid ""
 "<emphasis role=\"bold\">Example:</emphasis> Densify a long geography line "
@@ -848,13 +747,11 @@ msgstr ""
 "ST_Subdivide pour diviser la ligne résultante en sous-lignes de 8 sommets."
 
 #. Tag: para
-#: reference_overlay.xml:580
 #, no-c-format
 msgid "The densified and split lines."
 msgstr "Les lignes densifiées et divisées."
 
 #. Tag: para
-#: reference_overlay.xml:586
 #, no-c-format
 msgid ""
 "<emphasis role=\"bold\">Example:</emphasis> Subdivide the complex geometries "
@@ -868,7 +765,6 @@ msgstr ""
 "sont insérés pour chaque géométrie de résultat subdivisée."
 
 #. Tag: para
-#: reference_overlay.xml:594
 #, no-c-format
 msgid ""
 "<emphasis role=\"bold\">Example:</emphasis> Create a new table containing "
@@ -885,17 +781,13 @@ msgstr ""
 "tableau avec une ligne pour chaque partie du résultat."
 
 #. Tag: para
-#: reference_overlay.xml:608
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_Segmentize\"/>, <xref linkend=\"ST_Split\"/>, <xref "
-"linkend=\"ST_NPoints\"/>"
+"linkend=\"ST_NPoints\"/>, <xref linkend=\"ST_ReducePrecision\"/>"
 msgstr ""
-", <xref linkend=\"ST_Segmentize\"/>, <xref linkend=\"ST_Split\"/>, <xref "
-"linkend=\"ST_NPoints\"/>"
 
 #. Tag: refpurpose
-#: reference_overlay.xml:621
 #, no-c-format
 msgid ""
 "Computes a geometry representing the portions of geometries A and B that do "
@@ -905,7 +797,6 @@ msgstr ""
 "s'intersectent pas."
 
 #. Tag: funcprototype
-#: reference_overlay.xml:627
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_SymDifference</function></funcdef> "
@@ -921,7 +812,6 @@ msgstr ""
 "parameter></paramdef>"
 
 #. Tag: para
-#: reference_overlay.xml:639
 #, no-c-format
 msgid ""
 "Returns a geometry representing the portions of geonetries A and B that do "
@@ -935,31 +825,26 @@ msgstr ""
 "<code>ST_SymDifférence(A,B) = ST_SymDifférence(B,A)</code>."
 
 #. Tag: para
-#: reference_overlay.xml:657
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 5.1.21"
 msgstr "&sqlmm_compliant; SQL-MM 3: 5.1.21"
 
 #. Tag: para
-#: reference_overlay.xml:677
 #, no-c-format
 msgid "The original linestrings shown together"
 msgstr "Les lignes originales présentées ensemble"
 
 #. Tag: para
-#: reference_overlay.xml:689
 #, no-c-format
 msgid "The symmetric difference of the two linestrings"
 msgstr "La différence symétrique des deux lignes"
 
 #. Tag: refpurpose
-#: reference_overlay.xml:715
 #, no-c-format
 msgid "Computes the union of the components of a single geometry."
 msgstr "Calcule l'union des composantes d'une seule géométrie."
 
 #. Tag: funcprototype
-#: reference_overlay.xml:720
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_UnaryUnion</function></funcdef> "
@@ -973,7 +858,6 @@ msgstr ""
 "parameter></paramdef>"
 
 #. Tag: para
-#: reference_overlay.xml:732
 #, no-c-format
 msgid ""
 "A single-input variant of <xref linkend=\"ST_Union\"/>. The input may be a "
@@ -985,7 +869,6 @@ msgstr ""
 "est appliquée aux éléments individuels de l'entrée."
 
 #. Tag: para
-#: reference_overlay.xml:737
 #, no-c-format
 msgid ""
 "This function can be used to fix MultiPolygons which are invalid due to "
@@ -1001,7 +884,6 @@ msgstr ""
 "linkend=\"ST_MakeValid\"/>."
 
 #. Tag: para
-#: reference_overlay.xml:745
 #, no-c-format
 msgid ""
 "Another use of this function is to node and dissolve a collection of "
@@ -1015,7 +897,6 @@ msgstr ""
 "également cela, mais ne fournit pas l'option <code>gridSize</code>)."
 
 #. Tag: para
-#: reference_overlay.xml:753
 #, no-c-format
 msgid ""
 "It is possible to combine ST_UnaryUnion with <xref linkend=\"ST_Collect\"/> "
@@ -1030,17 +911,14 @@ msgstr ""
 "linkend=\"ST_MemUnion\"/>."
 
 #. Tag: para
-#: reference_overlay.xml:779
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_MemUnion\"/>, <xref linkend=\"ST_MakeValid\"/>, <xref "
-"linkend=\"ST_Collect\"/>, <xref linkend=\"ST_Node\"/>"
+"linkend=\"ST_Collect\"/>, <xref linkend=\"ST_Node\"/>, <xref "
+"linkend=\"ST_ReducePrecision\"/>"
 msgstr ""
-", <xref linkend=\"ST_MemUnion\"/>, <xref linkend=\"ST_MakeValid\"/>, <xref "
-"linkend=\"ST_Collect\"/>, <xref linkend=\"ST_Node\"/>"
 
 #. Tag: refpurpose
-#: reference_overlay.xml:792
 #, no-c-format
 msgid ""
 "Computes a geometry representing the point-set union of the input geometries."
@@ -1049,7 +927,6 @@ msgstr ""
 "géométries d'entrée."
 
 #. Tag: para
-#: reference_overlay.xml:827
 #, no-c-format
 msgid ""
 "Unions the input geometries, merging geometry to produce a result geometry "
@@ -1062,7 +939,6 @@ msgstr ""
 "plusieurs variantes :"
 
 #. Tag: para
-#: reference_overlay.xml:832
 #, no-c-format
 msgid ""
 "<emphasis role=\"bold\">Two-input variant:</emphasis> returns a geometry "
@@ -1074,7 +950,6 @@ msgstr ""
 "est NULL, NULL est renvoyé."
 
 #. Tag: para
-#: reference_overlay.xml:837
 #, no-c-format
 msgid ""
 "<emphasis role=\"bold\">Array variant:</emphasis> returns a geometry that is "
@@ -1084,7 +959,6 @@ msgstr ""
 "qui est l'union d'un tableau de géométries."
 
 #. Tag: para
-#: reference_overlay.xml:841
 #, no-c-format
 msgid ""
 "<emphasis role=\"bold\">Aggregate variant:</emphasis> returns a geometry "
@@ -1101,7 +975,6 @@ msgstr ""
 "géométries NULL."
 
 #. Tag: para
-#: reference_overlay.xml:848
 #, no-c-format
 msgid ""
 "See <xref linkend=\"ST_UnaryUnion\"/> for a non-aggregate, single-input "
@@ -1111,7 +984,6 @@ msgstr ""
 "entrée unique."
 
 #. Tag: para
-#: reference_overlay.xml:850
 #, no-c-format
 msgid ""
 "The ST_Union array and set variants use the fast Cascaded Union algorithm "
@@ -1125,20 +997,6 @@ msgstr ""
 "ca/2009/01/must-faster-unions-in-postgis-14.html</ulink>."
 
 #. Tag: para
-#: reference_overlay.xml:854
-#, no-c-format
-msgid ""
-"A <code>gridSize</code> can be specified to work in fixed-precision space. "
-"The inputs are snapped to a grid of the given size, and the result vertices "
-"are computed on that same grid. (Requires GEOS-3.9.0 or higher)"
-msgstr ""
-"Un <code>gridSize</code> peut être spécifiée pour travailler dans un espace "
-"de précision fixe. Les entrées sont placées sur une grille de la taille "
-"donnée, et les sommets du résultat sont calculés sur cette même grille. "
-"(Nécessite GEOS-3.9.0 ou plus)"
-
-#. Tag: para
-#: reference_overlay.xml:860
 #, no-c-format
 msgid ""
 "may sometimes be used in place of ST_Union, if the result is not required to "
@@ -1150,7 +1008,6 @@ msgstr ""
 "ST_Union car il n'effectue aucun traitement sur les géométries collectées."
 
 #. Tag: para
-#: reference_overlay.xml:867
 #, no-c-format
 msgid ""
 "ST_Union creates MultiLineString and does not sew LineStrings into a single "
@@ -1161,7 +1018,6 @@ msgstr ""
 "les LineStrings."
 
 #. Tag: para
-#: reference_overlay.xml:870
 #, no-c-format
 msgid ""
 "NOTE: this function was formerly called GeomUnion(), which was renamed from "
@@ -1171,7 +1027,6 @@ msgstr ""
 "\"Union\" car UNION est un mot réservé de SQL."
 
 #. Tag: para
-#: reference_overlay.xml:877
 #, no-c-format
 msgid ""
 "Availability: 1.4.0 - ST_Union was enhanced. ST_Union(geomarray) was "
@@ -1181,13 +1036,11 @@ msgstr ""
 "introduit ainsi qu'une collecte d'agrégats plus rapide dans PostgreSQL."
 
 #. Tag: para
-#: reference_overlay.xml:880
 #, no-c-format
 msgid "Aggregate version is not explicitly defined in OGC SPEC."
 msgstr "La version agrégée n'est pas explicitement définie dans l'OGC SPEC."
 
 #. Tag: para
-#: reference_overlay.xml:881
 #, no-c-format
 msgid ""
 "&sqlmm_compliant; SQL-MM 3: 5.1.19 the z-index (elevation) when polygons are "
@@ -1197,19 +1050,16 @@ msgstr ""
 "polygones sont impliqués."
 
 #. Tag: para
-#: reference_overlay.xml:889
 #, no-c-format
 msgid "Aggregate example"
 msgstr "Exemple d'agrégat"
 
 #. Tag: para
-#: reference_overlay.xml:891
 #, no-c-format
 msgid "Non-Aggregate example"
 msgstr "Exemple non agrégé"
 
 #. Tag: para
-#: reference_overlay.xml:893
 #, no-c-format
 msgid "3D example - sort of supports 3D (and with mixed dimensions!)"
 msgstr ""
@@ -1217,19 +1067,14 @@ msgstr ""
 "mixtes !)"
 
 #. Tag: para
-#: reference_overlay.xml:895
 #, no-c-format
 msgid "3d example not mixing dimensions"
 msgstr "Exemple en 3D ne mélangeant pas les dimensions"
 
 #. Tag: para
-#: reference_overlay.xml:900
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_UnaryUnion\"/>, <xref linkend=\"ST_MemUnion\"/>, <xref "
 "linkend=\"ST_Intersection\"/>, <xref linkend=\"ST_Difference\"/>, <xref "
-"linkend=\"ST_SymDifference\"/>"
+"linkend=\"ST_SymDifference\"/>, <xref linkend=\"ST_ReducePrecision\"/>"
 msgstr ""
-", <xref linkend=\"ST_UnaryUnion\"/>, <xref linkend=\"ST_MemUnion\"/>, <xref "
-"linkend=\"ST_Intersection\"/>, <xref linkend=\"ST_Difference\"/>, <xref "
-"linkend=\"ST_SymDifference\"/>"

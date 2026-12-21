@@ -9,7 +9,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PostGIS\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2023-07-18 20:22+0000\n"
+"POT-Creation-Date: 2026-12-21 23:37+0000\n"
 "PO-Revision-Date: 2023-07-11 05:08+0000\n"
 "Last-Translator: Teramoto Ikuhiro <yellow@affrc.go.jp>\n"
 "Language-Team: Japanese <https://weblate.osgeo.org/projects/postgis/"
@@ -22,7 +22,6 @@ msgstr ""
 "X-Generator: Weblate 4.16.4\n"
 
 #. Tag: para
-#: reference_editor.xml:5
 #, no-c-format
 msgid ""
 "These functions create modified geometries by changing type, structure or "
@@ -32,19 +31,16 @@ msgstr ""
 "成します。"
 
 #. Tag: title
-#: reference_editor.xml:10
 #, no-c-format
 msgid "Geometry Editors"
 msgstr "ジオメトリエディタ"
 
 #. Tag: refpurpose
-#: reference_editor.xml:15
 #, no-c-format
 msgid "Add a point to a LineString."
 msgstr "ラインストリングにポイントを追加します。"
 
 #. Tag: funcprototype
-#: reference_editor.xml:19
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_AddPoint</function></funcdef> "
@@ -56,7 +52,6 @@ msgstr ""
 "<paramdef><type>geometry</type> <parameter>point</parameter></paramdef>"
 
 #. Tag: funcprototype
-#: reference_editor.xml:26
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_AddPoint</function></funcdef> "
@@ -72,25 +67,11 @@ msgstr ""
 "paramdef>"
 
 #. Tag: title
-#: reference_editor.xml:36 reference_editor.xml:92 reference_editor.xml:168
-#: reference_editor.xml:235 reference_editor.xml:314 reference_editor.xml:354
-#: reference_editor.xml:395 reference_editor.xml:442 reference_editor.xml:487
-#: reference_editor.xml:532 reference_editor.xml:576 reference_editor.xml:627
-#: reference_editor.xml:667 reference_editor.xml:724 reference_editor.xml:769
-#: reference_editor.xml:798 reference_editor.xml:855 reference_editor.xml:899
-#: reference_editor.xml:942 reference_editor.xml:981 reference_editor.xml:1039
-#: reference_editor.xml:1123 reference_editor.xml:1200
-#: reference_editor.xml:1304 reference_editor.xml:1344
-#: reference_editor.xml:1402 reference_editor.xml:1441
-#: reference_editor.xml:1527 reference_editor.xml:1565
-#: reference_editor.xml:1619 reference_editor.xml:1701
-#: reference_editor.xml:1779 reference_editor.xml:1917
 #, no-c-format
 msgid "Description"
 msgstr "説明"
 
 #. Tag: para
-#: reference_editor.xml:38
 #, no-c-format
 msgid ""
 "Adds a point to a LineString before the index <parameter>position</"
@@ -103,49 +84,26 @@ msgstr ""
 "は、LINESTRINGの末尾に追加されます。"
 
 #. Tag: para
-#: reference_editor.xml:42 reference_editor.xml:1310 reference_editor.xml:1532
 #, no-c-format
 msgid "Availability: 1.1.0"
 msgstr "Availability: 1.1.0"
 
 #. Tag: para
-#: reference_editor.xml:43 reference_editor.xml:279 reference_editor.xml:321
-#: reference_editor.xml:359 reference_editor.xml:406 reference_editor.xml:451
-#: reference_editor.xml:495 reference_editor.xml:582 reference_editor.xml:636
-#: reference_editor.xml:677 reference_editor.xml:733 reference_editor.xml:774
-#: reference_editor.xml:813 reference_editor.xml:864 reference_editor.xml:904
-#: reference_editor.xml:1311 reference_editor.xml:1358
-#: reference_editor.xml:1407 reference_editor.xml:1535
-#: reference_editor.xml:1577 reference_editor.xml:1634
-#: reference_editor.xml:1732 reference_editor.xml:1927
 #, no-c-format
 msgid "&Z_support;"
 msgstr "&Z_support;"
 
 #. Tag: title
-#: reference_editor.xml:47 reference_editor.xml:131 reference_editor.xml:192
-#: reference_editor.xml:285 reference_editor.xml:326 reference_editor.xml:411
-#: reference_editor.xml:456 reference_editor.xml:501 reference_editor.xml:544
-#: reference_editor.xml:588 reference_editor.xml:683 reference_editor.xml:818
-#: reference_editor.xml:870 reference_editor.xml:910 reference_editor.xml:950
-#: reference_editor.xml:1057 reference_editor.xml:1271
-#: reference_editor.xml:1315 reference_editor.xml:1362
-#: reference_editor.xml:1412 reference_editor.xml:1482
-#: reference_editor.xml:1539 reference_editor.xml:1586
-#: reference_editor.xml:1643 reference_editor.xml:1737
-#: reference_editor.xml:1815
 #, no-c-format
 msgid "Examples"
 msgstr "例"
 
 #. Tag: para
-#: reference_editor.xml:49
 #, no-c-format
 msgid "Add a point to the end of a 3D line"
 msgstr "3次元ラインの末尾へのポイントの追加"
 
 #. Tag: para
-#: reference_editor.xml:52
 #, no-c-format
 msgid ""
 "Guarantee all lines in a table are closed by adding the start point of each "
@@ -155,30 +113,16 @@ msgstr ""
 "ることで、閉じていることを保証します。"
 
 #. Tag: title
-#: reference_editor.xml:60 reference_editor.xml:142 reference_editor.xml:209
-#: reference_editor.xml:292 reference_editor.xml:333 reference_editor.xml:372
-#: reference_editor.xml:418 reference_editor.xml:463 reference_editor.xml:508
-#: reference_editor.xml:551 reference_editor.xml:595 reference_editor.xml:641
-#: reference_editor.xml:692 reference_editor.xml:738 reference_editor.xml:824
-#: reference_editor.xml:876 reference_editor.xml:919 reference_editor.xml:955
-#: reference_editor.xml:996 reference_editor.xml:1062 reference_editor.xml:1151
-#: reference_editor.xml:1280 reference_editor.xml:1321
-#: reference_editor.xml:1381 reference_editor.xml:1505
-#: reference_editor.xml:1543 reference_editor.xml:1593
-#: reference_editor.xml:1650 reference_editor.xml:1744
-#: reference_editor.xml:1890 reference_editor.xml:1940
 #, no-c-format
 msgid "See Also"
 msgstr "関連情報"
 
 #. Tag: para
-#: reference_editor.xml:61
 #, no-c-format
 msgid ", <xref linkend=\"ST_SetPoint\"/>"
 msgstr ", <xref linkend=\"ST_SetPoint\"/>"
 
 #. Tag: refpurpose
-#: reference_editor.xml:70
 #, no-c-format
 msgid ""
 "Given a geometry collection, returns a multi-geometry containing only "
@@ -188,7 +132,6 @@ msgstr ""
 "オメトリを返します。"
 
 #. Tag: funcprototype
-#: reference_editor.xml:77
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_CollectionExtract</function></funcdef> "
@@ -198,7 +141,6 @@ msgstr ""
 "<paramdef><type>geometry </type> <parameter>collection</parameter></paramdef>"
 
 #. Tag: funcprototype
-#: reference_editor.xml:83
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_CollectionExtract</function></funcdef> "
@@ -212,7 +154,6 @@ msgstr ""
 "paramdef>"
 
 #. Tag: para
-#: reference_editor.xml:94
 #, no-c-format
 msgid "Given a geometry collection, returns a homogeneous multi-geometry."
 msgstr ""
@@ -220,7 +161,6 @@ msgstr ""
 "を返します。"
 
 #. Tag: para
-#: reference_editor.xml:96
 #, no-c-format
 msgid ""
 "If the <parameter>type</parameter> is not specified, returns a multi-"
@@ -232,7 +172,6 @@ msgstr ""
 "インはポイントに優先されます。"
 
 #. Tag: para
-#: reference_editor.xml:99
 #, no-c-format
 msgid ""
 "If the <parameter>type</parameter> is specified, returns a multi-geometry "
@@ -246,25 +185,21 @@ msgstr ""
 "号は次の通りです。"
 
 #. Tag: para
-#: reference_editor.xml:103
 #, no-c-format
 msgid "1 == POINT"
 msgstr "1 == POINT"
 
 #. Tag: para
-#: reference_editor.xml:104
 #, no-c-format
 msgid "2 == LINESTRING"
 msgstr "2 == LINESTRING"
 
 #. Tag: para
-#: reference_editor.xml:105
 #, no-c-format
 msgid "3 == POLYGON"
 msgstr "3 == POLYGON"
 
 #. Tag: para
-#: reference_editor.xml:108
 #, no-c-format
 msgid ""
 "For atomic geometry inputs, the geometry is retured unchanged if the input "
@@ -278,7 +213,6 @@ msgstr ""
 "るなら<xref linkend=\"ST_Multi\"/>を使います。"
 
 #. Tag: para
-#: reference_editor.xml:114
 #, no-c-format
 msgid ""
 "MultiPolygon results are not checked for validity. If the polygon components "
@@ -294,13 +228,11 @@ msgstr ""
 "linkend=\"ST_MakeValid\"/>で修復できます。"
 
 #. Tag: para
-#: reference_editor.xml:120
 #, no-c-format
 msgid "Availability: 1.5.0"
 msgstr "Availability: 1.5.0"
 
 #. Tag: para
-#: reference_editor.xml:122
 #, no-c-format
 msgid ""
 "Prior to 1.5.3 this function returned atomic inputs unchanged, no matter "
@@ -314,25 +246,21 @@ msgstr ""
 "のEMPTYジオメトリを返すようになりました。"
 
 #. Tag: para
-#: reference_editor.xml:132
 #, no-c-format
 msgid "Extract highest-dimension type:"
 msgstr "最大次元となるタイプの抽出:"
 
 #. Tag: para
-#: reference_editor.xml:135
 #, no-c-format
 msgid "Extract points (type 1 == POINT):"
 msgstr "ポイントの抽出 (type 1 == POINT):"
 
 #. Tag: para
-#: reference_editor.xml:138
 #, no-c-format
 msgid "Extract lines (type 2 == LINESTRING):"
 msgstr "ラインの抽出 (type 2 == LINESTRING):"
 
 #. Tag: para
-#: reference_editor.xml:143 reference_editor.xml:210
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_Multi\"/>, <xref linkend=\"ST_IsValid\"/>, <xref "
@@ -342,13 +270,11 @@ msgstr ""
 "linkend=\"ST_MakeValid\"/>"
 
 #. Tag: refpurpose
-#: reference_editor.xml:153
 #, no-c-format
 msgid "Returns the simplest representation of a geometry collection."
 msgstr "ジオメトリコレクションを与えると、最も単純な表現を返します。"
 
 #. Tag: funcprototype
-#: reference_editor.xml:160
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_CollectionHomogenize</function></funcdef> "
@@ -358,7 +284,6 @@ msgstr ""
 "<paramdef><type>geometry </type> <parameter>collection</parameter></paramdef>"
 
 #. Tag: para
-#: reference_editor.xml:170
 #, no-c-format
 msgid ""
 "Given a geometry collection, returns the \"simplest\" representation of the "
@@ -366,7 +291,6 @@ msgid ""
 msgstr "ジオメトリコレクションを与えると、「最も単純な」表現を返します。"
 
 #. Tag: para
-#: reference_editor.xml:174
 #, no-c-format
 msgid ""
 "Homogeneous (uniform) collections are returned as the appropriate multi-"
@@ -375,7 +299,6 @@ msgstr ""
 "同種の要素からなるコレクションが適切なマルチ系ジオメトリとして返されます。"
 
 #. Tag: para
-#: reference_editor.xml:175
 #, no-c-format
 msgid ""
 "Heterogeneous (mixed) collections are flattened into a single "
@@ -384,7 +307,6 @@ msgstr ""
 "タイプ混合のコレクションはフラットな単一のGEOMETRYCOLLECTIONに変換されます。"
 
 #. Tag: para
-#: reference_editor.xml:176
 #, no-c-format
 msgid ""
 "Collections containing a single atomic element are returned as that element."
@@ -392,7 +314,6 @@ msgstr ""
 "単一の非マルチジオメトリ要素からなるコレクションはその要素が返されます。"
 
 #. Tag: para
-#: reference_editor.xml:177
 #, no-c-format
 msgid ""
 "Atomic geometries are returned unchanged. If required, these can be "
@@ -402,7 +323,6 @@ msgstr ""
 "<xref linkend=\"ST_Multi\"/>を使います。"
 
 #. Tag: para
-#: reference_editor.xml:181
 #, no-c-format
 msgid ""
 "This function does not ensure that the result is valid. In particular, a "
@@ -416,32 +336,26 @@ msgstr ""
 "きます。"
 
 #. Tag: para
-#: reference_editor.xml:187 reference_editor.xml:357 reference_editor.xml:1138
-#: reference_editor.xml:1811
 #, no-c-format
 msgid "Availability: 2.0.0"
 msgstr "Availability: 2.0.0"
 
 #. Tag: para
-#: reference_editor.xml:193
 #, no-c-format
 msgid "Single-element collection converted to an atomic geometry"
 msgstr "単一要素のコレクションから非マルチジオメトリへの変換"
 
 #. Tag: para
-#: reference_editor.xml:196
 #, no-c-format
 msgid "Nested single-element collection converted to an atomic geometry:"
 msgstr "ネスト下単一要素のコレクションから非マルチジオメトリへの変換:"
 
 #. Tag: para
-#: reference_editor.xml:199
 #, no-c-format
 msgid "Collection converted to a multi-geometry:"
 msgstr "コレクションからマルチ系ジオメトリへの変換:"
 
 #. Tag: para
-#: reference_editor.xml:202
 #, no-c-format
 msgid "Nested heterogeneous collection flattened to a GeometryCollection:"
 msgstr ""
@@ -449,19 +363,16 @@ msgstr ""
 "換:"
 
 #. Tag: para
-#: reference_editor.xml:205
 #, no-c-format
 msgid "Collection of Polygons converted to an (invalid) MultiPolygon:"
 msgstr "ポリゴンのコレクションから (不正な)マルチポリゴンへの変換:"
 
 #. Tag: refpurpose
-#: reference_editor.xml:219
 #, no-c-format
 msgid "Converts a geometry containing curves to a linear geometry."
 msgstr "曲線を含むジオメトリを線ジオメトリに変換します。"
 
 #. Tag: funcprototype
-#: reference_editor.xml:224
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_CurveToLine</function></funcdef> "
@@ -479,7 +390,6 @@ msgstr ""
 "<parameter>flags</parameter></paramdef>"
 
 #. Tag: para
-#: reference_editor.xml:237
 #, no-c-format
 msgid ""
 "Converts a CIRCULAR STRING to regular LINESTRING or CURVEPOLYGON to POLYGON "
@@ -491,7 +401,6 @@ msgstr ""
 "いないデバイスへの出力に使用します。"
 
 #. Tag: para
-#: reference_editor.xml:239
 #, no-c-format
 msgid ""
 "Converts a given geometry to a linear geometry. Each curved geometry or "
@@ -503,7 +412,6 @@ msgstr ""
 "では4分の1円ごとに32辺でオプションなしです)。"
 
 #. Tag: para
-#: reference_editor.xml:244
 #, no-c-format
 msgid ""
 "The 'tolerance_type' argument determines interpretation of the `tolerance` "
@@ -511,13 +419,11 @@ msgid ""
 msgstr "'tolerance_type'引数によって`tolerance`引数の解釈が決定されます。"
 
 #. Tag: para
-#: reference_editor.xml:249
 #, no-c-format
 msgid "0 (default): Tolerance is max segments per quadrant."
 msgstr "0 (デフォルト): toleranceは4分の1円の最大辺数です。"
 
 #. Tag: para
-#: reference_editor.xml:252
 #, no-c-format
 msgid "1: Tolerance is max-deviation of line from curve, in source units."
 msgstr ""
@@ -525,13 +431,11 @@ msgstr ""
 "す。"
 
 #. Tag: para
-#: reference_editor.xml:255
 #, no-c-format
 msgid "2: Tolerance is max-angle, in radians, between generating radii."
 msgstr "2: toleranceは生成される半径がなす角度のラジアン単位の最大値です。"
 
 #. Tag: para
-#: reference_editor.xml:260
 #, no-c-format
 msgid "The 'flags' argument is a bitfield. 0 by default. Supported bits are:"
 msgstr ""
@@ -539,13 +443,11 @@ msgstr ""
 "す。"
 
 #. Tag: para
-#: reference_editor.xml:265
 #, no-c-format
-msgid "1: Symmetric (orientation idependent) output."
-msgstr "1: 対称となる (方向独立)出力。"
+msgid "1: Symmetric (orientation independent) output."
+msgstr ""
 
 #. Tag: para
-#: reference_editor.xml:268
 #, no-c-format
 msgid ""
 "2: Retain angle, avoids reducing angles (segment lengths) when producing "
@@ -555,13 +457,11 @@ msgstr ""
 "の時は何の効果もありません。"
 
 #. Tag: para
-#: reference_editor.xml:273 reference_editor.xml:903
 #, no-c-format
 msgid "Availability: 1.3.0"
 msgstr "Availability: 1.3.0"
 
 #. Tag: para
-#: reference_editor.xml:274
 #, no-c-format
 msgid ""
 "Enhanced: 2.4.0 added support for max-deviation and max-angle tolerance, and "
@@ -571,7 +471,6 @@ msgstr ""
 "称出力に対応しました。"
 
 #. Tag: para
-#: reference_editor.xml:275
 #, no-c-format
 msgid ""
 "Enhanced: 3.0.0 implemented a minimum number of segments per linearized arc "
@@ -581,34 +480,26 @@ msgstr ""
 "を防ぐためです。"
 
 #. Tag: para
-#: reference_editor.xml:277
 #, no-c-format
 msgid "&sfs_compliant;"
 msgstr "&sfs_compliant;"
 
 #. Tag: para
-#: reference_editor.xml:278
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 7.1.7"
 msgstr "&sqlmm_compliant; SQL-MM 3: 7.1.7"
 
 #. Tag: para
-#: reference_editor.xml:280 reference_editor.xml:358 reference_editor.xml:404
-#: reference_editor.xml:450 reference_editor.xml:496 reference_editor.xml:539
-#: reference_editor.xml:583 reference_editor.xml:678 reference_editor.xml:773
-#: reference_editor.xml:866 reference_editor.xml:905 reference_editor.xml:1926
 #, no-c-format
 msgid "&curve_support;"
 msgstr "&curve_support;"
 
 #. Tag: refpurpose
-#: reference_editor.xml:301
 #, no-c-format
 msgid "Change start point of a closed LineString."
 msgstr "閉じたLINESTRINGの開始点を変更する。"
 
 #. Tag: funcprototype
-#: reference_editor.xml:305
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_Scroll</function></funcdef> "
@@ -620,7 +511,6 @@ msgstr ""
 "<paramdef><type>geometry</type> <parameter>point</parameter></paramdef>"
 
 #. Tag: para
-#: reference_editor.xml:316
 #, no-c-format
 msgid ""
 "Changes the start/end point of a closed LineString to the given vertex "
@@ -630,32 +520,26 @@ msgstr ""
 "変更します。"
 
 #. Tag: para
-#: reference_editor.xml:320
 #, no-c-format
 msgid "Availability: 3.2.0"
 msgstr "Availability: 3.2.0"
 
 #. Tag: para
-#: reference_editor.xml:322 reference_editor.xml:360 reference_editor.xml:637
-#: reference_editor.xml:734 reference_editor.xml:1928
 #, no-c-format
 msgid "&M_support;"
 msgstr "&M_support;"
 
 #. Tag: para
-#: reference_editor.xml:328
 #, no-c-format
 msgid "Make e closed line start at its 3rd vertex"
 msgstr "閉じたラインの3番目の頂点を開始点にする"
 
 #. Tag: refpurpose
-#: reference_editor.xml:341
 #, no-c-format
 msgid "Returns a version of a geometry with X and Y axis flipped."
 msgstr "X値とY値を入れ替えたジオメトリを返します。"
 
 #. Tag: funcprototype
-#: reference_editor.xml:346
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_FlipCoordinates</function></funcdef> "
@@ -665,7 +549,6 @@ msgstr ""
 "<paramdef><type>geometry</type> <parameter>geom</parameter></paramdef>"
 
 #. Tag: para
-#: reference_editor.xml:355
 #, no-c-format
 msgid ""
 "Returns a version of the given geometry with X and Y axis flipped. Useful "
@@ -676,35 +559,26 @@ msgstr ""
 "現される座標値を持つジオメトリを修正するのに使います。"
 
 #. Tag: para
-#: reference_editor.xml:361 reference_editor.xml:405 reference_editor.xml:449
-#: reference_editor.xml:494 reference_editor.xml:676 reference_editor.xml:771
-#: reference_editor.xml:814 reference_editor.xml:1357 reference_editor.xml:1408
-#: reference_editor.xml:1580 reference_editor.xml:1929
 #, no-c-format
 msgid "&P_support;"
 msgstr "&P_support;"
 
 #. Tag: para
-#: reference_editor.xml:362 reference_editor.xml:772 reference_editor.xml:1581
-#: reference_editor.xml:1930
 #, no-c-format
 msgid "&T_support;"
 msgstr "&T_support;"
 
 #. Tag: title
-#: reference_editor.xml:366 reference_editor.xml:1934
 #, no-c-format
 msgid "Example"
 msgstr "例"
 
 #. Tag: refpurpose
-#: reference_editor.xml:382
 #, no-c-format
 msgid "Force the geometries into a \"2-dimensional mode\"."
 msgstr "ジオメトリを2次元モードに強制します。"
 
 #. Tag: funcprototype
-#: reference_editor.xml:387
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_Force2D</function></funcdef> "
@@ -714,7 +588,6 @@ msgstr ""
 "<paramdef><type>geometry </type> <parameter>geomA</parameter></paramdef>"
 
 #. Tag: para
-#: reference_editor.xml:397
 #, no-c-format
 msgid ""
 "Forces the geometries into a \"2-dimensional mode\" so that all output "
@@ -726,26 +599,21 @@ msgstr ""
 "するために使われます。"
 
 #. Tag: para
-#: reference_editor.xml:402 reference_editor.xml:446 reference_editor.xml:491
-#: reference_editor.xml:672 reference_editor.xml:812
 #, no-c-format
 msgid "Enhanced: 2.0.0 support for Polyhedral surfaces was introduced."
 msgstr "Enhanced: 2.0.0 多面体サーフェス対応が導入されました。"
 
 #. Tag: para
-#: reference_editor.xml:403
 #, no-c-format
 msgid "Changed: 2.1.0. Up to 2.0.x this was called ST_Force_2D."
 msgstr "Changed: 2.1.0 2.0.xの間はST_Force_2Dと呼ばれていました。"
 
 #. Tag: refpurpose
-#: reference_editor.xml:428
 #, no-c-format
 msgid "Force the geometries into XYZ mode. This is an alias for ST_Force3DZ."
 msgstr "ジオメトリをXYZモードに強制します。これはST_Force3DZの別名です。"
 
 #. Tag: funcprototype
-#: reference_editor.xml:433
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_Force3D</function></funcdef> "
@@ -757,7 +625,6 @@ msgstr ""
 "<paramdef><type>float </type> <parameter>Zvalue = 0.0</parameter></paramdef>"
 
 #. Tag: para
-#: reference_editor.xml:444
 #, no-c-format
 msgid ""
 "Forces the geometries into XYZ mode. This is an alias for ST_Force3DZ. If a "
@@ -768,19 +635,16 @@ msgstr ""
 "Z値を持っていない場合は<parameter>Zvalue</parameter>のZ値を追加します。"
 
 #. Tag: para
-#: reference_editor.xml:447
 #, no-c-format
 msgid "Changed: 2.1.0. Up to 2.0.x this was called ST_Force_3D."
 msgstr "Changed: 2.1.0 2.0.xの間はST_Force_3Dと呼ばれていました。"
 
 #. Tag: para
-#: reference_editor.xml:448 reference_editor.xml:493
 #, no-c-format
 msgid "Changed: 3.1.0. Added support for supplying a non-zero Z value."
 msgstr "Changed: 3.1.0. 0でないZ値を指定できるようになりました。"
 
 #. Tag: para
-#: reference_editor.xml:465
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_Force2D\"/>, <xref linkend=\"ST_Force_3DM\"/>, <xref "
@@ -790,13 +654,11 @@ msgstr ""
 "linkend=\"ST_Force_3DZ\"/>"
 
 #. Tag: refpurpose
-#: reference_editor.xml:473
 #, no-c-format
 msgid "Force the geometries into XYZ mode."
 msgstr "ジオメトリをXYZモードに強制します。"
 
 #. Tag: funcprototype
-#: reference_editor.xml:478
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_Force3DZ</function></funcdef> "
@@ -808,7 +670,6 @@ msgstr ""
 "<paramdef><type>float </type> <parameter>Zvalue = 0.0</parameter></paramdef>"
 
 #. Tag: para
-#: reference_editor.xml:489
 #, no-c-format
 msgid ""
 "Forces the geometries into XYZ mode. If a geometry has no Z component, then "
@@ -818,13 +679,11 @@ msgstr ""
 "Z値を持っていない場合は<parameter>Zvalue</parameter>のZ値を追加します。"
 
 #. Tag: para
-#: reference_editor.xml:492
 #, no-c-format
 msgid "Changed: 2.1.0. Up to 2.0.x this was called ST_Force_3DZ."
 msgstr "Changed: 2.1.0 2.0.xの間はST_Force_3DZと呼ばれていました。"
 
 #. Tag: para
-#: reference_editor.xml:510 reference_editor.xml:597
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_Force2D\"/>, <xref linkend=\"ST_Force_3DM\"/>, <xref "
@@ -834,13 +693,11 @@ msgstr ""
 "linkend=\"ST_Force_3D\"/>"
 
 #. Tag: refpurpose
-#: reference_editor.xml:518
 #, no-c-format
 msgid "Force the geometries into XYM mode."
 msgstr "ジオメトリをXYMモードに強制します。"
 
 #. Tag: funcprototype
-#: reference_editor.xml:523
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_Force3DM</function></funcdef> "
@@ -852,7 +709,6 @@ msgstr ""
 "<paramdef><type>float </type> <parameter>Mvalue = 0.0</parameter></paramdef>"
 
 #. Tag: para
-#: reference_editor.xml:534
 #, no-c-format
 msgid ""
 "Forces the geometries into XYM mode. If a geometry has no M component, then "
@@ -864,19 +720,16 @@ msgstr ""
 "去されます。"
 
 #. Tag: para
-#: reference_editor.xml:537
 #, no-c-format
 msgid "Changed: 2.1.0. Up to 2.0.x this was called ST_Force_3DM."
 msgstr "Changed: 2.1.0 2.0.xの間はST_Force_3DMと呼ばれていました。"
 
 #. Tag: para
-#: reference_editor.xml:538
 #, no-c-format
 msgid "Changed: 3.1.0. Added support for supplying a non-zero M value."
 msgstr "Changed: 3.1.0. 0でないM値を指定できるようになりました。"
 
 #. Tag: para
-#: reference_editor.xml:553 reference_editor.xml:694
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_Force2D\"/>, <xref linkend=\"ST_Force_3DM\"/>, <xref "
@@ -886,13 +739,11 @@ msgstr ""
 "linkend=\"ST_Force_3D\"/>, <xref linkend=\"ST_GeomFromEWKT\"/>"
 
 #. Tag: refpurpose
-#: reference_editor.xml:561
 #, no-c-format
 msgid "Force the geometries into XYZM mode."
 msgstr "ジオメトリをXYZMモードに強制します。"
 
 #. Tag: funcprototype
-#: reference_editor.xml:566
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_Force4D</function></funcdef> "
@@ -906,7 +757,6 @@ msgstr ""
 "<paramdef><type>float </type> <parameter>Mvalue = 0.0</parameter></paramdef>"
 
 #. Tag: para
-#: reference_editor.xml:578
 #, no-c-format
 msgid ""
 "Forces the geometries into XYZM mode. <parameter>Zvalue</parameter> and "
@@ -917,19 +767,16 @@ msgstr ""
 "parameter>と<parameter>Mvalue</parameter>を追加します。"
 
 #. Tag: para
-#: reference_editor.xml:580
 #, no-c-format
 msgid "Changed: 2.1.0. Up to 2.0.x this was called ST_Force_4D."
 msgstr "Changed: 2.1.0 2.0.xの間はST_Force_4Dと呼ばれていました。"
 
 #. Tag: para
-#: reference_editor.xml:581
 #, no-c-format
 msgid "Changed: 3.1.0. Added support for supplying non-zero Z and M values."
 msgstr "Changed: 3.1.0. 0でないZ値とM値を指定できるようになりました。"
 
 #. Tag: refpurpose
-#: reference_editor.xml:606
 #, no-c-format
 msgid ""
 "Orients all exterior rings counter-clockwise and all interior rings "
@@ -937,7 +784,6 @@ msgid ""
 msgstr "全ての外環を反時計回りに、全ての内環を時計回りに、それぞれ強制します。"
 
 #. Tag: funcprototype
-#: reference_editor.xml:613
 #, no-c-format
 msgid ""
 "<funcdef> geometry <function>ST_ForcePolygonCCW</function> </funcdef> "
@@ -947,7 +793,6 @@ msgstr ""
 "<paramdef> <type>geometry</type> <parameter>geom</parameter> </paramdef>"
 
 #. Tag: para
-#: reference_editor.xml:629
 #, no-c-format
 msgid ""
 "Forces (Multi)Polygons to use a counter-clockwise orientation for their "
@@ -958,13 +803,11 @@ msgstr ""
 "リゴンでないジオメトリは、変更されずに返されます。"
 
 #. Tag: para
-#: reference_editor.xml:635 reference_editor.xml:732
 #, no-c-format
 msgid "Availability: 2.4.0"
 msgstr "Availability: 2.4.0"
 
 #. Tag: para
-#: reference_editor.xml:642 reference_editor.xml:739
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_IsPolygonCCW\"/>, <xref linkend=\"ST_IsPolygonCW\"/>"
@@ -972,13 +815,11 @@ msgstr ""
 ", <xref linkend=\"ST_IsPolygonCCW\"/>, <xref linkend=\"ST_IsPolygonCW\"/>"
 
 #. Tag: refpurpose
-#: reference_editor.xml:654
 #, no-c-format
 msgid "Convert the geometry into a GEOMETRYCOLLECTION."
 msgstr "ジオメトリをジオメトリコレクションに変換します。"
 
 #. Tag: funcprototype
-#: reference_editor.xml:659
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_ForceCollection</function></funcdef> "
@@ -988,7 +829,6 @@ msgstr ""
 "<paramdef><type>geometry </type> <parameter>geomA</parameter></paramdef>"
 
 #. Tag: para
-#: reference_editor.xml:669
 #, no-c-format
 msgid ""
 "Converts the geometry into a GEOMETRYCOLLECTION. This is useful for "
@@ -998,7 +838,6 @@ msgstr ""
 "便利です。"
 
 #. Tag: para
-#: reference_editor.xml:673
 #, no-c-format
 msgid ""
 "Availability: 1.2.2, prior to 1.3.4 this function will crash with Curves. "
@@ -1008,13 +847,11 @@ msgstr ""
 "した。これは1.3.4以上では訂正されています。"
 
 #. Tag: para
-#: reference_editor.xml:674
 #, no-c-format
 msgid "Changed: 2.1.0. Up to 2.0.x this was called ST_Force_Collection."
 msgstr "Changed: 2.1.0 2.0.xの間はST_Force_Collectionと呼ばれていました。"
 
 #. Tag: refpurpose
-#: reference_editor.xml:703
 #, no-c-format
 msgid ""
 "Orients all exterior rings clockwise and all interior rings counter-"
@@ -1022,7 +859,6 @@ msgid ""
 msgstr "全ての外環を時計回りに、全ての内環を反時計回りに、それぞれ強制します。"
 
 #. Tag: funcprototype
-#: reference_editor.xml:710
 #, no-c-format
 msgid ""
 "<funcdef> geometry <function>ST_ForcePolygonCW</function> </funcdef> "
@@ -1032,7 +868,6 @@ msgstr ""
 "<paramdef> <type>geometry</type> <parameter>geom</parameter> </paramdef>"
 
 #. Tag: para
-#: reference_editor.xml:726
 #, no-c-format
 msgid ""
 "Forces (Multi)Polygons to use a clockwise orientation for their exterior "
@@ -1043,13 +878,11 @@ msgstr ""
 "リゴンでないジオメトリは、変更されずに返されます。"
 
 #. Tag: refpurpose
-#: reference_editor.xml:751
 #, no-c-format
 msgid "Force the geometries to use SFS 1.1 geometry types only."
 msgstr "SFS 1.1ジオメトリタイプのみ使うようジオメトリに強制します。"
 
 #. Tag: refpurpose
-#: reference_editor.xml:783
 #, no-c-format
 msgid ""
 "Force the orientation of the vertices in a polygon to follow the Right-Hand-"
@@ -1057,7 +890,6 @@ msgid ""
 msgstr "ポリゴンの頂点の方向を右回りに強制します。"
 
 #. Tag: funcprototype
-#: reference_editor.xml:789
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_ForceRHR</function></funcdef> "
@@ -1067,7 +899,6 @@ msgstr ""
 "<paramdef><type>geometry</type> <parameter>g</parameter></paramdef>"
 
 #. Tag: para
-#: reference_editor.xml:800
 #, no-c-format
 msgid ""
 "Forces the orientation of the vertices in a polygon to follow a Right-Hand-"
@@ -1081,7 +912,6 @@ msgstr ""
 "されます。この関数は<xref linkend=\"ST_ForcePolygonCW\"/>の別名です。"
 
 #. Tag: para
-#: reference_editor.xml:807
 #, no-c-format
 msgid ""
 "The above definition of the Right-Hand-Rule conflicts with definitions used "
@@ -1092,7 +922,6 @@ msgstr ""
 "は、ST_ForcePolygonCWを使うことを推奨します。"
 
 #. Tag: para
-#: reference_editor.xml:826
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_ForcePolygonCW\"/>, <xref linkend=\"ST_IsPolygonCCW\"/"
@@ -1104,13 +933,11 @@ msgstr ""
 "<xref linkend=\"ST_Polygonize\"/>, <xref linkend=\"ST_Reverse\"/>"
 
 #. Tag: refpurpose
-#: reference_editor.xml:841
 #, no-c-format
 msgid "Upcast a geometry into its curved type, if applicable."
 msgstr "該当する場合は、ジオメトリを曲線タイプに変換します。"
 
 #. Tag: funcprototype
-#: reference_editor.xml:846
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_ForceCurve</function></funcdef> "
@@ -1120,7 +947,6 @@ msgstr ""
 "<paramdef><type>geometry</type> <parameter>g</parameter></paramdef>"
 
 #. Tag: para
-#: reference_editor.xml:857
 #, no-c-format
 msgid ""
 "Turns a geometry into its curved representation, if applicable: lines become "
@@ -1134,19 +960,16 @@ msgstr ""
 "返されます。"
 
 #. Tag: para
-#: reference_editor.xml:863 reference_editor.xml:1356 reference_editor.xml:1925
 #, no-c-format
 msgid "Availability: 2.2.0"
 msgstr "Availability: 2.2.0"
 
 #. Tag: refpurpose
-#: reference_editor.xml:886
 #, no-c-format
 msgid "Converts a linear geometry to a curved geometry."
 msgstr "曲線を含むジオメトリを線ジオメトリに変換します。"
 
 #. Tag: funcprototype
-#: reference_editor.xml:891
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_LineToCurve</function></funcdef> "
@@ -1158,7 +981,6 @@ msgstr ""
 "paramdef>"
 
 #. Tag: para
-#: reference_editor.xml:901
 #, no-c-format
 msgid ""
 "Converts plain LINESTRING/POLYGON to CIRCULAR STRINGs and Curved Polygons. "
@@ -1168,7 +990,6 @@ msgstr ""
 "述するのに必要なポイントが少なくなります。"
 
 #. Tag: para
-#: reference_editor.xml:902
 #, no-c-format
 msgid ""
 "If the input LINESTRING/POLYGON is not curved enough to clearly represent a "
@@ -1178,13 +999,11 @@ msgstr ""
 "は、関数は入力ジオメトリと同じものを返します。"
 
 #. Tag: refpurpose
-#: reference_editor.xml:929
 #, no-c-format
 msgid "Return the geometry as a MULTI* geometry."
 msgstr "マルチ系ジオメトリを返します。"
 
 #. Tag: funcprototype
-#: reference_editor.xml:934
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_Multi</function></funcdef> "
@@ -1194,7 +1013,6 @@ msgstr ""
 "<paramdef><type>geometry </type> <parameter>geom</parameter></paramdef>"
 
 #. Tag: para
-#: reference_editor.xml:944
 #, no-c-format
 msgid ""
 "Returns the geometry as a MULTI* geometry collection. If the geometry is "
@@ -1204,7 +1022,6 @@ msgstr ""
 "す。"
 
 #. Tag: refpurpose
-#: reference_editor.xml:964
 #, no-c-format
 msgid ""
 "Returns a line with the last and first segments extended the specified "
@@ -1212,7 +1029,6 @@ msgid ""
 msgstr "最後の辺と最初の辺を指定した距離だけ延長されたラインを返します。"
 
 #. Tag: funcprototype
-#: reference_editor.xml:969
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_LineExtend</function></funcdef> "
@@ -1228,7 +1044,6 @@ msgstr ""
 "<parameter>distance_backward=0.0</parameter></paramdef>"
 
 #. Tag: para
-#: reference_editor.xml:983
 #, no-c-format
 msgid ""
 "Returns a line with the last and first segments extended the specified "
@@ -1242,31 +1057,26 @@ msgstr ""
 "るポイントで延長する方向を決めます。重複するポイントは無視します。"
 
 #. Tag: para
-#: reference_editor.xml:985
 #, no-c-format
 msgid "Availability: 3.4.0"
 msgstr "Availability: 3.4.0"
 
 #. Tag: title
-#: reference_editor.xml:990 reference_editor.xml:1145
 #, no-c-format
-msgid "Example: Projected point at 100,000 meters and bearing 45 degrees"
-msgstr "例: 100,000メートル、方位45度で計算されるポイント"
+msgid "Example: Extends a line 5 units forward and 6 units backward"
+msgstr ""
 
 #. Tag: para
-#: reference_editor.xml:998
 #, no-c-format
 msgid ", <xref linkend=\"ST_Project\"/>"
 msgstr ", <xref linkend=\"ST_Project\"/>"
 
 #. Tag: refpurpose
-#: reference_editor.xml:1026
 #, no-c-format
 msgid "Return the geometry in its canonical form."
 msgstr "標準的な形式に変えたジオメトリを返します。"
 
 #. Tag: funcprototype
-#: reference_editor.xml:1031
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_Normalize</function></funcdef> "
@@ -1276,7 +1086,6 @@ msgstr ""
 "<paramdef><type>geometry </type> <parameter>geom</parameter></paramdef>"
 
 #. Tag: para
-#: reference_editor.xml:1041
 #, no-c-format
 msgid ""
 "Returns the geometry in its normalized/canonical form. May reorder vertices "
@@ -1287,7 +1096,6 @@ msgstr ""
 "とがあります。"
 
 #. Tag: para
-#: reference_editor.xml:1047
 #, no-c-format
 msgid ""
 "Mostly only useful for testing purposes (comparing expected and obtained "
@@ -1297,19 +1105,16 @@ msgstr ""
 "す。"
 
 #. Tag: para
-#: reference_editor.xml:1052
 #, no-c-format
 msgid "Availability: 2.3.0"
 msgstr "Availability: 2.3.0"
 
 #. Tag: para
-#: reference_editor.xml:1063
 #, no-c-format
 msgid "<para>,</para>"
 msgstr "<para>,</para>"
 
 #. Tag: refpurpose
-#: reference_editor.xml:1074
 #, no-c-format
 msgid ""
 "Returns a point projected from a start point by a distance and bearing "
@@ -1317,7 +1122,6 @@ msgid ""
 msgstr "始点から距離と方位で算出されたポイントを返します。"
 
 #. Tag: para
-#: reference_editor.xml:1125
 #, no-c-format
 msgid ""
 "Returns a point projected from a point along a geodesic using a given "
@@ -1327,7 +1131,6 @@ msgstr ""
 "地問題と言われるものです。"
 
 #. Tag: para
-#: reference_editor.xml:1126
 #, no-c-format
 msgid ""
 "The two-point version uses the path from the first to the second point to "
@@ -1337,13 +1140,11 @@ msgstr ""
 "トに向かう線を使い、距離は以前と同様に使います。"
 
 #. Tag: para
-#: reference_editor.xml:1127
 #, no-c-format
 msgid "The distance is given in meters. Negative values are supported."
 msgstr "距離はメートルで与えます。負数に対応しています。"
 
 #. Tag: para
-#: reference_editor.xml:1128
 #, no-c-format
 msgid ""
 "The azimuth (also known as heading or bearing) is given in radians. It is "
@@ -1353,31 +1154,26 @@ msgstr ""
 "回りに数えます。"
 
 #. Tag: para
-#: reference_editor.xml:1131
 #, no-c-format
 msgid "North is azimuth zero (0 degrees)"
 msgstr "北は方位ゼロ (0度)です"
 
 #. Tag: para
-#: reference_editor.xml:1132
 #, no-c-format
 msgid "East is azimuth &#x03C0;/2 (90 degrees)"
 msgstr "東は方位 &#x03C0;/2 (90度)です"
 
 #. Tag: para
-#: reference_editor.xml:1133
 #, no-c-format
 msgid "South is azimuth &#x03C0; (180 degrees)"
 msgstr "南は方位 &#x03C0; (180度)です"
 
 #. Tag: para
-#: reference_editor.xml:1134
 #, no-c-format
 msgid "West is azimuth 3&#x03C0;/2 (270 degrees)"
 msgstr "西は方位 3&#x03C0;/2 (270度)です"
 
 #. Tag: para
-#: reference_editor.xml:1136
 #, no-c-format
 msgid ""
 "Negative azimuth values and values greater than 2&#x03C0; (360 degrees) are "
@@ -1385,21 +1181,23 @@ msgid ""
 msgstr "負の方位値と2&#x03C0; (360度)を超える値に対応しています。"
 
 #. Tag: para
-#: reference_editor.xml:1139
 #, no-c-format
 msgid "Enhanced: 2.4.0 Allow negative distance and non-normalized azimuth."
 msgstr "Enhanced: 2.4.0 負の距離と非正規化方位を許容するようになりました。"
 
 #. Tag: para
-#: reference_editor.xml:1140
 #, no-c-format
 msgid ""
 "Enhanced: 3.4.0 Allow geometry arguments and two-point form omitting azimuth."
 msgstr ""
 "Enhanced: 3.4.0 ジオメトリ引数と、azimuthを省略した2ポイント形式を許します。"
 
+#. Tag: title
+#, no-c-format
+msgid "Example: Projected point at 100,000 meters and bearing 45 degrees"
+msgstr "例: 100,000メートル、方位45度で計算されるポイント"
+
 #. Tag: para
-#: reference_editor.xml:1153
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_Distance\"/>, <ulink url=\"http://www.postgresql.org/"
@@ -1411,13 +1209,11 @@ msgstr ""
 "radians()</ulink>"
 
 #. Tag: refpurpose
-#: reference_editor.xml:1163
 #, no-c-format
 msgid "Sets least significant bits of coordinates to zero"
 msgstr "座標値の最下位ビットを0にします。"
 
 #. Tag: funcprototype
-#: reference_editor.xml:1170
 #, no-c-format
 msgid ""
 "<funcdef> geometry <function>ST_QuantizeCoordinates</function> </funcdef> "
@@ -1435,7 +1231,6 @@ msgstr ""
 "<paramdef> <type>int</type> <parameter>prec_m</parameter> </paramdef>"
 
 #. Tag: para
-#: reference_editor.xml:1201
 #, no-c-format
 msgid ""
 "<code>ST_QuantizeCoordinates</code> determines the number of bits (<code>N</"
@@ -1464,7 +1259,6 @@ msgstr ""
 "照と解釈されます (例: <code>prec_x=-2</code>は100付近の座標値を保存します)。"
 
 #. Tag: para
-#: reference_editor.xml:1219
 #, no-c-format
 msgid ""
 "The coordinates produced by <code>ST_QuantizeCoordinates</code> are "
@@ -1481,19 +1275,16 @@ msgstr ""
 "トリを生成する可能性があります。"
 
 #. Tag: para
-#: reference_editor.xml:1228
 #, no-c-format
 msgid "Availability: 2.5.0"
 msgstr "Availability: 2.5.0"
 
 #. Tag: title
-#: reference_editor.xml:1231
 #, no-c-format
 msgid "Technical Background"
 msgstr "技術背景"
 
 #. Tag: para
-#: reference_editor.xml:1232
 #, no-c-format
 msgid ""
 "PostGIS stores all coordinate values as double-precision floating point "
@@ -1510,7 +1301,6 @@ msgstr ""
 "タがあります (故に、必要な有効桁数は、経度は9桁、緯度は8桁です)。"
 
 #. Tag: para
-#: reference_editor.xml:1241
 #, no-c-format
 msgid ""
 "When 15 significant digits are available, there are many possible "
@@ -1540,7 +1330,6 @@ msgstr ""
 "効率的に圧縮されたパターンを生成します。"
 
 #. Tag: para
-#: reference_editor.xml:1261
 #, no-c-format
 msgid ""
 "Only the on-disk size of the geometry is potentially affected by "
@@ -1554,13 +1343,11 @@ msgstr ""
 "ず同じ値を返します。"
 
 #. Tag: refpurpose
-#: reference_editor.xml:1291
 #, no-c-format
 msgid "Remove a point from a linestring."
 msgstr "ラインストリングからポイントを削除します。"
 
 #. Tag: funcprototype
-#: reference_editor.xml:1295
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_RemovePoint</function></funcdef> "
@@ -1572,7 +1359,6 @@ msgstr ""
 "<paramdef><type>integer</type> <parameter>offset</parameter></paramdef>"
 
 #. Tag: para
-#: reference_editor.xml:1306
 #, no-c-format
 msgid ""
 "Removes a point from a LineString, given its index (0-based). Useful for "
@@ -1582,13 +1368,11 @@ msgstr ""
 "ングを開いたラインストリングに変えるのに使います。"
 
 #. Tag: para
-#: reference_editor.xml:1309 reference_editor.xml:1355
 #, no-c-format
 msgid "Enhanced: 3.2.0"
 msgstr "Enhanced: 3.2.0"
 
 #. Tag: para
-#: reference_editor.xml:1316
 #, no-c-format
 msgid ""
 "Guarantees no lines are closed by removing the end point of closed lines "
@@ -1598,19 +1382,16 @@ msgstr ""
 "ます。geomがLINESTRINGであると仮定するします。"
 
 #. Tag: para
-#: reference_editor.xml:1322
 #, no-c-format
 msgid ", <xref linkend=\"ST_NPoints\"/>, <xref linkend=\"ST_NumPoints\"/>"
 msgstr ", <xref linkend=\"ST_NPoints\"/>, <xref linkend=\"ST_NumPoints\"/>"
 
 #. Tag: refpurpose
-#: reference_editor.xml:1329
 #, no-c-format
 msgid "Returns a version of a geometry with duplicate points removed."
 msgstr "重複ポイントを除いたジオメトリを返します。"
 
 #. Tag: funcprototype
-#: reference_editor.xml:1335
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_RemoveRepeatedPoints</function></funcdef> "
@@ -1624,7 +1405,6 @@ msgstr ""
 "parameter></paramdef>"
 
 #. Tag: para
-#: reference_editor.xml:1345
 #, no-c-format
 msgid ""
 "Returns a version of the given geometry with duplicate consecutive points "
@@ -1639,7 +1419,6 @@ msgstr ""
 "点は保持されます。"
 
 #. Tag: para
-#: reference_editor.xml:1352
 #, no-c-format
 msgid ""
 "If the <parameter>tolerance</parameter> parameter is provided, vertices "
@@ -1649,7 +1428,6 @@ msgstr ""
 "離内にある頂点は重複しているとみなされます。"
 
 #. Tag: para
-#: reference_editor.xml:1368
 #, no-c-format
 msgid ""
 "<emphasis role=\"bold\">Example:</emphasis> Collection elements are "
@@ -1659,7 +1437,6 @@ msgstr ""
 "理されます。"
 
 #. Tag: para
-#: reference_editor.xml:1373
 #, no-c-format
 msgid ""
 "<emphasis role=\"bold\">Example:</emphasis> Repeated point removal with a "
@@ -1669,13 +1446,11 @@ msgstr ""
 "除。"
 
 #. Tag: refpurpose
-#: reference_editor.xml:1389
 #, no-c-format
 msgid "Return the geometry with vertex order reversed."
 msgstr "頂点の順序を逆にしたジオメトリを返します。"
 
 #. Tag: funcprototype
-#: reference_editor.xml:1394
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_Reverse</function></funcdef> "
@@ -1685,19 +1460,16 @@ msgstr ""
 "<paramdef><type>geometry </type> <parameter>g1</parameter></paramdef>"
 
 #. Tag: para
-#: reference_editor.xml:1404
 #, no-c-format
 msgid "Can be used on any geometry and reverses the order of the vertexes."
 msgstr "どのジオメトリでも使用可能です。頂点の順序を逆にします。"
 
 #. Tag: para
-#: reference_editor.xml:1406
 #, no-c-format
 msgid "Enhanced: 2.4.0 support for curves was introduced."
 msgstr "Enhanced: 2.4.0 曲線対応が導入されました。"
 
 #. Tag: refpurpose
-#: reference_editor.xml:1421
 #, no-c-format
 msgid ""
 "Returns a modified geometry/geography having no segment longer than a given "
@@ -1707,7 +1479,6 @@ msgstr ""
 "す。"
 
 #. Tag: para
-#: reference_editor.xml:1443
 #, no-c-format
 msgid ""
 "Returns a modified geometry/geography having no segment longer than "
@@ -1719,7 +1490,6 @@ msgstr ""
 "の線分に分割されます。"
 
 #. Tag: para
-#: reference_editor.xml:1449
 #, no-c-format
 msgid ""
 "For geometry, the maximum length is in the units of the spatial reference "
@@ -1727,7 +1497,6 @@ msgid ""
 msgstr "ジオメトリについては、最大長の単位は空間参照系の単位です。"
 
 #. Tag: para
-#: reference_editor.xml:1452
 #, no-c-format
 msgid ""
 "For geography, the maximum length is in meters. Distances are computed on "
@@ -1738,7 +1507,6 @@ msgstr ""
 "追加される頂点は、線分の端点間で定まる球面の大円弧に沿うように作られます。"
 
 #. Tag: para
-#: reference_editor.xml:1459
 #, no-c-format
 msgid ""
 "This only shortens long segments. It does not lengthen segments shorter than "
@@ -1748,7 +1516,6 @@ msgstr ""
 "せん。"
 
 #. Tag: para
-#: reference_editor.xml:1463
 #, no-c-format
 msgid ""
 "For inputs containing long segments, specifying a relatively short "
@@ -1762,13 +1529,11 @@ msgstr ""
 "す。"
 
 #. Tag: para
-#: reference_editor.xml:1470
 #, no-c-format
 msgid "Availability: 1.2.2"
 msgstr "Availability: 1.2.2"
 
 #. Tag: para
-#: reference_editor.xml:1471
 #, no-c-format
 msgid ""
 "Enhanced: 3.0.0 Segmentize geometry now produces equal-length subsegments"
@@ -1776,7 +1541,6 @@ msgstr ""
 "Enhanced: 3.0.0 ジオメトリの分割において、現在は、同じ長さに分割しています"
 
 #. Tag: para
-#: reference_editor.xml:1472
 #, no-c-format
 msgid ""
 "Enhanced: 2.3.0 Segmentize geography now produces equal-length subsegments"
@@ -1784,13 +1548,11 @@ msgstr ""
 "Enhanced: 2.3.0 ジオグラフィの分割において、現在は、同じ長さに分割しています"
 
 #. Tag: para
-#: reference_editor.xml:1473
 #, no-c-format
 msgid "Enhanced: 2.1.0 support for geography was introduced."
 msgstr "Enhanced: 2.1.0 ジオグラフィ対応が導入されました。"
 
 #. Tag: para
-#: reference_editor.xml:1474
 #, no-c-format
 msgid ""
 "Changed: 2.1.0 As a result of the introduction of geography support, the "
@@ -1807,7 +1569,6 @@ msgstr ""
 "<code>ST_Segmentize('LINESTRING(1 2, 3 4)'::geometry, 0.5) )</code>を行います"
 
 #. Tag: para
-#: reference_editor.xml:1484
 #, no-c-format
 msgid ""
 "Segmentizing a line. Long segments are split evenly, and short segments are "
@@ -1815,13 +1576,11 @@ msgid ""
 msgstr "ラインの分割。長い線分は均等に分割され、短い線分は分割されません。"
 
 #. Tag: para
-#: reference_editor.xml:1487
 #, no-c-format
 msgid "Segmentizing a polygon:"
 msgstr "ポリゴンの分割:"
 
 #. Tag: para
-#: reference_editor.xml:1490
 #, no-c-format
 msgid ""
 "Segmentizing a geographic line, using a maximum segment length of 2000 "
@@ -1832,19 +1591,16 @@ msgstr ""
 "間をつなぐ大円弧に沿って追加されます。"
 
 #. Tag: para
-#: reference_editor.xml:1499
 #, no-c-format
 msgid "A geographic line segmentized along a great circle arc"
 msgstr "大円弧に沿って細分化されたジオグラフィのライン"
 
 #. Tag: refpurpose
-#: reference_editor.xml:1513
 #, no-c-format
 msgid "Replace point of a linestring with a given point."
 msgstr "ラインストリングのポイントを与えられたポイントに置き換えます。"
 
 #. Tag: funcprototype
-#: reference_editor.xml:1517
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_SetPoint</function></funcdef> "
@@ -1860,7 +1616,6 @@ msgstr ""
 "paramdef>"
 
 #. Tag: para
-#: reference_editor.xml:1529
 #, no-c-format
 msgid ""
 "Replace point N of linestring with given point. Index is 0-based.Negative "
@@ -1874,13 +1629,11 @@ msgstr ""
 "する場合のトリガに特に便利です。"
 
 #. Tag: para
-#: reference_editor.xml:1533
 #, no-c-format
 msgid "Updated 2.3.0 : negative indexing"
 msgstr "Updated 2.3.0 : 添え字の負数"
 
 #. Tag: para
-#: reference_editor.xml:1544
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_NPoints\"/>, <xref linkend=\"ST_NumPoints\"/>, <xref "
@@ -1890,7 +1643,6 @@ msgstr ""
 "linkend=\"ST_PointN\"/>, <xref linkend=\"ST_RemovePoint\"/>"
 
 #. Tag: refpurpose
-#: reference_editor.xml:1552
 #, no-c-format
 msgid ""
 "Shifts the longitude coordinates of a geometry between -180..180 and 0..360."
@@ -1899,7 +1651,6 @@ msgstr ""
 "るようシフトします。"
 
 #. Tag: funcprototype
-#: reference_editor.xml:1557
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_ShiftLongitude</function></funcdef> "
@@ -1909,7 +1660,6 @@ msgstr ""
 "<paramdef><type>geometry </type> <parameter>geom</parameter></paramdef>"
 
 #. Tag: para
-#: reference_editor.xml:1567
 #, no-c-format
 msgid ""
 "Reads every point/vertex in a geometry, and shifts its longitude coordinate "
@@ -1924,7 +1674,6 @@ msgstr ""
 "180度の範囲の表現にします。"
 
 #. Tag: para
-#: reference_editor.xml:1570
 #, no-c-format
 msgid ""
 "This is only useful for data with coordinates in longitude/latitude; e.g. "
@@ -1934,7 +1683,6 @@ msgstr ""
 "場合に限って使います。"
 
 #. Tag: para
-#: reference_editor.xml:1574
 #, no-c-format
 msgid ""
 "Pre-1.3.4 bug prevented this from working for MULTIPOINT. 1.3.4+ works with "
@@ -1944,25 +1692,21 @@ msgstr ""
 "MULTIPOINTでも動作します。"
 
 #. Tag: para
-#: reference_editor.xml:1578
 #, no-c-format
 msgid "Enhanced: 2.0.0 support for Polyhedral surfaces and TIN was introduced."
 msgstr "Enhanced: 2.0.0 多面体サーフェス対応とTIN対応が導入されました。"
 
 #. Tag: para
-#: reference_editor.xml:1579
 #, no-c-format
 msgid "NOTE: this function was renamed from \"ST_Shift_Longitude\" in 2.2.0"
 msgstr "ご注意: この関数は2.0.0で\"ST_Shift_Longitude\"から名称変更しました。"
 
 #. Tag: refpurpose
-#: reference_editor.xml:1604
 #, no-c-format
 msgid "Wrap a geometry around an X value."
 msgstr "ジオメトリをX値で回り込ませます。"
 
 #. Tag: funcprototype
-#: reference_editor.xml:1609
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_WrapX</function></funcdef> "
@@ -1976,7 +1720,6 @@ msgstr ""
 "<paramdef><type>float8 </type> <parameter>move</parameter></paramdef>"
 
 #. Tag: para
-#: reference_editor.xml:1621
 #, no-c-format
 msgid ""
 "This function splits the input geometries and then moves every resulting "
@@ -1989,7 +1732,6 @@ msgstr ""
 "数)に全ての要素が落ちるように移動させ、最後に再結合します。"
 
 #. Tag: para
-#: reference_editor.xml:1628
 #, no-c-format
 msgid ""
 "This is useful to \"recenter\" long-lat input to have features of interest "
@@ -1999,19 +1741,16 @@ msgstr ""
 "うにするのに使えます。"
 
 #. Tag: para
-#: reference_editor.xml:1633
 #, no-c-format
 msgid "Availability: 2.3.0 requires GEOS"
 msgstr "Availability: 2.3.0 GEOSが必要です。"
 
 #. Tag: refpurpose
-#: reference_editor.xml:1659
 #, no-c-format
 msgid "Snap all points of the input geometry to a regular grid."
 msgstr "入力ジオメトリの全ての点を規則的なグリッドにスナップします。"
 
 #. Tag: para
-#: reference_editor.xml:1703
 #, no-c-format
 msgid ""
 "Variant 1,2,3: Snap all points of the input geometry to the grid defined by "
@@ -2027,7 +1766,6 @@ msgstr ""
 "す。精度を落とすのに使います。"
 
 #. Tag: para
-#: reference_editor.xml:1711
 #, no-c-format
 msgid ""
 "Variant 4: Introduced 1.1.0 - Snap all points of the input geometry to the "
@@ -2040,7 +1778,6 @@ msgstr ""
 "指定します。"
 
 #. Tag: para
-#: reference_editor.xml:1717
 #, no-c-format
 msgid ""
 "The returned geometry might lose its simplicity (see <xref "
@@ -2050,7 +1787,6 @@ msgstr ""
 "linkend=\"ST_IsSimple\"/>を参照してください)。"
 
 #. Tag: para
-#: reference_editor.xml:1722
 #, no-c-format
 msgid ""
 "Before release 1.1.0 this function always returned a 2d geometry. Starting "
@@ -2064,19 +1800,16 @@ msgstr ""
 "形式を使って下さい。"
 
 #. Tag: para
-#: reference_editor.xml:1729
 #, no-c-format
 msgid "Availability: 1.0.0RC1"
 msgstr "Availability: 1.0.0RC1"
 
 #. Tag: para
-#: reference_editor.xml:1730
 #, no-c-format
 msgid "Availability: 1.1.0 - Z and M support"
 msgstr "Availability: 1.1.0 - Z値とM値に対応しました"
 
 #. Tag: para
-#: reference_editor.xml:1746
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_AsEWKT\"/>, <xref linkend=\"ST_AsText\"/>, <xref "
@@ -2088,7 +1821,6 @@ msgstr ""
 "linkend=\"ST_Simplify\"/>"
 
 #. Tag: refpurpose
-#: reference_editor.xml:1761
 #, no-c-format
 msgid ""
 "Snap segments and vertices of input geometry to vertices of a reference "
@@ -2096,7 +1828,6 @@ msgid ""
 msgstr "入力ジオメトリの辺と頂点を参照ジオメトリの頂点にスナップします。"
 
 #. Tag: funcprototype
-#: reference_editor.xml:1769
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_Snap</function></funcdef> "
@@ -2110,7 +1841,6 @@ msgstr ""
 "<paramdef><type>float </type> <parameter>tolerance</parameter></paramdef>"
 
 #. Tag: para
-#: reference_editor.xml:1781
 #, no-c-format
 msgid ""
 "Snaps the vertices and segments of a geometry to another Geometry's "
@@ -2124,7 +1854,6 @@ msgstr ""
 "は、入力ジオメトリが変更されずに返されます。"
 
 #. Tag: para
-#: reference_editor.xml:1788
 #, no-c-format
 msgid ""
 "Snapping one geometry to another can improve robustness for overlay "
@@ -2136,7 +1865,6 @@ msgstr ""
 "ト性が改善されます。"
 
 #. Tag: para
-#: reference_editor.xml:1795
 #, no-c-format
 msgid ""
 "Too much snapping can result in invalid topology being created, so the "
@@ -2150,7 +1878,6 @@ msgstr ""
 "ナップになりえます。"
 
 #. Tag: para
-#: reference_editor.xml:1804
 #, no-c-format
 msgid ""
 "The returned geometry might lose its simplicity (see <xref "
@@ -2161,19 +1888,16 @@ msgstr ""
 "ません (<xref linkend=\"ST_IsValid\"/>を参照して下さい)。"
 
 #. Tag: para
-#: reference_editor.xml:1810
 #, no-c-format
 msgid "Performed by the GEOS module."
 msgstr "GEOSモジュールで実現しています。"
 
 #. Tag: para
-#: reference_editor.xml:1828
 #, no-c-format
 msgid "A multipolygon shown with a linestring (before any snapping)"
 msgstr "マルチポリゴンとラインストリング (スナップ前)"
 
 #. Tag: para
-#: reference_editor.xml:1839
 #, no-c-format
 msgid ""
 "A multipolygon snapped to linestring to tolerance: 1.01 of distance. The new "
@@ -2183,7 +1907,6 @@ msgstr ""
 "チポリゴンはラインストリングにつながります。"
 
 #. Tag: para
-#: reference_editor.xml:1850
 #, no-c-format
 msgid ""
 "A multipolygon snapped to linestring to tolerance: 1.25 of distance. The new "
@@ -2193,7 +1916,6 @@ msgstr ""
 "いマルチポリゴンはラインストリングにつながります。"
 
 #. Tag: para
-#: reference_editor.xml:1863
 #, no-c-format
 msgid ""
 "The linestring snapped to the original multipolygon at tolerance 1.01 of "
@@ -2203,7 +1925,6 @@ msgstr ""
 "ラインストリングはマルチポリゴンにつながります。"
 
 #. Tag: para
-#: reference_editor.xml:1875
 #, no-c-format
 msgid ""
 "The linestring snapped to the original multipolygon at tolerance 1.25 of "
@@ -2213,7 +1934,6 @@ msgstr ""
 "ラインストリングはマルチポリゴンにつながります。"
 
 #. Tag: refpurpose
-#: reference_editor.xml:1901
 #, no-c-format
 msgid ""
 "Returns a version of the given geometry with given ordinate values swapped."
@@ -2222,7 +1942,6 @@ msgstr ""
 "す。"
 
 #. Tag: funcprototype
-#: reference_editor.xml:1908
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_SwapOrdinates</function></funcdef> "
@@ -2234,7 +1953,6 @@ msgstr ""
 "<paramdef><type>cstring</type> <parameter>ords</parameter></paramdef>"
 
 #. Tag: para
-#: reference_editor.xml:1918
 #, no-c-format
 msgid "Returns a version of the given geometry with given ordinates swapped."
 msgstr ""
@@ -2242,7 +1960,6 @@ msgstr ""
 "す。"
 
 #. Tag: para
-#: reference_editor.xml:1921
 #, no-c-format
 msgid ""
 "The <varname>ords</varname> parameter is a 2-characters string naming the "

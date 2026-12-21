@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2025-04-28 10:11+0000\n"
+"POT-Creation-Date: 2026-12-21 23:37+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <kde-i18n-doc@kde.org>\n"
@@ -27,32 +27,1613 @@ msgid "Release Notes"
 msgstr ""
 
 #. Tag: title
-#: release_notes.xml:6
+#: release_notes.xml:7
 #, no-c-format
-msgid "PostGIS 3.4.4"
+msgid "PostGIS 3.4.7"
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:7 release_notes.xml:34
+#: release_notes.xml:8
 #, no-c-format
-msgid "2024/09/04"
+msgid "2026/12/21"
 msgstr ""
 
 #. Tag: title
-#: release_notes.xml:9 release_notes.xml:36 release_notes.xml:65
-#: release_notes.xml:85
+#: release_notes.xml:10 release_notes.xml:163 release_notes.xml:179
+#: release_notes.xml:234 release_notes.xml:261 release_notes.xml:290
+#: release_notes.xml:310
 #, no-c-format
 msgid "Bug Fixes"
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:10
+#: release_notes.xml:11
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/6130\">6130</ulink>, "
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/6128\">6128</ulink>, "
+"<ulink url=\"https://gitea.osgeo.org/postgis/postgis/pulls/1004\">GT-1004</"
+"ulink>, <ulink url=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1476\">GT-1476</ulink>, [geography] Fix false intersections and "
+"distances at antipodal endpoints and small gaps between arcs. This affects "
+"ST_Distance, ST_DWithin, ST_Intersects, ST_Covers, ST_CoveredBy, "
+"ST_ShortestLine, ST_ClosestPoint, ST_LineLocatePoint, geography &lt;-&gt;, "
+"ST_DistanceSphere and ST_DistanceSpheroid. After upgrading, REINDEX affected "
+"expression and partial indexes before using them for repairs. Recompute "
+"stored generated values and rebuild indexes on those values, then refresh "
+"dependent materialized views in dependency order. Ordinary geography GiST "
+"indexes do not need a rebuild (Esteban Zimányi / Université libre de "
+"Bruxelles, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:12
+#, no-c-format
+msgid ""
+"<ulink url=\"https://gitea.osgeo.org/postgis/postgis/pulls/1424\">GT-1424</"
+"ulink>, <ulink url=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/716\">GT-716</ulink>, Point deprecated-function cleanup warnings to "
+"dependent objects listed in PostgreSQL DETAIL (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:13
+#, no-c-format
+msgid ""
+"<ulink url=\"https://gitea.osgeo.org/postgis/postgis/pulls/1145\">GT-1145</"
+"ulink>, OSSFuzz testcases 6225511880392704 and 6343047384989696, [raster] "
+"ST_AsBinary and ST_AsHexWKB with outasin no longer crash when out-db raster "
+"data cannot be read (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:14
+#, no-c-format
+msgid ""
+"<ulink url=\"https://gitea.osgeo.org/postgis/postgis/pulls/1095\">GT-1095</"
+"ulink>, Keep GEOS simplicity errors distinct from false topology results "
+"(Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:15
+#, no-c-format
+msgid ""
+"<ulink url=\"https://gitea.osgeo.org/postgis/postgis/pulls/1095\">GT-1095</"
+"ulink>, Preserve point-in-curve errors instead of reporting boundary "
+"(Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:16
+#, no-c-format
+msgid ""
+"<ulink url=\"https://gitea.osgeo.org/postgis/postgis/pulls/1095\">GT-1095</"
+"ulink>, [raster] Check pixel-search and band-operation results (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:17
+#, no-c-format
+msgid ""
+"<ulink url=\"https://gitea.osgeo.org/postgis/postgis/pulls/1095\">GT-1095</"
+"ulink>, Reject geometry and raster sizes above supported limits (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:18
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5734\">5734</ulink>, "
+"Return an empty indexed geography extent after the table is truncated "
+"(Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:19
+#, no-c-format
+msgid ""
+"Correct the geography line-locate-point error message (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:20
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5652\">5652</ulink>, "
+"<ulink url=\"https://gitea.osgeo.org/postgis/postgis/pulls/863\">GT-863</"
+"ulink>, Build raster upgrade SQL when raster is disabled (Regina Obe)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:21
+#, no-c-format
+msgid ""
+"<ulink url=\"https://gitea.osgeo.org/postgis/postgis/pulls/1060\">GT-1060</"
+"ulink>, [raster] Guard out-db metadata with the GDAL network policy "
+"(reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger "
+"Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:22
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/6150\">6150</ulink>, "
+"Build with -Werror no longer fails in mvt.c on PostgreSQL 19 (reported by "
+"Regina Obe; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:23
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5310\">5310</ulink>, "
+"TopoGeo_AddPolygon accepts valid polygons near existing edges (reported by "
+"Björn Harrtell; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:24
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5722\">5722</ulink>, "
+"<ulink url=\"https://gitea.osgeo.org/postgis/postgis/pulls/431\">GT-431</"
+"ulink>, [topology] Rejoin displaced TopoGeo_AddLineString nodes (reported by "
+"Sandro Santilli; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:25
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/4851\">4851</ulink>, "
+"[topology] Reject incompatible hierarchical TopoGeometry additions (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:26
+#, no-c-format
+msgid ""
+"<ulink url=\"https://gitea.osgeo.org/postgis/postgis/pulls/1120\">GT-1120</"
+"ulink>, [raster] Accept AWS_PROFILE in postgis.gdal_vsi_options on GDAL "
+"versions whose option list omits it (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:27
+#, no-c-format
+msgid ""
+"<ulink url=\"https://gitea.osgeo.org/postgis/postgis/pulls/1224\">GT-1224</"
+"ulink>, OSSFuzz 5464970094247936, [raster] Refuse missing local out-db files "
+"before opening them with GDAL (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:28
+#, no-c-format
+msgid ""
+"<ulink url=\"https://gitea.osgeo.org/postgis/postgis/pulls/1229\">GT-1229</"
+"ulink>, [topology] Preserve the geometry type when adding elements to a "
+"hierarchical TopoGeometry (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:29
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/2038\">2038</ulink>, "
+"<ulink url=\"https://gitea.osgeo.org/postgis/postgis/pulls/434\">GT-434</"
+"ulink>, [topology] Node lines against edges moved by start snaps (reported "
+"by Wim Nederend; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:30
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5786\">5786</ulink>, "
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/6122\">6122</ulink>, "
+"<ulink url=\"https://gitea.osgeo.org/postgis/postgis/pulls/1107\">GT-1107</"
+"ulink>, [topology] Split nearby edges at input vertices in "
+"TopoGeo_AddLineString (reported by Lars Aksel Opsahl / Norwegian Institute "
+"of Bioeconomy Research (NIBIO), Sandro Santilli; fixed by Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:31
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5790\">5790</ulink>, "
+"Resolve extension objects in their installed schema (Regina Obe)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:32
+#, no-c-format
+msgid ""
+"Use size_t for geometry and raster serialization size arithmetic (Even "
+"Rouault)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:33
+#, no-c-format
+msgid ""
+"Correct additional topology debug formats for 64-bit values (Sandro Santilli)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:34
+#, no-c-format
+msgid ""
+"Fix topology debug formatting for 64-bit counts and IDs (Sandro Santilli)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:35
+#, no-c-format
+msgid "Correct spelling in the English function reference (Mike Taves)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:36
+#, no-c-format
+msgid "Avoid an implicit dependency on Abseil in FlatGeobuf (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:37
+#, no-c-format
+msgid ""
+"Report the invalid values supplied to clustering functions (Sandro Santilli)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:38
+#, no-c-format
+msgid ""
+"Remove the obsolete bounding-box KNN operator from the manual (Regina Obe)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:39
+#, no-c-format
+msgid ""
+"Correct street type and unit terminology in the Address Standardizer manual "
+"(Mike Taves)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:40
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5778\">5778</ulink>, "
+"Include all reference chapters in the function support matrix (Regina Obe)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:41
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5778\">5778</ulink>, "
+"Display function names in the 3D and SQL/MM reference links (Regina Obe)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:42
+#, no-c-format
+msgid ""
+"Correct the PAGC regression result for a directional street name (wangdapeng)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:43
+#, no-c-format
+msgid ""
+"Release temporary allocations in the shapefile loader and dumper (Laurențiu "
+"Nicola)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:44
+#, no-c-format
+msgid "Use the SQL argument name k in the ST_ClusterKMeans synopsis (Dan Levy)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:45
+#, no-c-format
+msgid "Fix the link to the geography performance article (Laurențiu Nicola)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:46
+#, no-c-format
+msgid "Correct the topology geometry shrinking examples (Sandro Santilli)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:47
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5758\">5758</ulink>, "
+"Match the tile bounding box SRID in the ST_AsMVTGeom example (Regina Obe)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:48
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5527\">5527</ulink>, "
+"Report invalid composite arguments in ST_FromFlatGeobuf (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:49
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5041\">5041</ulink>, "
+"Generate valid SQL for the TIGER 2020 tract loader (Regina Obe)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:50
+#, no-c-format
+msgid ""
+"Include generated raster upgrades in the hard-upgrade restore list (Sandro "
+"Santilli)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:51
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5841\">5841</ulink>, "
+"Allow cancellation during raster grid interpolation (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:52
+#, no-c-format
+msgid ""
+"Report nested DocBook paragraphs during documentation validation (Sandro "
+"Santilli)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:53
+#, no-c-format
+msgid "Correct the SQL/MM function list (Sandro Santilli)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:54
+#, no-c-format
+msgid "Correct the coverage examples in the manual (Martin Davis)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:55
+#, no-c-format
+msgid "Correct the ST_LargestEmptyCircle example (Regina Obe)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:56
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5632\">5632</ulink>, "
+"Handle empty geometries correctly in the 2D GiST index (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:57
+#, no-c-format
+msgid "Keep ST_AsMARC21 format checks within the format buffer (Even Rouault)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:58
+#, no-c-format
+msgid ""
+"Fix a format truncation warning in the shapefile loader (Sandro Santilli)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:59
+#, no-c-format
+msgid ""
+"Use the correct argument widths in raster WKB diagnostics (Sandro Santilli)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:60
+#, no-c-format
+msgid "Correct the ST_Touches predicate formula (Martin Davis)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:61
+#, no-c-format
+msgid ""
+"Preserve non-ASCII characters when generating ChangeLog (Sandro Santilli)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:62
+#, no-c-format
+msgid ""
+"Support source whitespace checks from out-of-tree builds (Sandro Santilli)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:63
+#, no-c-format
+msgid ""
+"Read tagged dollar quotes when generating function upgrades (Sandro Santilli)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:64
+#, no-c-format
+msgid ""
+"[tiger_geocoder] Treat address fragments literally during normalization "
+"(Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:65
+#, no-c-format
+msgid ""
+"Accept rules of the documented maximum length in address_standardizer "
+"(Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:66
+#, no-c-format
+msgid "Apply the WKB recursion limit to curve polygon rings (Even Rouault)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:67
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5685\">5685</ulink>, "
+"Preserve noding results for lines with one distinct vertex (Sandro Santilli)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:68
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5597\">5597</ulink>, "
+"Return a JSON null geometry for records with no geometry value (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:69
+#, no-c-format
+msgid "Check the projection returned by PROJ (Even Rouault)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:70
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5728\">5728</ulink>, Use "
+"portable format specifiers in geometry and topology diagnostics (Sandro "
+"Santilli)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:71
+#, no-c-format
+msgid ""
+"Correct the documented default band for raster summary statistics (Martin "
+"Davis)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:72
+#, no-c-format
+msgid "Check the topology backend result when healing edges (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:73
+#, no-c-format
+msgid "Honor --without-gui during configuration (Chris Mayo)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:74
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/2850\">2850</ulink>, "
+"<ulink url=\"https://github.com/postgis/postgis/pull/1020\">GH-1020</ulink>, "
+"Preserve fixed numeric DBF widths and scale in pgsql2shp (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:75
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/6012\">6012</ulink>, Free "
+"circular string constructor storage and preserve mixed Z/M coordinates (Paul "
+"Ramsey)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:76
+#, no-c-format
+msgid "Return zero azimuth for a due-north geometry segment (Sandro Santilli)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:77
+#, no-c-format
+msgid ""
+"<ulink url=\"https://gitea.osgeo.org/postgis/postgis/pulls/778\">GT-778</"
+"ulink>, [raster] Reject malformed and oversized raster bands before "
+"allocation or serialization can wrap (Paul Wouters)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:78
+#, no-c-format
+msgid ""
+"<ulink url=\"https://github.com/postgis/postgis/pull/1173\">GH-1173</ulink>, "
+"<ulink url=\"https://github.com/postgis/postgis/pull/1174\">GH-1174</ulink>, "
+"guard raster OOM cleanup paths against NULL dereferences (Maksim Korotkov, "
+"Postgres Pro)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:79
+#, no-c-format
+msgid ""
+"Fix geometry input parsing to stop malformed SRID prefixes before the end of "
+"the input string (Dennis Tighe, Google)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:80
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/6118\">6118</ulink>, "
+"<ulink url=\"https://gitea.osgeo.org/postgis/postgis/pulls/769\">GT-769</"
+"ulink>, Reject empty geometry type modifiers before they can read past the "
+"input buffer (Egor Ivkov)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:81
+#, no-c-format
+msgid ""
+"<ulink url=\"https://gitea.osgeo.org/postgis/postgis/pulls/771\">GT-771</"
+"ulink>, <ulink url=\"https://github.com/postgis/postgis/pull/1175\">GH-1175</"
+"ulink>, Guard missing operands before reading node tags in spatial "
+"selectivity estimation (Maksim Korotkov)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:82
+#, no-c-format
+msgid ""
+"<ulink url=\"https://gitea.osgeo.org/postgis/postgis/pulls/770\">GT-770</"
+"ulink>, [topology] Report the actual face-update count when edge removal "
+"fails (Egor Ivkov)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:83
+#, no-c-format
+msgid ""
+"<ulink url=\"https://gitea.osgeo.org/postgis/postgis/pulls/619\">GT-619</"
+"ulink>, Make interrupt regression tests compare timeout latency to same-"
+"machine uninterrupted runtime, avoiding false failures under slow CI load "
+"(Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:84
+#, no-c-format
+msgid ""
+"<ulink url=\"https://github.com/postgis/postgis/pull/1160\">GH-1160</ulink>, "
+"[topology] Preserve overlay junctions when noding lines with GEOS 3.15 and "
+"later (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:85
+#, no-c-format
+msgid ""
+"[tiger_geocoder] Resolve the fuzzy location helper in the tiger schema "
+"(Regina Obe)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:86
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/6160\">6160</ulink>, "
+"Clarify the vector tile format schema license (Bas Couwenberg)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:87
+#, no-c-format
+msgid ""
+"<ulink url=\"https://github.com/postgis/postgis/pull/836\">GH-836</ulink>, "
+"Correct the ST_Boundary multiline example (Peter Nguyen)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:88
+#, no-c-format
+msgid ""
+"Handle allocation failure when creating a geometry string buffer (Maksim "
+"Korotkov)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:89
+#, no-c-format
+msgid "Free temporary shapefile codepage strings (Maksim Korotkov)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:90
+#, no-c-format
+msgid "Support GEOS 3.15 overlay output in regressions (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:91
+#, no-c-format
+msgid ""
+"[address_standardizer] Reject out-of-range rule weights (reported by Harsh "
+"Raj Singhania; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:92
+#, no-c-format
+msgid ""
+"[tiger_geocoder] Skip soundex matching for numeric street names (Tag Spilman)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:93
+#, no-c-format
+msgid ""
+"[tiger_geocoder] Resolve the PAGC lookup tables in the tiger schema (Regina "
+"Obe)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:94
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/2832\">2832</ulink>, "
+"<ulink url=\"https://github.com/postgis/postgis/pull/995\">GH-995</ulink>, "
+"[raster] Keep single-tile overviews unpadded (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:95
+#, no-c-format
+msgid "Remove process addresses from public errors and notices (Andrew Kroh)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:96
+#, no-c-format
+msgid ""
+"[topology] Correct the CreateTopoGeom INSERT example (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:97
+#, no-c-format
+msgid ""
+"[raster] Correct the documented ST_BandIsNoData forceChecking default "
+"(Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:98
+#, no-c-format
+msgid "Resolve the ST_GeomFromGeoHash cast in the PostGIS schema (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:99
+#, no-c-format
+msgid "Release temporary GeoJSON input after parsing (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:100
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/6076\">6076</ulink>, "
+"Measure only matching components of geography collections (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:101
+#, no-c-format
+msgid ""
+"Drop the obsolete ST_TileEnvelope signature on upgrade (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:102
+#, no-c-format
+msgid ""
+"<ulink url=\"https://github.com/postgis/postgis/pull/831\">GH-831</ulink>, "
+"Document why ST_Subdivide can change geography boundaries (Nikolai Berkoff)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:103
+#, no-c-format
+msgid ""
+"<ulink url=\"https://github.com/postgis/postgis/pull/1187\">GH-1187</ulink>, "
+"[raster] Handle failed raster-to-geometry conversions (Maksim Korotkov)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:104
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/6048\">6048</ulink>, "
+"[raster] Preserve requested band order in ST_Clip (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:105
+#, no-c-format
+msgid "Handle a failed point clone during ST_WrapX (Maksim Korotkov)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:106
+#, no-c-format
+msgid ""
+"<ulink url=\"https://github.com/postgis/postgis/pull/1169\">GH-1169</ulink>, "
+"Handle connection-string allocation failure in the shapefile loader "
+"(Svyatoslav Bogdanov)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:107
+#, no-c-format
+msgid "Initialize output column metadata in pgsql2shp (Maksim Korotkov)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:108
+#, no-c-format
+msgid ""
+"Clear the shapefile loader GUI progress path after freeing it (Maksim "
+"Korotkov)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:109
+#, no-c-format
+msgid "Avoid a use-after-free in the shapefile loader GUI (Maksim Korotkov)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:110
+#, no-c-format
+msgid "Avoid overlapping memory copies in ST_Simplify (Maksim Korotkov)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:111
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/6141\">6141</ulink>, "
+"[raster] Initialize the out-of-db flag when loading the raster library "
+"(Regina Obe)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:112
+#, no-c-format
+msgid ""
+"<ulink url=\"https://github.com/postgis/postgis/pull/1168\">GH-1168</ulink>, "
+"Handle an empty MVT aggregate context during serialization (Svyatoslav "
+"Bogdanov)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:113
+#, no-c-format
+msgid ""
+"<ulink url=\"https://github.com/postgis/postgis/pull/1181\">GH-1181</ulink>, "
+"Avoid undefined signed left shifts in MVT coordinate encoding (John Carmack)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:114
+#, no-c-format
+msgid ""
+"<ulink url=\"https://github.com/postgis/postgis/pull/1178\">GH-1178</ulink>, "
+"Handle allocation failures and partial cleanup in loader column maps (Maksim "
+"Korotkov)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:115
+#, no-c-format
+msgid ""
+"<ulink url=\"https://github.com/postgis/postgis/pull/1184\">GH-1184</ulink>, "
+"[raster] Check deserialization before reading the band count (Maksim "
+"Korotkov)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:116
+#, no-c-format
+msgid ""
+"[raster] Handle allocation failure when copying raster strings (Maksim "
+"Korotkov)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:117
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/6159\">6159</ulink>, "
+"Avoid negative geography areas when subtracting polygon holes (Sandro "
+"Santilli)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:118
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/3776\">3776</ulink>, "
+"[raster] Preserve distinct integer pixels in ST_DumpAsPolygons (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:119
+#, no-c-format
+msgid ""
+"<ulink url=\"https://gitea.osgeo.org/postgis/postgis/pulls/564\">GT-564</"
+"ulink>, Avoid ST_MakePolygon failures with NULL hole array entries (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:120
+#, no-c-format
+msgid ""
+"<ulink url=\"https://gitea.osgeo.org/postgis/postgis/pulls/779\">GT-779</"
+"ulink>, [raster] Make postgis.enable_outdb_rasters=off enforce offline-band "
+"metadata and pixel-read restrictions after upgrade (reported by Sarath "
+"Kumar, IITM Pravartak Security Team; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:121
+#, no-c-format
+msgid ""
+"<ulink url=\"https://gitea.osgeo.org/postgis/postgis/pulls/675\">GT-675</"
+"ulink>, Preserve TRIANGLE children while normalizing malformed TINs (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:122
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/6038\">6038</ulink>, "
+"Avoid stale geometry_columns relation lookups after relations are dropped or "
+"SELECT privilege is revoked (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:123
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/6109\">6109</ulink>, "
+"Avoid out-of-bounds reads in BOX2D_out and BOX2D_expand (Dennis Tighe, "
+"Google)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:124
+#, no-c-format
+msgid ""
+"<ulink url=\"https://gitea.osgeo.org/postgis/postgis/pulls/669\">GT-669</"
+"ulink>, Validate FlatGeobuf size-prefixed buffers and variable-length "
+"property values before decoding (reported by Mehmet Ince, Sarath Kumar / "
+"IITM Pravartak Security Team; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:125
+#, no-c-format
+msgid ""
+"OSSFuzz 5877056525893632, reject truncated encoded polyline input (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:126
+#, no-c-format
+msgid ""
+"<ulink url=\"https://gitea.osgeo.org/postgis/postgis/pulls/677\">GT-677</"
+"ulink>, Fix temporary geometry leaks in ST_DWithin (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:127
+#, no-c-format
+msgid ""
+"Stop the extension upgrade script running ANALYZE inside its transaction, "
+"where it could deadlock with autovacuum analysing spatial_ref_sys (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:128
+#, no-c-format
+msgid ""
+"<ulink url=\"https://gitea.osgeo.org/postgis/postgis/pulls/569\">GT-569</"
+"ulink>, Initialize GSERIALIZED peek test fixtures so check-unit stays clean "
+"under Valgrind (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:129
+#, no-c-format
+msgid ""
+"<ulink url=\"https://gitea.osgeo.org/postgis/postgis/pulls/575\">GT-575</"
+"ulink>, Scope interrupt regression timeouts to the statements being canceled "
+"(Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:130
+#, no-c-format
+msgid ""
+"<ulink url=\"https://gitea.osgeo.org/postgis/postgis/pulls/582\">GT-582</"
+"ulink>, Make the computed-columns regression test assert the query plan "
+"instead of racing two stopwatches, so it no longer fails at random under CI "
+"load (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:131
+#, no-c-format
+msgid ""
+"<ulink url=\"https://gitea.osgeo.org/postgis/postgis/pulls/522\">GT-522</"
+"ulink>, Reject malformed GSERIALIZED payload counts before deserializing "
+"geometry data (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:132
+#, no-c-format
+msgid ""
+"<ulink url=\"https://gitea.osgeo.org/postgis/postgis/pulls/523\">GT-523</"
+"ulink>, [raster] Fix invalid reads in geotransform property access (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:133
+#, no-c-format
+msgid ""
+"<ulink url=\"https://gitea.osgeo.org/postgis/postgis/pulls/519\">GT-519</"
+"ulink>, Reject invalid ST_LargestEmptyCircle boundaries before GEOS can "
+"spend unbounded time on them (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:134
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/6094\">6094</ulink>, "
+"[upgrade] Avoid legacy string literal warnings in downgrade checks with "
+"standard_conforming_strings off (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:135
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5916\">5916</ulink>, Fix "
+"ST_Split recursion with GEOS 3.15 (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:136
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/6042\">6042</ulink>, Skip "
+"downgrade checks when source extension libraries cannot be loaded in the "
+"current dependency environment (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:137
+#, no-c-format
+msgid "Flatgeobuf schema mismatch vulnerability (NeuroWinter)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:138
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5899\">5899</ulink>, "
+"pg_upgrade issue for non-standard geography SRID (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:139
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5916\">5916</ulink>, "
+"ST_Split hang with very large ordinates (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:140
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5989\">5989</ulink>, "
+"CurvePolygon distance corner case (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:141
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5357\">5357</ulink>, "
+"ST_LineFromEncodedPolyline dropping close points (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:142
+#, no-c-format
+msgid "OSSFuzz 525554772, avoid signed integer overflow (Even Rouault)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:143
+#, no-c-format
+msgid "OSSFuzz 525548201, avoid overly nested inputs (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:144
+#, no-c-format
+msgid "Avoid Inf loop in Geohash calculation (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:145
+#, no-c-format
+msgid ""
+"[address_standardizer] Guard scanner tokens, rule parsing, and cleanup paths "
+"against oversized input, invalid rule types, and partial allocation failures "
+"(Paul Ramsey, Darafei Praliaskouski, Maksim Korotkov)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:146
+#, no-c-format
+msgid ""
+"[tiger_geocoder] Qualify PostGIS and fuzzystrmatch calls, generated table "
+"DDL, PAGC tables, loader scripts, topology loader, and dynamic SQL against "
+"unsafe search paths (Regina Obe, Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:147
+#, no-c-format
+msgid ""
+"<ulink url=\"https://gitea.osgeo.org/postgis/postgis/pulls/711\">GT-711</"
+"ulink>, [tiger_geocoder] Strip the PostgreSQL 16-only @extschema:&lt;name&gt;"
+"@ qualification from the generated install script at build time on older "
+"servers, fixing CREATE EXTENSION postgis_tiger_geocoder CASCADE failing with "
+"a syntax error on PostgreSQL &lt; 16 (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:148
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/6046\">6046</ulink>, "
+"Prefer GraphicsMagick for documentation image generation (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:149
+#, no-c-format
+msgid ""
+"<ulink url=\"https://github.com/postgis/postgis/pull/890\">GH-890</ulink>, "
+"Avoid GIDX BRIN summary merges across mismatched dimensions (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:150
+#, no-c-format
+msgid ""
+"<ulink url=\"https://github.com/postgis/postgis/pull/894\">GH-894</ulink>, "
+"[raster] Fix Float16 import, mixed nodata warping, band replacement cleanup, "
+"GDAL credential redaction, and Python GDAL compatibility (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:151
+#, no-c-format
+msgid ""
+"<ulink url=\"https://github.com/postgis/postgis/pull/895\">GH-895</ulink>, "
+"Qualify pg_class lookup during SRID/PROJ validation (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:152
+#, no-c-format
+msgid ""
+"<ulink url=\"https://github.com/postgis/postgis/pull/897\">GH-897</ulink>, "
+"[topology] Harden topology helper functions and maintenance SQL against "
+"identifier, tolerance, bigint, and cleanup regressions (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:153
+#, no-c-format
+msgid ""
+"<ulink url=\"https://github.com/postgis/postgis/pull/898\">GH-898</ulink>, "
+"Fix ST_DFullyWithin indexed plans and large-coordinate ring-orientation "
+"precision regressions (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:154
+#, no-c-format
+msgid ""
+"<ulink url=\"https://github.com/postgis/postgis/pull/1146\">GH-1146</ulink>, "
+"Reset interrupt callbacks when PostgreSQL clears cancellation state (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: title
+#: release_notes.xml:159
+#, no-c-format
+msgid "PostGIS 3.4.6"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:160
+#, no-c-format
+msgid "2026/04/14"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:164
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/6055\">6055</ulink>, "
+"Remove rare extension priv escalation case. Reported by Sven Klemm (Tiger "
+"Data), Allistair Ishmael Hakim (allistair.sh) and Daniel Bakker"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:165
+#, no-c-format
+msgid ""
+"<ulink url=\"https://github.com/postgis/postgis/pull/850\">GH-850</ulink>, "
+"Use quote_identifier to build tables in pgis_tablefromflatgeobuf (Ariel "
+"Mashraki)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:166
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/6058\">6058</ulink>, Use "
+"Pg composite_to_json() function in 19+ (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:167
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/6060\">6060</ulink>, "
+"fully quality calls to helper functions (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:168
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/6026\">6026</ulink>, KNN "
+"failure in rare IEEE double rounding case (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:169
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/6061\">6061</ulink>, WKT "
+"parser produces incorrect error locations (Paul Ramsey)"
+msgstr ""
+
+#. Tag: title
+#: release_notes.xml:174
+#, no-c-format
+msgid "PostGIS 3.4.5"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:175
+#, no-c-format
+msgid "2025/02/09"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:176
+#, no-c-format
+msgid ""
+"PostgreSQL 12-17 required. GEOS 3.6+ required but GEOS 3.12+ to take "
+"advantage of all features. Proj 6.1+ required."
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:180
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/6023\">6023</ulink>, Fix "
+"robustness issue in ptarray_contains_point (Sandro Santilli)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:181
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/6027\">6027</ulink>, Fix "
+"RemoveUnusedPrimitives without topology in search_path (Sandro Santilli)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:182
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5978\">5978</ulink>, fix "
+"parsing of constraints in geometry_columns (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:183
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5977\">5977</ulink>, Fix "
+"downgrade protection with standard conforming strings off (Sandro Santilli)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:184
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5947\">5947</ulink>, "
+"[topology] Fix crash in ST_ModEdgeHeal (Sandro Santilli)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:185
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5951\">5951</ulink>, "
+"[topology] Fix crash in ST_GetFaceEdges with corrupted topology (Sandro "
+"Santilli)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:186
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5925\">5925</ulink>, "
+"#5946, [topology] Have GetFaceContainingPoint survive EMPTY edges (Sandro "
+"Santilli)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:187
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5936\">5936</ulink>, "
+"[topology] Do script-based upgrade in a single transaction (Sandro Santilli)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:188
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5922\">5922</ulink>, "
+"[topology] Fix crash in TopoGeo_AddLinestring with EMPTY input (Sandro "
+"Santilli)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:189
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5908\">5908</ulink>, "
+"[topology] Fix crash in GetFaceContainingPoint (Sandro Santilli)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:190
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5907\">5907</ulink>, "
+"[topology] Fix crash in TopoGeo_AddPolygon with EMPTY input (Sandro Santilli)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:191
+#, no-c-format
+msgid "Do not complain about illegal option when calling shp2pgsql -?"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:192
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5564\">5564</ulink>, BRIN "
+"crash fix and support for parallel in PG17+ (Paul Ramsey, Regina Obe)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:194
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5876\">5876</ulink>, Fix "
+"ST_AddPoint with empty point argument"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:195
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5874\">5874</ulink>, Line "
+"substring returns wrong answer (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:196
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5829\">5829</ulink>, "
+"geometry_columns with non-standard constraints (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:197
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5818\">5818</ulink>, "
+"GT-244 Fix CG_IsSolid function (Loïc Bartoletti)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:198
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5885\">5885</ulink>, Fix "
+"documentation about grid-based overlay operations (Sandro Santilli)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:199
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5921\">5921</ulink>, "
+"Crash freeing uninitialized pointer (Arsenii Mukhin)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:200
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5912\">5912</ulink>, "
+"Crash on GML with xlink and no prefix (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:201
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5905\">5905</ulink>, "
+"Crash on deeply nested geometries (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:202
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5909\">5909</ulink>, "
+"ST_ValueCount crashes on empty table (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:203
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5917\">5917</ulink>, "
+"ST_Relate becomes unresponsive (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:204
+#, no-c-format
+msgid "Support build under Pg19 (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:205
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5082\">5082</ulink>, LRS "
+"proportions clamped to [0,1] (Pawel Ostrowski)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:206
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5985\">5985</ulink>, Fix "
+"configure issue with Debian 12 and 13 (Regina Obe, Sandro Santilli)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:207
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5991\">5991</ulink>, "
+"CircularString distance error (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:208
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5989\">5989</ulink>, "
+"ST_Distance error on CurvePolygon (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:209
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5962\">5962</ulink>, "
+"Consistent clipping of MULTI/POINT (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:210
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5754\">5754</ulink>, "
+"ST_ForcePolygonCCW reverses lines (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:211
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/6020\">6020</ulink>, "
+"schema qualify call in ST_MPointFromText (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:212
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/6028\">6028</ulink>, "
+"crash indexing malformed empty polygon (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:213
+#, no-c-format
+msgid ""
+"<ulink url=\"https://github.com/postgis/postgis/pull/841\">GH-841</ulink>, "
+"small memory leak in address_standardizer (Maxim Korotkov)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:214
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5998\">5998</ulink>, "
+"[tiger_geocoder] [security] CVE-2022-2625, make sure tables requires by "
+"extension are owned by extension (Andrey Borodin, Yandex)"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:216
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5853\">5853</ulink>, "
+"Issue with topology and tiger geocoder upgrade scripts (Regina Obe, Spencer "
+"Bryson)"
+msgstr ""
+
+#. Tag: title
+#: release_notes.xml:221 release_notes.xml:248 release_notes.xml:352
+#: release_notes.xml:398
+#, no-c-format
+msgid "Enhancements"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:222 release_notes.xml:249
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5782\">5782</ulink>, "
+"Improve robustness of min distance calculation (Sandro Santilli)"
+msgstr ""
+
+#. Tag: title
+#: release_notes.xml:226 release_notes.xml:253 release_notes.xml:421
+#, no-c-format
+msgid "Breaking Changes"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:227 release_notes.xml:254
+#, no-c-format
+msgid ""
+"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5799\">5799</ulink>, make "
+"ST_TileEnvelope clips envelopes to tile plane extent (Paul Ramsey)"
+msgstr ""
+
+#. Tag: title
+#: release_notes.xml:231
+#, no-c-format
+msgid "PostGIS 3.4.4"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:232 release_notes.xml:259
+#, no-c-format
+msgid "2024/09/04"
+msgstr ""
+
+#. Tag: para
+#: release_notes.xml:235
 #, no-c-format
 msgid "Quote-protect output paths of pgtopo_export (Sandro Santilli)"
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:11
+#: release_notes.xml:236
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5785\">5785</ulink>, "
@@ -61,7 +1642,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:13
+#: release_notes.xml:238
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5787\">5787</ulink>, "
@@ -70,7 +1651,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:15
+#: release_notes.xml:240
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5795\">5795</ulink>, "
@@ -78,7 +1659,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:17
+#: release_notes.xml:242
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5677\">5677</ulink>, "
@@ -86,7 +1667,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:18
+#: release_notes.xml:243
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5790\">5790</ulink>, Non-"
@@ -94,41 +1675,13 @@ msgid ""
 msgstr ""
 
 #. Tag: title
-#: release_notes.xml:23 release_notes.xml:127 release_notes.xml:173
-#, no-c-format
-msgid "Enhancements"
-msgstr ""
-
-#. Tag: para
-#: release_notes.xml:24
-#, no-c-format
-msgid ""
-"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5782\">5782</ulink>, "
-"Improve robustness of min distance calculation (Sandro Santilli)"
-msgstr ""
-
-#. Tag: title
-#: release_notes.xml:28 release_notes.xml:196
-#, no-c-format
-msgid "Breaking Changes"
-msgstr ""
-
-#. Tag: para
-#: release_notes.xml:29
-#, no-c-format
-msgid ""
-"<ulink url=\"https://trac.osgeo.org/postgis/ticket/5799\">5799</ulink>, make "
-"ST_TileEnvelope clips envelopes to tile plane extent (Paul Ramsey)"
-msgstr ""
-
-#. Tag: title
-#: release_notes.xml:33
+#: release_notes.xml:258
 #, no-c-format
 msgid "PostGIS 3.4.3"
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:37
+#: release_notes.xml:262
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5766\">5766</ulink>, "
@@ -136,7 +1689,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:38
+#: release_notes.xml:263
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5709\">5709</ulink>, Fix "
@@ -144,7 +1697,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:39
+#: release_notes.xml:264
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5698\">5698</ulink>, Fix "
@@ -153,7 +1706,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:40
+#: release_notes.xml:265
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5649\">5649</ulink>, "
@@ -161,7 +1714,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:41
+#: release_notes.xml:266
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5677\">5677</ulink>, "
@@ -169,7 +1722,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:42
+#: release_notes.xml:267
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5679\">5679</ulink>, "
@@ -178,7 +1731,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:43
+#: release_notes.xml:268
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5680\">5680</ulink>, Fix "
@@ -187,7 +1740,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:44
+#: release_notes.xml:269
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5589\">5589</ulink>, "
@@ -195,7 +1748,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:45
+#: release_notes.xml:270
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5686\">5686</ulink>, "
@@ -203,7 +1756,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:46
+#: release_notes.xml:271
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5666\">5666</ulink>, "
@@ -212,7 +1765,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:47
+#: release_notes.xml:272
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5671\">5671</ulink>, Bug "
@@ -220,7 +1773,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:48
+#: release_notes.xml:273
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5687\">5687</ulink>, "
@@ -229,7 +1782,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:49
+#: release_notes.xml:274
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5695\">5695</ulink>, "
@@ -238,7 +1791,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:50
+#: release_notes.xml:275
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5653\">5653</ulink>, Do "
@@ -246,7 +1799,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:51
+#: release_notes.xml:276
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5720\">5720</ulink>, "
@@ -254,7 +1807,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:52
+#: release_notes.xml:277
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5734\">5734</ulink>, "
@@ -262,7 +1815,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:53
+#: release_notes.xml:278
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5752\">5752</ulink>, "
@@ -270,7 +1823,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:54
+#: release_notes.xml:279
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5740\">5740</ulink>, "
@@ -278,7 +1831,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:55
+#: release_notes.xml:280
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5765\">5765</ulink>, "
@@ -286,7 +1839,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:56
+#: release_notes.xml:281
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5745\">5745</ulink>, "
@@ -294,19 +1847,19 @@ msgid ""
 msgstr ""
 
 #. Tag: title
-#: release_notes.xml:60
+#: release_notes.xml:285
 #, no-c-format
 msgid "PostGIS 3.4.2"
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:61
+#: release_notes.xml:286
 #, no-c-format
 msgid "2024/02/08"
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:62 release_notes.xml:137
+#: release_notes.xml:287 release_notes.xml:362
 #, no-c-format
 msgid ""
 "This version requires PostgreSQL 12-16, GEOS 3.6 or higher, and Proj 6.1+. "
@@ -315,7 +1868,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:63 release_notes.xml:83
+#: release_notes.xml:288 release_notes.xml:308
 #, no-c-format
 msgid ""
 "NOTE: GEOS 3.12.1 details at <ulink url=\"https://libgeos.org/"
@@ -323,7 +1876,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:66
+#: release_notes.xml:291
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5633\">5633</ulink>, Fix "
@@ -332,7 +1885,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:67
+#: release_notes.xml:292
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5571\">5571</ulink>, "
@@ -340,7 +1893,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:68
+#: release_notes.xml:293
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5610\">5610</ulink>, "
@@ -348,7 +1901,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:69
+#: release_notes.xml:294
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5627\">5627</ulink>, "
@@ -356,7 +1909,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:70
+#: release_notes.xml:295
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5629\">5629</ulink>, "
@@ -364,7 +1917,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:71
+#: release_notes.xml:296
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5604\">5604</ulink>, "
@@ -372,7 +1925,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:72
+#: release_notes.xml:297
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5635\">5635</ulink>, "
@@ -380,7 +1933,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:73
+#: release_notes.xml:298
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5648\">5648</ulink>, "
@@ -388,7 +1941,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:74
+#: release_notes.xml:299
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5646\">5646</ulink>, "
@@ -396,7 +1949,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:75
+#: release_notes.xml:300
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5580\">5580</ulink>, "
@@ -404,7 +1957,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:76
+#: release_notes.xml:301
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5639\">5639</ulink>, "
@@ -412,7 +1965,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:77
+#: release_notes.xml:302
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5662\">5662</ulink>, "
@@ -420,19 +1973,19 @@ msgid ""
 msgstr ""
 
 #. Tag: title
-#: release_notes.xml:81
+#: release_notes.xml:306
 #, no-c-format
 msgid "PostGIS 3.4.1"
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:82
+#: release_notes.xml:307
 #, no-c-format
 msgid "2023/11/19"
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:86
+#: release_notes.xml:311
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5541\">5541</ulink>, Fix "
@@ -440,7 +1993,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:87
+#: release_notes.xml:312
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5558\">5558</ulink>, Fix "
@@ -448,7 +2001,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:88
+#: release_notes.xml:313
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5590\">5590</ulink>, Fix "
@@ -456,7 +2009,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:89
+#: release_notes.xml:314
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5574\">5574</ulink>, "
@@ -465,7 +2018,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:91
+#: release_notes.xml:316
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5568\">5568</ulink>, "
@@ -473,7 +2026,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:92
+#: release_notes.xml:317
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5548\">5548</ulink>, Fix "
@@ -482,7 +2035,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:94
+#: release_notes.xml:319
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5485\">5485</ulink>, Fix "
@@ -490,7 +2043,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:95
+#: release_notes.xml:320
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5516\">5516</ulink>, Fix "
@@ -508,7 +2061,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:109
+#: release_notes.xml:334
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5494\">5494</ulink>, Fix "
@@ -516,7 +2069,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:111
+#: release_notes.xml:336
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5479\">5479</ulink>, "
@@ -525,7 +2078,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:113
+#: release_notes.xml:338
 #, no-c-format
 msgid ""
 "Include elevation in output of ST_Contour when in polygonal mode (Paul "
@@ -533,7 +2086,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:114
+#: release_notes.xml:339
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5482\">5482</ulink>, New "
@@ -541,13 +2094,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:115
+#: release_notes.xml:340
 #, no-c-format
 msgid "Fix JsonB casting issue (Paul Ramsey)"
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:116
+#: release_notes.xml:341
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5535\">5535</ulink>, "
@@ -556,7 +2109,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:118
+#: release_notes.xml:343
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5605\">5605</ulink>, Fix "
@@ -564,7 +2117,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:119
+#: release_notes.xml:344
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5603\">5603</ulink>, "
@@ -572,7 +2125,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:120
+#: release_notes.xml:345
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5525\">5525</ulink>, "
@@ -581,7 +2134,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:122
+#: release_notes.xml:347
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5581\">5581</ulink>, "
@@ -590,7 +2143,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:128
+#: release_notes.xml:353
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5492\">5492</ulink>, Have "
@@ -598,7 +2151,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:130
+#: release_notes.xml:355
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5493\">5493</ulink>, "
@@ -606,19 +2159,19 @@ msgid ""
 msgstr ""
 
 #. Tag: title
-#: release_notes.xml:135
+#: release_notes.xml:360
 #, no-c-format
 msgid "PostGIS 3.4.0"
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:136
+#: release_notes.xml:361
 #, no-c-format
 msgid "2023/08/15"
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:140
+#: release_notes.xml:365
 #, no-c-format
 msgid ""
 "NOTE: GEOS 3.12.0 details at <ulink url=\"https://libgeos.org/"
@@ -626,31 +2179,31 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:141
+#: release_notes.xml:366
 #, no-c-format
 msgid "Many thanks to our translation teams, in particular:"
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:142
+#: release_notes.xml:367
 #, no-c-format
 msgid "Teramoto Ikuhiro (Japanese Team)"
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:143
+#: release_notes.xml:368
 #, no-c-format
 msgid "Vincent Bre (French Team)"
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:145
+#: release_notes.xml:370
 #, no-c-format
 msgid "There are 2 new ./configure switches:"
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:146
+#: release_notes.xml:371
 #, no-c-format
 msgid ""
 "--disable-extension-upgrades-install, will skip installing all the extension "
@@ -659,7 +2212,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:147
+#: release_notes.xml:372
 #, no-c-format
 msgid ""
 "--without-pgconfig, will build just the commandline tools raster2pgsql and "
@@ -667,13 +2220,13 @@ msgid ""
 msgstr ""
 
 #. Tag: title
-#: release_notes.xml:151
+#: release_notes.xml:376
 #, no-c-format
 msgid "New features"
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:152
+#: release_notes.xml:377
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5055\">5055</ulink>, "
@@ -681,7 +2234,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:153
+#: release_notes.xml:378
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5052\">5052</ulink>, "
@@ -689,7 +2242,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:155
+#: release_notes.xml:380
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5306\">5306</ulink>, "
@@ -697,14 +2250,14 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:156
+#: release_notes.xml:381
 #, no-c-format
 msgid ""
 "New install-extension-upgrades command in postgis script (Sandro Santilli)"
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:157
+#: release_notes.xml:382
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5257\">5257</ulink>, "
@@ -714,7 +2267,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:158
+#: release_notes.xml:383
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5006\">5006</ulink>, "
@@ -723,7 +2276,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:159
+#: release_notes.xml:384
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5283\">5283</ulink>, "
@@ -731,7 +2284,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:160
+#: release_notes.xml:385
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5286\">5286</ulink>, "
@@ -739,7 +2292,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:161
+#: release_notes.xml:386
 #, no-c-format
 msgid ""
 "<ulink url=\"https://github.com/postgis/postgis/pull/703\">703</ulink>, "
@@ -747,7 +2300,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:162
+#: release_notes.xml:387
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5336\">5336</ulink>, "
@@ -755,7 +2308,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:163
+#: release_notes.xml:388
 #, no-c-format
 msgid ""
 "Allow singleton geometry to be inserted into Geometry(Multi*) columns (Paul "
@@ -763,7 +2316,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:164
+#: release_notes.xml:389
 #, no-c-format
 msgid ""
 "<ulink url=\"https://github.com/postgis/postgis/pull/721\">721</ulink>, New "
@@ -771,7 +2324,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:165
+#: release_notes.xml:390
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5397\">5397</ulink>, "
@@ -779,7 +2332,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:166
+#: release_notes.xml:391
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5373\">5373</"
@@ -788,7 +2341,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:167
+#: release_notes.xml:392
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5267\">5267</ulink>, "
@@ -796,7 +2349,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:168
+#: release_notes.xml:393
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5267\">5267</ulink>, "
@@ -804,7 +2357,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:169
+#: release_notes.xml:394
 #, no-c-format
 msgid ""
 "New coverage functions ST_CoverageInvalidEdges, ST_CoverageSimplify, "
@@ -812,7 +2365,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:174
+#: release_notes.xml:399
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5194\">5194</ulink>, do "
@@ -820,7 +2373,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:175
+#: release_notes.xml:400
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5092\">5092</ulink>, "
@@ -828,7 +2381,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:176
+#: release_notes.xml:401
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/635\">635</ulink>, honour "
@@ -836,7 +2389,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:177
+#: release_notes.xml:402
 #, no-c-format
 msgid ""
 "Honour --mandir (and --prefix) configure switch for man pages install path "
@@ -844,7 +2397,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:178
+#: release_notes.xml:403
 #, no-c-format
 msgid ""
 "Honour --htmldir (and --docdir and --prefix) configure switch for html pages "
@@ -852,7 +2405,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:180
+#: release_notes.xml:405
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5447\">5447</ulink> "
@@ -861,7 +2414,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:182
+#: release_notes.xml:407
 #, no-c-format
 msgid ""
 "[postgis_topology] Speed up check of topology faces without edges (Sandro "
@@ -869,7 +2422,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:183
+#: release_notes.xml:408
 #, no-c-format
 msgid ""
 "[postgis_topology] Speed up coincident nodes check in topology validation "
@@ -877,7 +2430,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:184
+#: release_notes.xml:409
 #, no-c-format
 msgid ""
 "<ulink url=\"https://github.com/postgis/postgis/pull/718\">718</ulink>, "
@@ -885,7 +2438,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:185
+#: release_notes.xml:410
 #, no-c-format
 msgid ""
 "Repair spatial planner stats to use computed selectivity for contains/within "
@@ -893,7 +2446,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:186
+#: release_notes.xml:411
 #, no-c-format
 msgid ""
 "<ulink url=\"https://github.com/postgis/postgis/pull/734\">734</ulink>, "
@@ -902,7 +2455,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:187
+#: release_notes.xml:412
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5177\">5177</ulink>, "
@@ -911,14 +2464,14 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:189
+#: release_notes.xml:414
 #, no-c-format
 msgid ""
 "ST_Project signature for geometry, and two-point signature (Paul Ramsey)"
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:190
+#: release_notes.xml:415
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/4913\">4913</ulink>, "
@@ -927,7 +2480,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:192
+#: release_notes.xml:417
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5266\">5266</ulink>, "
@@ -936,7 +2489,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:197
+#: release_notes.xml:422
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5229\">5229</ulink>, Drop "
@@ -944,7 +2497,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:198
+#: release_notes.xml:423
 #, no-c-format
 msgid ""
 "<ulink url=\"https://trac.osgeo.org/postgis/ticket/5306\">5306</ulink>, "
@@ -956,7 +2509,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:202
+#: release_notes.xml:427
 #, no-c-format
 msgid ""
 "<ulink url=\"https://github.com/postgis/postgis/pull/5447\">5447</ulink>, "
@@ -964,7 +2517,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: release_notes.xml:204
+#: release_notes.xml:429
 #, no-c-format
 msgid ""
 "Utilities now installed in OS bin or user specified --bindir and --prefix "

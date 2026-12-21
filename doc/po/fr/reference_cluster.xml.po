@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2023-08-03 00:19+0000\n"
+"POT-Creation-Date: 2026-12-21 23:37+0000\n"
 "PO-Revision-Date: 2023-05-10 15:08+0000\n"
 "Last-Translator: Vincent Bre <vincent.bre@oslandia.com>\n"
 "Language-Team: French <https://weblate.osgeo.org/projects/postgis/"
@@ -18,7 +18,6 @@ msgstr ""
 "X-Generator: Weblate 4.16.4\n"
 
 #. Tag: para
-#: reference_cluster.xml:5
 #, no-c-format
 msgid "These functions implement clustering algorithms for sets of geometries."
 msgstr ""
@@ -26,13 +25,11 @@ msgstr ""
 "ensembles de géométries."
 
 #. Tag: title
-#: reference_cluster.xml:8
 #, no-c-format
 msgid "Clustering Functions"
 msgstr "Fonctions de clustering"
 
 #. Tag: refpurpose
-#: reference_cluster.xml:14
 #, no-c-format
 msgid ""
 "Window function that returns a cluster id for each input geometry using the "
@@ -42,7 +39,6 @@ msgstr ""
 "d'entrée en utilisant l'algorithme DBSCAN."
 
 #. Tag: funcprototype
-#: reference_cluster.xml:19
 #, no-c-format
 msgid ""
 "<funcdef>integer <function>ST_ClusterDBSCAN</function></funcdef> "
@@ -58,15 +54,11 @@ msgstr ""
 "paramdef>"
 
 #. Tag: title
-#: reference_cluster.xml:35 reference_cluster.xml:142 reference_cluster.xml:186
-#: reference_cluster.xml:234 reference_cluster.xml:325
-#: reference_cluster.xml:374
 #, no-c-format
 msgid "Description"
 msgstr "Description"
 
 #. Tag: para
-#: reference_cluster.xml:37
 #, no-c-format
 msgid ""
 "A window function that returns a cluster number for each input geometry, "
@@ -79,15 +71,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_cluster.xml:44
 #, no-c-format
 msgid "An input geometry is added to a cluster if it is either:"
 msgstr ""
-"Une géométrie d'entrée est ajoutée à un cluster si elle est l'une ou l'autre"
-" :"
+"Une géométrie d'entrée est ajoutée à un cluster si elle est l'une ou "
+"l'autre :"
 
 #. Tag: para
-#: reference_cluster.xml:48
 #, no-c-format
 msgid ""
 "A \"core\" geometry, that is within <varname>eps</varname> <link "
@@ -95,11 +85,10 @@ msgid ""
 "varname> input geometries (including itself); or"
 msgstr ""
 "Une géométrie \"core\", qui se trouve à <varname>eps</varname> <link "
-"linkend=\"ST_Distance\">distance</link> d'au moins "
-"<varname>minpoints</varname> géométries d'entrée (y compris la sienne) ; ou"
+"linkend=\"ST_Distance\">distance</link> d'au moins <varname>minpoints</"
+"varname> géométries d'entrée (y compris la sienne) ; ou"
 
 #. Tag: para
-#: reference_cluster.xml:53
 #, no-c-format
 msgid ""
 "A \"border\" geometry, that is within <varname>eps</varname> <link "
@@ -109,12 +98,11 @@ msgstr ""
 "<link linkend=\"ST_Distance\">distance</link> d'une géométrie centrale."
 
 #. Tag: para
-#: reference_cluster.xml:60
 #, no-c-format
 msgid ""
 "Note that border geometries may be within <varname>eps</varname> distance of "
 "core geometries in more than one cluster. Either assignment would be "
-"correct, so the border geometry will be arbitrarily asssigned to one of the "
+"correct, so the border geometry will be arbitrarily assigned to one of the "
 "available clusters. In this situation it is possible for a correct cluster "
 "to be generated with fewer than <varname>minpoints</varname> geometries. To "
 "ensure deterministic assignment of border geometries (so that repeated calls "
@@ -122,50 +110,32 @@ msgid ""
 "code> clause in the window definition. Ambiguous cluster assignments may "
 "differ from other DBSCAN implementations."
 msgstr ""
-"Notez que les géométries situés en bordure peuvent se trouver à "
-"<varname>eps</varname> distance des géométries centrales dans plus d'un "
-"cluster. L'une ou l'autre assignation serait correcte, de sorte que la "
-"géométrie de bordure sera arbitrairement assignée à l'un des clusters "
-"disponibles. Dans cette situation, il est possible qu'un cluster correct "
-"soit généré avec moins de géométries <varname>minpoints</varname>. Pour "
-"garantir une affectation déterministe des géométries de bordure (de sorte "
-"que des appels répétés à ST_ClusterDBSCAN produisent des résultats "
-"identiques), utilisez une clause <code>ORDER BY</code> dans la définition de"
-" la fonction window. Les affectations de clusters ambigus peuvent différer "
-"d'autres implémentations DBSCAN."
 
 #. Tag: para
-#: reference_cluster.xml:70
 #, no-c-format
 msgid ""
 "Geometries that do not meet the criteria to join any cluster are assigned a "
 "cluster number of NULL."
 msgstr ""
-"Les géométries qui ne répondent pas aux critères d'appartenance à un cluster"
-" se voient attribuer un numéro de cluster NULL."
+"Les géométries qui ne répondent pas aux critères d'appartenance à un cluster "
+"se voient attribuer un numéro de cluster NULL."
 
 #. Tag: para
-#: reference_cluster.xml:74 reference_cluster.xml:246
 #, no-c-format
 msgid "Availability: 2.3.0"
 msgstr "Disponibilité : 2.3.0"
 
 #. Tag: para
-#: reference_cluster.xml:75 reference_cluster.xml:337 reference_cluster.xml:384
 #, no-c-format
 msgid "&curve_support;"
 msgstr "&curve_support;"
 
 #. Tag: title
-#: reference_cluster.xml:79 reference_cluster.xml:154 reference_cluster.xml:194
-#: reference_cluster.xml:250 reference_cluster.xml:341
-#: reference_cluster.xml:389
 #, no-c-format
 msgid "Examples"
 msgstr "Exemples"
 
 #. Tag: para
-#: reference_cluster.xml:80
 #, no-c-format
 msgid ""
 "Clustering polygon within 50 meters of each other, and requiring at least 2 "
@@ -173,7 +143,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_cluster.xml:92
 #, no-c-format
 msgid ""
 "Clusters within 50 meters with at least 2 items per cluster. Singletons have "
@@ -181,7 +150,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_cluster.xml:106
 #, no-c-format
 msgid ""
 "A example showing combining parcels with the same cluster number into "
@@ -191,15 +159,11 @@ msgstr ""
 "cluster dans des collections géométriques."
 
 #. Tag: title
-#: reference_cluster.xml:113 reference_cluster.xml:158
-#: reference_cluster.xml:198 reference_cluster.xml:293
-#: reference_cluster.xml:345 reference_cluster.xml:393
 #, no-c-format
 msgid "See Also"
 msgstr "Voir aussi"
 
 #. Tag: para
-#: reference_cluster.xml:114
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_ClusterKMeans\"/>, <xref "
@@ -209,11 +173,10 @@ msgid ""
 msgstr ""
 ", <xref linkend=\"ST_ClusterKMeans\"/>, <xref "
 "linkend=\"ST_ClusterIntersecting\"/>, <xref "
-"linkend=\"ST_ClusterIntersectingWin\"/>, <xref "
-"linkend=\"ST_ClusterWithin\"/>, <xref linkend=\"ST_ClusterWithinWin\"/>"
+"linkend=\"ST_ClusterIntersectingWin\"/>, <xref linkend=\"ST_ClusterWithin\"/"
+">, <xref linkend=\"ST_ClusterWithinWin\"/>"
 
 #. Tag: refpurpose
-#: reference_cluster.xml:129
 #, no-c-format
 msgid "Aggregate function that clusters input geometries into connected sets."
 msgstr ""
@@ -221,7 +184,6 @@ msgstr ""
 "connectés."
 
 #. Tag: funcprototype
-#: reference_cluster.xml:134
 #, no-c-format
 msgid ""
 "<funcdef>geometry[] <function>ST_ClusterIntersecting</function></funcdef> "
@@ -231,7 +193,6 @@ msgstr ""
 "<paramdef><type>geometry set</type> <parameter>g</parameter></paramdef>"
 
 #. Tag: para
-#: reference_cluster.xml:144
 #, no-c-format
 msgid ""
 "An aggregate function that returns an array of GeometryCollections "
@@ -245,13 +206,11 @@ msgstr ""
 "cluster et n'intersecte aucune géométrie d'autre cluster."
 
 #. Tag: para
-#: reference_cluster.xml:150 reference_cluster.xml:336
 #, no-c-format
 msgid "Availability: 2.2.0"
 msgstr "Disponibilité : 2.2.0"
 
 #. Tag: para
-#: reference_cluster.xml:159 reference_cluster.xml:199
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_ClusterWithin\"/>, <xref "
@@ -261,7 +220,6 @@ msgstr ""
 "linkend=\"ST_ClusterWithinWin\"/>"
 
 #. Tag: refpurpose
-#: reference_cluster.xml:173
 #, no-c-format
 msgid ""
 "Window function that returns a cluster id for each input geometry, "
@@ -271,7 +229,6 @@ msgstr ""
 "en entrée, en regroupant les géométries en entrée en ensembles connectés."
 
 #. Tag: funcprototype
-#: reference_cluster.xml:178
 #, no-c-format
 msgid ""
 "<funcdef>integer <function>ST_ClusterIntersectingWin</function></funcdef> "
@@ -283,7 +240,6 @@ msgstr ""
 "paramdef>"
 
 #. Tag: para
-#: reference_cluster.xml:188
 #, no-c-format
 msgid ""
 "A window function that builds connected clusters of geometries that "
@@ -292,18 +248,16 @@ msgid ""
 "geometry argument participates in, or null for null inputs."
 msgstr ""
 "Une fonction window qui construit des clusters connectés de géométries qui "
-"se croisent. Il est possible de parcourir toutes les géométries d'un cluster"
-" sans quitter le cluster. La valeur de retour est le numéro du cluster à "
+"se croisent. Il est possible de parcourir toutes les géométries d'un cluster "
+"sans quitter le cluster. La valeur de retour est le numéro du cluster à "
 "laquelle participe l'argument géométrie, ou null pour les entrées nulles."
 
 #. Tag: para
-#: reference_cluster.xml:190 reference_cluster.xml:383
 #, no-c-format
 msgid "Availability: 3.4.0"
 msgstr "Disponibilité : 3.4.0"
 
 #. Tag: refpurpose
-#: reference_cluster.xml:213
 #, no-c-format
 msgid ""
 "Window function that returns a cluster id for each input geometry using the "
@@ -313,23 +267,16 @@ msgstr ""
 "en entrée en utilisant l'algorithme K-means."
 
 #. Tag: funcprototype
-#: reference_cluster.xml:218
 #, no-c-format
 msgid ""
 "<funcdef>integer <function>ST_ClusterKMeans</function></funcdef> "
 "<paramdef><type>geometry winset </type> <parameter>geom</parameter></"
-"paramdef> <paramdef><type>integer </type> <parameter>number_of_clusters</"
-"parameter></paramdef> <paramdef><type>float </type> <parameter>max_radius</"
-"parameter></paramdef>"
+"paramdef> <paramdef><type>integer </type> <parameter>k</parameter></"
+"paramdef> <paramdef><type>float </type> <parameter>max_radius</parameter></"
+"paramdef>"
 msgstr ""
-"<funcdef>integer <function>ST_ClusterKMeans</function></funcdef> "
-"<paramdef><type>geometry winset </type> <parameter>geom</parameter></"
-"paramdef> <paramdef><type>integer </type> <parameter>number_of_clusters</"
-"parameter></paramdef> <paramdef><type>float </type> <parameter>max_radius</"
-"parameter></paramdef>"
 
 #. Tag: para
-#: reference_cluster.xml:236
 #, no-c-format
 msgid ""
 "Returns <ulink url=\"https://en.wikipedia.org/wiki/K-means_clustering\">K-"
@@ -346,7 +293,6 @@ msgstr ""
 "sera traitée comme le poids de l'entrée et doit être supérieure à 0."
 
 #. Tag: para
-#: reference_cluster.xml:241
 #, no-c-format
 msgid ""
 "<varname>max_radius</varname>, if set, will cause ST_ClusterKMeans to "
@@ -360,37 +306,31 @@ msgstr ""
 "<varname>max_radius</varname>. Ceci est utile dans l'analyse d'accessibilité."
 
 #. Tag: para
-#: reference_cluster.xml:244
 #, no-c-format
 msgid "Enhanced: 3.2.0 Support for <varname>max_radius</varname>"
 msgstr "Amélioré : 3.2.0 Support pour <varname>max_radius</varname>"
 
 #. Tag: para
-#: reference_cluster.xml:245
 #, no-c-format
 msgid "Enhanced: 3.1.0 Support for 3D geometries and weights"
 msgstr "Amélioration : 3.1.0 Prise en charge des géométries et des poids en 3D"
 
 #. Tag: para
-#: reference_cluster.xml:251
 #, no-c-format
 msgid "Generate dummy set of parcels for examples:"
 msgstr "Générer un ensemble de parcelles fictives pour les exemples :"
 
 #. Tag: para
-#: reference_cluster.xml:259
 #, no-c-format
 msgid "Parcels color-coded by cluster number (cid)"
 msgstr "Parcelles codées en couleur par numéro de cluster (cid)"
 
 #. Tag: para
-#: reference_cluster.xml:266
 #, no-c-format
 msgid "Partitioning parcel clusters by type:"
 msgstr "Partitionnement des clusters de parcelles par type :"
 
 #. Tag: para
-#: reference_cluster.xml:270
 #, no-c-format
 msgid ""
 "Example: Clustering a preaggregated planetary-scale data population dataset "
@@ -406,7 +346,6 @@ msgstr ""
 "ne s'étendent pas à plus de 3000 km de leur centre :"
 
 #. Tag: para
-#: reference_cluster.xml:281
 #, no-c-format
 msgid ""
 "World population clustered to above specs produces 46 clusters. Clusters are "
@@ -421,7 +360,6 @@ msgstr ""
 "la Terre."
 
 #. Tag: para
-#: reference_cluster.xml:294
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_ClusterIntersectingWin\"/>, <xref "
@@ -435,7 +373,6 @@ msgstr ""
 "<xref linkend=\"ST_Force_3D\"/>, <xref linkend=\"ST_Force_4D\"/>,"
 
 #. Tag: refpurpose
-#: reference_cluster.xml:311
 #, no-c-format
 msgid "Aggregate function that clusters geometries by separation distance."
 msgstr ""
@@ -443,7 +380,6 @@ msgstr ""
 "séparation."
 
 #. Tag: funcprototype
-#: reference_cluster.xml:316
 #, no-c-format
 msgid ""
 "<funcdef>geometry[] <function>ST_ClusterWithin</function></funcdef> "
@@ -455,7 +391,6 @@ msgstr ""
 "<paramdef><type>float8 </type> <parameter>distance</parameter></paramdef>"
 
 #. Tag: para
-#: reference_cluster.xml:327
 #, no-c-format
 msgid ""
 "An aggregate function that returns an array of GeometryCollections, where "
@@ -466,14 +401,13 @@ msgid ""
 "SRID."
 msgstr ""
 "Une fonction agrégée qui renvoie un tableau de GeometryCollections, où "
-"chaque collection est un cluster contenant certaines géométries d'entrée. Le"
-" regroupement partitionne les géométries d'entrée en ensembles dans lesquels"
-" chaque géométrie se trouve dans la <parameter>distance</parameter> "
-"spécifiée d'au moins une autre géométrie dans le même cluster. Les distances"
-" sont des distances cartésiennes dans les unités de l'ISDR."
+"chaque collection est un cluster contenant certaines géométries d'entrée. Le "
+"regroupement partitionne les géométries d'entrée en ensembles dans lesquels "
+"chaque géométrie se trouve dans la <parameter>distance</parameter> spécifiée "
+"d'au moins une autre géométrie dans le même cluster. Les distances sont des "
+"distances cartésiennes dans les unités de l'ISDR."
 
 #. Tag: para
-#: reference_cluster.xml:334
 #, no-c-format
 msgid ""
 "ST_ClusterWithin is equivalent to running <xref linkend=\"ST_ClusterDBSCAN\"/"
@@ -481,7 +415,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_cluster.xml:346
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_ClusterDBSCAN\"/>, <xref "
@@ -493,7 +426,6 @@ msgstr ""
 "linkend=\"ST_ClusterIntersectingWin\"/>"
 
 #. Tag: refpurpose
-#: reference_cluster.xml:360
 #, no-c-format
 msgid ""
 "Window function that returns a cluster id for each input geometry, "
@@ -503,7 +435,6 @@ msgstr ""
 "en entrée, regroupement en utilisant la distance de séparation."
 
 #. Tag: funcprototype
-#: reference_cluster.xml:365
 #, no-c-format
 msgid ""
 "<funcdef>integer <function>ST_ClusterWithinWin</function></funcdef> "
@@ -517,7 +448,6 @@ msgstr ""
 "paramdef>"
 
 #. Tag: para
-#: reference_cluster.xml:376
 #, no-c-format
 msgid ""
 "A window function that returns a cluster number for each input geometry. "
@@ -533,7 +463,6 @@ msgstr ""
 "sont des distances cartésiennes dans les unités du SRID."
 
 #. Tag: para
-#: reference_cluster.xml:382
 #, no-c-format
 msgid ""
 "ST_ClusterWithinWin is equivalent to running <xref "
@@ -541,7 +470,6 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_cluster.xml:394
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_ClusterDBSCAN\"/>, <xref "

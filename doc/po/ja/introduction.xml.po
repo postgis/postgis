@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PostGIS\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2023-10-26 10:22+0000\n"
+"POT-Creation-Date: 2026-12-21 23:37+0000\n"
 "PO-Revision-Date: 2023-08-25 02:08+0000\n"
 "Last-Translator: Teramoto Ikuhiro <yellow@affrc.go.jp>\n"
 "Language-Team: Japanese <https://weblate.osgeo.org/projects/postgis/"
@@ -184,6 +184,16 @@ msgid ""
 msgstr ""
 "距離関数の強化 (3次元距離、関係関数を含む)と追加、Tiny WKB出力書式（TWKB）と"
 "一般的なユーザサポート。"
+
+#. Tag: term
+#, no-c-format
+msgid "Loïc Bartoletti"
+msgstr "Loïc Bartoletti"
+
+#. Tag: para
+#, no-c-format
+msgid "SFCGAL enhancements and maintenance and ci support"
+msgstr ""
 
 #. Tag: term
 #, no-c-format
@@ -506,6 +516,11 @@ msgstr "Charlie Savage"
 
 #. Tag: member
 #, no-c-format
+msgid "Chris Mayo"
+msgstr ""
+
+#. Tag: member
+#, no-c-format
 msgid "Christian Schroeder"
 msgstr "Christian Schroeder"
 
@@ -548,6 +563,11 @@ msgstr "David Skea"
 #, no-c-format
 msgid "David Techer"
 msgstr "David Techer"
+
+#. Tag: member
+#, no-c-format
+msgid "Dian M Fay"
+msgstr ""
 
 #. Tag: member
 #, no-c-format
@@ -666,6 +686,11 @@ msgstr "Jason Smith"
 
 #. Tag: member
 #, no-c-format
+msgid "James Addison"
+msgstr ""
+
+#. Tag: member
+#, no-c-format
 msgid "Jeff Adams"
 msgstr "Jeff Adams"
 
@@ -733,11 +758,6 @@ msgstr "Lars Roessiger"
 #, no-c-format
 msgid "Leo Hsu"
 msgstr "Leo Hsu"
-
-#. Tag: member
-#, no-c-format
-msgid "Loïc Bartoletti"
-msgstr "Loïc Bartoletti"
 
 #. Tag: member
 #, no-c-format
@@ -979,6 +999,11 @@ msgstr "Vincent Picavet"
 msgid "Volf Tomáš"
 msgstr "Volf Tomáš"
 
+#. Tag: member
+#, no-c-format
+msgid "Wim Nederend"
+msgstr ""
+
 #. Tag: term
 #, no-c-format
 msgid "Corporate Sponsors"
@@ -1200,6 +1225,11 @@ msgstr "ラヴァル大学"
 
 #. Tag: ulink
 #, no-c-format
+msgid "Université libre de Bruxelles"
+msgstr ""
+
+#. Tag: ulink
+#, no-c-format
 msgid "U.S. Department of State (HIU)"
 msgstr "米国国務省 (人道情報部門)"
 
@@ -1306,12 +1336,8 @@ msgstr "地図投影ライブラリ<ulink url=\"https://www.proj4.org\">PROJ</ul
 #. Tag: para
 #, no-c-format
 msgid ""
-"Last but not least, <ulink url=\"http://www.postgresql.org\">PostgreSQL</"
+"Last but not least, <ulink url=\"https://www.postgresql.org\">PostgreSQL</"
 "ulink>, the giant that PostGIS stands on. Much of the speed and flexibility "
 "of PostGIS would not be possible without the extensibility, great query "
 "planner, GIST index, and plethora of SQL features provided by PostgreSQL."
 msgstr ""
-"最後ですがおろそかにできないのが<ulink url=\"http://www.postgresql."
-"org\">PostgreSQL</ulink>です。PostGISはこの巨人に立っています。PostGISの速度"
-"と柔軟性は、PostgreSQLが提供する拡張性、優れたクエリプランナ、GiSTインデック"
-"ス、多数のSQL機能があって初めて成り立ちます。"
