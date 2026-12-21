@@ -3,60 +3,60 @@ PostGIS 3.5.8dev
 
 * Bug Fixes *
 
- - #6174, Fix geography ST_Intersects, ST_DWithin and ST_Distance for points on
-          meridian edges near the poles, including repeated (cached) calls
-          (reported by Youssef Harby; fixed by Darafei Praliaskouski)
- - #6173, Fix geography &&, ST_Covers, and GiST/SP-GiST/BRIN index scans
-          missing matches at ±180 degrees and the poles by eliminating trig
-          roundoff at ±180 and ±90 degrees and rounding 2D geodetic bounding
-          boxes outward in float. REINDEX affected geography indexes, and for
-          existing stored non-point geometries with ±180 or polar vertices run
-          UPDATE t SET g = g::geometry::geography before REINDEX
-          (reported by Youssef Harby; fixed by Darafei Praliaskouski)
- - #6172, Upgrades by non-superusers on managed PostgreSQL no longer fail
-          on the BRIN or geometry operator catalog fixups; when superuser
-          privileges are missing, a warning reports affected BRIN indexes
-          and how a superuser can finish the fix
-          (reported by maf99; fixed by Darafei Praliaskouski)
- - #6130, #6128, GT-1004, GT-1476, [geography] Fix false intersections and
-          distances at antipodal endpoints and small gaps between arcs.
-          This affects ST_Distance, ST_DWithin, ST_Intersects, ST_Covers,
-          ST_CoveredBy, ST_ShortestLine, ST_ClosestPoint, ST_LineLocatePoint,
-          geography <->, ST_DistanceSphere and ST_DistanceSpheroid.
-          After upgrading, REINDEX affected expression and partial
-          indexes before using them for repairs. Recompute stored generated
-          values and rebuild indexes on those values, then refresh dependent
-          materialized views in dependency order. Ordinary geography GiST
-          indexes do not need a rebuild (Esteban Zimányi / Université libre
-          de Bruxelles, Darafei Praliaskouski)
- - GT-1145, OSSFuzz testcases 6225511880392704 and 6343047384989696, [raster]
-          ST_AsBinary and ST_AsHexWKB with outasin no longer crash when out-db
-          raster data cannot be read (Darafei Praliaskouski)
- - GT-1423, GT-716, Point deprecated-function cleanup warnings to dependent
-          objects listed in PostgreSQL DETAIL (Darafei Praliaskouski)
- - GT-1060, [raster] Guard out-db metadata with the GDAL network policy
-          (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
-          Tiger Data, Darafei Praliaskouski)
- - #6150, Build with -Werror no longer fails in mvt.c on PostgreSQL 19
-          (reported by Regina Obe; fixed by Darafei Praliaskouski)
- - #5310, TopoGeo_AddPolygon accepts valid polygons near existing edges
-          (reported by Björn Harrtell; fixed by Darafei Praliaskouski)
- - #5722, GT-431, [topology] Rejoin displaced TopoGeo_AddLineString nodes
-          (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
- - #4851, [topology] Reject incompatible hierarchical TopoGeometry additions
-          (Darafei Praliaskouski)
- - GT-1120, [raster] Accept AWS_PROFILE in postgis.gdal_vsi_options on GDAL
-          versions whose option list omits it (Darafei Praliaskouski)
- - GT-1224, OSSFuzz 5464970094247936, [raster] Refuse missing local out-db
-          files before opening them with GDAL (Darafei Praliaskouski)
- - GT-1229, [topology] Preserve the geometry type when adding elements
-          to a hierarchical TopoGeometry (Darafei Praliaskouski)
- - #2038, GT-434, [topology] Node lines against edges moved by start snaps
+  - #6174, Fix geography ST_Intersects, ST_DWithin and ST_Distance for points on
+    meridian edges near the poles, including repeated (cached) calls
+    (reported by Youssef Harby; fixed by Darafei Praliaskouski)
+  - #6173, Fix geography &&, ST_Covers, and GiST/SP-GiST/BRIN index scans
+    missing matches at ±180 degrees and the poles by eliminating trig
+    roundoff at ±180 and ±90 degrees and rounding 2D geodetic bounding
+    boxes outward in float. REINDEX affected geography indexes, and for
+    existing stored non-point geometries with ±180 or polar vertices run
+    UPDATE t SET g = g::geometry::geography before REINDEX
+    (reported by Youssef Harby; fixed by Darafei Praliaskouski)
+  - #6172, Upgrades by non-superusers on managed PostgreSQL no longer fail
+    on the BRIN or geometry operator catalog fixups; when superuser
+    privileges are missing, a warning reports affected BRIN indexes
+    and how a superuser can finish the fix
+    (reported by maf99; fixed by Darafei Praliaskouski)
+  - #6130, #6128, GT-1004, GT-1476, [geography] Fix false intersections and
+    distances at antipodal endpoints and small gaps between arcs.
+    This affects ST_Distance, ST_DWithin, ST_Intersects, ST_Covers,
+    ST_CoveredBy, ST_ShortestLine, ST_ClosestPoint, ST_LineLocatePoint,
+    geography <->, ST_DistanceSphere and ST_DistanceSpheroid.
+    After upgrading, REINDEX affected expression and partial
+    indexes before using them for repairs. Recompute stored generated
+    values and rebuild indexes on those values, then refresh dependent
+    materialized views in dependency order. Ordinary geography GiST
+    indexes do not need a rebuild (Esteban Zimányi / Université libre
+    de Bruxelles, Darafei Praliaskouski)
+  - GT-1145, OSSFuzz testcases 6225511880392704 and 6343047384989696, [raster]
+    ST_AsBinary and ST_AsHexWKB with outasin no longer crash when out-db
+    raster data cannot be read (Darafei Praliaskouski)
+  - GT-1423, GT-716, Point deprecated-function cleanup warnings to dependent
+    objects listed in PostgreSQL DETAIL (Darafei Praliaskouski)
+  - GT-1060, [raster] Guard out-db metadata with the GDAL network policy
+    (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
+    Tiger Data, Darafei Praliaskouski)
+  - #6150, Build with -Werror no longer fails in mvt.c on PostgreSQL 19
+    (reported by Regina Obe; fixed by Darafei Praliaskouski)
+  - #5310, TopoGeo_AddPolygon accepts valid polygons near existing edges
+    (reported by Björn Harrtell; fixed by Darafei Praliaskouski)
+  - #5722, GT-431, [topology] Rejoin displaced TopoGeo_AddLineString nodes
+    (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
+  - #4851, [topology] Reject incompatible hierarchical TopoGeometry additions
+    (Darafei Praliaskouski)
+  - GT-1120, [raster] Accept AWS_PROFILE in postgis.gdal_vsi_options on GDAL
+    versions whose option list omits it (Darafei Praliaskouski)
+  - GT-1224, OSSFuzz 5464970094247936, [raster] Refuse missing local out-db
+    files before opening them with GDAL (Darafei Praliaskouski)
+  - GT-1229, [topology] Preserve the geometry type when adding elements
+    to a hierarchical TopoGeometry (Darafei Praliaskouski)
+  - #2038, GT-434, [topology] Node lines against edges moved by start snaps
    (reported by Wim Nederend; fixed by Darafei Praliaskouski)
- - #5786, #6122, GT-1107, [topology] Split nearby edges at input vertices in
-          TopoGeo_AddLineString (reported by Lars Aksel Opsahl / Norwegian
-          Institute of Bioeconomy Research (NIBIO), Sandro Santilli; fixed by
-          Darafei Praliaskouski)
+  - #5786, #6122, GT-1107, [topology] Split nearby edges at input vertices in
+    TopoGeo_AddLineString (reported by Lars Aksel Opsahl / Norwegian
+    Institute of Bioeconomy Research (NIBIO), Sandro Santilli; fixed by
+    Darafei Praliaskouski)
 
   - #6019, GT-860, Remove generated CUnit files in distclean (Bas Couwenberg, Regina Obe)
 
@@ -174,8 +174,8 @@ PostGIS 3.5.8dev
   - #6109, Avoid out-of-bounds reads in BOX2D_out and BOX2D_expand
     (Dennis Tighe, Google)
   - GT-669, Validate FlatGeobuf size-prefixed buffers and variable-length
-    property values before decoding (reported by Mehmet Ince; reported by
-    Sarath Kumar, IITM Pravartak Security Team; fixed by Darafei Praliaskouski)
+    property values before decoding (reported by Mehmet Ince,
+    Sarath Kumar / IITM Pravartak Security Team; fixed by Darafei Praliaskouski)
   - Stop the extension upgrade script running ANALYZE inside its transaction,
     where it can deadlock with autovacuum (Darafei Praliaskouski)
   - GT-710, [tiger_geocoder] Strip @extschema:<name>@ schema qualification
@@ -221,9 +221,6 @@ PostGIS 3.5.8dev
     cancellation state (Darafei Praliaskouski)
   - GH-1160, [topology] Preserve overlay intersection boundaries when
     noding lines with GEOS main (Darafei Praliaskouski)
-  - GT-619, Make interrupt regression tests compare timeout latency to
-    same-machine uninterrupted runtime, avoiding false failures under
-    slow CI load (Darafei Praliaskouski)
   - GT-564, Avoid ST_MakePolygon crashes with NULL hole array entries
     (Darafei Praliaskouski)
 
@@ -299,9 +296,8 @@ PostGIS 3.5.8dev
     Tiger Data, Darafei Praliaskouski)
   - GT-1108, Legacy Estimated_Extent calls enforce table privileges after upgrade
     (Darafei Praliaskouski)
-  - #3676, GT-1027, GiST indexes can serve geometry_overlaps queries through
-    security-barrier views; non-leakproof spatial operators use default
-    selectivity under row-level security or security-barrier views
+  - #3676, GT-1027, Use default selectivity for non-leakproof spatial
+    operators under row-level security or security-barrier views
     (requested by Sandro Santilli; implemented by Darafei Praliaskouski)
   - GT-1058, [raster] Keep malformed CHECKs from breaking raster_columns and
     raster_overviews views (reported by Sven Klemm / Tiger Data; fixed by
@@ -486,7 +482,6 @@ PostGIS 3.5.8dev
     Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
   - GT-993, [raster] Reject out-of-range ST_MakeEmptyRaster dimensions
     (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
-  - GT-1069, GT-1043, Handle empty points in ST_RemoveRepeatedPoints (Darafei Praliaskouski)
   - #6144, GT-1026, ST_CreateOverview rejects missing tile-height constraints
     (reported by amorevosgeo; fixed by Darafei Praliaskouski)
   - GT-877, Reject malformed and infinite FlatGeobuf datetimes
