@@ -313,6 +313,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Performance *
 
+ - GT-1611, [raster] Avoid redundant ZLEVEL=9 and dual delta passes in
+          ST_AsAPNG when unchanged pixels dominate a dirty rectangle
+          (Darafei Praliaskouski)
  - #2133, [raster] Speed up expression-based ST_MapAlgebra and
           ST_MapAlgebraExpr by evaluating scalar expressions directly instead of
           running SPI per pixel
