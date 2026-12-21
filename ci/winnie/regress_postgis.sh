@@ -165,6 +165,9 @@ for EXTNAME in $extensions_to_install; do
 
 	cp extensions/$EXTNAME/sql/*  ${PGPATHEDB}/share/extension
 	cp extensions/$EXTNAME/sql/$EXTNAME--ANY--$POSTGIS_MICRO_VER.sql  ${PGPATHEDB}/share/extension/$EXTNAME--$POSTGIS_MICRO_VER--${POSTGIS_MINOR_MAX_VER}.sql;
+	# "next" upgrade paths, normally created by make install (upgrade-paths-rules.mk)
+	cp extensions/$EXTNAME/sql/$EXTNAME--ANY--$POSTGIS_MICRO_VER.sql  ${PGPATHEDB}/share/extension/$EXTNAME--$POSTGIS_MICRO_VER--${POSTGIS_MICRO_VER}next.sql;
+	cp extensions/$EXTNAME/sql/$EXTNAME--ANY--$POSTGIS_MICRO_VER.sql  ${PGPATHEDB}/share/extension/$EXTNAME--${POSTGIS_MICRO_VER}next--$POSTGIS_MICRO_VER.sql;
 
 	if test "$EXTNAME" = "address_standardizer"; then #repeat for address_standardizer_data_us
 		cp extensions/$EXTNAME/sql/${EXTNAME}_data_us--${POSTGIS_MICRO_VER}.sql  ${PGPATHEDB}/share/extension
@@ -173,7 +176,7 @@ for EXTNAME in $extensions_to_install; do
 	fi
 
 	for OLD_VERSION in $UPGRADEABLE_VERSIONS; do \
-		if [ "$OLD_VERSION" > "2.5" ] || [ "$OLD_VERSION" in $WIN_RELEASED_VERSIONS ]; then
+		if [[ "$OLD_VERSION" > "2.5" ]] || [[ " $WIN_RELEASED_VERSIONS " == *" $OLD_VERSION "* ]]; then
 			cp extensions/$EXTNAME/sql/$EXTNAME--ANY--$POSTGIS_MICRO_VER.sql  ${PGPATHEDB}/share/extension/$EXTNAME--$OLD_VERSION--${POSTGIS_MICRO_VER}.sql; \
 			if test "$EXTNAME" = "address_standardizer"; then
 				cp extensions/$EXTNAME/sql/${EXTNAME}_data_us--ANY--${POSTGIS_MICRO_VER}.sql  ${PGPATHEDB}/share/extension/${EXTNAME}_data_us--$OLD_VERSION--${POSTGIS_MICRO_VER}.sql; \
