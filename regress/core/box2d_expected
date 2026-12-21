@@ -17,3 +17,11 @@ quantized-m|t
 quantized-triangle|t
 quantized-tin|t
 swap-multi-zm|t
+combine_null|BOX(0 0,1 1)
+combine_empty|BOX(0 0,1 1)
+combine_geom|BOX(0 0,5 7)
+combine_nullbox|BOX(0 0,2 3)
+combine_box3d|BOX3D(0 0 0,5 7 0)
+combine_box3d_null|BOX3D(0 0 0,1 1 0)
+combine_box3d_z|BOX3D(1 2 0,1 2 0)|BOX3D(1 2 0,1 2 0)
+combine_uninit_z|0
