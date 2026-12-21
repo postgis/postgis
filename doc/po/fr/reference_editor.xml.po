@@ -10,7 +10,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PostGIS\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2022-05-03 02:58+0000\n"
+"POT-Creation-Date: 2026-12-21 17:11+0000\n"
 "PO-Revision-Date: 2022-04-17 08:55+0000\n"
 "Last-Translator: Regina Obe <regina@arrival3d.com>\n"
 "Language-Team: French <https://weblate.osgeo.org/projects/postgis/"
@@ -73,10 +73,10 @@ msgid ""
 "paramdef>"
 msgstr ""
 "<funcdef>geometry <function>ST_AddPoint</function></funcdef> "
-"<paramdef><type>geometry</type> <parameter>linestring</parameter></paramdef>"
-" <paramdef><type>geometry</type> <parameter>point</parameter></paramdef> "
-"<paramdef><type>integer</type> <parameter>position = "
-"-1</parameter></paramdef>"
+"<paramdef><type>geometry</type> <parameter>linestring</parameter></paramdef> "
+"<paramdef><type>geometry</type> <parameter>point</parameter></paramdef> "
+"<paramdef><type>integer</type> <parameter>position = -1</parameter></"
+"paramdef>"
 
 #. Tag: title
 #: reference_editor.xml:36 reference_editor.xml:92 reference_editor.xml:168
@@ -104,10 +104,10 @@ msgid ""
 "parameter is omitted or is -1 the point is appended to the end of the "
 "LineString."
 msgstr ""
-"Ajoute un point à une LineString avant l'index "
-"<parameter>position</parameter> (en utilisant un index basé sur 0). Si le "
-"paramètre <parameter>position</parameter> est omis ou vaut -1, le point est "
-"ajouté à la fin de la LineString."
+"Ajoute un point à une LineString avant l'index <parameter>position</"
+"parameter> (en utilisant un index basé sur 0). Si le paramètre "
+"<parameter>position</parameter> est omis ou vaut -1, le point est ajouté à "
+"la fin de la LineString."
 
 #. Tag: para
 #: reference_editor.xml:42 reference_editor.xml:1159 reference_editor.xml:1338
@@ -169,9 +169,9 @@ msgid ""
 "Guarantee all lines in a table are closed by adding the start point of each "
 "line to the end of the line only for those that are not closed."
 msgstr ""
-"Garantir que toutes les lignes d'une table sont fermées en ajoutant le point"
-" de départ de chaque ligne à la fin de la ligne uniquement pour celles qui "
-"ne sont pas fermées."
+"Garantir que toutes les lignes d'une table sont fermées en ajoutant le point "
+"de départ de chaque ligne à la fin de la ligne uniquement pour celles qui ne "
+"sont pas fermées."
 
 #. Tag: programlisting
 #: reference_editor.xml:56
@@ -230,8 +230,7 @@ msgid ""
 "<paramdef><type>geometry </type> <parameter>collection</parameter></paramdef>"
 msgstr ""
 "<funcdef>geometry <function>ST_CollectionExtract</function></funcdef> "
-"<paramdef><type>geometry </type> "
-"<parameter>collection</parameter></paramdef>"
+"<paramdef><type>geometry </type> <parameter>collection</parameter></paramdef>"
 
 #. Tag: funcprototype
 #: reference_editor.xml:83
@@ -309,11 +308,10 @@ msgid ""
 "of the specified type. If required, these can be converted to multi-"
 "geometries using <xref linkend=\"ST_Multi\"/>."
 msgstr ""
-"Pour les entrées de géométrie atomique, la géométrie est restituée inchangée"
-" si le type d'entrée correspond au type demandé. Sinon, le résultat est une "
+"Pour les entrées de géométrie atomique, la géométrie est restituée inchangée "
+"si le type d'entrée correspond au type demandé. Sinon, le résultat est une "
 "géométrie VIDE du type spécifié. Si nécessaire, ces géométries peuvent être "
-"converties en géométries multiples en utilisant <xref "
-"linkend=\"ST_Multi\"/>."
+"converties en géométries multiples en utilisant <xref linkend=\"ST_Multi\"/>."
 
 #. Tag: para
 #: reference_editor.xml:114
@@ -325,8 +323,8 @@ msgid ""
 "result.) This situation can be checked with <xref linkend=\"ST_IsValid\"/> "
 "and repaired with <xref linkend=\"ST_MakeValid\"/>."
 msgstr ""
-"La validité des résultats MultiPolygon n'est pas vérifiée. Si les composants"
-" du polygone sont adjacents ou se chevauchent, le résultat ne sera pas "
+"La validité des résultats MultiPolygon n'est pas vérifiée. Si les composants "
+"du polygone sont adjacents ou se chevauchent, le résultat ne sera pas "
 "valide. (Par exemple, cela peut se produire lorsque cette fonction est "
 "appliquée à un résultat <xref linkend=\"ST_Split\"/>). Cette situation peut "
 "être vérifiée avec <xref linkend=\"ST_IsValid\"/> et réparée avec <xref "
@@ -350,8 +348,8 @@ msgstr ""
 "Avant la version 1.5.3, cette fonction renvoyait les entrées atomiques "
 "inchangées, quel que soit leur type. Dans la version 1.5.3, les géométries "
 "simples non correspondantes renvoyaient un résultat NULL. Dans la version "
-"2.0.0, les géométries simples non correspondantes renvoient un résultat VIDE"
-" du type demandé."
+"2.0.0, les géométries simples non correspondantes renvoient un résultat VIDE "
+"du type demandé."
 
 #. Tag: para
 #: reference_editor.xml:132
@@ -486,8 +484,8 @@ msgid ""
 "Atomic geometries are returned unchanged. If required, these can be "
 "converted to a multi-geometry using <xref linkend=\"ST_Multi\"/>."
 msgstr ""
-"Les géométries atomiques sont renvoyées telles quelles. Si nécessaire, elles"
-" peuvent être converties en une géométrie multiple en utilisant <xref "
+"Les géométries atomiques sont renvoyées telles quelles. Si nécessaire, elles "
+"peuvent être converties en une géométrie multiple en utilisant <xref "
 "linkend=\"ST_Multi\"/>."
 
 #. Tag: para
@@ -496,8 +494,8 @@ msgstr ""
 msgid ""
 "This function does not ensure that the result is valid. In particular, a "
 "collection containing adjacent or overlapping Polygons will create an "
-"invalid MultiPolygon. This situation can be checked with <xref linkend="
-"\"ST_IsValid\"/> and repaired with <xref linkend=\"ST_MakeValid\"/>."
+"invalid MultiPolygon. This situation can be checked with <xref "
+"linkend=\"ST_IsValid\"/> and repaired with <xref linkend=\"ST_MakeValid\"/>."
 msgstr ""
 "Cette fonction ne garantit pas la validité du résultat. En particulier, une "
 "collection contenant des polygones adjacents ou se chevauchant créera un "
@@ -630,9 +628,9 @@ msgstr ""
 "<funcdef>geometry <function>ST_CurveToLine</function></funcdef> "
 "<paramdef><type>geometry</type> <parameter>curveGeom</parameter></paramdef> "
 "<paramdef><type>float</type> <parameter>tolerance</parameter></paramdef> "
-"<paramdef choice=\"opt\"><type>integer</type> "
-"<parameter>tolerance_type</parameter></paramdef> <paramdef "
-"choice=\"opt\"><type>integer</type> <parameter>flags</parameter></paramdef>"
+"<paramdef choice=\"opt\"><type>integer</type> <parameter>tolerance_type</"
+"parameter></paramdef> <paramdef choice=\"opt\"><type>integer</type> "
+"<parameter>flags</parameter></paramdef>"
 
 #. Tag: para
 #: reference_editor.xml:237
@@ -655,8 +653,8 @@ msgid ""
 "and options (32 segments per quadrant and no options by default)."
 msgstr ""
 "Convertit une géométrie donnée en une géométrie linéaire. Chaque géométrie "
-"ou segment courbe est converti en une approximation linéaire en utilisant la"
-" `tolérance` et les options données (32 segments par quadrant et aucune "
+"ou segment courbe est converti en une approximation linéaire en utilisant la "
+"`tolérance` et les options données (32 segments par quadrant et aucune "
 "option par défaut)."
 
 #. Tag: para
@@ -674,16 +672,15 @@ msgstr ""
 #, no-c-format
 msgid "0 (default): Tolerance is max segments per quadrant."
 msgstr ""
-"0 (par défaut) : La tolérance est le nombre maximum de segments par "
-"quadrant."
+"0 (par défaut) : La tolérance est le nombre maximum de segments par quadrant."
 
 #. Tag: para
 #: reference_editor.xml:252
 #, no-c-format
 msgid "1: Tolerance is max-deviation of line from curve, in source units."
 msgstr ""
-"1 : La tolérance est l'écart maximal de la ligne par rapport à la courbe, en"
-" unités de source."
+"1 : La tolérance est l'écart maximal de la ligne par rapport à la courbe, en "
+"unités de source."
 
 #. Tag: para
 #: reference_editor.xml:255
@@ -704,8 +701,8 @@ msgstr ""
 #. Tag: para
 #: reference_editor.xml:265
 #, no-c-format
-msgid "1: Symmetric (orientation idependent) output."
-msgstr "1 : Sortie symétrique (indépendante de l'orientation)."
+msgid "1: Symmetric (orientation independent) output."
+msgstr ""
 
 #. Tag: para
 #: reference_editor.xml:268
@@ -741,8 +738,8 @@ msgid ""
 "Enhanced: 3.0.0 implemented a minimum number of segments per linearized arc "
 "to prevent topological collapse."
 msgstr ""
-"Amélioration : la version 3.0.0 a mis en place un nombre minimum de segments"
-" par arc linéarisé afin d'éviter une rupture topologique."
+"Amélioration : la version 3.0.0 a mis en place un nombre minimum de segments "
+"par arc linéarisé afin d'éviter une rupture topologique."
 
 #. Tag: para
 #: reference_editor.xml:277
@@ -906,8 +903,8 @@ msgid ""
 "<paramdef><type>geometry</type> <parameter>point</parameter></paramdef>"
 msgstr ""
 "<funcdef>geometry <function>ST_Scroll</function></funcdef> "
-"<paramdef><type>geometry</type> <parameter>linestring</parameter></paramdef>"
-" <paramdef><type>geometry</type> <parameter>point</parameter></paramdef>"
+"<paramdef><type>geometry</type> <parameter>linestring</parameter></paramdef> "
+"<paramdef><type>geometry</type> <parameter>point</parameter></paramdef>"
 
 #. Tag: para
 #: reference_editor.xml:316
@@ -916,8 +913,8 @@ msgid ""
 "Changes the start/end point of a closed LineString to the given vertex "
 "<parameter>point</parameter>."
 msgstr ""
-"Modifie le point de départ/fin d'une LineString fermée en fonction du sommet"
-" <parameter>point</parameter> donné."
+"Modifie le point de départ/fin d'une LineString fermée en fonction du sommet "
+"<parameter>point</parameter> donné."
 
 #. Tag: para
 #: reference_editor.xml:320
@@ -982,8 +979,8 @@ msgid ""
 "longitude (Y,X)."
 msgstr ""
 "Renvoie une version de la géométrie donnée avec les axes X et Y inversés. "
-"Utile pour fixer les géométries qui contiennent des coordonnées exprimées en"
-" latitude/longitude (Y,X)."
+"Utile pour fixer les géométries qui contiennent des coordonnées exprimées en "
+"latitude/longitude (Y,X)."
 
 #. Tag: para
 #: reference_editor.xml:361 reference_editor.xml:405 reference_editor.xml:449
@@ -1097,8 +1094,7 @@ msgstr ""
 #: reference_editor.xml:428
 #, no-c-format
 msgid "Force the geometries into XYZ mode. This is an alias for ST_Force3DZ."
-msgstr ""
-"Force les géométries en mode XYZ. Il s'agit d'un alias de ST_Force3DZ."
+msgstr "Force les géométries en mode XYZ. Il s'agit d'un alias de ST_Force3DZ."
 
 #. Tag: funcprototype
 #: reference_editor.xml:433
@@ -1274,8 +1270,8 @@ msgid ""
 "component, then Z is removed"
 msgstr ""
 "Force les géométries à passer en mode XYM. Si une géométrie n'a pas de "
-"composante M, une <parameter>Mvalue</parameter> coordonnée M est ajoutée. Si"
-" la géométrie a une composante Z, la coordonnée Z est supprimée"
+"composante M, une <parameter>Mvalue</parameter> coordonnée M est ajoutée. Si "
+"la géométrie a une composante Z, la coordonnée Z est supprimée"
 
 #. Tag: para
 #: reference_editor.xml:537
@@ -1345,9 +1341,8 @@ msgid ""
 msgstr ""
 "<funcdef>geometry <function>ST_Force4D</function></funcdef> "
 "<paramdef><type>geometry </type> <parameter>geomA</parameter></paramdef> "
-"<paramdef><type>float </type> <parameter>Zvalue = 0.0</parameter></paramdef>"
-" <paramdef><type>float </type> <parameter>Mvalue = "
-"0.0</parameter></paramdef>"
+"<paramdef><type>float </type> <parameter>Zvalue = 0.0</parameter></paramdef> "
+"<paramdef><type>float </type> <parameter>Mvalue = 0.0</parameter></paramdef>"
 
 #. Tag: para
 #: reference_editor.xml:578
@@ -1373,8 +1368,8 @@ msgstr ""
 #, no-c-format
 msgid "Changed: 3.1.0. Added support for supplying non-zero Z and M values."
 msgstr ""
-"Modifié : 3.1.0. Ajout de la prise en charge de pouvoir passer des valeurs Z"
-" et M non nulles."
+"Modifié : 3.1.0. Ajout de la prise en charge de pouvoir passer des valeurs Z "
+"et M non nulles."
 
 #. Tag: programlisting
 #: reference_editor.xml:590
@@ -1411,8 +1406,8 @@ msgid ""
 "Orients all exterior rings counter-clockwise and all interior rings "
 "clockwise."
 msgstr ""
-"Oriente tous les anneaux extérieurs dans le sens inverse des aiguilles d'une"
-" montre et tous les anneaux intérieurs dans le sens des aiguilles d'une "
+"Oriente tous les anneaux extérieurs dans le sens inverse des aiguilles d'une "
+"montre et tous les anneaux intérieurs dans le sens des aiguilles d'une "
 "montre."
 
 #. Tag: funcprototype
@@ -1449,7 +1444,8 @@ msgstr "Disponibilité : 2.4.0"
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_IsPolygonCCW\"/>, <xref linkend=\"ST_IsPolygonCW\"/>"
-msgstr ", <xref linkend=\"ST_IsPolygonCCW\"/>, <xref linkend=\"ST_IsPolygonCW\"/>"
+msgstr ""
+", <xref linkend=\"ST_IsPolygonCCW\"/>, <xref linkend=\"ST_IsPolygonCW\"/>"
 
 #. Tag: refname
 #: reference_editor.xml:652
@@ -1490,8 +1486,8 @@ msgid ""
 "Availability: 1.2.2, prior to 1.3.4 this function will crash with Curves. "
 "This is fixed in 1.3.4+"
 msgstr ""
-"Disponibilité : 1.2.2, avant la version 1.3.4 cette fonction plante avec les"
-" courbes. Ceci est corrigé dans la version 1.3.4+"
+"Disponibilité : 1.2.2, avant la version 1.3.4 cette fonction plante avec les "
+"courbes. Ceci est corrigé dans la version 1.3.4+"
 
 #. Tag: para
 #: reference_editor.xml:674
@@ -1690,10 +1686,9 @@ msgid ""
 ">, <xref linkend=\"ST_IsPolygonCW\"/>, <xref linkend=\"ST_BuildArea\"/>, "
 "<xref linkend=\"ST_Polygonize\"/>, <xref linkend=\"ST_Reverse\"/>"
 msgstr ""
-", <xref linkend=\"ST_ForcePolygonCW\"/>, <xref "
-"linkend=\"ST_IsPolygonCCW\"/>, <xref linkend=\"ST_IsPolygonCW\"/>, <xref "
-"linkend=\"ST_BuildArea\"/>, <xref linkend=\"ST_Polygonize\"/>, <xref "
-"linkend=\"ST_Reverse\"/>"
+", <xref linkend=\"ST_ForcePolygonCW\"/>, <xref linkend=\"ST_IsPolygonCCW\"/"
+">, <xref linkend=\"ST_IsPolygonCW\"/>, <xref linkend=\"ST_BuildArea\"/>, "
+"<xref linkend=\"ST_Polygonize\"/>, <xref linkend=\"ST_Reverse\"/>"
 
 #. Tag: refname
 #: reference_editor.xml:839
@@ -1787,9 +1782,9 @@ msgid ""
 "Converts plain LINESTRING/POLYGON to CIRCULAR STRINGs and Curved Polygons. "
 "Note much fewer points are needed to describe the curved equivalent."
 msgstr ""
-"Convertit les lignes et polygones simples en lignes circulaires et polygones"
-" courbes. Notez qu'il faut beaucoup moins de points pour décrire "
-"l'équivalent courbe."
+"Convertit les lignes et polygones simples en lignes circulaires et polygones "
+"courbes. Notez qu'il faut beaucoup moins de points pour décrire l'équivalent "
+"courbe."
 
 #. Tag: para
 #: reference_editor.xml:902
@@ -1882,8 +1877,8 @@ msgid ""
 "Returns the geometry as a MULTI* geometry collection. If the geometry is "
 "already a collection, it is returned unchanged."
 msgstr ""
-"Renvoie la géométrie sous la forme d'une collection de géométries MULTI*. Si"
-" la géométrie est déjà une collection, elle est renvoyée inchangée."
+"Renvoie la géométrie sous la forme d'une collection de géométries MULTI*. Si "
+"la géométrie est déjà une collection, elle est renvoyée inchangée."
 
 #. Tag: programlisting
 #: reference_editor.xml:952
@@ -1926,8 +1921,8 @@ msgid ""
 "in polygon rings, rings in a polygon, elements in a multi-geometry complex."
 msgstr ""
 "Renvoie la géométrie sous sa forme normalisée/canonique. Peut réorganiser "
-"les sommets dans les anneaux de polygones, les anneaux dans un polygone, les"
-" éléments dans un complexe multi-géométrique."
+"les sommets dans les anneaux de polygones, les anneaux dans un polygone, les "
+"éléments dans un complexe multi-géométrique."
 
 #. Tag: para
 #: reference_editor.xml:985
@@ -2022,22 +2017,21 @@ msgid ""
 "e., <code>prec_x=-2</code> will preserve coordinate values to the nearest "
 "100."
 msgstr ""
-"<code>ST_QuantizeCoordinates</code> détermine le nombre de bits "
-"(<code>N</code>) requis pour représenter une valeur de coordonnées avec un "
-"nombre spécifié de chiffres après la virgule, puis met à zéro tous les bits "
-"sauf les <code>N</code> les plus significatifs. La valeur de coordonnées "
+"<code>ST_QuantizeCoordinates</code> détermine le nombre de bits (<code>N</"
+"code>) requis pour représenter une valeur de coordonnées avec un nombre "
+"spécifié de chiffres après la virgule, puis met à zéro tous les bits sauf "
+"les <code>N</code> les plus significatifs. La valeur de coordonnées "
 "résultante sera toujours arrondie à la valeur d'origine, mais sa "
 "compressibilité sera améliorée. Il peut en résulter une réduction "
 "significative de l'utilisation du disque, à condition que la colonne "
-"géométrique utilise un <ulink "
-"url=\"https://www.postgresql.org/docs/current/static/storage-"
-"toast.html#STORAGE-TOAST-ONDISK\"> type de stockage compressible</ulink>. La"
-" fonction permet de spécifier un nombre différent de chiffres après la "
-"virgule dans chaque dimension ; les dimensions non spécifiées sont supposées"
-" avoir la précision de la dimension <code>x</code>. Les chiffres négatifs "
-"sont interprétés comme des chiffres à gauche de la virgule (c'est-à-dire que"
-" <code>prec_x=-2</code> conservera les valeurs des coordonnées à la centaine"
-" la plus proche)."
+"géométrique utilise un <ulink url=\"https://www.postgresql.org/docs/current/"
+"static/storage-toast.html#STORAGE-TOAST-ONDISK\"> type de stockage "
+"compressible</ulink>. La fonction permet de spécifier un nombre différent de "
+"chiffres après la virgule dans chaque dimension ; les dimensions non "
+"spécifiées sont supposées avoir la précision de la dimension <code>x</code>. "
+"Les chiffres négatifs sont interprétés comme des chiffres à gauche de la "
+"virgule (c'est-à-dire que <code>prec_x=-2</code> conservera les valeurs des "
+"coordonnées à la centaine la plus proche)."
 
 #. Tag: para
 #: reference_editor.xml:1068
@@ -2051,12 +2045,12 @@ msgid ""
 "number of digits lower than the intrinsic precision of the geometry."
 msgstr ""
 "Les coordonnées produites par <code>ST_QuantizeCoordinates</code> sont "
-"indépendantes de la géométrie qui contient ces coordonnées et de la position"
-" relative de ces coordonnées dans la géométrie. Par conséquent, les "
-"relations topologiques existantes entre les géométries ne sont pas affectées"
-" par l'utilisation de cette fonction. La fonction peut produire une "
-"géométrie non valide lorsqu'elle est appelée avec un nombre de chiffres "
-"inférieur à la précision intrinsèque de la géométrie."
+"indépendantes de la géométrie qui contient ces coordonnées et de la position "
+"relative de ces coordonnées dans la géométrie. Par conséquent, les relations "
+"topologiques existantes entre les géométries ne sont pas affectées par "
+"l'utilisation de cette fonction. La fonction peut produire une géométrie non "
+"valide lorsqu'elle est appelée avec un nombre de chiffres inférieur à la "
+"précision intrinsèque de la géométrie."
 
 #. Tag: para
 #: reference_editor.xml:1077
@@ -2087,8 +2081,8 @@ msgstr ""
 "fiable 15 chiffres significatifs. Cependant, PostGIS peut être utilisé pour "
 "gérer des données qui ont intrinsèquement moins de 15 chiffres "
 "significatifs. C'est le cas des données TIGER, qui sont fournies sous forme "
-"de coordonnées géographiques avec six chiffres de précision après la virgule"
-" (ce qui ne nécessite que neuf chiffres significatifs pour la longitude et "
+"de coordonnées géographiques avec six chiffres de précision après la virgule "
+"(ce qui ne nécessite que neuf chiffres significatifs pour la longitude et "
 "huit chiffres significatifs pour la latitude)"
 
 #. Tag: para
@@ -2114,8 +2108,8 @@ msgstr ""
 "représentations possibles d'un nombre à 9 chiffres significatifs. Un nombre "
 "à virgule flottante en double précision utilise 52 bits explicites pour "
 "représenter le significand (mantissa) de la coordonnée. Seuls 30 bits sont "
-"nécessaires pour représenter un mantissa de 9 chiffres significatifs, ce qui"
-" laisse 22 bits non significatifs ; nous pouvons leur donner la valeur que "
+"nécessaires pour représenter un mantissa de 9 chiffres significatifs, ce qui "
+"laisse 22 bits non significatifs ; nous pouvons leur donner la valeur que "
 "nous voulons et obtenir un nombre qui s'arrondit à notre valeur d'entrée. "
 "Par exemple, la valeur 100,123456 peut être représentée par les nombres à "
 "virgule flottante les plus proches de 100,123456000000, 100,123456000001 et "
@@ -2308,8 +2302,8 @@ msgid ""
 msgstr ""
 "<funcdef>geometry <function>ST_RemoveRepeatedPoints</function></funcdef> "
 "<paramdef><type>geometry</type> <parameter>geom</parameter></paramdef> "
-"<paramdef choice=\"opt\"><type>float8</type> "
-"<parameter>tolerance</parameter></paramdef>"
+"<paramdef choice=\"opt\"><type>float8</type> <parameter>tolerance</"
+"parameter></paramdef>"
 
 #. Tag: para
 #: reference_editor.xml:1194
@@ -2324,8 +2318,8 @@ msgstr ""
 "Renvoie une version de la géométrie donnée dont les points consécutifs en "
 "double ont été supprimés. La fonction ne traite que les (Multi)LineStrings, "
 "les (Multi)Polygons et les MultiPoints, mais elle peut être appelée avec "
-"n'importe quel type de géométrie. Les éléments des collections de géométries"
-" sont traités individuellement. Les extrémités des lignes sont préservées."
+"n'importe quel type de géométrie. Les éléments des collections de géométries "
+"sont traités individuellement. Les extrémités des lignes sont préservées."
 
 #. Tag: para
 #: reference_editor.xml:1201
@@ -2595,9 +2589,9 @@ msgid ""
 msgstr ""
 "Remplace le point N de la ligne par le point donné. L'index est basé sur 0. "
 "Les index négatifs sont comptés à rebours, de sorte que -1 est le dernier "
-"point. Cette fonction est particulièrement utile dans les triggers lorsqu'il"
-" s'agit de maintenir la relation entre les articulations lorsqu'un sommet se"
-" déplace."
+"point. Cette fonction est particulièrement utile dans les triggers lorsqu'il "
+"s'agit de maintenir la relation entre les articulations lorsqu'un sommet se "
+"déplace."
 
 #. Tag: para
 #: reference_editor.xml:1339
@@ -2680,8 +2674,8 @@ msgstr ""
 "Lit chaque point/vertex d'une géométrie et déplace sa coordonnée de "
 "longitude de -180..0 à 180..360 et vice versa si elle se trouve entre ces "
 "plages. Cette fonction est symétrique, de sorte que le résultat est une "
-"représentation 0..360 d'une donnée -180..180 et une représentation -180..180"
-" d'une donnée 0..360."
+"représentation 0..360 d'une donnée -180..180 et une représentation -180..180 "
+"d'une donnée 0..360."
 
 #. Tag: para
 #: reference_editor.xml:1376
@@ -2690,8 +2684,8 @@ msgid ""
 "This is only useful for data with coordinates in longitude/latitude; e.g. "
 "SRID 4326 (WGS 84 geographic)"
 msgstr ""
-"Ceci n'est utile que pour les données dont les coordonnées sont exprimées en"
-" longitude/latitude ; par exemple, SRID 4326 (WGS 84 géographique)"
+"Ceci n'est utile que pour les données dont les coordonnées sont exprimées en "
+"longitude/latitude ; par exemple, SRID 4326 (WGS 84 géographique)"
 
 #. Tag: para
 #: reference_editor.xml:1380
@@ -2915,8 +2909,8 @@ msgstr ""
 #: reference_editor.xml:1523
 #, no-c-format
 msgid ""
-"The returned geometry might lose its simplicity (see <xref linkend="
-"\"ST_IsSimple\"/>)."
+"The returned geometry might lose its simplicity (see <xref "
+"linkend=\"ST_IsSimple\"/>)."
 msgstr ""
 "La géométrie renvoyée peut perdre sa simplicité (voir <xref "
 "linkend=\"ST_IsSimple\"/>)."
@@ -3039,8 +3033,8 @@ msgid ""
 "performed. The result geometry is the input geometry with the vertices "
 "snapped. If no snapping occurs then the input geometry is returned unchanged."
 msgstr ""
-"Accroche les sommets et les segments d'une géométrie aux sommets d'une autre"
-" géométrie. Une tolérance de distance d'accrochage est utilisée pour "
+"Accroche les sommets et les segments d'une géométrie aux sommets d'une autre "
+"géométrie. Une tolérance de distance d'accrochage est utilisée pour "
 "contrôler l'endroit où l'accrochage est effectué. La géométrie résultante "
 "est la géométrie d'entrée avec les sommets accrochés. Si aucun accrochage "
 "n'a lieu, la géométrie d'entrée est renvoyée inchangée."
@@ -3067,8 +3061,8 @@ msgid ""
 "being omitted, however."
 msgstr ""
 "Un accrochage trop important peut entraîner la création d'une topologie non "
-"valide, c'est pourquoi le nombre et l'emplacement des sommets accrochés sont"
-" décidés à l'aide d'une heuristique pour déterminer quand il est sûr "
+"valide, c'est pourquoi le nombre et l'emplacement des sommets accrochés sont "
+"décidés à l'aide d'une heuristique pour déterminer quand il est sûr "
 "d'accrocher. Cela peut toutefois entraîner l'omission de certains "
 "accrochages potentiels."
 
@@ -3076,12 +3070,12 @@ msgstr ""
 #: reference_editor.xml:1610
 #, no-c-format
 msgid ""
-"The returned geometry might lose its simplicity (see <xref linkend="
-"\"ST_IsSimple\"/>) and validity (see <xref linkend=\"ST_IsValid\"/>)."
+"The returned geometry might lose its simplicity (see <xref "
+"linkend=\"ST_IsSimple\"/>) and validity (see <xref linkend=\"ST_IsValid\"/>)."
 msgstr ""
 "La géométrie renvoyée peut perdre sa simplicité (voir <xref "
-"linkend=\"ST_IsSimple\"/>) et sa validité (voir <xref "
-"linkend=\"ST_IsValid\"/>)."
+"linkend=\"ST_IsSimple\"/>) et sa validité (voir <xref linkend=\"ST_IsValid\"/"
+">)."
 
 #. Tag: para
 #: reference_editor.xml:1616
@@ -3271,3 +3265,7 @@ msgid ""
 " POINT ZM (0 0 0 4)\n"
 "                 ]]>"
 msgstr ""
+
+#, no-c-format
+#~ msgid "1: Symmetric (orientation idependent) output."
+#~ msgstr "1 : Sortie symétrique (indépendante de l'orientation)."

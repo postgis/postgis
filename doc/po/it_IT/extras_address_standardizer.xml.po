@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PostGIS\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2021-09-11 01:55+0000\n"
+"POT-Creation-Date: 2026-12-21 17:11+0000\n"
 "PO-Revision-Date: 2022-04-20 14:55+0000\n"
 "Last-Translator: Regina Obe <regina@arrival3d.com>\n"
 "Language-Team: Italian <https://weblate.osgeo.org/projects/postgis/"
@@ -59,14 +59,14 @@ msgid ""
 "contains gaz, lex, and rules tables for US data. This extensions can be "
 "installed via: <code>CREATE EXTENSION address_standardizer_data_us;</code>"
 msgstr ""
-"Il codice è integrato in un'unica libreria di estensioni PostgreSQL chiamata"
-" <code>address_standardizer</code> che può essere installata con "
-"<code>CREATE EXTENSION address_standardizer;</code>. Oltre all'estensione "
+"Il codice è integrato in un'unica libreria di estensioni PostgreSQL chiamata "
+"<code>address_standardizer</code> che può essere installata con <code>CREATE "
+"EXTENSION address_standardizer;</code>. Oltre all'estensione "
 "address_standardizer, è stata creata un'estensione di esempio per i dati "
-"chiamata <code>address_standardizer_data_us</code> che contiene tabelle gaz,"
-" lex e regole per i dati degli Stati Uniti. Questa estensione può essere "
-"installata tramite: <code>CREATE EXTENSION "
-"address_standardizer_data_us;</code>"
+"chiamata <code>address_standardizer_data_us</code> che contiene tabelle gaz, "
+"lex e regole per i dati degli Stati Uniti. Questa estensione può essere "
+"installata tramite: <code>CREATE EXTENSION address_standardizer_data_us;</"
+"code>"
 
 #. Tag: para
 #: extras_address_standardizer.xml:7
@@ -75,16 +75,15 @@ msgid ""
 "The code for this extension can be found in the PostGIS <filename>extensions/"
 "address_standardizer</filename> and is currently self-contained."
 msgstr ""
-"Il codice di questa estensione si trova in PostGIS "
-"<filename>extensions/address_standardizer</filename> ed è attualmente "
-"autonomo."
+"Il codice di questa estensione si trova in PostGIS <filename>extensions/"
+"address_standardizer</filename> ed è attualmente autonomo."
 
 #. Tag: para
 #: extras_address_standardizer.xml:8
 #, no-c-format
 msgid ""
-"For installation instructions refer to: <xref linkend="
-"\"installing_pagc_address_standardizer\"/>."
+"For installation instructions refer to: <xref "
+"linkend=\"installing_pagc_address_standardizer\"/>."
 msgstr ""
 "Per le istruzioni di installazione consultare: <xref "
 "linkend=\"installing_pagc_address_standardizer\"/>."
@@ -162,8 +161,7 @@ msgid ""
 msgstr ""
 "Questi vengono riconosciuti usando espressioni regolari compatibili con "
 "Perl. Queste regex sono attualmente nel file parseaddress-api.c, ma in "
-"futuro potrebbero essere spostate in includes per facilitare la "
-"manutenzione."
+"futuro potrebbero essere spostate in includes per facilitare la manutenzione."
 
 #. Tag: para
 #: extras_address_standardizer.xml:37
@@ -222,8 +220,8 @@ msgstr ""
 #: extras_address_standardizer.xml:51
 #, no-c-format
 msgid ""
-"The token numbers denote the output reference number in the <xref linkend="
-"\"rulestab\"/>."
+"The token numbers denote the output reference number in the <xref "
+"linkend=\"rulestab\"/>."
 msgstr ""
 "I numeri dei token indicano il numero di riferimento dell'uscita di <xref "
 "linkend=\"rulestab\"/>."
@@ -281,8 +279,8 @@ msgid ""
 "is text (token number <code>2</code>): STREET NAME PRE-DIRECTIONAL such as "
 "North, South, East, West etc."
 msgstr ""
-"è un testo (numero di token <code>2</code>): NOME DELLA STRADA PRE-DIRETTIVO"
-" come Nord, Sud, Est, Ovest ecc."
+"è un testo (numero di token <code>2</code>): NOME DELLA STRADA PRE-DIRETTIVO "
+"come Nord, Sud, Est, Ovest ecc."
 
 #. Tag: term
 #: extras_address_standardizer.xml:68 extras_address_standardizer.xml:403
@@ -310,8 +308,7 @@ msgstr ""
 #: extras_address_standardizer.xml:75 extras_address_standardizer.xml:410
 #, no-c-format
 msgid "is text (token number <code>4</code>): STREET PREFIX TYPE"
-msgstr ""
-"è un testo (numero di token <code>4</code>): TIPO DI PREFISSO STRADALE"
+msgstr "è un testo (numero di token <code>4</code>): TIPO DI PREFISSO STRADALE"
 
 #. Tag: term
 #: extras_address_standardizer.xml:78
@@ -413,8 +410,8 @@ msgstr ""
 msgid ""
 "is text (token number <code>11</code>): Example <code>MASSACHUSETTS</code>"
 msgstr ""
-"è un testo (numero di token <code>11</code>): Esempio "
-"<code>MASSACHUSETTS</code>"
+"è un testo (numero di token <code>11</code>): Esempio <code>MASSACHUSETTS</"
+"code>"
 
 #. Tag: term
 #: extras_address_standardizer.xml:113
@@ -426,8 +423,7 @@ msgstr ""
 #: extras_address_standardizer.xml:115
 #, no-c-format
 msgid "is text (token number <code>12</code>): Example <code>USA</code>"
-msgstr ""
-"è un testo (numero di token <code>12</code>): Esempio <code>USA</code>"
+msgstr "è un testo (numero di token <code>12</code>): Esempio <code>USA</code>"
 
 #. Tag: term
 #: extras_address_standardizer.xml:118
@@ -458,8 +454,8 @@ msgid ""
 "is text POSTAL BOX NUMBER (token number <code>14 and 15</code>): Example "
 "<code>02109</code>"
 msgstr ""
-"è il testo NUMERO DI CASELLA POSTALE (numero di token <code>14 e 15</code>):"
-" Esempio <code>02109</code>"
+"è il testo NUMERO DI CASELLA POSTALE (numero di token <code>14 e 15</code>): "
+"Esempio <code>02109</code>"
 
 #. Tag: term
 #: extras_address_standardizer.xml:128
@@ -491,8 +487,8 @@ msgstr ""
 "Questa sezione elenca i formati delle tabelle PostgreSQL utilizzate da "
 "address_standardizer per normalizzare gli indirizzi. Si noti che non è "
 "necessario che queste tabelle abbiano lo stesso nome di quelle a cui si fa "
-"riferimento qui. È possibile avere tabelle lex, gaz e rules diverse per ogni"
-" Paese, ad esempio, o per il proprio geocoder personalizzato. I nomi di "
+"riferimento qui. È possibile avere tabelle lex, gaz e rules diverse per ogni "
+"Paese, ad esempio, o per il proprio geocoder personalizzato. I nomi di "
 "queste tabelle vengono passati nelle funzioni di normalizzazione degli "
 "indirizzi."
 
@@ -530,8 +526,8 @@ msgstr ""
 "La tabella delle regole contiene un insieme di regole che mappano i token "
 "della sequenza di input dell'indirizzo in una sequenza di output "
 "standardizzata. Una regola è definita come un insieme di token di ingresso "
-"seguiti da -1 (terminatore) seguito da un insieme di token di uscita seguiti"
-" da -1 seguito da un numero che denota il tipo di regola seguito da una "
+"seguiti da -1 (terminatore) seguito da un insieme di token di uscita seguiti "
+"da -1 seguito da un numero che denota il tipo di regola seguito da una "
 "classificazione della regola."
 
 #. Tag: para
@@ -608,8 +604,8 @@ msgstr ""
 #: extras_address_standardizer.xml:168
 #, no-c-format
 msgid ""
-"Numbers for corresponding output tokens are listed in <xref linkend=\"stdaddr"
-"\"/>."
+"Numbers for corresponding output tokens are listed in <xref "
+"linkend=\"stdaddr\"/>."
 msgstr ""
 "I numeri dei corrispondenti token di uscita sono elencati in <xref "
 "linkend=\"stdaddr\"/>."
@@ -646,9 +642,10 @@ msgstr ""
 #: extras_address_standardizer.xml:181
 #, no-c-format
 msgid ""
-"(13). The ampersand (&amp;) is frequently used to abbreviate the word \"and"
-"\"."
-msgstr "(13). L'ampersand (&amp;) è spesso usato per abbreviare la parola \"e\"."
+"(13). The ampersand (&amp;) is frequently used to abbreviate the word "
+"\"and\"."
+msgstr ""
+"(13). L'ampersand (&amp;) è spesso usato per abbreviare la parola \"e\"."
 
 #. Tag: term
 #: extras_address_standardizer.xml:186
@@ -807,8 +804,8 @@ msgid ""
 "emphasis>."
 msgstr ""
 "(24). Parole e abbreviazioni utilizzate per indicare edifici o complessi di "
-"edifici, di solito come suffisso. Ad esempio: <emphasis>Centro "
-"commerciale</emphasis>."
+"edifici, di solito come suffisso. Ad esempio: <emphasis>Centro commerciale</"
+"emphasis>."
 
 #. Tag: term
 #: extras_address_standardizer.xml:266
@@ -823,8 +820,8 @@ msgid ""
 "(22). Words used to denote directions, for example <emphasis>North</"
 "emphasis>."
 msgstr ""
-"(22). Parole usate per indicare le direzioni, ad esempio "
-"<emphasis>Nord</emphasis>."
+"(22). Parole usate per indicare le direzioni, ad esempio <emphasis>Nord</"
+"emphasis>."
 
 #. Tag: term
 #: extras_address_standardizer.xml:273
@@ -852,8 +849,8 @@ msgid ""
 "the <emphasis>Interstate</emphasis> in <emphasis>Interstate 5</emphasis>"
 msgstr ""
 "(6). Parole e abbreviazioni utilizzate per indicare autostrade e strade. Ad "
-"esempio: la <emphasis>Interstate</emphasis> in <emphasis>Interstate "
-"5</emphasis>"
+"esempio: la <emphasis>Interstate</emphasis> in <emphasis>Interstate 5</"
+"emphasis>"
 
 #. Tag: term
 #: extras_address_standardizer.xml:287 extras_address_standardizer.xml:456
@@ -881,11 +878,9 @@ msgstr "TYPE"
 #: extras_address_standardizer.xml:296
 #, no-c-format
 msgid ""
-"(2). Words and abbreviation used to denote street typess. For example: "
+"(2). Words and abbreviations used to denote street types. For example: "
 "<emphasis>ST</emphasis> or <emphasis>AVE</emphasis>."
 msgstr ""
-"(2). Parole e abbreviazioni utilizzate per indicare le tipologie di strada. "
-"Ad esempio: <emphasis>ST</emphasis> o <emphasis>AVE</emphasis>."
 
 #. Tag: term
 #: extras_address_standardizer.xml:301 extras_address_standardizer.xml:461
@@ -897,11 +892,9 @@ msgstr ""
 #: extras_address_standardizer.xml:303
 #, no-c-format
 msgid ""
-"(16). Words and abbreviation used to denote internal subaddresses. For "
+"(16). Words and abbreviations used to denote internal subaddresses. For "
 "example, <emphasis>APT</emphasis> or <emphasis>UNIT</emphasis>."
 msgstr ""
-"(16). Parole e abbreviazioni usate per indicare i sottoindirizzi interni. Ad"
-" esempio, <emphasis>APT</emphasis> o <emphasis>UNIT</emphasis>."
 
 #. Tag: emphasis
 #: extras_address_standardizer.xml:308
@@ -1014,8 +1007,8 @@ msgid ""
 "in <xref linkend=\"rule_types_rank\"/>."
 msgstr ""
 "Dopo il primo -1 (terminatore), seguono i token di uscita e il loro ordine, "
-"seguito da un terminatore <code>-1</code>. I numeri dei corrispondenti token"
-" di uscita sono elencati in <xref linkend=\"stdaddr\"/>. I numeri ammessi "
+"seguito da un terminatore <code>-1</code>. I numeri dei corrispondenti token "
+"di uscita sono elencati in <xref linkend=\"stdaddr\"/>. I numeri ammessi "
 "dipendono dal tipo di regola. I token di uscita validi per ogni tipo di "
 "regola sono elencati in <xref linkend=\"rule_types_rank\"/>."
 
@@ -1051,8 +1044,8 @@ msgid ""
 "rules for parsing MACRO clauses such as <emphasis>PLACE STATE ZIP</emphasis>"
 msgstr ""
 "(numero di token = \"<emphasis role=\"bold\">0</emphasis>\"). La classe di "
-"regole per il parsing di clausole MACRO come <emphasis>PLACE STATE "
-"ZIP</emphasis>"
+"regole per il parsing di clausole MACRO come <emphasis>PLACE STATE ZIP</"
+"emphasis>"
 
 #. Tag: para
 #: extras_address_standardizer.xml:363
@@ -1116,9 +1109,9 @@ msgid ""
 "(token number \"13\"). (SADS elements \"ZIP CODE\" , \"PLUS 4\" ). This "
 "attribute is used for both the US Zip and the Canadian Postal Codes."
 msgstr ""
-"(numero di token \"13\"). (elementi SADS \"ZIP CODE\" , \"PLUS 4\" ). Questo"
-" attributo è utilizzato sia per i codici postali statunitensi che per quelli"
-" canadesi."
+"(numero di token \"13\"). (elementi SADS \"ZIP CODE\" , \"PLUS 4\" ). Questo "
+"attributo è utilizzato sia per i codici postali statunitensi che per quelli "
+"canadesi."
 
 #. Tag: emphasis
 #: extras_address_standardizer.xml:391
@@ -1280,8 +1273,8 @@ msgid ""
 "(token number <code>16</code>): The <emphasis role=\"bold\">APT</emphasis> "
 "in <code>APT 3B</code>"
 msgstr ""
-"(numero di token <code>16</code>): Il <emphasis role=\"bold\">APT</emphasis>"
-" in <code>APT 3B</code>"
+"(numero di token <code>16</code>): Il <emphasis role=\"bold\">APT</emphasis> "
+"in <code>APT 3B</code>"
 
 #. Tag: term
 #: extras_address_standardizer.xml:466
@@ -1734,8 +1727,24 @@ msgstr ""
 #: extras_address_standardizer.xml:684
 #, no-c-format
 msgid ""
-", <xref linkend=\"rulestab\"/>, <xref linkend=\"lextab\"/>, <xref linkend="
-"\"gaztab\"/>, <xref linkend=\"Pagc_Normalize_Address\"/>"
+", <xref linkend=\"rulestab\"/>, <xref linkend=\"lextab\"/>, <xref "
+"linkend=\"gaztab\"/>, <xref linkend=\"Pagc_Normalize_Address\"/>"
 msgstr ""
 ", <xref linkend=\"rulestab\"/>, <xref linkend=\"lextab\"/>, <xref "
 "linkend=\"gaztab\"/>, <xref linkend=\"Pagc_Normalize_Address\"/>"
+
+#, no-c-format
+#~ msgid ""
+#~ "(2). Words and abbreviation used to denote street typess. For example: "
+#~ "<emphasis>ST</emphasis> or <emphasis>AVE</emphasis>."
+#~ msgstr ""
+#~ "(2). Parole e abbreviazioni utilizzate per indicare le tipologie di "
+#~ "strada. Ad esempio: <emphasis>ST</emphasis> o <emphasis>AVE</emphasis>."
+
+#, no-c-format
+#~ msgid ""
+#~ "(16). Words and abbreviation used to denote internal subaddresses. For "
+#~ "example, <emphasis>APT</emphasis> or <emphasis>UNIT</emphasis>."
+#~ msgstr ""
+#~ "(16). Parole e abbreviazioni usate per indicare i sottoindirizzi interni. "
+#~ "Ad esempio, <emphasis>APT</emphasis> o <emphasis>UNIT</emphasis>."

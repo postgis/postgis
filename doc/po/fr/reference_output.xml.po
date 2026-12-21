@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PostGIS\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2022-09-26 03:46+0000\n"
+"POT-Creation-Date: 2026-12-21 17:11+0000\n"
 "PO-Revision-Date: 2021-11-28 22:06+0000\n"
 "Last-Translator: Regina Obe\n"
 "Language-Team: French (http://www.transifex.com/postgis/postgis/language/"
@@ -78,11 +78,11 @@ msgstr ""
 #. Tag: title
 #: reference_output.xml:45 reference_output.xml:127 reference_output.xml:219
 #: reference_output.xml:296 reference_output.xml:359 reference_output.xml:402
-#: reference_output.xml:456 reference_output.xml:494 reference_output.xml:547
-#: reference_output.xml:694 reference_output.xml:809 reference_output.xml:872
-#: reference_output.xml:947 reference_output.xml:1027 reference_output.xml:1120
-#: reference_output.xml:1198 reference_output.xml:1251
-#: reference_output.xml:1299 reference_output.xml:1438
+#: reference_output.xml:456 reference_output.xml:499 reference_output.xml:552
+#: reference_output.xml:699 reference_output.xml:814 reference_output.xml:877
+#: reference_output.xml:952 reference_output.xml:1032 reference_output.xml:1125
+#: reference_output.xml:1203 reference_output.xml:1256
+#: reference_output.xml:1304 reference_output.xml:1443
 #, no-c-format
 msgid "Description"
 msgstr "Description"
@@ -112,8 +112,8 @@ msgstr ""
 "PostGIS, utilisez <xref linkend=\"ST_GeomFromEWKT\"/>."
 
 #. Tag: para
-#: reference_output.xml:55 reference_output.xml:149 reference_output.xml:557
-#: reference_output.xml:703 reference_output.xml:816
+#: reference_output.xml:55 reference_output.xml:149 reference_output.xml:562
+#: reference_output.xml:708 reference_output.xml:821
 #, no-c-format
 msgid ""
 "Using the <parameter>maxdecimaldigits</parameter> parameter can cause output "
@@ -151,8 +151,7 @@ msgstr ""
 #, no-c-format
 msgid "Enhanced: 3.1.0 support for optional precision parameter."
 msgstr ""
-"Amélioré : support du paramètre optionnel de précision dans la version "
-"3.1.0."
+"Amélioré : support du paramètre optionnel de précision dans la version 3.1.0."
 
 #. Tag: para
 #: reference_output.xml:71
@@ -166,29 +165,29 @@ msgstr ""
 
 #. Tag: para
 #: reference_output.xml:73 reference_output.xml:252 reference_output.xml:314
-#: reference_output.xml:367 reference_output.xml:612 reference_output.xml:754
-#: reference_output.xml:841 reference_output.xml:1376
+#: reference_output.xml:367 reference_output.xml:617 reference_output.xml:759
+#: reference_output.xml:846 reference_output.xml:1381
 #, no-c-format
 msgid "&Z_support;"
 msgstr "&Z_support;"
 
 #. Tag: para
 #: reference_output.xml:74 reference_output.xml:160 reference_output.xml:249
-#: reference_output.xml:315 reference_output.xml:368 reference_output.xml:1452
+#: reference_output.xml:315 reference_output.xml:368 reference_output.xml:1457
 #, no-c-format
 msgid "&curve_support;"
 msgstr "&curve_support;"
 
 #. Tag: para
 #: reference_output.xml:75 reference_output.xml:250 reference_output.xml:316
-#: reference_output.xml:755 reference_output.xml:1378
+#: reference_output.xml:760 reference_output.xml:1383
 #, no-c-format
 msgid "&P_support;"
 msgstr "&P_support;"
 
 #. Tag: para
 #: reference_output.xml:76 reference_output.xml:251 reference_output.xml:317
-#: reference_output.xml:756 reference_output.xml:1381
+#: reference_output.xml:761 reference_output.xml:1386
 #, no-c-format
 msgid "&T_support;"
 msgstr "&T_support;"
@@ -196,10 +195,10 @@ msgstr "&T_support;"
 #. Tag: title
 #: reference_output.xml:81 reference_output.xml:164 reference_output.xml:257
 #: reference_output.xml:322 reference_output.xml:372 reference_output.xml:411
-#: reference_output.xml:509 reference_output.xml:616 reference_output.xml:845
-#: reference_output.xml:901 reference_output.xml:989 reference_output.xml:1059
-#: reference_output.xml:1160 reference_output.xml:1217
-#: reference_output.xml:1266 reference_output.xml:1456
+#: reference_output.xml:514 reference_output.xml:621 reference_output.xml:850
+#: reference_output.xml:906 reference_output.xml:994 reference_output.xml:1064
+#: reference_output.xml:1165 reference_output.xml:1222
+#: reference_output.xml:1271 reference_output.xml:1461
 #, no-c-format
 msgid "Examples"
 msgstr "Exemples"
@@ -248,10 +247,10 @@ msgstr ""
 
 #. Tag: title
 #: reference_output.xml:88 reference_output.xml:177 reference_output.xml:265
-#: reference_output.xml:330 reference_output.xml:424 reference_output.xml:639
-#: reference_output.xml:774 reference_output.xml:849 reference_output.xml:1002
-#: reference_output.xml:1069 reference_output.xml:1166
-#: reference_output.xml:1275 reference_output.xml:1460
+#: reference_output.xml:330 reference_output.xml:424 reference_output.xml:644
+#: reference_output.xml:779 reference_output.xml:854 reference_output.xml:1007
+#: reference_output.xml:1074 reference_output.xml:1171
+#: reference_output.xml:1280 reference_output.xml:1465
 #, no-c-format
 msgid "See Also"
 msgstr "Voir aussi"
@@ -313,8 +312,8 @@ msgstr ""
 "Renvoie la représentation OGC <link linkend=\"OpenGISWKBWKT\">Well-Known "
 "Text</link> (WKT) de la géométrie/geography. L'argument facultatif "
 "<parameter>maxdecimaldigits</parameter> peut être utilisé pour limiter le "
-"nombre de chiffres après la virgule dans les ordonnées de sortie (valeur par"
-" défaut : 15)."
+"nombre de chiffres après la virgule dans les ordonnées de sortie (valeur par "
+"défaut : 15)."
 
 #. Tag: para
 #: reference_output.xml:133
@@ -352,8 +351,8 @@ msgstr ""
 "précision totale en virgule flottante. Pour garantir une précision totale "
 "pour le stockage ou le transport des données, il est préférable d'utiliser "
 "le format <link linkend=\"OpenGISWKBWKT\">Well-Known Binary</link> (WKB) "
-"(voir <xref linkend=\"ST_AsBinary\"/> et "
-"<parameter>maxdecimaldigits</parameter>)."
+"(voir <xref linkend=\"ST_AsBinary\"/> et <parameter>maxdecimaldigits</"
+"parameter>)."
 
 #. Tag: para
 #: reference_output.xml:156
@@ -459,8 +458,8 @@ msgid ""
 "Return the OGC/ISO Well-Known Binary (WKB) representation of the geometry/"
 "geography without SRID meta data."
 msgstr ""
-"Renvoie la représentation OGC/ISO Well-Known Binary (WKB) de la "
-"géométrie/geography sans les métadonnées SRID."
+"Renvoie la représentation OGC/ISO Well-Known Binary (WKB) de la géométrie/"
+"geography sans les métadonnées SRID."
 
 #. Tag: funcsynopsis
 #: reference_output.xml:196
@@ -577,7 +576,7 @@ msgstr ""
 "introduit."
 
 #. Tag: para
-#: reference_output.xml:244 reference_output.xml:608 reference_output.xml:747
+#: reference_output.xml:244 reference_output.xml:613 reference_output.xml:752
 #, no-c-format
 msgid "Availability: 1.5.0 geography support was introduced."
 msgstr "Disponibilité : 1.5.0 Le support de la géographie a été introduit."
@@ -593,13 +592,13 @@ msgid ""
 "<code>ST_AsBinary('POINT(1 2)'::geometry);</code>. If that is not possible, "
 "then install <filename>legacy.sql</filename>."
 msgstr ""
-"Modifié : 2.0.0 Les entrées de cette fonction ne peuvent pas être inconnues,"
-" elles doivent être des géométries. Des constructions telles que "
+"Modifié : 2.0.0 Les entrées de cette fonction ne peuvent pas être inconnues, "
+"elles doivent être des géométries. Des constructions telles que "
 "<code>ST_AsBinary('POINT(1 2)')</code> ne sont plus valides et vous "
-"obtiendrez une erreur de type <code>n st_asbinary(unknown) is not "
-"unique</code>. Un code comme celui-là doit être changé en "
-"<code>ST_AsBinary('POINT(1 2)'::geometry);</code>. Si cela n'est pas "
-"possible, alors installez <filename>legacy.sql</filename>."
+"obtiendrez une erreur de type <code>n st_asbinary(unknown) is not unique</"
+"code>. Un code comme celui-là doit être changé en <code>ST_AsBinary('POINT(1 "
+"2)'::geometry);</code>. Si cela n'est pas possible, alors installez "
+"<filename>legacy.sql</filename>."
 
 #. Tag: para
 #: reference_output.xml:248
@@ -705,9 +704,8 @@ msgid ""
 "To get the OGC/ISO WKB format use <xref linkend=\"ST_AsBinary\"/>. Note that "
 "OGC/ISO WKB format does not include the SRID."
 msgstr ""
-"Pour obtenir le format OGC/ISO WKB, utilisez <xref "
-"linkend=\"ST_AsBinary\"/>. Notez que le format OGC/ISO WKB ne comprend pas "
-"le SRID."
+"Pour obtenir le format OGC/ISO WKB, utilisez <xref linkend=\"ST_AsBinary\"/"
+">. Notez que le format OGC/ISO WKB ne comprend pas le SRID."
 
 #. Tag: programlisting
 #: reference_output.xml:324
@@ -842,8 +840,8 @@ msgid ""
 msgstr ""
 "<funcdef>text <function>ST_AsEncodedPolyline</function></funcdef> "
 "<paramdef><type>geometry</type> <parameter>geom</parameter></paramdef> "
-"<paramdef choice=\"opt\"><type>integer </type> "
-"<parameter>precision=5</parameter></paramdef>"
+"<paramdef choice=\"opt\"><type>integer </type> <parameter>precision=5</"
+"parameter></paramdef>"
 
 #. Tag: para
 #: reference_output.xml:404
@@ -867,7 +865,7 @@ msgstr ""
 "l'encodage et au décodage, sinon les coordonnées seront incorrectes."
 
 #. Tag: para
-#: reference_output.xml:407 reference_output.xml:1261
+#: reference_output.xml:407 reference_output.xml:1266
 #, no-c-format
 msgid "Availability: 2.2.0"
 msgstr "Disponibilité : 2.2.0"
@@ -976,15 +974,14 @@ msgstr ""
 msgid ""
 "Return a FlatGeobuf representation (<ulink url=\"http://flatgeobuf."
 "org\">http://flatgeobuf.org</ulink>) of a set of rows corresponding to a "
-"FeatureCollection. NOTE: PostgreSQL bytea cannot exceed 1GB."
+"FeatureCollection. Property values support boolean, integer, floating-point, "
+"text, varchar, and finite timestamp with time zone columns. Other property "
+"types, including date, time, timestamp without time zone, jsonb, and bytea, "
+"are rejected. NOTE: PostgreSQL bytea cannot exceed 1GB."
 msgstr ""
-"Renvoie une représentation FlatGeobuf (<ulink "
-"url=\"http://flatgeobuf.org\">http://flatgeobuf.org</ulink>) d'un ensemble "
-"de lignes correspondant à une FeatureCollection. REMARQUE : les octets "
-"PostgreSQL ne peuvent pas dépasser 1 Go."
 
 #. Tag: para
-#: reference_output.xml:465 reference_output.xml:502 reference_output.xml:1147
+#: reference_output.xml:470 reference_output.xml:507 reference_output.xml:1152
 #, no-c-format
 msgid "<varname>row</varname> row data with at least a geometry column."
 msgstr ""
@@ -992,7 +989,7 @@ msgstr ""
 "géométrie."
 
 #. Tag: para
-#: reference_output.xml:466
+#: reference_output.xml:471
 #, no-c-format
 msgid ""
 "<varname>index</varname> toggle spatial index creation. Default is false."
@@ -1001,7 +998,7 @@ msgstr ""
 "par défaut est false."
 
 #. Tag: para
-#: reference_output.xml:467 reference_output.xml:503
+#: reference_output.xml:472 reference_output.xml:508
 #, no-c-format
 msgid ""
 "<varname>geom_name</varname> is the name of the geometry column in the row "
@@ -1012,25 +1009,25 @@ msgstr ""
 "colonne de géométrie trouvée."
 
 #. Tag: para
-#: reference_output.xml:469
+#: reference_output.xml:474
 #, no-c-format
 msgid "Availability: 3.2.0"
 msgstr "Disponibilité : 3.2.0"
 
 #. Tag: refname
-#: reference_output.xml:475
+#: reference_output.xml:480
 #, no-c-format
 msgid "ST_AsGeobuf"
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_output.xml:477
+#: reference_output.xml:482
 #, no-c-format
 msgid "Return a Geobuf representation of a set of rows."
 msgstr "Retourne une représentation Geobuf d'un ensemble de lignes."
 
 #. Tag: funcsynopsis
-#: reference_output.xml:480
+#: reference_output.xml:485
 #, no-c-format
 msgid ""
 "<funcprototype> <funcdef>bytea <function>ST_AsGeobuf</function></funcdef> "
@@ -1042,7 +1039,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_output.xml:496
+#: reference_output.xml:501
 #, no-c-format
 msgid ""
 "Return a Geobuf representation (<ulink url=\"https://github.com/mapbox/"
@@ -1052,21 +1049,21 @@ msgid ""
 "current form cannot be streamed so the full output will be assembled in "
 "memory."
 msgstr ""
-"Renvoie une représentation Geobuf (<ulink "
-"url=\"https://github.com/mapbox/geobuf\">https://github.com/mapbox/geobuf</ulink>)"
-" d'un ensemble de lignes correspondant à une FeatureCollection. Chaque "
-"géométrie en entrée est analysée afin de déterminer la précision maximale "
-"pour un stockage optimal. Notez que Geobuf dans sa forme actuelle ne peut "
-"pas être streamé, donc la sortie complète sera assemblée en mémoire."
+"Renvoie une représentation Geobuf (<ulink url=\"https://github.com/mapbox/"
+"geobuf\">https://github.com/mapbox/geobuf</ulink>) d'un ensemble de lignes "
+"correspondant à une FeatureCollection. Chaque géométrie en entrée est "
+"analysée afin de déterminer la précision maximale pour un stockage optimal. "
+"Notez que Geobuf dans sa forme actuelle ne peut pas être streamé, donc la "
+"sortie complète sera assemblée en mémoire."
 
 #. Tag: para
-#: reference_output.xml:505 reference_output.xml:1051 reference_output.xml:1156
+#: reference_output.xml:510 reference_output.xml:1056 reference_output.xml:1161
 #, no-c-format
 msgid "Availability: 2.4.0"
 msgstr "Disponibilité : 2.4.0"
 
 #. Tag: programlisting
-#: reference_output.xml:510
+#: reference_output.xml:515
 #, no-c-format
 msgid ""
 "<![CDATA[SELECT encode(ST_AsGeobuf(q, 'geom'), 'base64')\n"
@@ -1080,19 +1077,19 @@ msgid ""
 msgstr ""
 
 #. Tag: refname
-#: reference_output.xml:517
+#: reference_output.xml:522
 #, no-c-format
 msgid "ST_AsGeoJSON"
 msgstr "ST_AsGeoJSON"
 
 #. Tag: refpurpose
-#: reference_output.xml:519
+#: reference_output.xml:524
 #, no-c-format
 msgid "Return a geometry as a GeoJSON element."
 msgstr ""
 
 #. Tag: funcsynopsis
-#: reference_output.xml:523
+#: reference_output.xml:528
 #, no-c-format
 msgid ""
 "<funcprototype> <funcdef>text <function>ST_AsGeoJSON</function></funcdef> "
@@ -1116,7 +1113,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_output.xml:549
+#: reference_output.xml:554
 #, no-c-format
 msgid ""
 "Returns a geometry as a GeoJSON \"geometry\", or a row as a GeoJSON "
@@ -1127,13 +1124,13 @@ msgid ""
 msgstr ""
 "Renvoie une géométrie sous la forme d'une \"géométrie\" GeoJSON, ou une "
 "ligne sous la forme d'une \"caractéristique\" GeoJSON. (Voir le <ulink "
-"url=\"https://tools.ietf.org/html/rfc7946\">spécifications GeoJSON RFC "
-"7946</ulink>). Les géométries 2D et 3D sont toutes deux supportées. GeoJSON "
-"ne supporte que les types de géométrie SFS 1.1 (pas de support des courbes "
-"par exemple)."
+"url=\"https://tools.ietf.org/html/rfc7946\">spécifications GeoJSON RFC 7946</"
+"ulink>). Les géométries 2D et 3D sont toutes deux supportées. GeoJSON ne "
+"supporte que les types de géométrie SFS 1.1 (pas de support des courbes par "
+"exemple)."
 
 #. Tag: para
-#: reference_output.xml:554
+#: reference_output.xml:559
 #, no-c-format
 msgid ""
 "The <varname>maxdecimaldigits</varname> argument may be used to reduce the "
@@ -1148,47 +1145,47 @@ msgstr ""
 "choix pour de nombreuses cartes."
 
 #. Tag: para
-#: reference_output.xml:564
+#: reference_output.xml:569
 #, no-c-format
 msgid ""
 "The <varname>options</varname> argument can be used to add BBOX or CRS in "
 "GeoJSON output:"
 msgstr ""
-"L'argument <varname>options</varname> peut être utilisé pour ajouter BBOX ou"
-" CRS dans la sortie GeoJSON :"
+"L'argument <varname>options</varname> peut être utilisé pour ajouter BBOX ou "
+"CRS dans la sortie GeoJSON :"
 
 #. Tag: para
-#: reference_output.xml:567
+#: reference_output.xml:572
 #, no-c-format
 msgid "0: means no option"
 msgstr "0 : signifie aucune option"
 
 #. Tag: para
-#: reference_output.xml:571
+#: reference_output.xml:576
 #, no-c-format
 msgid "1: GeoJSON BBOX"
 msgstr "1 : GeoJSON BBOX"
 
 #. Tag: para
-#: reference_output.xml:575
+#: reference_output.xml:580
 #, no-c-format
 msgid "2: GeoJSON Short CRS (e.g EPSG:4326)"
 msgstr "2 : GeoJSON Short CRS (e.g. EPSG:4326)"
 
 #. Tag: para
-#: reference_output.xml:579
+#: reference_output.xml:584
 #, no-c-format
 msgid "4: GeoJSON Long CRS (e.g urn:ogc:def:crs:EPSG::4326)"
 msgstr "4 : GeoJSON Long CRS (e.g. urn:ogc:def:crs:EPSG::4326)"
 
 #. Tag: para
-#: reference_output.xml:583
+#: reference_output.xml:588
 #, no-c-format
 msgid "8: GeoJSON Short CRS if not EPSG:4326 (default)"
 msgstr "8 : GeoJSON Short CRS si pas EPSG:4326 (par défaut)"
 
 #. Tag: para
-#: reference_output.xml:588
+#: reference_output.xml:593
 #, no-c-format
 msgid ""
 "The GeoJSON specification states that polygons are oriented using the Right-"
@@ -1199,58 +1196,58 @@ msgid ""
 "linkend=\"ST_Transform\"/>: <code>ST_Transform( geom, 4326 )</code>."
 msgstr ""
 "La spécification GeoJSON indique que les polygones sont orientés selon la "
-"règle de la main droite, et certains clients exigent cette orientation. Ceci"
-" peut être assuré en utilisant <xref linkend=\"ST_ForcePolygonCCW\"/>. La "
+"règle de la main droite, et certains clients exigent cette orientation. Ceci "
+"peut être assuré en utilisant <xref linkend=\"ST_ForcePolygonCCW\"/>. La "
 "spécification exige également que la géométrie soit dans le système de "
 "coordonnées WGS84 (SRID = 4326). Si nécessaire, la géométrie peut être "
 "projetée en WGS84 en utilisant <xref linkend=\"ST_Transform\"/> : "
 "<code>ST_Transform( geom, 4326 )</code>."
 
 #. Tag: para
-#: reference_output.xml:597
+#: reference_output.xml:602
 #, no-c-format
 msgid ""
 "GeoJSON can be tested and viewed online at <ulink url=\"http://geojson.io/"
 "\">geojson.io</ulink> and <ulink url=\"http://geojson.io/\">geojsonlint.com</"
 "ulink>. It is widely supported by web mapping frameworks:"
 msgstr ""
-"GeoJSON peut être testé et visualisé en ligne sur <ulink "
-"url=\"http://geojson.io/\">geojson.io</ulink> et <ulink "
-"url=\"http://geojson.io/\">geojsonlint.com</ulink>. Il est largement pris en"
-" charge par les frameworks de cartographie web :"
+"GeoJSON peut être testé et visualisé en ligne sur <ulink url=\"http://"
+"geojson.io/\">geojson.io</ulink> et <ulink url=\"http://geojson.io/"
+"\">geojsonlint.com</ulink>. Il est largement pris en charge par les "
+"frameworks de cartographie web :"
 
 #. Tag: ulink
-#: reference_output.xml:601
+#: reference_output.xml:606
 #, no-c-format
 msgid "OpenLayers GeoJSON Example"
 msgstr "Exemple OpenLayers GeoJSON"
 
 #. Tag: ulink
-#: reference_output.xml:602
+#: reference_output.xml:607
 #, no-c-format
 msgid "Leaflet GeoJSON Example"
 msgstr "Exemple Leaflet GeoJSON"
 
 #. Tag: ulink
-#: reference_output.xml:603
+#: reference_output.xml:608
 #, no-c-format
 msgid "Mapbox GL GeoJSON Example"
 msgstr "Exemple Mapbox GL GeoJSON"
 
 #. Tag: para
-#: reference_output.xml:607
+#: reference_output.xml:612
 #, no-c-format
 msgid "Availability: 1.3.4"
 msgstr "Disponibilité : 1.3.4"
 
 #. Tag: para
-#: reference_output.xml:609
+#: reference_output.xml:614
 #, no-c-format
 msgid "Changed: 2.0.0 support default args and named args."
 msgstr "Modifié : 2.0.0 supporte les args par défaut et les args nommés."
 
 #. Tag: para
-#: reference_output.xml:610
+#: reference_output.xml:615
 #, no-c-format
 msgid "Changed: 3.0.0 support records as input"
 msgstr ""
@@ -1258,19 +1255,19 @@ msgstr ""
 "données d'entrée"
 
 #. Tag: para
-#: reference_output.xml:611
+#: reference_output.xml:616
 #, no-c-format
 msgid "Changed: 3.0.0 output SRID if not EPSG:4326."
 msgstr "Modifié : 3.0.0 SRID de sortie si ce n'est pas EPSG:4326."
 
 #. Tag: para
-#: reference_output.xml:618
+#: reference_output.xml:623
 #, no-c-format
 msgid "Generate a FeatureCollection:"
 msgstr "Générer une FeatureCollection :"
 
 #. Tag: programlisting
-#: reference_output.xml:619
+#: reference_output.xml:624
 #, no-c-format
 msgid ""
 "SELECT json_build_object(\n"
@@ -1284,7 +1281,7 @@ msgid ""
 msgstr ""
 
 #. Tag: screen
-#: reference_output.xml:620
+#: reference_output.xml:625
 #, no-c-format
 msgid ""
 "{\"type\" : \"FeatureCollection\", \"features\" : [{\"type\": \"Feature\", "
@@ -1297,13 +1294,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_output.xml:622
+#: reference_output.xml:627
 #, no-c-format
 msgid "Generate a Feature:"
 msgstr "Génère une Feature :"
 
 #. Tag: programlisting
-#: reference_output.xml:623
+#: reference_output.xml:628
 #, no-c-format
 msgid ""
 "SELECT ST_AsGeoJSON(t.*)\n"
@@ -1311,7 +1308,7 @@ msgid ""
 msgstr ""
 
 #. Tag: screen
-#: reference_output.xml:624
+#: reference_output.xml:629
 #, no-c-format
 msgid ""
 "st_asgeojson\n"
@@ -1321,7 +1318,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_output.xml:626
+#: reference_output.xml:631
 #, no-c-format
 msgid ""
 "An alternate way to generate Features with an <varname>id</varname> property "
@@ -1329,7 +1326,7 @@ msgid ""
 msgstr ""
 
 #. Tag: programlisting
-#: reference_output.xml:628
+#: reference_output.xml:633
 #, no-c-format
 msgid ""
 "SELECT jsonb_build_object(\n"
@@ -1342,7 +1339,7 @@ msgid ""
 msgstr ""
 
 #. Tag: screen
-#: reference_output.xml:629
+#: reference_output.xml:634
 #, no-c-format
 msgid ""
 "json\n"
@@ -1352,23 +1349,23 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_output.xml:631
+#: reference_output.xml:636
 #, no-c-format
 msgid ""
 "Don't forget to transform your data to WGS84 longitude, latitude to conform "
 "with the GeoJSON specification:"
 msgstr ""
-"N'oubliez pas de transformer vos données en longitude et latitude WGS84 pour"
-" vous conformer à la spécification GeoJSON :"
+"N'oubliez pas de transformer vos données en longitude et latitude WGS84 pour "
+"vous conformer à la spécification GeoJSON :"
 
 #. Tag: programlisting
-#: reference_output.xml:632
+#: reference_output.xml:637
 #, no-c-format
 msgid "SELECT ST_AsGeoJSON(ST_Transform(geom,4326)) from fe_edges limit 1;"
 msgstr ""
 
 #. Tag: screen
-#: reference_output.xml:633
+#: reference_output.xml:638
 #, no-c-format
 msgid ""
 "st_asgeojson\n"
@@ -1380,44 +1377,45 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_output.xml:634
+#: reference_output.xml:639
 #, no-c-format
 msgid "3D geometries are supported:"
 msgstr "Les géométries 3D sont prises en charge :"
 
 #. Tag: programlisting
-#: reference_output.xml:635
+#: reference_output.xml:640
 #, no-c-format
 msgid "SELECT ST_AsGeoJSON('LINESTRING(1 2 3, 4 5 6)');"
 msgstr ""
 
 #. Tag: screen
-#: reference_output.xml:636
+#: reference_output.xml:641
 #, no-c-format
 msgid "{\"type\":\"LineString\",\"coordinates\":[[1,2,3],[4,5,6]]}"
 msgstr ""
 
 #. Tag: para
-#: reference_output.xml:641
+#: reference_output.xml:646
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_ForcePolygonCCW\"/>, <xref linkend=\"ST_Transform\"/>"
-msgstr ", <xref linkend=\"ST_ForcePolygonCCW\"/>, <xref linkend=\"ST_Transform\"/>"
+msgstr ""
+", <xref linkend=\"ST_ForcePolygonCCW\"/>, <xref linkend=\"ST_Transform\"/>"
 
 #. Tag: refname
-#: reference_output.xml:649
+#: reference_output.xml:654
 #, no-c-format
 msgid "ST_AsGML"
 msgstr "ST_AsGML"
 
 #. Tag: refpurpose
-#: reference_output.xml:650
+#: reference_output.xml:655
 #, no-c-format
 msgid "Return the geometry as a GML version 2 or 3 element."
 msgstr "Renvoyer la géométrie en tant qu'élément GML version 2 ou 3."
 
 #. Tag: funcsynopsis
-#: reference_output.xml:654
+#: reference_output.xml:659
 #, no-c-format
 msgid ""
 "<funcprototype> <funcdef>text <function>ST_AsGML</function></funcdef> "
@@ -1455,7 +1453,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_output.xml:696
+#: reference_output.xml:701
 #, no-c-format
 msgid ""
 "Return the geometry as a Geography Markup Language (GML) element. The "
@@ -1472,13 +1470,13 @@ msgstr ""
 "défaut)."
 
 #. Tag: para
-#: reference_output.xml:710
+#: reference_output.xml:715
 #, no-c-format
 msgid "GML 2 refer to 2.1.2 version, GML 3 to 3.1.1 version"
 msgstr "GML 2 fait référence à la version 2.1.2, GML 3 à la version 3.1.1"
 
 #. Tag: para
-#: reference_output.xml:711
+#: reference_output.xml:716
 #, no-c-format
 msgid ""
 "The 'options' argument is a bitfield. It could be used to define CRS output "
@@ -1489,26 +1487,26 @@ msgstr ""
 "données comme lat/lon :"
 
 #. Tag: para
-#: reference_output.xml:715
+#: reference_output.xml:720
 #, no-c-format
 msgid "0: GML Short CRS (e.g EPSG:4326), default value"
 msgstr "0 : GML Short CRS (e.g. EPSG:4326), valeur par défaut"
 
 #. Tag: para
-#: reference_output.xml:719
+#: reference_output.xml:724
 #, no-c-format
 msgid "1: GML Long CRS (e.g urn:ogc:def:crs:EPSG::4326)"
 msgstr "1: GML Long CRS (e.g urn:ogc:def:crs:EPSG::4326)"
 
 #. Tag: para
-#: reference_output.xml:723
+#: reference_output.xml:728
 #, no-c-format
 msgid "2: For GML 3 only, remove srsDimension attribute from output."
 msgstr ""
 "2 : Pour GML 3 uniquement, supprimer l'attribut srsDimension de la sortie."
 
 #. Tag: para
-#: reference_output.xml:727
+#: reference_output.xml:732
 #, no-c-format
 msgid ""
 "4: For GML 3 only, use &lt;LineString&gt; rather than &lt;Curve&gt; tag for "
@@ -1518,7 +1516,7 @@ msgstr ""
 "la balise &lt;Curve&gt; pour les lignes."
 
 #. Tag: para
-#: reference_output.xml:731
+#: reference_output.xml:736
 #, no-c-format
 msgid ""
 "16: Declare that datas are lat/lon (e.g srid=4326). Default is to assume "
@@ -1528,18 +1526,18 @@ msgid ""
 msgstr ""
 "16 : Déclare que les données sont des lat/lon (par exemple srid=4326). Par "
 "défaut, on suppose que les données sont planaires. Cette option n'est utile "
-"que pour la sortie GML 3.1.1, en ce qui concerne l'ordre des axes. Ainsi, si"
-" vous la définissez, les coordonnées seront échangées pour que l'ordre soit "
+"que pour la sortie GML 3.1.1, en ce qui concerne l'ordre des axes. Ainsi, si "
+"vous la définissez, les coordonnées seront échangées pour que l'ordre soit "
 "lat lon au lieu de lon lat dans la base de données."
 
 #. Tag: para
-#: reference_output.xml:737
+#: reference_output.xml:742
 #, no-c-format
 msgid "32: Output the box of the geometry (envelope)."
 msgstr "32 : Sortie de la boîte de la géométrie (enveloppe)."
 
 #. Tag: para
-#: reference_output.xml:742
+#: reference_output.xml:747
 #, no-c-format
 msgid ""
 "The 'namespace prefix' argument may be used to specify a custom namespace "
@@ -1550,13 +1548,13 @@ msgstr ""
 "l'argument est nul ou omis, le préfixe 'gml' est utilisé"
 
 #. Tag: para
-#: reference_output.xml:746
+#: reference_output.xml:751
 #, no-c-format
 msgid "Availability: 1.3.2"
 msgstr "Disponibilité : 1.3.2"
 
 #. Tag: para
-#: reference_output.xml:748
+#: reference_output.xml:753
 #, no-c-format
 msgid ""
 "Enhanced: 2.0.0 prefix support was introduced. Option 4 for GML3 was "
@@ -1566,18 +1564,18 @@ msgid ""
 msgstr ""
 "Amélioration : la prise en charge du préfixe 2.0.0 a été introduite. "
 "L'option 4 pour GML3 a été introduite pour permettre l'utilisation de "
-"LineString au lieu de Curve tag pour les lignes. La prise en charge GML3 des"
-" surfaces polyédriques et des TINS a été introduite. L'option 32 a été "
+"LineString au lieu de Curve tag pour les lignes. La prise en charge GML3 des "
+"surfaces polyédriques et des TINS a été introduite. L'option 32 a été "
 "introduite pour produire la boîte."
 
 #. Tag: para
-#: reference_output.xml:749
+#: reference_output.xml:754
 #, no-c-format
 msgid "Changed: 2.0.0 use default named args"
 msgstr "Modifié : 2.0.0 utiliser les args nommés par défaut"
 
 #. Tag: para
-#: reference_output.xml:750
+#: reference_output.xml:755
 #, no-c-format
 msgid "Enhanced: 2.1.0 id support was introduced, for GML 3."
 msgstr ""
@@ -1585,27 +1583,27 @@ msgstr ""
 "pour GML 3."
 
 #. Tag: para
-#: reference_output.xml:752
+#: reference_output.xml:757
 #, no-c-format
 msgid "Only version 3+ of ST_AsGML supports Polyhedral Surfaces and TINS."
 msgstr ""
-"Seule la version 3+ de ST_AsGML prend en charge les surfaces polyédriques et"
-" les TINS."
+"Seule la version 3+ de ST_AsGML prend en charge les surfaces polyédriques et "
+"les TINS."
 
 #. Tag: para
-#: reference_output.xml:753
+#: reference_output.xml:758
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM IEC 13249-3: 17.2"
 msgstr "&sqlmm_compliant; SQL-MM IEC 13249-3: 17.2"
 
 #. Tag: title
-#: reference_output.xml:760
+#: reference_output.xml:765
 #, no-c-format
 msgid "Examples: Version 2"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_output.xml:761
+#: reference_output.xml:766
 #, no-c-format
 msgid ""
 "<![CDATA[SELECT ST_AsGML(ST_GeomFromText('POLYGON((0 0,0 1,1 1,1 0,0 "
@@ -1625,13 +1623,13 @@ msgstr ""
 "LinearRing></gml:outerBoundaryIs></gml:Polygon>]]>"
 
 #. Tag: title
-#: reference_output.xml:764
+#: reference_output.xml:769
 #, no-c-format
 msgid "Examples: Version 3"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_output.xml:765
+#: reference_output.xml:770
 #, no-c-format
 msgid ""
 "-- Flip coordinates and output extended EPSG (16 | 1)--\n"
@@ -1644,7 +1642,7 @@ msgid ""
 msgstr ""
 
 #. Tag: programlisting
-#: reference_output.xml:766
+#: reference_output.xml:771
 #, no-c-format
 msgid ""
 "-- Output the envelope (32) --\n"
@@ -1659,7 +1657,7 @@ msgid ""
 msgstr ""
 
 #. Tag: programlisting
-#: reference_output.xml:768
+#: reference_output.xml:773
 #, no-c-format
 msgid ""
 "-- Output the envelope (32) , reverse (lat lon instead of lon lat) (16), "
@@ -1675,7 +1673,7 @@ msgid ""
 msgstr ""
 
 #. Tag: programlisting
-#: reference_output.xml:770
+#: reference_output.xml:775
 #, no-c-format
 msgid ""
 "-- Polyhedral Example --\n"
@@ -1743,19 +1741,19 @@ msgid ""
 msgstr ""
 
 #. Tag: refname
-#: reference_output.xml:783
+#: reference_output.xml:788
 #, no-c-format
 msgid "ST_AsKML"
 msgstr "ST_AsKML"
 
 #. Tag: refpurpose
-#: reference_output.xml:785
+#: reference_output.xml:790
 #, no-c-format
 msgid "Return the geometry as a KML element."
 msgstr "Renvoyer la géométrie sous forme d'élément KML."
 
 #. Tag: funcsynopsis
-#: reference_output.xml:789
+#: reference_output.xml:794
 #, no-c-format
 msgid ""
 "<funcprototype> <funcdef>text <function>ST_AsKML</function></funcdef> "
@@ -1772,7 +1770,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_output.xml:811
+#: reference_output.xml:816
 #, no-c-format
 msgid ""
 "Return the geometry as a Keyhole Markup Language (KML) element. default "
@@ -1783,7 +1781,7 @@ msgstr ""
 "par défaut du namespace est sans préfixe."
 
 #. Tag: para
-#: reference_output.xml:824
+#: reference_output.xml:829
 #, no-c-format
 msgid ""
 "Requires PostGIS be compiled with Proj support. Use <xref "
@@ -1795,7 +1793,7 @@ msgstr ""
 "support Proj."
 
 #. Tag: para
-#: reference_output.xml:828
+#: reference_output.xml:833
 #, no-c-format
 msgid ""
 "Availability: 1.2.2 - later variants that include version param came in 1.3.2"
@@ -1804,30 +1802,29 @@ msgstr ""
 "paramétrage de la version sont disponibles dans la version 1.3.2"
 
 #. Tag: para
-#: reference_output.xml:831
+#: reference_output.xml:836
 #, no-c-format
 msgid "Enhanced: 2.0.0 - Add prefix namespace, use default and named args"
 msgstr ""
-"Amélioré : 2.0.0 - Ajout d'un préfixe namespace, utilisation d'arguments par"
-" défaut et d'arguments nommés"
+"Amélioré : 2.0.0 - Ajout d'un préfixe namespace, utilisation d'arguments par "
+"défaut et d'arguments nommés"
 
 #. Tag: para
-#: reference_output.xml:834
+#: reference_output.xml:839
 #, no-c-format
 msgid "Changed: 3.0.0 - Removed the \"versioned\" variant signature"
 msgstr ""
 "Modifié : 3.0.0 - Suppression de la signature de la variante \"versioned\""
 
 #. Tag: para
-#: reference_output.xml:838
+#: reference_output.xml:843
 #, no-c-format
 msgid "AsKML output will not work with geometries that do not have an SRID"
 msgstr ""
-"La sortie AsKML ne fonctionnera pas avec les géométries qui n'ont pas de "
-"SRID"
+"La sortie AsKML ne fonctionnera pas avec les géométries qui n'ont pas de SRID"
 
 #. Tag: programlisting
-#: reference_output.xml:846
+#: reference_output.xml:851
 #, no-c-format
 msgid ""
 "<![CDATA[SELECT ST_AsKML(ST_GeomFromText('POLYGON((0 0,0 1,1 1,1 0,0 "
@@ -1859,26 +1856,26 @@ msgstr ""
 "                ]]>"
 
 #. Tag: para
-#: reference_output.xml:851
+#: reference_output.xml:856
 #, no-c-format
 msgid ", <xref linkend=\"ST_AsGML\"/>"
 msgstr ", <xref linkend=\"ST_AsGML\"/>"
 
 #. Tag: refname
-#: reference_output.xml:857
+#: reference_output.xml:862
 #, no-c-format
 msgid "ST_AsLatLonText"
 msgstr "ST_AsLatLonText"
 
 #. Tag: refpurpose
-#: reference_output.xml:858
+#: reference_output.xml:863
 #, no-c-format
 msgid "Return the Degrees, Minutes, Seconds representation of the given point."
 msgstr ""
 "Renvoie la représentation en degrés, minutes et secondes du point donné."
 
 #. Tag: funcprototype
-#: reference_output.xml:863
+#: reference_output.xml:868
 #, no-c-format
 msgid ""
 "<funcdef>text <function>ST_AsLatLonText</function></funcdef> "
@@ -1890,13 +1887,13 @@ msgstr ""
 "<paramdef><type>text </type> <parameter>format=''</parameter></paramdef>"
 
 #. Tag: para
-#: reference_output.xml:874
+#: reference_output.xml:879
 #, no-c-format
 msgid "Returns the Degrees, Minutes, Seconds representation of the point."
 msgstr "Renvoie la représentation en degrés, minutes et secondes du point."
 
 #. Tag: para
-#: reference_output.xml:877
+#: reference_output.xml:882
 #, no-c-format
 msgid ""
 "It is assumed the point is in a lat/lon projection. The X (lon) and Y (lat) "
@@ -1908,7 +1905,7 @@ msgstr ""
 "\"normale\" (-180 à +180 pour lon, -90 à +90 pour lat)."
 
 #. Tag: para
-#: reference_output.xml:880
+#: reference_output.xml:885
 #, no-c-format
 msgid ""
 "The text parameter is a format string containing the format for the "
@@ -1919,13 +1916,13 @@ msgid ""
 msgstr ""
 "Le paramètre text est une chaîne de caractères contenant le format du texte "
 "résultant, similaire à une chaîne de caractères de date. Les symboles "
-"autorisés sont \"D\" pour les degrés, \"M\" pour les minutes, \"S\" pour les"
-" secondes et \"C\" pour la direction cardinale (NSEW). Les jetons DMS "
-"peuvent être répétés pour indiquer la largeur et la précision souhaitées "
-"(\"SSS.SSSS\" signifie \"1,0023\")."
+"autorisés sont \"D\" pour les degrés, \"M\" pour les minutes, \"S\" pour les "
+"secondes et \"C\" pour la direction cardinale (NSEW). Les jetons DMS peuvent "
+"être répétés pour indiquer la largeur et la précision souhaitées (\"SSS."
+"SSSS\" signifie \"1,0023\")."
 
 #. Tag: para
-#: reference_output.xml:885
+#: reference_output.xml:890
 #, no-c-format
 msgid ""
 "\"M\", \"S\", and \"C\" are optional. If \"C\" is omitted, degrees are shown "
@@ -1942,7 +1939,7 @@ msgstr ""
 "chiffres de précision que vous le spécifiez."
 
 #. Tag: para
-#: reference_output.xml:890
+#: reference_output.xml:895
 #, no-c-format
 msgid ""
 "If the format string is omitted (or zero-length) a default format will be "
@@ -1952,19 +1949,19 @@ msgstr ""
 "format par défaut sera utilisé."
 
 #. Tag: para
-#: reference_output.xml:896
+#: reference_output.xml:901
 #, no-c-format
 msgid "Availability: 2.0"
 msgstr "Disponibilité : 2.0"
 
 #. Tag: para
-#: reference_output.xml:902
+#: reference_output.xml:907
 #, no-c-format
 msgid "Default format."
 msgstr "Format par défaut."
 
 #. Tag: programlisting
-#: reference_output.xml:903
+#: reference_output.xml:908
 #, no-c-format
 msgid ""
 "SELECT (ST_AsLatLonText('POINT (-3.2342342 -2.32498)'));\n"
@@ -1974,13 +1971,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_output.xml:904
+#: reference_output.xml:909
 #, no-c-format
 msgid "Providing a format (same as the default)."
 msgstr "Fournir un format (identique au format par défaut)."
 
 #. Tag: programlisting
-#: reference_output.xml:905
+#: reference_output.xml:910
 #, no-c-format
 msgid ""
 "SELECT (ST_AsLatLonText('POINT (-3.2342342 -2.32498)', 'D°M''S.SSS\"C'));\n"
@@ -1990,13 +1987,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_output.xml:906
+#: reference_output.xml:911
 #, no-c-format
 msgid "Characters other than D, M, S, C and . are just passed through."
 msgstr "Les caractères autres que D, M, S, C et . ne sont pas pris en compte."
 
 #. Tag: programlisting
-#: reference_output.xml:907
+#: reference_output.xml:912
 #, no-c-format
 msgid ""
 "SELECT (ST_AsLatLonText('POINT (-3.2342342 -2.32498)', 'D degrees, M "
@@ -2008,13 +2005,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_output.xml:908
+#: reference_output.xml:913
 #, no-c-format
 msgid "Signed degrees instead of cardinal directions."
 msgstr "Les degrés signés au lieu des directions cardinales."
 
 #. Tag: programlisting
-#: reference_output.xml:909
+#: reference_output.xml:914
 #, no-c-format
 msgid ""
 "SELECT (ST_AsLatLonText('POINT (-3.2342342 -2.32498)', 'D°M''S.SSS\"'));\n"
@@ -2024,13 +2021,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_output.xml:910
+#: reference_output.xml:915
 #, no-c-format
 msgid "Decimal degrees."
 msgstr "Degrés décimaux."
 
 #. Tag: programlisting
-#: reference_output.xml:911
+#: reference_output.xml:916
 #, no-c-format
 msgid ""
 "SELECT (ST_AsLatLonText('POINT (-3.2342342 -2.32498)', 'D.DDDD degrees "
@@ -2041,13 +2038,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_output.xml:912
+#: reference_output.xml:917
 #, no-c-format
 msgid "Excessively large values are normalized."
 msgstr "Les valeurs trop importantes sont normalisées."
 
 #. Tag: programlisting
-#: reference_output.xml:913
+#: reference_output.xml:918
 #, no-c-format
 msgid ""
 "SELECT (ST_AsLatLonText('POINT (-302.2342342 -792.32498)'));\n"
@@ -2057,22 +2054,22 @@ msgid ""
 msgstr ""
 
 #. Tag: refname
-#: reference_output.xml:921
+#: reference_output.xml:926
 #, no-c-format
 msgid "ST_AsMARC21"
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_output.xml:922
+#: reference_output.xml:927
 #, no-c-format
 msgid ""
 "Returns geometry as a MARC21/XML record with a geographic datafield (034)."
 msgstr ""
-"Renvoie la géométrie sous forme d'enregistrement MARC21/XML avec un champ de"
-" données géographiques (034)."
+"Renvoie la géométrie sous forme d'enregistrement MARC21/XML avec un champ de "
+"données géographiques (034)."
 
 #. Tag: funcprototype
-#: reference_output.xml:928
+#: reference_output.xml:933
 #, no-c-format
 msgid ""
 "<funcdef> text <function>ST_AsMARC21</function> </funcdef> <paramdef> "
@@ -2086,7 +2083,7 @@ msgstr ""
 "</paramdef>"
 
 #. Tag: para
-#: reference_output.xml:949
+#: reference_output.xml:954
 #, no-c-format
 msgid ""
 "This function returns a MARC21/XML record with <ulink url=\"https://www.loc."
@@ -2098,16 +2095,15 @@ msgid ""
 "standard. Valid formats are:"
 msgstr ""
 "Cette fonction renvoie un enregistrement MARC21/XML avec <ulink "
-"url=\"https://www.loc.gov/marc/bibliographic/bd034.html\">Coded Cartographic"
-" Mathematical Data</ulink> représentant la boîte de délimitation d'une "
-"géométrie donnée. Le paramètre <varname>format</varname> permet de coder les"
-" coordonnées dans les sous-champs "
-"<varname>$d</varname>,<varname>$e</varname>,<varname>$f</varname> et "
-"<varname>$g</varname> dans tous les formats pris en charge par la norme "
-"MARC21/XML. Les formats valides sont les suivants :"
+"url=\"https://www.loc.gov/marc/bibliographic/bd034.html\">Coded Cartographic "
+"Mathematical Data</ulink> représentant la boîte de délimitation d'une "
+"géométrie donnée. Le paramètre <varname>format</varname> permet de coder les "
+"coordonnées dans les sous-champs <varname>$d</varname>,<varname>$e</varname>,"
+"<varname>$f</varname> et <varname>$g</varname> dans tous les formats pris en "
+"charge par la norme MARC21/XML. Les formats valides sont les suivants :"
 
 #. Tag: para
-#: reference_output.xml:953
+#: reference_output.xml:958
 #, no-c-format
 msgid ""
 "cardinal direction, degrees, minutes and seconds (default): "
@@ -2117,14 +2113,14 @@ msgstr ""
 "<varname>hdddmmss</varname>"
 
 #. Tag: para
-#: reference_output.xml:954
+#: reference_output.xml:959
 #, no-c-format
 msgid "decimal degrees with cardinal direction: <varname>hddd.dddddd</varname>"
 msgstr ""
 "degrés décimaux avec la direction cardinale : <varname>hddd.dddddd</varname>"
 
 #. Tag: para
-#: reference_output.xml:955
+#: reference_output.xml:960
 #, no-c-format
 msgid ""
 "decimal degrees without cardinal direction: <varname>ddd.dddddd</varname>"
@@ -2132,15 +2128,15 @@ msgstr ""
 "degrés décimaux sans direction cardinale : <varname>ddd.dddddd</varname>"
 
 #. Tag: para
-#: reference_output.xml:956
+#: reference_output.xml:961
 #, no-c-format
 msgid "decimal minutes with cardinal direction: <varname>hdddmm.mmmm</varname>"
 msgstr ""
-"minutes décimales avec la direction cardinale : "
-"<varname>hdddmm.mmmm</varname>"
+"minutes décimales avec la direction cardinale : <varname>hdddmm.mmmm</"
+"varname>"
 
 #. Tag: para
-#: reference_output.xml:957
+#: reference_output.xml:962
 #, no-c-format
 msgid ""
 "decimal minutes without cardinal direction: <varname>dddmm.mmmm</varname>"
@@ -2148,16 +2144,16 @@ msgstr ""
 "minutes décimales sans direction cardinale : <varname>dddmm.mmmm</varname>"
 
 #. Tag: para
-#: reference_output.xml:958
+#: reference_output.xml:963
 #, no-c-format
 msgid ""
 "decimal seconds with cardinal direction: <varname>hdddmmss.sss</varname>"
 msgstr ""
-"secondes décimales avec la direction cardinale : "
-"<varname>hdddmmss.sss</varname>"
+"secondes décimales avec la direction cardinale : <varname>hdddmmss.sss</"
+"varname>"
 
 #. Tag: para
-#: reference_output.xml:961
+#: reference_output.xml:966
 #, no-c-format
 msgid ""
 "The decimal sign may be also a comma, e.g. <varname>hdddmm,mmmm</varname>."
@@ -2166,7 +2162,7 @@ msgstr ""
 "<varname>hdddmm,mmmm</varname>."
 
 #. Tag: para
-#: reference_output.xml:962
+#: reference_output.xml:967
 #, no-c-format
 msgid ""
 "The precision of decimal formats can be limited by the number of characters "
@@ -2178,31 +2174,31 @@ msgstr ""
 "pour des minutes décimales avec une précision de deux décimales."
 
 #. Tag: para
-#: reference_output.xml:963
+#: reference_output.xml:968
 #, no-c-format
 msgid "This function ignores the Z and M dimensions."
 msgstr "Cette fonction ignore les dimensions Z et M."
 
 #. Tag: para
-#: reference_output.xml:965
+#: reference_output.xml:970
 #, no-c-format
 msgid "LOC MARC21/XML versions supported:"
 msgstr "Prise en charge des versions LOC MARC21/XML :"
 
 #. Tag: ulink
-#: reference_output.xml:969
+#: reference_output.xml:974
 #, no-c-format
 msgid "MARC21/XML 1.1"
 msgstr "MARC21/XML 1.1"
 
 #. Tag: para
-#: reference_output.xml:974
+#: reference_output.xml:979
 #, no-c-format
 msgid "Availability: 3.3.0"
 msgstr "Disponibilité : 3.3.0"
 
 #. Tag: para
-#: reference_output.xml:977
+#: reference_output.xml:982
 #, no-c-format
 msgid ""
 "This function does not support non lon/lat geometries, as they are not "
@@ -2213,20 +2209,20 @@ msgstr ""
 "Mathematical Data)."
 
 #. Tag: para
-#: reference_output.xml:981
+#: reference_output.xml:986
 #, no-c-format
 msgid ""
 "The MARC21/XML Standard does not provide any means to annotate the spatial "
 "reference system for Coded Cartographic Mathematical Data, which means that "
 "this information will be lost after conversion to MARC21/XML."
 msgstr ""
-"La norme MARC21/XML ne prévoit aucun moyen d'annoter le système de référence"
-" spatiale pour les données mathématiques cartographiques codées, ce qui "
+"La norme MARC21/XML ne prévoit aucun moyen d'annoter le système de référence "
+"spatiale pour les données mathématiques cartographiques codées, ce qui "
 "signifie que cette information sera perdue après la conversion au format "
 "MARC21/XML."
 
 #. Tag: para
-#: reference_output.xml:991
+#: reference_output.xml:996
 #, no-c-format
 msgid ""
 "Converting a <varname>POINT</varname> to MARC21/XML formated as hdddmmss "
@@ -2236,7 +2232,7 @@ msgstr ""
 "(par défaut)"
 
 #. Tag: programlisting
-#: reference_output.xml:992
+#: reference_output.xml:997
 #, no-c-format
 msgid ""
 "<![CDATA[\n"
@@ -2260,7 +2256,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_output.xml:994
+#: reference_output.xml:999
 #, no-c-format
 msgid ""
 "Converting a <varname>POLYGON</varname> to MARC21/XML formated in decimal "
@@ -2270,7 +2266,7 @@ msgstr ""
 "décimaux"
 
 #. Tag: programlisting
-#: reference_output.xml:995
+#: reference_output.xml:1000
 #, no-c-format
 msgid ""
 "<![CDATA[\n"
@@ -2294,7 +2290,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_output.xml:997
+#: reference_output.xml:1002
 #, no-c-format
 msgid ""
 "Converting a <varname>GEOMETRYCOLLECTION</varname> to MARC21/XML formated in "
@@ -2306,7 +2302,7 @@ msgstr ""
 "correspond à leur ordre dans la collection."
 
 #. Tag: programlisting
-#: reference_output.xml:998
+#: reference_output.xml:1003
 #, no-c-format
 msgid ""
 "<![CDATA[\n"
@@ -2339,20 +2335,19 @@ msgid ""
 msgstr ""
 
 #. Tag: refname
-#: reference_output.xml:1009
+#: reference_output.xml:1014
 #, no-c-format
 msgid "ST_AsMVTGeom"
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_output.xml:1011
+#: reference_output.xml:1016
 #, no-c-format
 msgid "Transforms a geometry into the coordinate space of a MVT tile."
-msgstr ""
-"Transforme une géométrie dans l'espace de coordonnées d'une tuile MVT."
+msgstr "Transforme une géométrie dans l'espace de coordonnées d'une tuile MVT."
 
 #. Tag: funcprototype
-#: reference_output.xml:1015
+#: reference_output.xml:1020
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_AsMVTGeom</function></funcdef> "
@@ -2367,15 +2362,14 @@ msgstr ""
 "<funcdef>geometry <function>ST_AsMVTGeom</function></funcdef> "
 "<paramdef><type>geometry </type> <parameter>geom</parameter></paramdef> "
 "<paramdef><type>box2d </type> <parameter>bounds</parameter></paramdef> "
-"<paramdef choice=\"opt\"><type>integer </type> "
-"<parameter>extent=4096</parameter></paramdef> <paramdef "
-"choice=\"opt\"><type>integer </type> "
+"<paramdef choice=\"opt\"><type>integer </type> <parameter>extent=4096</"
+"parameter></paramdef> <paramdef choice=\"opt\"><type>integer </type> "
 "<parameter>buffer=256</parameter></paramdef> <paramdef "
-"choice=\"opt\"><type>boolean </type> "
-"<parameter>clip_geom=true</parameter></paramdef>"
+"choice=\"opt\"><type>boolean </type> <parameter>clip_geom=true</parameter></"
+"paramdef>"
 
 #. Tag: para
-#: reference_output.xml:1029
+#: reference_output.xml:1034
 #, no-c-format
 msgid ""
 "Transforms a geometry into the coordinate space of a MVT (<ulink "
@@ -2387,16 +2381,15 @@ msgid ""
 "(SRID:3857)."
 msgstr ""
 "Transforme une géométrie dans l'espace de coordonnées d'une tuile MVT "
-"(<ulink url=\"https://www.mapbox.com/vector-tiles/\">Mapbox Vector "
-"Tile</ulink>), en l'ajustant aux limites de la tuile si nécessaire. La "
-"géométrie doit être dans le système de coordonnées de la carte cible (en "
-"utilisant <xref linkend=\"ST_Transform\"/> si nécessaire). Il s'agit "
-"généralement de <ulink "
-"url=\"https://en.wikipedia.org/wiki/Web_Mercator_projection\">Web "
+"(<ulink url=\"https://www.mapbox.com/vector-tiles/\">Mapbox Vector Tile</"
+"ulink>), en l'ajustant aux limites de la tuile si nécessaire. La géométrie "
+"doit être dans le système de coordonnées de la carte cible (en utilisant "
+"<xref linkend=\"ST_Transform\"/> si nécessaire). Il s'agit généralement de "
+"<ulink url=\"https://en.wikipedia.org/wiki/Web_Mercator_projection\">Web "
 "Mercator</ulink> (SRID:3857)."
 
 #. Tag: para
-#: reference_output.xml:1034
+#: reference_output.xml:1039
 #, no-c-format
 msgid ""
 "The function attempts to preserve geometry validity, and corrects it if "
@@ -2407,7 +2400,7 @@ msgstr ""
 "une dimension inférieure."
 
 #. Tag: para
-#: reference_output.xml:1037
+#: reference_output.xml:1042
 #, no-c-format
 msgid ""
 "The rectangular bounds of the tile in the target map coordinate space must "
@@ -2420,7 +2413,7 @@ msgstr ""
 "l'aide de <xref linkend=\"ST_TileEnvelope\"/>."
 
 #. Tag: para
-#: reference_output.xml:1041
+#: reference_output.xml:1046
 #, no-c-format
 msgid ""
 "This function is used to convert geometry into the tile coordinate space "
@@ -2430,7 +2423,7 @@ msgstr ""
 "coordonnées de la tuile requis par <xref linkend=\"ST_AsMVT\"/>."
 
 #. Tag: para
-#: reference_output.xml:1045
+#: reference_output.xml:1050
 #, no-c-format
 msgid ""
 "<varname>geom</varname> is the geometry to transform, in the coordinate "
@@ -2440,7 +2433,7 @@ msgstr ""
 "coordonnées de la carte cible."
 
 #. Tag: para
-#: reference_output.xml:1046
+#: reference_output.xml:1051
 #, no-c-format
 msgid ""
 "<varname>bounds</varname> is the rectangular bounds of the tile in map "
@@ -2450,7 +2443,7 @@ msgstr ""
 "l'espace de coordonnées de la carte, sans tampon."
 
 #. Tag: para
-#: reference_output.xml:1047
+#: reference_output.xml:1052
 #, no-c-format
 msgid ""
 "<varname>extent</varname> is the tile extent size in tile coordinate space "
@@ -2463,7 +2456,7 @@ msgstr ""
 "MVT</ulink>. La valeur par défaut est 4096."
 
 #. Tag: para
-#: reference_output.xml:1048
+#: reference_output.xml:1053
 #, no-c-format
 msgid ""
 "<varname>buffer</varname> is the buffer size in tile coordinate space for "
@@ -2474,7 +2467,7 @@ msgstr ""
 "défaut est 256."
 
 #. Tag: para
-#: reference_output.xml:1049
+#: reference_output.xml:1054
 #, no-c-format
 msgid ""
 "<varname>clip_geom</varname> is a boolean to control if geometries are "
@@ -2484,7 +2477,7 @@ msgstr ""
 "sont découpées ou encodées telles quelles. La valeur par défaut est true."
 
 #. Tag: para
-#: reference_output.xml:1054
+#: reference_output.xml:1059
 #, no-c-format
 msgid ""
 "From 3.0, Wagyu can be chosen at configure time to clip and validate MVT "
@@ -2492,12 +2485,12 @@ msgid ""
 "GEOS default, but it might drop small polygons."
 msgstr ""
 "A partir de la version 3.0, Wagyu peut être choisi au moment de la "
-"configuration pour découper et valider les polygones MVT. Cette bibliothèque"
-" est plus rapide et produit des résultats plus corrects que la bibliothèque "
+"configuration pour découper et valider les polygones MVT. Cette bibliothèque "
+"est plus rapide et produit des résultats plus corrects que la bibliothèque "
 "par défaut de GEOS, mais elle peut mettre de côté de petits polygones."
 
 #. Tag: programlisting
-#: reference_output.xml:1060
+#: reference_output.xml:1065
 #, no-c-format
 msgid ""
 "SELECT ST_AsText(ST_AsMVTGeom(\n"
@@ -2511,15 +2504,15 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_output.xml:1062
+#: reference_output.xml:1067
 #, no-c-format
 msgid ""
 "Canonical example for a Web Mercator tile using a computed tile bounds to "
-"query and clip geometry."
+"query and clip geometry. This assumes the data.geom column has SRID 4326."
 msgstr ""
 
 #. Tag: programlisting
-#: reference_output.xml:1064
+#: reference_output.xml:1069
 #, no-c-format
 msgid ""
 "<![CDATA[SELECT ST_AsMVTGeom(\n"
@@ -2527,12 +2520,13 @@ msgid ""
 "            ST_TileEnvelope(12, 513, 412), extent => 4096, buffer => 64) AS "
 "geom\n"
 "  FROM data\n"
-"  WHERE geom && ST_TileEnvelope(12, 513, 412, margin => (64.0 / 4096))\n"
+"  WHERE geom && ST_Transform(ST_TileEnvelope(12, 513, 412, margin => (64.0 / "
+"4096)),4326)\n"
 "]]>"
 msgstr ""
 
 #. Tag: para
-#: reference_output.xml:1070
+#: reference_output.xml:1075
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_TileEnvelope\"/>, <xref "
@@ -2542,13 +2536,13 @@ msgstr ""
 "linkend=\"PostGIS_Wagyu_Version\"/>"
 
 #. Tag: refname
-#: reference_output.xml:1080
+#: reference_output.xml:1085
 #, no-c-format
 msgid "ST_AsMVT"
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_output.xml:1082
+#: reference_output.xml:1087
 #, no-c-format
 msgid "Aggregate function returning a MVT representation of a set of rows."
 msgstr ""
@@ -2556,7 +2550,7 @@ msgstr ""
 "lignes."
 
 #. Tag: funcsynopsis
-#: reference_output.xml:1085
+#: reference_output.xml:1090
 #, no-c-format
 msgid ""
 "<funcprototype> <funcdef>bytea <function>ST_AsMVT</function></funcdef> "
@@ -2584,7 +2578,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_output.xml:1122
+#: reference_output.xml:1127
 #, no-c-format
 msgid ""
 "An aggregate function which returns a binary <ulink url=\"https://www.mapbox."
@@ -2597,18 +2591,18 @@ msgid ""
 "coordinate space. Other row columns are encoded as feature attributes."
 msgstr ""
 "Une fonction agrégée qui renvoie une représentation binaire <ulink "
-"url=\"https://www.mapbox.com/vector-tiles/\">Mapbox Vector Tile</ulink> d'un"
-" ensemble de lignes correspondant à une couche de tuiles. Les lignes doivent"
-" contenir une colonne de géométrie qui sera encodée comme une géométrie "
+"url=\"https://www.mapbox.com/vector-tiles/\">Mapbox Vector Tile</ulink> d'un "
+"ensemble de lignes correspondant à une couche de tuiles. Les lignes doivent "
+"contenir une colonne de géométrie qui sera encodée comme une géométrie "
 "d'élément. La géométrie doit être dans l'espace de coordonnées de la tuile "
-"et valide conformément à la <ulink url=\"https://www.mapbox.com/vector-"
-"tiles/specification/\">spécification MVT</ulink>. <xref "
-"linkend=\"ST_AsMVTGeom\"/> peut être utilisé pour transformer la géométrie "
-"dans l'espace de coordonnées des tuiles. Les autres colonnes de la ligne "
-"sont encodées en tant qu'attributs de caractéristiques."
+"et valide conformément à la <ulink url=\"https://www.mapbox.com/vector-tiles/"
+"specification/\">spécification MVT</ulink>. <xref linkend=\"ST_AsMVTGeom\"/> "
+"peut être utilisé pour transformer la géométrie dans l'espace de coordonnées "
+"des tuiles. Les autres colonnes de la ligne sont encodées en tant "
+"qu'attributs de caractéristiques."
 
 #. Tag: para
-#: reference_output.xml:1131
+#: reference_output.xml:1136
 #, no-c-format
 msgid ""
 "The <ulink url=\"https://www.mapbox.com/vector-tiles/\">Mapbox Vector Tile</"
@@ -2625,7 +2619,7 @@ msgstr ""
 "encodées en tant qu'attributs d'entités."
 
 #. Tag: para
-#: reference_output.xml:1137
+#: reference_output.xml:1142
 #, no-c-format
 msgid ""
 "Tiles with multiple layers can be created by concatenating multiple calls to "
@@ -2636,7 +2630,7 @@ msgstr ""
 "<varname>STRING_AGG</varname>."
 
 #. Tag: para
-#: reference_output.xml:1143
+#: reference_output.xml:1148
 #, no-c-format
 msgid ""
 "Do not call with a <varname>GEOMETRYCOLLECTION</varname> as an element in "
@@ -2644,32 +2638,31 @@ msgid ""
 "geometry collection for inclusion."
 msgstr ""
 "Ne pas appeler avec un <varname>GEOMETRYCOLLECTION</varname> comme élément "
-"de la ligne. Cependant, vous pouvez utiliser <xref "
-"linkend=\"ST_AsMVTGeom\"/> pour préparer une collection de géométrie à "
-"inclure."
+"de la ligne. Cependant, vous pouvez utiliser <xref linkend=\"ST_AsMVTGeom\"/"
+"> pour préparer une collection de géométrie à inclure."
 
 #. Tag: para
-#: reference_output.xml:1148
+#: reference_output.xml:1153
 #, no-c-format
 msgid ""
 "<varname>name</varname> is the name of the layer. Default is the string "
 "\"default\"."
 msgstr ""
-"<varname>name</varname> est le nom de la couche. La valeur par défaut est la"
-" chaîne de caractères \"default\"."
+"<varname>name</varname> est le nom de la couche. La valeur par défaut est la "
+"chaîne de caractères \"default\"."
 
 #. Tag: para
-#: reference_output.xml:1149
+#: reference_output.xml:1154
 #, no-c-format
 msgid ""
 "<varname>extent</varname> is the tile extent in screen space as defined by "
 "the specification. Default is 4096."
 msgstr ""
-"<varname>extent</varname> est l'étendue de la tuile dans l'espace de l'écran"
-" tel que défini par la spécification. La valeur par défaut est 4096."
+"<varname>extent</varname> est l'étendue de la tuile dans l'espace de l'écran "
+"tel que défini par la spécification. La valeur par défaut est 4096."
 
 #. Tag: para
-#: reference_output.xml:1150
+#: reference_output.xml:1155
 #, no-c-format
 msgid ""
 "<varname>geom_name</varname> is the name of the geometry column in the row "
@@ -2682,15 +2675,15 @@ msgid ""
 msgstr ""
 "<varname>geom_name</varname> est le nom de la colonne géométrique dans les "
 "données de la ligne. La valeur par défaut est la première colonne "
-"géométrique. Notez que PostgreSQL, par défaut, <ulink "
-"url=\"https://www.postgresql.org/docs/current/sql-syntax-lexical.html#SQL-"
-"SYNTAX-IDENTIFIERS\">plie automatiquement les identifiants non cités en "
-"minuscules</ulink>, ce qui signifie qu'à moins que la colonne géométrique ne"
-" soit citée, par exemple <varname>\"MyMVTGeom\"</varname>, ce paramètre doit"
-" être fourni en minuscules."
+"géométrique. Notez que PostgreSQL, par défaut, <ulink url=\"https://www."
+"postgresql.org/docs/current/sql-syntax-lexical.html#SQL-SYNTAX-"
+"IDENTIFIERS\">plie automatiquement les identifiants non cités en minuscules</"
+"ulink>, ce qui signifie qu'à moins que la colonne géométrique ne soit citée, "
+"par exemple <varname>\"MyMVTGeom\"</varname>, ce paramètre doit être fourni "
+"en minuscules."
 
 #. Tag: para
-#: reference_output.xml:1151
+#: reference_output.xml:1156
 #, no-c-format
 msgid ""
 "<varname>feature_id_name</varname> is the name of the Feature ID column in "
@@ -2707,20 +2700,20 @@ msgstr ""
 "propriétés JSON ne sont pas prises en charge."
 
 #. Tag: para
-#: reference_output.xml:1154
+#: reference_output.xml:1159
 #, no-c-format
 msgid "Enhanced: 3.0 - added support for Feature ID."
 msgstr "Amélioration : 3.0 - ajout de la prise en charge du Feature ID."
 
 #. Tag: para
-#: reference_output.xml:1155
+#: reference_output.xml:1160
 #, no-c-format
 msgid "Enhanced: 2.5.0 - added support parallel query."
 msgstr ""
 "Amélioration : 2.5.0 - ajout de la prise en charge des requêtes parallèles."
 
 #. Tag: programlisting
-#: reference_output.xml:1161
+#: reference_output.xml:1166
 #, no-c-format
 msgid ""
 "<![CDATA[WITH mvtgeom AS\n"
@@ -2728,7 +2721,8 @@ msgid ""
 "  SELECT ST_AsMVTGeom(geom, ST_TileEnvelope(12, 513, 412), extent => 4096, "
 "buffer => 64) AS geom, name, description\n"
 "  FROM points_of_interest\n"
-"  WHERE geom && ST_TileEnvelope(12, 513, 412, margin => (64.0 / 4096))\n"
+"  WHERE geom && ST_Transform(ST_TileEnvelope(12, 513, 412, margin => (64.0 / "
+"4096)),4326)\n"
 ")\n"
 "SELECT ST_AsMVT(mvtgeom.*)\n"
 "FROM mvtgeom;\n"
@@ -2736,25 +2730,25 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_output.xml:1167
+#: reference_output.xml:1172
 #, no-c-format
 msgid ", <xref linkend=\"ST_TileEnvelope\"/>"
 msgstr ", <xref linkend=\"ST_TileEnvelope\"/>"
 
 #. Tag: refname
-#: reference_output.xml:1175
+#: reference_output.xml:1180
 #, no-c-format
 msgid "ST_AsSVG"
 msgstr "ST_AsSVG"
 
 #. Tag: refpurpose
-#: reference_output.xml:1177
+#: reference_output.xml:1182
 #, no-c-format
 msgid "Returns SVG path data for a geometry."
 msgstr "Renvoie les données de chemin SVG pour une géométrie."
 
 #. Tag: funcsynopsis
-#: reference_output.xml:1181
+#: reference_output.xml:1186
 #, no-c-format
 msgid ""
 "<funcprototype> <funcdef>text <function>ST_AsSVG</function></funcdef> "
@@ -2780,7 +2774,7 @@ msgstr ""
 "<parameter>maxdecimaldigits=15</parameter></paramdef> </funcprototype>"
 
 #. Tag: para
-#: reference_output.xml:1200
+#: reference_output.xml:1205
 #, no-c-format
 msgid ""
 "Return the geometry as Scalar Vector Graphics (SVG) path data. Use 1 as "
@@ -2792,18 +2786,18 @@ msgid ""
 "GeometryCollection geometries are delimited by semicolons (\";\")."
 msgstr ""
 "Renvoie la géométrie sous forme de données de chemin SVG (Scalar Vector "
-"Graphics). Utilisez 1 comme deuxième argument pour que les données de chemin"
-" soient implémentées en termes de déplacements relatifs, la valeur par "
-"défaut (ou 0) utilise des déplacements absolus. Le troisième argument peut "
-"être utilisé pour réduire le nombre maximal de chiffres décimaux utilisés "
-"dans la sortie (15 par défaut). Les géométries ponctuelles seront rendues "
-"sous la forme cx/cy lorsque l'argument 'rel' est 0, x/y lorsque 'rel' est 1."
-" Les géométries multipoints sont délimitées par des virgules (\",\"), les "
-"géométries GeometryCollection sont délimitées par des points-virgules (\" "
-";\")."
+"Graphics). Utilisez 1 comme deuxième argument pour que les données de chemin "
+"soient implémentées en termes de déplacements relatifs, la valeur par défaut "
+"(ou 0) utilise des déplacements absolus. Le troisième argument peut être "
+"utilisé pour réduire le nombre maximal de chiffres décimaux utilisés dans la "
+"sortie (15 par défaut). Les géométries ponctuelles seront rendues sous la "
+"forme cx/cy lorsque l'argument 'rel' est 0, x/y lorsque 'rel' est 1. Les "
+"géométries multipoints sont délimitées par des virgules (\",\"), les "
+"géométries GeometryCollection sont délimitées par des points-virgules (\" ;"
+"\")."
 
 #. Tag: para
-#: reference_output.xml:1210
+#: reference_output.xml:1215
 #, no-c-format
 msgid ""
 "Availability: 1.2.2. Availability: 1.4.0 Changed in PostGIS 1.4.0 to include "
@@ -2811,12 +2805,13 @@ msgid ""
 "SVG/paths.html#PathDataBNF\">http://www.w3.org/TR/SVG/paths."
 "html#PathDataBNF</ulink>"
 msgstr ""
-"Disponibilité : 1.2.2. Disponibilité : 1.4.0 Modifié dans PostGIS 1.4.0 pour"
-" inclure la commande L dans le chemin absolu afin de se conformer à <ulink "
-"url=\"http://www.w3.org/TR/SVG/paths.html#PathDataBNF\">http://www.w3.org/TR/SVG/paths.html#PathDataBNF</ulink>"
+"Disponibilité : 1.2.2. Disponibilité : 1.4.0 Modifié dans PostGIS 1.4.0 pour "
+"inclure la commande L dans le chemin absolu afin de se conformer à <ulink "
+"url=\"http://www.w3.org/TR/SVG/paths.html#PathDataBNF\">http://www.w3.org/TR/"
+"SVG/paths.html#PathDataBNF</ulink>"
 
 #. Tag: para
-#: reference_output.xml:1213
+#: reference_output.xml:1218
 #, no-c-format
 msgid "Changed: 2.0.0 to use default args and support named args"
 msgstr ""
@@ -2824,7 +2819,7 @@ msgstr ""
 "nommés"
 
 #. Tag: programlisting
-#: reference_output.xml:1218
+#: reference_output.xml:1223
 #, no-c-format
 msgid ""
 "SELECT ST_AsSVG('POLYGON((0 0,0 1,1 1,1 0,0 0))');\n"
@@ -2835,13 +2830,13 @@ msgid ""
 msgstr ""
 
 #. Tag: refname
-#: reference_output.xml:1223
+#: reference_output.xml:1228
 #, no-c-format
 msgid "ST_AsTWKB"
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_output.xml:1224
+#: reference_output.xml:1229
 #, no-c-format
 msgid "Returns the geometry as TWKB, aka \"Tiny Well-Known Binary\""
 msgstr ""
@@ -2849,7 +2844,7 @@ msgstr ""
 "Binary\""
 
 #. Tag: funcsynopsis
-#: reference_output.xml:1228
+#: reference_output.xml:1233
 #, no-c-format
 msgid ""
 "<funcprototype> <funcdef>bytea <function>ST_AsTWKB</function></funcdef> "
@@ -2874,7 +2869,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_output.xml:1252
+#: reference_output.xml:1257
 #, no-c-format
 msgid ""
 "Returns the geometry in TWKB (Tiny Well-Known Binary) format. TWKB is a "
@@ -2883,13 +2878,12 @@ msgid ""
 "the output."
 msgstr ""
 "Renvoie la géométrie au format TWKB (Tiny Well-Known Binary). TWKB est un "
-"<ulink "
-"url=\"https://github.com/TWKB/Specification/blob/master/twkb.md\">format "
-"binaire compressé</ulink> dont l'objectif est de minimiser la taille de la "
-"sortie."
+"<ulink url=\"https://github.com/TWKB/Specification/blob/master/twkb."
+"md\">format binaire compressé</ulink> dont l'objectif est de minimiser la "
+"taille de la sortie."
 
 #. Tag: para
-#: reference_output.xml:1253
+#: reference_output.xml:1258
 #, no-c-format
 msgid ""
 "The decimal digits parameters control how much precision is stored in the "
@@ -2901,11 +2895,11 @@ msgstr ""
 "Les paramètres relatifs aux chiffres décimaux déterminent le degré de "
 "précision stocké dans la sortie. Par défaut, les valeurs sont arrondies à "
 "l'unité la plus proche avant l'encodage. Si vous souhaitez transférer plus "
-"de précision, augmentez le nombre. Par exemple, une valeur de 1 implique que"
-" le premier chiffre à droite du point décimal sera préservé."
+"de précision, augmentez le nombre. Par exemple, une valeur de 1 implique que "
+"le premier chiffre à droite du point décimal sera préservé."
 
 #. Tag: para
-#: reference_output.xml:1254
+#: reference_output.xml:1259
 #, no-c-format
 msgid ""
 "The sizes and bounding boxes parameters control whether optional information "
@@ -2922,7 +2916,7 @@ msgstr ""
 "l'espace est l'objectif de TWKB)."
 
 #. Tag: para
-#: reference_output.xml:1255
+#: reference_output.xml:1260
 #, no-c-format
 msgid ""
 "The array-input form of the function is used to convert a collection of "
@@ -2939,11 +2933,11 @@ msgstr ""
 "décompresser une collection et accéder ensuite à d'autres informations sur "
 "les objets qu'elle contient. Vous pouvez créer les tableaux à l'aide de la "
 "fonction <ulink url=\"https://www.postgresql.org/docs/current/functions-"
-"aggregate.html\">array_agg</ulink>. Les autres paramètres sont les mêmes que"
-" pour la forme simple de la fonction."
+"aggregate.html\">array_agg</ulink>. Les autres paramètres sont les mêmes que "
+"pour la forme simple de la fonction."
 
 #. Tag: para
-#: reference_output.xml:1257
+#: reference_output.xml:1262
 #, no-c-format
 msgid ""
 "The format specification is available online at <ulink url=\"https://github."
@@ -2952,19 +2946,19 @@ msgid ""
 "github.com/TWKB/twkb.js\">https://github.com/TWKB/twkb.js</ulink>."
 msgstr ""
 "La spécification du format est disponible en ligne à l'adresse <ulink "
-"url=\"https://github.com/TWKB/Specification\">https://github.com/TWKB/Specification</ulink>,"
-" et le code permettant de créer un client JavaScript est disponible à "
-"l'adresse <ulink "
-"url=\"https://github.com/TWKB/twkb.js\">https://github.com/TWKB/twkb.js</ulink>."
+"url=\"https://github.com/TWKB/Specification\">https://github.com/TWKB/"
+"Specification</ulink>, et le code permettant de créer un client JavaScript "
+"est disponible à l'adresse <ulink url=\"https://github.com/TWKB/twkb."
+"js\">https://github.com/TWKB/twkb.js</ulink>."
 
 #. Tag: para
-#: reference_output.xml:1260
+#: reference_output.xml:1265
 #, no-c-format
 msgid "Enhanced: 2.4.0 memory and speed improvements."
 msgstr "Amélioration : 2.4.0 amélioration de la mémoire et de la vitesse."
 
 #. Tag: programlisting
-#: reference_output.xml:1267
+#: reference_output.xml:1272
 #, no-c-format
 msgid ""
 "SELECT ST_AsTWKB('LINESTRING(1 1,5 5)'::geometry);\n"
@@ -2974,19 +2968,19 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_output.xml:1268
+#: reference_output.xml:1273
 #, no-c-format
 msgid ""
 "To create an aggregate TWKB object including identifiers aggregate the "
 "desired geometries and objects first, using \"array_agg()\", then call the "
 "appropriate TWKB function."
 msgstr ""
-"Pour créer un objet TWKB agrégé comprenant des identifiants, il faut d'abord"
-" agréger les géométries et les objets souhaités en utilisant "
-"\"array_agg()\", puis appeler la fonction TWKB appropriée."
+"Pour créer un objet TWKB agrégé comprenant des identifiants, il faut d'abord "
+"agréger les géométries et les objets souhaités en utilisant \"array_agg()\", "
+"puis appeler la fonction TWKB appropriée."
 
 #. Tag: programlisting
-#: reference_output.xml:1270
+#: reference_output.xml:1275
 #, no-c-format
 msgid ""
 "SELECT ST_AsTWKB(array_agg(geom), array_agg(gid)) FROM mytable;\n"
@@ -2996,7 +2990,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_output.xml:1276
+#: reference_output.xml:1281
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_AsBinary\"/>, <xref linkend=\"ST_AsEWKB\"/>, <xref "
@@ -3006,23 +3000,23 @@ msgstr ""
 "linkend=\"ST_AsEWKT\"/>, <xref linkend=\"ST_GeomFromText\"/>"
 
 #. Tag: refname
-#: reference_output.xml:1282
+#: reference_output.xml:1287
 #, no-c-format
 msgid "ST_AsX3D"
 msgstr "ST_AsX3D"
 
 #. Tag: refpurpose
-#: reference_output.xml:1284
+#: reference_output.xml:1289
 #, no-c-format
 msgid ""
 "Returns a Geometry in X3D xml node element format: ISO-IEC-19776-1.2-"
 "X3DEncodings-XML"
 msgstr ""
-"Renvoie une géométrie au format X3D xml node element : ISO-"
-"IEC-19776-1.2-X3DEncodings-XML"
+"Renvoie une géométrie au format X3D xml node element : ISO-IEC-19776-1.2-"
+"X3DEncodings-XML"
 
 #. Tag: funcprototype
-#: reference_output.xml:1289
+#: reference_output.xml:1294
 #, no-c-format
 msgid ""
 "<funcdef>text <function>ST_AsX3D</function></funcdef> "
@@ -3040,7 +3034,7 @@ msgstr ""
 "paramdef>"
 
 #. Tag: para
-#: reference_output.xml:1301
+#: reference_output.xml:1306
 #, no-c-format
 msgid ""
 "Returns a geometry as an X3D xml formatted node element <ulink url=\"http://"
@@ -3049,13 +3043,12 @@ msgid ""
 "is not specified then defaults to 15."
 msgstr ""
 "Renvoie une géométrie sous la forme d'un élément de nœud X3D xml formaté "
-"<ulink "
-"url=\"http://www.web3d.org/standards/number/19776-1\">http://www.web3d.org/standards/number/19776-1</ulink>."
-" Si <varname>maxdecimaldigits</varname> (précision) n'est pas spécifié, la "
-"valeur par défaut est 15."
+"<ulink url=\"http://www.web3d.org/standards/number/19776-1\">http://www."
+"web3d.org/standards/number/19776-1</ulink>. Si <varname>maxdecimaldigits</"
+"varname> (précision) n'est pas spécifié, la valeur par défaut est 15."
 
 #. Tag: para
-#: reference_output.xml:1303
+#: reference_output.xml:1308
 #, no-c-format
 msgid ""
 "There are various options for translating PostGIS geometries to X3D since "
@@ -3065,17 +3058,17 @@ msgid ""
 "settled on. Feel free to post a bug ticket if you have thoughts on the idea "
 "or ways we can allow people to denote their preferred mappings."
 msgstr ""
-"Il existe plusieurs options pour traduire les géométries PostGIS en X3D, car"
-" les types de géométrie X3D ne correspondent pas directement aux types de "
+"Il existe plusieurs options pour traduire les géométries PostGIS en X3D, car "
+"les types de géométrie X3D ne correspondent pas directement aux types de "
 "géométrie PostGIS, et nous avons évité certains types X3D plus récents qui "
 "pourraient constituer de meilleures correspondances, car la plupart des "
 "outils de rendu ne les prennent pas en charge actuellement. Ce sont les "
-"correspondances que nous avons choisies. N'hésitez pas à poster un ticket de"
-" bug si vous avez des idées sur l'idée ou sur la façon dont nous pouvons "
+"correspondances que nous avons choisies. N'hésitez pas à poster un ticket de "
+"bug si vous avez des idées sur l'idée ou sur la façon dont nous pouvons "
 "permettre aux gens de dénoter leurs correspondances préférées."
 
 #. Tag: para
-#: reference_output.xml:1305
+#: reference_output.xml:1310
 #, no-c-format
 msgid "Below is how we currently map PostGIS 2D/3D types to X3D types"
 msgstr ""
@@ -3083,7 +3076,7 @@ msgstr ""
 "PostGIS aux types X3D"
 
 #. Tag: para
-#: reference_output.xml:1308
+#: reference_output.xml:1313
 #, no-c-format
 msgid ""
 "The 'options' argument is a bitfield. For PostGIS 2.2+, this is used to "
@@ -3092,15 +3085,15 @@ msgid ""
 "code> outputs in database form (long,lat or X,Y), but X3D default of lat/"
 "lon, y/x may be preferred."
 msgstr ""
-"L'argument 'options' est un champ de bits. Pour PostGIS 2.2+, il est utilisé"
-" pour indiquer si les coordonnées doivent être représentées avec le nœud "
-"géospatial X3D GeoCoordinates et si l'axe x/y doit être inversé. Par défaut,"
-" <code>ST_AsX3D</code> produit les données sous forme de base de données "
+"L'argument 'options' est un champ de bits. Pour PostGIS 2.2+, il est utilisé "
+"pour indiquer si les coordonnées doivent être représentées avec le nœud "
+"géospatial X3D GeoCoordinates et si l'axe x/y doit être inversé. Par défaut, "
+"<code>ST_AsX3D</code> produit les données sous forme de base de données "
 "(long,lat ou X,Y), mais la valeur par défaut de lat/lon, y/x de X3D peut "
 "être préférée."
 
 #. Tag: para
-#: reference_output.xml:1312
+#: reference_output.xml:1317
 #, no-c-format
 msgid ""
 "0: X/Y in database order (e.g. long/lat = X,Y is standard database order), "
@@ -3111,7 +3104,7 @@ msgstr ""
 "non spatiales (juste un bon vieux Coordinate tag)."
 
 #. Tag: para
-#: reference_output.xml:1316
+#: reference_output.xml:1321
 #, no-c-format
 msgid ""
 "1: Flip X and Y. If used in conjunction with the GeoCoordinate option "
@@ -3123,7 +3116,7 @@ msgstr ""
 "coordonnées seront également inversées."
 
 #. Tag: para
-#: reference_output.xml:1320
+#: reference_output.xml:1325
 #, no-c-format
 msgid ""
 "2: Output coordinates in GeoSpatial GeoCoordinates. This option will throw "
@@ -3139,105 +3132,106 @@ msgstr ""
 "2 : Sortie des coordonnées enGeoSpatial GeoCoordinates. Cette option génère "
 "une erreur si les géométries ne sont pas en WGS 84 long lat (srid : 4326). "
 "C'est actuellement le seul type de GeoCoordinate pris en charge. <ulink "
-"url=\"http://www.web3d.org/documents/specifications/19775-1/V3.2/Part01/components/geodata.html#Specifyingaspatialreference\">Référence"
-" aux spécifications X3D spécifiant un système de référence "
-"spatiale.</ulink>. La sortie par défaut sera <code>GeoCoordinate "
-"geoSystem='\"GD\" \"WE\" \"longitude_first\"'</code>. Si vous préférez la "
-"sortie par défaut X3D de <code>GeoCoordinate geoSystem='\"GD\" \"WE\" "
-"\"latitude_first\"'</code>, utilisez <code>(2 + 1)</code> = <code>3</code>"
+"url=\"http://www.web3d.org/documents/specifications/19775-1/V3.2/Part01/"
+"components/geodata.html#Specifyingaspatialreference\">Référence aux "
+"spécifications X3D spécifiant un système de référence spatiale.</ulink>. La "
+"sortie par défaut sera <code>GeoCoordinate geoSystem='\"GD\" \"WE\" "
+"\"longitude_first\"'</code>. Si vous préférez la sortie par défaut X3D de "
+"<code>GeoCoordinate geoSystem='\"GD\" \"WE\" \"latitude_first\"'</code>, "
+"utilisez <code>(2 + 1)</code> = <code>3</code>"
 
 #. Tag: entry
-#: reference_output.xml:1330
+#: reference_output.xml:1335
 #, no-c-format
 msgid "PostGIS Type"
 msgstr "Type PostGIS"
 
 #. Tag: entry
-#: reference_output.xml:1331
+#: reference_output.xml:1336
 #, no-c-format
 msgid "2D X3D Type"
 msgstr "Type 2D X3D"
 
 #. Tag: entry
-#: reference_output.xml:1332
+#: reference_output.xml:1337
 #, no-c-format
 msgid "3D X3D Type"
 msgstr "Type 3D X3D"
 
 #. Tag: entry
-#: reference_output.xml:1337
+#: reference_output.xml:1342
 #, no-c-format
 msgid "LINESTRING"
 msgstr "LINESTRING"
 
 #. Tag: entry
-#: reference_output.xml:1338 reference_output.xml:1343
+#: reference_output.xml:1343 reference_output.xml:1348
 #, no-c-format
 msgid "not yet implemented - will be PolyLine2D"
 msgstr ""
 
 #. Tag: entry
-#: reference_output.xml:1339
+#: reference_output.xml:1344
 #, no-c-format
 msgid "LineSet"
 msgstr "LineSet"
 
 #. Tag: entry
-#: reference_output.xml:1342
+#: reference_output.xml:1347
 #, no-c-format
 msgid "MULTILINESTRING"
 msgstr "MULTILINESTRING"
 
 #. Tag: entry
-#: reference_output.xml:1344
+#: reference_output.xml:1349
 #, no-c-format
 msgid "IndexedLineSet"
 msgstr "IndexedLineSet"
 
 #. Tag: entry
-#: reference_output.xml:1347
+#: reference_output.xml:1352
 #, no-c-format
 msgid "MULTIPOINT"
 msgstr "MULTIPOINT"
 
 #. Tag: entry
-#: reference_output.xml:1348
+#: reference_output.xml:1353
 #, no-c-format
 msgid "Polypoint2D"
 msgstr "Polypoint2D"
 
 #. Tag: entry
-#: reference_output.xml:1349
+#: reference_output.xml:1354
 #, no-c-format
 msgid "PointSet"
 msgstr "PointSet"
 
 #. Tag: entry
-#: reference_output.xml:1352
+#: reference_output.xml:1357
 #, no-c-format
 msgid "POINT"
 msgstr "POINT"
 
 #. Tag: entry
-#: reference_output.xml:1353 reference_output.xml:1354
+#: reference_output.xml:1358 reference_output.xml:1359
 #, no-c-format
 msgid "outputs the space delimited coordinates"
 msgstr "produit les coordonnées délimitées par l'espace"
 
 #. Tag: entry
-#: reference_output.xml:1357
+#: reference_output.xml:1362
 #, no-c-format
 msgid "(MULTI) POLYGON, POLYHEDRALSURFACE"
 msgstr "(MULTI) POLYGON, POLYHEDRALSURFACE"
 
 #. Tag: entry
-#: reference_output.xml:1358
+#: reference_output.xml:1363
 #, no-c-format
 msgid "Invalid X3D markup"
 msgstr ""
 
 #. Tag: entry
-#: reference_output.xml:1359
+#: reference_output.xml:1364
 #, no-c-format
 msgid "IndexedFaceSet (inner rings currently output as another faceset)"
 msgstr ""
@@ -3245,48 +3239,48 @@ msgstr ""
 "forme d'un autre jeu de faces)"
 
 #. Tag: entry
-#: reference_output.xml:1362
+#: reference_output.xml:1367
 #, no-c-format
 msgid "<entry>TIN</entry>"
 msgstr "<entry>TIN</entry>"
 
 #. Tag: entry
-#: reference_output.xml:1363
+#: reference_output.xml:1368
 #, no-c-format
 msgid "TriangleSet2D (Not Yet Implemented)"
 msgstr "TriangleSet2D (Pas encore implémenté)"
 
 #. Tag: entry
-#: reference_output.xml:1364
+#: reference_output.xml:1369
 #, no-c-format
 msgid "IndexedTriangleSet"
 msgstr "IndexedTriangleSet"
 
 #. Tag: para
-#: reference_output.xml:1369
+#: reference_output.xml:1374
 #, no-c-format
 msgid ""
 "2D geometry support not yet complete. Inner rings currently just drawn as "
 "separate polygons. We are working on these."
 msgstr ""
-"La prise en charge de la géométrie 2D n'est pas encore terminée. Les anneaux"
-" intérieurs sont actuellement dessinés comme des polygones séparés. Nous y "
+"La prise en charge de la géométrie 2D n'est pas encore terminée. Les anneaux "
+"intérieurs sont actuellement dessinés comme des polygones séparés. Nous y "
 "travaillons."
 
 #. Tag: para
-#: reference_output.xml:1370
+#: reference_output.xml:1375
 #, no-c-format
 msgid ""
 "Lots of advancements happening in 3D space particularly with <ulink "
 "url=\"https://www.web3d.org/wiki/index.php/X3D_and_HTML5\">X3D Integration "
 "with HTML5</ulink>"
 msgstr ""
-"De nombreuses avancées ont lieu dans l'espace 3D, en particulier avec <ulink"
-" url=\"https://www.web3d.org/wiki/index.php/X3D_and_HTML5\">X3D Integration "
+"De nombreuses avancées ont lieu dans l'espace 3D, en particulier avec <ulink "
+"url=\"https://www.web3d.org/wiki/index.php/X3D_and_HTML5\">X3D Integration "
 "with HTML5</ulink>"
 
 #. Tag: para
-#: reference_output.xml:1371
+#: reference_output.xml:1376
 #, no-c-format
 msgid ""
 "There is also a nice open source X3D viewer you can use to view rendered "
@@ -3294,14 +3288,14 @@ msgid ""
 "freewrl.sourceforge.net/</ulink> binaries available for Mac, Linux, and "
 "Windows. Use the FreeWRL_Launcher packaged to view the geometries."
 msgstr ""
-"Il existe également une visionneuse X3D open source que vous pouvez utiliser"
-" pour visualiser les géométries rendues. Des binaires Wrl <ulink "
-"url=\"http://freewrl.sourceforge.net/\">http://freewrl.sourceforge.net/</ulink>"
-" gratuits sont disponibles pour Mac, Linux et Windows. Utilisez le "
-"FreeWRL_Launcher pour visualiser les géométries."
+"Il existe également une visionneuse X3D open source que vous pouvez utiliser "
+"pour visualiser les géométries rendues. Des binaires Wrl <ulink url=\"http://"
+"freewrl.sourceforge.net/\">http://freewrl.sourceforge.net/</ulink> gratuits "
+"sont disponibles pour Mac, Linux et Windows. Utilisez le FreeWRL_Launcher "
+"pour visualiser les géométries."
 
 #. Tag: para
-#: reference_output.xml:1372
+#: reference_output.xml:1377
 #, no-c-format
 msgid ""
 "Also check out <ulink url=\"https://git.osgeo.org/gitea/robe/"
@@ -3309,19 +3303,19 @@ msgid ""
 "this function and <ulink url=\"http://www.x3dom.org/\">x3dDom html/js open "
 "source toolkit</ulink>."
 msgstr ""
-"Consultez également <ulink "
-"url=\"https://git.osgeo.org/gitea/robe/postgis_x3d_viewer\">PostGIS "
-"minimalist X3D viewer</ulink> qui utilise cette fonction et <ulink "
-"url=\"http://www.x3dom.org/\">x3dDom html/js open source toolkit</ulink>."
+"Consultez également <ulink url=\"https://git.osgeo.org/gitea/robe/"
+"postgis_x3d_viewer\">PostGIS minimalist X3D viewer</ulink> qui utilise cette "
+"fonction et <ulink url=\"http://www.x3dom.org/\">x3dDom html/js open source "
+"toolkit</ulink>."
 
 #. Tag: para
-#: reference_output.xml:1373
+#: reference_output.xml:1378
 #, no-c-format
 msgid "Availability: 2.0.0: ISO-IEC-19776-1.2-X3DEncodings-XML"
 msgstr "Disponibilité : 2.0.0: ISO-IEC-19776-1.2-X3DEncodings-XML"
 
 #. Tag: para
-#: reference_output.xml:1374
+#: reference_output.xml:1379
 #, no-c-format
 msgid ""
 "Enhanced: 2.2.0: Support for GeoCoordinates and axis (x/y, long/lat) "
@@ -3331,7 +3325,7 @@ msgstr ""
 "l'inversion des axes (x/y, long/lat). Voir les options pour plus de détails."
 
 #. Tag: title
-#: reference_output.xml:1386
+#: reference_output.xml:1391
 #, no-c-format
 msgid ""
 "Example: Create a fully functional X3D document - This will generate a cube "
@@ -3339,7 +3333,7 @@ msgid ""
 msgstr ""
 
 #. Tag: programlisting
-#: reference_output.xml:1387
+#: reference_output.xml:1392
 #, no-c-format
 msgid ""
 "<![CDATA[SELECT '<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
@@ -3389,24 +3383,24 @@ msgid ""
 msgstr ""
 
 #. Tag: title
-#: reference_output.xml:1390
+#: reference_output.xml:1395
 #, no-c-format
 msgid "PostGIS buildings"
 msgstr ""
 
 #. Tag: para
-#: reference_output.xml:1391
+#: reference_output.xml:1396
 #, no-c-format
 msgid ""
 "Copy and paste the output of this query to <ulink url=\"http://postgis.net/"
 "docs/support/viewers/x3d_viewer.htm\">x3d scene viewer</ulink> and click Show"
 msgstr ""
-"Copiez et collez le résultat de cette requête dans <ulink "
-"url=\"http://postgis.net/docs/support/viewers/x3d_viewer.htm\">x3d scene "
-"viewer</ulink> et cliquez sur Show"
+"Copiez et collez le résultat de cette requête dans <ulink url=\"http://"
+"postgis.net/docs/support/viewers/x3d_viewer.htm\">x3d scene viewer</ulink> "
+"et cliquez sur Show"
 
 #. Tag: programlisting
-#: reference_output.xml:1396
+#: reference_output.xml:1401
 #, no-c-format
 msgid ""
 "<![CDATA[SELECT string_agg('<Shape>' || ST_AsX3D(ST_Extrude(geom, 0,0, "
@@ -3420,19 +3414,19 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_output.xml:1402
+#: reference_output.xml:1407
 #, no-c-format
 msgid "Buildings formed by subdividing PostGIS and extrusion"
 msgstr ""
 
 #. Tag: title
-#: reference_output.xml:1407
+#: reference_output.xml:1412
 #, no-c-format
 msgid "Example: An Octagon elevated 3 Units and decimal precision of 6"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_output.xml:1408
+#: reference_output.xml:1413
 #, no-c-format
 msgid ""
 "SELECT ST_AsX3D(\n"
@@ -3451,13 +3445,13 @@ msgid ""
 msgstr ""
 
 #. Tag: title
-#: reference_output.xml:1411
+#: reference_output.xml:1416
 #, no-c-format
 msgid "Example: TIN"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_output.xml:1412
+#: reference_output.xml:1417
 #, no-c-format
 msgid ""
 "<![CDATA[SELECT ST_AsX3D(ST_GeomFromEWKT('TIN (((\n"
@@ -3480,13 +3474,13 @@ msgid ""
 msgstr ""
 
 #. Tag: title
-#: reference_output.xml:1415
+#: reference_output.xml:1420
 #, no-c-format
 msgid "Example: Closed multilinestring (the boundary of a polygon with holes)"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_output.xml:1416
+#: reference_output.xml:1421
 #, no-c-format
 msgid ""
 "<![CDATA[SELECT ST_AsX3D(\n"
@@ -3507,19 +3501,19 @@ msgid ""
 msgstr ""
 
 #. Tag: refname
-#: reference_output.xml:1422
+#: reference_output.xml:1427
 #, no-c-format
 msgid "ST_GeoHash"
 msgstr "ST_GeoHash"
 
 #. Tag: refpurpose
-#: reference_output.xml:1424
+#: reference_output.xml:1429
 #, no-c-format
 msgid "Return a GeoHash representation of the geometry."
 msgstr "Retourne une représentation GeoHash de la géométrie."
 
 #. Tag: funcprototype
-#: reference_output.xml:1429
+#: reference_output.xml:1434
 #, no-c-format
 msgid ""
 "<funcdef>text <function>ST_GeoHash</function></funcdef> "
@@ -3533,7 +3527,7 @@ msgstr ""
 "<parameter>maxchars=full_precision_of_point</parameter></paramdef>"
 
 #. Tag: para
-#: reference_output.xml:1440
+#: reference_output.xml:1445
 #, no-c-format
 msgid ""
 "Return a GeoHash representation (<ulink url=\"http://en.wikipedia.org/wiki/"
@@ -3544,7 +3538,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_output.xml:1442
+#: reference_output.xml:1447
 #, no-c-format
 msgid ""
 "If no <varname>maxchars</varname> is specified ST_GeoHash returns a GeoHash "
@@ -3558,7 +3552,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_output.xml:1444
+#: reference_output.xml:1449
 #, no-c-format
 msgid ""
 "If <varname>maxchars</varname> is specified ST_GeoHash returns a GeoHash "
@@ -3568,13 +3562,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_output.xml:1446
+#: reference_output.xml:1451
 #, no-c-format
 msgid "Availability: 1.4.0"
 msgstr "Disponibilité: 1.4.0"
 
 #. Tag: para
-#: reference_output.xml:1449
+#: reference_output.xml:1454
 #, no-c-format
 msgid ""
 "ST_GeoHash will not work with geometries that are not in geographic (lon/"
@@ -3582,7 +3576,7 @@ msgid ""
 msgstr ""
 
 #. Tag: programlisting
-#: reference_output.xml:1457
+#: reference_output.xml:1462
 #, no-c-format
 msgid ""
 "<![CDATA[SELECT ST_GeoHash(ST_SetSRID(ST_Point(-126,48),4326));\n"
@@ -3598,3 +3592,14 @@ msgid ""
 " c0w3h\n"
 "                ]]>"
 msgstr ""
+
+#, no-c-format
+#~ msgid ""
+#~ "Return a FlatGeobuf representation (<ulink url=\"http://flatgeobuf."
+#~ "org\">http://flatgeobuf.org</ulink>) of a set of rows corresponding to a "
+#~ "FeatureCollection. NOTE: PostgreSQL bytea cannot exceed 1GB."
+#~ msgstr ""
+#~ "Renvoie une représentation FlatGeobuf (<ulink url=\"http://flatgeobuf."
+#~ "org\">http://flatgeobuf.org</ulink>) d'un ensemble de lignes "
+#~ "correspondant à une FeatureCollection. REMARQUE : les octets PostgreSQL "
+#~ "ne peuvent pas dépasser 1 Go."

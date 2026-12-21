@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2022-07-13 19:13+0000\n"
+"POT-Creation-Date: 2026-12-21 17:11+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <kde-i18n-doc@kde.org>\n"
@@ -68,8 +68,7 @@ msgstr ""
 #: reference_operator.xml:1361 reference_operator.xml:1422
 #: reference_operator.xml:1483 reference_operator.xml:1547
 #: reference_operator.xml:1633 reference_operator.xml:1708
-#: reference_operator.xml:1769 reference_operator.xml:1823
-#: reference_operator.xml:1888
+#: reference_operator.xml:1769 reference_operator.xml:1822
 #, no-c-format
 msgid "Description"
 msgstr ""
@@ -189,8 +188,7 @@ msgstr ""
 #: reference_operator.xml:1380 reference_operator.xml:1441
 #: reference_operator.xml:1502 reference_operator.xml:1575
 #: reference_operator.xml:1672 reference_operator.xml:1730
-#: reference_operator.xml:1787 reference_operator.xml:1850
-#: reference_operator.xml:1906
+#: reference_operator.xml:1787 reference_operator.xml:1849
 #, no-c-format
 msgid "See Also"
 msgstr ""
@@ -1851,7 +1849,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:1645 reference_operator.xml:1838
+#: reference_operator.xml:1645 reference_operator.xml:1837
 #, no-c-format
 msgid ""
 "Index only kicks in if one of the geometries is a constant (not in a "
@@ -2125,7 +2123,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:1773 reference_operator.xml:1892
+#: reference_operator.xml:1773
 #, no-c-format
 msgid ""
 "This operand will make use of any indexes that may be available on the "
@@ -2200,11 +2198,11 @@ msgstr ""
 #: reference_operator.xml:1796
 #, no-c-format
 msgid ""
-"Returns the n-D distance between the centroids of A and B bounding boxes."
+"Returns the n-D distance between the A and B geometries or bounding boxes."
 msgstr ""
 
 #. Tag: funcprototype
-#: reference_operator.xml:1804
+#: reference_operator.xml:1803
 #, no-c-format
 msgid ""
 "<funcdef>double precision <function>&lt;&lt;-&gt;&gt;</function></funcdef> "
@@ -2213,7 +2211,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:1825
+#: reference_operator.xml:1824
 #, no-c-format
 msgid ""
 "The <varname>&lt;&lt;-&gt;&gt;</varname> operator returns the n-D "
@@ -2223,7 +2221,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:1832
+#: reference_operator.xml:1831
 #, no-c-format
 msgid ""
 "This operand will make use of n-D GiST indexes that may be available on the "
@@ -2233,59 +2231,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_operator.xml:1844 reference_operator.xml:1901
+#: reference_operator.xml:1843
 #, no-c-format
 msgid "Availability: 2.2.0 -- KNN only available for PostgreSQL 9.1+"
-msgstr ""
-
-#. Tag: para
-#: reference_operator.xml:1851
-#, no-c-format
-msgid ", <xref linkend=\"geometry_distance_knn\"/>"
-msgstr ""
-
-#. Tag: refname
-#: reference_operator.xml:1860
-#, no-c-format
-msgid "&lt;&lt;#&gt;&gt;"
-msgstr ""
-
-#. Tag: refpurpose
-#: reference_operator.xml:1862
-#, no-c-format
-msgid "Returns the n-D distance between A and B bounding boxes."
-msgstr ""
-
-#. Tag: funcprototype
-#: reference_operator.xml:1869
-#, no-c-format
-msgid ""
-"<funcdef>double precision <function>&lt;&lt;#&gt;&gt;</function></funcdef> "
-"<paramdef> <type>geometry </type> <parameter>A</parameter> </paramdef> "
-"<paramdef> <type>geometry </type> <parameter>B</parameter> </paramdef>"
-msgstr ""
-
-#. Tag: para
-#: reference_operator.xml:1890
-#, no-c-format
-msgid ""
-"The <varname>&lt;&lt;#&gt;&gt;</varname> operator returns distance between "
-"two floating point bounding boxes, possibly reading them from a spatial "
-"index (PostgreSQL 9.1+ required). Useful for doing nearest neighbor "
-"<emphasis role=\"strong\">approximate</emphasis> distance ordering."
-msgstr ""
-
-#. Tag: para
-#: reference_operator.xml:1895
-#, no-c-format
-msgid ""
-"Index only kicks in if one of the geometries is a constant e.g. ORDER BY "
-"(ST_GeomFromText('POINT(1 2)') &lt;&lt;#&gt;&gt; geom) instead of g1.geom "
-"&lt;&lt;#&gt;&gt;."
-msgstr ""
-
-#. Tag: para
-#: reference_operator.xml:1907
-#, no-c-format
-msgid ", <xref linkend=\"geometry_distance_box\"/>"
 msgstr ""

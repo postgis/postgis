@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PostGIS\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2022-05-03 02:58+0000\n"
+"POT-Creation-Date: 2026-12-21 17:11+0000\n"
 "PO-Revision-Date: 2022-05-12 13:42+0000\n"
 "Last-Translator: Andreas Schild <andreas.schild@bfw.gv.at>\n"
 "Language-Team: German <https://weblate.osgeo.org/projects/postgis/"
@@ -434,8 +434,8 @@ msgstr ""
 msgid ""
 "This function does not ensure that the result is valid. In particular, a "
 "collection containing adjacent or overlapping Polygons will create an "
-"invalid MultiPolygon. This situation can be checked with <xref linkend="
-"\"ST_IsValid\"/> and repaired with <xref linkend=\"ST_MakeValid\"/>."
+"invalid MultiPolygon. This situation can be checked with <xref "
+"linkend=\"ST_IsValid\"/> and repaired with <xref linkend=\"ST_MakeValid\"/>."
 msgstr ""
 
 #. Tag: para
@@ -636,8 +636,8 @@ msgstr ""
 #. Tag: para
 #: reference_editor.xml:265
 #, no-c-format
-msgid "1: Symmetric (orientation idependent) output."
-msgstr "1: Symmetrische (orientierungsunabhängige) Ausgabe."
+msgid "1: Symmetric (orientation independent) output."
+msgstr ""
 
 #. Tag: para
 #: reference_editor.xml:268
@@ -3012,8 +3012,8 @@ msgstr ""
 #: reference_editor.xml:1523
 #, no-c-format
 msgid ""
-"The returned geometry might lose its simplicity (see <xref linkend="
-"\"ST_IsSimple\"/>)."
+"The returned geometry might lose its simplicity (see <xref "
+"linkend=\"ST_IsSimple\"/>)."
 msgstr ""
 "Die zurückgegebene Geometrie kann ihre Simplizität verlieren (siehe <xref "
 "linkend=\"ST_IsSimple\"/>)."
@@ -3172,12 +3172,12 @@ msgstr ""
 #: reference_editor.xml:1610
 #, no-c-format
 msgid ""
-"The returned geometry might lose its simplicity (see <xref linkend="
-"\"ST_IsSimple\"/>) and validity (see <xref linkend=\"ST_IsValid\"/>)."
+"The returned geometry might lose its simplicity (see <xref "
+"linkend=\"ST_IsSimple\"/>) and validity (see <xref linkend=\"ST_IsValid\"/>)."
 msgstr ""
-"Die zurückgegebene Geometrie kann ihre Simplizität (see <xref linkend="
-"\"ST_IsSimple\"/>) und Valididät (see <xref linkend=\"ST_IsValid\"/>) "
-"verlieren."
+"Die zurückgegebene Geometrie kann ihre Simplizität (see <xref "
+"linkend=\"ST_IsSimple\"/>) und Valididät (see <xref linkend=\"ST_IsValid\"/"
+">) verlieren."
 
 #. Tag: para
 #: reference_editor.xml:1616
@@ -3450,6 +3450,10 @@ msgstr ""
 "--------------------\n"
 " POINT ZM (0 0 0 4)\n"
 "                 ]]>"
+
+#, no-c-format
+#~ msgid "1: Symmetric (orientation idependent) output."
+#~ msgstr "1: Symmetrische (orientierungsunabhängige) Ausgabe."
 
 #~ msgid ""
 #~ "Returns a version of the given geometry with duplicated points removed."

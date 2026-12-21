@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PostGIS\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2021-09-11 01:55+0000\n"
+"POT-Creation-Date: 2026-12-21 17:11+0000\n"
 "PO-Revision-Date: 2022-05-07 19:23+0000\n"
 "Last-Translator: Regina Obe <regina@arrival3d.com>\n"
 "Language-Team: Spanish <https://weblate.osgeo.org/projects/postgis/"
@@ -38,8 +38,8 @@ msgstr ""
 "Esta es una bifurcación <ulink url=\"http://www.pagcgeo.org/docs/html/"
 "pagc-11.html\">del estandarizador PAGC</ulink> (el código original para esta "
 "parte era <ulink url=\"http://sourceforge.net/p/pagc/code/360/tree/branches/"
-"sew-refactor/postgresql\">el estandarizador de direcciones PAGC PostgreSQL"
-"</ulink>)."
+"sew-refactor/postgresql\">el estandarizador de direcciones PAGC PostgreSQL</"
+"ulink>)."
 
 #. Tag: para
 #: extras_address_standardizer.xml:5
@@ -89,11 +89,11 @@ msgstr ""
 #: extras_address_standardizer.xml:8
 #, no-c-format
 msgid ""
-"For installation instructions refer to: <xref linkend="
-"\"installing_pagc_address_standardizer\"/>."
+"For installation instructions refer to: <xref "
+"linkend=\"installing_pagc_address_standardizer\"/>."
 msgstr ""
-"Para instrucciones de instalación, consulte: <xref linkend="
-"\"installing_pagc_address_standardizer\"/>."
+"Para instrucciones de instalación, consulte: <xref "
+"linkend=\"installing_pagc_address_standardizer\"/>."
 
 #. Tag: title
 #: extras_address_standardizer.xml:9
@@ -224,18 +224,18 @@ msgstr ""
 "Un tipo compuesto que consta de elementos de una dirección. Este es el tipo "
 "de retorno de la <xref linkend=\"standardize_address\"/>función. Algunas "
 "descripciones de los elementos se han tomado de <ulink url=\"http://www."
-"pagcgeo.org/docs/html/pagc-12.html#ss12.1\">Atributos postales de PAGC."
-"</ulink>"
+"pagcgeo.org/docs/html/pagc-12.html#ss12.1\">Atributos postales de PAGC.</"
+"ulink>"
 
 #. Tag: para
 #: extras_address_standardizer.xml:51
 #, no-c-format
 msgid ""
-"The token numbers denote the output reference number in the <xref linkend="
-"\"rulestab\"/>."
+"The token numbers denote the output reference number in the <xref "
+"linkend=\"rulestab\"/>."
 msgstr ""
-"Los números de token indican el número de referencia de salida<xref linkend="
-"\"rulestab\"/>"
+"Los números de token indican el número de referencia de salida<xref "
+"linkend=\"rulestab\"/>"
 
 #. Tag: para
 #: extras_address_standardizer.xml:52 extras_address_standardizer.xml:593
@@ -587,8 +587,8 @@ msgstr ""
 #: extras_address_standardizer.xml:168
 #, no-c-format
 msgid ""
-"Numbers for corresponding output tokens are listed in <xref linkend=\"stdaddr"
-"\"/>."
+"Numbers for corresponding output tokens are listed in <xref "
+"linkend=\"stdaddr\"/>."
 msgstr ""
 
 #. Tag: title
@@ -623,8 +623,8 @@ msgstr "AMPERS"
 #: extras_address_standardizer.xml:181
 #, no-c-format
 msgid ""
-"(13). The ampersand (&amp;) is frequently used to abbreviate the word \"and"
-"\"."
+"(13). The ampersand (&amp;) is frequently used to abbreviate the word "
+"\"and\"."
 msgstr ""
 "(13). El ampersand (&amp;) se utiliza frecuentemente para abreviar la letra "
 "\"y\"."
@@ -847,7 +847,7 @@ msgstr "TYPE"
 #: extras_address_standardizer.xml:296
 #, no-c-format
 msgid ""
-"(2). Words and abbreviation used to denote street typess. For example: "
+"(2). Words and abbreviations used to denote street types. For example: "
 "<emphasis>ST</emphasis> or <emphasis>AVE</emphasis>."
 msgstr ""
 
@@ -861,7 +861,7 @@ msgstr "UNITH"
 #: extras_address_standardizer.xml:303
 #, no-c-format
 msgid ""
-"(16). Words and abbreviation used to denote internal subaddresses. For "
+"(16). Words and abbreviations used to denote internal subaddresses. For "
 "example, <emphasis>APT</emphasis> or <emphasis>UNIT</emphasis>."
 msgstr ""
 
@@ -1647,8 +1647,8 @@ msgstr ""
 #: extras_address_standardizer.xml:684
 #, no-c-format
 msgid ""
-", <xref linkend=\"rulestab\"/>, <xref linkend=\"lextab\"/>, <xref linkend="
-"\"gaztab\"/>, <xref linkend=\"Pagc_Normalize_Address\"/>"
+", <xref linkend=\"rulestab\"/>, <xref linkend=\"lextab\"/>, <xref "
+"linkend=\"gaztab\"/>, <xref linkend=\"Pagc_Normalize_Address\"/>"
 msgstr ""
-", <xref linkend=\"rulestab\"/>, <xref linkend=\"lextab\"/>, <xref linkend="
-"\"gaztab\"/>, <xref linkend=\"Pagc_Normalize_Address\"/>"
+", <xref linkend=\"rulestab\"/>, <xref linkend=\"lextab\"/>, <xref "
+"linkend=\"gaztab\"/>, <xref linkend=\"Pagc_Normalize_Address\"/>"

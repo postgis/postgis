@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PostGIS\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2021-09-11 01:55+0000\n"
+"POT-Creation-Date: 2026-12-21 17:11+0000\n"
 "PO-Revision-Date: 2018-07-23 18:00+0000\n"
 "Last-Translator: Regina Obe\n"
 "Language-Team: Korean (Korea) (http://www.transifex.com/postgis/postgis/"
@@ -82,8 +82,7 @@ msgstr ""
 #: reference_operator.xml:1361 reference_operator.xml:1422
 #: reference_operator.xml:1483 reference_operator.xml:1547
 #: reference_operator.xml:1633 reference_operator.xml:1708
-#: reference_operator.xml:1769 reference_operator.xml:1823
-#: reference_operator.xml:1888
+#: reference_operator.xml:1769 reference_operator.xml:1822
 #, no-c-format
 msgid "Description"
 msgstr "설명"
@@ -221,8 +220,7 @@ msgstr ""
 #: reference_operator.xml:1380 reference_operator.xml:1441
 #: reference_operator.xml:1502 reference_operator.xml:1575
 #: reference_operator.xml:1672 reference_operator.xml:1730
-#: reference_operator.xml:1787 reference_operator.xml:1850
-#: reference_operator.xml:1906
+#: reference_operator.xml:1787 reference_operator.xml:1849
 #, no-c-format
 msgid "See Also"
 msgstr "참고"
@@ -232,14 +230,16 @@ msgstr "참고"
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_Extent\"/>, <xref linkend=\"ST_Geometry_Overabove\"/>, "
-"<xref linkend=\"ST_Geometry_Overright\"/>, <xref linkend="
-"\"ST_Geometry_Overbelow\"/>, <xref linkend=\"ST_Geometry_Overleft\"/>, <xref "
-"linkend=\"ST_Geometry_Contain\"/>, <xref linkend=\"ST_Geometry_Contained\"/>"
+"<xref linkend=\"ST_Geometry_Overright\"/>, <xref "
+"linkend=\"ST_Geometry_Overbelow\"/>, <xref linkend=\"ST_Geometry_Overleft\"/"
+">, <xref linkend=\"ST_Geometry_Contain\"/>, <xref "
+"linkend=\"ST_Geometry_Contained\"/>"
 msgstr ""
 ", <xref linkend=\"ST_Extent\"/>, <xref linkend=\"ST_Geometry_Overabove\"/>, "
-"<xref linkend=\"ST_Geometry_Overright\"/>, <xref linkend="
-"\"ST_Geometry_Overbelow\"/>, <xref linkend=\"ST_Geometry_Overleft\"/>, <xref "
-"linkend=\"ST_Geometry_Contain\"/>, <xref linkend=\"ST_Geometry_Contained\"/>"
+"<xref linkend=\"ST_Geometry_Overright\"/>, <xref "
+"linkend=\"ST_Geometry_Overbelow\"/>, <xref linkend=\"ST_Geometry_Overleft\"/"
+">, <xref linkend=\"ST_Geometry_Contain\"/>, <xref "
+"linkend=\"ST_Geometry_Contained\"/>"
 
 #. Tag: refname
 #: reference_operator.xml:92
@@ -316,12 +316,13 @@ msgstr ""
 #: reference_operator.xml:139 reference_operator.xml:200
 #, no-c-format
 msgid ""
-", <xref linkend=\"overlaps_box2df_box2df\"/>, <xref linkend="
-"\"contains_geometry_box2df\"/>, <xref linkend=\"contains_box2df_geometry\"/"
-">, <xref linkend=\"contains_box2df_box2df\"/>, <xref linkend="
-"\"is_contained_geometry_box2df\"/>, <xref linkend="
-"\"is_contained_box2df_geometry\"/>, <xref linkend="
-"\"is_contained_box2df_box2df\"/>"
+", <xref linkend=\"overlaps_box2df_box2df\"/>, <xref "
+"linkend=\"contains_geometry_box2df\"/>, <xref "
+"linkend=\"contains_box2df_geometry\"/>, <xref "
+"linkend=\"contains_box2df_box2df\"/>, <xref "
+"linkend=\"is_contained_geometry_box2df\"/>, <xref "
+"linkend=\"is_contained_box2df_geometry\"/>, <xref "
+"linkend=\"is_contained_box2df_box2df\"/>"
 msgstr ""
 
 #. Tag: refname
@@ -430,12 +431,13 @@ msgstr ""
 #: reference_operator.xml:261
 #, no-c-format
 msgid ""
-", <xref linkend=\"overlaps_box2df_geometry\"/>, <xref linkend="
-"\"contains_geometry_box2df\"/>, <xref linkend=\"contains_box2df_geometry\"/"
-">, <xref linkend=\"contains_box2df_box2df\"/>, <xref linkend="
-"\"is_contained_geometry_box2df\"/>, <xref linkend="
-"\"is_contained_box2df_geometry\"/>, <xref linkend="
-"\"is_contained_box2df_box2df\"/>"
+", <xref linkend=\"overlaps_box2df_geometry\"/>, <xref "
+"linkend=\"contains_geometry_box2df\"/>, <xref "
+"linkend=\"contains_box2df_geometry\"/>, <xref "
+"linkend=\"contains_box2df_box2df\"/>, <xref "
+"linkend=\"is_contained_geometry_box2df\"/>, <xref "
+"linkend=\"is_contained_box2df_geometry\"/>, <xref "
+"linkend=\"is_contained_box2df_box2df\"/>"
 msgstr ""
 
 #. Tag: refname
@@ -813,11 +815,13 @@ msgstr ""
 #: reference_operator.xml:556
 #, no-c-format
 msgid ""
-", <xref linkend=\"ST_Geometry_Overabove\"/>, <xref linkend="
-"\"ST_Geometry_Overright\"/>, <xref linkend=\"ST_Geometry_Overbelow\"/>"
+", <xref linkend=\"ST_Geometry_Overabove\"/>, <xref "
+"linkend=\"ST_Geometry_Overright\"/>, <xref linkend=\"ST_Geometry_Overbelow\"/"
+">"
 msgstr ""
-", <xref linkend=\"ST_Geometry_Overabove\"/>, <xref linkend="
-"\"ST_Geometry_Overright\"/>, <xref linkend=\"ST_Geometry_Overbelow\"/>"
+", <xref linkend=\"ST_Geometry_Overabove\"/>, <xref "
+"linkend=\"ST_Geometry_Overright\"/>, <xref linkend=\"ST_Geometry_Overbelow\"/"
+">"
 
 #. Tag: refname
 #: reference_operator.xml:566
@@ -901,11 +905,11 @@ msgstr ""
 #: reference_operator.xml:617
 #, no-c-format
 msgid ""
-", <xref linkend=\"ST_Geometry_Overabove\"/>, <xref linkend="
-"\"ST_Geometry_Overright\"/>, <xref linkend=\"ST_Geometry_Overleft\"/>"
+", <xref linkend=\"ST_Geometry_Overabove\"/>, <xref "
+"linkend=\"ST_Geometry_Overright\"/>, <xref linkend=\"ST_Geometry_Overleft\"/>"
 msgstr ""
-", <xref linkend=\"ST_Geometry_Overabove\"/>, <xref linkend="
-"\"ST_Geometry_Overright\"/>, <xref linkend=\"ST_Geometry_Overleft\"/>"
+", <xref linkend=\"ST_Geometry_Overabove\"/>, <xref "
+"linkend=\"ST_Geometry_Overright\"/>, <xref linkend=\"ST_Geometry_Overleft\"/>"
 
 #. Tag: refname
 #: reference_operator.xml:627
@@ -990,11 +994,11 @@ msgstr ""
 #: reference_operator.xml:675
 #, no-c-format
 msgid ""
-", <xref linkend=\"ST_Geometry_Overabove\"/>, <xref linkend="
-"\"ST_Geometry_Overbelow\"/>, <xref linkend=\"ST_Geometry_Overleft\"/>"
+", <xref linkend=\"ST_Geometry_Overabove\"/>, <xref "
+"linkend=\"ST_Geometry_Overbelow\"/>, <xref linkend=\"ST_Geometry_Overleft\"/>"
 msgstr ""
-", <xref linkend=\"ST_Geometry_Overabove\"/>, <xref linkend="
-"\"ST_Geometry_Overbelow\"/>, <xref linkend=\"ST_Geometry_Overleft\"/>"
+", <xref linkend=\"ST_Geometry_Overabove\"/>, <xref "
+"linkend=\"ST_Geometry_Overbelow\"/>, <xref linkend=\"ST_Geometry_Overleft\"/>"
 
 #. Tag: refname
 #: reference_operator.xml:685
@@ -1224,8 +1228,8 @@ msgid ""
 "same coordinates, in the same order, are considered equal by this operator. "
 "For \"spatial equality\", that ignores things like coordinate order, and can "
 "detect features that cover the same spatial area with different "
-"representations, use <xref linkend=\"ST_OrderingEquals\"/> or <xref linkend="
-"\"ST_Equals\"/>"
+"representations, use <xref linkend=\"ST_OrderingEquals\"/> or <xref "
+"linkend=\"ST_Equals\"/>"
 msgstr ""
 
 #. Tag: para
@@ -1242,8 +1246,8 @@ msgstr ""
 #, no-c-format
 msgid ""
 "Changed: 2.4.0, in prior versions this was bounding box equality not a "
-"geometric equality. If you need bounding box equality, use <xref linkend="
-"\"ST_Geometry_Same\"/> instead."
+"geometric equality. If you need bounding box equality, use <xref "
+"linkend=\"ST_Geometry_Same\"/> instead."
 msgstr ""
 
 #. Tag: programlisting
@@ -1501,11 +1505,13 @@ msgstr ""
 #: reference_operator.xml:1035
 #, no-c-format
 msgid ""
-", <xref linkend=\"overlaps_box2df_geometry\"/>, <xref linkend="
-"\"overlaps_box2df_box2df\"/>, <xref linkend=\"contains_geometry_box2df\"/>, "
-"<xref linkend=\"contains_box2df_geometry\"/>, <xref linkend="
-"\"contains_box2df_box2df\"/>, <xref linkend=\"is_contained_box2df_geometry\"/"
-">, <xref linkend=\"is_contained_box2df_box2df\"/>"
+", <xref linkend=\"overlaps_box2df_geometry\"/>, <xref "
+"linkend=\"overlaps_box2df_box2df\"/>, <xref "
+"linkend=\"contains_geometry_box2df\"/>, <xref "
+"linkend=\"contains_box2df_geometry\"/>, <xref "
+"linkend=\"contains_box2df_box2df\"/>, <xref "
+"linkend=\"is_contained_box2df_geometry\"/>, <xref "
+"linkend=\"is_contained_box2df_box2df\"/>"
 msgstr ""
 
 #. Tag: refname
@@ -1558,11 +1564,13 @@ msgstr ""
 #: reference_operator.xml:1096
 #, no-c-format
 msgid ""
-", <xref linkend=\"overlaps_box2df_geometry\"/>, <xref linkend="
-"\"overlaps_box2df_box2df\"/>, <xref linkend=\"contains_geometry_box2df\"/>, "
-"<xref linkend=\"contains_box2df_geometry\"/>, <xref linkend="
-"\"contains_box2df_box2df\"/>, <xref linkend=\"is_contained_geometry_box2df\"/"
-">, <xref linkend=\"is_contained_box2df_box2df\"/>"
+", <xref linkend=\"overlaps_box2df_geometry\"/>, <xref "
+"linkend=\"overlaps_box2df_box2df\"/>, <xref "
+"linkend=\"contains_geometry_box2df\"/>, <xref "
+"linkend=\"contains_box2df_geometry\"/>, <xref "
+"linkend=\"contains_box2df_box2df\"/>, <xref "
+"linkend=\"is_contained_geometry_box2df\"/>, <xref "
+"linkend=\"is_contained_box2df_box2df\"/>"
 msgstr ""
 
 #. Tag: refname
@@ -1615,11 +1623,13 @@ msgstr ""
 #: reference_operator.xml:1157
 #, no-c-format
 msgid ""
-", <xref linkend=\"overlaps_box2df_geometry\"/>, <xref linkend="
-"\"overlaps_box2df_box2df\"/>, <xref linkend=\"contains_geometry_box2df\"/>, "
-"<xref linkend=\"contains_box2df_geometry\"/>, <xref linkend="
-"\"contains_box2df_box2df\"/>, <xref linkend=\"is_contained_geometry_box2df\"/"
-">, <xref linkend=\"is_contained_box2df_geometry\"/>"
+", <xref linkend=\"overlaps_box2df_geometry\"/>, <xref "
+"linkend=\"overlaps_box2df_box2df\"/>, <xref "
+"linkend=\"contains_geometry_box2df\"/>, <xref "
+"linkend=\"contains_box2df_geometry\"/>, <xref "
+"linkend=\"contains_box2df_box2df\"/>, <xref "
+"linkend=\"is_contained_geometry_box2df\"/>, <xref "
+"linkend=\"is_contained_box2df_geometry\"/>"
 msgstr ""
 
 #. Tag: refname
@@ -1704,11 +1714,11 @@ msgstr ""
 #: reference_operator.xml:1219
 #, no-c-format
 msgid ""
-", <xref linkend=\"ST_Geometry_Overright\"/>, <xref linkend="
-"\"ST_Geometry_Overbelow\"/>, <xref linkend=\"ST_Geometry_Overleft\"/>"
+", <xref linkend=\"ST_Geometry_Overright\"/>, <xref "
+"linkend=\"ST_Geometry_Overbelow\"/>, <xref linkend=\"ST_Geometry_Overleft\"/>"
 msgstr ""
-", <xref linkend=\"ST_Geometry_Overright\"/>, <xref linkend="
-"\"ST_Geometry_Overbelow\"/>, <xref linkend=\"ST_Geometry_Overleft\"/>"
+", <xref linkend=\"ST_Geometry_Overright\"/>, <xref "
+"linkend=\"ST_Geometry_Overbelow\"/>, <xref linkend=\"ST_Geometry_Overleft\"/>"
 
 #. Tag: refname
 #: reference_operator.xml:1229
@@ -1917,12 +1927,13 @@ msgstr ""
 #: reference_operator.xml:1382
 #, no-c-format
 msgid ""
-", <xref linkend=\"overlaps_box2df_geometry\"/>, <xref linkend="
-"\"overlaps_box2df_box2df\"/>, <xref linkend=\"contains_box2df_geometry\"/>, "
-"<xref linkend=\"contains_box2df_box2df\"/>, <xref linkend="
-"\"is_contained_geometry_box2df\"/>, <xref linkend="
-"\"is_contained_box2df_geometry\"/>, <xref linkend="
-"\"is_contained_box2df_box2df\"/>"
+", <xref linkend=\"overlaps_box2df_geometry\"/>, <xref "
+"linkend=\"overlaps_box2df_box2df\"/>, <xref "
+"linkend=\"contains_box2df_geometry\"/>, <xref "
+"linkend=\"contains_box2df_box2df\"/>, <xref "
+"linkend=\"is_contained_geometry_box2df\"/>, <xref "
+"linkend=\"is_contained_box2df_geometry\"/>, <xref "
+"linkend=\"is_contained_box2df_box2df\"/>"
 msgstr ""
 
 #. Tag: refname
@@ -1975,12 +1986,13 @@ msgstr ""
 #: reference_operator.xml:1443
 #, no-c-format
 msgid ""
-", <xref linkend=\"overlaps_box2df_geometry\"/>, <xref linkend="
-"\"overlaps_box2df_box2df\"/>, <xref linkend=\"contains_geometry_box2df\"/>, "
-"<xref linkend=\"contains_box2df_box2df\"/>, <xref linkend="
-"\"is_contained_geometry_box2df\"/>, <xref linkend="
-"\"is_contained_box2df_geometry\"/>, <xref linkend="
-"\"is_contained_box2df_box2df\"/>"
+", <xref linkend=\"overlaps_box2df_geometry\"/>, <xref "
+"linkend=\"overlaps_box2df_box2df\"/>, <xref "
+"linkend=\"contains_geometry_box2df\"/>, <xref "
+"linkend=\"contains_box2df_box2df\"/>, <xref "
+"linkend=\"is_contained_geometry_box2df\"/>, <xref "
+"linkend=\"is_contained_box2df_geometry\"/>, <xref "
+"linkend=\"is_contained_box2df_box2df\"/>"
 msgstr ""
 
 #. Tag: refname
@@ -2033,12 +2045,13 @@ msgstr ""
 #: reference_operator.xml:1504
 #, no-c-format
 msgid ""
-", <xref linkend=\"overlaps_box2df_geometry\"/>, <xref linkend="
-"\"overlaps_box2df_box2df\"/>, <xref linkend=\"contains_geometry_box2df\"/>, "
-"<xref linkend=\"contains_box2df_geometry\"/>, <xref linkend="
-"\"is_contained_geometry_box2df\"/>, <xref linkend="
-"\"is_contained_box2df_geometry\"/>, <xref linkend="
-"\"is_contained_box2df_box2df\"/>"
+", <xref linkend=\"overlaps_box2df_geometry\"/>, <xref "
+"linkend=\"overlaps_box2df_box2df\"/>, <xref "
+"linkend=\"contains_geometry_box2df\"/>, <xref "
+"linkend=\"contains_box2df_geometry\"/>, <xref "
+"linkend=\"is_contained_geometry_box2df\"/>, <xref "
+"linkend=\"is_contained_box2df_geometry\"/>, <xref "
+"linkend=\"is_contained_box2df_box2df\"/>"
 msgstr ""
 
 #. Tag: refname
@@ -2092,8 +2105,8 @@ msgid ""
 "geometric equality to only checking for bounding box equality. To complicate "
 "things it also depends on if you have done a hard or soft upgrade which "
 "behavior your database has. To find out which behavior your database has you "
-"can run the query below. To check for true equality use <xref linkend="
-"\"ST_OrderingEquals\"/> or <xref linkend=\"ST_Equals\"/>."
+"can run the query below. To check for true equality use <xref "
+"linkend=\"ST_OrderingEquals\"/> or <xref linkend=\"ST_Equals\"/>."
 msgstr ""
 
 #. Tag: programlisting
@@ -2190,7 +2203,7 @@ msgstr ""
 "는 점에서 공간 인덱스를 이용하는 다른 연산자들과는 다릅니다."
 
 #. Tag: para
-#: reference_operator.xml:1645 reference_operator.xml:1838
+#: reference_operator.xml:1645 reference_operator.xml:1837
 #, no-c-format
 msgid ""
 "Index only kicks in if one of the geometries is a constant (not in a "
@@ -2205,8 +2218,8 @@ msgstr ""
 #: reference_operator.xml:1646
 #, fuzzy, no-c-format
 msgid ""
-"Refer to <ulink url=\"https://postgis.net/workshops/postgis-intro/knn.html"
-"\">PostGIS workshop: Nearest-Neighbor Searching</ulink> for a detailed "
+"Refer to <ulink url=\"https://postgis.net/workshops/postgis-intro/knn."
+"html\">PostGIS workshop: Nearest-Neighbor Searching</ulink> for a detailed "
 "example."
 msgstr ""
 "실제 사용례를 살펴보려면 <ulink url=\"http://workshops.opengeo.org/postgis-"
@@ -2462,11 +2475,11 @@ msgid ""
 "for doing nearest neighbor searches using an N-dimensional index (requires "
 "PostgreSQL 9.5.0 or higher)."
 msgstr ""
-"<varname>|=|</varname> 연산자는 두 궤도(<xref linkend=\"ST_IsValidTrajectory"
-"\"/> 참조) 사이의 3차원 거리를 반환합니다. 이 연산자는 <xref linkend="
-"\"ST_DistanceCPA\"/> 함수와 동일하지만, 연산자이기 때문에 (PostgreSQL 9.5.0 "
-"이상 버전이 필요한) N차원 인덱스를 이용하는 최근접(nearest neightbor) 탐색을 "
-"실행하는 데 사용할 수 있습니다."
+"<varname>|=|</varname> 연산자는 두 궤도(<xref "
+"linkend=\"ST_IsValidTrajectory\"/> 참조) 사이의 3차원 거리를 반환합니다. 이 "
+"연산자는 <xref linkend=\"ST_DistanceCPA\"/> 함수와 동일하지만, 연산자이기 때"
+"문에 (PostgreSQL 9.5.0 이상 버전이 필요한) N차원 인덱스를 이용하는 최근접"
+"(nearest neightbor) 탐색을 실행하는 데 사용할 수 있습니다."
 
 #. Tag: para
 #: reference_operator.xml:1718
@@ -2547,11 +2560,11 @@ msgstr ""
 #: reference_operator.xml:1731
 #, no-c-format
 msgid ""
-", <xref linkend=\"ST_ClosestPointOfApproach\"/>, <xref linkend="
-"\"ST_IsValidTrajectory\"/>"
+", <xref linkend=\"ST_ClosestPointOfApproach\"/>, <xref "
+"linkend=\"ST_IsValidTrajectory\"/>"
 msgstr ""
-", <xref linkend=\"ST_ClosestPointOfApproach\"/>, <xref linkend="
-"\"ST_IsValidTrajectory\"/>"
+", <xref linkend=\"ST_ClosestPointOfApproach\"/>, <xref "
+"linkend=\"ST_IsValidTrajectory\"/>"
 
 #. Tag: refname
 #: reference_operator.xml:1741
@@ -2583,8 +2596,8 @@ msgstr ""
 msgid ""
 "The <varname>&lt;#&gt;</varname> operator returns distance between two "
 "floating point bounding boxes, possibly reading them from a spatial index "
-"(PostgreSQL 9.1+ required). Useful for doing nearest neighbor <emphasis role="
-"\"strong\">approximate</emphasis> distance ordering."
+"(PostgreSQL 9.1+ required). Useful for doing nearest neighbor <emphasis "
+"role=\"strong\">approximate</emphasis> distance ordering."
 msgstr ""
 "<varname>&lt;#&gt;</varname> 연산자는 두 부동소수점(floating point) 경계 상"
 "자 사이의 거리를 반환합니다. 공간 인덱스(PostgreSQL 9.1 이상 버전 필요)로부"
@@ -2592,7 +2605,7 @@ msgstr ""
 "치</emphasis> 거리의 순서를 정렬하는 데 유용합니다."
 
 #. Tag: para
-#: reference_operator.xml:1773 reference_operator.xml:1892
+#: reference_operator.xml:1773
 #, no-c-format
 msgid ""
 "This operand will make use of any indexes that may be available on the "
@@ -2705,11 +2718,11 @@ msgstr "&lt;&lt;-&gt;&gt;"
 #: reference_operator.xml:1796
 #, no-c-format
 msgid ""
-"Returns the n-D distance between the centroids of A and B bounding boxes."
-msgstr "A 경계 상자와 B의 경계 상자의 중심점 사이의 N차원 거리를 반환합니다."
+"Returns the n-D distance between the A and B geometries or bounding boxes."
+msgstr ""
 
 #. Tag: funcprototype
-#: reference_operator.xml:1804
+#: reference_operator.xml:1803
 #, no-c-format
 msgid ""
 "<funcdef>double precision <function>&lt;&lt;-&gt;&gt;</function></funcdef> "
@@ -2721,20 +2734,20 @@ msgstr ""
 "<paramdef> <type>geometry </type> <parameter>B</parameter> </paramdef>"
 
 #. Tag: para
-#: reference_operator.xml:1825
+#: reference_operator.xml:1824
 #, no-c-format
 msgid ""
 "The <varname>&lt;&lt;-&gt;&gt;</varname> operator returns the n-D "
 "(euclidean) distance between the centroids of the bounding boxes of two "
-"geometries. Useful for doing nearest neighbor <emphasis role=\"strong"
-"\">approximate</emphasis> distance ordering."
+"geometries. Useful for doing nearest neighbor <emphasis "
+"role=\"strong\">approximate</emphasis> distance ordering."
 msgstr ""
 "<varname>&lt;&lt;-&gt;&gt;</varname> 연산자는 두 도형의 경계 상자의 중심점 사"
 "이의 N차 (유클리드) 거리를 반환합니다. 최근접 <emphasis role=\"strong\">근사"
 "치</emphasis> 거리의 순서를 정렬하는 데 유용합니다."
 
 #. Tag: para
-#: reference_operator.xml:1832
+#: reference_operator.xml:1831
 #, no-c-format
 msgid ""
 "This operand will make use of n-D GiST indexes that may be available on the "
@@ -2747,71 +2760,66 @@ msgstr ""
 "는 점에서 공간 인덱스를 이용하는 다른 연산자들과는 다릅니다."
 
 #. Tag: para
-#: reference_operator.xml:1844 reference_operator.xml:1901
+#: reference_operator.xml:1843
 #, no-c-format
 msgid "Availability: 2.2.0 -- KNN only available for PostgreSQL 9.1+"
 msgstr ""
 "2.2.0 버전부터 사용할 수 있습니다. PostgreSQL 9.1 이상 버전에서만 KNN을 쓸 "
 "수 있습니다."
 
-#. Tag: para
-#: reference_operator.xml:1851
 #, no-c-format
-msgid ", <xref linkend=\"geometry_distance_knn\"/>"
-msgstr ", <xref linkend=\"geometry_distance_knn\"/>"
+#~ msgid ""
+#~ "Returns the n-D distance between the centroids of A and B bounding boxes."
+#~ msgstr ""
+#~ "A 경계 상자와 B의 경계 상자의 중심점 사이의 N차원 거리를 반환합니다."
 
-#. Tag: refname
-#: reference_operator.xml:1860
 #, no-c-format
-msgid "&lt;&lt;#&gt;&gt;"
-msgstr "&lt;&lt;#&gt;&gt;"
+#~ msgid ", <xref linkend=\"geometry_distance_knn\"/>"
+#~ msgstr ", <xref linkend=\"geometry_distance_knn\"/>"
 
-#. Tag: refpurpose
-#: reference_operator.xml:1862
 #, no-c-format
-msgid "Returns the n-D distance between A and B bounding boxes."
-msgstr "A와 B의 경계 상자 사이의 N차원 거리를 반환합니다."
+#~ msgid "&lt;&lt;#&gt;&gt;"
+#~ msgstr "&lt;&lt;#&gt;&gt;"
 
-#. Tag: funcprototype
-#: reference_operator.xml:1869
 #, no-c-format
-msgid ""
-"<funcdef>double precision <function>&lt;&lt;#&gt;&gt;</function></funcdef> "
-"<paramdef> <type>geometry </type> <parameter>A</parameter> </paramdef> "
-"<paramdef> <type>geometry </type> <parameter>B</parameter> </paramdef>"
-msgstr ""
-"<funcdef>double precision <function>&lt;&lt;#&gt;&gt;</function></funcdef> "
-"<paramdef> <type>geometry </type> <parameter>A</parameter> </paramdef> "
-"<paramdef> <type>geometry </type> <parameter>B</parameter> </paramdef>"
+#~ msgid "Returns the n-D distance between A and B bounding boxes."
+#~ msgstr "A와 B의 경계 상자 사이의 N차원 거리를 반환합니다."
 
-#. Tag: para
-#: reference_operator.xml:1890
 #, no-c-format
-msgid ""
-"The <varname>&lt;&lt;#&gt;&gt;</varname> operator returns distance between "
-"two floating point bounding boxes, possibly reading them from a spatial "
-"index (PostgreSQL 9.1+ required). Useful for doing nearest neighbor "
-"<emphasis role=\"strong\">approximate</emphasis> distance ordering."
-msgstr ""
-"<varname>&lt;#&gt;</varname> 연산자는 두 부동소수점(floating point) 경계 상"
-"자 사이의 거리를 반환합니다. 공간 인덱스(PostgreSQL 9.1 이상 버전 필요)로부"
-"터 경계 상자들을 읽어 올 수도 있습니다. 최근접 <emphasis role=\"strong\">근사"
-"치</emphasis> 거리의 순서를 정렬하는 데 유용합니다."
+#~ msgid ""
+#~ "<funcdef>double precision <function>&lt;&lt;#&gt;&gt;</function></"
+#~ "funcdef> <paramdef> <type>geometry </type> <parameter>A</parameter> </"
+#~ "paramdef> <paramdef> <type>geometry </type> <parameter>B</parameter> </"
+#~ "paramdef>"
+#~ msgstr ""
+#~ "<funcdef>double precision <function>&lt;&lt;#&gt;&gt;</function></"
+#~ "funcdef> <paramdef> <type>geometry </type> <parameter>A</parameter> </"
+#~ "paramdef> <paramdef> <type>geometry </type> <parameter>B</parameter> </"
+#~ "paramdef>"
 
-#. Tag: para
-#: reference_operator.xml:1895
 #, no-c-format
-msgid ""
-"Index only kicks in if one of the geometries is a constant e.g. ORDER BY "
-"(ST_GeomFromText('POINT(1 2)') &lt;&lt;#&gt;&gt; geom) instead of g1.geom "
-"&lt;&lt;#&gt;&gt;."
-msgstr ""
-"도형 가운데 하나가, 예를 들어 g1.geom &lt;&lt;#&gt;&gt;가 아니라 ORDER BY "
-"(ST_GeomFromText('POINT(1 2)') &lt;&lt;#&gt;&gt; geom)과 같이, 상수일 경우에"
-"만 인덱스의 효과가 나타납니다."
+#~ msgid ""
+#~ "The <varname>&lt;&lt;#&gt;&gt;</varname> operator returns distance "
+#~ "between two floating point bounding boxes, possibly reading them from a "
+#~ "spatial index (PostgreSQL 9.1+ required). Useful for doing nearest "
+#~ "neighbor <emphasis role=\"strong\">approximate</emphasis> distance "
+#~ "ordering."
+#~ msgstr ""
+#~ "<varname>&lt;#&gt;</varname> 연산자는 두 부동소수점(floating point) 경계 "
+#~ "상자 사이의 거리를 반환합니다. 공간 인덱스(PostgreSQL 9.1 이상 버전 필요)"
+#~ "로부터 경계 상자들을 읽어 올 수도 있습니다. 최근접 <emphasis "
+#~ "role=\"strong\">근사치</emphasis> 거리의 순서를 정렬하는 데 유용합니다."
 
-#. Tag: para
-#: reference_operator.xml:1907
 #, no-c-format
-msgid ", <xref linkend=\"geometry_distance_box\"/>"
-msgstr ", <xref linkend=\"geometry_distance_box\"/>"
+#~ msgid ""
+#~ "Index only kicks in if one of the geometries is a constant e.g. ORDER BY "
+#~ "(ST_GeomFromText('POINT(1 2)') &lt;&lt;#&gt;&gt; geom) instead of g1.geom "
+#~ "&lt;&lt;#&gt;&gt;."
+#~ msgstr ""
+#~ "도형 가운데 하나가, 예를 들어 g1.geom &lt;&lt;#&gt;&gt;가 아니라 ORDER BY "
+#~ "(ST_GeomFromText('POINT(1 2)') &lt;&lt;#&gt;&gt; geom)과 같이, 상수일 경우"
+#~ "에만 인덱스의 효과가 나타납니다."
+
+#, no-c-format
+#~ msgid ", <xref linkend=\"geometry_distance_box\"/>"
+#~ msgstr ", <xref linkend=\"geometry_distance_box\"/>"

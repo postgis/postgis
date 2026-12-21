@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PostGIS\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2021-09-11 01:55+0000\n"
+"POT-Creation-Date: 2026-12-21 17:11+0000\n"
 "PO-Revision-Date: 2022-06-14 09:50+0000\n"
 "Last-Translator: Teramoto Ikuhiro <yellow@affrc.go.jp>\n"
 "Language-Team: Japanese <https://weblate.osgeo.org/projects/postgis/"
@@ -35,8 +35,8 @@ msgid ""
 "postgresql\">PAGC PostgreSQL Address Standardizer</ulink>)."
 msgstr ""
 "これは、<ulink url=\"http://www.pagcgeo.org/docs/html/pagc-11.html\">PAGC "
-"standardizer</ulink>から分かれたものです (オリジナルのコードは<ulink url="
-"\"http://sourceforge.net/p/pagc/code/360/tree/branches/sew-refactor/"
+"standardizer</ulink>から分かれたものです (オリジナルのコードは<ulink "
+"url=\"http://sourceforge.net/p/pagc/code/360/tree/branches/sew-refactor/"
 "postgresql\">PAGC PostgreSQL Address Standardizer</ulink>にあります)。"
 
 #. Tag: para
@@ -63,11 +63,13 @@ msgid ""
 "contains gaz, lex, and rules tables for US data. This extensions can be "
 "installed via: <code>CREATE EXTENSION address_standardizer_data_us;</code>"
 msgstr ""
-"コードは、<code>address_standardizer</code>という名前の、一つのPostgreSQLエクステンションとしてビルドされます。"
-"<code>CREATE EXTENSION address_standardizer;</code>でインストールできます。address_standa"
-"rdizerエクステンションとともに、<code>address_standardizer_data_us</code>というサンプルデータのエクステンシ"
-"ョンがビルドされます。これには、アメリカのgaz, lexとrulesテーブルデータがあります。このエクステンションは<code>CREATE "
-"EXTENSION address_standardizer_data_us;</code>でインストールできます。"
+"コードは、<code>address_standardizer</code>という名前の、一つのPostgreSQLエク"
+"ステンションとしてビルドされます。<code>CREATE EXTENSION "
+"address_standardizer;</code>でインストールできます。address_standardizerエク"
+"ステンションとともに、<code>address_standardizer_data_us</code>というサンプル"
+"データのエクステンションがビルドされます。これには、アメリカのgaz, lexとrules"
+"テーブルデータがあります。このエクステンションは<code>CREATE EXTENSION "
+"address_standardizer_data_us;</code>でインストールできます。"
 
 #. Tag: para
 #: extras_address_standardizer.xml:7
@@ -83,11 +85,11 @@ msgstr ""
 #: extras_address_standardizer.xml:8
 #, no-c-format
 msgid ""
-"For installation instructions refer to: <xref linkend="
-"\"installing_pagc_address_standardizer\"/>."
+"For installation instructions refer to: <xref "
+"linkend=\"installing_pagc_address_standardizer\"/>."
 msgstr ""
-"インストール手順については、<xref linkend="
-"\"installing_pagc_address_standardizer\"/>を参照してください。"
+"インストール手順については、<xref "
+"linkend=\"installing_pagc_address_standardizer\"/>を参照してください。"
 
 #. Tag: title
 #: extras_address_standardizer.xml:9
@@ -211,16 +213,16 @@ msgid ""
 "for elements are borrowed from <ulink url=\"http://www.pagcgeo.org/docs/html/"
 "pagc-12.html#ss12.1\">PAGC Postal Attributes</ulink>."
 msgstr ""
-"住所の要素からなる複合型です。<xref linkend=\"standardize_address\"/> 関数が返す型です。"
-"要素の記述のいくつかは<ulink url=\"http://www.pagcgeo.org/docs/html/pagc-12.html#ss12."
-"1\">PAGC Postal Attributes</ulink>から借りています。"
+"住所の要素からなる複合型です。<xref linkend=\"standardize_address\"/> 関数が"
+"返す型です。要素の記述のいくつかは<ulink url=\"http://www.pagcgeo.org/docs/"
+"html/pagc-12.html#ss12.1\">PAGC Postal Attributes</ulink>から借りています。"
 
 #. Tag: para
 #: extras_address_standardizer.xml:51
 #, no-c-format
 msgid ""
-"The token numbers denote the output reference number in the <xref linkend="
-"\"rulestab\"/>."
+"The token numbers denote the output reference number in the <xref "
+"linkend=\"rulestab\"/>."
 msgstr ""
 "トークン番号は、<xref linkend=\"rulestab\"/>内の出力参照番号を示します。"
 
@@ -260,8 +262,8 @@ msgid ""
 "is a text (token number <code>1</code>): This is the street number on a "
 "street. Example <emphasis>75</emphasis> in <code>75 State Street</code>."
 msgstr ""
-"文字列 (トークン番号<code>1</code>): ストリートの番号です。<code>75 State Street</code>では "
-"<emphasis>75</emphasis>にあたります。"
+"文字列 (トークン番号<code>1</code>): ストリートの番号です。<code>75 State "
+"Street</code>では <emphasis>75</emphasis>にあたります。"
 
 #. Tag: term
 #: extras_address_standardizer.xml:65 extras_address_standardizer.xml:400
@@ -335,8 +337,9 @@ msgid ""
 "street type following the root street name. Example <emphasis>STREET</"
 "emphasis> in <code>75 State Street</code>."
 msgstr ""
-"文字列 (トークン番号 <code>6</code>): St, Ave, Cir等の後置詞の種別です。ストリート名に続いて記述されるものです。"
-"<code>75 State Street</code>では<emphasis>STREET</emphasis>が該当します。"
+"文字列 (トークン番号 <code>6</code>): St, Ave, Cir等の後置詞の種別です。スト"
+"リート名に続いて記述されるものです。<code>75 State Street</code>では"
+"<emphasis>STREET</emphasis>が該当します。"
 
 #. Tag: term
 #: extras_address_standardizer.xml:88 extras_address_standardizer.xml:423
@@ -369,8 +372,8 @@ msgid ""
 "is text (token number <code>8</code>): RURAL ROUTE . Example <emphasis>7</"
 "emphasis> in <code>RR 7</code>."
 msgstr ""
-"文字列 (トークン番号 <code>8</code>): RURAL ROUTE (地方集配路線)。<emphasis>8</"
-"emphasis>が<code>RR 7</code>では該当します。"
+"文字列 (トークン番号 <code>8</code>): RURAL ROUTE (地方集配路線)。"
+"<emphasis>8</emphasis>が<code>RR 7</code>では該当します。"
 
 #. Tag: term
 #: extras_address_standardizer.xml:98
@@ -600,8 +603,8 @@ msgstr ""
 #: extras_address_standardizer.xml:168
 #, no-c-format
 msgid ""
-"Numbers for corresponding output tokens are listed in <xref linkend=\"stdaddr"
-"\"/>."
+"Numbers for corresponding output tokens are listed in <xref "
+"linkend=\"stdaddr\"/>."
 msgstr "対応する出力トークンは<xref linkend=\"stdaddr\"/>に挙げています。"
 
 #. Tag: title
@@ -639,9 +642,11 @@ msgstr "AMPERS"
 #: extras_address_standardizer.xml:181
 #, no-c-format
 msgid ""
-"(13). The ampersand (&amp;) is frequently used to abbreviate the word \"and"
-"\"."
-msgstr "(13) アンパサンド (&amp;)は、\"and\"という語を短縮するために、よく使われます。"
+"(13). The ampersand (&amp;) is frequently used to abbreviate the word "
+"\"and\"."
+msgstr ""
+"(13) アンパサンド (&amp;)は、\"and\"という語を短縮するために、よく使われま"
+"す。"
 
 #. Tag: term
 #: extras_address_standardizer.xml:186
@@ -865,11 +870,9 @@ msgstr "TYPE"
 #: extras_address_standardizer.xml:296
 #, no-c-format
 msgid ""
-"(2). Words and abbreviation used to denote street typess. For example: "
+"(2). Words and abbreviations used to denote street types. For example: "
 "<emphasis>ST</emphasis> or <emphasis>AVE</emphasis>."
 msgstr ""
-"(2) ストリート種別を示す語または略語です。たとえば<emphasis>ST</emphasis>や"
-"<emphasis>AVE</emphasis>です。"
 
 #. Tag: term
 #: extras_address_standardizer.xml:301 extras_address_standardizer.xml:461
@@ -881,11 +884,9 @@ msgstr "UNITH"
 #: extras_address_standardizer.xml:303
 #, no-c-format
 msgid ""
-"(16). Words and abbreviation used to denote internal subaddresses. For "
+"(16). Words and abbreviations used to denote internal subaddresses. For "
 "example, <emphasis>APT</emphasis> or <emphasis>UNIT</emphasis>."
 msgstr ""
-"(16) 内部の部分住所を示す語または略語です。たとえば<emphasis>APT</emphasis>や"
-"<emphasis>UNIT</emphasis>です。"
 
 #. Tag: emphasis
 #: extras_address_standardizer.xml:308
@@ -1226,8 +1227,8 @@ msgid ""
 "(token number <code>14</code>): The <emphasis role=\"bold\">BOX</emphasis> "
 "in <code>BOX 3B</code>"
 msgstr ""
-"(トークン番号 <code>14</code>): <code>BOX 3B</code>内の <emphasis role=\"bold\""
-">BOX</emphasis>にあたります。"
+"(トークン番号 <code>14</code>): <code>BOX 3B</code>内の <emphasis "
+"role=\"bold\">BOX</emphasis>にあたります。"
 
 #. Tag: term
 #: extras_address_standardizer.xml:451
@@ -1242,8 +1243,8 @@ msgid ""
 "(token number <code>15</code>): The <emphasis role=\"bold\">3B</emphasis> in "
 "<code>BOX 3B</code>"
 msgstr ""
-"(トークン番号 <code>15</code>): <code>BOX 3B</code>内の<emphasis role=\"bold"
-"\">3B</emphasis>にあたります。"
+"(トークン番号 <code>15</code>): <code>BOX 3B</code>内の<emphasis "
+"role=\"bold\">3B</emphasis>にあたります。"
 
 #. Tag: para
 #: extras_address_standardizer.xml:458
@@ -1252,8 +1253,8 @@ msgid ""
 "(token number <code>8</code>): The <emphasis role=\"bold\">RR</emphasis> in "
 "<code>RR 7</code>"
 msgstr ""
-"(トークン番号 <code>8</code>): <code>RR 7</code>内の<emphasis role=\"bold"
-"\">RR</emphasis>にあたります。"
+"(トークン番号 <code>8</code>): <code>RR 7</code>内の<emphasis "
+"role=\"bold\">RR</emphasis>にあたります。"
 
 #. Tag: para
 #: extras_address_standardizer.xml:463
@@ -1262,8 +1263,8 @@ msgid ""
 "(token number <code>16</code>): The <emphasis role=\"bold\">APT</emphasis> "
 "in <code>APT 3B</code>"
 msgstr ""
-"(トークン番号 <code>16</code>): <code>APT 3B</code>内の<emphasis role=\"bold"
-"\">APT</emphasis>にあたります。"
+"(トークン番号 <code>16</code>): <code>APT 3B</code>内の<emphasis "
+"role=\"bold\">APT</emphasis>にあたります。"
 
 #. Tag: term
 #: extras_address_standardizer.xml:466
@@ -1278,8 +1279,8 @@ msgid ""
 "(token number <code>17</code>): The <emphasis role=\"bold\">3B</emphasis> in "
 "<code>APT 3B</code>"
 msgstr ""
-"(トークン番号<code>17</code>): <code>APT 3B</code>内の<emphasis role=\"bold"
-"\">3B</emphasis>にあたります。"
+"(トークン番号<code>17</code>): <code>APT 3B</code>内の<emphasis "
+"role=\"bold\">3B</emphasis>にあたります。"
 
 #. Tag: term
 #: extras_address_standardizer.xml:471
@@ -1307,8 +1308,8 @@ msgid ""
 "with (a) input tokens ( See <xref linkend=\"rule_input_tokens\"/>) and (b) "
 "standardized representations."
 msgstr ""
-"lexテーブルは英数字の入力をクラス分けして (a) 入力トークン (<xref linkend=\"rule_input_tokens\"/> 参照)"
-"と (b) 標準化表現 とに関連付けます。"
+"lexテーブルは英数字の入力をクラス分けして (a) 入力トークン (<xref "
+"linkend=\"rule_input_tokens\"/> 参照)と (b) 標準化表現 とに関連付けます。"
 
 #. Tag: para
 #: extras_address_standardizer.xml:487
@@ -1319,9 +1320,10 @@ msgid ""
 "standardized representations. Things you will find in these tables are "
 "<code>ONE</code> mapped to stdword: <code>1</code>."
 msgstr ""
-"lex (lexiconの略語)テーブルは、英数入力を分類し、入力を (a) <xref linkend=\"rule_input_tokens\"/"
-">および (b) 標準化された表現、に関連付けます。これらのテーブルで発見した物は、<code>ONE</code>がstdwordでは<code>1</"
-"code>に対応付けされます。"
+"lex (lexiconの略語)テーブルは、英数入力を分類し、入力を (a) <xref "
+"linkend=\"rule_input_tokens\"/>および (b) 標準化された表現、に関連付けます。"
+"これらのテーブルで発見した物は、<code>ONE</code>がstdwordでは<code>1</code>に"
+"対応付けされます。"
 
 #. Tag: para
 #: extras_address_standardizer.xml:489
@@ -1397,9 +1399,9 @@ msgid ""
 "(a) input tokens ( See <xref linkend=\"rule_input_tokens\"/>) and (b) "
 "standardized representations."
 msgstr ""
-"gazテーブルは、地名を標準化し、入力と、(a)入力トークン (<xref linkend="
-"\"rule_input_tokens\"/>を参照して下さい)および (b) 標準化された表現とを関連付"
-"けるために使われます。"
+"gazテーブルは、地名を標準化し、入力と、(a)入力トークン (<xref "
+"linkend=\"rule_input_tokens\"/>を参照して下さい)および (b) 標準化された表現と"
+"を関連付けるために使われます。"
 
 #. Tag: para
 #: extras_address_standardizer.xml:529
@@ -1410,8 +1412,9 @@ msgid ""
 "standardized representations. For example if you are in US, you may load "
 "these with State Names and associated abbreviations."
 msgstr ""
-"gaz (gazeteerの略語)テーブルは、地名を分類し、入力を (a) <xref linkend=\"rule_input_tokens\"/"
-">および (b) 標準化された表現、に関連付けます。たとえば、米国にいる場合には、州名と略称を持つものをダウンロードできます。"
+"gaz (gazeteerの略語)テーブルは、地名を分類し、入力を (a) <xref "
+"linkend=\"rule_input_tokens\"/>および (b) 標準化された表現、に関連付けます。"
+"たとえば、米国にいる場合には、州名と略称を持つものをダウンロードできます。"
 
 #. Tag: para
 #: extras_address_standardizer.xml:531
@@ -1468,10 +1471,11 @@ msgid ""
 "emphasis>, <emphasis>state</emphasis>, <emphasis>zip</emphasis>, "
 "<emphasis>zipplus</emphasis>, <emphasis>country</emphasis>."
 msgstr ""
-"一つの住所を入力に取り、<emphasis>num</emphasis>、<emphasis>street</emphasis>、<emphasis>st"
-"reet2</emphasis>、<emphasis>address1</emphasis>、<emphasis>city</emphasis>、<emp"
-"hasis>state</emphasis>、<emphasis>zip</emphasis>、<emphasis>zipplus</emphasis>、"
-"<emphasis>country</emphasis>からなるレコードを一つ返します。"
+"一つの住所を入力に取り、<emphasis>num</emphasis>、<emphasis>street</"
+"emphasis>、<emphasis>street2</emphasis>、<emphasis>address1</emphasis>、"
+"<emphasis>city</emphasis>、<emphasis>state</emphasis>、<emphasis>zip</"
+"emphasis>、<emphasis>zipplus</emphasis>、<emphasis>country</emphasis>からなる"
+"レコードを一つ返します。"
 
 #. Tag: para
 #: extras_address_standardizer.xml:592 extras_address_standardizer.xml:654
@@ -1644,8 +1648,8 @@ msgid ""
 "linkend=\"rulestab\"/> table names and an address."
 msgstr ""
 "指定された<xref linkend=\"lextab\"/>、<xref linkend=\"gaztab\"/>および<xref "
-"linkend=\"rulestab\"/>のテーブルを使って、入力住所を<xref linkend=\"stdaddr"
-"\"/>形式で返します。"
+"linkend=\"rulestab\"/>のテーブルを使って、入力住所を<xref "
+"linkend=\"stdaddr\"/>形式で返します。"
 
 #. Tag: para
 #: extras_address_standardizer.xml:650
@@ -1750,7 +1754,8 @@ msgid ""
 "Make easier to read we'll dump output using hstore extension CREATE "
 "EXTENSION hstore; you need to install"
 msgstr ""
-"読みやすくするために、hstoreエクステンションを使ってダンプします。必要なら CREATE EXTENSION hstore; を実行します。"
+"読みやすくするために、hstoreエクステンションを使ってダンプします。必要なら "
+"CREATE EXTENSION hstore; を実行します。"
 
 #. Tag: programlisting
 #: extras_address_standardizer.xml:671
@@ -1834,8 +1839,24 @@ msgstr ""
 #: extras_address_standardizer.xml:684
 #, no-c-format
 msgid ""
-", <xref linkend=\"rulestab\"/>, <xref linkend=\"lextab\"/>, <xref linkend="
-"\"gaztab\"/>, <xref linkend=\"Pagc_Normalize_Address\"/>"
+", <xref linkend=\"rulestab\"/>, <xref linkend=\"lextab\"/>, <xref "
+"linkend=\"gaztab\"/>, <xref linkend=\"Pagc_Normalize_Address\"/>"
 msgstr ""
-", <xref linkend=\"rulestab\"/>, <xref linkend=\"lextab\"/>, <xref linkend="
-"\"gaztab\"/>, <xref linkend=\"Pagc_Normalize_Address\"/>"
+", <xref linkend=\"rulestab\"/>, <xref linkend=\"lextab\"/>, <xref "
+"linkend=\"gaztab\"/>, <xref linkend=\"Pagc_Normalize_Address\"/>"
+
+#, no-c-format
+#~ msgid ""
+#~ "(2). Words and abbreviation used to denote street typess. For example: "
+#~ "<emphasis>ST</emphasis> or <emphasis>AVE</emphasis>."
+#~ msgstr ""
+#~ "(2) ストリート種別を示す語または略語です。たとえば<emphasis>ST</emphasis>"
+#~ "や<emphasis>AVE</emphasis>です。"
+
+#, no-c-format
+#~ msgid ""
+#~ "(16). Words and abbreviation used to denote internal subaddresses. For "
+#~ "example, <emphasis>APT</emphasis> or <emphasis>UNIT</emphasis>."
+#~ msgstr ""
+#~ "(16) 内部の部分住所を示す語または略語です。たとえば<emphasis>APT</"
+#~ "emphasis>や<emphasis>UNIT</emphasis>です。"

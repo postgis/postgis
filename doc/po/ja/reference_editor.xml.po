@@ -9,7 +9,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PostGIS\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2022-05-03 02:58+0000\n"
+"POT-Creation-Date: 2026-12-21 17:11+0000\n"
 "PO-Revision-Date: 2022-09-09 06:55+0000\n"
 "Last-Translator: Teramoto Ikuhiro <yellow@affrc.go.jp>\n"
 "Language-Team: Japanese <https://weblate.osgeo.org/projects/postgis/"
@@ -332,8 +332,8 @@ msgstr ""
 "マルチポリゴンの結果は妥当性チェックを行いません。ポリゴン要素が隣接やオーバ"
 "ラップしている場合には、結果ジオメトリは不正となります (たとえば、この関数を"
 "<xref linkend=\"ST_Split\"/>の結果に適用すると発生します)。この状況に陥ってい"
-"るかは<xref linkend=\"ST_IsValid\"/>で確認でき、<xref linkend=\"ST_MakeValid"
-"\"/>で修復できます。"
+"るかは<xref linkend=\"ST_IsValid\"/>で確認でき、<xref "
+"linkend=\"ST_MakeValid\"/>で修復できます。"
 
 #. Tag: para
 #: reference_editor.xml:120
@@ -509,8 +509,8 @@ msgstr ""
 msgid ""
 "This function does not ensure that the result is valid. In particular, a "
 "collection containing adjacent or overlapping Polygons will create an "
-"invalid MultiPolygon. This situation can be checked with <xref linkend="
-"\"ST_IsValid\"/> and repaired with <xref linkend=\"ST_MakeValid\"/>."
+"invalid MultiPolygon. This situation can be checked with <xref "
+"linkend=\"ST_IsValid\"/> and repaired with <xref linkend=\"ST_MakeValid\"/>."
 msgstr ""
 "この関数は結果ジオメトリの妥当性を保証されず、隣接やオーバラップする複数ポリ"
 "ゴンからは不正なMULTIPOLYGONが生成されます。この状況に陥っているかは<xref "
@@ -742,8 +742,8 @@ msgstr ""
 #. Tag: para
 #: reference_editor.xml:265
 #, no-c-format
-msgid "1: Symmetric (orientation idependent) output."
-msgstr "1: 対称となる (方向独立)出力。"
+msgid "1: Symmetric (orientation independent) output."
+msgstr ""
 
 #. Tag: para
 #: reference_editor.xml:268
@@ -2438,9 +2438,9 @@ msgid ""
 "regardless of the disk space used by a geometry."
 msgstr ""
 "ジオメトリのディスク上のサイズだけが<code>ST_QuantizeCoordinates</code>の影響"
-"を潜在的に受けます。ジオメトリのメモリ利用を報告する<xref linkend="
-"\"ST_MemSize\"/>は、ジオメトリに使われるディスク上のサイズにかかわらず同じ値"
-"を返します。"
+"を潜在的に受けます。ジオメトリのメモリ利用を報告する<xref "
+"linkend=\"ST_MemSize\"/>は、ジオメトリに使われるディスク上のサイズにかかわら"
+"ず同じ値を返します。"
 
 #. Tag: programlisting
 #: reference_editor.xml:1122
@@ -2688,10 +2688,10 @@ msgid ""
 "GeometryCollections are processed individually. The endpoints of LineStrings "
 "are preserved."
 msgstr ""
-"重複ポイントを除いたジオメトリを返します。この関数は(MULTI)LINESTRING、(MULTI"
-")POLYGON、MULTIPOINTのみを処理しますが、全ての種類のジオメトリを与えることが"
-"できます。GEOMETRYCOLLECTIONの要素は個別に処理されます。LINESTRINGの端点は保"
-"持されます。"
+"重複ポイントを除いたジオメトリを返します。この関数は(MULTI)LINESTRING、"
+"(MULTI)POLYGON、MULTIPOINTのみを処理しますが、全ての種類のジオメトリを与える"
+"ことができます。GEOMETRYCOLLECTIONの要素は個別に処理されます。LINESTRINGの端"
+"点は保持されます。"
 
 #. Tag: para
 #: reference_editor.xml:1201
@@ -2737,8 +2737,9 @@ msgstr ""
 msgid ""
 "<emphasis role=\"bold\">Example:</emphasis> Collection elements are "
 "processed individually."
-msgstr "<emphasis role=\"bold\">例:</emphasis> "
-"ジオメトリコレクションの要素は個別に処理されます。"
+msgstr ""
+"<emphasis role=\"bold\">例:</emphasis> ジオメトリコレクションの要素は個別に処"
+"理されます。"
 
 #. Tag: programlisting
 #: reference_editor.xml:1220
@@ -2749,10 +2750,9 @@ msgid ""
 "------------------------------------------------------------------------------\n"
 " GEOMETRYCOLLECTION(LINESTRING(1 1,2 2,3 3),POINT(4 4),POINT(4 4),POINT(5 5))"
 msgstr ""
-"SELECT ST_AsText( ST_RemoveRepeatedPoints( 'GEOMETRYCOLLECTION (LINESTRING ("
-"1 1, 2 2, 2 2, 3 3), POINT (4 4), POINT (4 4), POINT (5 5))'));\n"
-"-----------------------------------------------------------------------------"
-"-\n"
+"SELECT ST_AsText( ST_RemoveRepeatedPoints( 'GEOMETRYCOLLECTION (LINESTRING "
+"(1 1, 2 2, 2 2, 3 3), POINT (4 4), POINT (4 4), POINT (5 5))'));\n"
+"------------------------------------------------------------------------------\n"
 " GEOMETRYCOLLECTION(LINESTRING(1 1,2 2,3 3),POINT(4 4),POINT(4 4),POINT(5 5))"
 
 #. Tag: para
@@ -2761,8 +2761,9 @@ msgstr ""
 msgid ""
 "<emphasis role=\"bold\">Example:</emphasis> Repeated point removal with a "
 "distance tolerance."
-msgstr "<emphasis role=\"bold\">例:</emphasis> "
-"許容距離内にある繰り返しポイントの削除。"
+msgstr ""
+"<emphasis role=\"bold\">例:</emphasis> 許容距離内にある繰り返しポイントの削"
+"除。"
 
 #. Tag: programlisting
 #: reference_editor.xml:1225
@@ -3389,11 +3390,11 @@ msgstr ""
 #: reference_editor.xml:1523
 #, no-c-format
 msgid ""
-"The returned geometry might lose its simplicity (see <xref linkend="
-"\"ST_IsSimple\"/>)."
+"The returned geometry might lose its simplicity (see <xref "
+"linkend=\"ST_IsSimple\"/>)."
 msgstr ""
-"返されるジオメトリは単純性が失われているかも知れません (<xref linkend="
-"\"ST_IsSimple\"/>を参照してください)。"
+"返されるジオメトリは単純性が失われているかも知れません (<xref "
+"linkend=\"ST_IsSimple\"/>を参照してください)。"
 
 #. Tag: para
 #: reference_editor.xml:1528
@@ -3579,12 +3580,12 @@ msgstr ""
 #: reference_editor.xml:1610
 #, no-c-format
 msgid ""
-"The returned geometry might lose its simplicity (see <xref linkend="
-"\"ST_IsSimple\"/>) and validity (see <xref linkend=\"ST_IsValid\"/>)."
+"The returned geometry might lose its simplicity (see <xref "
+"linkend=\"ST_IsSimple\"/>) and validity (see <xref linkend=\"ST_IsValid\"/>)."
 msgstr ""
-"返されるジオメトリは単純性が失われているかも知れません (<xref linkend="
-"\"ST_IsSimple\"/>を参照してください)し、妥当性が失われているかも知れません "
-"(<xref linkend=\"ST_IsValid\"/>を参照して下さい)。"
+"返されるジオメトリは単純性が失われているかも知れません (<xref "
+"linkend=\"ST_IsSimple\"/>を参照してください)し、妥当性が失われているかも知れ"
+"ません (<xref linkend=\"ST_IsValid\"/>を参照して下さい)。"
 
 #. Tag: para
 #: reference_editor.xml:1616
@@ -3853,6 +3854,10 @@ msgstr ""
 "--------------------\n"
 " POINT ZM (0 0 0 4)\n"
 "                 ]]>"
+
+#, no-c-format
+#~ msgid "1: Symmetric (orientation idependent) output."
+#~ msgstr "1: 対称となる (方向独立)出力。"
 
 #~ msgid ""
 #~ "Returns a version of the given geometry with duplicated points removed."

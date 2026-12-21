@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PostGIS\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2022-07-14 02:04+0000\n"
+"POT-Creation-Date: 2026-12-21 17:11+0000\n"
 "PO-Revision-Date: 2018-07-23 18:01+0000\n"
 "Last-Translator: Jakub Bobrowski <jbobrowski@geoinfor.pl>\n"
 "Language-Team: Polish (http://www.transifex.com/postgis/postgis/language/"
@@ -58,19 +58,19 @@ msgid ""
 msgstr ""
 
 #. Tag: title
-#: reference_measure.xml:34 reference_measure.xml:97 reference_measure.xml:181
-#: reference_measure.xml:242 reference_measure.xml:310
-#: reference_measure.xml:391 reference_measure.xml:467
-#: reference_measure.xml:517 reference_measure.xml:564
-#: reference_measure.xml:620 reference_measure.xml:692
-#: reference_measure.xml:776 reference_measure.xml:833
-#: reference_measure.xml:865 reference_measure.xml:909
-#: reference_measure.xml:963 reference_measure.xml:1049
-#: reference_measure.xml:1116 reference_measure.xml:1168
-#: reference_measure.xml:1210 reference_measure.xml:1292
-#: reference_measure.xml:1335 reference_measure.xml:1386
-#: reference_measure.xml:1421 reference_measure.xml:1468
-#: reference_measure.xml:1524 reference_measure.xml:1590
+#: reference_measure.xml:34 reference_measure.xml:98 reference_measure.xml:182
+#: reference_measure.xml:243 reference_measure.xml:311
+#: reference_measure.xml:392 reference_measure.xml:468
+#: reference_measure.xml:518 reference_measure.xml:565
+#: reference_measure.xml:621 reference_measure.xml:693
+#: reference_measure.xml:777 reference_measure.xml:834
+#: reference_measure.xml:866 reference_measure.xml:910
+#: reference_measure.xml:964 reference_measure.xml:1050
+#: reference_measure.xml:1117 reference_measure.xml:1169
+#: reference_measure.xml:1211 reference_measure.xml:1293
+#: reference_measure.xml:1336 reference_measure.xml:1387
+#: reference_measure.xml:1422 reference_measure.xml:1469
+#: reference_measure.xml:1525 reference_measure.xml:1591
 #, no-c-format
 msgid "Description"
 msgstr "Opis"
@@ -93,7 +93,7 @@ msgid "Enhanced: 2.0.0 - support for 2D polyhedral surfaces was introduced."
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:42 reference_measure.xml:408
+#: reference_measure.xml:42 reference_measure.xml:409
 #, no-c-format
 msgid ""
 "Enhanced: 2.2.0 - measurement on spheroid performed with GeographicLib for "
@@ -102,13 +102,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:43 reference_measure.xml:409
+#: reference_measure.xml:43 reference_measure.xml:410
 #, no-c-format
 msgid "Changed: 3.0.0 - does not depend on SFCGAL anymore."
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:44 reference_measure.xml:401
+#: reference_measure.xml:44 reference_measure.xml:402
 #, no-c-format
 msgid "&sfs_compliant;"
 msgstr "&sfs_compliant;"
@@ -120,9 +120,9 @@ msgid "&sqlmm_compliant; SQL-MM 3: 8.1.2, 9.5.3"
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:46 reference_measure.xml:317 reference_measure.xml:474
-#: reference_measure.xml:1061 reference_measure.xml:1175
-#: reference_measure.xml:1606
+#: reference_measure.xml:46 reference_measure.xml:318 reference_measure.xml:475
+#: reference_measure.xml:1062 reference_measure.xml:1176
+#: reference_measure.xml:1607
 #, no-c-format
 msgid "&P_support;"
 msgstr "&P_support;"
@@ -137,16 +137,16 @@ msgid ""
 msgstr ""
 
 #. Tag: title
-#: reference_measure.xml:52 reference_measure.xml:119 reference_measure.xml:199
-#: reference_measure.xml:253 reference_measure.xml:323
-#: reference_measure.xml:483 reference_measure.xml:531
-#: reference_measure.xml:581 reference_measure.xml:646
-#: reference_measure.xml:723 reference_measure.xml:876
-#: reference_measure.xml:926 reference_measure.xml:981
-#: reference_measure.xml:1065 reference_measure.xml:1130
-#: reference_measure.xml:1182 reference_measure.xml:1258
-#: reference_measure.xml:1304 reference_measure.xml:1432
-#: reference_measure.xml:1537 reference_measure.xml:1610
+#: reference_measure.xml:52 reference_measure.xml:120 reference_measure.xml:200
+#: reference_measure.xml:254 reference_measure.xml:324
+#: reference_measure.xml:484 reference_measure.xml:532
+#: reference_measure.xml:582 reference_measure.xml:647
+#: reference_measure.xml:724 reference_measure.xml:877
+#: reference_measure.xml:927 reference_measure.xml:982
+#: reference_measure.xml:1066 reference_measure.xml:1131
+#: reference_measure.xml:1183 reference_measure.xml:1259
+#: reference_measure.xml:1305 reference_measure.xml:1433
+#: reference_measure.xml:1538 reference_measure.xml:1611
 #, no-c-format
 msgid "Examples"
 msgstr "Przykłady"
@@ -222,31 +222,36 @@ msgstr ""
 #: reference_measure.xml:65
 #, no-c-format
 msgid ""
-"select ST_Area(geog) / 0.3048 ^ 2 sqft_spheroid,\n"
-"    ST_Area(geog, false) / 0.3048 ^ 2 sqft_sphere,\n"
-"    ST_Area(geog) sqm_spheroid\n"
-"from (\n"
-"         select ST_Transform(\n"
-"                    'SRID=2249;POLYGON((743238 2967416,743238 2967450,743265 "
-"2967450,743265.625 2967416,743238 2967416))'::geometry,\n"
-"                    4326\n"
-"             ) :: geography geog\n"
-"     ) as subquery;\n"
-"┌──────────────────┬──────────────────┬──────────────────┐\n"
-"│  sqft_spheroid   │   sqft_sphere    │   sqm_spheroid   │\n"
-"├──────────────────┼──────────────────┼──────────────────┤\n"
-"│ 928.684405784452 │ 927.049336105925 │ 86.2776044979692 │\n"
-"└──────────────────┴──────────────────┴──────────────────┘"
+"SELECT round((ST_Area(geog) / 0.3048 ^ 2)::numeric, 2) AS sqft_spheroid,\n"
+"       round((ST_Area(geog, false) / 0.3048 ^ 2)::numeric, 2) AS "
+"sqft_sphere,\n"
+"       round(ST_Area(geog)::numeric, 2) AS sqm_spheroid\n"
+"FROM (\n"
+"  SELECT ST_Transform(\n"
+"           'SRID=2249;POLYGON((743238 2967416,743238 2967450,\n"
+"           743265 2967450,743265.625 2967416,743238 2967416))'::geometry,\n"
+"           4326\n"
+"         )::geography AS geog\n"
+") AS subquery;"
+msgstr ""
+
+#. Tag: screen
+#: reference_measure.xml:66
+#, no-c-format
+msgid ""
+"sqft_spheroid | sqft_sphere | sqm_spheroid\n"
+"----------------+-------------+--------------\n"
+"         928.68 |      927.19 |        86.28"
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:67
+#: reference_measure.xml:68
 #, no-c-format
 msgid "If your data is in geography already:"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:68
+#: reference_measure.xml:69
 #, no-c-format
 msgid ""
 "select ST_Area(geog) / 0.3048 ^ 2 sqft,\n"
@@ -255,25 +260,25 @@ msgid ""
 msgstr ""
 
 #. Tag: title
-#: reference_measure.xml:71 reference_measure.xml:152 reference_measure.xml:213
-#: reference_measure.xml:281 reference_measure.xml:349
-#: reference_measure.xml:438 reference_measure.xml:490
-#: reference_measure.xml:538 reference_measure.xml:588
-#: reference_measure.xml:652 reference_measure.xml:750
-#: reference_measure.xml:811 reference_measure.xml:842
-#: reference_measure.xml:885 reference_measure.xml:933
-#: reference_measure.xml:1020 reference_measure.xml:1091
-#: reference_measure.xml:1141 reference_measure.xml:1188
-#: reference_measure.xml:1264 reference_measure.xml:1309
-#: reference_measure.xml:1363 reference_measure.xml:1398
-#: reference_measure.xml:1439 reference_measure.xml:1495
-#: reference_measure.xml:1563 reference_measure.xml:1636
+#: reference_measure.xml:72 reference_measure.xml:153 reference_measure.xml:214
+#: reference_measure.xml:282 reference_measure.xml:350
+#: reference_measure.xml:439 reference_measure.xml:491
+#: reference_measure.xml:539 reference_measure.xml:589
+#: reference_measure.xml:653 reference_measure.xml:751
+#: reference_measure.xml:812 reference_measure.xml:843
+#: reference_measure.xml:886 reference_measure.xml:934
+#: reference_measure.xml:1021 reference_measure.xml:1092
+#: reference_measure.xml:1142 reference_measure.xml:1189
+#: reference_measure.xml:1265 reference_measure.xml:1310
+#: reference_measure.xml:1364 reference_measure.xml:1399
+#: reference_measure.xml:1440 reference_measure.xml:1496
+#: reference_measure.xml:1564 reference_measure.xml:1637
 #, no-c-format
 msgid "See Also"
 msgstr "Zobacz także"
 
 #. Tag: para
-#: reference_measure.xml:72
+#: reference_measure.xml:73
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_GeomFromText\"/>, <xref "
@@ -282,19 +287,19 @@ msgid ""
 msgstr ""
 
 #. Tag: refname
-#: reference_measure.xml:78
+#: reference_measure.xml:79
 #, no-c-format
 msgid "ST_Azimuth"
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_measure.xml:80
+#: reference_measure.xml:81
 #, no-c-format
 msgid "Returns the north-based azimuth of a line between two points."
 msgstr ""
 
 #. Tag: funcsynopsis
-#: reference_measure.xml:83
+#: reference_measure.xml:84
 #, no-c-format
 msgid ""
 "<funcprototype> <funcdef>float <function>ST_Azimuth</function></funcdef> "
@@ -307,7 +312,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:99
+#: reference_measure.xml:100
 #, no-c-format
 msgid ""
 "Returns the azimuth in radians of the target point from the origin point, or "
@@ -319,7 +324,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:105
+#: reference_measure.xml:106
 #, no-c-format
 msgid ""
 "For the geography type, the azimuth solution is known as the <ulink "
@@ -328,7 +333,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:107
+#: reference_measure.xml:108
 #, no-c-format
 msgid ""
 "The azimuth is a mathematical concept defined as the angle between a "
@@ -338,7 +343,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:110
+#: reference_measure.xml:111
 #, no-c-format
 msgid ""
 "Azimuth can be used in conjunction with <xref linkend=\"ST_Translate\"/> to "
@@ -349,19 +354,19 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:113
+#: reference_measure.xml:114
 #, no-c-format
 msgid "Availability: 1.1.0"
 msgstr "Dostępność: 1.1.0"
 
 #. Tag: para
-#: reference_measure.xml:114
+#: reference_measure.xml:115
 #, no-c-format
 msgid "Enhanced: 2.0.0 support for geography was introduced."
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:115
+#: reference_measure.xml:116
 #, no-c-format
 msgid ""
 "Enhanced: 2.2.0 measurement on spheroid performed with GeographicLib for "
@@ -370,13 +375,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:120
+#: reference_measure.xml:121
 #, no-c-format
 msgid "Geometry Azimuth in degrees"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:121
+#: reference_measure.xml:122
 #, no-c-format
 msgid ""
 "SELECT degrees(ST_Azimuth( ST_Point(25, 45),  ST_Point(75, 100))) AS "
@@ -390,7 +395,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:131
+#: reference_measure.xml:132
 #, no-c-format
 msgid ""
 "Blue: origin Point(25,45); Green: target Point(75, 100); Yellow: Y axis or "
@@ -398,7 +403,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:141
+#: reference_measure.xml:142
 #, no-c-format
 msgid ""
 "Blue: origin Point(75, 100); Green: target Point(25, 45); Yellow: Y axis or "
@@ -406,7 +411,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:153
+#: reference_measure.xml:154
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_Point\"/>, <xref linkend=\"ST_Translate\"/>, <xref "
@@ -415,20 +420,20 @@ msgid ""
 msgstr ""
 
 #. Tag: refname
-#: reference_measure.xml:160
+#: reference_measure.xml:161
 #, no-c-format
 msgid "ST_Angle"
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_measure.xml:162
+#: reference_measure.xml:163
 #, no-c-format
 msgid ""
 "Returns the angle between two vectors defined by 3 or 4 points, or 2 lines."
 msgstr ""
 
 #. Tag: funcsynopsis
-#: reference_measure.xml:165
+#: reference_measure.xml:166
 #, no-c-format
 msgid ""
 "<funcprototype> <funcdef>float <function>ST_Angle</function></funcdef> "
@@ -443,13 +448,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:183
+#: reference_measure.xml:184
 #, no-c-format
 msgid "Computes the clockwise angle between two vectors."
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:186
+#: reference_measure.xml:187
 #, no-c-format
 msgid ""
 "<emphasis role=\"bold\">Variant 1:</emphasis> computes the angle enclosed by "
@@ -458,7 +463,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:187
+#: reference_measure.xml:188
 #, no-c-format
 msgid ""
 "<emphasis role=\"bold\">Variant 2:</emphasis> computes the angle between two "
@@ -467,7 +472,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:191
+#: reference_measure.xml:192
 #, no-c-format
 msgid ""
 "The result is a positive angle between 0 and 2&#x03C0; radians. The radian "
@@ -476,26 +481,26 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:194
+#: reference_measure.xml:195
 #, no-c-format
 msgid ""
 "Note that <varname>ST_Angle(P1,P2,P3) = ST_Angle(P2,P1,P2,P3)</varname>."
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:195
+#: reference_measure.xml:196
 #, no-c-format
 msgid "Availability: 2.5.0"
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:201
+#: reference_measure.xml:202
 #, no-c-format
 msgid "Angle between three points"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:202
+#: reference_measure.xml:203
 #, no-c-format
 msgid ""
 "SELECT degrees( ST_Angle('POINT(0 0)', 'POINT(10 10)', 'POINT(20 0)') );\n"
@@ -506,13 +511,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:204
+#: reference_measure.xml:205
 #, no-c-format
 msgid "Angle between vectors defined by four points"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:205
+#: reference_measure.xml:206
 #, no-c-format
 msgid ""
 "SELECT degrees( ST_Angle('POINT (10 10)', 'POINT (0 0)', 'POINT(90 90)', "
@@ -524,13 +529,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:207
+#: reference_measure.xml:208
 #, no-c-format
 msgid "Angle between vectors defined by the start and end points of lines"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:208
+#: reference_measure.xml:209
 #, no-c-format
 msgid ""
 "SELECT degrees( ST_Angle('LINESTRING(0 0, 0.3 0.7, 1 1)', 'LINESTRING(0 0, "
@@ -542,13 +547,13 @@ msgid ""
 msgstr ""
 
 #. Tag: refname
-#: reference_measure.xml:221
+#: reference_measure.xml:222
 #, no-c-format
 msgid "ST_ClosestPoint"
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_measure.xml:223
+#: reference_measure.xml:224
 #, no-c-format
 msgid ""
 "Returns the 2D point on g1 that is closest to g2. This is the first point of "
@@ -556,7 +561,7 @@ msgid ""
 msgstr ""
 
 #. Tag: funcprototype
-#: reference_measure.xml:229
+#: reference_measure.xml:230
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_ClosestPoint</function></funcdef> "
@@ -565,7 +570,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:244
+#: reference_measure.xml:245
 #, no-c-format
 msgid ""
 "Returns the 2-dimensional point on <varname>geom1</varname> that is closest "
@@ -574,7 +579,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:248
+#: reference_measure.xml:249
 #, no-c-format
 msgid ""
 "If you have a 3D Geometry, you may prefer to use <xref "
@@ -582,15 +587,15 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:249 reference_measure.xml:718
-#: reference_measure.xml:976 reference_measure.xml:1127
-#: reference_measure.xml:1533
+#: reference_measure.xml:250 reference_measure.xml:719
+#: reference_measure.xml:977 reference_measure.xml:1128
+#: reference_measure.xml:1534
 #, no-c-format
 msgid "Availability: 1.5.0"
 msgstr "Dostępność: 1.5.0"
 
 #. Tag: para
-#: reference_measure.xml:260
+#: reference_measure.xml:261
 #, no-c-format
 msgid ""
 "The closest point for a Point and a LineString is the point itself. The "
@@ -598,7 +603,7 @@ msgid ""
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:264
+#: reference_measure.xml:265
 #, no-c-format
 msgid ""
 "SELECT ST_AsText( ST_ClosestPoint(pt,line)) AS cp_pt_line,\n"
@@ -613,13 +618,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:272
+#: reference_measure.xml:273
 #, no-c-format
 msgid "The closest point on polygon A to polygon B"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:275
+#: reference_measure.xml:276
 #, no-c-format
 msgid ""
 "SELECT ST_AsText( ST_ClosestPoint(\n"
@@ -630,7 +635,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:283
+#: reference_measure.xml:284
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_Distance\"/>, <xref linkend=\"ST_LongestLine\"/>, <xref "
@@ -638,13 +643,13 @@ msgid ""
 msgstr ""
 
 #. Tag: refname
-#: reference_measure.xml:289
+#: reference_measure.xml:290
 #, no-c-format
 msgid "ST_3DClosestPoint"
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_measure.xml:291
+#: reference_measure.xml:292
 #, no-c-format
 msgid ""
 "Returns the 3D point on g1 that is closest to g2. This is the first point of "
@@ -652,7 +657,7 @@ msgid ""
 msgstr ""
 
 #. Tag: funcprototype
-#: reference_measure.xml:297
+#: reference_measure.xml:298
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_3DClosestPoint</function></funcdef> "
@@ -661,7 +666,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:312
+#: reference_measure.xml:313
 #, no-c-format
 msgid ""
 "Returns the 3-dimensional point on g1 that is closest to g2. This is the "
@@ -670,25 +675,25 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:315 reference_measure.xml:472
-#: reference_measure.xml:869 reference_measure.xml:922
-#: reference_measure.xml:1059 reference_measure.xml:1173
-#: reference_measure.xml:1425 reference_measure.xml:1604
+#: reference_measure.xml:316 reference_measure.xml:473
+#: reference_measure.xml:870 reference_measure.xml:923
+#: reference_measure.xml:1060 reference_measure.xml:1174
+#: reference_measure.xml:1426 reference_measure.xml:1605
 #, no-c-format
 msgid "&Z_support;"
 msgstr "&Z_support;"
 
 #. Tag: para
-#: reference_measure.xml:318 reference_measure.xml:477
-#: reference_measure.xml:1057 reference_measure.xml:1177
-#: reference_measure.xml:1483 reference_measure.xml:1602
+#: reference_measure.xml:319 reference_measure.xml:478
+#: reference_measure.xml:1058 reference_measure.xml:1178
+#: reference_measure.xml:1484 reference_measure.xml:1603
 #, no-c-format
 msgid "Availability: 2.0.0"
 msgstr "Dostępność: 2.0.0"
 
 #. Tag: para
-#: reference_measure.xml:319 reference_measure.xml:1058
-#: reference_measure.xml:1603
+#: reference_measure.xml:320 reference_measure.xml:1059
+#: reference_measure.xml:1604
 #, no-c-format
 msgid ""
 "Changed: 2.2.0 - if 2 2D geometries are input, a 2D point is returned "
@@ -697,13 +702,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:328
+#: reference_measure.xml:329
 #, no-c-format
 msgid "linestring and point -- both 3d and 2d closest point"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:329
+#: reference_measure.xml:330
 #, no-c-format
 msgid ""
 "SELECT ST_AsEWKT(ST_3DClosestPoint(line,pt)) AS cp3d_line_pt,\n"
@@ -723,13 +728,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:333
+#: reference_measure.xml:334
 #, no-c-format
 msgid "linestring and multipoint -- both 3d and 2d closest point"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:334
+#: reference_measure.xml:335
 #, no-c-format
 msgid ""
 "SELECT ST_AsEWKT(ST_3DClosestPoint(line,pt)) AS cp3d_line_pt,\n"
@@ -746,13 +751,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:338
+#: reference_measure.xml:339
 #, no-c-format
 msgid "Multilinestring and polygon both 3d and 2d closest point"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:339
+#: reference_measure.xml:340
 #, no-c-format
 msgid ""
 "SELECT ST_AsEWKT(ST_3DClosestPoint(poly, mline)) As cp3d,\n"
@@ -768,7 +773,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:351
+#: reference_measure.xml:352
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_ClosestPoint\"/>, <xref linkend=\"ST_3DDistance\"/>, "
@@ -776,19 +781,19 @@ msgid ""
 msgstr ""
 
 #. Tag: refname
-#: reference_measure.xml:357
+#: reference_measure.xml:358
 #, no-c-format
 msgid "ST_Distance"
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_measure.xml:359
+#: reference_measure.xml:360
 #, no-c-format
 msgid "Returns the distance between two geometry or geography values."
 msgstr ""
 
 #. Tag: funcsynopsis
-#: reference_measure.xml:362
+#: reference_measure.xml:363
 #, no-c-format
 msgid ""
 "<funcprototype> <funcdef>float <function>ST_Distance</function></funcdef> "
@@ -802,7 +807,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:393
+#: reference_measure.xml:394
 #, no-c-format
 msgid ""
 "For <xref linkend=\"geometry\"/> types returns the minimum 2D Cartesian "
@@ -811,7 +816,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:396
+#: reference_measure.xml:397
 #, no-c-format
 msgid ""
 "For <xref linkend=\"geography\"/> types defaults to return the minimum "
@@ -821,19 +826,19 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:402
+#: reference_measure.xml:403
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 5.1.23"
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:403
+#: reference_measure.xml:404
 #, no-c-format
 msgid "&curve_support;"
 msgstr "&curve_support;"
 
 #. Tag: para
-#: reference_measure.xml:405
+#: reference_measure.xml:406
 #, no-c-format
 msgid ""
 "Availability: 1.5.0 geography support was introduced in 1.5. Speed "
@@ -841,28 +846,28 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:406
+#: reference_measure.xml:407
 #, no-c-format
 msgid ""
-"Enhanced: 2.1.0 improved speed for geography. See <ulink url=\"http://"
-"boundlessgeo.com/2012/07/making-geography-faster/\">Making Geography faster</"
-"ulink> for details."
+"Enhanced: 2.1.0 improved speed for geography. See <ulink url=\"https://web."
+"archive.org/web/20160827203903/http://boundlessgeo.com/2012/07/making-"
+"geography-faster/\">Making Geography faster</ulink> for details."
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:407
+#: reference_measure.xml:408
 #, no-c-format
 msgid "Enhanced: 2.1.0 - support for curved geometries was introduced."
 msgstr ""
 
 #. Tag: title
-#: reference_measure.xml:413 reference_measure.xml:800
+#: reference_measure.xml:414 reference_measure.xml:801
 #, no-c-format
 msgid "Geometry Examples"
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:415
+#: reference_measure.xml:416
 #, no-c-format
 msgid ""
 "Geometry example - units in planar degrees 4326 is WGS 84 long lat, units "
@@ -870,7 +875,7 @@ msgid ""
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:416
+#: reference_measure.xml:417
 #, no-c-format
 msgid ""
 "SELECT ST_Distance(\n"
@@ -881,7 +886,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:418
+#: reference_measure.xml:419
 #, no-c-format
 msgid ""
 "Geometry example - units in meters (SRID: 3857, proportional to pixels on "
@@ -890,7 +895,7 @@ msgid ""
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:421
+#: reference_measure.xml:422
 #, no-c-format
 msgid ""
 "SELECT ST_Distance(\n"
@@ -902,7 +907,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:423
+#: reference_measure.xml:424
 #, no-c-format
 msgid ""
 "Geometry example - units in meters (SRID: 3857 as above, but corrected by "
@@ -910,7 +915,7 @@ msgid ""
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:424
+#: reference_measure.xml:425
 #, no-c-format
 msgid ""
 "SELECT ST_Distance(\n"
@@ -923,7 +928,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:426
+#: reference_measure.xml:427
 #, no-c-format
 msgid ""
 "Geometry example - units in meters (SRID: 26986 Massachusetts state plane "
@@ -931,7 +936,7 @@ msgid ""
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:427
+#: reference_measure.xml:428
 #, no-c-format
 msgid ""
 "SELECT ST_Distance(\n"
@@ -943,7 +948,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:429
+#: reference_measure.xml:430
 #, no-c-format
 msgid ""
 "Geometry example - units in meters (SRID: 2163 US National Atlas Equal area) "
@@ -951,7 +956,7 @@ msgid ""
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:430
+#: reference_measure.xml:431
 #, no-c-format
 msgid ""
 "SELECT ST_Distance(\n"
@@ -963,13 +968,13 @@ msgid ""
 msgstr ""
 
 #. Tag: title
-#: reference_measure.xml:433 reference_measure.xml:806
+#: reference_measure.xml:434 reference_measure.xml:807
 #, no-c-format
 msgid "Geography Examples"
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:434
+#: reference_measure.xml:435
 #, no-c-format
 msgid ""
 "Same as geometry example but note units in meters - use sphere for slightly "
@@ -977,7 +982,7 @@ msgid ""
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:435
+#: reference_measure.xml:436
 #, no-c-format
 msgid ""
 "SELECT ST_Distance(gg1, gg2) As spheroid_dist, ST_Distance(gg1, gg2, false) "
@@ -994,7 +999,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:440
+#: reference_measure.xml:441
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_DWithin\"/>, <xref linkend=\"ST_DistanceSphere\"/>, "
@@ -1004,13 +1009,13 @@ msgid ""
 msgstr ""
 
 #. Tag: refname
-#: reference_measure.xml:447
+#: reference_measure.xml:448
 #, no-c-format
 msgid "ST_3DDistance"
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_measure.xml:449
+#: reference_measure.xml:450
 #, no-c-format
 msgid ""
 "Returns the 3D cartesian minimum distance (based on spatial ref) between two "
@@ -1018,7 +1023,7 @@ msgid ""
 msgstr ""
 
 #. Tag: funcprototype
-#: reference_measure.xml:454
+#: reference_measure.xml:455
 #, no-c-format
 msgid ""
 "<funcdef>float <function>ST_3DDistance</function></funcdef> "
@@ -1027,7 +1032,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:469
+#: reference_measure.xml:470
 #, no-c-format
 msgid ""
 "Returns the 3-dimensional minimum cartesian distance between two geometries "
@@ -1035,13 +1040,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:475
+#: reference_measure.xml:476
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM ISO/IEC 13249-3"
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:478 reference_measure.xml:1178
+#: reference_measure.xml:479 reference_measure.xml:1179
 #, no-c-format
 msgid ""
 "Changed: 2.2.0 - In case of 2D and 3D, Z is no longer assumed to be 0 for "
@@ -1049,13 +1054,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:479
+#: reference_measure.xml:480
 #, no-c-format
 msgid "Changed: 3.0.0 - SFCGAL version removed"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:485
+#: reference_measure.xml:486
 #, no-c-format
 msgid ""
 "-- Geometry example - units in meters (SRID: 2163 US National Atlas Equal "
@@ -1081,7 +1086,7 @@ msgid ""
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:486
+#: reference_measure.xml:487
 #, no-c-format
 msgid ""
 "-- Multilinestring and polygon both 3d and 2d distance\n"
@@ -1098,7 +1103,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:492
+#: reference_measure.xml:493
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_3DClosestPoint\"/>, <xref linkend=\"ST_3DDWithin\"/>, "
@@ -1107,13 +1112,13 @@ msgid ""
 msgstr ""
 
 #. Tag: refname
-#: reference_measure.xml:498
+#: reference_measure.xml:499
 #, no-c-format
 msgid "ST_DistanceSphere"
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_measure.xml:500
+#: reference_measure.xml:501
 #, no-c-format
 msgid ""
 "Returns minimum distance in meters between two lon/lat geometries using a "
@@ -1121,7 +1126,7 @@ msgid ""
 msgstr ""
 
 #. Tag: funcprototype
-#: reference_measure.xml:507
+#: reference_measure.xml:508
 #, no-c-format
 msgid ""
 "<funcdef>float <function>ST_DistanceSphere</function></funcdef> "
@@ -1132,7 +1137,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:519
+#: reference_measure.xml:520
 #, no-c-format
 msgid ""
 "Returns minimum distance in meters between two lon/lat points. Uses a "
@@ -1142,7 +1147,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:525 reference_measure.xml:575
+#: reference_measure.xml:526 reference_measure.xml:576
 #, no-c-format
 msgid ""
 "Availability: 1.5 - support for other geometry types besides points was "
@@ -1150,14 +1155,14 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:526
+#: reference_measure.xml:527
 #, no-c-format
 msgid ""
 "Changed: 2.2.0 In prior versions this used to be called ST_Distance_Sphere"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:533
+#: reference_measure.xml:534
 #, no-c-format
 msgid ""
 "SELECT round(CAST(ST_DistanceSphere(ST_Centroid(geom), "
@@ -1182,19 +1187,19 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:540
+#: reference_measure.xml:541
 #, no-c-format
 msgid ", <xref linkend=\"ST_Distance_Spheroid\"/>"
 msgstr ""
 
 #. Tag: refname
-#: reference_measure.xml:546
+#: reference_measure.xml:547
 #, no-c-format
 msgid "ST_DistanceSpheroid"
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_measure.xml:548
+#: reference_measure.xml:549
 #, no-c-format
 msgid ""
 "Returns the minimum distance between two lon/lat geometries using a "
@@ -1202,7 +1207,7 @@ msgid ""
 msgstr ""
 
 #. Tag: funcprototype
-#: reference_measure.xml:554
+#: reference_measure.xml:555
 #, no-c-format
 msgid ""
 "<funcdef>float <function>ST_DistanceSpheroid</function></funcdef> "
@@ -1213,7 +1218,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:566
+#: reference_measure.xml:567
 #, no-c-format
 msgid ""
 "Returns minimum distance in meters between two lon/lat geometries given a "
@@ -1222,7 +1227,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:570
+#: reference_measure.xml:571
 #, no-c-format
 msgid ""
 "This function does not look at the SRID of the geometry. It assumes the "
@@ -1230,13 +1235,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:576
+#: reference_measure.xml:577
 #, no-c-format
 msgid "Changed: 2.2.0 In prior versions this was called ST_Distance_Spheroid"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:583
+#: reference_measure.xml:584
 #, no-c-format
 msgid ""
 "SELECT round(CAST(\n"
@@ -1259,25 +1264,25 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:590
+#: reference_measure.xml:591
 #, no-c-format
 msgid ", <xref linkend=\"ST_DistanceSphere\"/>"
 msgstr ""
 
 #. Tag: refname
-#: reference_measure.xml:597
+#: reference_measure.xml:598
 #, no-c-format
 msgid "ST_FrechetDistance"
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_measure.xml:599
+#: reference_measure.xml:600
 #, no-c-format
 msgid "Returns the Fréchet distance between two geometries."
 msgstr ""
 
 #. Tag: funcprototype
-#: reference_measure.xml:604
+#: reference_measure.xml:605
 #, no-c-format
 msgid ""
 "<funcdef>float <function>ST_FrechetDistance</function></funcdef> "
@@ -1288,7 +1293,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:622
+#: reference_measure.xml:623
 #, no-c-format
 msgid ""
 "Implements algorithm for computing the Fréchet distance restricted to "
@@ -1301,7 +1306,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:624
+#: reference_measure.xml:625
 #, no-c-format
 msgid ""
 "When the optional densifyFrac is specified, this function performs a segment "
@@ -1312,14 +1317,14 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:627 reference_measure.xml:707
+#: reference_measure.xml:628 reference_measure.xml:708
 #, no-c-format
 msgid ""
 "Units are in the units of the spatial reference system of the geometries."
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:631
+#: reference_measure.xml:632
 #, no-c-format
 msgid ""
 "The current implementation supports only vertices as the discrete locations. "
@@ -1327,7 +1332,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:636
+#: reference_measure.xml:637
 #, no-c-format
 msgid ""
 "The smaller densifyFrac we specify, the more acurate Fréchet distance we "
@@ -1336,19 +1341,19 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:640 reference_measure.xml:1299
+#: reference_measure.xml:641 reference_measure.xml:1300
 #, no-c-format
 msgid "Performed by the GEOS module."
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:641
+#: reference_measure.xml:642
 #, no-c-format
 msgid "Availability: 2.4.0 - requires GEOS &gt;= 3.7.0"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:647
+#: reference_measure.xml:648
 #, no-c-format
 msgid ""
 "postgres=# SELECT st_frechetdistance('LINESTRING (0 0, 100 0)'::geometry, "
@@ -1360,7 +1365,7 @@ msgid ""
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:648
+#: reference_measure.xml:649
 #, no-c-format
 msgid ""
 "SELECT st_frechetdistance('LINESTRING (0 0, 100 0)'::geometry, 'LINESTRING "
@@ -1372,19 +1377,19 @@ msgid ""
 msgstr ""
 
 #. Tag: refname
-#: reference_measure.xml:660
+#: reference_measure.xml:661
 #, no-c-format
 msgid "ST_HausdorffDistance"
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_measure.xml:662
+#: reference_measure.xml:663
 #, no-c-format
 msgid "Returns the Hausdorff distance between two geometries."
 msgstr ""
 
 #. Tag: funcsynopsis
-#: reference_measure.xml:666
+#: reference_measure.xml:667
 #, no-c-format
 msgid ""
 "<funcprototype> <funcdef>float <function>ST_HausdorffDistance</function></"
@@ -1398,7 +1403,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:694
+#: reference_measure.xml:695
 #, no-c-format
 msgid ""
 "Returns the <ulink url=\"http://en.wikipedia.org/wiki/"
@@ -1408,7 +1413,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:699
+#: reference_measure.xml:700
 #, no-c-format
 msgid ""
 "The function actually computes the \"Discrete Hausdorff Distance\". This is "
@@ -1421,7 +1426,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:711
+#: reference_measure.xml:712
 #, no-c-format
 msgid ""
 "This algorithm is NOT equivalent to the standard Hausdorff distance. "
@@ -1432,13 +1437,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:730
+#: reference_measure.xml:731
 #, no-c-format
 msgid "Hausdorff distance (red) and distance (yellow) between two lines"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:735
+#: reference_measure.xml:736
 #, no-c-format
 msgid ""
 "SELECT ST_HausdorffDistance(geomA, geomB),\n"
@@ -1453,7 +1458,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:737
+#: reference_measure.xml:738
 #, no-c-format
 msgid ""
 "<emphasis role=\"bold\">Example:</emphasis> Hausdorff distance with "
@@ -1461,7 +1466,7 @@ msgid ""
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:738
+#: reference_measure.xml:739
 #, no-c-format
 msgid ""
 "SELECT ST_HausdorffDistance(\n"
@@ -1473,7 +1478,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:740
+#: reference_measure.xml:741
 #, no-c-format
 msgid ""
 "<emphasis role=\"bold\">Example:</emphasis> For each building, find the "
@@ -1484,7 +1489,7 @@ msgid ""
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:746
+#: reference_measure.xml:747
 #, no-c-format
 msgid ""
 "SELECT DISTINCT ON (buildings.gid) buildings.gid, parcels.parcel_id\n"
@@ -1496,19 +1501,19 @@ msgid ""
 msgstr ""
 
 #. Tag: refname
-#: reference_measure.xml:758
+#: reference_measure.xml:759
 #, no-c-format
 msgid "ST_Length"
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_measure.xml:760
+#: reference_measure.xml:761
 #, no-c-format
 msgid "Returns the 2D length of a linear geometry."
 msgstr ""
 
 #. Tag: funcsynopsis
-#: reference_measure.xml:763
+#: reference_measure.xml:764
 #, no-c-format
 msgid ""
 "<funcprototype> <funcdef>float <function>ST_Length</function></funcdef> "
@@ -1521,7 +1526,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:778
+#: reference_measure.xml:779
 #, no-c-format
 msgid ""
 "For geometry types: returns the 2D Cartesian length of the geometry if it is "
@@ -1531,7 +1536,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:782
+#: reference_measure.xml:783
 #, no-c-format
 msgid ""
 "For geography types: computation is performed using the inverse geodesic "
@@ -1542,7 +1547,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:787
+#: reference_measure.xml:788
 #, no-c-format
 msgid ""
 "Currently for geometry this is an alias for ST_Length2D, but this may change "
@@ -1550,7 +1555,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:789
+#: reference_measure.xml:790
 #, no-c-format
 msgid ""
 "Changed: 2.0.0 Breaking change -- in prior versions applying this to a MULTI/"
@@ -1561,7 +1566,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:792
+#: reference_measure.xml:793
 #, no-c-format
 msgid ""
 "For geography the calculation defaults to using a spheroidal model. To use "
@@ -1569,31 +1574,31 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:793 reference_measure.xml:1346
+#: reference_measure.xml:794 reference_measure.xml:1347
 #, no-c-format
 msgid "&sfs_compliant; s2.1.5.1"
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:794
+#: reference_measure.xml:795
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 7.1.2, 9.3.4"
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:795
+#: reference_measure.xml:796
 #, no-c-format
 msgid "Availability: 1.5.0 geography support was introduced in 1.5."
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:796
+#: reference_measure.xml:797
 #, no-c-format
 msgid "&sfcgal_enhanced;"
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:801
+#: reference_measure.xml:802
 #, no-c-format
 msgid ""
 "Return length in feet for line string. Note this is in feet because "
@@ -1601,7 +1606,7 @@ msgid ""
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:803
+#: reference_measure.xml:804
 #, no-c-format
 msgid ""
 "SELECT ST_Length(ST_GeomFromText('LINESTRING(743238 2967416,743238 "
@@ -1628,13 +1633,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:807
+#: reference_measure.xml:808
 #, no-c-format
 msgid "Return length of WGS 84 geography line"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:808
+#: reference_measure.xml:809
 #, no-c-format
 msgid ""
 "-- the default calculation uses a spheroid\n"
@@ -1651,7 +1656,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:812
+#: reference_measure.xml:813
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_GeomFromEWKT\"/>, <xref linkend=\"ST_Length_Spheroid\"/"
@@ -1659,13 +1664,13 @@ msgid ""
 msgstr ""
 
 #. Tag: refname
-#: reference_measure.xml:818
+#: reference_measure.xml:819
 #, no-c-format
 msgid "ST_Length2D"
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_measure.xml:820
+#: reference_measure.xml:821
 #, no-c-format
 msgid ""
 "Returns the 2D length of a linear geometry. Alias for <varname>ST_Length</"
@@ -1673,7 +1678,7 @@ msgid ""
 msgstr ""
 
 #. Tag: funcprototype
-#: reference_measure.xml:825
+#: reference_measure.xml:826
 #, no-c-format
 msgid ""
 "<funcdef>float <function>ST_Length2D</function></funcdef> "
@@ -1682,7 +1687,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:835
+#: reference_measure.xml:836
 #, no-c-format
 msgid ""
 "Returns the 2D length of the geometry if it is a linestring or multi-"
@@ -1690,25 +1695,25 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:844
+#: reference_measure.xml:845
 #, no-c-format
 msgid ", <xref linkend=\"ST_3DLength\"/>"
 msgstr ""
 
 #. Tag: refname
-#: reference_measure.xml:850
+#: reference_measure.xml:851
 #, no-c-format
 msgid "ST_3DLength"
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_measure.xml:852
+#: reference_measure.xml:853
 #, no-c-format
 msgid "Returns the 3D length of a linear geometry."
 msgstr ""
 
 #. Tag: funcprototype
-#: reference_measure.xml:857
+#: reference_measure.xml:858
 #, no-c-format
 msgid ""
 "<funcdef>float <function>ST_3DLength</function></funcdef> "
@@ -1717,7 +1722,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:867
+#: reference_measure.xml:868
 #, no-c-format
 msgid ""
 "Returns the 3-dimensional or 2-dimensional length of the geometry if it is a "
@@ -1726,19 +1731,19 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:870
+#: reference_measure.xml:871
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM IEC 13249-3: 7.1, 10.3"
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:871
+#: reference_measure.xml:872
 #, no-c-format
 msgid "Changed: 2.0.0 In prior versions this used to be called ST_Length3D"
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:878
+#: reference_measure.xml:879
 #, no-c-format
 msgid ""
 "Return length in feet for a 3D cable. Note this is in feet because EPSG:2249 "
@@ -1746,7 +1751,7 @@ msgid ""
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:880
+#: reference_measure.xml:881
 #, no-c-format
 msgid ""
 "SELECT ST_3DLength(ST_GeomFromText('LINESTRING(743238 2967416 1,743238 "
@@ -1758,26 +1763,26 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:887
+#: reference_measure.xml:888
 #, no-c-format
 msgid ", <xref linkend=\"ST_Length2D\"/>"
 msgstr ""
 
 #. Tag: refname
-#: reference_measure.xml:893
+#: reference_measure.xml:894
 #, no-c-format
 msgid "ST_LengthSpheroid"
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_measure.xml:895
+#: reference_measure.xml:896
 #, no-c-format
 msgid ""
 "Returns the 2D or 3D length/perimeter of a lon/lat geometry on a spheroid."
 msgstr ""
 
 #. Tag: funcprototype
-#: reference_measure.xml:900
+#: reference_measure.xml:901
 #, no-c-format
 msgid ""
 "<funcdef>float <function>ST_LengthSpheroid</function></funcdef> "
@@ -1787,7 +1792,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:911
+#: reference_measure.xml:912
 #, no-c-format
 msgid ""
 "Calculates the length or perimeter of a geometry on an ellipsoid. This is "
@@ -1797,32 +1802,32 @@ msgid ""
 msgstr ""
 
 #. Tag: literallayout
-#: reference_measure.xml:916
+#: reference_measure.xml:917
 #, no-c-format
 msgid ""
 "SPHEROID[&lt;NAME&gt;,&lt;SEMI-MAJOR AXIS&gt;,&lt;INVERSE FLATTENING&gt;]"
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:917
+#: reference_measure.xml:918
 #, fuzzy, no-c-format
 msgid "For example:"
 msgstr "Przykłady"
 
 #. Tag: literallayout
-#: reference_measure.xml:918
+#: reference_measure.xml:919
 #, no-c-format
 msgid "SPHEROID[\"GRS_1980\",6378137,298.257222101]"
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:920
+#: reference_measure.xml:921
 #, no-c-format
 msgid "Availability: 1.2.2"
 msgstr "Dostępność: 1.2.2"
 
 #. Tag: para
-#: reference_measure.xml:921
+#: reference_measure.xml:922
 #, no-c-format
 msgid ""
 "Changed: 2.2.0 In prior versions this was called ST_Length_Spheroid and had "
@@ -1830,7 +1835,7 @@ msgid ""
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:928
+#: reference_measure.xml:929
 #, no-c-format
 msgid ""
 "SELECT ST_LengthSpheroid( geometry_column,\n"
@@ -1865,25 +1870,25 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:935
+#: reference_measure.xml:936
 #, no-c-format
 msgid ", <xref linkend=\"ST_Length\"/>"
 msgstr ""
 
 #. Tag: refname
-#: reference_measure.xml:942
+#: reference_measure.xml:943
 #, no-c-format
 msgid "ST_LongestLine"
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_measure.xml:944
+#: reference_measure.xml:945
 #, no-c-format
 msgid "Returns the 2D longest line between two geometries."
 msgstr ""
 
 #. Tag: funcprototype
-#: reference_measure.xml:950
+#: reference_measure.xml:951
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_LongestLine</function></funcdef> "
@@ -1892,7 +1897,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:965
+#: reference_measure.xml:966
 #, no-c-format
 msgid ""
 "Returns the 2-dimensional longest line between the points of two geometries. "
@@ -1901,7 +1906,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:968
+#: reference_measure.xml:969
 #, no-c-format
 msgid ""
 "The longest line always occurs between two vertices. The function returns "
@@ -1910,7 +1915,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:972
+#: reference_measure.xml:973
 #, no-c-format
 msgid ""
 "If g1 and g2 are the same geometry, returns the line between the two "
@@ -1919,13 +1924,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:987
+#: reference_measure.xml:988
 #, no-c-format
 msgid "Longest line between a point and a line"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:990
+#: reference_measure.xml:991
 #, no-c-format
 msgid ""
 "SELECT ST_AsText( ST_LongestLine(\n"
@@ -1937,13 +1942,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:999
+#: reference_measure.xml:1000
 #, no-c-format
 msgid "Longest line between two polygons"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:1002
+#: reference_measure.xml:1003
 #, no-c-format
 msgid ""
 "SELECT ST_AsText( ST_LongestLine(\n"
@@ -1955,7 +1960,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1010
+#: reference_measure.xml:1011
 #, no-c-format
 msgid ""
 "Longest line across a single geometry. The length of the line is equal to "
@@ -1963,7 +1968,7 @@ msgid ""
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:1015
+#: reference_measure.xml:1016
 #, no-c-format
 msgid ""
 "SELECT ST_AsText( ST_LongestLine( geom, geom)) AS llinewkt,\n"
@@ -1979,7 +1984,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1022
+#: reference_measure.xml:1023
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_ShortestLine\"/>, <xref linkend=\"ST_3DLongestLine\"/>, "
@@ -1987,19 +1992,19 @@ msgid ""
 msgstr ""
 
 #. Tag: refname
-#: reference_measure.xml:1029
+#: reference_measure.xml:1030
 #, no-c-format
 msgid "ST_3DLongestLine"
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_measure.xml:1031
+#: reference_measure.xml:1032
 #, no-c-format
 msgid "Returns the 3D longest line between two geometries"
 msgstr ""
 
 #. Tag: funcprototype
-#: reference_measure.xml:1036
+#: reference_measure.xml:1037
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_3DLongestLine</function></funcdef> "
@@ -2008,7 +2013,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1051
+#: reference_measure.xml:1052
 #, no-c-format
 msgid ""
 "Returns the 3-dimensional longest line between two geometries. The function "
@@ -2018,13 +2023,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1070
+#: reference_measure.xml:1071
 #, no-c-format
 msgid "linestring and point -- both 3d and 2d longest line"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:1071
+#: reference_measure.xml:1072
 #, no-c-format
 msgid ""
 "SELECT ST_AsEWKT(ST_3DLongestLine(line,pt)) AS lol3d_line_pt,\n"
@@ -2041,13 +2046,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1075
+#: reference_measure.xml:1076
 #, no-c-format
 msgid "linestring and multipoint -- both 3d and 2d longest line"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:1076
+#: reference_measure.xml:1077
 #, no-c-format
 msgid ""
 "SELECT ST_AsEWKT(ST_3DLongestLine(line,pt)) AS lol3d_line_pt,\n"
@@ -2064,13 +2069,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1080
+#: reference_measure.xml:1081
 #, no-c-format
 msgid "MultiLineString and Polygon both 3d and 2d longest line"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:1081
+#: reference_measure.xml:1082
 #, no-c-format
 msgid ""
 "SELECT ST_AsEWKT(ST_3DLongestLine(poly, mline)) As lol3d,\n"
@@ -2086,7 +2091,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1093
+#: reference_measure.xml:1094
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_3DDistance\"/>, <xref linkend=\"ST_LongestLine\"/>, "
@@ -2094,20 +2099,20 @@ msgid ""
 msgstr ""
 
 #. Tag: refname
-#: reference_measure.xml:1099
+#: reference_measure.xml:1100
 #, no-c-format
 msgid "ST_MaxDistance"
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_measure.xml:1101
+#: reference_measure.xml:1102
 #, no-c-format
 msgid ""
 "Returns the 2D largest distance between two geometries in projected units."
 msgstr ""
 
 #. Tag: funcprototype
-#: reference_measure.xml:1107
+#: reference_measure.xml:1108
 #, no-c-format
 msgid ""
 "<funcdef>float <function>ST_MaxDistance</function></funcdef> "
@@ -2116,7 +2121,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1119
+#: reference_measure.xml:1120
 #, no-c-format
 msgid ""
 "Returns the 2-dimensional maximum distance between two geometries, in "
@@ -2126,7 +2131,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1123
+#: reference_measure.xml:1124
 #, no-c-format
 msgid ""
 "If g1 and g2 are the same geometry, returns the distance between the two "
@@ -2134,13 +2139,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1132
+#: reference_measure.xml:1133
 #, no-c-format
 msgid "Maximum distance between a point and lines."
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:1133
+#: reference_measure.xml:1134
 #, no-c-format
 msgid ""
 "SELECT ST_MaxDistance('POINT(0 0)'::geometry, 'LINESTRING ( 2 0, 0 2 )'::"
@@ -2155,13 +2160,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1135
+#: reference_measure.xml:1136
 #, no-c-format
 msgid "Maximum distance between vertices of a single geometry."
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:1136
+#: reference_measure.xml:1137
 #, no-c-format
 msgid ""
 "SELECT ST_MaxDistance('POLYGON ((10 10, 10 0, 0 0, 10 10))'::geometry,\n"
@@ -2171,20 +2176,20 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1142
+#: reference_measure.xml:1143
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_LongestLine\"/>, <xref linkend=\"ST_DFullyWithin\"/>"
 msgstr ""
 
 #. Tag: refname
-#: reference_measure.xml:1148
+#: reference_measure.xml:1149
 #, no-c-format
 msgid "ST_3DMaxDistance"
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_measure.xml:1150
+#: reference_measure.xml:1151
 #, no-c-format
 msgid ""
 "Returns the 3D cartesian maximum distance (based on spatial ref) between two "
@@ -2192,7 +2197,7 @@ msgid ""
 msgstr ""
 
 #. Tag: funcprototype
-#: reference_measure.xml:1155
+#: reference_measure.xml:1156
 #, no-c-format
 msgid ""
 "<funcdef>float <function>ST_3DMaxDistance</function></funcdef> "
@@ -2201,7 +2206,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1170
+#: reference_measure.xml:1171
 #, no-c-format
 msgid ""
 "Returns the 3-dimensional maximum cartesian distance between two geometries "
@@ -2209,7 +2214,7 @@ msgid ""
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:1184
+#: reference_measure.xml:1185
 #, no-c-format
 msgid ""
 "-- Geometry example - units in meters (SRID: 2163 US National Atlas Equal "
@@ -2235,7 +2240,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1190
+#: reference_measure.xml:1191
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_3DDWithin\"/>, <xref linkend=\"ST_3DMaxDistance\"/>, "
@@ -2243,13 +2248,13 @@ msgid ""
 msgstr ""
 
 #. Tag: refname
-#: reference_measure.xml:1196
+#: reference_measure.xml:1197
 #, no-c-format
 msgid "ST_MinimumClearance"
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_measure.xml:1197
+#: reference_measure.xml:1198
 #, no-c-format
 msgid ""
 "Returns the minimum clearance of a geometry, a measure of a geometry's "
@@ -2257,7 +2262,7 @@ msgid ""
 msgstr ""
 
 #. Tag: funcprototype
-#: reference_measure.xml:1202
+#: reference_measure.xml:1203
 #, no-c-format
 msgid ""
 "<funcdef>float <function>ST_MinimumClearance</function></funcdef> "
@@ -2265,7 +2270,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1212
+#: reference_measure.xml:1213
 #, no-c-format
 msgid ""
 "It is possible for a geometry to meet the criteria for validity according to "
@@ -2277,7 +2282,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1220
+#: reference_measure.xml:1221
 #, no-c-format
 msgid ""
 "The minimum clearance is a quantitative measure of a geometry's robustness "
@@ -2287,13 +2292,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1226
+#: reference_measure.xml:1227
 #, no-c-format
 msgid "If a geometry has a minimum clearance of <varname>e</varname>, then:"
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1230
+#: reference_measure.xml:1231
 #, no-c-format
 msgid ""
 "No two distinct vertices in the geometry are closer than the distance "
@@ -2301,7 +2306,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1235
+#: reference_measure.xml:1236
 #, no-c-format
 msgid ""
 "No vertex is closer than <varname>e</varname> to a line segement of which it "
@@ -2309,7 +2314,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1242
+#: reference_measure.xml:1243
 #, no-c-format
 msgid ""
 "If no minimum clearance exists for a geometry (e.g. a single point, or a "
@@ -2318,7 +2323,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1247
+#: reference_measure.xml:1248
 #, no-c-format
 msgid ""
 "To avoid validity issues caused by precision loss, <xref "
@@ -2327,13 +2332,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1253
+#: reference_measure.xml:1254
 #, no-c-format
 msgid "Availability: 2.3.0"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:1259
+#: reference_measure.xml:1260
 #, no-c-format
 msgid ""
 "SELECT ST_MinimumClearance('POLYGON ((0 0, 1 0, 1 1, 0.5 3.2e-4, 0 0))');\n"
@@ -2343,7 +2348,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1266
+#: reference_measure.xml:1267
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_IsSimple\"/>, <xref linkend=\"ST_IsValid\"/>, <xref "
@@ -2351,20 +2356,20 @@ msgid ""
 msgstr ""
 
 #. Tag: refname
-#: reference_measure.xml:1277
+#: reference_measure.xml:1278
 #, no-c-format
 msgid "ST_MinimumClearanceLine"
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_measure.xml:1278
+#: reference_measure.xml:1279
 #, no-c-format
 msgid ""
 "Returns the two-point LineString spanning a geometry's minimum clearance."
 msgstr ""
 
 #. Tag: funcprototype
-#: reference_measure.xml:1283
+#: reference_measure.xml:1284
 #, no-c-format
 msgid ""
 "<funcdef>Geometry <function>ST_MinimumClearanceLine</function></funcdef> "
@@ -2372,7 +2377,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1294
+#: reference_measure.xml:1295
 #, no-c-format
 msgid ""
 "Returns the two-point LineString spanning a geometry's minimum clearance. If "
@@ -2381,13 +2386,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1300
+#: reference_measure.xml:1301
 #, no-c-format
 msgid "Availability: 2.3.0 - requires GEOS &gt;= 3.6.0"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:1305
+#: reference_measure.xml:1306
 #, no-c-format
 msgid ""
 "SELECT ST_AsText(ST_MinimumClearanceLine('POLYGON ((0 0, 1 0, 1 1, 0.5 "
@@ -2397,20 +2402,20 @@ msgid ""
 msgstr ""
 
 #. Tag: refname
-#: reference_measure.xml:1316
+#: reference_measure.xml:1317
 #, no-c-format
 msgid "ST_Perimeter"
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_measure.xml:1318
+#: reference_measure.xml:1319
 #, no-c-format
 msgid ""
 "Returns the length of the boundary of a polygonal geometry or geography."
 msgstr ""
 
 #. Tag: funcsynopsis
-#: reference_measure.xml:1321
+#: reference_measure.xml:1322
 #, no-c-format
 msgid ""
 "<funcprototype> <funcdef>float <function>ST_Perimeter</function></funcdef> "
@@ -2422,7 +2427,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1337
+#: reference_measure.xml:1338
 #, no-c-format
 msgid ""
 "Returns the 2D perimeter of the geometry/geography if it is a ST_Surface, "
@@ -2433,7 +2438,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1340
+#: reference_measure.xml:1341
 #, no-c-format
 msgid ""
 "For geography types, the calculations are performed using the inverse "
@@ -2444,7 +2449,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1344
+#: reference_measure.xml:1345
 #, no-c-format
 msgid ""
 "Currently this is an alias for ST_Perimeter2D, but this may change to "
@@ -2452,25 +2457,25 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1347
+#: reference_measure.xml:1348
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM 3: 8.1.3, 9.5.4"
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1348
+#: reference_measure.xml:1349
 #, no-c-format
 msgid "Availability 2.0.0: Support for geography was introduced"
 msgstr ""
 
 #. Tag: title
-#: reference_measure.xml:1352
+#: reference_measure.xml:1353
 #, no-c-format
 msgid "Examples: Geometry"
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1353
+#: reference_measure.xml:1354
 #, no-c-format
 msgid ""
 "Return perimeter in feet for Polygon and MultiPolygon. Note this is in feet "
@@ -2478,7 +2483,7 @@ msgid ""
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:1355
+#: reference_measure.xml:1356
 #, no-c-format
 msgid ""
 "SELECT ST_Perimeter(ST_GeomFromText('POLYGON((743238 2967416,743238 "
@@ -2508,13 +2513,13 @@ msgid ""
 msgstr ""
 
 #. Tag: title
-#: reference_measure.xml:1358
+#: reference_measure.xml:1359
 #, no-c-format
 msgid "Examples: Geography"
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1359
+#: reference_measure.xml:1360
 #, no-c-format
 msgid ""
 "Return perimeter in meters and feet for Polygon and MultiPolygon. Note this "
@@ -2522,7 +2527,7 @@ msgid ""
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:1360
+#: reference_measure.xml:1361
 #, no-c-format
 msgid ""
 "SELECT  ST_Perimeter(geog) As per_meters, ST_Perimeter(geog)/0.3048 As "
@@ -2560,19 +2565,19 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1364
+#: reference_measure.xml:1365
 #, no-c-format
 msgid ", <xref linkend=\"ST_GeomFromText\"/>, <xref linkend=\"ST_Length\"/>"
 msgstr ""
 
 #. Tag: refname
-#: reference_measure.xml:1370
+#: reference_measure.xml:1371
 #, no-c-format
 msgid "ST_Perimeter2D"
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_measure.xml:1372
+#: reference_measure.xml:1373
 #, no-c-format
 msgid ""
 "Returns the 2D perimeter of a polygonal geometry. Alias for "
@@ -2580,7 +2585,7 @@ msgid ""
 msgstr ""
 
 #. Tag: funcprototype
-#: reference_measure.xml:1378
+#: reference_measure.xml:1379
 #, no-c-format
 msgid ""
 "<funcdef>float <function>ST_Perimeter2D</function></funcdef> "
@@ -2588,13 +2593,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1388
+#: reference_measure.xml:1389
 #, no-c-format
 msgid "Returns the 2-dimensional perimeter of a polygonal geometry."
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1392
+#: reference_measure.xml:1393
 #, no-c-format
 msgid ""
 "This is currently an alias for ST_Perimeter. In future versions ST_Perimeter "
@@ -2603,19 +2608,19 @@ msgid ""
 msgstr ""
 
 #. Tag: refname
-#: reference_measure.xml:1406
+#: reference_measure.xml:1407
 #, no-c-format
 msgid "ST_3DPerimeter"
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_measure.xml:1408
+#: reference_measure.xml:1409
 #, no-c-format
 msgid "Returns the 3D perimeter of a polygonal geometry."
 msgstr ""
 
 #. Tag: funcprototype
-#: reference_measure.xml:1413
+#: reference_measure.xml:1414
 #, no-c-format
 msgid ""
 "<funcdef>float <function>ST_3DPerimeter</function></funcdef> "
@@ -2623,7 +2628,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1423
+#: reference_measure.xml:1424
 #, no-c-format
 msgid ""
 "Returns the 3-dimensional perimeter of the geometry, if it is a polygon or "
@@ -2632,19 +2637,19 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1426
+#: reference_measure.xml:1427
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM ISO/IEC 13249-3: 8.1, 10.5"
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1427
+#: reference_measure.xml:1428
 #, no-c-format
 msgid "Changed: 2.0.0 In prior versions this used to be called ST_Perimeter3D"
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1433
+#: reference_measure.xml:1434
 #, no-c-format
 msgid ""
 "Perimeter of a slightly elevated polygon in the air in Massachusetts state "
@@ -2652,7 +2657,7 @@ msgid ""
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:1434
+#: reference_measure.xml:1435
 #, no-c-format
 msgid ""
 "SELECT ST_3DPerimeter(geom), ST_Perimeter2d(geom), ST_Perimeter(geom) FROM\n"
@@ -2666,19 +2671,19 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1441
+#: reference_measure.xml:1442
 #, no-c-format
 msgid ", <xref linkend=\"ST_Perimeter\"/>, <xref linkend=\"ST_Perimeter2D\"/>"
 msgstr ""
 
 #. Tag: refname
-#: reference_measure.xml:1447
+#: reference_measure.xml:1448
 #, no-c-format
 msgid "ST_Project"
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_measure.xml:1449
+#: reference_measure.xml:1450
 #, no-c-format
 msgid ""
 "Returns a point projected from a start point by a distance and bearing "
@@ -2686,7 +2691,7 @@ msgid ""
 msgstr ""
 
 #. Tag: funcprototype
-#: reference_measure.xml:1454
+#: reference_measure.xml:1455
 #, no-c-format
 msgid ""
 "<funcdef>geography <function>ST_Project</function></funcdef> "
@@ -2696,7 +2701,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1470
+#: reference_measure.xml:1471
 #, no-c-format
 msgid ""
 "Returns a point projected from a start point along a geodesic using a given "
@@ -2704,13 +2709,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1473
+#: reference_measure.xml:1474
 #, no-c-format
 msgid "The distance is given in meters. Negative values are supported."
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1474
+#: reference_measure.xml:1475
 #, no-c-format
 msgid ""
 "The azimuth (also known as heading or bearing) is given in radians. It is "
@@ -2721,19 +2726,19 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1484
+#: reference_measure.xml:1485
 #, no-c-format
 msgid "Enhanced: 2.4.0 Allow negative distance and non-normalized azimuth."
 msgstr ""
 
 #. Tag: title
-#: reference_measure.xml:1489
+#: reference_measure.xml:1490
 #, no-c-format
 msgid "Example: Projected point at 100,000 meters and bearing 45 degrees"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:1491
+#: reference_measure.xml:1492
 #, no-c-format
 msgid ""
 "SELECT ST_AsText(ST_Project('POINT(0 0)'::geography, 100000, "
@@ -2743,7 +2748,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1497
+#: reference_measure.xml:1498
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_Distance\"/>, <ulink url=\"http://www.postgresql.org/"
@@ -2752,19 +2757,19 @@ msgid ""
 msgstr ""
 
 #. Tag: refname
-#: reference_measure.xml:1504
+#: reference_measure.xml:1505
 #, no-c-format
 msgid "ST_ShortestLine"
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_measure.xml:1506
+#: reference_measure.xml:1507
 #, no-c-format
 msgid "Returns the 2D shortest line between two geometries"
 msgstr ""
 
 #. Tag: funcprototype
-#: reference_measure.xml:1511
+#: reference_measure.xml:1512
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_ShortestLine</function></funcdef> "
@@ -2773,7 +2778,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1526
+#: reference_measure.xml:1527
 #, no-c-format
 msgid ""
 "Returns the 2-dimensional shortest line between two geometries. The line "
@@ -2785,13 +2790,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1543
+#: reference_measure.xml:1544
 #, no-c-format
 msgid "Shortest line between Point and LineString"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:1546
+#: reference_measure.xml:1547
 #, no-c-format
 msgid ""
 "SELECT ST_AsText(  ST_ShortestLine(\n"
@@ -2803,13 +2808,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1554
+#: reference_measure.xml:1555
 #, no-c-format
 msgid "Shortest line between Polygons"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:1557
+#: reference_measure.xml:1558
 #, no-c-format
 msgid ""
 "SELECT ST_AsText( ST_ShortestLine(\n"
@@ -2822,7 +2827,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1565
+#: reference_measure.xml:1566
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_Distance\"/>, <xref linkend=\"ST_LongestLine\"/>, <xref "
@@ -2830,19 +2835,19 @@ msgid ""
 msgstr ""
 
 #. Tag: refname
-#: reference_measure.xml:1570
+#: reference_measure.xml:1571
 #, no-c-format
 msgid "ST_3DShortestLine"
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_measure.xml:1572
+#: reference_measure.xml:1573
 #, no-c-format
 msgid "Returns the 3D shortest line between two geometries"
 msgstr ""
 
 #. Tag: funcprototype
-#: reference_measure.xml:1577
+#: reference_measure.xml:1578
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_3DShortestLine</function></funcdef> "
@@ -2851,7 +2856,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1592
+#: reference_measure.xml:1593
 #, no-c-format
 msgid ""
 "Returns the 3-dimensional shortest line between two geometries. The function "
@@ -2866,13 +2871,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1615
+#: reference_measure.xml:1616
 #, no-c-format
 msgid "linestring and point -- both 3d and 2d shortest line"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:1616
+#: reference_measure.xml:1617
 #, no-c-format
 msgid ""
 "SELECT ST_AsEWKT(ST_3DShortestLine(line,pt)) AS shl3d_line_pt,\n"
@@ -2892,13 +2897,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1620
+#: reference_measure.xml:1621
 #, no-c-format
 msgid "linestring and multipoint -- both 3d and 2d shortest line"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:1621
+#: reference_measure.xml:1622
 #, no-c-format
 msgid ""
 "SELECT ST_AsEWKT(ST_3DShortestLine(line,pt)) AS shl3d_line_pt,\n"
@@ -2918,13 +2923,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1625
+#: reference_measure.xml:1626
 #, no-c-format
 msgid "MultiLineString and polygon both 3d and 2d shortest line"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_measure.xml:1626
+#: reference_measure.xml:1627
 #, no-c-format
 msgid ""
 "SELECT ST_AsEWKT(ST_3DShortestLine(poly, mline)) As shl3d,\n"
@@ -2943,7 +2948,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_measure.xml:1638
+#: reference_measure.xml:1639
 #, no-c-format
 msgid ""
 ", <xref linkend=\"ST_3DDistance\"/>, <xref linkend=\"ST_LongestLine\"/>, "

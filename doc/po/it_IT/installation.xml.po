@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PostGIS\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2022-08-08 04:50+0000\n"
+"POT-Creation-Date: 2026-12-21 17:11+0000\n"
 "PO-Revision-Date: 2022-01-12 23:53+0000\n"
 "Last-Translator: Sandro Santilli <strk@kbt.io>\n"
 "Language-Team: Italian <https://weblate.osgeo.org/projects/postgis/"
@@ -365,10 +365,10 @@ msgstr ""
 #: installation.xml:176
 #, no-c-format
 msgid ""
-"GEOS geometry library, version 3.6 or greater, but GEOS 3.9+ is required to "
+"GEOS geometry library, version 3.6 or greater, but GEOS 3.11+ is required to "
 "take full advantage of all the new functions and features. GEOS is available "
-"for download from <ulink url=\"http://trac.osgeo.org/geos/\"> http://trac."
-"osgeo.org/geos/ </ulink>."
+"for download from <ulink url=\"https://libgeos.org\"> https://libgeos.org/ </"
+"ulink>."
 msgstr ""
 
 #. Tag: para
@@ -452,9 +452,8 @@ msgid ""
 "variable <code>postgis.backend</code> allow end user to control which "
 "backend he want to use if SFCGAL is installed (GEOS by default). Nota: "
 "SFCGAL 1.2 require at least CGAL 4.3 and Boost 1.54 (cf: <ulink "
-"url=\"https://oslandia.gitlab.io/SFCGAL/dev.html\">https://oslandia.gitlab."
-"io/SFCGAL/dev.html</ulink>) <ulink url=\"https://gitlab.com/Oslandia/SFCGAL/"
-"\">https://gitlab.com/Oslandia/SFCGAL/</ulink>."
+"url=\"https://sfcgal.org\">https://sfcgal.org</ulink>) <ulink url=\"https://"
+"gitlab.com/sfcgal/SFCGAL/\">https://gitlab.com/sfcgal/SFCGAL/</ulink>."
 msgstr ""
 
 #. Tag: para
@@ -595,8 +594,8 @@ msgid ""
 "configure statement."
 msgstr ""
 "A partire da PostGIS 3.0, i file di libreria generati per impostazione "
-"predefinita non avranno più la versione minore come parte del nome del file."
-" Questo significa che tutte le librerie di PostGIS 3 finiranno con "
+"predefinita non avranno più la versione minore come parte del nome del file. "
+"Questo significa che tutte le librerie di PostGIS 3 finiranno con "
 "<code>postgis-3</code>. Questo è stato fatto per rendere più semplice "
 "l'aggiornamento di pg_upgrade, con l'inconveniente di poter installare una "
 "sola versione di PostGIS 3 nel proprio server. Per ottenere il vecchio "
@@ -891,10 +890,10 @@ msgid ""
 "doc folder so no need to make comments if installing from the tar ball. "
 "Comments are also included as part of the CREATE EXTENSION install."
 msgstr ""
-"A partire da PostGIS v1.4.0, tutte le funzioni hanno commenti generati dalla"
-" documentazione. Se si desidera installare questi commenti nei database "
-"spaziali in un secondo momento, eseguire il comando che richiede docbook. Il"
-" file postgis_comments.sql e gli altri file di commento del pacchetto "
+"A partire da PostGIS v1.4.0, tutte le funzioni hanno commenti generati dalla "
+"documentazione. Se si desidera installare questi commenti nei database "
+"spaziali in un secondo momento, eseguire il comando che richiede docbook. Il "
+"file postgis_comments.sql e gli altri file di commento del pacchetto "
 "raster_comments.sql, topology_comments.sql sono anch'essi contenuti nella "
 "distribuzione tar.gz nella cartella doc, quindi non è necessario creare "
 "commenti se si installa dal tar. I commenti sono inclusi anche "
@@ -1272,8 +1271,7 @@ msgstr ""
 msgid ""
 "CREATE EXTENSION postgis FROM unpackaged;\n"
 "CREATE EXTENSION postgis_raster FROM unpackaged;\n"
-"CREATE EXTENSION postgis_topology FROM unpackaged;\n"
-"CREATE EXTENSION postgis_tiger_geocoder FROM unpackaged;"
+"CREATE EXTENSION postgis_topology FROM unpackaged;"
 msgstr ""
 
 #. Tag: title
@@ -1461,8 +1459,8 @@ msgstr ""
 "Le estensioni <varname>postgis_tiger_geocoder</varname> e "
 "<varname>address_standardizer</varname> attualmente supportano solo "
 "l'installcheck standard di PostgreSQL. Per testarle, usare il seguente "
-"comando. Nota: il make install non è necessario se si è già eseguito il make"
-" install nella cartella principale del codice di PostGIS."
+"comando. Nota: il make install non è necessario se si è già eseguito il make "
+"install nella cartella principale del codice di PostGIS."
 
 #. Tag: para
 #: installation.xml:711
@@ -1666,10 +1664,10 @@ msgid ""
 "does, and how to configure it for your needs, refer to <xref "
 "linkend=\"Address_Standardizer\"/>."
 msgstr ""
-"L'estensione <code>address_standardizer</code> era un pacchetto separato che"
-" doveva essere scaricato separatamente. A partire da PostGIS 2.2, è ora "
-"inclusa nel pacchetto. Per ulteriori informazioni su address_standardize, su"
-" cosa fa e su come configurarlo per le proprie esigenze, fare riferimento a "
+"L'estensione <code>address_standardizer</code> era un pacchetto separato che "
+"doveva essere scaricato separatamente. A partire da PostGIS 2.2, è ora "
+"inclusa nel pacchetto. Per ulteriori informazioni su address_standardize, su "
+"cosa fa e su come configurarlo per le proprie esigenze, fare riferimento a "
 "<xref linkend=\"Address_Standardizer\"/>."
 
 #. Tag: para
@@ -1895,10 +1893,9 @@ msgid ""
 "varname> and <varname>tiger.loader_variables</varname> you may need to "
 "update these."
 msgstr ""
-"Se sono state apportate voci o modifiche personalizzate a "
-"<varname>tiger.loader_platform</varname> e "
-"<varname>tiger.loader_variables</varname>, potrebbe essere necessario "
-"aggiornarle."
+"Se sono state apportate voci o modifiche personalizzate a <varname>tiger."
+"loader_platform</varname> e <varname>tiger.loader_variables</varname>, "
+"potrebbe essere necessario aggiornarle."
 
 #. Tag: para
 #: installation.xml:830
@@ -1939,9 +1936,8 @@ msgid ""
 "Create a new record in <varname>tiger.loader_platform</varname> table with "
 "the paths of your executables and server."
 msgstr ""
-"Creare un nuovo record nella tabella "
-"<varname>tiger.loader_platform</varname> con i percorsi degli eseguibili e "
-"del server."
+"Creare un nuovo record nella tabella <varname>tiger.loader_platform</"
+"varname> con i percorsi degli eseguibili e del server."
 
 #. Tag: para
 #: installation.xml:836
@@ -1973,8 +1969,8 @@ msgid ""
 "And then edit the paths in the <emphasis>declare_sect</emphasis> column to "
 "those that fit Debbie's pg, unzip,shp2pgsql, psql, etc path locations."
 msgstr ""
-"Quindi modificare i percorsi nella colonna <emphasis>declare_sect</emphasis>"
-" in modo da adattarli ai percorsi di pg, unzip, shp2pgsql, psql, ecc. di "
+"Quindi modificare i percorsi nella colonna <emphasis>declare_sect</emphasis> "
+"in modo da adattarli ai percorsi di pg, unzip, shp2pgsql, psql, ecc. di "
 "Debbie."
 
 #. Tag: para
@@ -2053,8 +2049,8 @@ msgstr ""
 "server. In questa cartella verranno scaricati ed elaborati i file tigre. Se "
 "non si è soddisfatti di avere la cartella nella radice del server o "
 "semplicemente si vuole cambiare la cartella di staging, modificare il campo "
-"<varname>staging_fold</varname> nella tabella "
-"<varname>tiger.loader_variables</varname>."
+"<varname>staging_fold</varname> nella tabella <varname>tiger."
+"loader_variables</varname>."
 
 #. Tag: para
 #: installation.xml:851
@@ -2064,10 +2060,10 @@ msgid ""
 "wherever you designated the <varname>staging_fold</varname> to be. This will "
 "be the folder where the loader extracts the downloaded tiger data."
 msgstr ""
-"Creare una cartella denominata temp nella cartella "
-"<filename>gisdata</filename> o dove è stata designata la cartella "
-"<varname>staging_fold</varname>. Questa sarà la cartella in cui il "
-"caricatore estrarrà i dati della tigre scaricati."
+"Creare una cartella denominata temp nella cartella <filename>gisdata</"
+"filename> o dove è stata designata la cartella <varname>staging_fold</"
+"varname>. Questa sarà la cartella in cui il caricatore estrarrà i dati della "
+"tigre scaricati."
 
 #. Tag: para
 #: installation.xml:853
@@ -2077,10 +2073,10 @@ msgid ""
 "make sure to use the name of your custom profile and copy the script to a ."
 "sh or .bat file. So for example to build the nation load:"
 msgstr ""
-"Eseguire quindi la funzione <xref "
-"linkend=\"Loader_Generate_Nation_Script\"/> SQL assicurandosi di utilizzare "
-"il nome del profilo personalizzato e copiare lo script in un file .sh o "
-".bat. Quindi, per esempio, per costruire il carico della nazione:"
+"Eseguire quindi la funzione <xref linkend=\"Loader_Generate_Nation_Script\"/"
+"> SQL assicurandosi di utilizzare il nome del profilo personalizzato e "
+"copiare lo script in un file .sh o .bat. Quindi, per esempio, per costruire "
+"il carico della nazione:"
 
 #. Tag: programlisting
 #: installation.xml:854
@@ -2230,8 +2226,8 @@ msgid ""
 "After you are done loading all data or at a stopping point, it's a good idea "
 "to analyze all the tiger tables to update the stats (include inherited stats)"
 msgstr ""
-"Una volta terminato il caricamento di tutti i dati o in un punto di arresto,"
-" è buona norma analizzare tutte le tabelle delle tigri per aggiornare le "
+"Una volta terminato il caricamento di tutti i dati o in un punto di arresto, "
+"è buona norma analizzare tutte le tabelle delle tigri per aggiornare le "
 "statistiche (includere le statistiche ereditate)"
 
 #. Tag: programlisting
@@ -2253,146 +2249,13 @@ msgid ""
 msgstr ""
 
 #. Tag: title
-#: installation.xml:884
-#, no-c-format
-msgid "Converting a Tiger Geocoder Regular Install to Extension Model"
-msgstr ""
-
-#. Tag: para
 #: installation.xml:885
-#, no-c-format
-msgid ""
-"If you installed the tiger geocoder without using the extension model, you "
-"can convert to the extension model as follows:"
-msgstr ""
-
-#. Tag: para
-#: installation.xml:887
-#, no-c-format
-msgid ""
-"Follow instructions in <xref linkend=\"upgrade_tiger_geocoder\"/> for the "
-"non-extension model upgrade."
-msgstr ""
-
-#. Tag: para
-#: installation.xml:888
-#, no-c-format
-msgid ""
-"Connect to your database with psql or pgAdmin and run the following command:"
-msgstr ""
-
-#. Tag: programlisting
-#: installation.xml:889
-#, no-c-format
-msgid "CREATE EXTENSION postgis_tiger_geocoder FROM unpackaged;"
-msgstr ""
-
-#. Tag: title
-#: installation.xml:896
-#, no-c-format
-msgid "Tiger Geocoder Enabling your PostGIS database: Not Using Extensions"
-msgstr ""
-
-#. Tag: para
-#: installation.xml:897
-#, no-c-format
-msgid "First install PostGIS using the prior instructions."
-msgstr ""
-"Anzitutto installate PostGIS utilizzando le istruzioni riportate sopra."
-
-#. Tag: para
-#: installation.xml:901 installation.xml:961
-#, no-c-format
-msgid ""
-"If you don't have an extras folder, download <ulink "
-"url=\"&postgis_download_url;\">&postgis_download_url;</ulink>"
-msgstr ""
-
-#. Tag: command
-#: installation.xml:906 installation.xml:966
-#, no-c-format
-msgid "tar xvfz postgis-&last_release_version;.tar.gz"
-msgstr "tar xvfz postgis-&last_release_version;.tar.gz"
-
-#. Tag: command
-#: installation.xml:910
-#, no-c-format
-msgid "cd postgis-&last_release_version;/extras/tiger_geocoder"
-msgstr ""
-
-#. Tag: para
-#: installation.xml:913
-#, no-c-format
-msgid ""
-"Edit the <filename>tiger_loader_2015.sql</filename> (or latest loader file "
-"you find, unless you want to load different year) to the paths of your "
-"executables server etc or alternatively you can update the "
-"<varname>loader_platform</varname> table once installed. If you don't edit "
-"this file or the <varname>loader_platform</varname> table, it will just "
-"contain common case locations of items and you'll have to edit the generated "
-"script after the fact when you run the <xref "
-"linkend=\"Loader_Generate_Nation_Script\"/> and <xref "
-"linkend=\"Loader_Generate_Script\"/> SQL functions."
-msgstr ""
-
-#. Tag: para
-#: installation.xml:915
-#, no-c-format
-msgid ""
-"If you are installing Tiger geocoder for the first time edit either the "
-"<filename>create_geocode.bat</filename> script If you are on windows or the "
-"<filename>create_geocode.sh</filename> if you are on Linux/Unix/Mac OSX with "
-"your PostgreSQL specific settings and run the corresponding script from the "
-"commandline."
-msgstr ""
-
-#. Tag: para
-#: installation.xml:919
-#, no-c-format
-msgid ""
-"Verify that you now have a <varname>tiger</varname> schema in your database "
-"and that it is part of your database search_path. If it is not, add it with "
-"a command something along the line of:"
-msgstr ""
-
-#. Tag: programlisting
-#: installation.xml:919
-#, no-c-format
-msgid "ALTER DATABASE geocoder SET search_path=public, tiger;"
-msgstr "ALTER DATABASE geocoder SET search_path=public, tiger;"
-
-#. Tag: para
-#: installation.xml:920
-#, no-c-format
-msgid ""
-"The normalizing address functionality works more or less without any data "
-"except for tricky addresses. Run this test and verify things look like this:"
-msgstr ""
-
-#. Tag: programlisting
-#: installation.xml:921
-#, no-c-format
-msgid ""
-"SELECT pprint_addy(normalize_address('202 East Fremont Street, Las Vegas, "
-"Nevada 89101')) As pretty_address;\n"
-"pretty_address\n"
-"---------------------------------------\n"
-"202 E Fremont St, Las Vegas, NV 89101"
-msgstr ""
-"SELECT pprint_addy(normalize_address('202 East Fremont Street, Las Vegas, "
-"Nevada 89101')) As pretty_address;\n"
-"pretty_address\n"
-"---------------------------------------\n"
-"202 E Fremont St, Las Vegas, NV 89101"
-
-#. Tag: title
-#: installation.xml:924
 #, no-c-format
 msgid "Using Address Standardizer Extension with Tiger geocoder"
 msgstr "Utilizzo dell'estensione Address Standardizer con il geocoder Tiger"
 
 #. Tag: para
-#: installation.xml:925
+#: installation.xml:886
 #, no-c-format
 msgid ""
 "One of the many complaints of folks is the address normalizer function <xref "
@@ -2407,16 +2270,16 @@ msgstr ""
 "Una delle tante lamentele degli utenti è la funzione di normalizzazione "
 "degli indirizzi <xref linkend=\"Normalize_Address\"/> che normalizza un "
 "indirizzo per la preparazione prima della geocodifica. Il normalizzatore è "
-"tutt'altro che perfetto e cercare di correggere le sue imperfezioni richiede"
-" una grande quantità di risorse. Per questo motivo ci siamo integrati con un"
-" altro progetto che ha un motore di normalizzazione degli indirizzi molto "
+"tutt'altro che perfetto e cercare di correggere le sue imperfezioni richiede "
+"una grande quantità di risorse. Per questo motivo ci siamo integrati con un "
+"altro progetto che ha un motore di normalizzazione degli indirizzi molto "
 "migliore. Per usare questo nuovo address_standardizer, si deve compilare "
 "l'estensione come descritto in <xref "
 "linkend=\"installing_pagc_address_standardizer\"/> e installarla come "
 "estensione nel database."
 
 #. Tag: para
-#: installation.xml:928
+#: installation.xml:889
 #, no-c-format
 msgid ""
 "Once you install this extension in the same database as you have installed "
@@ -2431,26 +2294,25 @@ msgid ""
 "update to improve your standardizing experience for your own needs."
 msgstr ""
 "Una volta installata questa estensione nello stesso database in cui è stato "
-"installato <code>postgis_tiger_geocoder</code>, è possibile utilizzare <xref"
-" linkend=\"Pagc_Normalize_Address\"/> al posto di <xref "
+"installato <code>postgis_tiger_geocoder</code>, è possibile utilizzare <xref "
+"linkend=\"Pagc_Normalize_Address\"/> al posto di <xref "
 "linkend=\"Normalize_Address\"/>. Questa estensione è agnostica rispetto a "
 "tiger, quindi può essere utilizzata con altre fonti di dati come gli "
 "indirizzi internazionali. L'estensione tiger geocoder viene fornita con le "
-"sue versioni personalizzate di <xref linkend=\"rulestab\"/> ( "
-"<code>tiger.pagc_rules</code>), <xref linkend=\"gaztab\"/> "
-"(<code>tiger.pagc_gaz</code>) e <xref linkend=\"lextab\"/> "
-"(<code>tiger.pagc_lex</code>). Queste possono essere aggiunte e aggiornate "
-"per migliorare l'esperienza di standardizzazione in base alle proprie "
-"esigenze."
+"sue versioni personalizzate di <xref linkend=\"rulestab\"/> ( <code>tiger."
+"pagc_rules</code>), <xref linkend=\"gaztab\"/> (<code>tiger.pagc_gaz</code>) "
+"e <xref linkend=\"lextab\"/> (<code>tiger.pagc_lex</code>). Queste possono "
+"essere aggiunte e aggiornate per migliorare l'esperienza di "
+"standardizzazione in base alle proprie esigenze."
 
 #. Tag: title
-#: installation.xml:931
+#: installation.xml:892
 #, no-c-format
 msgid "Loading Tiger Data"
 msgstr "Caricamento dei dati Tiger"
 
 #. Tag: para
-#: installation.xml:932
+#: installation.xml:893
 #, no-c-format
 msgid ""
 "The instructions for loading data are available in a more detailed form in "
@@ -2462,7 +2324,7 @@ msgstr ""
 "seguito si illustrano i passaggi generali."
 
 #. Tag: para
-#: installation.xml:933
+#: installation.xml:894
 #, no-c-format
 msgid ""
 "The load process downloads data from the census website for the respective "
@@ -2484,19 +2346,19 @@ msgstr ""
 "ricaricare uno stato o se questo non vi serve più."
 
 #. Tag: para
-#: installation.xml:935
+#: installation.xml:896
 #, no-c-format
 msgid "In order to be able to load data you'll need the following tools:"
 msgstr "Per caricare i dati avrete bisogno dei seguenti strumenti:"
 
 #. Tag: para
-#: installation.xml:937
+#: installation.xml:898
 #, no-c-format
 msgid "A tool to unzip the zip files from census website."
 msgstr "Uno strumento per decomprimere i file zip dal sito web dei censimenti."
 
 #. Tag: para
-#: installation.xml:938
+#: installation.xml:899
 #, no-c-format
 msgid ""
 "For Unix like systems: <varname>unzip</varname> executable which is usually "
@@ -2506,7 +2368,7 @@ msgstr ""
 "installato."
 
 #. Tag: para
-#: installation.xml:939
+#: installation.xml:900
 #, no-c-format
 msgid ""
 "For Windows, 7-zip which is a free compress/uncompress tool you can download "
@@ -2517,7 +2379,7 @@ msgstr ""
 "\">http://www.7-zip.org/</ulink>"
 
 #. Tag: para
-#: installation.xml:941
+#: installation.xml:902
 #, no-c-format
 msgid ""
 "<filename>shp2pgsql</filename> commandline which is installed by default "
@@ -2527,7 +2389,7 @@ msgstr ""
 "installato di base quando nistallate PostGIS."
 
 #. Tag: para
-#: installation.xml:942
+#: installation.xml:903
 #, no-c-format
 msgid ""
 "<filename>wget</filename> which is a web grabber tool usually installed on "
@@ -2537,7 +2399,7 @@ msgstr ""
 "solitamente installato nella maggior parte dei sistemi Unix/Linux."
 
 #. Tag: para
-#: installation.xml:943
+#: installation.xml:904
 #, no-c-format
 msgid ""
 "If you are on windows, you can get pre-compiled binaries from <ulink "
@@ -2549,7 +2411,7 @@ msgstr ""
 "sourceforge.net/packages/wget.htm</ulink>"
 
 #. Tag: para
-#: installation.xml:946
+#: installation.xml:907
 #, no-c-format
 msgid ""
 "If you are upgrading from tiger_2010, you'll need to first generate and run "
@@ -2561,7 +2423,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:948
+#: installation.xml:909
 #, no-c-format
 msgid ""
 "To load state data refer to <xref linkend=\"Loader_Generate_Script\"/> to "
@@ -2573,11 +2435,11 @@ msgstr ""
 "linkend=\"Loader_Generate_Script\"/> per generare uno script di caricamento "
 "dei dati per la propria piattaforma per gli stati desiderati. Si noti che è "
 "possibile installare questi script in modo frammentario. Non è necessario "
-"caricare tutti gli stati desiderati in una volta sola. È possibile caricarli"
-" man mano che se ne ha bisogno."
+"caricare tutti gli stati desiderati in una volta sola. È possibile caricarli "
+"man mano che se ne ha bisogno."
 
 #. Tag: para
-#: installation.xml:951
+#: installation.xml:912
 #, no-c-format
 msgid ""
 "After the states you desire have been loaded, make sure to run the: "
@@ -2590,7 +2452,7 @@ msgstr ""
 ">."
 
 #. Tag: para
-#: installation.xml:953
+#: installation.xml:914
 #, no-c-format
 msgid ""
 "To test that things are working as they should, try to run a geocode on an "
@@ -2601,13 +2463,13 @@ msgstr ""
 "linkend=\"Geocode\"/>"
 
 #. Tag: title
-#: installation.xml:956
+#: installation.xml:917
 #, no-c-format
 msgid "Upgrading your Tiger Geocoder Install"
 msgstr "Aggiornamento del installazione del Geocoder Tiger"
 
 #. Tag: para
-#: installation.xml:957
+#: installation.xml:918
 #, no-c-format
 msgid ""
 "If you have Tiger Geocoder packaged with 2.0+ already installed, you can "
@@ -2616,14 +2478,28 @@ msgid ""
 "with extensions."
 msgstr ""
 
+#. Tag: para
+#: installation.xml:922
+#, no-c-format
+msgid ""
+"If you don't have an extras folder, download <ulink "
+"url=\"&postgis_download_url;\">&postgis_download_url;</ulink>"
+msgstr ""
+
 #. Tag: command
-#: installation.xml:970
+#: installation.xml:927
+#, no-c-format
+msgid "tar xvfz postgis-&last_release_version;.tar.gz"
+msgstr "tar xvfz postgis-&last_release_version;.tar.gz"
+
+#. Tag: command
+#: installation.xml:931
 #, no-c-format
 msgid "cd postgis-&last_release_version;/extras/tiger_geocoder/tiger_2011"
 msgstr "cd postgis-&last_release_version;/extras/tiger_geocoder/tiger_2011"
 
 #. Tag: para
-#: installation.xml:973
+#: installation.xml:934
 #, no-c-format
 msgid ""
 "Locate the <filename>upgrade_geocoder.bat</filename> script If you are on "
@@ -2632,7 +2508,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:976
+#: installation.xml:937
 #, no-c-format
 msgid ""
 "If you are upgrading from 2010 or 2011, make sure to unremark out the loader "
@@ -2640,13 +2516,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: installation.xml:977
+#: installation.xml:938
 #, no-c-format
 msgid "Then run th corresponding script from the commandline."
 msgstr ""
 
 #. Tag: para
-#: installation.xml:981
+#: installation.xml:942
 #, no-c-format
 msgid ""
 "Next drop all nation tables and load up the new ones. Generate a drop script "
@@ -2658,19 +2534,19 @@ msgstr ""
 "in <xref linkend=\"Drop_Nation_Tables_Generate_Script\"/>"
 
 #. Tag: programlisting
-#: installation.xml:982
+#: installation.xml:943
 #, no-c-format
 msgid "SELECT drop_nation_tables_generate_script();"
 msgstr "SELECT drop_nation_tables_generate_script();"
 
 #. Tag: para
-#: installation.xml:983
+#: installation.xml:944
 #, no-c-format
 msgid "Run the generated drop SQL statements."
 msgstr "Eseguite i comandi SQL DROP che vengono generati."
 
 #. Tag: para
-#: installation.xml:984
+#: installation.xml:945
 #, no-c-format
 msgid ""
 "Generate a nation load script with this SELECT statement as detailed in "
@@ -2680,31 +2556,31 @@ msgstr ""
 "come illustrato in  <xref linkend=\"Loader_Generate_Nation_Script\"/>"
 
 #. Tag: emphasis
-#: installation.xml:985
+#: installation.xml:946
 #, no-c-format
 msgid "For windows"
 msgstr "Per Windows"
 
 #. Tag: programlisting
-#: installation.xml:986
+#: installation.xml:947
 #, no-c-format
 msgid "SELECT loader_generate_nation_script('windows');"
 msgstr "SELECT loader_generate_nation_script('windows');"
 
 #. Tag: emphasis
-#: installation.xml:987
+#: installation.xml:948
 #, no-c-format
 msgid "For unix/linux"
 msgstr "Per unix/linux"
 
 #. Tag: programlisting
-#: installation.xml:988
+#: installation.xml:949
 #, no-c-format
 msgid "SELECT loader_generate_nation_script('sh');"
 msgstr "SELECT loader_generate_nation_script('sh');"
 
 #. Tag: para
-#: installation.xml:989
+#: installation.xml:950
 #, no-c-format
 msgid ""
 "Refer to <xref linkend=\"tiger_geocoder_loading_data\"/> for instructions on "
@@ -2715,7 +2591,7 @@ msgstr ""
 "eseguito solo una volta."
 
 #. Tag: para
-#: installation.xml:990
+#: installation.xml:951
 #, no-c-format
 msgid ""
 "You can have a mix of 2010/2011 state tables and can upgrade each state "
@@ -2729,13 +2605,13 @@ msgstr ""
 "utilizzando  <xref linkend=\"Drop_State_Tables_Generate_Script\"/>. "
 
 #. Tag: title
-#: installation.xml:997
+#: installation.xml:958
 #, no-c-format
 msgid "Common Problems during installation"
 msgstr "Problemi comuni durante l'installazione"
 
 #. Tag: para
-#: installation.xml:998
+#: installation.xml:959
 #, no-c-format
 msgid ""
 "There are several things to check when your installation or upgrade doesn't "
@@ -2745,7 +2621,7 @@ msgstr ""
 "cose vanno controllate."
 
 #. Tag: para
-#: installation.xml:1005
+#: installation.xml:966
 #, no-c-format
 msgid ""
 "Check that you have installed PostgreSQL &min_postgres_version; or newer, "
@@ -2770,13 +2646,13 @@ msgstr ""
 "utilizzando psql ed eseguite la seguente query:"
 
 #. Tag: programlisting
-#: installation.xml:1018
+#: installation.xml:979
 #, no-c-format
 msgid "SELECT version();"
 msgstr "SELECT version();"
 
 #. Tag: para
-#: installation.xml:1020
+#: installation.xml:981
 #, no-c-format
 msgid ""
 "If you are running an RPM based distribution, you can check for the "
@@ -2789,7 +2665,7 @@ msgstr ""
 "command>"
 
 #. Tag: para
-#: installation.xml:1028
+#: installation.xml:989
 #, no-c-format
 msgid ""
 "If your upgrade fails, make sure you are restoring into a database that "
@@ -2799,13 +2675,13 @@ msgstr ""
 "un database che abbia già PostGIS installato."
 
 #. Tag: programlisting
-#: installation.xml:1029
+#: installation.xml:990
 #, no-c-format
 msgid "SELECT postgis_full_version();"
 msgstr "SELECT postgis_full_version();"
 
 #. Tag: para
-#: installation.xml:1033
+#: installation.xml:994
 #, fuzzy, no-c-format
 msgid ""
 "Also check that configure has correctly detected the location and version of "
@@ -2816,7 +2692,7 @@ msgstr ""
 "GEOS."
 
 #. Tag: para
-#: installation.xml:1040
+#: installation.xml:1001
 #, no-c-format
 msgid ""
 "The output from configure is used to generate the <filename>postgis_config."
@@ -2829,6 +2705,29 @@ msgstr ""
 "<varname>POSTGIS_PGSQL_VERSION</varname>, <varname>POSTGIS_PROJ_VERSION</"
 "varname> e <varname>POSTGIS_GEOS_VERSION</varname> siano assegnate "
 "correttamente."
+
+#, no-c-format
+#~ msgid "First install PostGIS using the prior instructions."
+#~ msgstr ""
+#~ "Anzitutto installate PostGIS utilizzando le istruzioni riportate sopra."
+
+#, no-c-format
+#~ msgid "ALTER DATABASE geocoder SET search_path=public, tiger;"
+#~ msgstr "ALTER DATABASE geocoder SET search_path=public, tiger;"
+
+#, no-c-format
+#~ msgid ""
+#~ "SELECT pprint_addy(normalize_address('202 East Fremont Street, Las Vegas, "
+#~ "Nevada 89101')) As pretty_address;\n"
+#~ "pretty_address\n"
+#~ "---------------------------------------\n"
+#~ "202 E Fremont St, Las Vegas, NV 89101"
+#~ msgstr ""
+#~ "SELECT pprint_addy(normalize_address('202 East Fremont Street, Las Vegas, "
+#~ "Nevada 89101')) As pretty_address;\n"
+#~ "pretty_address\n"
+#~ "---------------------------------------\n"
+#~ "202 E Fremont St, Las Vegas, NV 89101"
 
 #, no-c-format
 #~ msgid ""

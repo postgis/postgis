@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PostGIS\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2021-09-11 01:55+0000\n"
+"POT-Creation-Date: 2026-12-21 17:11+0000\n"
 "PO-Revision-Date: 2022-03-11 05:52+0000\n"
 "Last-Translator: Regina Obe <regina@arrival3d.com>\n"
 "Language-Team: Polish <https://weblate.osgeo.org/projects/postgis/"
@@ -14,9 +14,9 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=4; plural=(n==1 ? 0 : (n%10>=2 && n%10<=4) && (n"
-"%100<12 || n%100>14) ? 1 : n!=1 && (n%10>=0 && n%10<=1) || (n%10>=5 && n"
-"%10<=9) || (n%100>=12 && n%100<=14) ? 2 : 3);\n"
+"Plural-Forms: nplurals=4; plural=(n==1 ? 0 : (n%10>=2 && n%10<=4) && "
+"(n%100<12 || n%100>14) ? 1 : n!=1 && (n%10>=0 && n%10<=1) || (n%10>=5 && "
+"n%10<=9) || (n%100>=12 && n%100<=14) ? 2 : 3);\n"
 "X-Generator: Weblate 4.11.2\n"
 
 #. Tag: para
@@ -49,8 +49,8 @@ msgid ""
 msgstr ""
 
 #. Tag: title
-#: reference_guc.xml:18 reference_guc.xml:46 reference_guc.xml:96
-#: reference_guc.xml:188 reference_guc.xml:246
+#: reference_guc.xml:18 reference_guc.xml:47 reference_guc.xml:97
+#: reference_guc.xml:198 reference_guc.xml:262
 #, no-c-format
 msgid "Description"
 msgstr "Opis"
@@ -71,52 +71,58 @@ msgstr ""
 msgid "Availability: 2.1.0"
 msgstr ""
 
+#. Tag: para
+#: reference_guc.xml:21
+#, no-c-format
+msgid "This switch does nothing as of PostGIS 3.0, DO NOT USE."
+msgstr ""
+
 #. Tag: title
-#: reference_guc.xml:24 reference_guc.xml:70 reference_guc.xml:147
-#: reference_guc.xml:214 reference_guc.xml:256
+#: reference_guc.xml:25 reference_guc.xml:71 reference_guc.xml:157
+#: reference_guc.xml:230 reference_guc.xml:272
 #, no-c-format
 msgid "Examples"
 msgstr "Przykłady"
 
 #. Tag: para
-#: reference_guc.xml:25
+#: reference_guc.xml:26
 #, no-c-format
 msgid "Sets backend just for life of connection"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_guc.xml:26
+#: reference_guc.xml:27
 #, no-c-format
 msgid "set postgis.backend = sfcgal;"
 msgstr ""
 
 #. Tag: para
-#: reference_guc.xml:28
+#: reference_guc.xml:29
 #, no-c-format
 msgid "Sets backend for new connections to database"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_guc.xml:29
+#: reference_guc.xml:30
 #, no-c-format
 msgid "ALTER DATABASE mygisdb SET postgis.backend = sfcgal;"
 msgstr ""
 
 #. Tag: title
-#: reference_guc.xml:32 reference_guc.xml:80 reference_guc.xml:167
-#: reference_guc.xml:228 reference_guc.xml:266
+#: reference_guc.xml:33 reference_guc.xml:81 reference_guc.xml:177
+#: reference_guc.xml:244 reference_guc.xml:282
 #, no-c-format
 msgid "See Also"
 msgstr "Zobacz także"
 
 #. Tag: refname
-#: reference_guc.xml:39
+#: reference_guc.xml:40
 #, no-c-format
 msgid "postgis.gdal_datapath"
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_guc.xml:40
+#: reference_guc.xml:41
 #, no-c-format
 msgid ""
 "A configuration option to assign the value of GDAL's GDAL_DATA option. If "
@@ -124,7 +130,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_guc.xml:47
+#: reference_guc.xml:48
 #, no-c-format
 msgid ""
 "A PostgreSQL GUC variable for setting the value of GDAL's GDAL_DATA option. "
@@ -133,7 +139,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_guc.xml:50
+#: reference_guc.xml:51
 #, no-c-format
 msgid ""
 "This configuration option is of most use for Windows platforms where GDAL's "
@@ -142,7 +148,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_guc.xml:55
+#: reference_guc.xml:56
 #, no-c-format
 msgid ""
 "This option can be set in PostgreSQL's configuration file postgresql.conf. "
@@ -150,28 +156,28 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_guc.xml:59 reference_guc.xml:142 reference_guc.xml:209
+#: reference_guc.xml:60 reference_guc.xml:152 reference_guc.xml:225
 #, no-c-format
 msgid "Availability: 2.2.0"
 msgstr "Dostępność: 2.0.0"
 
 #. Tag: para
-#: reference_guc.xml:62
+#: reference_guc.xml:63
 #, no-c-format
 msgid ""
-"Additional information about GDAL_DATA is available at GDAL's <ulink url="
-"\"http://trac.osgeo.org/gdal/wiki/ConfigOptions\">Configuration Options</"
+"Additional information about GDAL_DATA is available at GDAL's <ulink "
+"url=\"http://trac.osgeo.org/gdal/wiki/ConfigOptions\">Configuration Options</"
 "ulink>."
 msgstr ""
 
 #. Tag: para
-#: reference_guc.xml:71
+#: reference_guc.xml:72
 #, no-c-format
 msgid "Set and reset <varname>postgis.gdal_datapath</varname>"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_guc.xml:73
+#: reference_guc.xml:74
 #, no-c-format
 msgid ""
 "SET postgis.gdal_datapath TO '/usr/local/share/gdal.hidden';\n"
@@ -179,13 +185,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_guc.xml:75
+#: reference_guc.xml:76
 #, no-c-format
 msgid "Setting on windows for a particular database"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_guc.xml:76
+#: reference_guc.xml:77
 #, no-c-format
 msgid ""
 "ALTER DATABASE gisdb\n"
@@ -193,19 +199,19 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_guc.xml:81
+#: reference_guc.xml:82
 #, no-c-format
 msgid ", <xref linkend=\"RT_ST_Transform\"/>"
 msgstr ""
 
 #. Tag: refname
-#: reference_guc.xml:89
+#: reference_guc.xml:90
 #, no-c-format
 msgid "postgis.gdal_enabled_drivers"
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_guc.xml:90
+#: reference_guc.xml:91
 #, no-c-format
 msgid ""
 "A configuration option to set the enabled GDAL drivers in the PostGIS "
@@ -213,7 +219,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_guc.xml:97
+#: reference_guc.xml:98
 #, no-c-format
 msgid ""
 "A configuration option to set the enabled GDAL drivers in the PostGIS "
@@ -223,7 +229,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_guc.xml:101
+#: reference_guc.xml:102
 #, no-c-format
 msgid ""
 "The initial value of <varname>postgis.gdal_enabled_drivers</varname> may "
@@ -233,7 +239,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_guc.xml:105
+#: reference_guc.xml:106
 #, no-c-format
 msgid ""
 "Enabled GDAL specified drivers can be specified by the driver's short-name "
@@ -243,7 +249,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_guc.xml:110
+#: reference_guc.xml:111
 #, no-c-format
 msgid ""
 "There are three special codes available for <varname>postgis."
@@ -251,7 +257,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_guc.xml:115
+#: reference_guc.xml:116
 #, no-c-format
 msgid ""
 "<varname>DISABLE_ALL</varname> disables all GDAL drivers. If present, "
@@ -260,21 +266,41 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_guc.xml:118
+#: reference_guc.xml:119
 #, no-c-format
 msgid "<varname>ENABLE_ALL</varname> enables all GDAL drivers."
 msgstr ""
 
 #. Tag: para
-#: reference_guc.xml:121
+#: reference_guc.xml:122
 #, no-c-format
 msgid ""
-"<varname>VSICURL</varname> enables GDAL's <varname>/vsicurl/</varname> "
-"virtual file system."
+"<varname>VSICURL</varname> permits network access through GDAL: <varname>/"
+"vsicurl/</varname>, the cloud storage and other network virtual file "
+"systems, and plain URLs."
 msgstr ""
 
 #. Tag: para
-#: reference_guc.xml:125
+#: reference_guc.xml:126
+#, no-c-format
+msgid ""
+"Without <varname>VSICURL</varname> or <varname>ENABLE_ALL</varname> an out-"
+"db raster path that needs the network is neither opened nor inspected: "
+"<function>ST_BandFileSize</function>, <function>ST_BandFileTimestamp</"
+"function> and <function>ST_BandMetaData</function> do not contact it. A path "
+"that chains virtual file systems, such as <varname>/vsizip//vsicurl/...</"
+"varname>, or that names a URL counts as network access. Opening a raster "
+"through any <varname>/vsi</varname> path other than <varname>/vsimem/</"
+"varname> needs <varname>VSICURL</varname>, as before. The three metadata "
+"functions still read a local archive such as <varname>/vsizip//data/tiles."
+"zip/1.tif</varname> without it when GDAL is 3.6 or later. Older GDAL cannot "
+"tell local from network virtual file systems, so there they need "
+"<varname>VSICURL</varname> for every <varname>/vsi</varname> path other than "
+"<varname>/vsimem/</varname>."
+msgstr ""
+
+#. Tag: para
+#: reference_guc.xml:129
 #, no-c-format
 msgid ""
 "When <varname>postgis.gdal_enabled_drivers</varname> is set to DISABLE_ALL, "
@@ -283,7 +309,22 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_guc.xml:131
+#: reference_guc.xml:135
+#, no-c-format
+msgid ""
+"When these drivers are enabled for out-db rasters, any role that can run SQL "
+"can make the server, as the PostgreSQL operating-system user, open any path "
+"it names through GDAL. Readable files can be returned as pixel values. A "
+"GDAL or format-library bug triggered by a crafted file can crash the backend "
+"and restart all sessions. With <varname>VSICURL</varname> or "
+"<varname>ENABLE_ALL</varname>, the server can also make requests to URLs "
+"chosen by that role. Enable only the drivers you need, such as "
+"<literal>GTiff COG</literal>, and do not enable out-db rasters in databases "
+"with untrusted users."
+msgstr ""
+
+#. Tag: para
+#: reference_guc.xml:141
 #, no-c-format
 msgid ""
 "In the standard PostGIS installation, <varname>postgis.gdal_enabled_drivers</"
@@ -291,35 +332,35 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_guc.xml:137
+#: reference_guc.xml:147
 #, no-c-format
 msgid ""
-"Additional information about GDAL_SKIP is available at GDAL's <ulink url="
-"\"http://trac.osgeo.org/gdal/wiki/ConfigOptions\">Configuration Options</"
+"Additional information about GDAL_SKIP is available at GDAL's <ulink "
+"url=\"http://trac.osgeo.org/gdal/wiki/ConfigOptions\">Configuration Options</"
 "ulink>."
 msgstr ""
 
 #. Tag: para
-#: reference_guc.xml:148
+#: reference_guc.xml:158
 #, no-c-format
 msgid "Set and reset <varname>postgis.gdal_enabled_drivers</varname>"
 msgstr ""
 
 #. Tag: para
-#: reference_guc.xml:150
+#: reference_guc.xml:160
 #, no-c-format
 msgid "Sets backend for all new connections to database"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_guc.xml:151
+#: reference_guc.xml:161
 #, no-c-format
 msgid ""
 "ALTER DATABASE mygisdb SET postgis.gdal_enabled_drivers TO 'GTiff PNG JPEG';"
 msgstr ""
 
 #. Tag: para
-#: reference_guc.xml:153
+#: reference_guc.xml:163
 #, no-c-format
 msgid ""
 "Sets default enabled drivers for all new connections to server. Requires "
@@ -328,7 +369,7 @@ msgid ""
 msgstr ""
 
 #. Tag: programlisting
-#: reference_guc.xml:155
+#: reference_guc.xml:165
 #, no-c-format
 msgid ""
 "ALTER SYSTEM SET postgis.gdal_enabled_drivers TO 'GTiff PNG JPEG';\n"
@@ -336,7 +377,7 @@ msgid ""
 msgstr ""
 
 #. Tag: programlisting
-#: reference_guc.xml:157
+#: reference_guc.xml:167
 #, no-c-format
 msgid ""
 "SET postgis.gdal_enabled_drivers TO 'GTiff PNG JPEG';\n"
@@ -344,31 +385,31 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_guc.xml:159
+#: reference_guc.xml:169
 #, no-c-format
 msgid "Enable all GDAL Drivers"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_guc.xml:160
+#: reference_guc.xml:170
 #, no-c-format
 msgid "SET postgis.gdal_enabled_drivers = 'ENABLE_ALL';"
 msgstr ""
 
 #. Tag: para
-#: reference_guc.xml:162
+#: reference_guc.xml:172
 #, no-c-format
 msgid "Disable all GDAL Drivers"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_guc.xml:163
+#: reference_guc.xml:173
 #, no-c-format
 msgid "SET postgis.gdal_enabled_drivers = 'DISABLE_ALL';"
 msgstr ""
 
 #. Tag: para
-#: reference_guc.xml:168
+#: reference_guc.xml:178
 #, no-c-format
 msgid ""
 ", <xref linkend=\"RT_ST_AsGDALRaster\"/>, <xref linkend=\"RT_ST_AsTIFF\"/>, "
@@ -377,19 +418,19 @@ msgid ""
 msgstr ""
 
 #. Tag: refname
-#: reference_guc.xml:181
+#: reference_guc.xml:191
 #, no-c-format
 msgid "postgis.enable_outdb_rasters"
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_guc.xml:182
+#: reference_guc.xml:192
 #, no-c-format
 msgid "A boolean configuration option to enable access to out-db raster bands."
 msgstr ""
 
 #. Tag: para
-#: reference_guc.xml:189
+#: reference_guc.xml:199
 #, no-c-format
 msgid ""
 "A boolean configuration option to enable access to out-db raster bands. This "
@@ -398,7 +439,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_guc.xml:193
+#: reference_guc.xml:203
 #, no-c-format
 msgid ""
 "The initial value of <varname>postgis.enable_outdb_rasters</varname> may "
@@ -408,7 +449,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_guc.xml:198
+#: reference_guc.xml:208
 #, no-c-format
 msgid ""
 "Even if <varname>postgis.enable_outdb_rasters</varname> is True, the GUC "
@@ -417,7 +458,22 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_guc.xml:204
+#: reference_guc.xml:214
+#, no-c-format
+msgid ""
+"When out-db rasters are enabled, any role that can run SQL can make the "
+"server, as the PostgreSQL operating-system user, open any path it names "
+"through GDAL. Readable files can be returned as pixel values. A GDAL or "
+"format-library bug triggered by a crafted file can crash the backend and "
+"restart all sessions. With <varname>VSICURL</varname> or "
+"<varname>ENABLE_ALL</varname>, the server can also make requests to URLs "
+"chosen by that role. Enable only the drivers you need, such as "
+"<literal>GTiff COG</literal>, and do not enable out-db rasters in databases "
+"with untrusted users."
+msgstr ""
+
+#. Tag: para
+#: reference_guc.xml:220
 #, no-c-format
 msgid ""
 "In the standard PostGIS installation, <varname>postgis.enable_outdb_rasters</"
@@ -425,7 +481,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_guc.xml:215
+#: reference_guc.xml:231
 #, no-c-format
 msgid ""
 "Set and reset <varname>postgis.enable_outdb_rasters</varname> for current "
@@ -433,7 +489,7 @@ msgid ""
 msgstr ""
 
 #. Tag: programlisting
-#: reference_guc.xml:217
+#: reference_guc.xml:233
 #, no-c-format
 msgid ""
 "SET postgis.enable_outdb_rasters TO True;\n"
@@ -443,19 +499,19 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_guc.xml:219
+#: reference_guc.xml:235
 #, no-c-format
 msgid "Set for specific database"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_guc.xml:221
+#: reference_guc.xml:237
 #, no-c-format
 msgid "ALTER DATABASE gisdb SET postgis.enable_outdb_rasters = true;"
 msgstr ""
 
 #. Tag: para
-#: reference_guc.xml:223
+#: reference_guc.xml:239
 #, no-c-format
 msgid ""
 "Setting for whole database cluster. You need to reconnect to the database "
@@ -463,7 +519,7 @@ msgid ""
 msgstr ""
 
 #. Tag: programlisting
-#: reference_guc.xml:224
+#: reference_guc.xml:240
 #, no-c-format
 msgid ""
 "--writes to postgres.auto.conf\n"
@@ -473,13 +529,13 @@ msgid ""
 msgstr ""
 
 #. Tag: refname
-#: reference_guc.xml:239
+#: reference_guc.xml:255
 #, no-c-format
-msgid "postgis.gdal_config_options"
+msgid "postgis.gdal_vsi_options"
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_guc.xml:240
+#: reference_guc.xml:256
 #, no-c-format
 msgid ""
 "A string configuration to set options used when working with an out-db "
@@ -487,38 +543,38 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_guc.xml:247
+#: reference_guc.xml:263
 #, no-c-format
 msgid ""
 "A string configuration to set options used when working with an out-db "
-"raster. <ulink url=\"http://trac.osgeo.org/gdal/wiki/ConfigOptions"
-"\">Configuration options</ulink> control things like how much space GDAL "
-"allocates to local data cache, whether to read overviews, and what access "
-"keys to use for remote out-db data sources."
+"raster. <ulink url=\"http://trac.osgeo.org/gdal/wiki/"
+"ConfigOptions\">Configuration options</ulink> control things like how much "
+"space GDAL allocates to local data cache, whether to read overviews, and "
+"what access keys to use for remote out-db data sources."
 msgstr ""
 
 #. Tag: para
-#: reference_guc.xml:251
+#: reference_guc.xml:267
 #, no-c-format
 msgid "Availability: 3.2.0"
 msgstr ""
 
 #. Tag: para
-#: reference_guc.xml:257
+#: reference_guc.xml:273
 #, no-c-format
 msgid "Set <varname>postgis.gdal_vsi_options</varname> for current session:"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_guc.xml:259
+#: reference_guc.xml:275
 #, no-c-format
 msgid ""
-"SET postgis.gdal_config_options = 'AWS_ACCESS_KEY_ID=xxxxxxxxxxxxxxx "
+"SET postgis.gdal_vsi_options = 'AWS_ACCESS_KEY_ID=xxxxxxxxxxxxxxx "
 "AWS_SECRET_ACCESS_KEY=yyyyyyyyyyyyyyyyyyyyyyyyyy';"
 msgstr ""
 
 #. Tag: para
-#: reference_guc.xml:261
+#: reference_guc.xml:277
 #, no-c-format
 msgid ""
 "Set <varname>postgis.gdal_vsi_options</varname> just for the "
@@ -527,9 +583,9 @@ msgid ""
 msgstr ""
 
 #. Tag: programlisting
-#: reference_guc.xml:262
+#: reference_guc.xml:278
 #, no-c-format
 msgid ""
-"SET LOCAL postgis.gdal_config_options = 'AWS_ACCESS_KEY_ID=xxxxxxxxxxxxxxx "
+"SET LOCAL postgis.gdal_vsi_options = 'AWS_ACCESS_KEY_ID=xxxxxxxxxxxxxxx "
 "AWS_SECRET_ACCESS_KEY=yyyyyyyyyyyyyyyyyyyyyyyyyy';"
 msgstr ""

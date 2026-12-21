@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PostGIS\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2022-02-13 18:12+0000\n"
+"POT-Creation-Date: 2026-12-21 17:11+0000\n"
 "PO-Revision-Date: 2021-11-28 22:31+0000\n"
 "Last-Translator: Regina Obe\n"
 "Language-Team: French (http://www.transifex.com/postgis/postgis/language/"
@@ -51,13 +51,13 @@ msgid ""
 "and <link linkend=\"PostGIS_Geography\">geography</link>."
 msgstr ""
 "L'Open Geospatial Consortium (OGC) a développé le standard <ulink "
-"url=\"https://www.ogc.org/standards/sfa\"><emphasis>Simple Features "
-"Access</emphasis></ulink> (SFA) pour fournir un modèle de données "
-"géospatiales. Ce standard définit le type spatial <emphasis "
-"role=\"bold\">Geometry</emphasis>, ainsi que les opérations pour manipuler "
-"et transformer des géométries, et permettre des tâches d'analyses spatiales."
-" PostGIS implémente le modèle OGC Geometry sous forme de types PostgreSQL "
-"<link linkend=\"PostGIS_Geometry\">geometry</link> et <link "
+"url=\"https://www.ogc.org/standards/sfa\"><emphasis>Simple Features Access</"
+"emphasis></ulink> (SFA) pour fournir un modèle de données géospatiales. Ce "
+"standard définit le type spatial <emphasis role=\"bold\">Geometry</"
+"emphasis>, ainsi que les opérations pour manipuler et transformer des "
+"géométries, et permettre des tâches d'analyses spatiales. PostGIS implémente "
+"le modèle OGC Geometry sous forme de types PostgreSQL <link "
+"linkend=\"PostGIS_Geometry\">geometry</link> et <link "
 "linkend=\"PostGIS_Geography\">geography</link>."
 
 #. Tag: para
@@ -66,23 +66,25 @@ msgstr ""
 msgid ""
 "Geometry is an <emphasis>abstract</emphasis> type. Geometry values belong to "
 "one of its <emphasis>concrete</emphasis> subtypes which represent various "
-"kinds and dimensions of geometric shapes. These include the <emphasis role="
-"\"bold\">atomic</emphasis> types <link linkend=\"Point\">Point</link>, <link "
-"linkend=\"LineString\">LineString</link>, <link linkend=\"LinearRing"
-"\">LinearRing</link> and <link linkend=\"Polygon\">Polygon</link>, and the "
-"<emphasis role=\"bold\">collection</emphasis> types <link linkend="
-"\"MultiPoint\">MultiPoint</link>, <link linkend=\"MultiLineString"
-"\">MultiLineString</link>, <link linkend=\"MultiPolygon\">MultiPolygon</"
-"link> and <link linkend=\"GeometryCollection\">GeometryCollection</link>. "
-"The <ulink url=\"https://portal.ogc.org/files/?"
-"artifact_id=25355\"><emphasis>Simple Features Access - Part 1: Common "
-"architecture v1.2.1</emphasis></ulink> adds subtypes for the structures "
-"<link linkend=\"PolyhedralSurface\">PolyhedralSurface</link>, <link linkend="
-"\"Triangle\">Triangle</link> and <link linkend=\"TIN\">TIN</link>."
+"kinds and dimensions of geometric shapes. These include the <emphasis "
+"role=\"bold\">atomic</emphasis> types <link linkend=\"Point\">Point</link>, "
+"<link linkend=\"LineString\">LineString</link>, <link "
+"linkend=\"LinearRing\">LinearRing</link> and <link "
+"linkend=\"Polygon\">Polygon</link>, and the <emphasis "
+"role=\"bold\">collection</emphasis> types <link "
+"linkend=\"MultiPoint\">MultiPoint</link>, <link "
+"linkend=\"MultiLineString\">MultiLineString</link>, <link "
+"linkend=\"MultiPolygon\">MultiPolygon</link> and <link "
+"linkend=\"GeometryCollection\">GeometryCollection</link>. The <ulink "
+"url=\"https://portal.ogc.org/files/?artifact_id=25355\"><emphasis>Simple "
+"Features Access - Part 1: Common architecture v1.2.1</emphasis></ulink> adds "
+"subtypes for the structures <link "
+"linkend=\"PolyhedralSurface\">PolyhedralSurface</link>, <link "
+"linkend=\"Triangle\">Triangle</link> and <link linkend=\"TIN\">TIN</link>."
 msgstr ""
-"Geometry est un type <emphasis>abstrait</emphasis>. Les valeurs géométriques"
-" utilisent les sous-types <emphasis>concrets</emphasis>, qui représentent "
-"les diverses formes géométriques. Ces types incluent les types <emphasis "
+"Geometry est un type <emphasis>abstrait</emphasis>. Les valeurs géométriques "
+"utilisent les sous-types <emphasis>concrets</emphasis>, qui représentent les "
+"diverses formes géométriques. Ces types incluent les types <emphasis "
 "role=\"bold\">atomiques</emphasis> <link linkend=\"Point\">Point</link>, "
 "<link linkend=\"LineString\">LineString</link>, <link "
 "linkend=\"LinearRing\">LinearRing</link> et <link "
@@ -91,8 +93,8 @@ msgstr ""
 "linkend=\"MultiPoint\">MultiPoint</link>, <link "
 "linkend=\"MultiLineString\">MultiLineString</link>, <link "
 "linkend=\"MultiPolygon\">MultiPolygon</link> et <link "
-"linkend=\"GeometryCollection\">GeometryCollection</link>. Le standard <ulink"
-" url=\"https://portal.ogc.org/files/?artifact_id=25355\"><emphasis>Simple "
+"linkend=\"GeometryCollection\">GeometryCollection</link>. Le standard <ulink "
+"url=\"https://portal.ogc.org/files/?artifact_id=25355\"><emphasis>Simple "
 "Features Access - Part 1: Common architecture v1.2.1</emphasis></ulink> "
 "ajoute les sous-types pour les structures <link "
 "linkend=\"PolyhedralSurface\">PolyhedralSurface</link>, <link "
@@ -132,14 +134,14 @@ msgid ""
 "dimension</emphasis> is 3D; if it has both Z and M the coordinate dimension "
 "is 4D."
 msgstr ""
-"Les coordonnées peuvent inclure des valeurs pour les dimensions optionnelles"
-" Z et M. La dimension Z est souvent utilisée pour représenter l'élévation. "
-"La dimension M contient une mesure, qui représente par exemple le temps ou "
-"une distance. Si la dimension Z ou M est présente pour une valeur "
-"géométrique, elle doit être définie pour tous les points de la géométrie. Si"
-" une géométrie a une dimension Z ou M, la <emphasis role=\"bold\">dimension "
-"de la coordonnée</emphasis> est 3D ; si elle a à la fois les dimension Z et "
-"M, la dimension de la coordonnée est 4D."
+"Les coordonnées peuvent inclure des valeurs pour les dimensions optionnelles "
+"Z et M. La dimension Z est souvent utilisée pour représenter l'élévation. La "
+"dimension M contient une mesure, qui représente par exemple le temps ou une "
+"distance. Si la dimension Z ou M est présente pour une valeur géométrique, "
+"elle doit être définie pour tous les points de la géométrie. Si une "
+"géométrie a une dimension Z ou M, la <emphasis role=\"bold\">dimension de la "
+"coordonnée</emphasis> est 3D ; si elle a à la fois les dimension Z et M, la "
+"dimension de la coordonnée est 4D."
 
 #. Tag: para
 #: using_postgis_dataman.xml:58
@@ -155,17 +157,17 @@ msgid ""
 "longitude and latitude. SRID 0 represents an infinite Cartesian plane with "
 "no units assigned to its axes. See <xref linkend=\"spatial_ref_sys\"/>."
 msgstr ""
-"Les valeurs géométriques sont associées à un <emphasis role=\"bold\">système"
-" de coordonnées de référence</emphasis> (SCR, ou en anglais spatial "
-"reference system, SRS), qui indique dans quel système de coordonnées les "
-"valeurs sont définies. Le SCR est identifié par un identifiant appelé SRID. "
-"Les unités sur les axes X et Y sont déterminées par ce système de "
-"coordonnées de référence. Dans un système <emphasis "
-"role=\"bold\">planaire</emphasis>, les coordonnées X et Y représentent les "
-"distances respectivement selon l'Est et le Nord. Dans un système <emphasis "
-"role=\"bold\">géodésique</emphasis> elles représentent la longitude et la "
-"latitude. L'identifiant SRID 0 représente un plan cartésien infini, sans "
-"unité sur ses axes. Voir <xref linkend=\"spatial_ref_sys\"/>."
+"Les valeurs géométriques sont associées à un <emphasis role=\"bold\">système "
+"de coordonnées de référence</emphasis> (SCR, ou en anglais spatial reference "
+"system, SRS), qui indique dans quel système de coordonnées les valeurs sont "
+"définies. Le SCR est identifié par un identifiant appelé SRID. Les unités "
+"sur les axes X et Y sont déterminées par ce système de coordonnées de "
+"référence. Dans un système <emphasis role=\"bold\">planaire</emphasis>, les "
+"coordonnées X et Y représentent les distances respectivement selon l'Est et "
+"le Nord. Dans un système <emphasis role=\"bold\">géodésique</emphasis> elles "
+"représentent la longitude et la latitude. L'identifiant SRID 0 représente un "
+"plan cartésien infini, sans unité sur ses axes. Voir <xref "
+"linkend=\"spatial_ref_sys\"/>."
 
 #. Tag: para
 #: using_postgis_dataman.xml:71
@@ -179,8 +181,8 @@ msgstr ""
 "La <emphasis role=\"bold\">dimension</emphasis> d'une géométrie est une "
 "propriété des types géométriques. Les types Point ont une dimension 0, les "
 "types linéaires ont une dimension 1, et les types polygonaux ont une "
-"dimension 2. Les collections ont la dimension de leur élément de plus grande"
-" dimension."
+"dimension 2. Les collections ont la dimension de leur élément de plus grande "
+"dimension."
 
 #. Tag: para
 #: using_postgis_dataman.xml:77
@@ -198,8 +200,8 @@ msgstr ""
 #: using_postgis_dataman.xml:82
 #, no-c-format
 msgid ""
-"An important property of geometry values is their spatial <emphasis role="
-"\"bold\">extent</emphasis> or <emphasis role=\"bold\">bounding box</"
+"An important property of geometry values is their spatial <emphasis "
+"role=\"bold\">extent</emphasis> or <emphasis role=\"bold\">bounding box</"
 "emphasis>, which the OGC model calls <emphasis role=\"bold\">envelope</"
 "emphasis>. This is the 2 or 3-dimensional box which encloses the coordinates "
 "of a geometry. It is an efficient way to represent a geometry's extent in "
@@ -208,11 +210,11 @@ msgstr ""
 "Une propriété important des valeurs géométriques est leur <emphasis "
 "role=\"bold\">emprise</emphasis> spatiale (extent en anglais) ou leur "
 "<emphasis role=\"bold\">boîte englobante</emphasis> (bounding box en "
-"anglais), que le modèle OGC nomme <emphasis "
-"role=\"bold\">enveloppe</emphasis> (envelope). La boîte englobante est la "
-"boîte 2D ou 3D qui contient les coordonnées d'une géométrie. C'est une façon"
-" efficace de représenter l'emprise d'une géométrie dans un espace et de "
-"tester comment deux géométries interagissent."
+"anglais), que le modèle OGC nomme <emphasis role=\"bold\">enveloppe</"
+"emphasis> (envelope). La boîte englobante est la boîte 2D ou 3D qui contient "
+"les coordonnées d'une géométrie. C'est une façon efficace de représenter "
+"l'emprise d'une géométrie dans un espace et de tester comment deux "
+"géométries interagissent."
 
 #. Tag: para
 #: using_postgis_dataman.xml:90
@@ -220,17 +222,17 @@ msgstr ""
 msgid ""
 "The geometry model allows evaluating topological spatial relationships as "
 "described in <xref linkend=\"DE-9IM\"/>. To support this the concepts of "
-"<emphasis role=\"bold\">interior</emphasis>, <emphasis role=\"bold"
-"\">boundary</emphasis> and <emphasis role=\"bold\">exterior</emphasis> are "
-"defined for each geometry type. Geometries are topologically closed, so they "
-"always contain their boundary. The boundary is a geometry of dimension one "
-"less than that of the geometry itself."
+"<emphasis role=\"bold\">interior</emphasis>, <emphasis "
+"role=\"bold\">boundary</emphasis> and <emphasis role=\"bold\">exterior</"
+"emphasis> are defined for each geometry type. Geometries are topologically "
+"closed, so they always contain their boundary. The boundary is a geometry of "
+"dimension one less than that of the geometry itself."
 msgstr ""
 "Le modèle de géométrie permet d'évaluer les relations topologiques, telles "
 "que décrites dans <xref linkend=\"DE-9IM\"/>. Pour supporter cela, les "
 "concepts de <emphasis role=\"bold\">intérieur</emphasis> (interior en "
-"anglais), <emphasis role=\"bold\">frontière</emphasis> (boundary en anglais)"
-" et <emphasis role=\"bold\">extérieur</emphasis> (exterior en anglais) sont "
+"anglais), <emphasis role=\"bold\">frontière</emphasis> (boundary en anglais) "
+"et <emphasis role=\"bold\">extérieur</emphasis> (exterior en anglais) sont "
 "définis pour tous les types de géométries. Les géométries sont "
 "topologiquement fermées, donc elle contiennent toujours leur frontière. La "
 "dimension de la géométrie de la frontière est la dimension de la géométrie "
@@ -248,12 +250,12 @@ msgid ""
 "fixing them if needed. See <xref linkend=\"OGC_Validity\"/>"
 msgstr ""
 "Le modèle de géométrie OGC définie des règles de validité pour chaque type "
-"géométrique. Ces règles permettent de s'assurer que les valeurs géométriques"
-" représentent des situations réalistes (e.g. il est possible de définir un "
+"géométrique. Ces règles permettent de s'assurer que les valeurs géométriques "
+"représentent des situations réalistes (e.g. il est possible de définir un "
 "polygone avec un trou à l'extérieur, mais cela n'a pas de sens au niveau "
 "géométrique, et est donc invalide). PostGIS permet de stocker et de "
-"manipuler des valeurs géométriques invalides, ceci permet de les détecter et"
-" de les corriger si besoin. Voir <xref linkend=\"OGC_Validity\"/>"
+"manipuler des valeurs géométriques invalides, ceci permet de les détecter et "
+"de les corriger si besoin. Voir <xref linkend=\"OGC_Validity\"/>"
 
 #. Tag: title
 #: using_postgis_dataman.xml:112
@@ -299,14 +301,14 @@ msgid ""
 "end points are the same. A LineString is <emphasis role=\"bold\">simple</"
 "emphasis> if it does not self-intersect."
 msgstr ""
-"Le type LineString est une ligne, de dimension 1, formée par une séquence de"
-" segments linéaires contigus. Chaque segment est défini par deux points, "
+"Le type LineString est une ligne, de dimension 1, formée par une séquence de "
+"segments linéaires contigus. Chaque segment est défini par deux points, "
 "l'extrémité d'un segment étant le point de départ du segment suivant. Un "
 "LineString valide au sens OGC a soit zéro, soit deux points ou plus, mais "
 "PostGIS permet d'avoir des LineStrings avec un seul point. LineStrings "
 "peuvent se croiser (auto-intersection). Un LineString peut être <emphasis "
-"role=\"bold\">fermé</emphasis> si les points de début et fin sont les mêmes."
-" Un LineString est dit <emphasis role=\"bold\">simple</emphasis> s'il ne "
+"role=\"bold\">fermé</emphasis> si les points de début et fin sont les mêmes. "
+"Un LineString est dit <emphasis role=\"bold\">simple</emphasis> s'il ne "
 "s'auto-intersecte pas."
 
 #. Tag: programlisting
@@ -514,14 +516,15 @@ msgstr "<title>TIN</title>"
 #: using_postgis_dataman.xml:195
 #, no-c-format
 msgid ""
-"A TIN is a collection of non-overlapping <link linkend=\"Triangle"
-"\">Triangle</link>s representing a <ulink url=\"https://en.wikipedia.org/"
-"wiki/Triangulated_irregular_network\">Triangulated Irregular Network</ulink>."
+"A TIN is a collection of non-overlapping <link "
+"linkend=\"Triangle\">Triangle</link>s representing a <ulink url=\"https://en."
+"wikipedia.org/wiki/Triangulated_irregular_network\">Triangulated Irregular "
+"Network</ulink>."
 msgstr ""
-"Un TIN est une collection de <link linkend=\"Triangle\">Triangle</link>s non"
-" superposés, représentant un réseau irrégulier triangulé (<ulink "
-"url=\"https://en.wikipedia.org/wiki/Triangulated_irregular_network\">Triangulated"
-" Irregular Network</ulink>)."
+"Un TIN est une collection de <link linkend=\"Triangle\">Triangle</link>s non "
+"superposés, représentant un réseau irrégulier triangulé (<ulink "
+"url=\"https://en.wikipedia.org/wiki/"
+"Triangulated_irregular_network\">Triangulated Irregular Network</ulink>)."
 
 #. Tag: programlisting
 #: using_postgis_dataman.xml:199
@@ -546,11 +549,11 @@ msgid ""
 "containing curves with circular arcs. The SQL/MM types support 3DM, 3DZ and "
 "4D coordinates."
 msgstr ""
-"La norme <ulink url=\"https://www.iso.org/obp/ui/#iso:std:iso-"
-"iec:13249:-3:ed-5:v1:en\"><emphasis>ISO/IEC 13249-3 SQL Multimedia - "
-"Spatial</emphasis></ulink> (SQL/MM) étend l'OGC SFA pour définir des sous-"
-"types de géométrie contenant des courbes avec des arcs circulaires. Les "
-"types SQL/MM prennent en charge les coordonnées 3DM, 3DZ et 4D."
+"La norme <ulink url=\"https://www.iso.org/obp/ui/#iso:std:iso-iec:13249:-3:"
+"ed-5:v1:en\"><emphasis>ISO/IEC 13249-3 SQL Multimedia - Spatial</emphasis></"
+"ulink> (SQL/MM) étend l'OGC SFA pour définir des sous-types de géométrie "
+"contenant des courbes avec des arcs circulaires. Les types SQL/MM prennent "
+"en charge les coordonnées 3DM, 3DZ et 4D."
 
 #. Tag: para
 #: using_postgis_dataman.xml:215
@@ -581,14 +584,14 @@ msgid ""
 "point of the next arc, just like the segments of a LineString. This means "
 "that a CircularString must have an odd number of points greater than 1."
 msgstr ""
-"CircularString est le type de courbe de base, similaire à LineString dans le"
-" monde linéaire. Un segment d'arc unique est spécifié par trois points : les"
-" points de départ et d'arrivée (premier et troisième) et un autre point de "
+"CircularString est le type de courbe de base, similaire à LineString dans le "
+"monde linéaire. Un segment d'arc unique est spécifié par trois points : les "
+"points de départ et d'arrivée (premier et troisième) et un autre point de "
 "l'arc. Pour spécifier un cercle fermé, les points de départ et d'arrivée "
 "sont les mêmes et le point central est le point opposé sur le diamètre du "
 "cercle (qui est le centre de l'arc). Dans une séquence d'arcs, le point "
-"final de l'arc précédent est le point de départ de l'arc suivant, tout comme"
-" les segments d'une LineString. Cela signifie qu'une CircularString doit "
+"final de l'arc précédent est le point de départ de l'arc suivant, tout comme "
+"les segments d'une LineString. Cela signifie qu'une CircularString doit "
 "avoir un nombre impair de points supérieur à 1."
 
 #. Tag: programlisting
@@ -615,9 +618,9 @@ msgid ""
 "formed components, the end point of every component (except the last) must "
 "be coincident with the start point of the following component."
 msgstr ""
-"Une CompoundCurve est une courbe continue unique qui peut contenir à la fois"
-" des segments d'arc de cercle et des segments linéaires. Cela signifie qu'en"
-" plus d'avoir des composantes bien formées, le point final de chaque "
+"Une CompoundCurve est une courbe continue unique qui peut contenir à la fois "
+"des segments d'arc de cercle et des segments linéaires. Cela signifie qu'en "
+"plus d'avoir des composantes bien formées, le point final de chaque "
 "composante (sauf la dernière) doit coïncider avec le point de départ de la "
 "composante suivante."
 
@@ -718,8 +721,8 @@ msgid ""
 "A MultiSurface is a collection of surfaces, which can be (linear) Polygons "
 "or CurvePolygons."
 msgstr ""
-"Une MultiSurface est un ensemble de surfaces, qui peuvent être des polygones"
-" (linéaires) ou des polygones courbes."
+"Une MultiSurface est un ensemble de surfaces, qui peuvent être des polygones "
+"(linéaires) ou des polygones courbes."
 
 #. Tag: programlisting
 #: using_postgis_dataman.xml:274
@@ -749,8 +752,8 @@ msgid ""
 msgstr ""
 "La spécification OGC SFA définit deux formats pour représenter des valeurs "
 "géométriques : Well-Known Text (WKT) et Well-Known Binary (WKB). Ces deux "
-"formats incluent les informations sur le type d'objet et sur les coordonnées"
-" qui le définissent."
+"formats incluent les informations sur le type d'objet et sur les coordonnées "
+"qui le définissent."
 
 #. Tag: para
 #: using_postgis_dataman.xml:288
@@ -855,8 +858,8 @@ msgstr "GEOMETRYCOLLECTION EMPTY"
 #: using_postgis_dataman.xml:350
 #, no-c-format
 msgid ""
-"Input and output of WKT is provided by the functions <xref linkend="
-"\"ST_AsText\"/> and <xref linkend=\"ST_GeomFromText\"/>:"
+"Input and output of WKT is provided by the functions <xref "
+"linkend=\"ST_AsText\"/> and <xref linkend=\"ST_GeomFromText\"/>:"
 msgstr ""
 "Des méthodes d'entrée/sortie en WKT sont fournies via les fonctions <xref "
 "linkend=\"ST_AsText\"/> et <xref linkend=\"ST_GeomFromText\"/> :"
@@ -893,8 +896,8 @@ msgid ""
 "of spatial data as binary data (arrays of bytes). Examples of the WKB "
 "representations of spatial objects are:"
 msgstr ""
-"Well-Known Binary (WKB) fournit un moyen portable et sans perte de précision"
-" pour représenter des données spatiales sous la forme de données binaires "
+"Well-Known Binary (WKB) fournit un moyen portable et sans perte de précision "
+"pour représenter des données spatiales sous la forme de données binaires "
 "(tableau d'octets). Voici quelques exemples de représentations WKB :"
 
 #. Tag: para
@@ -929,8 +932,8 @@ msgstr ""
 #: using_postgis_dataman.xml:375
 #, no-c-format
 msgid ""
-"Input and output of WKB is provided by the functions <xref linkend="
-"\"ST_AsBinary\"/> and <xref linkend=\"ST_GeomFromWKB\"/>:"
+"Input and output of WKB is provided by the functions <xref "
+"linkend=\"ST_AsBinary\"/> and <xref linkend=\"ST_GeomFromWKB\"/>:"
 msgstr ""
 "Des méthodes d'entrée/sortie en WKB sont fournies via les fonctions <xref "
 "linkend=\"ST_AsBinary\"/> et <xref linkend=\"ST_GeomFromWKB\"/> :"
@@ -973,17 +976,17 @@ msgstr "Type de données Geometry"
 msgid ""
 "PostGIS implements the OGC Simple Features model by defining a PostgreSQL "
 "data type called <varname>geometry</varname>. It represents all of the "
-"geometry subtypes by using an internal type code (see <xref linkend="
-"\"GeometryType\"/> and <xref linkend=\"ST_GeometryType\"/>). This allows "
-"modelling spatial features as rows of tables defined with a column of type "
-"<varname>geometry</varname>."
+"geometry subtypes by using an internal type code (see <xref "
+"linkend=\"GeometryType\"/> and <xref linkend=\"ST_GeometryType\"/>). This "
+"allows modelling spatial features as rows of tables defined with a column of "
+"type <varname>geometry</varname>."
 msgstr ""
-"PostGIS implémente le modèle Simple Features de l'OGC via un type PostgreSQL"
-" <varname>geometry</varname>. Ce type représente tous les sous-types de "
-"géométries en utilisant un type interne (voir <xref "
-"linkend=\"GeometryType\"/> et <xref linkend=\"ST_GeometryType\"/>). Cela "
-"permet de modéliser les entités spatiales comme lignes de tables qui "
-"contiennent une colonne de type <varname>geometry</varname>."
+"PostGIS implémente le modèle Simple Features de l'OGC via un type PostgreSQL "
+"<varname>geometry</varname>. Ce type représente tous les sous-types de "
+"géométries en utilisant un type interne (voir <xref linkend=\"GeometryType\"/"
+"> et <xref linkend=\"ST_GeometryType\"/>). Cela permet de modéliser les "
+"entités spatiales comme lignes de tables qui contiennent une colonne de type "
+"<varname>geometry</varname>."
 
 #. Tag: para
 #: using_postgis_dataman.xml:399
@@ -1003,26 +1006,25 @@ msgstr ""
 "géométriques. Des fonctions permettent la création d'objets géométriques, "
 "l'accès et la mise à jour des champs internes, ainsi que le calcul de "
 "nouvelles valeurs géométriques. PostGIS supporte toutes les fonctions "
-"spécifiées par la spécification OGC <ulink "
-"url=\"https://portal.ogc.org/files/?artifact_id=25354\"><emphasis>Simple "
-"feature access - Part 2: SQL option</emphasis></ulink> (SFS), ainsi que de "
-"nombreuses autres. voir <xref linkend=\"reference\"/> pour une liste "
-"complète des fonctions disponibles."
+"spécifiées par la spécification OGC <ulink url=\"https://portal.ogc.org/"
+"files/?artifact_id=25354\"><emphasis>Simple feature access - Part 2: SQL "
+"option</emphasis></ulink> (SFS), ainsi que de nombreuses autres. voir <xref "
+"linkend=\"reference\"/> pour une liste complète des fonctions disponibles."
 
 #. Tag: para
 #: using_postgis_dataman.xml:410
 #, no-c-format
 msgid ""
-"PostGIS follows the SFA standard by prefixing spatial functions with \"ST_"
-"\". This was intended to stand for \"Spatial and Temporal\", but the "
+"PostGIS follows the SFA standard by prefixing spatial functions with "
+"\"ST_\". This was intended to stand for \"Spatial and Temporal\", but the "
 "temporal part of the standard was never developed. Instead it can be "
 "interpreted as \"Spatial Type\"."
 msgstr ""
-"PostGIS respecte le standard SFA en préfixant toutes les fonctions spatiales"
-" par \"ST_\". Initialement, cela voulait dire \"Spatial and Temporal\" "
-"(Spatial et Temporel), mais l'aspect temporel du standard n'a pas été "
-"développé. À la place, ceci peut être interprété comme \"Spatial Type\" "
-"(Type Spatial)."
+"PostGIS respecte le standard SFA en préfixant toutes les fonctions spatiales "
+"par \"ST_\". Initialement, cela voulait dire \"Spatial and "
+"Temporal\" (Spatial et Temporel), mais l'aspect temporel du standard n'a pas "
+"été développé. À la place, ceci peut être interprété comme \"Spatial "
+"Type\" (Type Spatial)."
 
 #. Tag: para
 #: using_postgis_dataman.xml:417
@@ -1044,12 +1046,12 @@ msgstr ""
 #, no-c-format
 msgid ""
 "To make querying geometry efficient PostGIS defines various kinds of spatial "
-"indexes, and spatial operators to use them. See <xref linkend=\"build-indexes"
-"\"/> and <xref linkend=\"using-query-indexes\"/> for details."
+"indexes, and spatial operators to use them. See <xref linkend=\"build-"
+"indexes\"/> and <xref linkend=\"using-query-indexes\"/> for details."
 msgstr ""
 "Pour optimiser les requêtes sur les géométries, PostGIS définit plusieurs "
-"types d'index spatiaux, ainsi que des opérateurs spatiaux pour les utiliser."
-" Voir <xref linkend=\"build-indexes\"/> et <xref linkend=\"using-query-"
+"types d'index spatiaux, ainsi que des opérateurs spatiaux pour les utiliser. "
+"Voir <xref linkend=\"build-indexes\"/> et <xref linkend=\"using-query-"
 "indexes\"/> pour plus d'informations."
 
 #. Tag: title
@@ -1105,8 +1107,8 @@ msgstr ""
 "spatiaux de PostGIS. En tant qu'entrée, la forme canonique pour les données "
 "binaires est EWKB ; pour les données textuelles EWKB et EWKT sont tous deux "
 "acceptés. Cela permet de créer des valeurs géométriques en transtypant une "
-"valeur textuelle en HEXEWKB ou EWKT vers une valeur géométrique en utilisant"
-" <varname>::geometry</varname>. Pour la sortie, la forme canonique pour les "
+"valeur textuelle en HEXEWKB ou EWKT vers une valeur géométrique en utilisant "
+"<varname>::geometry</varname>. Pour la sortie, la forme canonique pour les "
 "données binaires est EWKB et HEXEWKB (hex-encoded EWKB) pour les données "
 "textuelles."
 
@@ -1228,8 +1230,8 @@ msgid ""
 "the future, if the OGC extends a format in a way that conflicts with the "
 "PosGIS definition. Thus you SHOULD NOT rely on this compatibility!"
 msgstr ""
-"Les formats étendus PostGIS sont des sur-ensembles des formats OGC, donc les"
-" représentations valides WKB/WKT sont aussi des représentations EWKB/EWKT "
+"Les formats étendus PostGIS sont des sur-ensembles des formats OGC, donc les "
+"représentations valides WKB/WKT sont aussi des représentations EWKB/EWKT "
 "valides. Cependant, cela pourrait changer à l'avenir, si l'OGC définit un "
 "format qui rentrerait en conflit avec la définition de PosGIS. Vous ne "
 "devriez donc PAS vous appuyer sur cette compatibilité !"
@@ -1239,8 +1241,8 @@ msgstr ""
 #, no-c-format
 msgid "Examples of the EWKT text representation of spatial objects are:"
 msgstr ""
-"Voici quelques exemples de représentations d'objets spatiaux sous forme EWKT"
-" :"
+"Voici quelques exemples de représentations d'objets spatiaux sous forme "
+"EWKT :"
 
 #. Tag: para
 #: using_postgis_dataman.xml:504
@@ -1388,9 +1390,9 @@ msgid ""
 msgstr ""
 "Le type de données PostGIS <varname>geography</varname> permet le support "
 "des entités spatiales utilisant un système de coordonnées géographique "
-"(parfois appelé géodésique, ou \"latitude/longitude\" ou "
-"\"longitude/latitude\"). Les coordonnées géographiques sont des coordonnées "
-"sphériques, exprimées en unités d'angle (degrés)."
+"(parfois appelé géodésique, ou \"latitude/longitude\" ou \"longitude/"
+"latitude\"). Les coordonnées géographiques sont des coordonnées sphériques, "
+"exprimées en unités d'angle (degrés)."
 
 #. Tag: para
 #: using_postgis_dataman.xml:579
@@ -1406,8 +1408,8 @@ msgstr ""
 "Le type geometry de PostGIS est lié à un plan. Ainsi, le chemin le plus "
 "court entre deux points sur un plan est la ligne droite. Les fonctions sur "
 "les types geometry (aires, distances, intersections, etc.) sont donc "
-"calculées en utilisant des lignes droites et les mathématiques cartésiennes."
-" Cela permet des implémentations plus faciles et plus rapides à exécuter, "
+"calculées en utilisant des lignes droites et les mathématiques cartésiennes. "
+"Cela permet des implémentations plus faciles et plus rapides à exécuter, "
 "mais cela devient imprécis lorsque la rotondité de la Terre entre en jeu."
 
 #. Tag: para
@@ -1438,8 +1440,8 @@ msgid ""
 "and geography types."
 msgstr ""
 "Les mathématiques utilisées pour les calculs étant plus compliquées, moins "
-"de fonctions sont définies pour le type geography que pour le type geometry."
-" De nouveaux algorithmes sont ajoutés au fur et à mesure des versions de "
+"de fonctions sont définies pour le type geography que pour le type geometry. "
+"De nouveaux algorithmes sont ajoutés au fur et à mesure des versions de "
 "PostGIS, donc le support du type geography s'étend petit à petit. Si une "
 "fonction n'est pas disponible, il est toutefois possible de convertir un "
 "type geography en geometry puis vice-versa."
@@ -1459,10 +1461,10 @@ msgstr ""
 "Comme le type geometry, les données géographiques sont liées à un "
 "identifiant de système de coordonnées de référence (SRID). Tout système "
 "géodésique (reposant sur longitude/latitude) peut être utilisé, tant qu'il "
-"défini dans la table <varname>spatial_ref_sys</varname>. (Avant PostGIS 2.2,"
-" le type geography ne supportait que le SCR WGS 84 (SRID:4326)). Vous pouvez"
-" ajouter votre propre SCR géodésique, comme décrit dans <xref "
-"linkend=\"user-spatial-ref-sys\"/>."
+"défini dans la table <varname>spatial_ref_sys</varname>. (Avant PostGIS 2.2, "
+"le type geography ne supportait que le SCR WGS 84 (SRID:4326)). Vous pouvez "
+"ajouter votre propre SCR géodésique, comme décrit dans <xref linkend=\"user-"
+"spatial-ref-sys\"/>."
 
 #. Tag: para
 #: using_postgis_dataman.xml:602
@@ -1474,10 +1476,10 @@ msgid ""
 "the distance argument of <xref linkend=\"ST_DWithin\"/> are in meters."
 msgstr ""
 "Pour tous les systèmes de coordonnées de référence, les unités des valeurs "
-"retournées par les fonctions de mesure (e.g. <xref "
-"linkend=\"ST_Distance\"/>, <xref linkend=\"ST_Length\"/>, <xref "
-"linkend=\"ST_Perimeter\"/>, <xref linkend=\"ST_Area\"/>) et le paramètre de "
-"distance de <xref linkend=\"ST_DWithin\"/> sont en mètres."
+"retournées par les fonctions de mesure (e.g. <xref linkend=\"ST_Distance\"/"
+">, <xref linkend=\"ST_Length\"/>, <xref linkend=\"ST_Perimeter\"/>, <xref "
+"linkend=\"ST_Area\"/>) et le paramètre de distance de <xref "
+"linkend=\"ST_DWithin\"/> sont en mètres."
 
 #. Tag: title
 #: using_postgis_dataman.xml:607
@@ -1489,18 +1491,18 @@ msgstr "Création de tables géographiques"
 #: using_postgis_dataman.xml:609
 #, no-c-format
 msgid ""
-"You can create a table to store geography data using the <ulink url="
-"\"https://www.postgresql.org/docs/current/sql-createtable.html\">CREATE "
+"You can create a table to store geography data using the <ulink "
+"url=\"https://www.postgresql.org/docs/current/sql-createtable.html\">CREATE "
 "TABLE</ulink> SQL statement with a column of type <varname>geography</"
 "varname>. The following example creates a table with a geography column "
 "storing 2D LineStrings in the WGS84 geodetic coordinate system (SRID 4326):"
 msgstr ""
 "Vous pouvez créer une table pour stocker des données géographiques en "
-"utilisant la requête SQL <ulink "
-"url=\"https://www.postgresql.org/docs/current/sql-createtable.html\">CREATE "
-"TABLE</ulink>, avec une colonne de type <varname>geography</varname>. "
-"L'exemple suivant créé une table avec une colonne géographique pour stocker "
-"des lignes 2D dans un SCR géodésique WGS84 (SRID 4326) :"
+"utilisant la requête SQL <ulink url=\"https://www.postgresql.org/docs/"
+"current/sql-createtable.html\">CREATE TABLE</ulink>, avec une colonne de "
+"type <varname>geography</varname>. L'exemple suivant créé une table avec une "
+"colonne géographique pour stocker des lignes 2D dans un SCR géodésique WGS84 "
+"(SRID 4326) :"
 
 #. Tag: programlisting
 #: using_postgis_dataman.xml:615
@@ -1533,8 +1535,8 @@ msgid ""
 "third dimension as a measure. Similarly, 'POINTZM' requires four dimensional "
 "(XYZM) data."
 msgstr ""
-"le modificateur de type spatial restreint le type de formes et dimensions de"
-" la colonne. Les valeurs permises pour le type spatial sont : POINT, "
+"le modificateur de type spatial restreint le type de formes et dimensions de "
+"la colonne. Les valeurs permises pour le type spatial sont : POINT, "
 "LINESTRING, POLYGON, MULTIPOINT, MULTILINESTRING, MULTIPOLYGON, "
 "GEOMETRYCOLLECTION. Le type geography ne supporte pas les CURVEs, TINS, ni "
 "POLYHEDRALSURFACEs. Le modificateur permet de restreindre la dimension, en "
@@ -1582,8 +1584,7 @@ msgstr ""
 #, no-c-format
 msgid "Create a table with 2D POINT geography in NAD83 longlat:"
 msgstr ""
-"Création d'une table avec une géographie POINT 2D dans le CRS NAD83 longlat "
-":"
+"Création d'une table avec une géographie POINT 2D dans le CRS NAD83 longlat :"
 
 #. Tag: programlisting
 #: using_postgis_dataman.xml:646
@@ -1788,8 +1789,8 @@ msgstr ""
 msgid ""
 "You can see the power of geography in action by calculating how close a "
 "plane flying a great circle route from Seattle to London (LINESTRING(-122.33 "
-"47.606, 0.0 51.5)) comes to Reykjavik (POINT(-21.96 64.15)) (<ulink url="
-"\"http://gc.kls2.com/cgi-bin/gc?PATH=SEA-LHR\">map the route</ulink>)."
+"47.606, 0.0 51.5)) comes to Reykjavik (POINT(-21.96 64.15)) (<ulink "
+"url=\"http://gc.kls2.com/cgi-bin/gc?PATH=SEA-LHR\">map the route</ulink>)."
 msgstr ""
 "Vous pouvez vérifier la puissance des géographies en calculant à quel point "
 "un avion s'approche de Reykjavik (POINT(-21.96 64.15)) lors d'un trajet en "
@@ -1830,9 +1831,9 @@ msgid ""
 "the result doesn't correspond to any true angular difference between the "
 "points, so even calling them \"degrees\" is inaccurate."
 msgstr ""
-"Le type geometry quant à lui calcule la distance cartésienne entre Reykjavik"
-" et la ligne droite entre Seattle et Londres, telle qu'elle serait tracée "
-"sur un plan. Cette distance n'a pas de sens réel, d'autant que l'unité du "
+"Le type geometry quant à lui calcule la distance cartésienne entre Reykjavik "
+"et la ligne droite entre Seattle et Londres, telle qu'elle serait tracée sur "
+"un plan. Cette distance n'a pas de sens réel, d'autant que l'unité du "
 "résultat est techniquement en degrés, mais que le résultat ne correspond à "
 "aucune différence angulaire entre les points, donc même considérer le "
 "résultat comme des degrés serait faux."
@@ -1866,8 +1867,8 @@ msgid ""
 msgstr ""
 "Le type de données geography permet de stocker des données en utilisant les "
 "coordonnées longitude/latitude, mais cela a un prix : il y a moins de "
-"fonctions disponibles sur le type GEOGRAPHY que sur le type GEOMETRY, et les"
-" fonctions disponibles prendront plus de temps CPU pour s'exécuter."
+"fonctions disponibles sur le type GEOGRAPHY que sur le type GEOMETRY, et les "
+"fonctions disponibles prendront plus de temps CPU pour s'exécuter."
 
 #. Tag: para
 #: using_postgis_dataman.xml:739
@@ -1904,8 +1905,8 @@ msgid ""
 "functions that have been defined on GEOGRAPHY."
 msgstr ""
 "Si vos données s'étendent sur le monde entier ou couvrent un continent, le "
-"type GEOGRAPHY peut vous permettre de construire votre application sans trop"
-" vous soucier des projections. Vous pouvez stocker vos données en utilisant "
+"type GEOGRAPHY peut vous permettre de construire votre application sans trop "
+"vous soucier des projections. Vous pouvez stocker vos données en utilisant "
 "les coordonnées longitude/latitude, et utiliser les fonctions définies sur "
 "les GEOGRAPHY."
 
@@ -1921,8 +1922,8 @@ msgstr ""
 "Si vous n'êtes pas à l'aise avec les projections, que vous ne souhaitez pas "
 "approfondir le sujet, et que vous êtes prêts à accepter les limitations sur "
 "les fonctionnalités offertes par GEOGRAPHY, alors ce peut être plus facile "
-"d'utiliser GEOGRAPHY au lieu de GEOMETRY. Chargez vos données en "
-"longitude/latitude et partez de là."
+"d'utiliser GEOGRAPHY au lieu de GEOMETRY. Chargez vos données en longitude/"
+"latitude et partez de là."
 
 #. Tag: para
 #: using_postgis_dataman.xml:747
@@ -1930,8 +1931,8 @@ msgstr ""
 msgid ""
 "Refer to <xref linkend=\"PostGIS_TypeFunctionMatrix\"/> for compare between "
 "what is supported for Geography vs. Geometry. For a brief listing and "
-"description of Geography functions, refer to <xref linkend="
-"\"PostGIS_GeographyFunctions\"/>"
+"description of Geography functions, refer to <xref "
+"linkend=\"PostGIS_GeographyFunctions\"/>"
 msgstr ""
 "Référez-vous à <xref linkend=\"PostGIS_TypeFunctionMatrix\"/> pour comparer "
 "les supports Geography et Geometry. Pour avoir un résumé des fonctions "
@@ -1962,8 +1963,8 @@ msgid ""
 msgstr ""
 "Par défaut, tous les calculs sur les distances et les surfaces sont "
 "effectués sur la sphéroïde. Les résultats des calculs sur les petites zones "
-"devraient coïncider avec les résultats des calculs planaire en utilisant les"
-" projections locales adéquates. Sur de plus grandes zones, les calculs "
+"devraient coïncider avec les résultats des calculs planaire en utilisant les "
+"projections locales adéquates. Sur de plus grandes zones, les calculs "
 "sphéroïdaux seront plus précis que ceux effectués sur un plan projeté."
 
 #. Tag: para
@@ -2021,8 +2022,8 @@ msgstr ""
 "reliés de deux manières différentes, selon la direction dans laquelle vous "
 "vous déplacez le long du grand cercle. Tout notre code suppose que les "
 "points sont reliés par le *plus court* des deux chemins le long du grand "
-"cercle. Par conséquent, les formes qui ont des arcs de plus de 180 degrés ne"
-" seront pas correctement modélisées."
+"cercle. Par conséquent, les formes qui ont des arcs de plus de 180 degrés ne "
+"seront pas correctement modélisées."
 
 #. Tag: para
 #: using_postgis_dataman.xml:793
@@ -2031,8 +2032,8 @@ msgid ""
 "Why is it so slow to calculate the area of Europe / Russia / insert big "
 "geographic region here ?"
 msgstr ""
-"Pourquoi est-il si lent de calculer la superficie de l'Europe / de la Russie"
-" / insérer une grande région géographique ici ?"
+"Pourquoi est-il si lent de calculer la superficie de l'Europe / de la "
+"Russie / insérer une grande région géographique ici ?"
 
 #. Tag: para
 #: using_postgis_dataman.xml:797
@@ -2064,8 +2065,8 @@ msgid ""
 "*should*."
 msgstr ""
 "Comme pour la GÉOMÉTRIE, nous vous recommandons, lorsque vous avez de très "
-"grands polygones, mais que vous effectuez des requêtes sur de petites zones,"
-" de \"dénormaliser\" vos données géométriques en morceaux plus petits, de "
+"grands polygones, mais que vous effectuez des requêtes sur de petites zones, "
+"de \"dénormaliser\" vos données géométriques en morceaux plus petits, de "
 "sorte que l'index puisse effectivement interroger des parties de l'objet et "
 "que les requêtes n'aient pas à extraire l'objet entier à chaque fois. "
 "Veuillez consulter la documentation de la fonction <xref "
@@ -2090,10 +2091,10 @@ msgid ""
 "computation. (Note: the OGC SF and SQL/MM have the same definitions for "
 "simple and valid.)"
 msgstr ""
-"PostGIS est conforme à la spécification Simple Features de l'Open Geospatial"
-" Consortium (OGC). Cette norme définit les concepts de géométrie comme étant"
-" <emphasis>simple</emphasis> et <emphasis>valide</emphasis>. Ces définitions"
-" permettent au modèle géométrique Simple Features de représenter les objets "
+"PostGIS est conforme à la spécification Simple Features de l'Open Geospatial "
+"Consortium (OGC). Cette norme définit les concepts de géométrie comme étant "
+"<emphasis>simple</emphasis> et <emphasis>valide</emphasis>. Ces définitions "
+"permettent au modèle géométrique Simple Features de représenter les objets "
 "spatiaux d'une manière cohérente et non ambiguë qui permet un calcul "
 "efficace. (Remarque : l'OGC SF et SQL/MM ont les mêmes définitions pour "
 "simple et valide.)"
@@ -2146,9 +2147,9 @@ msgid ""
 "endpoints of a simple LineString are identical it is called "
 "<emphasis>closed</emphasis> and referred to as a Linear Ring."
 msgstr ""
-"Une <varname>LINESTRING</varname> est <emphasis>simple</emphasis> si elle ne"
-" passe pas deux fois par le même point, à l'exception des extrémités. Si les"
-" extrémités d'une simple LineString sont identiques, elle est dite "
+"Une <varname>LINESTRING</varname> est <emphasis>simple</emphasis> si elle ne "
+"passe pas deux fois par le même point, à l'exception des extrémités. Si les "
+"extrémités d'une simple LineString sont identiques, elle est dite "
 "<emphasis>fermée</emphasis> et appelée anneau linéaire."
 
 #. Tag: emphasis
@@ -2156,9 +2157,9 @@ msgstr ""
 #, no-c-format
 msgid ""
 "<emphasis role=\"bold\">(a)</emphasis> and <emphasis role=\"bold\">(c)</"
-"emphasis> are simple <varname>LINESTRING</varname>s. <emphasis role=\"bold"
-"\">(b)</emphasis> and <emphasis role=\"bold\">(d)</emphasis> are not simple. "
-"<emphasis role=\"bold\">(c)</emphasis> is a closed Linear Ring."
+"emphasis> are simple <varname>LINESTRING</varname>s. <emphasis "
+"role=\"bold\">(b)</emphasis> and <emphasis role=\"bold\">(d)</emphasis> are "
+"not simple. <emphasis role=\"bold\">(c)</emphasis> is a closed Linear Ring."
 msgstr ""
 
 #. Tag: emphasis
@@ -2203,8 +2204,8 @@ msgstr ""
 #, no-c-format
 msgid ""
 "<emphasis role=\"bold\">(e)</emphasis> and <emphasis role=\"bold\">(f)</"
-"emphasis> are simple <varname>MULTILINESTRING</varname>s. <emphasis role="
-"\"bold\">(g)</emphasis> is not simple."
+"emphasis> are simple <varname>MULTILINESTRING</varname>s. <emphasis "
+"role=\"bold\">(g)</emphasis> is not simple."
 msgstr ""
 
 #. Tag: emphasis
@@ -2233,8 +2234,8 @@ msgid ""
 "geometry is always <emphasis>simple</emphasis>."
 msgstr ""
 "Les <varname>POLYGON</varname> sont formés à partir d'anneaux linéaires, de "
-"sorte que la géométrie polygonale valide est toujours "
-"<emphasis>simple</emphasis>."
+"sorte que la géométrie polygonale valide est toujours <emphasis>simple</"
+"emphasis>."
 
 #. Tag: para
 #: using_postgis_dataman.xml:964
@@ -2269,11 +2270,11 @@ msgid ""
 ">."
 msgstr ""
 "En général, les fonctions PostGIS n'exigent pas que les arguments "
-"géométriques soient simples. La simplicité est principalement utilisée comme"
-" base pour définir la validité géométrique. C'est également une exigence "
-"pour certains types de modèles de données spatiales (par exemple, les "
-"réseaux linéaires interdisent souvent les lignes qui se croisent). La "
-"géométrie multipoint et linéaire peut être rendue simple en utilisant <xref "
+"géométriques soient simples. La simplicité est principalement utilisée comme "
+"base pour définir la validité géométrique. C'est également une exigence pour "
+"certains types de modèles de données spatiales (par exemple, les réseaux "
+"linéaires interdisent souvent les lignes qui se croisent). La géométrie "
+"multipoint et linéaire peut être rendue simple en utilisant <xref "
 "linkend=\"ST_UnaryUnion\"/>."
 
 #. Tag: title
@@ -2292,10 +2293,9 @@ msgid ""
 "areas unambiguously."
 msgstr ""
 "La validité géométrique s'applique principalement aux géométries "
-"bidimensionnelles (<varname>POLYGON</varname>s et "
-"<varname>MULTIPOLYGON</varname>s). La validité est définie par des règles "
-"qui permettent à la géométrie polygonale de modéliser des zones planes sans "
-"ambiguïté."
+"bidimensionnelles (<varname>POLYGON</varname>s et <varname>MULTIPOLYGON</"
+"varname>s). La validité est définie par des règles qui permettent à la "
+"géométrie polygonale de modéliser des zones planes sans ambiguïté."
 
 #. Tag: para
 #: using_postgis_dataman.xml:986
@@ -2315,8 +2315,8 @@ msgid ""
 msgstr ""
 "les anneaux de délimitation du polygone (l'anneau extérieur de la coquille "
 "et les anneaux intérieurs des trous) sont <emphasis>simples</emphasis> (ils "
-"ne se croisent pas et ne se touchent pas). Pour cette raison, un polygone ne"
-" peut pas avoir de lignes de coupe, de pointes ou de boucles. Cela implique "
+"ne se croisent pas et ne se touchent pas). Pour cette raison, un polygone ne "
+"peut pas avoir de lignes de coupe, de pointes ou de boucles. Cela implique "
 "que les trous des polygones doivent être représentés par des anneaux "
 "intérieurs, plutôt que par l'anneau extérieur qui se touche (ce qu'on "
 "appelle un \"trou inversé\")."
@@ -2434,8 +2434,8 @@ msgstr ""
 #, no-c-format
 msgid ""
 "<emphasis role=\"bold\">(n)</emphasis> is a valid <varname>MULTIPOLYGON</"
-"varname>. <emphasis role=\"bold\">(o)</emphasis> and <emphasis role=\"bold"
-"\">(p)</emphasis> are invalid."
+"varname>. <emphasis role=\"bold\">(o)</emphasis> and <emphasis "
+"role=\"bold\">(p)</emphasis> are invalid."
 msgstr ""
 
 #. Tag: emphasis
@@ -2519,9 +2519,9 @@ msgid ""
 "situations where the OGC validity rules are stricter than desired (examples "
 "of this are zero-length linestrings and polygons with inverted holes.)"
 msgstr ""
-"PostGIS permet de créer et de stocker des géométries valides et non valides."
-" Cela permet de détecter les géométries non valides et de les signaler ou de"
-" les corriger. Il existe également des situations où les règles de validité "
+"PostGIS permet de créer et de stocker des géométries valides et non valides. "
+"Cela permet de détecter les géométries non valides et de les signaler ou de "
+"les corriger. Il existe également des situations où les règles de validité "
 "de l'OGC sont plus strictes que souhaité (par exemple, les lignes de "
 "longueur nulle et les polygones avec des trous inversés.)"
 
@@ -2549,8 +2549,8 @@ msgstr ""
 "puisqu'elles n'ont pas besoin de vérifier l'exactitude topologique. (Les "
 "exceptions notables sont que les lignes de longueur nulle et les polygones "
 "avec des inversions sont généralement traités correctement). En outre, la "
-"plupart des fonctions PostGIS produisent une géométrie valide si les données"
-" d'entrée sont valides. Cela permet d'enchaîner les fonctions PostGIS en "
+"plupart des fonctions PostGIS produisent une géométrie valide si les données "
+"d'entrée sont valides. Cela permet d'enchaîner les fonctions PostGIS en "
 "toute sécurité."
 
 #. Tag: para
@@ -2564,8 +2564,8 @@ msgid ""
 msgstr ""
 "Si vous rencontrez des messages d'erreur inattendus lors de l'appel de "
 "fonctions PostGIS (tels que \"GEOS Intersection() threw an error !\"), vous "
-"devez d'abord vous assurer que les arguments de la fonction sont valides. Si"
-" ce n'est pas le cas, envisagez d'utiliser l'une des techniques ci-dessous "
+"devez d'abord vous assurer que les arguments de la fonction sont valides. Si "
+"ce n'est pas le cas, envisagez d'utiliser l'une des techniques ci-dessous "
 "pour vous assurer que les données que vous traitez sont valides."
 
 #. Tag: para
@@ -2579,8 +2579,8 @@ msgid ""
 msgstr ""
 "Si une fonction signale une erreur avec des entrées valides, il se peut que "
 "vous ayez trouvé une erreur dans PostGIS ou dans l'une des bibliothèques "
-"qu'il utilise, et vous devez le signaler au projet PostGIS. Il en va de même"
-" si une fonction PostGIS renvoie une géométrie non valide pour des données "
+"qu'il utilise, et vous devez le signaler au projet PostGIS. Il en va de même "
+"si une fonction PostGIS renvoie une géométrie non valide pour des données "
 "d'entrée valides."
 
 #. Tag: para
@@ -2609,9 +2609,9 @@ msgid ""
 "Information about the nature and location of an geometry invalidity are "
 "provided by the <xref linkend=\"ST_IsValidDetail\"/> function:"
 msgstr ""
-"Les informations relatives à la nature et à la localisation d'une invalidité"
-" géométrique sont fournies par la fonction <xref "
-"linkend=\"ST_IsValidDetail\"/> :"
+"Les informations relatives à la nature et à la localisation d'une invalidité "
+"géométrique sont fournies par la fonction <xref linkend=\"ST_IsValidDetail\"/"
+"> :"
 
 #. Tag: programlisting
 #: using_postgis_dataman.xml:1217
@@ -2635,9 +2635,9 @@ msgid ""
 "(<code>ST_MakeValid</code> is a case of a spatial function that "
 "<emphasis>does</emphasis> allow invalid input!)"
 msgstr ""
-"Dans certaines situations, il est souhaitable de corriger automatiquement la"
-" géométrie non valide. Utilisez la fonction <xref linkend=\"ST_MakeValid\"/>"
-" pour cela. (<code>ST_MakeValid</code> est un exemple de fonction spatiale "
+"Dans certaines situations, il est souhaitable de corriger automatiquement la "
+"géométrie non valide. Utilisez la fonction <xref linkend=\"ST_MakeValid\"/> "
+"pour cela. (<code>ST_MakeValid</code> est un exemple de fonction spatiale "
 "qui <emphasis>doit</emphasis> permettre une entrée non valide !)"
 
 #. Tag: para
@@ -2651,8 +2651,8 @@ msgid ""
 msgstr ""
 "Par défaut, PostGIS ne vérifie pas la validité lors du chargement de la "
 "géométrie, car les tests de validité peuvent prendre beaucoup de temps CPU "
-"pour les géométries complexes. Si vous ne faites pas confiance à vos sources"
-" de données, vous pouvez imposer un contrôle de validité à vos tables en "
+"pour les géométries complexes. Si vous ne faites pas confiance à vos sources "
+"de données, vous pouvez imposer un contrôle de validité à vos tables en "
 "ajoutant une contrainte de contrôle :"
 
 #. Tag: programlisting
@@ -2674,17 +2674,16 @@ msgstr "Systèmes de référence spatiale"
 #: using_postgis_dataman.xml:1238
 #, no-c-format
 msgid ""
-"A <ulink url=\"https://en.wikipedia.org/wiki/Spatial_reference_system"
-"\">Spatial Reference System</ulink> (SRS) (also called a Coordinate "
-"Reference System (CRS)) defines how geometry is referenced to locations on "
-"the Earth's surface. There are three types of SRS:"
+"A <ulink url=\"https://en.wikipedia.org/wiki/"
+"Spatial_reference_system\">Spatial Reference System</ulink> (SRS) (also "
+"called a Coordinate Reference System (CRS)) defines how geometry is "
+"referenced to locations on the Earth's surface. There are three types of SRS:"
 msgstr ""
-"Un <ulink "
-"url=\"https://en.wikipedia.org/wiki/Spatial_reference_system\">système de "
-"référence spatiale</ulink> (SRS) (également appelé système de référence des "
-"coordonnées (SRC)) définit la manière dont la géométrie est référencée par "
-"rapport à des emplacements sur la surface de la Terre. Il existe trois types"
-" de SRS :"
+"Un <ulink url=\"https://en.wikipedia.org/wiki/"
+"Spatial_reference_system\">système de référence spatiale</ulink> (SRS) "
+"(également appelé système de référence des coordonnées (SRC)) définit la "
+"manière dont la géométrie est référencée par rapport à des emplacements sur "
+"la surface de la Terre. Il existe trois types de SRS :"
 
 #. Tag: para
 #: using_postgis_dataman.xml:1244
@@ -2693,8 +2692,8 @@ msgid ""
 "A <emphasis role=\"bold\">geodetic</emphasis> SRS uses angular coordinates "
 "(longitude and latitude) which map directly to the surface of the earth."
 msgstr ""
-"Un SRS <emphasis role=\"bold\">géodésique</emphasis> utilise des coordonnées"
-" angulaires (longitude et latitude) qui correspondent directement à la "
+"Un SRS <emphasis role=\"bold\">géodésique</emphasis> utilise des coordonnées "
+"angulaires (longitude et latitude) qui correspondent directement à la "
 "surface de la terre."
 
 #. Tag: para
@@ -2711,17 +2710,16 @@ msgid ""
 "limited in its area of applicability to avoid distortion and fit within the "
 "defined coordinate bounds."
 msgstr ""
-"Un SRS <emphasis role=\"bold\">projeté</emphasis> utilise une transformation"
-" mathématique de projection pour \"aplatir\" la surface de la terre "
+"Un SRS <emphasis role=\"bold\">projeté</emphasis> utilise une transformation "
+"mathématique de projection pour \"aplatir\" la surface de la terre "
 "sphéroïdale sur un plan. Il attribue des coordonnées de localisation d'une "
 "manière qui permet de mesurer directement des quantités telles que la "
-"distance, la surface et l'angle. Le système de coordonnées est cartésien, ce"
-" qui signifie qu'il a un point d'origine défini et deux axes "
-"perpendiculaires (généralement orientés vers le nord et l'est). Chaque SRS "
-"projeté utilise une unité de longueur définie (généralement des mètres ou "
-"des pieds). Un SRS projeté peut être limité dans sa zone d'applicabilité "
-"afin d'éviter toute distorsion et de s'inscrire dans les limites des "
-"coordonnées définies."
+"distance, la surface et l'angle. Le système de coordonnées est cartésien, ce "
+"qui signifie qu'il a un point d'origine défini et deux axes perpendiculaires "
+"(généralement orientés vers le nord et l'est). Chaque SRS projeté utilise "
+"une unité de longueur définie (généralement des mètres ou des pieds). Un SRS "
+"projeté peut être limité dans sa zone d'applicabilité afin d'éviter toute "
+"distorsion et de s'inscrire dans les limites des coordonnées définies."
 
 #. Tag: para
 #: using_postgis_dataman.xml:1258
@@ -2758,31 +2756,30 @@ msgid ""
 "A geometry is associated with a Spatial Reference System by its SRID value, "
 "which is accessed by <xref linkend=\"ST_SRID\"/>. The SRID for a geometry "
 "can be assigned using <xref linkend=\"ST_SetSRID\"/>. Some geometry "
-"constructor functions allow supplying a SRID (such as <xref linkend="
-"\"ST_Point\"/> and <xref linkend=\"ST_MakeEnvelope\"/>). The <link linkend="
-"\"EWKB_EWKT\">EWKT</link> format supports SRIDs with the <code>SRID=n;</"
-"code> prefix."
+"constructor functions allow supplying a SRID (such as <xref "
+"linkend=\"ST_Point\"/> and <xref linkend=\"ST_MakeEnvelope\"/>). The <link "
+"linkend=\"EWKB_EWKT\">EWKT</link> format supports SRIDs with the "
+"<code>SRID=n;</code> prefix."
 msgstr ""
 "Une géométrie est associée à un système de référence spatiale par sa valeur "
 "SRID, à laquelle on accède par <xref linkend=\"ST_SRID\"/>. Le SRID d'une "
 "géométrie peut être assigné en utilisant <xref linkend=\"ST_SetSRID\"/>. "
 "Certaines fonctions de construction de géométrie permettent de fournir un "
 "SRID (telles que <xref linkend=\"ST_Point\"/> et <xref "
-"linkend=\"ST_MakeEnvelope\"/>). Le format <link "
-"linkend=\"EWKB_EWKT\">EWKT</link> prend en charge les SRID avec le préfixe "
-"<code>SRID=n;</code>."
+"linkend=\"ST_MakeEnvelope\"/>). Le format <link linkend=\"EWKB_EWKT\">EWKT</"
+"link> prend en charge les SRID avec le préfixe <code>SRID=n;</code>."
 
 #. Tag: para
 #: using_postgis_dataman.xml:1280
 #, no-c-format
 msgid ""
-"Spatial functions processing pairs of geometries (such as <link linkend="
-"\"Overlay_Functions\">overlay</link> and <link linkend="
-"\"Spatial_Relationships\">relationship</link> functions) require that the "
-"input geometries are in the same spatial reference system (have the same "
-"SRID). Geometry data can be transformed into a different spatial reference "
-"system using <xref linkend=\"ST_Transform\"/>. Geometry returned from "
-"functions has the same SRS as the input geometries."
+"Spatial functions processing pairs of geometries (such as <link "
+"linkend=\"Overlay_Functions\">overlay</link> and <link "
+"linkend=\"Spatial_Relationships\">relationship</link> functions) require "
+"that the input geometries are in the same spatial reference system (have the "
+"same SRID). Geometry data can be transformed into a different spatial "
+"reference system using <xref linkend=\"ST_Transform\"/>. Geometry returned "
+"from functions has the same SRS as the input geometries."
 msgstr ""
 
 #. Tag: title
@@ -2810,8 +2807,8 @@ msgstr ""
 #, no-c-format
 msgid "The <varname>spatial_ref_sys</varname> table definition is:"
 msgstr ""
-"La définition de la table <varname>spatial_ref_sys</varname> est la suivante"
-" :"
+"La définition de la table <varname>spatial_ref_sys</varname> est la "
+"suivante :"
 
 #. Tag: programlisting
 #: using_postgis_dataman.xml:1301
@@ -2846,9 +2843,9 @@ msgid ""
 "wikipedia.org/wiki/SRID\">Spatial Reference System</ulink> (SRS) within the "
 "database."
 msgstr ""
-"Un code entier qui identifie de manière unique le <ulink "
-"url=\"http://en.wikipedia.org/wiki/SRID\">Système de référence "
-"spatiale</ulink> (SRS) dans la base de données."
+"Un code entier qui identifie de manière unique le <ulink url=\"http://en."
+"wikipedia.org/wiki/SRID\">Système de référence spatiale</ulink> (SRS) dans "
+"la base de données."
 
 #. Tag: term
 #: using_postgis_dataman.xml:1316
@@ -2865,8 +2862,8 @@ msgid ""
 "varname>."
 msgstr ""
 "Le nom de la norme ou de l'organisme de normalisation qui est cité pour ce "
-"système de référence. Par exemple, \"EPSG\" est un "
-"<varname>auth_name</varname> valide."
+"système de référence. Par exemple, \"EPSG\" est un <varname>auth_name</"
+"varname> valide."
 
 #. Tag: term
 #: using_postgis_dataman.xml:1326
@@ -2947,9 +2944,9 @@ msgid ""
 "opengeospatial.org/is/12-063r5/12-063r5.html\">Well-known text "
 "representation of coordinate reference systems</ulink>."
 msgstr ""
-"Pour une discussion sur le SRS WKT, voir la norme OGC <ulink "
-"url=\"http://docs.opengeospatial.org/is/12-063r5/12-063r5.html\">Well-known "
-"text representation of coordinate reference systems</ulink>."
+"Pour une discussion sur le SRS WKT, voir la norme OGC <ulink url=\"http://"
+"docs.opengeospatial.org/is/12-063r5/12-063r5.html\">Well-known text "
+"representation of coordinate reference systems</ulink>."
 
 #. Tag: term
 #: using_postgis_dataman.xml:1351
@@ -2985,10 +2982,10 @@ msgid ""
 "<varname>srtext</varname> and <varname>proj4text</varname> definitions for "
 "all EPSG projections."
 msgstr ""
-"Pour plus d'informations, consultez le <ulink url=\"https://proj.org/\">site"
-" web de PROJ</ulink>. Le fichier <filename>spatial_ref_sys.sql</filename> "
-"contient les définitions <varname>srtext</varname> et "
-"<varname>proj4text</varname> pour toutes les projections EPSG."
+"Pour plus d'informations, consultez le <ulink url=\"https://proj.org/\">site "
+"web de PROJ</ulink>. Le fichier <filename>spatial_ref_sys.sql</filename> "
+"contient les définitions <varname>srtext</varname> et <varname>proj4text</"
+"varname> pour toutes les projections EPSG."
 
 #. Tag: para
 #: using_postgis_dataman.xml:1370
@@ -3028,8 +3025,8 @@ msgid ""
 "If <varname>proj4text</varname> is present create a SRS using it, if "
 "possible."
 msgstr ""
-"Si <varname>proj4text</varname> est présent, créez un SRS en l'utilisant, si"
-" possible."
+"Si <varname>proj4text</varname> est présent, créez un SRS en l'utilisant, si "
+"possible."
 
 #. Tag: title
 #: using_postgis_dataman.xml:1387
@@ -3053,15 +3050,15 @@ msgid ""
 msgstr ""
 "La table PostGIS <varname>spatial_ref_sys</varname> contient plus de 3000 "
 "définitions des systèmes de référence spatiale les plus courants qui sont "
-"gérés par la bibliothèque de projection <ulink "
-"url=\"https://proj.org\">PROJ</ulink>. Mais il existe de nombreux systèmes "
-"de coordonnées qu'elle ne contient pas. Vous pouvez ajouter des définitions "
-"de SRS à la table si vous disposez des informations requises sur le système "
-"de référence spatiale. Vous pouvez également définir votre propre système de"
-" référence spatiale personnalisé si vous êtes familiarisé avec les "
-"constructions PROJ. Gardez à l'esprit que la plupart des systèmes de "
-"référence spatiale sont régionaux et n'ont aucune signification lorsqu'ils "
-"sont utilisés en dehors des limites pour lesquelles ils ont été conçus."
+"gérés par la bibliothèque de projection <ulink url=\"https://proj."
+"org\">PROJ</ulink>. Mais il existe de nombreux systèmes de coordonnées "
+"qu'elle ne contient pas. Vous pouvez ajouter des définitions de SRS à la "
+"table si vous disposez des informations requises sur le système de référence "
+"spatiale. Vous pouvez également définir votre propre système de référence "
+"spatiale personnalisé si vous êtes familiarisé avec les constructions PROJ. "
+"Gardez à l'esprit que la plupart des systèmes de référence spatiale sont "
+"régionaux et n'ont aucune signification lorsqu'ils sont utilisés en dehors "
+"des limites pour lesquelles ils ont été conçus."
 
 #. Tag: para
 #: using_postgis_dataman.xml:1399
@@ -3072,8 +3069,8 @@ msgid ""
 "ulink>"
 msgstr ""
 "Une ressource permettant de trouver des systèmes de référence spatiale non "
-"définis dans le jeu de base est <ulink "
-"url=\"http://spatialreference.org/\">http://spatialreference.org/</ulink>"
+"définis dans le jeu de base est <ulink url=\"http://spatialreference.org/"
+"\">http://spatialreference.org/</ulink>"
 
 #. Tag: para
 #: using_postgis_dataman.xml:1401
@@ -3093,17 +3090,16 @@ msgid ""
 msgstr ""
 "Les systèmes de référence spatiale les plus couramment utilisés sont les "
 "suivants : <ulink url=\"http://spatialreference.org/ref/epsg/4326/\">4326 - "
-"WGS 84 Long Lat</ulink>, <ulink "
-"url=\"http://spatialreference.org/ref/epsg/4269/\">4269 - NAD 83 Long "
-"Lat</ulink>, <ulink url=\"http://spatialreference.org/ref/epsg/3395/\">3395 "
-"- WGS 84 World Mercator</ulink>, <ulink "
-"url=\"http://spatialreference.org/ref/epsg/2163/\">2163 - US National Atlas "
-"Equal Area</ulink>, et les 60 zones UTM WGS84. Les zones UTM sont parmi les "
-"plus idéales pour les mesures, mais elles ne couvrent que des régions de 6 "
-"degrés. (Pour déterminer la zone UTM à utiliser pour votre zone d'intérêt, "
-"voir la <ulink "
-"url=\"http://trac.osgeo.org/postgis/wiki/UsersWikiplpgsqlfunctionsDistance\">utmzone"
-" PostGIS plpgsql helper function</ulink>.)"
+"WGS 84 Long Lat</ulink>, <ulink url=\"http://spatialreference.org/ref/"
+"epsg/4269/\">4269 - NAD 83 Long Lat</ulink>, <ulink url=\"http://"
+"spatialreference.org/ref/epsg/3395/\">3395 - WGS 84 World Mercator</ulink>, "
+"<ulink url=\"http://spatialreference.org/ref/epsg/2163/\">2163 - US National "
+"Atlas Equal Area</ulink>, et les 60 zones UTM WGS84. Les zones UTM sont "
+"parmi les plus idéales pour les mesures, mais elles ne couvrent que des "
+"régions de 6 degrés. (Pour déterminer la zone UTM à utiliser pour votre zone "
+"d'intérêt, voir la <ulink url=\"http://trac.osgeo.org/postgis/wiki/"
+"UsersWikiplpgsqlfunctionsDistance\">utmzone PostGIS plpgsql helper function</"
+"ulink>.)"
 
 #. Tag: para
 #: using_postgis_dataman.xml:1410
@@ -3116,26 +3112,26 @@ msgid ""
 "org</ulink>."
 msgstr ""
 "Les États américains utilisent des systèmes de référence spatiale State "
-"Plane (basés sur le mètre ou le pied) - il en existe généralement un ou deux"
-" par État. La plupart des systèmes basés sur le mètre se trouvent dans le "
-"jeu de base, mais de nombreux systèmes basés sur le pied ou créés par ESRI "
-"devront être copiés à partir de <ulink "
-"url=\"http://spatialreference.org\">spatialreference.org</ulink>."
+"Plane (basés sur le mètre ou le pied) - il en existe généralement un ou deux "
+"par État. La plupart des systèmes basés sur le mètre se trouvent dans le jeu "
+"de base, mais de nombreux systèmes basés sur le pied ou créés par ESRI "
+"devront être copiés à partir de <ulink url=\"http://spatialreference."
+"org\">spatialreference.org</ulink>."
 
 #. Tag: para
 #: using_postgis_dataman.xml:1416
 #, no-c-format
 msgid ""
-"You can even define non-Earth-based coordinate systems, such as <ulink url="
-"\"http://spatialreference.org/ref/iau2000/mars-2000/\">Mars 2000</ulink> "
+"You can even define non-Earth-based coordinate systems, such as <ulink "
+"url=\"http://spatialreference.org/ref/iau2000/mars-2000/\">Mars 2000</ulink> "
 "This Mars coordinate system is non-planar (it's in degrees spheroidal), but "
 "you can use it with the <varname>geography</varname> type to obtain length "
 "and proximity measurements in meters instead of degrees."
 msgstr ""
 "Vous pouvez même définir des systèmes de coordonnées non terrestres, tels "
 "que <ulink url=\"http://spatialreference.org/ref/iau2000/mars-2000/\">Mars "
-"2000</ulink> Ce système de coordonnées martien n'est pas planaire (il est en"
-" degrés sphéroïdaux), mais vous pouvez l'utiliser avec le type "
+"2000</ulink> Ce système de coordonnées martien n'est pas planaire (il est en "
+"degrés sphéroïdaux), mais vous pouvez l'utiliser avec le type "
 "<varname>géographie</varname> pour obtenir des mesures de longueur et de "
 "proximité en mètres au lieu de degrés."
 
@@ -3184,12 +3180,11 @@ msgid ""
 "LineStrings in the BC-Albers coordinate system (SRID 3005):"
 msgstr ""
 "Vous pouvez créer une table pour stocker des données géométriques en "
-"utilisant l'instruction SQL <ulink "
-"url=\"https://www.postgresql.org/docs/current/sql-createtable.html\">CREATE "
-"TABLE</ulink> avec une colonne de type <varname>geometry</varname>. "
-"L'exemple suivant crée une table avec une colonne géométrie stockant des "
-"chaînes de lignes 2D (XY) dans le système de coordonnées BC-Albers (SRID "
-"3005) :"
+"utilisant l'instruction SQL <ulink url=\"https://www.postgresql.org/docs/"
+"current/sql-createtable.html\">CREATE TABLE</ulink> avec une colonne de type "
+"<varname>geometry</varname>. L'exemple suivant crée une table avec une "
+"colonne géométrie stockant des chaînes de lignes 2D (XY) dans le système de "
+"coordonnées BC-Albers (SRID 3005) :"
 
 #. Tag: programlisting
 #: using_postgis_dataman.xml:1443
@@ -3206,8 +3201,8 @@ msgstr ""
 #: using_postgis_dataman.xml:1445
 #, no-c-format
 msgid ""
-"The <varname>geometry</varname> type supports two optional <emphasis role="
-"\"bold\">type modifiers</emphasis>:"
+"The <varname>geometry</varname> type supports two optional <emphasis "
+"role=\"bold\">type modifiers</emphasis>:"
 msgstr ""
 "Le type <varname>geometry</varname> prend en charge deux <emphasis "
 "role=\"bold\">modificateurs de type</emphasis> facultatifs :"
@@ -3226,16 +3221,16 @@ msgid ""
 "third dimension as a measure. Similarly, 'POINTZM' requires four dimensional "
 "(XYZM) data."
 msgstr ""
-"le <emphasis role=\"bold\">modificateur de type spatial</emphasis> restreint"
-" le type de formes et de dimensions autorisées dans la colonne. La valeur "
-"peut être l'un des <link linkend=\"RefObject\">sous-types de "
-"géométrie</link> pris en charge (par exemple POINT, LINESTRING, POLYGON, "
-"MULTIPOINT, MULTILINESTRING, MULTIPOLYGON, GEOMETRYCOLLECTION, etc). Le "
-"modificateur prend en charge les restrictions de dimensionnalité des "
-"coordonnées en ajoutant des suffixes : Z, M et ZM. Par exemple, le "
-"modificateur \"LINESTRINGM\" n'autorise que les lignes à trois dimensions et"
-" traite la troisième dimension comme une mesure. De même, \"POINTZM\" "
-"requiert des données à quatre dimensions (XYZM)."
+"le <emphasis role=\"bold\">modificateur de type spatial</emphasis> restreint "
+"le type de formes et de dimensions autorisées dans la colonne. La valeur "
+"peut être l'un des <link linkend=\"RefObject\">sous-types de géométrie</"
+"link> pris en charge (par exemple POINT, LINESTRING, POLYGON, MULTIPOINT, "
+"MULTILINESTRING, MULTIPOLYGON, GEOMETRYCOLLECTION, etc). Le modificateur "
+"prend en charge les restrictions de dimensionnalité des coordonnées en "
+"ajoutant des suffixes : Z, M et ZM. Par exemple, le modificateur "
+"\"LINESTRINGM\" n'autorise que les lignes à trois dimensions et traite la "
+"troisième dimension comme une mesure. De même, \"POINTZM\" requiert des "
+"données à quatre dimensions (XYZM)."
 
 #. Tag: para
 #: using_postgis_dataman.xml:1460
@@ -3333,16 +3328,15 @@ msgstr ""
 msgid ""
 "It is possible to have more than one geometry column in a table. This can be "
 "specified when the table is created, or a column can be added using the "
-"<ulink url=\"https://www.postgresql.org/docs/current/sql-altertable.html"
-"\">ALTER TABLE</ulink> SQL statement. This example adds a column that can "
-"hold 3D LineStrings:"
+"<ulink url=\"https://www.postgresql.org/docs/current/sql-altertable."
+"html\">ALTER TABLE</ulink> SQL statement. This example adds a column that "
+"can hold 3D LineStrings:"
 msgstr ""
-"Il est possible d'avoir plus d'une colonne de géométrie dans une table. Cela"
-" peut être spécifié lors de la création de la table, ou une colonne peut "
-"être ajoutée à l'aide de l'instruction SQL <ulink "
-"url=\"https://www.postgresql.org/docs/current/sql-altertable.html\">ALTER "
-"TABLE</ulink>. Cet exemple ajoute une colonne qui peut contenir des "
-"LineStrings 3D :"
+"Il est possible d'avoir plus d'une colonne de géométrie dans une table. Cela "
+"peut être spécifié lors de la création de la table, ou une colonne peut être "
+"ajoutée à l'aide de l'instruction SQL <ulink url=\"https://www.postgresql."
+"org/docs/current/sql-altertable.html\">ALTER TABLE</ulink>. Cet exemple "
+"ajoute une colonne qui peut contenir des LineStrings 3D :"
 
 #. Tag: programlisting
 #: using_postgis_dataman.xml:1499
@@ -3369,11 +3363,11 @@ msgid ""
 msgstr ""
 "L'OGC <emphasis>Simple Features Specification for SQL</emphasis> définit la "
 "table de métadonnées <varname>GEOMETRY_COLUMNS</varname> pour décrire la "
-"structure de la table géométrique. Dans PostGIS, "
-"<varname>geometry_columns</varname> est une vue qui lit les tables de "
-"catalogue du système de base de données. Cela garantit que les informations "
-"de métadonnées spatiales sont toujours cohérentes avec les tables et les "
-"vues actuellement définies. La structure de la vue est la suivante :"
+"structure de la table géométrique. Dans PostGIS, <varname>geometry_columns</"
+"varname> est une vue qui lit les tables de catalogue du système de base de "
+"données. Cela garantit que les informations de métadonnées spatiales sont "
+"toujours cohérentes avec les tables et les vues actuellement définies. La "
+"structure de la vue est la suivante :"
 
 #. Tag: programlisting
 #: using_postgis_dataman.xml:1511
@@ -3471,8 +3465,8 @@ msgid ""
 "GEOMETRYCOLLECTIONM. For heterogeneous (mixed-type) collections, you can use "
 "\"GEOMETRY\" as the type."
 msgstr ""
-"Le type de l'objet spatial. Pour limiter la colonne spatiale à un seul type,"
-" utilisez l'une des options suivantes : POINT, LINESTRING, POLYGON, "
+"Le type de l'objet spatial. Pour limiter la colonne spatiale à un seul type, "
+"utilisez l'une des options suivantes : POINT, LINESTRING, POLYGON, "
 "MULTIPOINT, MULTILINESTRING, MULTIPOLYGON, GEOMETRYCOLLECTION ou les "
 "versions XYM correspondantes POINTM, LINESTRINGM, POLYGONM, MULTIPOINTM, "
 "MULTILINESTRINGM, MULTIPOLYGONM, GEOMETRYCOLLECTIONM. Pour les collections "
@@ -3496,8 +3490,8 @@ msgid ""
 "to do anything. Also views that have no spatial function applied to the "
 "geometry will register the same as the underlying table geometry column."
 msgstr ""
-"Deux des cas où vous pouvez avoir besoin de cela sont les cas de vues SQL et"
-" les insertions en masse. Dans le cas des insertions en masse, vous pouvez "
+"Deux des cas où vous pouvez avoir besoin de cela sont les cas de vues SQL et "
+"les insertions en masse. Dans le cas des insertions en masse, vous pouvez "
 "corriger l'enregistrement dans la table geometry_columns en contraignant la "
 "colonne ou en effectuant une modification de la table. Pour les vues, vous "
 "pouvez exposer en utilisant une opération CAST. Notez que si votre colonne "
@@ -3762,11 +3756,11 @@ msgid ""
 "PostGIS/PostgreSQL database: using formatted SQL statements or using the "
 "Shapefile loader."
 msgstr ""
-"Une fois que vous avez créé une table spatiale, vous êtes prêt à charger des"
-" données spatiales dans la base de données. Il existe deux façons d'intégrer"
-" des données spatiales dans une base de données PostGIS/PostgreSQL : à "
-"l'aide d'instructions SQL formatées ou à l'aide de l'utilitaire qui permet "
-"de charger des Shapefiles."
+"Une fois que vous avez créé une table spatiale, vous êtes prêt à charger des "
+"données spatiales dans la base de données. Il existe deux façons d'intégrer "
+"des données spatiales dans une base de données PostGIS/PostgreSQL : à l'aide "
+"d'instructions SQL formatées ou à l'aide de l'utilitaire qui permet de "
+"charger des Shapefiles."
 
 #. Tag: title
 #: using_postgis_dataman.xml:1617
@@ -3825,8 +3819,8 @@ msgstr ""
 #, no-c-format
 msgid "The SQL file can be loaded into PostgreSQL using <code>psql</code>:"
 msgstr ""
-"Le fichier SQL peut être chargé dans PostgreSQL en utilisant "
-"<code>psql</code> :"
+"Le fichier SQL peut être chargé dans PostgreSQL en utilisant <code>psql</"
+"code> :"
 
 #. Tag: programlisting
 #: using_postgis_dataman.xml:1631
@@ -3851,10 +3845,9 @@ msgid ""
 "command line flags."
 msgstr ""
 "Le chargeur de données <filename>shp2pgsql</filename> convertit les "
-"Shapefiles en SQL pour les insérer dans une base de données "
-"PostGIS/PostgreSQL au format geometry ou geography. Le chargeur a plusieurs "
-"modes de fonctionnement sélectionnés par des indicateurs de ligne de "
-"commande."
+"Shapefiles en SQL pour les insérer dans une base de données PostGIS/"
+"PostgreSQL au format geometry ou geography. Le chargeur a plusieurs modes de "
+"fonctionnement sélectionnés par des indicateurs de ligne de commande."
 
 #. Tag: para
 #: using_postgis_dataman.xml:1642
@@ -3865,11 +3858,11 @@ msgid ""
 "for one-off non-scripted loading or if you are new to PostGIS. It can also "
 "be configured as a plugin to PgAdminIII."
 msgstr ""
-"Il existe également une interface graphique <filename>shp2pgsql-"
-"gui</filename> qui offre la plupart des options du chargeur en ligne de "
-"commande. Cette interface peut être plus facile à utiliser pour un "
-"chargement ponctuel sans script ou si vous êtes novice en matière de "
-"PostGIS. Il peut également être configuré comme un plugin pour PgAdminIII."
+"Il existe également une interface graphique <filename>shp2pgsql-gui</"
+"filename> qui offre la plupart des options du chargeur en ligne de commande. "
+"Cette interface peut être plus facile à utiliser pour un chargement ponctuel "
+"sans script ou si vous êtes novice en matière de PostGIS. Il peut également "
+"être configuré comme un plugin pour PgAdminIII."
 
 #. Tag: term
 #: using_postgis_dataman.xml:1650
@@ -3907,10 +3900,9 @@ msgid ""
 "this option to load multiple files, the files must have the same attributes "
 "and same data types."
 msgstr ""
-"Ajoute les données du fichier Shapefile dans la table de la base de données."
-" Notez que pour utiliser cette option afin de charger plusieurs fichiers, "
-"les fichiers doivent avoir les mêmes attributs et les mêmes types de "
-"données."
+"Ajoute les données du fichier Shapefile dans la table de la base de données. "
+"Notez que pour utiliser cette option afin de charger plusieurs fichiers, les "
+"fichiers doivent avoir les mêmes attributs et les mêmes types de données."
 
 #. Tag: term
 #: using_postgis_dataman.xml:1676
@@ -3944,8 +3936,7 @@ msgid ""
 msgstr ""
 "Produit uniquement le code SQL de création de la table, sans ajouter de "
 "données réelles. Cette option peut être utilisée si vous souhaitez séparer "
-"complètement les étapes de création de la table et de chargement des "
-"données."
+"complètement les étapes de création de la table et de chargement des données."
 
 #. Tag: term
 #: using_postgis_dataman.xml:1700
@@ -4006,48 +3997,47 @@ msgstr "<term>-k</term>"
 #: using_postgis_dataman.xml:1734
 #, no-c-format
 msgid ""
-"Keep identifiers' case (column, schema and attributes). Note that attributes "
-"in Shapefile are all UPPERCASE."
+"Preserve the case of table, schema and column names. By default, "
+"<command>shp2pgsql</command> lowercases ASCII letters in these names. UTF-8 "
+"characters outside ASCII retain their original spelling."
 msgstr ""
-"Conserver la casse des identifiants (colonne, schéma et attributs). Notez "
-"que les attributs dans Shapefile sont tous en majuscules."
 
 #. Tag: term
-#: using_postgis_dataman.xml:1742
+#: using_postgis_dataman.xml:1743
 #, no-c-format
 msgid "<term>-i</term>"
 msgstr "<term>-i</term>"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1744
+#: using_postgis_dataman.xml:1745
 #, no-c-format
 msgid ""
 "Coerce all integers to standard 32-bit integers, do not create 64-bit "
 "bigints, even if the DBF header signature appears to warrant it."
 msgstr ""
-"Contraindre tous les entiers à des entiers 32 bits standard, ne pas créer de"
-" bigints 64 bits, même si la signature de l'en-tête DBF semble le justifier."
+"Contraindre tous les entiers à des entiers 32 bits standard, ne pas créer de "
+"bigints 64 bits, même si la signature de l'en-tête DBF semble le justifier."
 
 #. Tag: term
-#: using_postgis_dataman.xml:1752
+#: using_postgis_dataman.xml:1753
 #, no-c-format
 msgid "<term>-I</term>"
 msgstr "<term>-I</term>"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1754
+#: using_postgis_dataman.xml:1755
 #, no-c-format
 msgid "Create a GiST index on the geometry column."
 msgstr "Créer un index GiST sur la colonne géométrie."
 
 #. Tag: term
-#: using_postgis_dataman.xml:1761
+#: using_postgis_dataman.xml:1762
 #, no-c-format
 msgid "<term>-m</term>"
 msgstr "<term>-m</term>"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1763
+#: using_postgis_dataman.xml:1764
 #, no-c-format
 msgid ""
 "-m <filename>a_file_name</filename> Specify a file containing a set of "
@@ -4057,7 +4047,7 @@ msgid ""
 msgstr ""
 
 #. Tag: programlisting
-#: using_postgis_dataman.xml:1768
+#: using_postgis_dataman.xml:1769
 #, no-c-format
 msgid ""
 "COLUMNNAME DBFFIELD1\n"
@@ -4067,13 +4057,13 @@ msgstr ""
 "AVERYLONGCOLUMNNAME DBFFIELD2"
 
 #. Tag: term
-#: using_postgis_dataman.xml:1774
+#: using_postgis_dataman.xml:1775
 #, no-c-format
 msgid "<term>-S</term>"
 msgstr "<term>-S</term>"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1776
+#: using_postgis_dataman.xml:1777
 #, no-c-format
 msgid ""
 "Generate simple geometries instead of MULTI geometries. Will only succeed if "
@@ -4085,13 +4075,13 @@ msgstr ""
 "avec une seule enveloppe, ou un MULTIPOINT avec un seul sommet)."
 
 #. Tag: term
-#: using_postgis_dataman.xml:1785
+#: using_postgis_dataman.xml:1786
 #, no-c-format
 msgid "-t &lt;dimensionality&gt;"
 msgstr "-t &lt;dimensionality&gt;"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1787
+#: using_postgis_dataman.xml:1788
 #, no-c-format
 msgid ""
 "Force the output geometry to have the specified dimensionality. Use the "
@@ -4102,7 +4092,7 @@ msgstr ""
 "3DZ, 3DM, 4D."
 
 #. Tag: para
-#: using_postgis_dataman.xml:1791
+#: using_postgis_dataman.xml:1792
 #, no-c-format
 msgid ""
 "If the input has fewer dimensions that specified, the output will have those "
@@ -4114,13 +4104,13 @@ msgstr ""
 "celles spécifiées, les dimensions non désirées seront supprimées."
 
 #. Tag: term
-#: using_postgis_dataman.xml:1800
+#: using_postgis_dataman.xml:1801
 #, no-c-format
 msgid "<term>-w</term>"
 msgstr "<term>-w</term>"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1802
+#: using_postgis_dataman.xml:1803
 #, no-c-format
 msgid ""
 "Output WKT format, instead of WKB. Note that this can introduce coordinate "
@@ -4130,19 +4120,19 @@ msgstr ""
 "dérives de coordonnées dues à la perte de précision."
 
 #. Tag: term
-#: using_postgis_dataman.xml:1810
+#: using_postgis_dataman.xml:1811
 #, no-c-format
 msgid "<term>-e</term>"
 msgstr "<term>-e</term>"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1812
+#: using_postgis_dataman.xml:1813
 #, no-c-format
 msgid ""
 "Execute each statement on its own, without using a transaction. This allows "
 "loading of the majority of good data when there are some bad geometries that "
-"generate errors. Note that this cannot be used with the -D flag as the \"dump"
-"\" format always uses a transaction."
+"generate errors. Note that this cannot be used with the -D flag as the "
+"\"dump\" format always uses a transaction."
 msgstr ""
 "Exécuter chaque instruction séparément, sans utiliser de transaction. Cela "
 "permet de charger la majorité des bonnes données lorsqu'il y a quelques "
@@ -4151,13 +4141,13 @@ msgstr ""
 "transaction."
 
 #. Tag: term
-#: using_postgis_dataman.xml:1822
+#: using_postgis_dataman.xml:1823
 #, no-c-format
 msgid "-W &lt;encoding&gt;"
 msgstr "-W &lt;encoding&gt;"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1824
+#: using_postgis_dataman.xml:1825
 #, no-c-format
 msgid ""
 "Specify encoding of the input data (dbf file). When used, all attributes of "
@@ -4174,25 +4164,25 @@ msgstr ""
 "configurée pour utiliser en interne."
 
 #. Tag: term
-#: using_postgis_dataman.xml:1834
+#: using_postgis_dataman.xml:1835
 #, no-c-format
 msgid "-N &lt;policy&gt;"
 msgstr "-N &lt;policy&gt;"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1836
+#: using_postgis_dataman.xml:1837
 #, no-c-format
 msgid "NULL geometries handling policy (insert*,skip,abort)"
 msgstr "Politique de gestion des géométries NULL (insert*, skip, abort)"
 
 #. Tag: term
-#: using_postgis_dataman.xml:1842
+#: using_postgis_dataman.xml:1843
 #, no-c-format
 msgid "<term>-n</term>"
 msgstr "<term>-n</term>"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1844
+#: using_postgis_dataman.xml:1845
 #, no-c-format
 msgid ""
 "-n Only import DBF file. If your data has no corresponding shapefile, it "
@@ -4207,29 +4197,29 @@ msgstr ""
 "d'attributs et pas de géométrie."
 
 #. Tag: term
-#: using_postgis_dataman.xml:1852
+#: using_postgis_dataman.xml:1853
 #, no-c-format
 msgid "<term>-G</term>"
 msgstr "<term>-G</term>"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1854
+#: using_postgis_dataman.xml:1855
 #, no-c-format
 msgid ""
 "Use geography type instead of geometry (requires lon/lat data) in WGS84 long "
 "lat (SRID=4326)"
 msgstr ""
-"Utiliser le type geography au lieu de geometry (nécessite des données "
-"lon/lat) dans WGS84 long lat (SRID=4326)"
+"Utiliser le type geography au lieu de geometry (nécessite des données lon/"
+"lat) dans WGS84 long lat (SRID=4326)"
 
 #. Tag: term
-#: using_postgis_dataman.xml:1860
+#: using_postgis_dataman.xml:1861
 #, no-c-format
 msgid "-T &lt;tablespace&gt;"
 msgstr "-T &lt;tablespace&gt;"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1862
+#: using_postgis_dataman.xml:1863
 #, no-c-format
 msgid ""
 "Specify the tablespace for the new table. Indexes will still use the default "
@@ -4242,42 +4232,42 @@ msgstr ""
 "description de l'utilisation des tablespaces personnalisés."
 
 #. Tag: term
-#: using_postgis_dataman.xml:1870
+#: using_postgis_dataman.xml:1871
 #, no-c-format
 msgid "-X &lt;tablespace&gt;"
 msgstr "-X &lt;tablespace&gt;"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1872
+#: using_postgis_dataman.xml:1873
 #, no-c-format
 msgid ""
 "Specify the tablespace for the new table's indexes. This applies to the "
 "primary key index, and the GIST spatial index if -I is also used."
 msgstr ""
-"Spécifier le tablespace pour les index de la nouvelle table. Ceci s'applique"
-" à l'index de clé primaire et à l'index spatial GIST si -I est également "
+"Spécifier le tablespace pour les index de la nouvelle table. Ceci s'applique "
+"à l'index de clé primaire et à l'index spatial GIST si -I est également "
 "utilisé."
 
 #. Tag: term
-#: using_postgis_dataman.xml:1879
+#: using_postgis_dataman.xml:1880
 #, no-c-format
 msgid "<term>-Z</term>"
 msgstr ""
 
 #. Tag: para
-#: using_postgis_dataman.xml:1881
+#: using_postgis_dataman.xml:1882
 #, no-c-format
 msgid ""
 "When used, this flag will prevent the generation of <code>ANALYZE</code> "
 "statements. Without the -Z flag (default behavior), the <code>ANALYZE</code> "
 "statements will be generated."
 msgstr ""
-"Lorsqu'il est utilisé, cet indicateur empêche la génération des instructions"
-" <code>ANALYZE</code>. Sans l'option -Z (comportement par défaut), les "
+"Lorsqu'il est utilisé, cet indicateur empêche la génération des instructions "
+"<code>ANALYZE</code>. Sans l'option -Z (comportement par défaut), les "
 "instructions <code>ANALYZE</code> seront générées."
 
 #. Tag: para
-#: using_postgis_dataman.xml:1890
+#: using_postgis_dataman.xml:1891
 #, no-c-format
 msgid ""
 "An example session using the loader to create an input file and loading it "
@@ -4287,7 +4277,7 @@ msgstr ""
 "et le charger peut ressembler à ceci :"
 
 #. Tag: programlisting
-#: using_postgis_dataman.xml:1895
+#: using_postgis_dataman.xml:1896
 #, no-c-format
 msgid ""
 "# shp2pgsql -c -D -s 4269 -i -I shaperoads.shp myschema.roadstable &gt; "
@@ -4299,7 +4289,7 @@ msgstr ""
 "# psql -d roadsdb -f roads.sql"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1897
+#: using_postgis_dataman.xml:1898
 #, no-c-format
 msgid "A conversion and load can be done in one step using UNIX pipes:"
 msgstr ""
@@ -4307,19 +4297,19 @@ msgstr ""
 "l'aide de pipes UNIX :"
 
 #. Tag: programlisting
-#: using_postgis_dataman.xml:1901
+#: using_postgis_dataman.xml:1902
 #, no-c-format
 msgid "# shp2pgsql shaperoads.shp myschema.roadstable | psql -d roadsdb"
 msgstr "# shp2pgsql shaperoads.shp myschema.roadstable | psql -d roadsdb"
 
 #. Tag: title
-#: using_postgis_dataman.xml:1906
+#: using_postgis_dataman.xml:1907
 #, no-c-format
 msgid "Extracting Spatial Data"
 msgstr "Extraction de données spatiales"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1908
+#: using_postgis_dataman.xml:1909
 #, no-c-format
 msgid ""
 "Spatial data can be extracted from the database using either SQL or the "
@@ -4332,13 +4322,13 @@ msgstr ""
 "les tables spatiales."
 
 #. Tag: title
-#: using_postgis_dataman.xml:1914
+#: using_postgis_dataman.xml:1915
 #, no-c-format
 msgid "Using SQL to Extract Data"
 msgstr "Utiliser SQL pour extraire des données"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1916
+#: using_postgis_dataman.xml:1917
 #, no-c-format
 msgid ""
 "The most straightforward way of extracting spatial data out of the database "
@@ -4346,12 +4336,12 @@ msgid ""
 "extracted and dump the resulting columns into a parsable text file:"
 msgstr ""
 "La manière la plus simple d'extraire des données spatiales de la base de "
-"données consiste à utiliser une requête SQL <code>SELECT</code> pour définir"
-" l'ensemble de données à extraire et à transférer les colonnes résultantes "
+"données consiste à utiliser une requête SQL <code>SELECT</code> pour définir "
+"l'ensemble de données à extraire et à transférer les colonnes résultantes "
 "dans un fichier texte analysable :"
 
 #. Tag: programlisting
-#: using_postgis_dataman.xml:1921
+#: using_postgis_dataman.xml:1922
 #, no-c-format
 msgid ""
 "db=# SELECT road_id, ST_AsText(road_geom) AS geom, road_name FROM roads;\n"
@@ -4381,7 +4371,7 @@ msgstr ""
 "(6 rows)"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1923
+#: using_postgis_dataman.xml:1924
 #, no-c-format
 msgid ""
 "There will be times when some kind of restriction is necessary to cut down "
@@ -4395,25 +4385,25 @@ msgstr ""
 "Dans le cas de restrictions spatiales, les fonctions suivantes sont utiles :"
 
 #. Tag: term
-#: using_postgis_dataman.xml:1931
+#: using_postgis_dataman.xml:1932
 #, no-c-format
 msgid "ST_Intersects"
 msgstr ""
 
 #. Tag: para
-#: using_postgis_dataman.xml:1934
+#: using_postgis_dataman.xml:1935
 #, no-c-format
 msgid "This function tells whether two geometries share any space."
 msgstr "Cette fonction indique si deux géométries partagent un espace."
 
 #. Tag: term
-#: using_postgis_dataman.xml:1939
+#: using_postgis_dataman.xml:1940
 #, no-c-format
 msgid "<term>=</term>"
 msgstr "<term>=</term>"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1942
+#: using_postgis_dataman.xml:1943
 #, no-c-format
 msgid ""
 "This tests whether two geometries are geometrically identical. For example, "
@@ -4425,7 +4415,7 @@ msgstr ""
 "'POLYGON((0 0,1 1,1 0,0 0))' (c'est le cas)."
 
 #. Tag: para
-#: using_postgis_dataman.xml:1950
+#: using_postgis_dataman.xml:1951
 #, no-c-format
 msgid ""
 "Next, you can use these operators in queries. Note that when specifying "
@@ -4437,11 +4427,11 @@ msgstr ""
 "lorsque vous spécifiez des géométries et des box sur la ligne de commande "
 "SQL, vous devez explicitement transformer les représentations de chaînes de "
 "caractères en fonction géométrique. Le 312 est un système de référence "
-"spatiale fictif qui correspond à nos données. Ainsi, par exemple, le 312 est"
-" un système de référence spatiale fictif qui correspond à nos données :"
+"spatiale fictif qui correspond à nos données. Ainsi, par exemple, le 312 est "
+"un système de référence spatiale fictif qui correspond à nos données :"
 
 #. Tag: programlisting
-#: using_postgis_dataman.xml:1956
+#: using_postgis_dataman.xml:1957
 #, no-c-format
 msgid ""
 "SELECT road_id, road_name\n"
@@ -4451,7 +4441,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: using_postgis_dataman.xml:1958
+#: using_postgis_dataman.xml:1959
 #, no-c-format
 msgid ""
 "The above query would return the single record from the \"ROADS_GEOM\" table "
@@ -4461,7 +4451,7 @@ msgstr ""
 "\"ROADS_GEOM\" dont la géométrie est égale à cette valeur."
 
 #. Tag: para
-#: using_postgis_dataman.xml:1961
+#: using_postgis_dataman.xml:1962
 #, no-c-format
 msgid ""
 "To check whether some of the roads passes in the area defined by a polygon:"
@@ -4469,7 +4459,7 @@ msgstr ""
 "Vérifier si certaines routes passent dans la zone définie par un polygone :"
 
 #. Tag: programlisting
-#: using_postgis_dataman.xml:1963
+#: using_postgis_dataman.xml:1964
 #, no-c-format
 msgid ""
 "SELECT road_id, road_name\n"
@@ -4478,41 +4468,41 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: using_postgis_dataman.xml:1967
+#: using_postgis_dataman.xml:1968
 #, no-c-format
 msgid ""
 "The most common spatial query will probably be a \"frame-based\" query, used "
-"by client software, like data browsers and web mappers, to grab a \"map frame"
-"\" worth of data for display."
+"by client software, like data browsers and web mappers, to grab a \"map "
+"frame\" worth of data for display."
 msgstr ""
 "La requête spatiale la plus courante sera probablement une requête \"basée "
-"sur un cadre\", utilisée par les logiciels clients, tels que les navigateurs"
-" de données et les cartographes web, pour saisir un \"cadre de carte\" d'une"
-" valeur de données pour l'affichage."
+"sur un cadre\", utilisée par les logiciels clients, tels que les navigateurs "
+"de données et les cartographes web, pour saisir un \"cadre de carte\" d'une "
+"valeur de données pour l'affichage."
 
 #. Tag: para
-#: using_postgis_dataman.xml:1970
+#: using_postgis_dataman.xml:1971
 #, no-c-format
 msgid ""
 "When using the \"&amp;&amp;\" operator, you can specify either a BOX3D as "
 "the comparison feature or a GEOMETRY. When you specify a GEOMETRY, however, "
 "its bounding box will be used for the comparison."
 msgstr ""
-"Lorsque vous utilisez l'opérateur \"&amp;&amp;\", vous pouvez spécifier soit"
-" une BOX3D comme élément de comparaison, soit une GEOMETRY. Toutefois, "
-"lorsque vous spécifiez une GEOMETRY, c'est sa boîte de délimitation qui sera"
-" utilisée pour la comparaison."
+"Lorsque vous utilisez l'opérateur \"&amp;&amp;\", vous pouvez spécifier soit "
+"une BOX3D comme élément de comparaison, soit une GEOMETRY. Toutefois, "
+"lorsque vous spécifiez une GEOMETRY, c'est sa boîte de délimitation qui sera "
+"utilisée pour la comparaison."
 
 #. Tag: para
-#: using_postgis_dataman.xml:1974
+#: using_postgis_dataman.xml:1975
 #, no-c-format
 msgid "Using a \"BOX3D\" object for the frame, such a query looks like this:"
 msgstr ""
-"En utilisant un objet \"BOX3D\" pour le cadre, une telle requête se présente"
-" comme suit :"
+"En utilisant un objet \"BOX3D\" pour le cadre, une telle requête se présente "
+"comme suit :"
 
 #. Tag: programlisting
-#: using_postgis_dataman.xml:1976
+#: using_postgis_dataman.xml:1977
 #, no-c-format
 msgid ""
 "SELECT ST_AsText(roads_geom) AS geom\n"
@@ -4526,7 +4516,7 @@ msgstr ""
 "  roads_geom &amp;&amp; ST_MakeEnvelope(191232, 243117,191232, 243119,312);"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1978
+#: using_postgis_dataman.xml:1979
 #, no-c-format
 msgid ""
 "Note the use of the SRID 312, to specify the projection of the envelope."
@@ -4534,13 +4524,13 @@ msgstr ""
 "Notez l'utilisation du SRID 312 pour spécifier la projection de l'enveloppe."
 
 #. Tag: title
-#: using_postgis_dataman.xml:1984
+#: using_postgis_dataman.xml:1985
 #, no-c-format
 msgid "Using the Shapefile Dumper"
 msgstr "Utilisation de Shapefile Dumper"
 
 #. Tag: para
-#: using_postgis_dataman.xml:1986
+#: using_postgis_dataman.xml:1987
 #, no-c-format
 msgid ""
 "The <filename>pgsql2shp</filename> table dumper connects to the database and "
@@ -4552,93 +4542,93 @@ msgstr ""
 "un fichier shape. La syntaxe de base est la suivante :"
 
 #. Tag: programlisting
-#: using_postgis_dataman.xml:1990
+#: using_postgis_dataman.xml:1991
 #, no-c-format
 msgid ""
 "pgsql2shp [&lt;options&gt;] &lt;database&gt; [&lt;schema&gt;.]&lt;table&gt;"
 msgstr ""
 
 #. Tag: programlisting
-#: using_postgis_dataman.xml:1992
+#: using_postgis_dataman.xml:1993
 #, no-c-format
 msgid "pgsql2shp [&lt;options&gt;] &lt;database&gt; &lt;query&gt;"
 msgstr ""
 
 #. Tag: para
-#: using_postgis_dataman.xml:1994
+#: using_postgis_dataman.xml:1995
 #, no-c-format
 msgid "The commandline options are:"
 msgstr "Les options de la ligne de commande sont les suivantes :"
 
 #. Tag: term
-#: using_postgis_dataman.xml:1998
+#: using_postgis_dataman.xml:1999
 #, no-c-format
 msgid "-f &lt;filename&gt;"
 msgstr "-f &lt;filename&gt;"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2001
+#: using_postgis_dataman.xml:2002
 #, no-c-format
 msgid "Write the output to a particular filename."
 msgstr "Écriture de la sortie dans un fichier particulier."
 
 #. Tag: term
-#: using_postgis_dataman.xml:2006
+#: using_postgis_dataman.xml:2007
 #, no-c-format
 msgid "-h &lt;host&gt;"
 msgstr "-h &lt;host&gt;"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2009
+#: using_postgis_dataman.xml:2010
 #, no-c-format
 msgid "The database host to connect to."
 msgstr "L'hôte de la base de données auquel se connecter."
 
 #. Tag: term
-#: using_postgis_dataman.xml:2014
+#: using_postgis_dataman.xml:2015
 #, no-c-format
 msgid "-p &lt;port&gt;"
 msgstr "-p &lt;port&gt;"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2017
+#: using_postgis_dataman.xml:2018
 #, no-c-format
 msgid "The port to connect to on the database host."
 msgstr "Le port auquel se connecter sur l'hôte de la base de données."
 
 #. Tag: term
-#: using_postgis_dataman.xml:2022
+#: using_postgis_dataman.xml:2023
 #, no-c-format
 msgid "-P &lt;password&gt;"
 msgstr "-P &lt;password&gt;"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2025
+#: using_postgis_dataman.xml:2026
 #, no-c-format
 msgid "The password to use when connecting to the database."
 msgstr "Le mot de passe à utiliser lors de la connexion à la base de données."
 
 #. Tag: term
-#: using_postgis_dataman.xml:2030
+#: using_postgis_dataman.xml:2031
 #, no-c-format
 msgid "-u &lt;user&gt;"
 msgstr "-u &lt;user&gt;"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2033
+#: using_postgis_dataman.xml:2034
 #, no-c-format
 msgid "The username to use when connecting to the database."
 msgstr ""
 "Le nom d'utilisateur à utiliser lors de la connexion à la base de données."
 
 #. Tag: term
-#: using_postgis_dataman.xml:2038
+#: using_postgis_dataman.xml:2039
 #, no-c-format
 msgid "-g &lt;geometry column&gt;"
 msgstr "-g &lt;geometry column&gt;"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2041
+#: using_postgis_dataman.xml:2042
 #, no-c-format
 msgid ""
 "In the case of tables with multiple geometry columns, the geometry column to "
@@ -4648,13 +4638,13 @@ msgstr ""
 "colonne géométrique à utiliser lors de l'écriture du fichier de forme."
 
 #. Tag: term
-#: using_postgis_dataman.xml:2047
+#: using_postgis_dataman.xml:2048
 #, no-c-format
 msgid "<term>-b</term>"
 msgstr "<term>-b</term>"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2050
+#: using_postgis_dataman.xml:2051
 #, no-c-format
 msgid ""
 "Use a binary cursor. This will make the operation faster, but will not work "
@@ -4665,48 +4655,53 @@ msgstr ""
 "en texte."
 
 #. Tag: term
-#: using_postgis_dataman.xml:2057
+#: using_postgis_dataman.xml:2058
 #, no-c-format
 msgid "<term>-r</term>"
 msgstr "<term>-r</term>"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2060
+#: using_postgis_dataman.xml:2061
 #, no-c-format
 msgid ""
 "Raw mode. Do not drop the <varname>gid</varname> field, or escape column "
 "names."
 msgstr ""
-"Mode brut. Ne pas supprimer le champ <varname>gid</varname>, ni échapper les"
-" noms de colonnes."
+"Mode brut. Ne pas supprimer le champ <varname>gid</varname>, ni échapper les "
+"noms de colonnes."
 
 #. Tag: term
-#: using_postgis_dataman.xml:2066
+#: using_postgis_dataman.xml:2067
 #, no-c-format
 msgid "-m <varname>filename</varname>"
 msgstr "-m <varname>filename</varname>"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2068
+#: using_postgis_dataman.xml:2069
 #, no-c-format
 msgid ""
-"Remap identifiers to ten character names. The content of the file is lines "
-"of two symbols separated by a single white space and no trailing or leading "
-"space: VERYLONGSYMBOL SHORTONE ANOTHERVERYLONGSYMBOL SHORTER etc."
+"Remap identifiers to names of at most ten bytes. DBF field names are clipped "
+"at a character boundary. By default, <command>pgsql2shp</command> uppercases "
+"ASCII letters and preserves other characters."
 msgstr ""
-"Remapper les identifiants en noms de dix caractères. Le contenu du fichier "
-"est constitué de lignes de deux symboles séparées par un seul espace blanc, "
-"sans espace de départ ni de fin : VERYLONGSYMBOL SHORTONE ANOTHERYLONGSYMBOL"
-" SHORTER etc."
+
+#. Tag: para
+#: using_postgis_dataman.xml:2073
+#, no-c-format
+msgid ""
+"The content of the file is lines of two symbols separated by a single white "
+"space and no trailing or leading space: VERYLONGSYMBOL SHORTONE "
+"ANOTHERVERYLONGSYMBOL SHORTER etc."
+msgstr ""
 
 #. Tag: title
-#: using_postgis_dataman.xml:2081
+#: using_postgis_dataman.xml:2085
 #, no-c-format
 msgid "Spatial Indexes"
 msgstr "Index spatiaux"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2083
+#: using_postgis_dataman.xml:2087
 #, no-c-format
 msgid ""
 "Spatial indexes make using a spatial database for large data sets possible. "
@@ -4722,7 +4717,7 @@ msgstr ""
 "les enregistrements correspondants."
 
 #. Tag: para
-#: using_postgis_dataman.xml:2089
+#: using_postgis_dataman.xml:2093
 #, no-c-format
 msgid ""
 "The B-tree index method commonly used for attribute data is not very useful "
@@ -4737,14 +4732,14 @@ msgstr ""
 "d'attributs n'est pas très utile pour les données spatiales, car elle ne "
 "permet de stocker et d'interroger les données que dans une seule dimension. "
 "Les données telles que la géométrie (qui a 2 dimensions ou plus) requièrent "
-"une méthode d'indexation qui supporte les requêtes sur toutes les dimensions"
-" des données. L'un des principaux avantages de PostgreSQL pour le traitement"
-" des données spatiales est qu'il offre plusieurs types de méthodes "
+"une méthode d'indexation qui supporte les requêtes sur toutes les dimensions "
+"des données. L'un des principaux avantages de PostgreSQL pour le traitement "
+"des données spatiales est qu'il offre plusieurs types de méthodes "
 "d'indexation qui fonctionnent bien pour les données multidimensionnelles : "
 "GiST, BRIN et SP-GiST."
 
 #. Tag: para
-#: using_postgis_dataman.xml:2099
+#: using_postgis_dataman.xml:2103
 #, no-c-format
 msgid ""
 "<emphasis role=\"bold\">GiST (Generalized Search Tree)</emphasis> indexes "
@@ -4755,8 +4750,8 @@ msgid ""
 "index method, and offers very good query performance."
 msgstr ""
 "Les index <emphasis role=\"bold\">GiST (Generalized Search Tree)</emphasis> "
-"décomposent les données en \"choses à côté\", \"choses qui se chevauchent\","
-" \"choses qui sont à l'intérieur\" et peuvent être utilisés sur un large "
+"décomposent les données en \"choses à côté\", \"choses qui se chevauchent\", "
+"\"choses qui sont à l'intérieur\" et peuvent être utilisés sur un large "
 "éventail de types de données, y compris les données SIG. PostGIS utilise un "
 "index R-Tree implémenté au-dessus de GiST pour indexer les données "
 "spatiales. GiST est la méthode d'indexation spatiale la plus couramment "
@@ -4764,7 +4759,7 @@ msgstr ""
 "matière de requêtes."
 
 #. Tag: para
-#: using_postgis_dataman.xml:2109
+#: using_postgis_dataman.xml:2113
 #, no-c-format
 msgid ""
 "<emphasis role=\"bold\">BRIN (Block Range Index)</emphasis> indexes operate "
@@ -4776,26 +4771,26 @@ msgstr ""
 "Les index <emphasis role=\"bold\">BRIN (Block Range Index)</emphasis> "
 "fonctionnent en résumant l'étendue spatiale des plages d'enregistrements de "
 "la table. La recherche s'effectue par le biais d'un balayage des plages. "
-"L'index BRIN n'est approprié que pour certains types de données (triées dans"
-" l'espace, avec des mises à jour peu fréquentes ou inexistantes). Mais il "
+"L'index BRIN n'est approprié que pour certains types de données (triées dans "
+"l'espace, avec des mises à jour peu fréquentes ou inexistantes). Mais il "
 "permet une création d'index beaucoup plus rapide et une taille d'index "
 "beaucoup plus petite."
 
 #. Tag: para
-#: using_postgis_dataman.xml:2119
+#: using_postgis_dataman.xml:2123
 #, no-c-format
 msgid ""
 "<emphasis role=\"bold\">SP-GiST (Space-Partitioned Generalized Search Tree)</"
 "emphasis> is a generic index method that supports partitioned search trees "
 "such as quad-trees, k-d trees, and radix trees (tries)."
 msgstr ""
-"<emphasis role=\"bold\">SP-GiST (Space-Partitioned Generalized Search "
-"Tree)</emphasis> est une méthode d'indexation générique qui prend en charge "
-"les arbres de recherche partitionnés tels que les arbres quadratiques, les "
+"<emphasis role=\"bold\">SP-GiST (Space-Partitioned Generalized Search Tree)</"
+"emphasis> est une méthode d'indexation générique qui prend en charge les "
+"arbres de recherche partitionnés tels que les arbres quadratiques, les "
 "arbres k-d et les arbres radix (tries)."
 
 #. Tag: para
-#: using_postgis_dataman.xml:2126
+#: using_postgis_dataman.xml:2130
 #, no-c-format
 msgid ""
 "Spatial indexes store only the bounding box of geometries. Spatial queries "
@@ -4813,32 +4808,31 @@ msgstr ""
 "requête. La plupart des requêtes spatiales nécessitent un <emphasis "
 "role=\"bold\">filtre secondaire</emphasis> qui utilise une fonction de "
 "prédicat spatial pour tester une condition spatiale plus spécifique. Pour "
-"plus d'informations sur les requêtes avec des prédicats spatiaux, voir <xref"
-" linkend=\"using-query-indexes\"/>."
+"plus d'informations sur les requêtes avec des prédicats spatiaux, voir <xref "
+"linkend=\"using-query-indexes\"/>."
 
 #. Tag: para
-#: using_postgis_dataman.xml:2134
+#: using_postgis_dataman.xml:2138
 #, no-c-format
 msgid ""
 "See also the <ulink url=\"https://postgis.net/workshops/postgis-intro/"
 "indexing.html\">PostGIS Workshop section on spatial indexes</ulink>, and the "
-"<ulink url=\"https://www.postgresql.org/docs/current/indexes.html"
-"\">PostgreSQL manual</ulink>."
+"<ulink url=\"https://www.postgresql.org/docs/current/indexes."
+"html\">PostgreSQL manual</ulink>."
 msgstr ""
-"Voir également <ulink url=\"https://postgis.net/workshops/postgis-"
-"intro/indexing.html\">la section de l'atelier PostGIS sur les index "
-"spatiaux</ulink> et le <ulink "
-"url=\"https://www.postgresql.org/docs/current/indexes.html\">manuel de "
-"PostgreSQL</ulink>."
+"Voir également <ulink url=\"https://postgis.net/workshops/postgis-intro/"
+"indexing.html\">la section de l'atelier PostGIS sur les index spatiaux</"
+"ulink> et le <ulink url=\"https://www.postgresql.org/docs/current/indexes."
+"html\">manuel de PostgreSQL</ulink>."
 
 #. Tag: title
-#: using_postgis_dataman.xml:2140
+#: using_postgis_dataman.xml:2144
 #, no-c-format
 msgid "GiST Indexes"
 msgstr "Index GiST"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2142
+#: using_postgis_dataman.xml:2146
 #, no-c-format
 msgid ""
 "GiST stands for \"Generalized Search Tree\" and is a generic form of "
@@ -4848,24 +4842,23 @@ msgid ""
 "performance. Other implementations of GiST are used to speed up searches on "
 "all kinds of irregular data structures (integer arrays, spectral data, etc) "
 "which are not amenable to normal B-Tree indexing. For more information see "
-"the <ulink url=\"https://www.postgresql.org/docs/current/gist.html"
-"\">PostgreSQL manual</ulink>."
+"the <ulink url=\"https://www.postgresql.org/docs/current/gist."
+"html\">PostgreSQL manual</ulink>."
 msgstr ""
-"GiST signifie \"Generalized Search Tree\" (arbre de recherche généralisé) et"
-" constitue une forme générique d'indexation pour les données "
+"GiST signifie \"Generalized Search Tree\" (arbre de recherche généralisé) et "
+"constitue une forme générique d'indexation pour les données "
 "multidimensionnelles. PostGIS utilise un index R-Tree implémenté au-dessus "
-"de GiST pour indexer les données spatiales. GiST est la méthode d'indexation"
-" spatiale la plus couramment utilisée et la plus polyvalente, et offre de "
-"très bonnes performances en matière de requêtes. D'autres implémentations de"
-" GiST sont utilisées pour accélérer les recherches sur toutes sortes de "
+"de GiST pour indexer les données spatiales. GiST est la méthode d'indexation "
+"spatiale la plus couramment utilisée et la plus polyvalente, et offre de "
+"très bonnes performances en matière de requêtes. D'autres implémentations de "
+"GiST sont utilisées pour accélérer les recherches sur toutes sortes de "
 "structures de données irrégulières (tableaux d'entiers, données spectrales, "
 "etc.) qui ne se prêtent pas à l'indexation B-Tree normale. Pour plus "
-"d'informations, voir le <ulink "
-"url=\"https://www.postgresql.org/docs/current/gist.html\">manuel "
-"PostgreSQL</ulink>."
+"d'informations, voir le <ulink url=\"https://www.postgresql.org/docs/current/"
+"gist.html\">manuel PostgreSQL</ulink>."
 
 #. Tag: para
-#: using_postgis_dataman.xml:2152
+#: using_postgis_dataman.xml:2156
 #, no-c-format
 msgid ""
 "Once a spatial data table exceeds a few thousand rows, you will want to "
@@ -4875,27 +4868,27 @@ msgid ""
 msgstr ""
 "Dès qu'une table de données spatiales dépasse quelques milliers de lignes, "
 "vous devez créer un index pour accélérer les recherches spatiales dans les "
-"données (sauf si toutes vos recherches sont basées sur des attributs, auquel"
-" cas vous devez créer un index normal sur les champs d'attributs)."
+"données (sauf si toutes vos recherches sont basées sur des attributs, auquel "
+"cas vous devez créer un index normal sur les champs d'attributs)."
 
 #. Tag: para
-#: using_postgis_dataman.xml:2157
+#: using_postgis_dataman.xml:2161
 #, no-c-format
 msgid ""
 "The syntax for building a GiST index on a \"geometry\" column is as follows:"
 msgstr ""
-"La syntaxe pour construire un index GiST sur une colonne \"geometry\" est la"
-" suivante :"
+"La syntaxe pour construire un index GiST sur une colonne \"geometry\" est la "
+"suivante :"
 
 #. Tag: programlisting
-#: using_postgis_dataman.xml:2160
+#: using_postgis_dataman.xml:2164
 #, no-c-format
 msgid "CREATE INDEX [indexname] ON [tablename] USING GIST ( [geometryfield] );"
 msgstr ""
 "CREATE INDEX [indexname] ON [tablename] USING GIST ( [geometryfield] );"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2162
+#: using_postgis_dataman.xml:2166
 #, no-c-format
 msgid ""
 "The above syntax will always build a 2D-index. To get the an n-dimensional "
@@ -4906,7 +4899,7 @@ msgstr ""
 "l'aide de cette syntaxe :"
 
 #. Tag: programlisting
-#: using_postgis_dataman.xml:2163
+#: using_postgis_dataman.xml:2167
 #, no-c-format
 msgid ""
 "CREATE INDEX [indexname] ON [tablename] USING GIST ([geometryfield] "
@@ -4916,7 +4909,7 @@ msgstr ""
 "gist_geometry_ops_nd);"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2165
+#: using_postgis_dataman.xml:2169
 #, no-c-format
 msgid ""
 "Building a spatial index is a computationally intensive exercise. It also "
@@ -4925,11 +4918,11 @@ msgid ""
 msgstr ""
 "La construction d'un index spatial est un exercice de calcul intensif. Il "
 "bloque également l'accès en écriture à votre table pendant le temps de sa "
-"création, donc sur un système de production, vous voudrez peut-être le faire"
-" d'une manière plus lente, en tenant compte de la notion de CONCURRENCE :"
+"création, donc sur un système de production, vous voudrez peut-être le faire "
+"d'une manière plus lente, en tenant compte de la notion de CONCURRENCE :"
 
 #. Tag: programlisting
-#: using_postgis_dataman.xml:2166
+#: using_postgis_dataman.xml:2170
 #, no-c-format
 msgid ""
 "CREATE INDEX CONCURRENTLY [indexname] ON [tablename] USING GIST "
@@ -4937,7 +4930,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: using_postgis_dataman.xml:2168 using_postgis_dataman.xml:2340
+#: using_postgis_dataman.xml:2172 using_postgis_dataman.xml:2344
 #, no-c-format
 msgid ""
 "After building an index, it is sometimes helpful to force PostgreSQL to "
@@ -4948,19 +4941,19 @@ msgstr ""
 "les plans de requête :"
 
 #. Tag: programlisting
-#: using_postgis_dataman.xml:2171 using_postgis_dataman.xml:2343
+#: using_postgis_dataman.xml:2175 using_postgis_dataman.xml:2347
 #, no-c-format
 msgid "VACUUM ANALYZE [table_name] [(column_name)];"
 msgstr ""
 
 #. Tag: title
-#: using_postgis_dataman.xml:2176
+#: using_postgis_dataman.xml:2180
 #, no-c-format
 msgid "BRIN Indexes"
 msgstr "Index BRIN"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2178
+#: using_postgis_dataman.xml:2182
 #, no-c-format
 msgid ""
 "BRIN stands for \"Block Range Index\". It is a general-purpose index method "
@@ -4975,8 +4968,8 @@ msgid ""
 "(integer, arrays etc). For more information see the <ulink url=\"https://www."
 "postgresql.org/docs/current/brin.html\">PostgreSQL manual</ulink>."
 msgstr ""
-"BRIN signifie \"Block Range Index\". C'est une méthode d'indexation générale"
-" introduite dans PostgreSQL 9.5. BRIN est une méthode d'indexation "
+"BRIN signifie \"Block Range Index\". C'est une méthode d'indexation générale "
+"introduite dans PostgreSQL 9.5. BRIN est une méthode d'indexation "
 "<emphasis>lossy</emphasis>, ce qui signifie qu'une vérification secondaire "
 "est nécessaire pour confirmer qu'un enregistrement correspond à une "
 "condition de recherche donnée (ce qui est le cas pour tous les index "
@@ -4991,7 +4984,7 @@ msgstr ""
 "PostgreSQL</ulink>."
 
 #. Tag: para
-#: using_postgis_dataman.xml:2194
+#: using_postgis_dataman.xml:2198
 #, no-c-format
 msgid ""
 "Once a spatial table exceeds a few thousand rows, you will want to build an "
@@ -5010,7 +5003,7 @@ msgstr ""
 "grandes tables, l'index BRIN peut être considéré comme une alternative."
 
 #. Tag: para
-#: using_postgis_dataman.xml:2201
+#: using_postgis_dataman.xml:2205
 #, no-c-format
 msgid ""
 "A BRIN index stores the bounding box enclosing all the geometries contained "
@@ -5022,8 +5015,8 @@ msgid ""
 "The resulting index is very small in size, but is typically less performant "
 "for read than a GiST index over the same data."
 msgstr ""
-"Un index BRIN stocke la boîte englobant toutes les géométries contenues dans"
-" les lignes d'un ensemble contigu de blocs de table, appelé <emphasis>plage "
+"Un index BRIN stocke la boîte englobant toutes les géométries contenues dans "
+"les lignes d'un ensemble contigu de blocs de table, appelé <emphasis>plage "
 "de blocs</emphasis>. Lors de l'exécution d'une requête à l'aide de l'index, "
 "les plages de blocs sont examinées pour trouver celles qui recoupent "
 "l'étendue de la requête. Cette méthode n'est efficace que si les données "
@@ -5034,7 +5027,7 @@ msgstr ""
 "les mêmes données."
 
 #. Tag: para
-#: using_postgis_dataman.xml:2211
+#: using_postgis_dataman.xml:2215
 #, no-c-format
 msgid ""
 "Building a BRIN index is much less CPU-intensive than building a GiST index. "
@@ -5051,7 +5044,7 @@ msgstr ""
 "jusqu'à mille fois moins d'espace disque qu'un index GiST."
 
 #. Tag: para
-#: using_postgis_dataman.xml:2217
+#: using_postgis_dataman.xml:2221
 #, no-c-format
 msgid ""
 "You can choose the number of blocks to summarize in a range. If you decrease "
@@ -5063,7 +5056,7 @@ msgstr ""
 "de meilleures performances."
 
 #. Tag: para
-#: using_postgis_dataman.xml:2221
+#: using_postgis_dataman.xml:2225
 #, no-c-format
 msgid ""
 "For BRIN to be effective, the table data should be stored in a physical "
@@ -5076,16 +5069,16 @@ msgid ""
 msgstr ""
 "Pour que le BRIN soit efficace, les données de la table doivent être "
 "stockées dans un ordre physique qui minimise le chevauchement de l'étendue "
-"du bloc. Il se peut que les données soient déjà triées de manière appropriée"
-" (par exemple, si elles sont chargées à partir d'un autre jeu de données "
-"déjà trié dans l'ordre spatial). Dans le cas contraire, il est possible de "
-"trier les données en fonction d'une clé spatiale unidimensionnelle. Une "
-"façon de procéder consiste à créer une nouvelle table triée par les valeurs "
+"du bloc. Il se peut que les données soient déjà triées de manière appropriée "
+"(par exemple, si elles sont chargées à partir d'un autre jeu de données déjà "
+"trié dans l'ordre spatial). Dans le cas contraire, il est possible de trier "
+"les données en fonction d'une clé spatiale unidimensionnelle. Une façon de "
+"procéder consiste à créer une nouvelle table triée par les valeurs "
 "géométriques (qui, dans les versions récentes de PostGIS, utilisent un "
 "classement efficace par courbe de Hilbert) :"
 
 #. Tag: programlisting
-#: using_postgis_dataman.xml:2230
+#: using_postgis_dataman.xml:2234
 #, no-c-format
 msgid ""
 "CREATE TABLE table_sorted AS\n"
@@ -5093,7 +5086,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: using_postgis_dataman.xml:2232
+#: using_postgis_dataman.xml:2236
 #, no-c-format
 msgid ""
 "Alternatively, data can be sorted in-place by using a GeoHash as a "
@@ -5104,7 +5097,7 @@ msgstr ""
 "index :"
 
 #. Tag: programlisting
-#: using_postgis_dataman.xml:2236
+#: using_postgis_dataman.xml:2240
 #, no-c-format
 msgid ""
 "CREATE INDEX idx_temp_geohash ON table\n"
@@ -5113,22 +5106,22 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: using_postgis_dataman.xml:2239
+#: using_postgis_dataman.xml:2243
 #, no-c-format
 msgid ""
 "The syntax for building a BRIN index on a <code>geometry</code> column is:"
 msgstr ""
-"La syntaxe pour construire un index BRIN sur une colonne "
-"<code>geometry</code> est la suivante :"
+"La syntaxe pour construire un index BRIN sur une colonne <code>geometry</"
+"code> est la suivante :"
 
 #. Tag: programlisting
-#: using_postgis_dataman.xml:2241
+#: using_postgis_dataman.xml:2245
 #, no-c-format
 msgid "CREATE INDEX [indexname] ON [tablename] USING BRIN ( [geome_col] );"
 msgstr ""
 
 #. Tag: para
-#: using_postgis_dataman.xml:2243
+#: using_postgis_dataman.xml:2247
 #, no-c-format
 msgid ""
 "The above syntax builds a 2D index. To build a 3D-dimensional index, use "
@@ -5138,7 +5131,7 @@ msgstr ""
 "index à trois dimensions, utilisez la syntaxe suivante :"
 
 #. Tag: programlisting
-#: using_postgis_dataman.xml:2245
+#: using_postgis_dataman.xml:2249
 #, no-c-format
 msgid ""
 "CREATE INDEX [indexname] ON [tablename]\n"
@@ -5146,7 +5139,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: using_postgis_dataman.xml:2247
+#: using_postgis_dataman.xml:2251
 #, no-c-format
 msgid "You can also get a 4D-dimensional index using the 4D operator class:"
 msgstr ""
@@ -5154,7 +5147,7 @@ msgstr ""
 "classe d'opérateurs 4D :"
 
 #. Tag: programlisting
-#: using_postgis_dataman.xml:2249
+#: using_postgis_dataman.xml:2253
 #, no-c-format
 msgid ""
 "CREATE INDEX [indexname] ON [tablename]\n"
@@ -5162,7 +5155,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: using_postgis_dataman.xml:2251
+#: using_postgis_dataman.xml:2255
 #, no-c-format
 msgid ""
 "The above commands use the default number of blocks in a range, which is "
@@ -5173,7 +5166,7 @@ msgstr ""
 "plage, utilisez la syntaxe suivante"
 
 #. Tag: programlisting
-#: using_postgis_dataman.xml:2254
+#: using_postgis_dataman.xml:2258
 #, no-c-format
 msgid ""
 "CREATE INDEX [indexname] ON [tablename]\n"
@@ -5181,7 +5174,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: using_postgis_dataman.xml:2256
+#: using_postgis_dataman.xml:2260
 #, no-c-format
 msgid ""
 "Keep in mind that a BRIN index only stores one index entry for a large "
@@ -5198,7 +5191,7 @@ msgstr ""
 "des géométries stockées"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2264
+#: using_postgis_dataman.xml:2268
 #, no-c-format
 msgid ""
 "The <code>geography</code> datatype is supported for BRIN indexing. The "
@@ -5209,22 +5202,22 @@ msgstr ""
 "géographique est la suivante :"
 
 #. Tag: programlisting
-#: using_postgis_dataman.xml:2267
+#: using_postgis_dataman.xml:2271
 #, no-c-format
 msgid "CREATE INDEX [indexname] ON [tablename] USING BRIN ( [geog_col] );"
 msgstr ""
 
 #. Tag: para
-#: using_postgis_dataman.xml:2269
+#: using_postgis_dataman.xml:2273
 #, no-c-format
 msgid ""
 "The above syntax builds a 2D-index for geospatial objects on the spheroid."
 msgstr ""
-"La syntaxe ci-dessus permet de créer un index 2D pour les objets géospatiaux"
-" sur le sphéroïde."
+"La syntaxe ci-dessus permet de créer un index 2D pour les objets géospatiaux "
+"sur le sphéroïde."
 
 #. Tag: para
-#: using_postgis_dataman.xml:2271
+#: using_postgis_dataman.xml:2275
 #, no-c-format
 msgid ""
 "Currently, only \"inclusion support\" is provided, meaning that just the "
@@ -5234,14 +5227,14 @@ msgid ""
 "operator for 3D geometries. There is currently no support for kNN searches."
 msgstr ""
 "Actuellement, seul le \"support d'inclusion\" est fourni, ce qui signifie "
-"que seuls les opérateurs <varname>&amp;&amp;</varname>, <varname>~</varname>"
-" et <varname>@</varname> peuvent être utilisés pour les cas 2D (à la fois "
+"que seuls les opérateurs <varname>&amp;&amp;</varname>, <varname>~</varname> "
+"et <varname>@</varname> peuvent être utilisés pour les cas 2D (à la fois "
 "pour <code>geometry</code> et <code>geography</code>), et seulement "
 "l'opérateur <varname>&amp;&amp;&amp;</varname> pour les géométries 3D. Il "
 "n'y a actuellement pas de support pour les recherches kNN."
 
 #. Tag: para
-#: using_postgis_dataman.xml:2278
+#: using_postgis_dataman.xml:2282
 #, no-c-format
 msgid ""
 "An important difference between BRIN and other index types is that the "
@@ -5257,23 +5250,23 @@ msgstr ""
 "Une différence importante entre BRIN et les autres types d'index est que la "
 "base de données ne maintient pas l'index de manière dynamique. Les "
 "modifications apportées aux données spatiales de la table sont simplement "
-"ajoutées à la fin de l'index. Cela entraîne une dégradation des performances"
-" de recherche de l'index au fil du temps. L'index peut être mis à jour en "
+"ajoutées à la fin de l'index. Cela entraîne une dégradation des performances "
+"de recherche de l'index au fil du temps. L'index peut être mis à jour en "
 "effectuant un <code>VACUUM</code>, ou en utilisant une fonction spéciale "
 "<code>brin_summarize_new_values(regclass)</code>. C'est la raison pour "
 "laquelle BRIN peut être plus approprié pour les données qui sont en lecture "
 "seule ou qui ne changent que rarement. Pour plus d'informations, consultez "
-"le <ulink url=\"https://www.postgresql.org/docs/current/brin-"
-"intro.html#BRIN-OPERATION\">manuel</ulink>."
+"le <ulink url=\"https://www.postgresql.org/docs/current/brin-intro.html#BRIN-"
+"OPERATION\">manuel</ulink>."
 
 #. Tag: para
-#: using_postgis_dataman.xml:2288
+#: using_postgis_dataman.xml:2292
 #, no-c-format
 msgid "To summarize using BRIN for spatial data:"
 msgstr "En résumé, l'utilisation de BRIN pour les données spatiales :"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2292
+#: using_postgis_dataman.xml:2296
 #, no-c-format
 msgid "Index build time is very fast, and index size is very small."
 msgstr ""
@@ -5281,7 +5274,7 @@ msgstr ""
 "est très réduite."
 
 #. Tag: para
-#: using_postgis_dataman.xml:2293
+#: using_postgis_dataman.xml:2297
 #, no-c-format
 msgid "Index query time is slower than GiST, but can still be very acceptable."
 msgstr ""
@@ -5289,20 +5282,20 @@ msgstr ""
 "reste très acceptable."
 
 #. Tag: para
-#: using_postgis_dataman.xml:2294
+#: using_postgis_dataman.xml:2298
 #, no-c-format
 msgid "Requires table data to be sorted in a spatial ordering."
 msgstr ""
 "Nécessite que les données du tableau soient triées dans un ordre spatial."
 
 #. Tag: para
-#: using_postgis_dataman.xml:2295
+#: using_postgis_dataman.xml:2299
 #, no-c-format
 msgid "Requires manual index maintenance."
 msgstr "Nécessite une maintenance manuelle de l'index."
 
 #. Tag: para
-#: using_postgis_dataman.xml:2296
+#: using_postgis_dataman.xml:2300
 #, no-c-format
 msgid ""
 "Most appropriate for very large tables, with low or no overlap (e.g. "
@@ -5313,7 +5306,7 @@ msgstr ""
 "peu souvent."
 
 #. Tag: para
-#: using_postgis_dataman.xml:2299
+#: using_postgis_dataman.xml:2303
 #, no-c-format
 msgid ""
 "More effective for queries which return relatively large numbers of data "
@@ -5323,13 +5316,13 @@ msgstr ""
 "important d'enregistrements de données."
 
 #. Tag: title
-#: using_postgis_dataman.xml:2305
+#: using_postgis_dataman.xml:2309
 #, no-c-format
 msgid "SP-GiST Indexes"
 msgstr "Index SP-GiST"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2307
+#: using_postgis_dataman.xml:2311
 #, no-c-format
 msgid ""
 "SP-GiST stands for \"Space-Partitioned Generalized Search Tree\" and is a "
@@ -5351,12 +5344,11 @@ msgstr ""
 "nécessairement de taille égale. Outre l'indexation spatiale, SP-GiST est "
 "utilisé pour accélérer les recherches sur de nombreux types de données, "
 "telles que le routage téléphonique, le routage ip, la recherche de "
-"substrats, etc. Pour plus d'informations, voir le <ulink "
-"url=\"https://www.postgresql.org/docs/current/spgist.html\">manuel "
-"PostgreSQL</ulink>."
+"substrats, etc. Pour plus d'informations, voir le <ulink url=\"https://www."
+"postgresql.org/docs/current/spgist.html\">manuel PostgreSQL</ulink>."
 
 #. Tag: para
-#: using_postgis_dataman.xml:2319
+#: using_postgis_dataman.xml:2323
 #, no-c-format
 msgid ""
 "As it is the case for GiST indexes, SP-GiST indexes are lossy, in the sense "
@@ -5368,7 +5360,7 @@ msgstr ""
 "index SP-GiST peuvent être considérés comme une alternative aux index GiST."
 
 #. Tag: para
-#: using_postgis_dataman.xml:2323
+#: using_postgis_dataman.xml:2327
 #, no-c-format
 msgid ""
 "Once a GIS data table exceeds a few thousand rows, an SP-GiST index may be "
@@ -5376,19 +5368,19 @@ msgid ""
 "GiST index on a \"geometry\" column is as follows:"
 msgstr ""
 "Lorsqu'une table de données SIG dépasse quelques milliers de lignes, un "
-"index SP-GiST peut être utilisé pour accélérer les recherches spatiales dans"
-" les données. La syntaxe pour construire un index SP-GiST sur une colonne "
+"index SP-GiST peut être utilisé pour accélérer les recherches spatiales dans "
+"les données. La syntaxe pour construire un index SP-GiST sur une colonne "
 "\"géométrie\" est la suivante :"
 
 #. Tag: programlisting
-#: using_postgis_dataman.xml:2327
+#: using_postgis_dataman.xml:2331
 #, no-c-format
 msgid ""
 "CREATE INDEX [indexname] ON [tablename] USING SPGIST ( [geometryfield] );"
 msgstr ""
 
 #. Tag: para
-#: using_postgis_dataman.xml:2329
+#: using_postgis_dataman.xml:2333
 #, no-c-format
 msgid ""
 "The above syntax will build a 2-dimensional index. A 3-dimensional index for "
@@ -5399,7 +5391,7 @@ msgstr ""
 "classe d'opérateurs 3D :"
 
 #. Tag: programlisting
-#: using_postgis_dataman.xml:2332
+#: using_postgis_dataman.xml:2336
 #, no-c-format
 msgid ""
 "CREATE INDEX [indexname] ON [tablename] USING SPGIST ([geometryfield] "
@@ -5407,7 +5399,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: using_postgis_dataman.xml:2334
+#: using_postgis_dataman.xml:2338
 #, no-c-format
 msgid ""
 "Building a spatial index is a computationally intensive operation. It also "
@@ -5421,7 +5413,7 @@ msgstr ""
 "de la notion de CONCURRENCE :"
 
 #. Tag: programlisting
-#: using_postgis_dataman.xml:2338
+#: using_postgis_dataman.xml:2342
 #, no-c-format
 msgid ""
 "CREATE INDEX CONCURRENTLY [indexname] ON [tablename] USING SPGIST "
@@ -5429,7 +5421,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: using_postgis_dataman.xml:2345
+#: using_postgis_dataman.xml:2349
 #, no-c-format
 msgid ""
 "An SP-GiST index can accelerate queries involving the following operators:"
@@ -5438,36 +5430,36 @@ msgstr ""
 "suivants :"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2347
+#: using_postgis_dataman.xml:2351
 #, no-c-format
 msgid ""
 "&lt;&lt;, &amp;&lt;, &amp;&gt;, &gt;&gt;, &lt;&lt;|, &amp;&lt;|, |&amp;&gt;, "
 "|&gt;&gt;, &amp;&amp;, @&gt;, &lt;@, and ~=, for 2-dimensional indexes,"
 msgstr ""
-"&lt;&lt;, &amp;&lt;, &amp;&gt;, &gt;&gt;, &lt;&lt;|, &amp;&lt;|, |&amp;&gt;,"
-" |&gt;&gt;, &amp;&amp;, @&gt;, &lt;@, et ~=, pour les index à 2 dimensions,"
+"&lt;&lt;, &amp;&lt;, &amp;&gt;, &gt;&gt;, &lt;&lt;|, &amp;&lt;|, |&amp;&gt;, "
+"|&gt;&gt;, &amp;&amp;, @&gt;, &lt;@, et ~=, pour les index à 2 dimensions,"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2348
+#: using_postgis_dataman.xml:2352
 #, no-c-format
 msgid "&amp;/&amp;, ~==, @&gt;&gt;, and &lt;&lt;@, for 3-dimensional indexes."
 msgstr ""
 "&amp;/&amp;, ~==, @&gt;&gt;, et &lt;&lt;@, pour les index à 3 dimensions."
 
 #. Tag: para
-#: using_postgis_dataman.xml:2350
+#: using_postgis_dataman.xml:2354
 #, no-c-format
 msgid "There is no support for kNN searches at the moment."
 msgstr "Il n'y a pas de support pour les recherches kNN pour le moment."
 
 #. Tag: title
-#: using_postgis_dataman.xml:2353
+#: using_postgis_dataman.xml:2357
 #, no-c-format
 msgid "Tuning Index Usage"
 msgstr "Optimisation de l'utilisation de l'index"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2355
+#: using_postgis_dataman.xml:2359
 #, no-c-format
 msgid ""
 "Ordinarily, indexes invisibly speed up data access: once an index is built, "
@@ -5476,15 +5468,15 @@ msgid ""
 "choose to use existing indexes, so queries end up using slow sequential "
 "scans instead of a spatial index."
 msgstr ""
-"Normalement, les index accélèrent de manière invisible l'accès aux données :"
-" une fois qu'un index est construit, le planificateur de requêtes de "
+"Normalement, les index accélèrent de manière invisible l'accès aux données : "
+"une fois qu'un index est construit, le planificateur de requêtes de "
 "PostgreSQL décide automatiquement quand l'utiliser pour améliorer les "
-"performances de la requête. Mais dans certaines situations, le planificateur"
-" ne choisit pas d'utiliser les index existants, et les requêtes finissent "
-"par utiliser des balayages séquentiels lents au lieu d'un index spatial."
+"performances de la requête. Mais dans certaines situations, le planificateur "
+"ne choisit pas d'utiliser les index existants, et les requêtes finissent par "
+"utiliser des balayages séquentiels lents au lieu d'un index spatial."
 
 #. Tag: para
-#: using_postgis_dataman.xml:2361
+#: using_postgis_dataman.xml:2365
 #, no-c-format
 msgid ""
 "If you find your spatial indexes are not being used, there are a few things "
@@ -5494,7 +5486,7 @@ msgstr ""
 "plusieurs choses que vous pouvez faire :"
 
 #. Tag: para
-#: using_postgis_dataman.xml:2366
+#: using_postgis_dataman.xml:2370
 #, no-c-format
 msgid ""
 "Examine the query plan and check your query actually computes the thing you "
@@ -5509,7 +5501,7 @@ msgstr ""
 "avec <code>EXPLAIN</code> devant la requête."
 
 #. Tag: para
-#: using_postgis_dataman.xml:2373
+#: using_postgis_dataman.xml:2377
 #, no-c-format
 msgid ""
 "Make sure statistics are gathered about the number and distributions of "
@@ -5518,13 +5510,13 @@ msgid ""
 "compute both."
 msgstr ""
 "Assurez-vous que des statistiques sont collectées sur le nombre et la "
-"distribution des valeurs dans une table, afin de fournir au planificateur de"
-" requêtes de meilleures informations pour prendre des décisions concernant "
-"l'utilisation de l'index. La <command>VACUUM ANALYZE</command> calculera les"
-" deux."
+"distribution des valeurs dans une table, afin de fournir au planificateur de "
+"requêtes de meilleures informations pour prendre des décisions concernant "
+"l'utilisation de l'index. La <command>VACUUM ANALYZE</command> calculera les "
+"deux."
 
 #. Tag: para
-#: using_postgis_dataman.xml:2378
+#: using_postgis_dataman.xml:2382
 #, no-c-format
 msgid ""
 "You should regularly vacuum your databases anyways. Many PostgreSQL DBAs run "
@@ -5536,7 +5528,7 @@ msgstr ""
 "pointe sur une base régulière."
 
 #. Tag: para
-#: using_postgis_dataman.xml:2383
+#: using_postgis_dataman.xml:2387
 #, no-c-format
 msgid ""
 "If vacuuming does not help, you can temporarily force the planner to use the "
@@ -5550,17 +5542,16 @@ msgid ""
 msgstr ""
 "Si vacuum ne suffit pas, vous pouvez temporairement forcer le planificateur "
 "à utiliser les informations d'index en utilisant la commande <command>SET "
-"ENABLE_SEQSCAN TO OFF;</command>. De cette façon, vous pouvez vérifier si le"
-" planificateur est capable de générer un plan de requête accéléré par "
-"l'index pour votre requête. Vous ne devez utiliser cette commande qu'à des "
-"fins de débogage ; en règle générale, le planificateur sait mieux que vous "
-"quand utiliser les index. Une fois que vous avez exécuté votre requête, "
-"n'oubliez pas de lancer la commande <command>SET ENABLE_SEQSCAN TO "
-"ON;</command> afin que le planificateur fonctionne normalement pour les "
-"autres requêtes."
+"ENABLE_SEQSCAN TO OFF;</command>. De cette façon, vous pouvez vérifier si le "
+"planificateur est capable de générer un plan de requête accéléré par l'index "
+"pour votre requête. Vous ne devez utiliser cette commande qu'à des fins de "
+"débogage ; en règle générale, le planificateur sait mieux que vous quand "
+"utiliser les index. Une fois que vous avez exécuté votre requête, n'oubliez "
+"pas de lancer la commande <command>SET ENABLE_SEQSCAN TO ON;</command> afin "
+"que le planificateur fonctionne normalement pour les autres requêtes."
 
 #. Tag: para
-#: using_postgis_dataman.xml:2395
+#: using_postgis_dataman.xml:2399
 #, no-c-format
 msgid ""
 "If <command>SET ENABLE_SEQSCAN TO OFF;</command> helps your query to run "
@@ -5579,12 +5570,12 @@ msgstr ""
 "réduire la valeur de <varname>RANDOM_PAGE_COST</varname> dans "
 "<code>postgresql.conf</code>, ou utilisez <command>SET RANDOM_PAGE_COST TO "
 "1.1;</command>. La valeur par défaut de <varname>RANDOM_PAGE_COST</varname> "
-"est 4.0. Essayez de la fixer à 1.1 (pour les disques SSD) ou à 2.0 (pour les"
-" disques magnétiques rapides). En diminuant la valeur, le planificateur est "
+"est 4.0. Essayez de la fixer à 1.1 (pour les disques SSD) ou à 2.0 (pour les "
+"disques magnétiques rapides). En diminuant la valeur, le planificateur est "
 "plus enclin à utiliser les balayages d'index."
 
 #. Tag: para
-#: using_postgis_dataman.xml:2406
+#: using_postgis_dataman.xml:2410
 #, no-c-format
 msgid ""
 "If <command>SET ENABLE_SEQSCAN TO OFF;</command> does not help your query, "
@@ -5597,13 +5588,13 @@ msgstr ""
 "Si la <command>SET ENABLE_SEQSCAN TO OFF;</command> n'aide pas votre "
 "requête, il se peut qu'elle utilise une construction SQL que le "
 "planificateur Postgres n'est pas encore en mesure d'optimiser. Il peut être "
-"possible de réécrire la requête de manière à ce que le planificateur soit en"
-" mesure de la traiter. Par exemple, une sous-requête avec un SELECT en ligne"
-" peut ne pas produire un plan efficace, mais peut être réécrite en utilisant"
-" un JOIN LATERAL."
+"possible de réécrire la requête de manière à ce que le planificateur soit en "
+"mesure de la traiter. Par exemple, une sous-requête avec un SELECT en ligne "
+"peut ne pas produire un plan efficace, mais peut être réécrite en utilisant "
+"un JOIN LATERAL."
 
 #. Tag: para
-#: using_postgis_dataman.xml:2415
+#: using_postgis_dataman.xml:2419
 #, no-c-format
 msgid ""
 "For more information see the Postgres manual section on <ulink url=\"https://"
@@ -5611,13 +5602,33 @@ msgid ""
 "ulink>."
 msgstr ""
 "Pour plus d'informations, voir la section du manuel Postgres sur <ulink "
-"url=\"https://www.postgresql.org/docs/current/runtime-config-"
-"query.html\">Query Planning</ulink>."
+"url=\"https://www.postgresql.org/docs/current/runtime-config-query."
+"html\">Query Planning</ulink>."
+
+#, no-c-format
+#~ msgid ""
+#~ "Keep identifiers' case (column, schema and attributes). Note that "
+#~ "attributes in Shapefile are all UPPERCASE."
+#~ msgstr ""
+#~ "Conserver la casse des identifiants (colonne, schéma et attributs). Notez "
+#~ "que les attributs dans Shapefile sont tous en majuscules."
+
+#, no-c-format
+#~ msgid ""
+#~ "Remap identifiers to ten character names. The content of the file is "
+#~ "lines of two symbols separated by a single white space and no trailing or "
+#~ "leading space: VERYLONGSYMBOL SHORTONE ANOTHERVERYLONGSYMBOL SHORTER etc."
+#~ msgstr ""
+#~ "Remapper les identifiants en noms de dix caractères. Le contenu du "
+#~ "fichier est constitué de lignes de deux symboles séparées par un seul "
+#~ "espace blanc, sans espace de départ ni de fin : VERYLONGSYMBOL SHORTONE "
+#~ "ANOTHERYLONGSYMBOL SHORTER etc."
 
 #~ msgid ""
 #~ "<emphasis role=\"bold\">(a)</emphasis> and <emphasis role=\"bold\">(c)</"
-#~ "emphasis> are simple <varname>LINESTRING</varname>s, <emphasis role=\"bold"
-#~ "\">(b)</emphasis> and <emphasis role=\"bold\">(d)</emphasis> are not."
+#~ "emphasis> are simple <varname>LINESTRING</varname>s, <emphasis "
+#~ "role=\"bold\">(b)</emphasis> and <emphasis role=\"bold\">(d)</emphasis> "
+#~ "are not."
 #~ msgstr ""
 #~ "<emphasis role=\"bold\">(a)</emphasis> et <emphasis role=\"bold\">(c)</"
 #~ "emphasis> sont des <varname>LINESTRING</varname>s simples, mais pas "

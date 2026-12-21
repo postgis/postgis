@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PostGIS\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2021-09-11 01:55+0000\n"
+"POT-Creation-Date: 2026-12-21 17:11+0000\n"
 "PO-Revision-Date: 2022-05-07 19:23+0000\n"
 "Last-Translator: Regina Obe <regina@arrival3d.com>\n"
 "Language-Team: Korean <https://weblate.osgeo.org/projects/postgis/"
@@ -36,8 +36,8 @@ msgid ""
 "postgresql\">PAGC PostgreSQL Address Standardizer</ulink>)."
 msgstr ""
 "이 도구는 <ulink url=\"http://www.pagcgeo.org/docs/html/pagc-11.html\">PAGC "
-"standardizer</ulink> 의 한 갈래(fork)입니다(이 갈래의 원본 코드는 <ulink url="
-"\"http://sourceforge.net/p/pagc/code/360/tree/branches/sew-refactor/"
+"standardizer</ulink> 의 한 갈래(fork)입니다(이 갈래의 원본 코드는 <ulink "
+"url=\"http://sourceforge.net/p/pagc/code/360/tree/branches/sew-refactor/"
 "postgresql\">PAGC PostgreSQL 주소 표준화 도구</ulink> 였습니다)."
 
 #. Tag: para
@@ -88,11 +88,11 @@ msgstr ""
 #: extras_address_standardizer.xml:8
 #, no-c-format
 msgid ""
-"For installation instructions refer to: <xref linkend="
-"\"installing_pagc_address_standardizer\"/>."
+"For installation instructions refer to: <xref "
+"linkend=\"installing_pagc_address_standardizer\"/>."
 msgstr ""
-"설치에 대한 지침을 보고 싶다면 <xref linkend="
-"\"installing_pagc_address_standardizer\"/> 를 참조하십시오."
+"설치에 대한 지침을 보고 싶다면 <xref "
+"linkend=\"installing_pagc_address_standardizer\"/> 를 참조하십시오."
 
 #. Tag: title
 #: extras_address_standardizer.xml:9
@@ -219,17 +219,17 @@ msgid ""
 "for elements are borrowed from <ulink url=\"http://www.pagcgeo.org/docs/html/"
 "pagc-12.html#ss12.1\">PAGC Postal Attributes</ulink>."
 msgstr ""
-"주소의 요소들로 이루어진 합성 유형입니다. <xref linkend=\"standardize_address"
-"\"/> 함수가 이 유형을 반환합니다. <ulink url=\"http://www.pagcgeo.org/docs/"
-"html/pagc-12.html#ss12.1\">PAGC Postal Attributes</ulink> 에서 요소들에 대한 "
-"몇몇 설명을 빌려왔습니다."
+"주소의 요소들로 이루어진 합성 유형입니다. <xref "
+"linkend=\"standardize_address\"/> 함수가 이 유형을 반환합니다. <ulink "
+"url=\"http://www.pagcgeo.org/docs/html/pagc-12.html#ss12.1\">PAGC Postal "
+"Attributes</ulink> 에서 요소들에 대한 몇몇 설명을 빌려왔습니다."
 
 #. Tag: para
 #: extras_address_standardizer.xml:51
 #, no-c-format
 msgid ""
-"The token numbers denote the output reference number in the <xref linkend="
-"\"rulestab\"/>."
+"The token numbers denote the output reference number in the <xref "
+"linkend=\"rulestab\"/>."
 msgstr ""
 "<xref linkend=\"rulestab\"/> 에서 출력 참조 번호를 표시하는 토큰 번호를 찾아"
 "볼 수 있습니다."
@@ -609,8 +609,8 @@ msgstr ""
 #: extras_address_standardizer.xml:168
 #, no-c-format
 msgid ""
-"Numbers for corresponding output tokens are listed in <xref linkend=\"stdaddr"
-"\"/>."
+"Numbers for corresponding output tokens are listed in <xref "
+"linkend=\"stdaddr\"/>."
 msgstr ""
 "<xref linkend=\"stdaddr\"/>에서 해당 출력 토큰에 대한 번호 목록을 소개하고 있"
 "습니다."
@@ -650,8 +650,8 @@ msgstr "AMPERS"
 #: extras_address_standardizer.xml:181
 #, no-c-format
 msgid ""
-"(13). The ampersand (&amp;) is frequently used to abbreviate the word \"and"
-"\"."
+"(13). The ampersand (&amp;) is frequently used to abbreviate the word "
+"\"and\"."
 msgstr "(13). 앰퍼샌드(&amp;)는 단어 \"and\"를 축약하는 데 자주 쓰입니다."
 
 #. Tag: term
@@ -877,11 +877,9 @@ msgstr "TYPE"
 #: extras_address_standardizer.xml:296
 #, no-c-format
 msgid ""
-"(2). Words and abbreviation used to denote street typess. For example: "
+"(2). Words and abbreviations used to denote street types. For example: "
 "<emphasis>ST</emphasis> or <emphasis>AVE</emphasis>."
 msgstr ""
-"(2). 도로 유형을 표시하는 데 쓰이는 단어 및 약어입니다. 예: <emphasis>ST</"
-"emphasis> 또는 <emphasis>AVE</emphasis>"
 
 #. Tag: term
 #: extras_address_standardizer.xml:301 extras_address_standardizer.xml:461
@@ -893,11 +891,9 @@ msgstr "UNITH"
 #: extras_address_standardizer.xml:303
 #, no-c-format
 msgid ""
-"(16). Words and abbreviation used to denote internal subaddresses. For "
+"(16). Words and abbreviations used to denote internal subaddresses. For "
 "example, <emphasis>APT</emphasis> or <emphasis>UNIT</emphasis>."
 msgstr ""
-"(16). 내부 하위주소를 표시하는 데 쓰이는 단어 및 약어입니다. 예: "
-"<emphasis>APT</emphasis> 또는 <emphasis>UNIT</emphasis>"
 
 #. Tag: emphasis
 #: extras_address_standardizer.xml:308
@@ -1257,8 +1253,8 @@ msgid ""
 "(token number <code>15</code>): The <emphasis role=\"bold\">3B</emphasis> in "
 "<code>BOX 3B</code>"
 msgstr ""
-"(토큰 번호 <code>15</code>): <code>BOX 3B</code> 에서 <emphasis role=\"bold"
-"\">3B</emphasis>"
+"(토큰 번호 <code>15</code>): <code>BOX 3B</code> 에서 <emphasis "
+"role=\"bold\">3B</emphasis>"
 
 #. Tag: para
 #: extras_address_standardizer.xml:458
@@ -1267,8 +1263,8 @@ msgid ""
 "(token number <code>8</code>): The <emphasis role=\"bold\">RR</emphasis> in "
 "<code>RR 7</code>"
 msgstr ""
-"(토큰 번호 <code>8</code>): <code>RR 7</code> 에서 <emphasis role=\"bold"
-"\">RR</emphasis>"
+"(토큰 번호 <code>8</code>): <code>RR 7</code> 에서 <emphasis "
+"role=\"bold\">RR</emphasis>"
 
 #. Tag: para
 #: extras_address_standardizer.xml:463
@@ -1277,8 +1273,8 @@ msgid ""
 "(token number <code>16</code>): The <emphasis role=\"bold\">APT</emphasis> "
 "in <code>APT 3B</code>"
 msgstr ""
-"(토큰 번호 <code>16</code>): <code>APT 3B</code> 에서 <emphasis role=\"bold"
-"\">APT</emphasis>"
+"(토큰 번호 <code>16</code>): <code>APT 3B</code> 에서 <emphasis "
+"role=\"bold\">APT</emphasis>"
 
 #. Tag: term
 #: extras_address_standardizer.xml:466
@@ -1293,8 +1289,8 @@ msgid ""
 "(token number <code>17</code>): The <emphasis role=\"bold\">3B</emphasis> in "
 "<code>APT 3B</code>"
 msgstr ""
-"(토큰 번호 <code>17</code>): <code>APT 3B</code> 에서 <emphasis role=\"bold"
-"\">3B</emphasis>"
+"(토큰 번호 <code>17</code>): <code>APT 3B</code> 에서 <emphasis "
+"role=\"bold\">3B</emphasis>"
 
 #. Tag: term
 #: extras_address_standardizer.xml:471
@@ -1656,9 +1652,9 @@ msgid ""
 "<xref linkend=\"lextab\"/> table name, <xref linkend=\"gaztab\"/>, and <xref "
 "linkend=\"rulestab\"/> table names and an address."
 msgstr ""
-"<xref linkend=\"lextab\"/>, <xref linkend=\"gaztab\"/>, <xref linkend="
-"\"rulestab\"/> 테이블명 및 주소를 활용해서 입력 주소의 <xref linkend="
-"\"stdaddr\"/> 형식을 반환합니다."
+"<xref linkend=\"lextab\"/>, <xref linkend=\"gaztab\"/>, <xref "
+"linkend=\"rulestab\"/> 테이블명 및 주소를 활용해서 입력 주소의 <xref "
+"linkend=\"stdaddr\"/> 형식을 반환합니다."
 
 #. Tag: para
 #: extras_address_standardizer.xml:650
@@ -1677,8 +1673,8 @@ msgid ""
 msgstr ""
 "변종 2: 주소를 두 부분으로 입력받습니다. <code>house_num street</code> 같은 "
 "우편 주소의 표준 첫 번째 행으로 이루어진 <varname>micro</varname> 절과,  "
-"<code>city, state postal_code country</code> 같은 우편 주소의 표준 두 번째 "
-"행으로 이루어진 <varname>macro</varname> 절입니다."
+"<code>city, state postal_code country</code> 같은 우편 주소의 표준 두 번째 행"
+"으로 이루어진 <varname>macro</varname> 절입니다."
 
 #. Tag: para
 #: extras_address_standardizer.xml:661
@@ -1850,8 +1846,24 @@ msgstr ""
 #: extras_address_standardizer.xml:684
 #, no-c-format
 msgid ""
-", <xref linkend=\"rulestab\"/>, <xref linkend=\"lextab\"/>, <xref linkend="
-"\"gaztab\"/>, <xref linkend=\"Pagc_Normalize_Address\"/>"
+", <xref linkend=\"rulestab\"/>, <xref linkend=\"lextab\"/>, <xref "
+"linkend=\"gaztab\"/>, <xref linkend=\"Pagc_Normalize_Address\"/>"
 msgstr ""
-", <xref linkend=\"rulestab\"/>, <xref linkend=\"lextab\"/>, <xref linkend="
-"\"gaztab\"/>, <xref linkend=\"Pagc_Normalize_Address\"/>"
+", <xref linkend=\"rulestab\"/>, <xref linkend=\"lextab\"/>, <xref "
+"linkend=\"gaztab\"/>, <xref linkend=\"Pagc_Normalize_Address\"/>"
+
+#, no-c-format
+#~ msgid ""
+#~ "(2). Words and abbreviation used to denote street typess. For example: "
+#~ "<emphasis>ST</emphasis> or <emphasis>AVE</emphasis>."
+#~ msgstr ""
+#~ "(2). 도로 유형을 표시하는 데 쓰이는 단어 및 약어입니다. 예: <emphasis>ST</"
+#~ "emphasis> 또는 <emphasis>AVE</emphasis>"
+
+#, no-c-format
+#~ msgid ""
+#~ "(16). Words and abbreviation used to denote internal subaddresses. For "
+#~ "example, <emphasis>APT</emphasis> or <emphasis>UNIT</emphasis>."
+#~ msgstr ""
+#~ "(16). 내부 하위주소를 표시하는 데 쓰이는 단어 및 약어입니다. 예: "
+#~ "<emphasis>APT</emphasis> 또는 <emphasis>UNIT</emphasis>"

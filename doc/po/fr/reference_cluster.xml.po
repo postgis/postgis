@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2022-02-06 07:55+0000\n"
+"POT-Creation-Date: 2026-12-21 17:11+0000\n"
 "PO-Revision-Date: 2022-02-13 18:28+0000\n"
 "Last-Translator: H Santanna <delazj@gmail.com>\n"
 "Language-Team: French <https://weblate.osgeo.org/projects/postgis/"
@@ -58,10 +58,10 @@ msgid ""
 "paramdef>"
 msgstr ""
 "<funcdef>integer <function>ST_ClusterDBSCAN</function></funcdef> "
-"<paramdef><type>geometry winset </type> "
-"<parameter>geom</parameter></paramdef> <paramdef><type>float8 </type> "
-"<parameter>eps</parameter></paramdef> <paramdef><type>integer </type> "
-"<parameter>minpoints</parameter></paramdef>"
+"<paramdef><type>geometry winset </type> <parameter>geom</parameter></"
+"paramdef> <paramdef><type>float8 </type> <parameter>eps</parameter></"
+"paramdef> <paramdef><type>integer </type> <parameter>minpoints</parameter></"
+"paramdef>"
 
 #. Tag: title
 #: reference_cluster.xml:35 reference_cluster.xml:137 reference_cluster.xml:185
@@ -78,8 +78,8 @@ msgid ""
 "of the <ulink url=\"https://en.wikipedia.org/wiki/DBSCAN\">Density-based "
 "spatial clustering of applications with noise (DBSCAN)</ulink> algorithm. "
 "Unlike <xref linkend=\"ST_ClusterKMeans\"/>, it does not require the number "
-"of clusters to be specified, but instead uses the desired <link linkend="
-"\"ST_Distance\">distance</link> (<varname>eps</varname>) and density "
+"of clusters to be specified, but instead uses the desired <link "
+"linkend=\"ST_Distance\">distance</link> (<varname>eps</varname>) and density "
 "(<varname>minpoints</varname>) parameters to construct each cluster."
 msgstr ""
 
@@ -93,17 +93,17 @@ msgstr ""
 #: reference_cluster.xml:48
 #, no-c-format
 msgid ""
-"A \"core\" geometry, that is within <varname>eps</varname> <link linkend="
-"\"ST_Distance\">distance</link> of at least <varname>minpoints</varname> "
-"input geometries (including itself) or"
+"A \"core\" geometry, that is within <varname>eps</varname> <link "
+"linkend=\"ST_Distance\">distance</link> of at least <varname>minpoints</"
+"varname> input geometries (including itself) or"
 msgstr ""
 
 #. Tag: para
 #: reference_cluster.xml:53
 #, no-c-format
 msgid ""
-"A \"border\" geometry, that is within <varname>eps</varname> <link linkend="
-"\"ST_Distance\">distance</link> of a core geometry."
+"A \"border\" geometry, that is within <varname>eps</varname> <link "
+"linkend=\"ST_Distance\">distance</link> of a core geometry."
 msgstr ""
 "Une géométrie \"en bordure\", qui se trouve dans <varname>eps</varname> "
 "<link linkend=\"ST_Distance\">distance</link> d'une géométrie centrale."
@@ -114,7 +114,7 @@ msgstr ""
 msgid ""
 "Note that border geometries may be within <varname>eps</varname> distance of "
 "core geometries in more than one cluster; in this case, either assignment "
-"would be correct, and the border geometry will be arbitrarily asssigned to "
+"would be correct, and the border geometry will be arbitrarily assigned to "
 "one of the available clusters. In these cases, it is possible for a correct "
 "cluster to be generated with fewer than <varname>minpoints</varname> "
 "geometries. When assignment of a border geometry is ambiguous, repeated "
@@ -232,8 +232,8 @@ msgstr "Voir aussi"
 #: reference_cluster.xml:111
 #, no-c-format
 msgid ""
-", <xref linkend=\"ST_ClusterKMeans\"/>, <xref linkend="
-"\"ST_ClusterIntersecting\"/>, <xref linkend=\"ST_ClusterWithin\"/>"
+", <xref linkend=\"ST_ClusterKMeans\"/>, <xref "
+"linkend=\"ST_ClusterIntersecting\"/>, <xref linkend=\"ST_ClusterWithin\"/>"
 msgstr ""
 
 #. Tag: refname
@@ -326,15 +326,10 @@ msgstr ""
 msgid ""
 "<funcdef>integer <function>ST_ClusterKMeans</function></funcdef> "
 "<paramdef><type>geometry winset </type> <parameter>geom</parameter></"
-"paramdef> <paramdef><type>integer </type> <parameter>number_of_clusters</"
-"parameter></paramdef> <paramdef><type>float </type> <parameter>max_radius</"
-"parameter></paramdef>"
+"paramdef> <paramdef><type>integer </type> <parameter>k</parameter></"
+"paramdef> <paramdef><type>float </type> <parameter>max_radius</parameter></"
+"paramdef>"
 msgstr ""
-"<funcdef>integer <function>ST_ClusterKMeans</function></funcdef> "
-"<paramdef><type>geometry winset </type> "
-"<parameter>geom</parameter></paramdef> <paramdef><type>integer </type> "
-"<parameter>number_of_clusters</parameter></paramdef> <paramdef><type>float "
-"</type> <parameter>max_radius</parameter></paramdef>"
 
 #. Tag: para
 #: reference_cluster.xml:187
@@ -346,13 +341,12 @@ msgid ""
 "distance between bounding box centers for 3D geometries. For POINT inputs, M "
 "coordinate will be treated as weight of input and has to be larger than 0."
 msgstr ""
-"Renvoie le numéro de cluster <ulink "
-"url=\"https://en.wikipedia.org/wiki/K-means_clustering\">K-means</ulink> "
-"pour chaque géométrie en entrée. La distance utilisée pour le clustering est"
-" la distance entre les centroïdes pour les géométries 2D, et la distance "
-"entre les centres des boîtes de délimitation pour les géométries 3D. Pour "
-"les entrées POINT, la coordonnée M sera traitée comme le poids de l'entrée "
-"et doit être supérieure à 0."
+"Renvoie le numéro de cluster <ulink url=\"https://en.wikipedia.org/wiki/K-"
+"means_clustering\">K-means</ulink> pour chaque géométrie en entrée. La "
+"distance utilisée pour le clustering est la distance entre les centroïdes "
+"pour les géométries 2D, et la distance entre les centres des boîtes de "
+"délimitation pour les géométries 3D. Pour les entrées POINT, la coordonnée M "
+"sera traitée comme le poids de l'entrée et doit être supérieure à 0."
 
 #. Tag: para
 #: reference_cluster.xml:192
@@ -366,8 +360,7 @@ msgstr ""
 "<varname>max_radius</varname>, si elle est définie, fera en sorte que "
 "ST_ClusterKMeans génère plus de clusters que <varname>k</varname> en "
 "s'assurant qu'aucun cluster en sortie n'a un rayon plus grand que "
-"<varname>max_radius</varname>. Ceci est utile dans l'analyse "
-"d'accessibilité."
+"<varname>max_radius</varname>. Ceci est utile dans l'analyse d'accessibilité."
 
 #. Tag: para
 #: reference_cluster.xml:195
@@ -379,8 +372,7 @@ msgstr "Amélioré : 3.2.0 Support pour <varname>max_radius</varname>"
 #: reference_cluster.xml:196
 #, no-c-format
 msgid "Enhanced: 3.1.0 Support for 3D geometries and weights"
-msgstr ""
-"Amélioration : 3.1.0 Prise en charge des géométries et des poids en 3D"
+msgstr "Amélioration : 3.1.0 Prise en charge des géométries et des poids en 3D"
 
 #. Tag: para
 #: reference_cluster.xml:202
@@ -467,16 +459,15 @@ msgstr ""
 msgid ""
 "Example: Clustering a preaggregated planetary-scale data population dataset "
 "using 3D clusering and weighting. Identify at least 20 regions based on "
-"<ulink url=\"https://data.humdata.org/dataset/kontur-population-dataset"
-"\">Kontur Population Data</ulink> that do not span more than 3000 km from "
-"their center:"
+"<ulink url=\"https://data.humdata.org/dataset/kontur-population-"
+"dataset\">Kontur Population Data</ulink> that do not span more than 3000 km "
+"from their center:"
 msgstr ""
 "Exemple : Regroupement d'un ensemble de données de population préagrégées à "
 "l'échelle planétaire en utilisant le clusering 3D et la pondération. "
-"Identifiez au moins 20 régions basées sur <ulink "
-"url=\"https://data.humdata.org/dataset/kontur-population-dataset\">Kontur "
-"Population Data</ulink> qui ne s'étendent pas à plus de 3000 km de leur "
-"centre :"
+"Identifiez au moins 20 régions basées sur <ulink url=\"https://data.humdata."
+"org/dataset/kontur-population-dataset\">Kontur Population Data</ulink> qui "
+"ne s'étendent pas à plus de 3000 km de leur centre :"
 
 #. Tag: programlisting
 #: reference_cluster.xml:226
@@ -513,9 +504,9 @@ msgstr ""
 #: reference_cluster.xml:245
 #, no-c-format
 msgid ""
-", <xref linkend=\"ST_ClusterIntersecting\"/>, <xref linkend="
-"\"ST_ClusterWithin\"/>, <xref linkend=\"ST_Subdivide\"/>, <xref linkend="
-"\"ST_Force_3D\"/>, <xref linkend=\"ST_Force_4D\"/>,"
+", <xref linkend=\"ST_ClusterIntersecting\"/>, <xref "
+"linkend=\"ST_ClusterWithin\"/>, <xref linkend=\"ST_Subdivide\"/>, <xref "
+"linkend=\"ST_Force_3D\"/>, <xref linkend=\"ST_Force_4D\"/>,"
 msgstr ""
 
 #. Tag: refname
@@ -580,6 +571,20 @@ msgstr ""
 #: reference_cluster.xml:287
 #, no-c-format
 msgid ""
-", <xref linkend=\"ST_ClusterKMeans\"/>, <xref linkend="
-"\"ST_ClusterIntersecting\"/>"
+", <xref linkend=\"ST_ClusterKMeans\"/>, <xref "
+"linkend=\"ST_ClusterIntersecting\"/>"
 msgstr ""
+
+#, no-c-format
+#~ msgid ""
+#~ "<funcdef>integer <function>ST_ClusterKMeans</function></funcdef> "
+#~ "<paramdef><type>geometry winset </type> <parameter>geom</parameter></"
+#~ "paramdef> <paramdef><type>integer </type> <parameter>number_of_clusters</"
+#~ "parameter></paramdef> <paramdef><type>float </type> "
+#~ "<parameter>max_radius</parameter></paramdef>"
+#~ msgstr ""
+#~ "<funcdef>integer <function>ST_ClusterKMeans</function></funcdef> "
+#~ "<paramdef><type>geometry winset </type> <parameter>geom</parameter></"
+#~ "paramdef> <paramdef><type>integer </type> <parameter>number_of_clusters</"
+#~ "parameter></paramdef> <paramdef><type>float </type> "
+#~ "<parameter>max_radius</parameter></paramdef>"

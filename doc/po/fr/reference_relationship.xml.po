@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2022-07-14 02:04+0000\n"
+"POT-Creation-Date: 2026-12-21 17:11+0000\n"
 "PO-Revision-Date: 2022-02-13 18:28+0000\n"
 "Last-Translator: H Santanna <delazj@gmail.com>\n"
 "Language-Team: French <https://weblate.osgeo.org/projects/postgis/"
@@ -86,8 +86,8 @@ msgid ""
 "aforementioned returns true, then the geometries also spatially intersect. "
 "Disjoint implies false for spatial intersection."
 msgstr ""
-"Overlaps, Touches, Within impliquent tous une intersection spatiale. Si l'un"
-" des éléments susmentionnés renvoie un résultat positif, les géométries se "
+"Overlaps, Touches, Within impliquent tous une intersection spatiale. Si l'un "
+"des éléments susmentionnés renvoie un résultat positif, les géométries se "
 "recoupent également dans l'espace. Disjoint implique faux pour "
 "l'intersection spatiale."
 
@@ -859,8 +859,7 @@ msgstr ""
 #, no-c-format
 msgid "Geometries cross if their DE-9IM Intersection Matrix matches:"
 msgstr ""
-"Les géométries se croisent si leur matrice d'intersection DE-9IM correspond "
-":"
+"Les géométries se croisent si leur matrice d'intersection DE-9IM correspond :"
 
 #. Tag: para
 #: reference_relationship.xml:479
@@ -868,8 +867,8 @@ msgstr ""
 msgid ""
 "<code>T*T******</code> for Point/Line, Point/Area, and Line/Area situations"
 msgstr ""
-"<code>T*T******</code> pour les situations point/ligne, point/zone et "
-"ligne/zone"
+"<code>T*T******</code> pour les situations point/ligne, point/zone et ligne/"
+"zone"
 
 #. Tag: para
 #: reference_relationship.xml:483
@@ -877,8 +876,8 @@ msgstr ""
 msgid ""
 "<code>T*****T**</code> for Line/Point, Area/Point, and Area/Line situations"
 msgstr ""
-"<code>T*****T**</code> pour les situations Ligne/Point, Zone/Point et "
-"Zone/Ligne"
+"<code>T*****T**</code> pour les situations Ligne/Point, Zone/Point et Zone/"
+"Ligne"
 
 #. Tag: para
 #: reference_relationship.xml:487
@@ -903,9 +902,9 @@ msgid ""
 "extends the definition to apply to Line/Point, Area/Point and Area/Line "
 "situations as well. This makes the relation symmetric."
 msgstr ""
-"La spécification OpenGIS Simple Features définit ce prédicat uniquement pour"
-" les situations Point/Ligne, Point/Zone, Ligne/Ligne et Ligne/Zone. Le STC /"
-" GEOS étend la définition pour qu'elle s'applique également aux situations "
+"La spécification OpenGIS Simple Features définit ce prédicat uniquement pour "
+"les situations Point/Ligne, Point/Zone, Ligne/Ligne et Ligne/Zone. Le STC / "
+"GEOS étend la définition pour qu'elle s'applique également aux situations "
 "Ligne/Point, Zone/Point et Zone/Ligne. Cela rend la relation symétrique."
 
 #. Tag: para
@@ -989,8 +988,8 @@ msgstr ""
 msgid ""
 "To determine a list of roads that cross a highway, use a query similiar to:"
 msgstr ""
-"Pour obtenir une liste des routes qui traversent une autoroute, utilisez une"
-" requête similaire à :"
+"Pour obtenir une liste des routes qui traversent une autoroute, utilisez une "
+"requête similaire à :"
 
 #. Tag: programlisting
 #: reference_relationship.xml:588
@@ -1250,8 +1249,8 @@ msgid ""
 "except <xref linkend=\"ST_Disjoint\"/>, which tests that geometries do NOT "
 "intersect."
 msgstr ""
-"L'intersection spatiale est impliquée par tous les autres tests de relations"
-" spatiales, à l'exception de <xref linkend=\"ST_Disjoint\"/>, qui teste que "
+"L'intersection spatiale est impliquée par tous les autres tests de relations "
+"spatiales, à l'exception de <xref linkend=\"ST_Disjoint\"/>, qui teste que "
 "les géométries ne se croisent PAS."
 
 #. Tag: para
@@ -1290,8 +1289,8 @@ msgid ""
 "For geography, this function has a distance tolerance of about 0.00001 "
 "meters and uses the sphere rather than spheroid calculation."
 msgstr ""
-"Pour geography, cette fonction a une tolérance de distance d'environ 0,00001"
-" mètre et utilise la sphère plutôt que le calcul du sphéroïde."
+"Pour geography, cette fonction a une tolérance de distance d'environ 0,00001 "
+"mètre et utilise la sphère plutôt que le calcul du sphéroïde."
 
 #. Tag: para
 #: reference_relationship.xml:779
@@ -1391,9 +1390,9 @@ msgid ""
 "parameter></paramdef>"
 msgstr ""
 "<funcdef>integer <function>ST_LineCrossingDirection</function></funcdef> "
-"<paramdef><type>geometry </type> "
-"<parameter>linestringA</parameter></paramdef> <paramdef><type>geometry "
-"</type> <parameter>linestringB</parameter></paramdef>"
+"<paramdef><type>geometry </type> <parameter>linestringA</parameter></"
+"paramdef> <paramdef><type>geometry </type> <parameter>linestringB</"
+"parameter></paramdef>"
 
 #. Tag: para
 #: reference_relationship.xml:821
@@ -1622,8 +1621,8 @@ msgid ""
 "htm#ST_OrderingEquals"
 msgstr ""
 "Cette fonction est mise en œuvre conformément à la spécification SQL "
-"d'ArcSDE plutôt que SQL-MM. "
-"http://edndoc.esri.com/arcsde/9.1/sql_api/sqlapi3.htm#ST_OrderingEquals"
+"d'ArcSDE plutôt que SQL-MM. http://edndoc.esri.com/arcsde/9.1/sql_api/"
+"sqlapi3.htm#ST_OrderingEquals"
 
 #. Tag: para
 #: reference_relationship.xml:948
@@ -1877,8 +1876,8 @@ msgid ""
 msgstr ""
 "Ces fonctions permettent de tester et d'évaluer la relation spatiale "
 "(topologique) entre deux géométries, telle que définie par le <ulink "
-"url=\"http://en.wikipedia.org/wiki/DE-9IM\">Dimensionally Extended "
-"9-Intersection Model</ulink> (DE-9IM)."
+"url=\"http://en.wikipedia.org/wiki/DE-9IM\">Dimensionally Extended 9-"
+"Intersection Model</ulink> (DE-9IM)."
 
 #. Tag: para
 #: reference_relationship.xml:1126
@@ -1930,8 +1929,8 @@ msgid ""
 "spatially related according to the given <varname>intersectionMatrixPattern</"
 "varname>."
 msgstr ""
-"<emphasis role=\"bold\">Variante 1:</emphasis> Teste si deux géométries sont"
-" spatialement liées selon le <varname>intersectionMatrixPattern</varname> "
+"<emphasis role=\"bold\">Variante 1:</emphasis> Teste si deux géométries sont "
+"spatialement liées selon le <varname>intersectionMatrixPattern</varname> "
 "donné."
 
 #. Tag: para
@@ -1945,8 +1944,8 @@ msgid ""
 "&amp;&amp; index call."
 msgstr ""
 "Contrairement à la plupart des prédicats de relations spatiales nommées, ce "
-"prédicat n'inclut PAS automatiquement un appel d'index. La raison en est que"
-" certaines relations sont vraies pour des géométries qui ne s'intersectent "
+"prédicat n'inclut PAS automatiquement un appel d'index. La raison en est que "
+"certaines relations sont vraies pour des géométries qui ne s'intersectent "
 "PAS (par exemple Disjoint). Si vous utilisez un modèle de relation qui "
 "nécessite une intersection, incluez l'appel à l'index &amp;&amp;."
 
@@ -1973,8 +1972,8 @@ msgid ""
 "matrix string can be tested for matching a DE-9IM pattern using <xref "
 "linkend=\"ST_RelateMatch\"/>."
 msgstr ""
-"<emphasis role=\"bold\">Variante 2:</emphasis> Renvoie la chaîne matricielle"
-" DE-9IM pour la relation spatiale entre les deux géométries d'entrée. La "
+"<emphasis role=\"bold\">Variante 2:</emphasis> Renvoie la chaîne matricielle "
+"DE-9IM pour la relation spatiale entre les deux géométries d'entrée. La "
 "chaîne matricielle peut être testée pour vérifier si elle correspond à un "
 "modèle DE-9IM en utilisant <xref linkend=\"ST_RelateMatch\"/>."
 
@@ -2093,8 +2092,8 @@ msgid ""
 "linkend=\"ST_Intersects\"/>, <xref linkend=\"ST_Overlaps\"/>, <xref "
 "linkend=\"ST_Touches\"/>, <xref linkend=\"ST_Within\"/>"
 msgstr ""
-", <xref linkend=\"ST_RelateMatch\"/>, <xref linkend=\"ST_Contains\"/>, <xref"
-" linkend=\"ST_ContainsProperly\"/>, <xref linkend=\"ST_Covers\"/>, <xref "
+", <xref linkend=\"ST_RelateMatch\"/>, <xref linkend=\"ST_Contains\"/>, <xref "
+"linkend=\"ST_ContainsProperly\"/>, <xref linkend=\"ST_Covers\"/>, <xref "
 "linkend=\"ST_CoveredBy\"/>, <xref linkend=\"ST_Crosses\"/>, <xref "
 "linkend=\"ST_Disjoint\"/>, <xref linkend=\"ST_Equals\"/>, <xref "
 "linkend=\"ST_Intersects\"/>, <xref linkend=\"ST_Overlaps\"/>, <xref "
@@ -2112,8 +2111,8 @@ msgstr ""
 msgid ""
 "Tests if a DE-9IM Intersection Matrix matches an Intersection Matrix pattern"
 msgstr ""
-"Teste si une matrice d'intersection DE-9IM correspond à un modèle de matrice"
-" d'intersection"
+"Teste si une matrice d'intersection DE-9IM correspond à un modèle de matrice "
+"d'intersection"
 
 #. Tag: funcprototype
 #: reference_relationship.xml:1233
@@ -2125,9 +2124,9 @@ msgid ""
 "parameter></paramdef>"
 msgstr ""
 "<funcdef>boolean <function>ST_RelateMatch</function></funcdef> "
-"<paramdef><type>text </type> "
-"<parameter>intersectionMatrix</parameter></paramdef> <paramdef><type>text "
-"</type> <parameter>intersectionMatrixPattern</parameter></paramdef>"
+"<paramdef><type>text </type> <parameter>intersectionMatrix</parameter></"
+"paramdef> <paramdef><type>text </type> <parameter>intersectionMatrixPattern</"
+"parameter></paramdef>"
 
 #. Tag: para
 #: reference_relationship.xml:1244
@@ -2138,12 +2137,11 @@ msgid ""
 "varname> value satisfies an <varname>intersectionMatrixPattern</varname>. "
 "Intersection matrix values can be computed by <xref linkend=\"ST_Relate\"/>."
 msgstr ""
-"Teste si une <ulink "
-"url=\"http://en.wikipedia.org/wiki/DE-9IM\">Dimensionally Extended "
-"9-Intersection Model</ulink> (DE-9IM) <varname>intersectionMatrix</varname> "
-"satisfait un <varname>intersectionMatrixPattern</varname>. Les valeurs de la"
-" matrice d'intersection peuvent être calculées par <xref "
-"linkend=\"ST_Relate\"/>."
+"Teste si une <ulink url=\"http://en.wikipedia.org/wiki/"
+"DE-9IM\">Dimensionally Extended 9-Intersection Model</ulink> (DE-9IM) "
+"<varname>intersectionMatrix</varname> satisfait un "
+"<varname>intersectionMatrixPattern</varname>. Les valeurs de la matrice "
+"d'intersection peuvent être calculées par <xref linkend=\"ST_Relate\"/>."
 
 #. Tag: programlisting
 #: reference_relationship.xml:1261
@@ -2258,8 +2256,8 @@ msgid ""
 "This relationship holds if the DE-9IM Intersection Matrix for the two "
 "geometries matches one of:"
 msgstr ""
-"Cette relation est valable si la matrice d'intersection DE-9IM pour les deux"
-" géométries correspond à l'une d'entre elles :"
+"Cette relation est valable si la matrice d'intersection DE-9IM pour les deux "
+"géométries correspond à l'une d'entre elles :"
 
 #. Tag: markup
 #: reference_relationship.xml:1320
@@ -2469,8 +2467,8 @@ msgstr ""
 "<funcdef>boolean <function>ST_3DDWithin</function></funcdef> "
 "<paramdef><type>geometry </type> <parameter>g1</parameter></paramdef> "
 "<paramdef><type>geometry </type> <parameter>g2</parameter></paramdef> "
-"<paramdef><type>double precision </type> "
-"<parameter>distance_of_srid</parameter></paramdef>"
+"<paramdef><type>double precision </type> <parameter>distance_of_srid</"
+"parameter></paramdef>"
 
 #. Tag: para
 #: reference_relationship.xml:1532
@@ -2530,8 +2528,8 @@ msgid ""
 "linkend=\"ST_3DDistance\"/>, <xref linkend=\"ST_Distance\"/>, <xref "
 "linkend=\"ST_3DMaxDistance\"/>, <xref linkend=\"ST_Transform\"/>"
 msgstr ""
-", <xref linkend=\"ST_DWithin\"/>, <xref linkend=\"ST_DFullyWithin\"/>, <xref"
-" linkend=\"ST_3DDistance\"/>, <xref linkend=\"ST_Distance\"/>, <xref "
+", <xref linkend=\"ST_DWithin\"/>, <xref linkend=\"ST_DFullyWithin\"/>, <xref "
+"linkend=\"ST_3DDistance\"/>, <xref linkend=\"ST_Distance\"/>, <xref "
 "linkend=\"ST_3DMaxDistance\"/>, <xref linkend=\"ST_Transform\"/>"
 
 #. Tag: refname
@@ -2561,8 +2559,8 @@ msgstr ""
 "<funcdef>boolean <function>ST_3DDFullyWithin</function></funcdef> "
 "<paramdef><type>geometry </type> <parameter>g1</parameter></paramdef> "
 "<paramdef><type>geometry </type> <parameter>g2</parameter></paramdef> "
-"<paramdef><type>double precision </type> "
-"<parameter>distance</parameter></paramdef>"
+"<paramdef><type>double precision </type> <parameter>distance</parameter></"
+"paramdef>"
 
 #. Tag: para
 #: reference_relationship.xml:1593
@@ -2607,8 +2605,8 @@ msgid ""
 ", <xref linkend=\"ST_DWithin\"/>, <xref linkend=\"ST_DFullyWithin\"/>, <xref "
 "linkend=\"ST_3DMaxDistance\"/>"
 msgstr ""
-", <xref linkend=\"ST_DWithin\"/>, <xref linkend=\"ST_DFullyWithin\"/>, <xref"
-" linkend=\"ST_3DMaxDistance\"/>"
+", <xref linkend=\"ST_DWithin\"/>, <xref linkend=\"ST_DFullyWithin\"/>, <xref "
+"linkend=\"ST_3DMaxDistance\"/>"
 
 #. Tag: refname
 #: reference_relationship.xml:1624
@@ -2635,8 +2633,8 @@ msgstr ""
 "<funcdef>boolean <function>ST_DFullyWithin</function></funcdef> "
 "<paramdef><type>geometry </type> <parameter>g1</parameter></paramdef> "
 "<paramdef><type>geometry </type> <parameter>g2</parameter></paramdef> "
-"<paramdef><type>double precision </type> "
-"<parameter>distance</parameter></paramdef>"
+"<paramdef><type>double precision </type> <parameter>distance</parameter></"
+"paramdef>"
 
 #. Tag: para
 #: reference_relationship.xml:1649
@@ -2726,9 +2724,9 @@ msgid ""
 "SRID)."
 msgstr ""
 "Pour le type <type>geometry</type> : la distance est spécifiée en unités "
-"définies par le système de référence spatiale des géométries. Pour que cette"
-" fonction ait un sens, les géométries sources doivent se trouver dans le "
-"même système de coordonnées (avoir le même SRID)."
+"définies par le système de référence spatiale des géométries. Pour que cette "
+"fonction ait un sens, les géométries sources doivent se trouver dans le même "
+"système de coordonnées (avoir le même SRID)."
 
 #. Tag: para
 #: reference_relationship.xml:1721
@@ -2752,8 +2750,8 @@ msgid ""
 "This function call includes a bounding box comparison that makes use of any "
 "indexes that are available on the geometries."
 msgstr ""
-"Cet appel de fonction inclut une comparaison de la boîte de délimitation qui"
-" utilise tous les index disponibles sur les géométries."
+"Cet appel de fonction inclut une comparaison de la boîte de délimitation qui "
+"utilise tous les index disponibles sur les géométries."
 
 #. Tag: para
 #: reference_relationship.xml:1734
@@ -2773,13 +2771,10 @@ msgstr ""
 #: reference_relationship.xml:1736
 #, no-c-format
 msgid ""
-"Enhanced: 2.1.0 improved speed for geography. See <ulink url=\"http://blog."
-"opengeo.org/2012/07/12/making-geography-faster/\">Making Geography faster</"
-"ulink> for details."
+"Enhanced: 2.1.0 improved speed for geography. See <ulink url=\"https://web."
+"archive.org/web/20160827203903/http://boundlessgeo.com/2012/07/making-"
+"geography-faster/\">Making Geography faster</ulink> for details."
 msgstr ""
-"Amélioration : la version 2.1.0 a amélioré la vitesse de la géographie. Voir"
-" <ulink url=\"http://blog.opengeo.org/2012/07/12/making-geography-"
-"faster/\">Making Geography faster</ulink> pour plus de détails."
 
 #. Tag: para
 #: reference_relationship.xml:1737
@@ -2798,8 +2793,8 @@ msgid ""
 "function used that logic. From 1.3.4, ST_DWithin uses a faster short-circuit "
 "distance function."
 msgstr ""
-"Avant la version 1.3, <xref linkend=\"ST_Expand\"/> était couramment utilisé"
-" en conjonction avec &amp;&amp; et ST_Distance pour tester la distance, et "
+"Avant la version 1.3, <xref linkend=\"ST_Expand\"/> était couramment utilisé "
+"en conjonction avec &amp;&amp; et ST_Distance pour tester la distance, et "
 "avant la version 1.3.4, cette fonction utilisait cette logique. À partir de "
 "la version 1.3.4, ST_DWithin utilise une fonction de distance de court-"
 "circuit plus rapide."
@@ -2928,3 +2923,13 @@ msgid ""
 "------------------------\n"
 " t"
 msgstr ""
+
+#, no-c-format
+#~ msgid ""
+#~ "Enhanced: 2.1.0 improved speed for geography. See <ulink url=\"http://"
+#~ "blog.opengeo.org/2012/07/12/making-geography-faster/\">Making Geography "
+#~ "faster</ulink> for details."
+#~ msgstr ""
+#~ "Amélioration : la version 2.1.0 a amélioré la vitesse de la géographie. "
+#~ "Voir <ulink url=\"http://blog.opengeo.org/2012/07/12/making-geography-"
+#~ "faster/\">Making Geography faster</ulink> pour plus de détails."

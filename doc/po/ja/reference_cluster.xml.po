@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2022-02-06 07:55+0000\n"
+"POT-Creation-Date: 2026-12-21 17:11+0000\n"
 "PO-Revision-Date: 2022-09-03 09:55+0000\n"
 "Last-Translator: Teramoto Ikuhiro <yellow@affrc.go.jp>\n"
 "Language-Team: Japanese <https://weblate.osgeo.org/projects/postgis/"
@@ -21,7 +21,8 @@ msgstr ""
 #: reference_cluster.xml:5
 #, no-c-format
 msgid "These functions implement clustering algorithms for sets of geometries."
-msgstr "これらの関数はジオメトリ集合に対するクラスタリングアルゴリズムを実装したもの"
+msgstr ""
+"これらの関数はジオメトリ集合に対するクラスタリングアルゴリズムを実装したもの"
 "です。"
 
 #. Tag: title
@@ -42,7 +43,8 @@ msgstr "ST_ClusterDBSCAN"
 msgid ""
 "Window function that returns a cluster id for each input geometry using the "
 "DBSCAN algorithm."
-msgstr "入力ジオメトリごとにDBSCANアルゴリズムを使ってクラスタ番号を返すウィンドウ関"
+msgstr ""
+"入力ジオメトリごとにDBSCANアルゴリズムを使ってクラスタ番号を返すウィンドウ関"
 "数です。"
 
 #. Tag: funcprototype
@@ -58,8 +60,8 @@ msgstr ""
 "<funcdef>integer <function>ST_ClusterDBSCAN</function></funcdef> "
 "<paramdef><type>geometry winset </type> <parameter>geom</parameter></"
 "paramdef> <paramdef><type>float8 </type> <parameter>eps</parameter></"
-"paramdef> <paramdef><type>integer </type> "
-"<parameter>minpoints</parameter></paramdef>"
+"paramdef> <paramdef><type>integer </type> <parameter>minpoints</parameter></"
+"paramdef>"
 
 #. Tag: title
 #: reference_cluster.xml:35 reference_cluster.xml:137 reference_cluster.xml:185
@@ -76,16 +78,17 @@ msgid ""
 "of the <ulink url=\"https://en.wikipedia.org/wiki/DBSCAN\">Density-based "
 "spatial clustering of applications with noise (DBSCAN)</ulink> algorithm. "
 "Unlike <xref linkend=\"ST_ClusterKMeans\"/>, it does not require the number "
-"of clusters to be specified, but instead uses the desired <link linkend="
-"\"ST_Distance\">distance</link> (<varname>eps</varname>) and density "
+"of clusters to be specified, but instead uses the desired <link "
+"linkend=\"ST_Distance\">distance</link> (<varname>eps</varname>) and density "
 "(<varname>minpoints</varname>) parameters to construct each cluster."
 msgstr ""
 "<ulink url=\"https://en.wikipedia.org/wiki/DBSCAN\">DBSCAN (ノイズ適用可能な"
 "密度に基づいた空間クラスタリング)</ulink>アルゴリズムの2次元実装に基づいて、"
-"それぞれの入力ジオメトリが入るクラスタの整数識別子を返します。<xref linkend="
-"\"ST_ClusterKMeans\"/>と違って、クラスタ数の指定は求められず、所望する<link "
-"linkend=\"ST_Distance\">距離</link> (<varname>eps</varname>)と密度(<varname>m"
-"inpoints</varname>)をクラスタを構築するためのパラメータとして使います。"
+"それぞれの入力ジオメトリが入るクラスタの整数識別子を返します。<xref "
+"linkend=\"ST_ClusterKMeans\"/>と違って、クラスタ数の指定は求められず、所望す"
+"る<link linkend=\"ST_Distance\">距離</link> (<varname>eps</varname>)と密度"
+"(<varname>minpoints</varname>)をクラスタを構築するためのパラメータとして使い"
+"ます。"
 
 #. Tag: para
 #: reference_cluster.xml:44
@@ -97,21 +100,20 @@ msgstr "入力ジオメトリは次の場合にクラスタに追加されます
 #: reference_cluster.xml:48
 #, no-c-format
 msgid ""
-"A \"core\" geometry, that is within <varname>eps</varname> <link linkend="
-"\"ST_Distance\">distance</link> of at least <varname>minpoints</varname> "
-"input geometries (including itself) or"
+"A \"core\" geometry, that is within <varname>eps</varname> <link "
+"linkend=\"ST_Distance\">distance</link> of at least <varname>minpoints</"
+"varname> input geometries (including itself) or"
 msgstr ""
-"「核」ジオメトリは、入力ジオメトリ "
-"(自分を含む)のうち少なくとも<varname>minpoints</varname>個が<varname>eps</"
-"varname>で指定した<link linkend=\"ST_Distance\""
-">距離</link>の範囲内にあるものです。"
+"「核」ジオメトリは、入力ジオメトリ (自分を含む)のうち少なくとも"
+"<varname>minpoints</varname>個が<varname>eps</varname>で指定した<link "
+"linkend=\"ST_Distance\">距離</link>の範囲内にあるものです。"
 
 #. Tag: para
 #: reference_cluster.xml:53
 #, no-c-format
 msgid ""
-"A \"border\" geometry, that is within <varname>eps</varname> <link linkend="
-"\"ST_Distance\">distance</link> of a core geometry."
+"A \"border\" geometry, that is within <varname>eps</varname> <link "
+"linkend=\"ST_Distance\">distance</link> of a core geometry."
 msgstr ""
 "「境界」ジオメトリは、核ジオメトリから<varname>eps</varname>で指定した<link "
 "linkend=\"ST_Distance\">距離</link>の範囲内にあるものです。"
@@ -122,7 +124,7 @@ msgstr ""
 msgid ""
 "Note that border geometries may be within <varname>eps</varname> distance of "
 "core geometries in more than one cluster; in this case, either assignment "
-"would be correct, and the border geometry will be arbitrarily asssigned to "
+"would be correct, and the border geometry will be arbitrarily assigned to "
 "one of the available clusters. In these cases, it is possible for a correct "
 "cluster to be generated with fewer than <varname>minpoints</varname> "
 "geometries. When assignment of a border geometry is ambiguous, repeated "
@@ -130,13 +132,6 @@ msgid ""
 "clause is included in the window definition, but cluster assignments may "
 "differ from other implementations of the same algorithm."
 msgstr ""
-"境界ジオメトリが<varname>eps</varname>以内に複数の核ジオメトリがあるかも知れ"
-"ないことに注意して下さい。この場合には、どちらに割り当てられても正しく、境界"
-"ジオメトリは、対象クラスタのうちの一つに任意に割り当てられます。これらの場合"
-"には、<varname>minpoints</varname>より少ないジオメトリで正しいクラスタを生成"
-"できます。境界ジオメトリの割り当てが曖昧な時、ウィンドウの定義にORDER BY句が"
-"含まれている場合には、ST_ClusterDBSCANは同じ結果を返しますが、クラスタの割り"
-"当ては同じアルゴリズムの他の実装と異なる可能性があります。"
 
 #. Tag: para
 #: reference_cluster.xml:68
@@ -144,7 +139,8 @@ msgstr ""
 msgid ""
 "Input geometries that do not meet the criteria to join any other cluster "
 "will be assigned a cluster number of NULL."
-msgstr "どのクラスタの参加基準にも合わない入力ジオメトリは、番号をNULLとします。"
+msgstr ""
+"どのクラスタの参加基準にも合わない入力ジオメトリは、番号をNULLとします。"
 
 #. Tag: para
 #: reference_cluster.xml:72 reference_cluster.xml:197
@@ -165,14 +161,16 @@ msgstr "例"
 msgid ""
 "Assigning a cluster number to each polygon within 50 meters of each other. "
 "Require at least 2 polygons per cluster"
-msgstr "50メートル以内にある個々のポリゴンへのクラスタ番号の割り当て。少なくともクラ"
+msgstr ""
+"50メートル以内にある個々のポリゴンへのクラスタ番号の割り当て。少なくともクラ"
 "スタには二つのポリゴンが求められます。"
 
 #. Tag: para
 #: reference_cluster.xml:89
 #, no-c-format
 msgid "within 50 meters at least 2 per cluster. singletons have NULL for cid"
-msgstr "少なくともクラスタごとに二つ以上のポリゴンがある50メートル以内のクラスタ。一"
+msgstr ""
+"少なくともクラスタごとに二つ以上のポリゴンがある50メートル以内のクラスタ。一"
 "つだけならcidはNULL。"
 
 #. Tag: programlisting
@@ -255,7 +253,8 @@ msgstr ""
 msgid ""
 "Combining parcels with the same cluster number into a single geometry. This "
 "uses named argument calling"
-msgstr "同じクラスタ番号の群を一つのジオメトリに統合します。名前付き引数を使用してい"
+msgstr ""
+"同じクラスタ番号の群を一つのジオメトリに統合します。名前付き引数を使用してい"
 "ます。"
 
 #. Tag: programlisting
@@ -287,11 +286,11 @@ msgstr "関連情報"
 #: reference_cluster.xml:111
 #, no-c-format
 msgid ""
-", <xref linkend=\"ST_ClusterKMeans\"/>, <xref linkend="
-"\"ST_ClusterIntersecting\"/>, <xref linkend=\"ST_ClusterWithin\"/>"
+", <xref linkend=\"ST_ClusterKMeans\"/>, <xref "
+"linkend=\"ST_ClusterIntersecting\"/>, <xref linkend=\"ST_ClusterWithin\"/>"
 msgstr ""
-", <xref linkend=\"ST_ClusterKMeans\"/>, <xref linkend="
-"\"ST_ClusterIntersecting\"/>, <xref linkend=\"ST_ClusterWithin\"/>"
+", <xref linkend=\"ST_ClusterKMeans\"/>, <xref "
+"linkend=\"ST_ClusterIntersecting\"/>, <xref linkend=\"ST_ClusterWithin\"/>"
 
 #. Tag: refname
 #: reference_cluster.xml:122
@@ -393,7 +392,8 @@ msgstr "ST_ClusterKMeans"
 msgid ""
 "Window function that returns a cluster id for each input geometry using the "
 "K-means algorithm."
-msgstr "入力ジオメトリごとにk平均法アルゴリズムを使ってクラスタ番号を返すウィンドウ関"
+msgstr ""
+"入力ジオメトリごとにk平均法アルゴリズムを使ってクラスタ番号を返すウィンドウ関"
 "数です。"
 
 #. Tag: funcprototype
@@ -402,15 +402,10 @@ msgstr "入力ジオメトリごとにk平均法アルゴリズムを使って�
 msgid ""
 "<funcdef>integer <function>ST_ClusterKMeans</function></funcdef> "
 "<paramdef><type>geometry winset </type> <parameter>geom</parameter></"
-"paramdef> <paramdef><type>integer </type> <parameter>number_of_clusters</"
-"parameter></paramdef> <paramdef><type>float </type> <parameter>max_radius</"
-"parameter></paramdef>"
+"paramdef> <paramdef><type>integer </type> <parameter>k</parameter></"
+"paramdef> <paramdef><type>float </type> <parameter>max_radius</parameter></"
+"paramdef>"
 msgstr ""
-"<funcdef>integer <function>ST_ClusterKMeans</function></funcdef> "
-"<paramdef><type>geometry winset </type> <parameter>geom</parameter></"
-"paramdef> <paramdef><type>integer </type> "
-"<parameter>number_of_clusters</parameter></paramdef> <paramdef><type>float </"
-"type> <parameter>max_radius</parameter></paramdef>"
 
 #. Tag: para
 #: reference_cluster.xml:187
@@ -424,9 +419,9 @@ msgid ""
 msgstr ""
 "入力ジオメトリごとの<ulink url=\"https://en.wikipedia.org/wiki/K-"
 "means_clustering\">K平均法</ulink>のクラスタ番号を返します。クラスタリングに"
-"使われる距離は、2次元ジオメトリでは重心間の距離、3次元ジオメトリではバウンデ"
-"ィングボックスの中心点間の距離です。POINT入力では、M値は入力の重みとして扱わ"
-"れ、0より大きくなければなりません。"
+"使われる距離は、2次元ジオメトリでは重心間の距離、3次元ジオメトリではバウン"
+"ディングボックスの中心点間の距離です。POINT入力では、M値は入力の重みとして扱"
+"われ、0より大きくなければなりません。"
 
 #. Tag: para
 #: reference_cluster.xml:192
@@ -570,15 +565,14 @@ msgstr ""
 msgid ""
 "Example: Clustering a preaggregated planetary-scale data population dataset "
 "using 3D clusering and weighting. Identify at least 20 regions based on "
-"<ulink url=\"https://data.humdata.org/dataset/kontur-population-dataset"
-"\">Kontur Population Data</ulink> that do not span more than 3000 km from "
-"their center:"
+"<ulink url=\"https://data.humdata.org/dataset/kontur-population-"
+"dataset\">Kontur Population Data</ulink> that do not span more than 3000 km "
+"from their center:"
 msgstr ""
-"例: 3次元クラスタリングと重み付けを使った、事前集計した地球規模の人口データセ"
-"ットのクラスタリング。<ulink url=\"https://data.humdata.org/dataset/kontur-"
-"population-dataset\">Kontur Population "
-"Data</ulink>に基づいて、中心から3000km以下となる、少なくとも 20 "
-"の地域が識別されます。"
+"例: 3次元クラスタリングと重み付けを使った、事前集計した地球規模の人口データ"
+"セットのクラスタリング。<ulink url=\"https://data.humdata.org/dataset/kontur-"
+"population-dataset\">Kontur Population Data</ulink>に基づいて、中心から3000km"
+"以下となる、少なくとも 20 の地域が識別されます。"
 
 #. Tag: programlisting
 #: reference_cluster.xml:226
@@ -634,13 +628,13 @@ msgstr ""
 #: reference_cluster.xml:245
 #, no-c-format
 msgid ""
-", <xref linkend=\"ST_ClusterIntersecting\"/>, <xref linkend="
-"\"ST_ClusterWithin\"/>, <xref linkend=\"ST_Subdivide\"/>, <xref linkend="
-"\"ST_Force_3D\"/>, <xref linkend=\"ST_Force_4D\"/>,"
+", <xref linkend=\"ST_ClusterIntersecting\"/>, <xref "
+"linkend=\"ST_ClusterWithin\"/>, <xref linkend=\"ST_Subdivide\"/>, <xref "
+"linkend=\"ST_Force_3D\"/>, <xref linkend=\"ST_Force_4D\"/>,"
 msgstr ""
-", <xref linkend=\"ST_ClusterIntersecting\"/>, <xref linkend="
-"\"ST_ClusterWithin\"/>, <xref linkend=\"ST_Subdivide\"/>, <xref linkend="
-"\"ST_Force_3D\"/>, <xref linkend=\"ST_Force_4D\"/>,"
+", <xref linkend=\"ST_ClusterIntersecting\"/>, <xref "
+"linkend=\"ST_ClusterWithin\"/>, <xref linkend=\"ST_Subdivide\"/>, <xref "
+"linkend=\"ST_Force_3D\"/>, <xref linkend=\"ST_Force_4D\"/>,"
 
 #. Tag: refname
 #: reference_cluster.xml:258
@@ -677,8 +671,8 @@ msgid ""
 "Cartesian distances in the units of the SRID.)"
 msgstr ""
 "ST_ClusterWithinはジオメトリコレクションの配列を返す集計関数です。それぞれの"
-"ジオメトリコレクション要素は、指定した距離 "
-"(SRIDの単位によるデカルト距離)以内となるよう分けられたジオメトリの集合です。"
+"ジオメトリコレクション要素は、指定した距離 (SRIDの単位によるデカルト距離)以内"
+"となるよう分けられたジオメトリの集合です。"
 
 #. Tag: programlisting
 #: reference_cluster.xml:283
@@ -724,8 +718,43 @@ msgstr ""
 #: reference_cluster.xml:287
 #, no-c-format
 msgid ""
-", <xref linkend=\"ST_ClusterKMeans\"/>, <xref linkend="
-"\"ST_ClusterIntersecting\"/>"
+", <xref linkend=\"ST_ClusterKMeans\"/>, <xref "
+"linkend=\"ST_ClusterIntersecting\"/>"
 msgstr ""
-", <xref linkend=\"ST_ClusterKMeans\"/>, <xref linkend="
-"\"ST_ClusterIntersecting\"/>"
+", <xref linkend=\"ST_ClusterKMeans\"/>, <xref "
+"linkend=\"ST_ClusterIntersecting\"/>"
+
+#, no-c-format
+#~ msgid ""
+#~ "Note that border geometries may be within <varname>eps</varname> distance "
+#~ "of core geometries in more than one cluster; in this case, either "
+#~ "assignment would be correct, and the border geometry will be arbitrarily "
+#~ "asssigned to one of the available clusters. In these cases, it is "
+#~ "possible for a correct cluster to be generated with fewer than "
+#~ "<varname>minpoints</varname> geometries. When assignment of a border "
+#~ "geometry is ambiguous, repeated calls to ST_ClusterDBSCAN will produce "
+#~ "identical results if an ORDER BY clause is included in the window "
+#~ "definition, but cluster assignments may differ from other implementations "
+#~ "of the same algorithm."
+#~ msgstr ""
+#~ "境界ジオメトリが<varname>eps</varname>以内に複数の核ジオメトリがあるかも知"
+#~ "れないことに注意して下さい。この場合には、どちらに割り当てられても正しく、"
+#~ "境界ジオメトリは、対象クラスタのうちの一つに任意に割り当てられます。これら"
+#~ "の場合には、<varname>minpoints</varname>より少ないジオメトリで正しいクラス"
+#~ "タを生成できます。境界ジオメトリの割り当てが曖昧な時、ウィンドウの定義に"
+#~ "ORDER BY句が含まれている場合には、ST_ClusterDBSCANは同じ結果を返しますが、"
+#~ "クラスタの割り当ては同じアルゴリズムの他の実装と異なる可能性があります。"
+
+#, no-c-format
+#~ msgid ""
+#~ "<funcdef>integer <function>ST_ClusterKMeans</function></funcdef> "
+#~ "<paramdef><type>geometry winset </type> <parameter>geom</parameter></"
+#~ "paramdef> <paramdef><type>integer </type> <parameter>number_of_clusters</"
+#~ "parameter></paramdef> <paramdef><type>float </type> "
+#~ "<parameter>max_radius</parameter></paramdef>"
+#~ msgstr ""
+#~ "<funcdef>integer <function>ST_ClusterKMeans</function></funcdef> "
+#~ "<paramdef><type>geometry winset </type> <parameter>geom</parameter></"
+#~ "paramdef> <paramdef><type>integer </type> <parameter>number_of_clusters</"
+#~ "parameter></paramdef> <paramdef><type>float </type> "
+#~ "<parameter>max_radius</parameter></paramdef>"

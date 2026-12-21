@@ -10,7 +10,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2022-07-14 02:04+0000\n"
+"POT-Creation-Date: 2026-12-21 17:11+0000\n"
 "PO-Revision-Date: 2022-09-08 03:55+0000\n"
 "Last-Translator: Teramoto Ikuhiro <yellow@affrc.go.jp>\n"
 "Language-Team: Japanese <https://weblate.osgeo.org/projects/postgis/"
@@ -220,7 +220,8 @@ msgstr "ST_Contains"
 msgid ""
 "Tests if no points of B lie in the exterior of A, and A and B have at least "
 "one interior point in common."
-msgstr "Bの外部にAのポイントが無く、かつAとBが内部に少なくとも一つのポイントを共有す"
+msgstr ""
+"Bの外部にAのポイントが無く、かつAとBが内部に少なくとも一つのポイントを共有す"
 "る場合にはTRUEを返します。"
 
 #. Tag: funcprototype
@@ -263,12 +264,12 @@ msgid ""
 msgstr ""
 "この定義は、ジオメトリに境界が含まれていない点で微妙です。これは、ポリゴンと"
 "ラインに境界であるラインとポイントを<emphasis>含まない</emphasis>ことを意味し"
-"ます。詳細については、<ulink url=\"http://lin-ear-th-inking.blogspot.com/"
-"2007/06/subtleties-of-ogc-covers-spatial.html\">Subtleties of OGC Covers, "
-"Contains, Within</ulink>をご覧下さい (<xref linkend=\"ST_Covers\""
-"/>は、より包括的な関係を提供します)。しかし、ジオメトリは自身を含みます ("
-"対して<xref linkend=\"ST_ContainsProperly\""
-"/>ではジオメトリは自身を<emphasis>正しく含むことにはなりません</emphasis>)。"
+"ます。詳細については、<ulink url=\"http://lin-ear-th-inking.blogspot."
+"com/2007/06/subtleties-of-ogc-covers-spatial.html\">Subtleties of OGC "
+"Covers, Contains, Within</ulink>をご覧下さい (<xref linkend=\"ST_Covers\"/>"
+"は、より包括的な関係を提供します)。しかし、ジオメトリは自身を含みます (対して"
+"<xref linkend=\"ST_ContainsProperly\"/>ではジオメトリは自身を<emphasis>正しく"
+"含むことにはなりません</emphasis>)。"
 
 #. Tag: para
 #: reference_relationship.xml:102
@@ -382,7 +383,8 @@ msgstr "例"
 msgid ""
 "<function>ST_Contains</function> returns <varname>TRUE</varname> in the "
 "following situations:"
-msgstr "次に示す図全てで、<function>ST_Contains</function>は<varname>TRUE</varname>を"
+msgstr ""
+"次に示す図全てで、<function>ST_Contains</function>は<varname>TRUE</varname>を"
 "返します。"
 
 #. Tag: para
@@ -418,8 +420,8 @@ msgid ""
 "The <function>ST_Contains</function> predicate returns <varname>FALSE</"
 "varname> in the following situations:"
 msgstr ""
-"次に示す図全てで、<function>ST_Contains</function>は<function>FALSE</function"
-">を返します。"
+"次に示す図全てで、<function>ST_Contains</function>は<function>FALSE</"
+"function>を返します。"
 
 #. Tag: para
 #: reference_relationship.xml:194
@@ -524,7 +526,8 @@ msgstr "ST_ContainsProperly"
 #, no-c-format
 msgid ""
 "Tests if B intersects the interior of A but not the boundary or exterior."
-msgstr "BがAの内部にインタセクトするが境界または外部にインタセクトしないかどうかをテ"
+msgstr ""
+"BがAの内部にインタセクトするが境界または外部にインタセクトしないかどうかをテ"
 "ストします。"
 
 #. Tag: funcprototype
@@ -545,7 +548,8 @@ msgstr ""
 msgid ""
 "Returns true if B intersects the interior of A but not the boundary or "
 "exterior."
-msgstr "BがAの内部にインタセクトするが境界と外部にインタセクトしない場合にはTRUEを返"
+msgstr ""
+"BがAの内部にインタセクトするが境界と外部にインタセクトしない場合にはTRUEを返"
 "します。"
 
 #. Tag: para
@@ -985,7 +989,8 @@ msgstr "ST_Crosses"
 #, no-c-format
 msgid ""
 "Tests if two geometries have some, but not all, interior points in common."
-msgstr "与えられたジオメトリが共通の内部の点を持ち、かつそうでない内部の点を持つ場合"
+msgstr ""
+"与えられたジオメトリが共通の内部の点を持ち、かつそうでない内部の点を持つ場合"
 "に、TRUEを返します。"
 
 #. Tag: funcprototype
@@ -1012,14 +1017,14 @@ msgid ""
 "two geometries must not equal either of the source geometries. Otherwise, it "
 "returns <varname>false</varname>."
 msgstr ""
-"与えられたジオメトリ表現が「空間的にクロスしている」場合には<varname>TRUE</va"
-"rname>を返します。\\\n"
+"与えられたジオメトリ表現が「空間的にクロスしている」場合には<varname>TRUE</"
+"varname>を返します。\\\n"
 "\n"
-"'='よりも「よりよい」答を得るために使います。空間的に同じということは、ST_Wit"
-"hin(A,B) = trueかつST_Within(B,A) = trueとなります。また、ポイントの順序が違"
-"っても同じジオメトリ構造ならtrueとなります。"
-"構成ポイントの順序の確認にはST_OrderingEqualsを使用します (ST_OrderingEquals"
-"はポイントのオーダが同じかを確認するよりも若干厳しくなります)。"
+"'='よりも「よりよい」答を得るために使います。空間的に同じということは、"
+"ST_Within(A,B) = trueかつST_Within(B,A) = trueとなります。また、ポイントの順"
+"序が違っても同じジオメトリ構造ならtrueとなります。構成ポイントの順序の確認に"
+"はST_OrderingEqualsを使用します (ST_OrderingEqualsはポイントのオーダが同じか"
+"を確認するよりも若干厳しくなります)。"
 
 #. Tag: para
 #: reference_relationship.xml:465
@@ -1031,7 +1036,8 @@ msgstr "数学的に述べると、次のようになります。"
 #: reference_relationship.xml:475
 #, no-c-format
 msgid "Geometries cross if their DE-9IM Intersection Matrix matches:"
-msgstr "DE-9IMインタセクション行列が次の通り合致するとジオメトリはクロスしています。"
+msgstr ""
+"DE-9IMインタセクション行列が次の通り合致するとジオメトリはクロスしています。"
 
 #. Tag: para
 #: reference_relationship.xml:479
@@ -1059,8 +1065,9 @@ msgstr "Line/Lineの場合には<code>0********</code>"
 msgid ""
 "For Point/Point and Area/Area situations this predicate returns "
 "<varname>false</varname>."
-msgstr "Point/PointとArea/"
-"Areaの場合には、この述語は<varname>FALSE</varname>を返します。"
+msgstr ""
+"Point/PointとArea/Areaの場合には、この述語は<varname>FALSE</varname>を返しま"
+"す。"
 
 #. Tag: para
 #: reference_relationship.xml:494
@@ -1196,8 +1203,9 @@ msgstr "ST_Disjoint"
 #: reference_relationship.xml:602
 #, no-c-format
 msgid "Tests if two geometries are disjoint (they have no point in common)."
-msgstr "二つのジオメトリがインタセクトしていない "
-"(共有しているポイントが存在しない)かどうかをテストします。"
+msgstr ""
+"二つのジオメトリがインタセクトしていない (共有しているポイントが存在しない)か"
+"どうかをテストします。"
 
 #. Tag: funcprototype
 #: reference_relationship.xml:607
@@ -1281,7 +1289,8 @@ msgstr "ST_Equals"
 #: reference_relationship.xml:659
 #, no-c-format
 msgid "Tests if two geometries include the same set of points."
-msgstr "二つのジオメトリが同じポイントの集合でできているかどうかをテストします。"
+msgstr ""
+"二つのジオメトリが同じポイントの集合でできているかどうかをテストします。"
 
 #. Tag: funcprototype
 #: reference_relationship.xml:664
@@ -1308,11 +1317,11 @@ msgid ""
 "order of points are the same)."
 msgstr ""
 "与えられたジオメトリ表現が「空間的に同じ」場合には<varname>TRUE</varname>を返"
-"します。'='よりも「よりよい」答を得るために使います。空間的に同じということは"
-"、ST_Within(A,B) = trueかつST_Within(B,A) = trueとなります。また、ポイントの"
-"順序が違っても同じジオメトリ構造ならtrueとなります。"
-"構成ポイントの順序の確認にはST_OrderingEqualsを使用します (ST_OrderingEquals"
-"はポイントのオーダが同じかを確認するよりも若干厳しくなります)。"
+"します。'='よりも「よりよい」答を得るために使います。空間的に同じということ"
+"は、ST_Within(A,B) = trueかつST_Within(B,A) = trueとなります。また、ポイント"
+"の順序が違っても同じジオメトリ構造ならtrueとなります。構成ポイントの順序の確"
+"認にはST_OrderingEqualsを使用します (ST_OrderingEqualsはポイントのオーダが同"
+"じかを確認するよりも若干厳しくなります)。"
 
 #. Tag: para
 #: reference_relationship.xml:687
@@ -1389,8 +1398,9 @@ msgstr "ST_Intersects"
 #, no-c-format
 msgid ""
 "Tests if two geometries intersect (they have at least one point in common)."
-msgstr "二つのジオメトリがインタセクトしている "
-"(少なくとも一つのポイントを共有している)かどうかをテストします。"
+msgstr ""
+"二つのジオメトリがインタセクトしている (少なくとも一つのポイントを共有してい"
+"る)かどうかをテストします。"
 
 #. Tag: funcsynopsis
 #: reference_relationship.xml:716
@@ -1419,9 +1429,9 @@ msgid ""
 "Compares two geometries and returns <varname>true</varname> if they "
 "intersect. Geometries intersect if they have any point in common."
 msgstr ""
-"二つのジオメトリを比較して、インタセクトしている場合には<varname>TRUE</varnam"
-"e>を返します。ジオメトリが共有部分を持っている場合にはインタセクトしているこ"
-"とになります。"
+"二つのジオメトリを比較して、インタセクトしている場合には<varname>TRUE</"
+"varname>を返します。ジオメトリが共有部分を持っている場合にはインタセクトして"
+"いることになります。"
 
 #. Tag: para
 #: reference_relationship.xml:747
@@ -1429,15 +1439,17 @@ msgstr ""
 msgid ""
 "For geography, a distance tolerance of 0.00001 meters is used (so points "
 "that are very close are considered to intersect)."
-msgstr "ジオグラフィに対しては、0.00001メートルの距離許容値が使われます "
-"(このため非常に近いポイントはインタセクトしているとみなされます)。"
+msgstr ""
+"ジオグラフィに対しては、0.00001メートルの距離許容値が使われます (このため非常"
+"に近いポイントはインタセクトしているとみなされます)。"
 
 #. Tag: para
 #: reference_relationship.xml:751
 #, no-c-format
 msgid ""
 "Geometries intersect if their DE-9IM Intersection Matrix matches one of:"
-msgstr "DE-9IMインタセクション行列が次の通り合致するとジオメトリはインタセクトしてい"
+msgstr ""
+"DE-9IMインタセクション行列が次の通り合致するとジオメトリはインタセクトしてい"
 "ます。"
 
 #. Tag: code
@@ -1472,9 +1484,9 @@ msgid ""
 "except <xref linkend=\"ST_Disjoint\"/>, which tests that geometries do NOT "
 "intersect."
 msgstr ""
-"空間的なインタセクションは全ての他の空間関係テスト関数に含まれます。"
-"例外は<xref linkend=\"ST_Disjoint\"/>で、全てのジオメトリがインタセクトしてい"
-"ないかどうかをテストすることになります。"
+"空間的なインタセクションは全ての他の空間関係テスト関数に含まれます。例外は"
+"<xref linkend=\"ST_Disjoint\"/>で、全てのジオメトリがインタセクトしていないか"
+"どうかをテストすることになります。"
 
 #. Tag: para
 #: reference_relationship.xml:766
@@ -1655,8 +1667,8 @@ msgid ""
 "is only supported for <varname>LINESTRING</varname>s."
 msgstr ""
 "二つのラインストリングを与えると、-3から3までの整数が返ります。この整数は、ど"
-"のようにクロスしているかを示すもので、0は交差無しを意味します。この関数は<var"
-"name>LINESTRING</varname>にのみ対応しています。"
+"のようにクロスしているかを示すもので、0は交差無しを意味します。この関数は"
+"<varname>LINESTRING</varname>にのみ対応しています。"
 
 #. Tag: para
 #: reference_relationship.xml:826
@@ -1759,8 +1771,9 @@ msgstr ""
 msgid ""
 "<emphasis role=\"bold\">Example:</emphasis> LINE MULTICROSS END SAME FIRST "
 "LEFT and LINE MULTICROSS END SAME FIRST RIGHT"
-msgstr "<emphasis role=\"bold\">例:</emphasis> "
-"複数回クロスで開始終了ともに左と、複数回クロスで開始終了ともに右"
+msgstr ""
+"<emphasis role=\"bold\">例:</emphasis> 複数回クロスで開始終了ともに左と、複数"
+"回クロスで開始終了ともに右"
 
 #. Tag: programlisting
 #: reference_relationship.xml:881
@@ -1794,8 +1807,9 @@ msgstr ""
 msgid ""
 "<emphasis role=\"bold\">Example:</emphasis> LINE MULTICROSS END LEFT and "
 "LINE MULTICROSS END RIGHT"
-msgstr "<emphasis role=\"bold\">例:</emphasis> "
-"複数回クロスで最後が左と複数回クロスで最後が右"
+msgstr ""
+"<emphasis role=\"bold\">例:</emphasis> 複数回クロスで最後が左と複数回クロスで"
+"最後が右"
 
 #. Tag: programlisting
 #: reference_relationship.xml:894
@@ -1877,7 +1891,8 @@ msgstr "ST_OrderingEquals"
 msgid ""
 "Tests if two geometries represent the same geometry and have points in the "
 "same directional order."
-msgstr "二つのジオメトリが同じジオメトリを表現し、かつポイントの順序が同じかどうかを"
+msgstr ""
+"二つのジオメトリが同じジオメトリを表現し、かつポイントの順序が同じかどうかを"
 "テストします。"
 
 #. Tag: funcprototype
@@ -1988,7 +2003,8 @@ msgstr "ST_Overlaps"
 msgid ""
 "Tests if two geometries intersect and have the same dimension, but are not "
 "completely contained by each other."
-msgstr "二つのジオメトリがインタセクトし、同じ次元で、一方に完全に含まれることが無い"
+msgstr ""
+"二つのジオメトリがインタセクトし、同じ次元で、一方に完全に含まれることが無い"
 "かどうかをテストします。"
 
 #. Tag: funcprototype
@@ -2047,7 +2063,8 @@ msgstr "&sqlmm_compliant; SQL-MM 3: 5.1.32"
 msgid ""
 "<function>ST_Overlaps</function> returns <varname>TRUE</varname> in the "
 "following situations:"
-msgstr "次に示す図全てで、<function>ST_Overlaps</function>は<varname>TRUE</varname>を"
+msgstr ""
+"次に示す図全てで、<function>ST_Overlaps</function>は<varname>TRUE</varname>を"
 "返します。"
 
 #. Tag: para
@@ -2062,7 +2079,8 @@ msgstr "<varname>MULTIPOINT</varname> / <varname>MULTIPOINT</varname>"
 msgid ""
 "A Point on a LineString is contained, but since it has lower dimension it "
 "does not overlap or cross."
-msgstr "ラインストリング上のポイントが含まますが、次元が低いのでオーバラップにもクロ"
+msgstr ""
+"ラインストリング上のポイントが含まますが、次元が低いのでオーバラップにもクロ"
 "スにもなりません。"
 
 #. Tag: programlisting
@@ -2095,7 +2113,8 @@ msgstr ""
 msgid ""
 "A LineString that partly covers a Polygon intersects and crosses, but does "
 "not overlap since it has different dimension."
-msgstr "部分的にポリゴンを覆うラインストリングはインタセクトもクロスもしますが、異な"
+msgstr ""
+"部分的にポリゴンを覆うラインストリングはインタセクトもクロスもしますが、異な"
 "り次元なのでオーバラップしません。"
 
 #. Tag: programlisting
@@ -2128,7 +2147,8 @@ msgstr ""
 msgid ""
 "Two Polygons that intersect but with neither contained by the other overlap, "
 "but do not cross because their intersection has the same dimension."
-msgstr "二つのポリゴンがインタセクトするものの一方が他方のオーバラップを含んでいませ"
+msgstr ""
+"二つのポリゴンがインタセクトするものの一方が他方のオーバラップを含んでいませ"
 "んが、インタセクトが同じ次元なのでクロスしません。"
 
 #. Tag: programlisting
@@ -2151,8 +2171,8 @@ msgid ""
 " t        | f       | t          | f            |     2 |     2 |       2"
 msgstr ""
 "SELECT ST_Overlaps(a,b) AS overlaps,       ST_Crosses(a,b) AS crosses,\n"
-"       ST_Intersects(a, b) AS intersects,  ST_Contains(b, a) AS b_contains_a,"
-"\n"
+"       ST_Intersects(a, b) AS intersects,  ST_Contains(b, a) AS "
+"b_contains_a,\n"
 "       ST_Dimension(a) AS dim_a, ST_Dimension(b) AS dim_b,\n"
 "       ST_Dimension(ST_Intersection(a,b)) AS dim_int\n"
 "FROM (SELECT ST_GeomFromText('POLYGON ((40 170, 90 30, 180 100, 40 170))') "
@@ -2161,8 +2181,8 @@ msgstr ""
 "AS b) As t;\n"
 "\n"
 " overlaps | crosses | intersects | b_contains_a | dim_a | dim_b | dim_int\n"
-"----------+---------+------------+--------------+-------+-------+-----------"
-"\n"
+"----------+---------+------------+--------------+-------+-------"
+"+-----------\n"
 " t        | f       | t          | f            |     2 |     2 |       2"
 
 #. Tag: para
@@ -2632,7 +2652,8 @@ msgstr "ST_Touches"
 msgid ""
 "Tests if two geometries have at least one point in common, but their "
 "interiors do not intersect."
-msgstr "二つのジオメトリが共通のポイントを少なくとも一つ持ち、かつ内部でインタセクト"
+msgstr ""
+"二つのジオメトリが共通のポイントを少なくとも一つ持ち、かつ内部でインタセクト"
 "しないかどうかをテストします。"
 
 #. Tag: funcprototype
@@ -2657,10 +2678,10 @@ msgid ""
 "relationship is always <varname>FALSE</varname>, since points do not have a "
 "boundary."
 msgstr ""
-"AとBがインタセクトするがAの内部とBの内部がインタセクトしない場合には<varname>"
-"TRUE</varname>を返します。AとBが少なくとも一つの共有点があり、共有点が少なく"
-"とも一つの境界の上にあることと同じです。ポイント/ポイント入力では、ポイントは"
-"境界を持たないため、常に<varname>FALSE</varname>を返します。"
+"AとBがインタセクトするがAの内部とBの内部がインタセクトしない場合には"
+"<varname>TRUE</varname>を返します。AとBが少なくとも一つの共有点があり、共有点"
+"が少なくとも一つの境界の上にあることと同じです。ポイント/ポイント入力では、ポ"
+"イントは境界を持たないため、常に<varname>FALSE</varname>を返します。"
 
 #. Tag: para
 #: reference_relationship.xml:1306
@@ -2718,7 +2739,8 @@ msgstr "&sqlmm_compliant; SQL-MM 3: 5.1.28"
 msgid ""
 "The <function>ST_Touches</function> predicate returns <varname>TRUE</"
 "varname> in the following examples."
-msgstr "次の例では<function>ST_Touches</function>述語は<varname>TRUE</varname>を返し"
+msgstr ""
+"次の例では<function>ST_Touches</function>述語は<varname>TRUE</varname>を返し"
 "ます。"
 
 #. Tag: programlisting
@@ -2765,7 +2787,8 @@ msgstr "ST_Within"
 msgid ""
 "Tests if no points of A lie in the exterior of B, and A and B have at least "
 "one interior point in common."
-msgstr "Bの外部にAのポイントが無く、かつAとBが内部に少なくとも一つのポイントを共有す"
+msgstr ""
+"Bの外部にAのポイントが無く、かつAとBが内部に少なくとも一つのポイントを共有す"
 "るかどうかをテストします。"
 
 #. Tag: funcprototype
@@ -2914,7 +2937,8 @@ msgstr "ST_3DDWithin"
 #: reference_relationship.xml:1510
 #, no-c-format
 msgid "Tests if two 3D geometries are within a given 3D distance"
-msgstr "二つの3次元ジオメトリが与えらえれた3次元距離内にあるかどうかをテストします。"
+msgstr ""
+"二つの3次元ジオメトリが与えらえれた3次元距離内にあるかどうかをテストします。"
 
 #. Tag: funcprototype
 #: reference_relationship.xml:1514
@@ -3026,7 +3050,8 @@ msgstr "ST_3DDFullyWithin"
 #: reference_relationship.xml:1570
 #, no-c-format
 msgid "Tests if two 3D geometries are entirely within a given 3D distance"
-msgstr "二つの3次元ジオメトリが完全に与えらえれた3次元距離内にあるかどうかをテストし"
+msgstr ""
+"二つの3次元ジオメトリが完全に与えらえれた3次元距離内にあるかどうかをテストし"
 "ます。"
 
 #. Tag: funcprototype
@@ -3113,7 +3138,8 @@ msgstr "ST_DFullyWithin"
 #: reference_relationship.xml:1626
 #, no-c-format
 msgid "Tests if two geometries are entirely within a given distance"
-msgstr "二つのジオメトリが完全に与えらえれた距離内にあるかどうかをテストします。"
+msgstr ""
+"二つのジオメトリが完全に与えらえれた距離内にあるかどうかをテストします。"
 
 #. Tag: funcprototype
 #: reference_relationship.xml:1631
@@ -3291,13 +3317,10 @@ msgstr "Availability: 1.5.0 ジオグラフィが導入されました。"
 #: reference_relationship.xml:1736
 #, no-c-format
 msgid ""
-"Enhanced: 2.1.0 improved speed for geography. See <ulink url=\"http://blog."
-"opengeo.org/2012/07/12/making-geography-faster/\">Making Geography faster</"
-"ulink> for details."
+"Enhanced: 2.1.0 improved speed for geography. See <ulink url=\"https://web."
+"archive.org/web/20160827203903/http://boundlessgeo.com/2012/07/making-"
+"geography-faster/\">Making Geography faster</ulink> for details."
 msgstr ""
-"Enhanced: 2.1.0で、ジオグラフィでの速度が向上しました。詳細については<ulink "
-"url=\"http://blog.opengeo.org/2012/07/12/making-geography-faster/\">Making "
-"Geography faster</ulink>を参照して下さい。"
 
 #. Tag: para
 #: reference_relationship.xml:1737
@@ -3486,6 +3509,16 @@ msgstr ""
 " st_pointinsidecircle\n"
 "------------------------\n"
 " t"
+
+#, no-c-format
+#~ msgid ""
+#~ "Enhanced: 2.1.0 improved speed for geography. See <ulink url=\"http://"
+#~ "blog.opengeo.org/2012/07/12/making-geography-faster/\">Making Geography "
+#~ "faster</ulink> for details."
+#~ msgstr ""
+#~ "Enhanced: 2.1.0で、ジオグラフィでの速度が向上しました。詳細については"
+#~ "<ulink url=\"http://blog.opengeo.org/2012/07/12/making-geography-faster/"
+#~ "\">Making Geography faster</ulink>を参照して下さい。"
 
 #, no-c-format
 #~ msgid "&sqlmm_compliant; SQL-MM 3: ?"

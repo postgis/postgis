@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PostGIS\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2022-07-14 02:04+0000\n"
+"POT-Creation-Date: 2026-12-21 17:11+0000\n"
 "PO-Revision-Date: 2018-07-23 18:00+0000\n"
 "Last-Translator: Regina Obe\n"
 "Language-Team: Korean (Korea) (http://www.transifex.com/postgis/postgis/"
@@ -69,12 +69,12 @@ msgstr "text <function>postgis_sfcgal_version</function>"
 #. Tag: title
 #: reference_sfcgal.xml:34 reference_sfcgal.xml:69 reference_sfcgal.xml:104
 #: reference_sfcgal.xml:143 reference_sfcgal.xml:193 reference_sfcgal.xml:270
-#: reference_sfcgal.xml:349 reference_sfcgal.xml:436 reference_sfcgal.xml:514
-#: reference_sfcgal.xml:579 reference_sfcgal.xml:649 reference_sfcgal.xml:741
-#: reference_sfcgal.xml:769 reference_sfcgal.xml:797 reference_sfcgal.xml:825
-#: reference_sfcgal.xml:855 reference_sfcgal.xml:961 reference_sfcgal.xml:1027
-#: reference_sfcgal.xml:1055 reference_sfcgal.xml:1115
-#: reference_sfcgal.xml:1213
+#: reference_sfcgal.xml:349 reference_sfcgal.xml:436 reference_sfcgal.xml:533
+#: reference_sfcgal.xml:598 reference_sfcgal.xml:668 reference_sfcgal.xml:760
+#: reference_sfcgal.xml:788 reference_sfcgal.xml:816 reference_sfcgal.xml:844
+#: reference_sfcgal.xml:874 reference_sfcgal.xml:980 reference_sfcgal.xml:1046
+#: reference_sfcgal.xml:1074 reference_sfcgal.xml:1134
+#: reference_sfcgal.xml:1232
 #, no-c-format
 msgid "Description"
 msgstr "설명"
@@ -87,9 +87,9 @@ msgstr "<para>실행중인 SFCGAL의 버전을 반환합니다.</para>"
 
 #. Tag: para
 #: reference_sfcgal.xml:38 reference_sfcgal.xml:106 reference_sfcgal.xml:195
-#: reference_sfcgal.xml:651 reference_sfcgal.xml:743 reference_sfcgal.xml:864
-#: reference_sfcgal.xml:1031 reference_sfcgal.xml:1057
-#: reference_sfcgal.xml:1117
+#: reference_sfcgal.xml:670 reference_sfcgal.xml:762 reference_sfcgal.xml:883
+#: reference_sfcgal.xml:1050 reference_sfcgal.xml:1076
+#: reference_sfcgal.xml:1136
 #, no-c-format
 msgid "Availability: 2.1.0"
 msgstr "2.1.0 버전부터 사용할 수 있습니다."
@@ -97,12 +97,12 @@ msgstr "2.1.0 버전부터 사용할 수 있습니다."
 #. Tag: para
 #: reference_sfcgal.xml:39 reference_sfcgal.xml:74 reference_sfcgal.xml:107
 #: reference_sfcgal.xml:146 reference_sfcgal.xml:196 reference_sfcgal.xml:273
-#: reference_sfcgal.xml:354 reference_sfcgal.xml:447 reference_sfcgal.xml:524
-#: reference_sfcgal.xml:587 reference_sfcgal.xml:652 reference_sfcgal.xml:744
-#: reference_sfcgal.xml:772 reference_sfcgal.xml:800 reference_sfcgal.xml:828
-#: reference_sfcgal.xml:865 reference_sfcgal.xml:971 reference_sfcgal.xml:1032
-#: reference_sfcgal.xml:1058 reference_sfcgal.xml:1118
-#: reference_sfcgal.xml:1216
+#: reference_sfcgal.xml:354 reference_sfcgal.xml:466 reference_sfcgal.xml:543
+#: reference_sfcgal.xml:606 reference_sfcgal.xml:671 reference_sfcgal.xml:763
+#: reference_sfcgal.xml:791 reference_sfcgal.xml:819 reference_sfcgal.xml:847
+#: reference_sfcgal.xml:884 reference_sfcgal.xml:990 reference_sfcgal.xml:1051
+#: reference_sfcgal.xml:1077 reference_sfcgal.xml:1137
+#: reference_sfcgal.xml:1235
 #, no-c-format
 msgid "&sfcgal_required;"
 msgstr "&sfcgal_required;"
@@ -110,11 +110,11 @@ msgstr "&sfcgal_required;"
 #. Tag: para
 #: reference_sfcgal.xml:40 reference_sfcgal.xml:75 reference_sfcgal.xml:109
 #: reference_sfcgal.xml:147 reference_sfcgal.xml:198 reference_sfcgal.xml:275
-#: reference_sfcgal.xml:356 reference_sfcgal.xml:525 reference_sfcgal.xml:589
-#: reference_sfcgal.xml:653 reference_sfcgal.xml:745 reference_sfcgal.xml:773
-#: reference_sfcgal.xml:801 reference_sfcgal.xml:829 reference_sfcgal.xml:1033
-#: reference_sfcgal.xml:1059 reference_sfcgal.xml:1119
-#: reference_sfcgal.xml:1217
+#: reference_sfcgal.xml:356 reference_sfcgal.xml:544 reference_sfcgal.xml:608
+#: reference_sfcgal.xml:672 reference_sfcgal.xml:764 reference_sfcgal.xml:792
+#: reference_sfcgal.xml:820 reference_sfcgal.xml:848 reference_sfcgal.xml:1052
+#: reference_sfcgal.xml:1078 reference_sfcgal.xml:1138
+#: reference_sfcgal.xml:1236
 #, no-c-format
 msgid "&Z_support;"
 msgstr "&Z_support;"
@@ -122,10 +122,10 @@ msgstr "&Z_support;"
 #. Tag: para
 #: reference_sfcgal.xml:41 reference_sfcgal.xml:76 reference_sfcgal.xml:110
 #: reference_sfcgal.xml:148 reference_sfcgal.xml:199 reference_sfcgal.xml:276
-#: reference_sfcgal.xml:357 reference_sfcgal.xml:526 reference_sfcgal.xml:654
-#: reference_sfcgal.xml:746 reference_sfcgal.xml:774 reference_sfcgal.xml:802
-#: reference_sfcgal.xml:830 reference_sfcgal.xml:1060 reference_sfcgal.xml:1120
-#: reference_sfcgal.xml:1218
+#: reference_sfcgal.xml:357 reference_sfcgal.xml:545 reference_sfcgal.xml:673
+#: reference_sfcgal.xml:765 reference_sfcgal.xml:793 reference_sfcgal.xml:821
+#: reference_sfcgal.xml:849 reference_sfcgal.xml:1079 reference_sfcgal.xml:1139
+#: reference_sfcgal.xml:1237
 #, no-c-format
 msgid "&P_support;"
 msgstr "&P_support;"
@@ -133,10 +133,10 @@ msgstr "&P_support;"
 #. Tag: para
 #: reference_sfcgal.xml:42 reference_sfcgal.xml:77 reference_sfcgal.xml:111
 #: reference_sfcgal.xml:149 reference_sfcgal.xml:200 reference_sfcgal.xml:277
-#: reference_sfcgal.xml:358 reference_sfcgal.xml:527 reference_sfcgal.xml:655
-#: reference_sfcgal.xml:747 reference_sfcgal.xml:775 reference_sfcgal.xml:803
-#: reference_sfcgal.xml:831 reference_sfcgal.xml:1061 reference_sfcgal.xml:1121
-#: reference_sfcgal.xml:1219
+#: reference_sfcgal.xml:358 reference_sfcgal.xml:546 reference_sfcgal.xml:674
+#: reference_sfcgal.xml:766 reference_sfcgal.xml:794 reference_sfcgal.xml:822
+#: reference_sfcgal.xml:850 reference_sfcgal.xml:1080 reference_sfcgal.xml:1140
+#: reference_sfcgal.xml:1238
 #, no-c-format
 msgid "&T_support;"
 msgstr "&T_support;"
@@ -144,9 +144,9 @@ msgstr "&T_support;"
 #. Tag: title
 #: reference_sfcgal.xml:45 reference_sfcgal.xml:80 reference_sfcgal.xml:120
 #: reference_sfcgal.xml:170 reference_sfcgal.xml:317 reference_sfcgal.xml:407
-#: reference_sfcgal.xml:491 reference_sfcgal.xml:553 reference_sfcgal.xml:623
-#: reference_sfcgal.xml:718 reference_sfcgal.xml:1004 reference_sfcgal.xml:1188
-#: reference_sfcgal.xml:1231
+#: reference_sfcgal.xml:510 reference_sfcgal.xml:572 reference_sfcgal.xml:642
+#: reference_sfcgal.xml:737 reference_sfcgal.xml:1023 reference_sfcgal.xml:1207
+#: reference_sfcgal.xml:1250
 #, no-c-format
 msgid "See Also"
 msgstr "참고"
@@ -215,10 +215,10 @@ msgstr ""
 
 #. Tag: title
 #: reference_sfcgal.xml:114 reference_sfcgal.xml:153 reference_sfcgal.xml:204
-#: reference_sfcgal.xml:281 reference_sfcgal.xml:371 reference_sfcgal.xml:451
-#: reference_sfcgal.xml:530 reference_sfcgal.xml:592 reference_sfcgal.xml:658
-#: reference_sfcgal.xml:868 reference_sfcgal.xml:975 reference_sfcgal.xml:1064
-#: reference_sfcgal.xml:1124
+#: reference_sfcgal.xml:281 reference_sfcgal.xml:371 reference_sfcgal.xml:470
+#: reference_sfcgal.xml:549 reference_sfcgal.xml:611 reference_sfcgal.xml:677
+#: reference_sfcgal.xml:887 reference_sfcgal.xml:994 reference_sfcgal.xml:1083
+#: reference_sfcgal.xml:1143
 #, no-c-format
 msgid "Examples"
 msgstr "예시"
@@ -373,7 +373,7 @@ msgstr ""
 
 #. Tag: para
 #: reference_sfcgal.xml:205 reference_sfcgal.xml:282 reference_sfcgal.xml:372
-#: reference_sfcgal.xml:659
+#: reference_sfcgal.xml:678
 #, no-c-format
 msgid ""
 "3D images were generated using PostGIS <xref linkend=\"ST_AsX3D\"/> and "
@@ -607,8 +607,8 @@ msgid "Returns that part of geom1 that is not part of geom2."
 msgstr "geom2의 일부분이 아닌 geom1의 부분을 반환합니다."
 
 #. Tag: para
-#: reference_sfcgal.xml:272 reference_sfcgal.xml:352 reference_sfcgal.xml:523
-#: reference_sfcgal.xml:799 reference_sfcgal.xml:827 reference_sfcgal.xml:1215
+#: reference_sfcgal.xml:272 reference_sfcgal.xml:352 reference_sfcgal.xml:542
+#: reference_sfcgal.xml:818 reference_sfcgal.xml:846 reference_sfcgal.xml:1234
 #, no-c-format
 msgid "Availability: 2.2.0"
 msgstr "2.2.0 버전부터 사용할 수 있습니다."
@@ -759,36 +759,61 @@ msgstr ""
 #: reference_sfcgal.xml:438
 #, no-c-format
 msgid ""
-"Assume we are given a set S of points in 2D [...] and we would like to have "
-"something like \"the shape formed by these points\". This is quite a vague "
-"notion and there are probably many possible interpretations, the α-shape "
-"being one of them. Alpha shapes can be used for shape reconstruction from a "
-"dense unorganized set of data points. Indeed, an α-shape is demarcated by a "
-"frontier, which is a linear approximation of the original shape [1]. [1] F. "
-"Bernardini and C. Bajaj. Sampling and reconstructing manifolds using alpha-"
-"shapes. Technical Report CSD-TR-97-013, Dept. Comput. Sci., Purdue Univ., "
-"West Lafayette, IN, 1997. Source: <ulink url=\"https://doc.cgal.org/latest/"
-"Alpha_shapes_2/index.html#Chapter_2D_Alpha_Shapes\">CGAL ALpha Shapes</"
-"ulink> This function compute the concave hull of a set of geometry, but "
-"using CGAL and a different algorithm than ST_ConcaveHull performed by the "
-"GEOS module. See : <ulink url=\"http://lin-ear-th-inking.blogspot."
-"com/2022/01/concave-hulls-in-jts.html\">Concave Hulls in JTS</ulink>"
+"Computes the <ulink url=\"https://en.wikipedia.org/wiki/Alpha_shape\">Alpha-"
+"Shape</ulink> of the points in a geometry. An alpha-shape is a polygonal "
+"geometry enclosing all the points in the input. The \"closeness of fit\" of "
+"the result is controlled by the <varname>alpha</varname> parameter, which "
+"can have values from 0 to infinity. Smaller alpha values produce more "
+"concave results. Alpha values greater than some data-dependent value produce "
+"the convex hull of the input."
 msgstr ""
 
 #. Tag: para
-#: reference_sfcgal.xml:446 reference_sfcgal.xml:970
+#: reference_sfcgal.xml:448
+#, no-c-format
+msgid ""
+"Following the CGAL implementation, the alpha value is the <emphasis>square</"
+"emphasis> of the radius of the disc used in the Alpha-Shape algorithm to "
+"\"erode\" the Delaunay Triangulation of the input points. See <ulink "
+"url=\"https://doc.cgal.org/latest/Alpha_shapes_2/index."
+"html#Chapter_2D_Alpha_Shapes\">CGAL Alpha-Shapes</ulink> for more "
+"information. This is different from the original definition of alpha-shapes, "
+"which defines alpha as the radius of the eroding disc."
+msgstr ""
+
+#. Tag: para
+#: reference_sfcgal.xml:457
+#, no-c-format
+msgid ""
+"The computed shape does not contain holes unless the optional "
+"<varname>allow_holes</varname> argument is specified as true."
+msgstr ""
+
+#. Tag: para
+#: reference_sfcgal.xml:460
+#, no-c-format
+msgid ""
+"This function effectively computes a concave hull of a geometry in a similar "
+"way to <xref linkend=\"ST_ConcaveHull\"/>, but uses CGAL and a different "
+"algorithm."
+msgstr ""
+
+#. Tag: para
+#: reference_sfcgal.xml:465 reference_sfcgal.xml:989
 #, no-c-format
 msgid "Availability: 3.3.0 - requires SFCGAL &gt;= 1.4.1."
 msgstr ""
 
 #. Tag: para
-#: reference_sfcgal.xml:458
+#: reference_sfcgal.xml:477
 #, no-c-format
-msgid "Concave Hull of a MultiPoint (same example As ST_OptimalAlphaShape)"
+msgid ""
+"Alpha-shape of a MultiPoint (same example As <xref "
+"linkend=\"ST_OptimalAlphaShape\"/>)"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_sfcgal.xml:461
+#: reference_sfcgal.xml:480
 #, no-c-format
 msgid ""
 "SELECT ST_AsText(ST_AlphaShape('MULTIPOINT((63 84),(76 88),(68 73),(53 18),"
@@ -808,25 +833,25 @@ msgid ""
 msgstr ""
 
 #. Tag: screen
-#: reference_sfcgal.xml:462
+#: reference_sfcgal.xml:481
 #, no-c-format
 msgid ""
-"POLYGON((89 53,91 50,87 42,90 30,88 29,84 19,78 16,73 16,65 16,53 18,43 "
-"19,37 23,30 22,28 33,23 36,26 44,27 54,23 60,24 67,\n"
-"          27 77,24 82,26 85,34 86,39 88,45 90,49 95,52 98,57 97,64 97,72 "
-"95,76 88,75 84,83 72,85 71,88 58,89 53))"
+"POLYGON((89 53,91 50,87 42,90 30,88 29,84 19,78 16,73 16,65 16,53 18,43 19,\n"
+"37 23,30 22,28 33,23 36,26 44,27 54,23 60,24 67,27 77,\n"
+"24 82,26 85,34 86,39 88,45 90,49 95,52 98,57 97,\n"
+"64 97,72 95,76 88,75 84,83 72,85 71,88 58,89 53))"
 msgstr ""
 
 #. Tag: para
-#: reference_sfcgal.xml:470
+#: reference_sfcgal.xml:489
 #, no-c-format
 msgid ""
-"Concave Hull of a MultiPoint, allowing holes (same example as "
-"ST_OptimalAlphaShape)"
+"Alpha-shape of a MultiPoint, allowing holes (same example as <xref "
+"linkend=\"ST_OptimalAlphaShape\"/>)"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_sfcgal.xml:473
+#: reference_sfcgal.xml:492
 #, no-c-format
 msgid ""
 "SELECT ST_AsText(ST_AlphaShape('MULTIPOINT((63 84),(76 88),(68 73),(53 18),"
@@ -845,29 +870,31 @@ msgid ""
 msgstr ""
 
 #. Tag: screen
-#: reference_sfcgal.xml:474
+#: reference_sfcgal.xml:493
 #, no-c-format
 msgid ""
-"POLYGON((89 53,91 50,87 42,90 30,88 29,84 19,78 16,73 16,65 16,53 18,43 "
-"19,37 23,30 22,28 33,23 36,26 44,27 54,23 60,24 67,27 77,24 82,26 85,34 "
-"86,39 88,45 90,49 95,52 98,57 97,64 97,72 95,76 88,75 84,83 72,85 71,88 "
-"58,89 53),\n"
-"              (36 61,36 68,40 75,43 80,50 86,60 81,68 73,77 67,81 60,82 "
-"54,81 47,78 43,76 27,62 22,54 32,48 34,44 42,38 46,36 61))"
+"POLYGON((89 53,91 50,87 42,90 30,84 19,78 16,73 16,65 16,53 18,43 19,30 "
+"22,28 33,23 36,\n"
+"26 44,27 54,23 60,24 67,27 77,24 82,26 85,34 86,39 88,45 90,49 95,52 98,57 "
+"97,64 97,72 95,\n"
+"76 88,75 84,83 72,85 71,88 58,89 53),(36 61,36 68,40 75,43 80,60 81,68 73,77 "
+"67,\n"
+"81 60,82 54,81 47,78 43,76 27,62 22,54 32,44 42,38 46,36 61))"
 msgstr ""
 
 #. Tag: para
-#: reference_sfcgal.xml:483
+#: reference_sfcgal.xml:502
 #, no-c-format
 msgid ""
-"Concave Hull of a MultiPoint, allowing holes (same example as ST_ConcaveHull)"
+"Alpha-shape of a MultiPoint, allowing holes (same example as <xref "
+"linkend=\"ST_ConcaveHull\"/>)"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_sfcgal.xml:486
+#: reference_sfcgal.xml:505
 #, no-c-format
 msgid ""
-"SELECT ST_AlphaShape(\n"
+"SELECT ST_AsText(ST_AlphaShape(\n"
 "            'MULTIPOINT ((132 64), (114 64), (99 64), (81 64), (63 64), (57 "
 "49), (52 36), (46 20), (37 20), (26 20), (32 36), (39 55), (43 69), (50 84), "
 "(57 100), (63 118), (68 133), (74 149), (81 164), (88 180), (101 180), (112 "
@@ -881,41 +908,44 @@ msgid ""
 "98), (126 104), (132 113), (128 127), (117 122), (112 133), (119 144), (108 "
 "147), (119 153), (110 171), (103 164), (92 171), (86 160), (88 142), (79 "
 "140), (72 124), (83 131), (79 118), (68 113), (63 102), (68 93), (35 45))'::"
-"geometry,102.2, true);"
+"geometry,102.2, true));"
 msgstr ""
 
 #. Tag: screen
-#: reference_sfcgal.xml:487
+#: reference_sfcgal.xml:506
 #, no-c-format
 msgid ""
-"POLYGON((134 80,136 75,130 63,135 45,132 44,126 28,117 24,110 24,98 24,80 "
-"27,82 39,72 51,60 48,56 34,52 52,42 50,\n"
-"                34 54,39 66,40 81,34 90,36 100,40 116,36 123,39 128,51 "
-"129,58 132,68 135,74 142,78 147,86 146,96 146,\n"
-"                108 142,114 132,112 126,112 116,116 110,120 108,125 108,128 "
-"106,125 96,132 87,134 80))"
+"POLYGON((26 20,32 36,35 45,39 55,43 69,50 84,57 100,63 118,68 133,74 149,81 "
+"164,88 180,\n"
+"                                                101 180,112 180,119 164,126 "
+"149,132 131,139 113,143 100,150 84,157 69,163 51,168 36,\n"
+"                                                174 20,163 20,150 20,143 "
+"36,139 49,132 64,114 64,99 64,90 69,81 64,63 64,57 49,52 36,46 20,37 20,26 "
+"20),\n"
+"                                                (74 93,81 109,88 124,92 "
+"138,103 138,110 122,114 109,121 96,112 82,99 82,83 82,74 93))"
 msgstr ""
 
 #. Tag: para
-#: reference_sfcgal.xml:492
+#: reference_sfcgal.xml:511
 #, no-c-format
 msgid ", <xref linkend=\"ST_OptimalAlphaShape\"/>"
 msgstr ""
 
 #. Tag: refname
-#: reference_sfcgal.xml:499
+#: reference_sfcgal.xml:518
 #, no-c-format
 msgid "ST_ApproximateMedialAxis"
 msgstr "ST_ApproximateMedialAxis"
 
 #. Tag: refpurpose
-#: reference_sfcgal.xml:501
+#: reference_sfcgal.xml:520
 #, no-c-format
 msgid "Compute the approximate medial axis of an areal geometry."
 msgstr "면 도형의 근사 중심축을 계산합니다."
 
 #. Tag: funcprototype
-#: reference_sfcgal.xml:506
+#: reference_sfcgal.xml:525
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_ApproximateMedialAxis</function></funcdef> "
@@ -925,7 +955,7 @@ msgstr ""
 "<paramdef><type>geometry</type> <parameter>geom</parameter></paramdef>"
 
 #. Tag: para
-#: reference_sfcgal.xml:516
+#: reference_sfcgal.xml:535
 #, no-c-format
 msgid ""
 "Return an approximate medial axis for the areal input based on its straight "
@@ -939,7 +969,7 @@ msgstr ""
 "를 둘러싼 래퍼(wrapper)에 불과합니다."
 
 #. Tag: programlisting
-#: reference_sfcgal.xml:531
+#: reference_sfcgal.xml:550
 #, no-c-format
 msgid ""
 "SELECT ST_ApproximateMedialAxis(ST_GeomFromText('POLYGON (( 190 190, 10 190, "
@@ -949,26 +979,26 @@ msgstr ""
 "10 10, 190 10, 190 20, 160 30, 60 30, 60 130, 190 140, 190 190 ))'));"
 
 #. Tag: para
-#: reference_sfcgal.xml:542
+#: reference_sfcgal.xml:561
 #, no-c-format
 msgid "A polygon and its approximate medial axis"
 msgstr "폴리곤과 그 근사 중심축"
 
 #. Tag: refname
-#: reference_sfcgal.xml:562
+#: reference_sfcgal.xml:581
 #, no-c-format
 msgid "ST_ConstrainedDelaunayTriangles"
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_sfcgal.xml:564
+#: reference_sfcgal.xml:583
 #, no-c-format
 msgid ""
 "Return a constrained Delaunay triangulation around the given input geometry."
 msgstr ""
 
 #. Tag: funcprototype
-#: reference_sfcgal.xml:571
+#: reference_sfcgal.xml:590
 #, fuzzy, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_ConstrainedDelaunayTriangles</function></"
@@ -979,7 +1009,7 @@ msgstr ""
 "<paramdef><type>geometry</type> <parameter>geom</parameter></paramdef>"
 
 #. Tag: para
-#: reference_sfcgal.xml:581
+#: reference_sfcgal.xml:600
 #, no-c-format
 msgid ""
 "Return a <ulink url=\"https://en.wikipedia.org/wiki/"
@@ -988,19 +1018,19 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_sfcgal.xml:588
+#: reference_sfcgal.xml:607
 #, fuzzy, no-c-format
 msgid "Availability: 3.0.0"
 msgstr "2.1.0 버전부터 사용할 수 있습니다."
 
 #. Tag: para
-#: reference_sfcgal.xml:602
+#: reference_sfcgal.xml:621
 #, no-c-format
 msgid "ST_ConstrainedDelaunayTriangles of 2 polygons"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_sfcgal.xml:605
+#: reference_sfcgal.xml:624
 #, no-c-format
 msgid ""
 "select ST_ConstrainedDelaunayTriangles(\n"
@@ -1013,13 +1043,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_sfcgal.xml:612
+#: reference_sfcgal.xml:631
 #, no-c-format
 msgid "of 2 polygons. Triangle edges cross polygon boundaries."
 msgstr ""
 
 #. Tag: programlisting
-#: reference_sfcgal.xml:615
+#: reference_sfcgal.xml:634
 #, no-c-format
 msgid ""
 "select ST_DelaunayTriangles(\n"
@@ -1032,7 +1062,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_sfcgal.xml:624
+#: reference_sfcgal.xml:643
 #, fuzzy, no-c-format
 msgid ""
 ", <xref linkend=\"ST_Tesselate\"/>, <xref linkend=\"ST_ConcaveHull\"/>, "
@@ -1042,19 +1072,19 @@ msgstr ""
 "linkend=\"ST_Area\"/>"
 
 #. Tag: refname
-#: reference_sfcgal.xml:631
+#: reference_sfcgal.xml:650
 #, no-c-format
 msgid "ST_Extrude"
 msgstr "ST_Extrude"
 
 #. Tag: refpurpose
-#: reference_sfcgal.xml:633
+#: reference_sfcgal.xml:652
 #, no-c-format
 msgid "Extrude a surface to a related volume"
 msgstr "표면을 관련 입체로 돌출시킵니다."
 
 #. Tag: funcprototype
-#: reference_sfcgal.xml:638
+#: reference_sfcgal.xml:657
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_Extrude</function></funcdef> "
@@ -1070,7 +1100,7 @@ msgstr ""
 "<paramdef><type>float</type> <parameter>z</parameter></paramdef>"
 
 #. Tag: programlisting
-#: reference_sfcgal.xml:666
+#: reference_sfcgal.xml:685
 #, no-c-format
 msgid ""
 "SELECT ST_Buffer(ST_GeomFromText('POINT(100 90)'),\n"
@@ -1080,13 +1110,13 @@ msgstr ""
 "  50, 'quad_segs=2'),0,0,30);"
 
 #. Tag: para
-#: reference_sfcgal.xml:672
+#: reference_sfcgal.xml:691
 #, no-c-format
 msgid "Original octagon formed from buffering point"
 msgstr "버퍼를 적용한 포인트에서 생성된 원본 팔각형"
 
 #. Tag: programlisting
-#: reference_sfcgal.xml:677
+#: reference_sfcgal.xml:696
 #, no-c-format
 msgid ""
 "ST_Extrude(ST_Buffer(ST_GeomFromText('POINT(100 90)'),\n"
@@ -1096,7 +1126,7 @@ msgstr ""
 " 50, 'quad_segs=2'),0,0,30);"
 
 #. Tag: para
-#: reference_sfcgal.xml:683
+#: reference_sfcgal.xml:702
 #, no-c-format
 msgid "Hexagon extruded 30 units along Z produces a PolyhedralSurfaceZ"
 msgstr ""
@@ -1104,19 +1134,19 @@ msgstr ""
 "성합니다."
 
 #. Tag: programlisting
-#: reference_sfcgal.xml:691
+#: reference_sfcgal.xml:710
 #, no-c-format
 msgid "SELECT ST_GeomFromText('LINESTRING(50 50, 100 90, 95 150)')"
 msgstr "SELECT ST_GeomFromText('LINESTRING(50 50, 100 90, 95 150)')"
 
 #. Tag: para
-#: reference_sfcgal.xml:697
+#: reference_sfcgal.xml:716
 #, no-c-format
 msgid "Original linestring"
 msgstr "원본 라인스트링"
 
 #. Tag: programlisting
-#: reference_sfcgal.xml:702
+#: reference_sfcgal.xml:721
 #, no-c-format
 msgid ""
 "SELECT ST_Extrude(\n"
@@ -1126,7 +1156,7 @@ msgstr ""
 " ST_GeomFromText('LINESTRING(50 50, 100 90, 95 150)'),0,0,10));"
 
 #. Tag: para
-#: reference_sfcgal.xml:708
+#: reference_sfcgal.xml:727
 #, no-c-format
 msgid "LineString Extruded along Z produces a PolyhedralSurfaceZ"
 msgstr ""
@@ -1134,19 +1164,19 @@ msgstr ""
 "다."
 
 #. Tag: refname
-#: reference_sfcgal.xml:726
+#: reference_sfcgal.xml:745
 #, no-c-format
 msgid "ST_ForceLHR"
 msgstr "ST_ForceLHR"
 
 #. Tag: refpurpose
-#: reference_sfcgal.xml:728
+#: reference_sfcgal.xml:747
 #, no-c-format
 msgid "Force LHR orientation"
 msgstr "LHR(Left Hand Reverse; 시계 방향) 방향을 강제합니다."
 
 #. Tag: funcprototype
-#: reference_sfcgal.xml:733
+#: reference_sfcgal.xml:752
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_ForceLHR</function></funcdef> "
@@ -1156,19 +1186,19 @@ msgstr ""
 "<paramdef><type>geometry</type> <parameter>geom</parameter></paramdef>"
 
 #. Tag: refname
-#: reference_sfcgal.xml:754
+#: reference_sfcgal.xml:773
 #, no-c-format
 msgid "ST_IsPlanar"
 msgstr "ST_IsPlanar"
 
 #. Tag: refpurpose
-#: reference_sfcgal.xml:756
+#: reference_sfcgal.xml:775
 #, no-c-format
 msgid "Check if a surface is or not planar"
 msgstr "표면이 평면인지 아닌지 확인합니다."
 
 #. Tag: funcprototype
-#: reference_sfcgal.xml:761
+#: reference_sfcgal.xml:780
 #, no-c-format
 msgid ""
 "<funcdef>boolean <function>ST_IsPlanar</function></funcdef> "
@@ -1178,7 +1208,7 @@ msgstr ""
 "<paramdef><type>geometry</type> <parameter>geom</parameter></paramdef>"
 
 #. Tag: para
-#: reference_sfcgal.xml:771
+#: reference_sfcgal.xml:790
 #, no-c-format
 msgid ""
 "Availability: 2.2.0: This was documented in 2.1.0 but got accidentally left "
@@ -1188,19 +1218,19 @@ msgstr ""
 "에서는 실수로 빠졌습니다."
 
 #. Tag: refname
-#: reference_sfcgal.xml:782
+#: reference_sfcgal.xml:801
 #, no-c-format
 msgid "ST_IsSolid"
 msgstr "ST_IsSolid"
 
 #. Tag: refpurpose
-#: reference_sfcgal.xml:784
+#: reference_sfcgal.xml:803
 #, no-c-format
 msgid "Test if the geometry is a solid. No validity check is performed."
 msgstr "도형이 입체인지 테스트합니다. 어떤 유효성 검사도 수행하지 않습니다."
 
 #. Tag: funcprototype
-#: reference_sfcgal.xml:789
+#: reference_sfcgal.xml:808
 #, no-c-format
 msgid ""
 "<funcdef>boolean <function>ST_IsSolid</function></funcdef> "
@@ -1208,13 +1238,13 @@ msgid ""
 msgstr ""
 
 #. Tag: refname
-#: reference_sfcgal.xml:810
+#: reference_sfcgal.xml:829
 #, no-c-format
 msgid "ST_MakeSolid"
 msgstr "ST_MakeSolid"
 
 #. Tag: refpurpose
-#: reference_sfcgal.xml:812
+#: reference_sfcgal.xml:831
 #, no-c-format
 msgid ""
 "Cast the geometry into a solid. No check is performed. To obtain a valid "
@@ -1225,7 +1255,7 @@ msgstr ""
 "얻으려면, 입력 도형이 닫힌 다면체 표면 또는 닫힌 TIN이어야만 합니다."
 
 #. Tag: funcprototype
-#: reference_sfcgal.xml:817
+#: reference_sfcgal.xml:836
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_MakeSolid</function></funcdef> "
@@ -1233,19 +1263,19 @@ msgid ""
 msgstr ""
 
 #. Tag: refname
-#: reference_sfcgal.xml:839
+#: reference_sfcgal.xml:858
 #, no-c-format
 msgid "ST_MinkowskiSum"
 msgstr "ST_MinkowskiSum"
 
 #. Tag: refpurpose
-#: reference_sfcgal.xml:841
+#: reference_sfcgal.xml:860
 #, no-c-format
 msgid "Performs Minkowski sum"
 msgstr "민코프스키 합계를 수행합니다."
 
 #. Tag: funcprototype
-#: reference_sfcgal.xml:846
+#: reference_sfcgal.xml:865
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_MinkowskiSum</function></funcdef> "
@@ -1257,7 +1287,7 @@ msgstr ""
 "<paramdef><type>geometry</type> <parameter>geom2</parameter></paramdef>"
 
 #. Tag: para
-#: reference_sfcgal.xml:857
+#: reference_sfcgal.xml:876
 #, no-c-format
 msgid ""
 "This function performs a 2D minkowski sum of a point, line or polygon with a "
@@ -1267,7 +1297,7 @@ msgstr ""
 "니다."
 
 #. Tag: para
-#: reference_sfcgal.xml:858
+#: reference_sfcgal.xml:877
 #, no-c-format
 msgid ""
 "A minkowski sum of two geometries A and B is the set of all points that are "
@@ -1282,7 +1312,7 @@ msgstr ""
 "addition</ulink> 을 참조하십시오."
 
 #. Tag: para
-#: reference_sfcgal.xml:859
+#: reference_sfcgal.xml:878
 #, no-c-format
 msgid ""
 "The first parameter can be any 2D geometry (point, linestring, polygon). If "
@@ -1296,7 +1326,7 @@ msgstr ""
 "차원 폴리곤이어야만 합니다."
 
 #. Tag: para
-#: reference_sfcgal.xml:861
+#: reference_sfcgal.xml:880
 #, no-c-format
 msgid ""
 "Implementation utilizes <ulink url=\"http://doc.cgal.org/latest/"
@@ -1306,7 +1336,7 @@ msgstr ""
 "2D Minkowskisum</ulink> 을 활용합니다."
 
 #. Tag: para
-#: reference_sfcgal.xml:869
+#: reference_sfcgal.xml:888
 #, no-c-format
 msgid ""
 "Minkowski Sum of Linestring and circle polygon where Linestring cuts thru "
@@ -1316,19 +1346,19 @@ msgstr ""
 "계"
 
 #. Tag: para
-#: reference_sfcgal.xml:881 reference_sfcgal.xml:916
+#: reference_sfcgal.xml:900 reference_sfcgal.xml:935
 #, no-c-format
 msgid "Before Summing"
 msgstr "합계 전"
 
 #. Tag: para
-#: reference_sfcgal.xml:893
+#: reference_sfcgal.xml:912
 #, no-c-format
 msgid "After summing"
 msgstr "합계 후"
 
 #. Tag: programlisting
-#: reference_sfcgal.xml:902
+#: reference_sfcgal.xml:921
 #, fuzzy, no-c-format
 msgid ""
 "SELECT ST_MinkowskiSum(line, circle))\n"
@@ -1382,20 +1412,20 @@ msgstr ""
 "65.8527096604838,30 59.9999999999999)))"
 
 #. Tag: para
-#: reference_sfcgal.xml:904
+#: reference_sfcgal.xml:923
 #, no-c-format
 msgid "Minkowski Sum of a polygon and multipoint"
 msgstr "폴리곤과 멀티 포인트의 민코프스키 합계"
 
 #. Tag: para
-#: reference_sfcgal.xml:928
+#: reference_sfcgal.xml:947
 #, no-c-format
 msgid ""
 "After summing: polygon is duplicated and translated to position of points"
 msgstr "합계 후: 폴리곤을 복제해서 포인트의 위치로 번역합니다."
 
 #. Tag: programlisting
-#: reference_sfcgal.xml:937
+#: reference_sfcgal.xml:956
 #, no-c-format
 msgid ""
 "SELECT ST_MinkowskiSum(mp, poly)\n"
@@ -1423,13 +1453,13 @@ msgstr ""
 "    )"
 
 #. Tag: refname
-#: reference_sfcgal.xml:944
+#: reference_sfcgal.xml:963
 #, no-c-format
 msgid "ST_OptimalAlphaShape"
 msgstr ""
 
 #. Tag: refpurpose
-#: reference_sfcgal.xml:946
+#: reference_sfcgal.xml:965
 #, no-c-format
 msgid ""
 "Computes a possible concave geometry using the CGAL Alpha Shapes algorithm "
@@ -1437,7 +1467,7 @@ msgid ""
 msgstr ""
 
 #. Tag: funcprototype
-#: reference_sfcgal.xml:951
+#: reference_sfcgal.xml:970
 #, no-c-format
 msgid ""
 "<funcdef>geometry<function>ST_OptimalAlphaShape</function></funcdef> "
@@ -1448,7 +1478,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_sfcgal.xml:963
+#: reference_sfcgal.xml:982
 #, no-c-format
 msgid ""
 "Computes the \"optimal\" alpha-shapes of the set of geometry. CGAL can "
@@ -1461,13 +1491,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_sfcgal.xml:982
+#: reference_sfcgal.xml:1001
 #, no-c-format
 msgid "Concave Hull of a MultiPoint (same example as ST_AlphaShape)"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_sfcgal.xml:985
+#: reference_sfcgal.xml:1004
 #, no-c-format
 msgid ""
 "SELECT ST_AsText(ST_OptimalAlphaShape('MULTIPOINT((63 84),(76 88),(68 73),"
@@ -1486,7 +1516,7 @@ msgid ""
 msgstr ""
 
 #. Tag: screen
-#: reference_sfcgal.xml:986
+#: reference_sfcgal.xml:1005
 #, no-c-format
 msgid ""
 "POLYGON((89 53,91 50,87 42,90 30,88 29,84 19,78 16,73 16,65 16,53 18,43 "
@@ -1497,14 +1527,14 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_sfcgal.xml:995
+#: reference_sfcgal.xml:1014
 #, no-c-format
 msgid ""
 "Concave Hull of a MultiPoint, allowing holes (same example as ST_AlphaShape)"
 msgstr ""
 
 #. Tag: programlisting
-#: reference_sfcgal.xml:998
+#: reference_sfcgal.xml:1017
 #, no-c-format
 msgid ""
 "SELECT ST_AsText(ST_OptimalAlphaShape('MULTIPOINT((63 84),(76 88),(68 73),"
@@ -1523,7 +1553,7 @@ msgid ""
 msgstr ""
 
 #. Tag: screen
-#: reference_sfcgal.xml:999
+#: reference_sfcgal.xml:1018
 #, no-c-format
 msgid ""
 "POLYGON((89 53,91 50,87 42,90 30,88 29,84 19,78 16,73 16,65 16,53 18,43 "
@@ -1535,25 +1565,25 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: reference_sfcgal.xml:1005
+#: reference_sfcgal.xml:1024
 #, no-c-format
 msgid ", <xref linkend=\"ST_AlphaShape\"/>"
 msgstr ""
 
 #. Tag: refname
-#: reference_sfcgal.xml:1012
+#: reference_sfcgal.xml:1031
 #, no-c-format
 msgid "ST_Orientation"
 msgstr "ST_Orientation"
 
 #. Tag: refpurpose
-#: reference_sfcgal.xml:1014
+#: reference_sfcgal.xml:1033
 #, no-c-format
 msgid "Determine surface orientation"
 msgstr "표면의 방향(orientation)을 결정합니다."
 
 #. Tag: funcprototype
-#: reference_sfcgal.xml:1019
+#: reference_sfcgal.xml:1038
 #, no-c-format
 msgid ""
 "<funcdef>integer <function>ST_Orientation</function></funcdef> "
@@ -1563,7 +1593,7 @@ msgstr ""
 "<paramdef><type>geometry</type> <parameter>geom</parameter></paramdef>"
 
 #. Tag: para
-#: reference_sfcgal.xml:1029
+#: reference_sfcgal.xml:1048
 #, no-c-format
 msgid ""
 "The function only applies to polygons. It returns -1 if the polygon is "
@@ -1573,19 +1603,19 @@ msgstr ""
 "면 1을 반환합니다."
 
 #. Tag: refname
-#: reference_sfcgal.xml:1040
+#: reference_sfcgal.xml:1059
 #, no-c-format
 msgid "ST_StraightSkeleton"
 msgstr "ST_StraightSkeleton"
 
 #. Tag: refpurpose
-#: reference_sfcgal.xml:1042
+#: reference_sfcgal.xml:1061
 #, no-c-format
 msgid "Compute a straight skeleton from a geometry"
 msgstr "도형으로부터 직선 골격(straight skeleton)을 계산합니다."
 
 #. Tag: funcprototype
-#: reference_sfcgal.xml:1047
+#: reference_sfcgal.xml:1066
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_StraightSkeleton</function></funcdef> "
@@ -1595,7 +1625,7 @@ msgstr ""
 "<paramdef><type>geometry</type> <parameter>geom</parameter></paramdef>"
 
 #. Tag: programlisting
-#: reference_sfcgal.xml:1065
+#: reference_sfcgal.xml:1084
 #, no-c-format
 msgid ""
 "SELECT ST_StraightSkeleton(ST_GeomFromText('POLYGON (( 190 190, 10 190, 10 "
@@ -1605,25 +1635,25 @@ msgstr ""
 "10, 190 10, 190 20, 160 30, 60 30, 60 130, 190 140, 190 190 ))'));"
 
 #. Tag: para
-#: reference_sfcgal.xml:1076 reference_sfcgal.xml:1163
+#: reference_sfcgal.xml:1095 reference_sfcgal.xml:1182
 #, no-c-format
 msgid "Original polygon"
 msgstr "원본 폴리곤"
 
 #. Tag: para
-#: reference_sfcgal.xml:1085
+#: reference_sfcgal.xml:1104
 #, no-c-format
 msgid "Straight Skeleton of polygon"
 msgstr "폴리곤의 직선 골격"
 
 #. Tag: refname
-#: reference_sfcgal.xml:1100
+#: reference_sfcgal.xml:1119
 #, no-c-format
 msgid "ST_Tesselate"
 msgstr "ST_Tesselate"
 
 #. Tag: refpurpose
-#: reference_sfcgal.xml:1102
+#: reference_sfcgal.xml:1121
 #, no-c-format
 msgid ""
 "Perform surface Tesselation of a polygon or polyhedralsurface and returns as "
@@ -1633,7 +1663,7 @@ msgstr ""
 "는 TIN 집합으로 반환합니다."
 
 #. Tag: funcprototype
-#: reference_sfcgal.xml:1107
+#: reference_sfcgal.xml:1126
 #, no-c-format
 msgid ""
 "<funcdef>geometry <function>ST_Tesselate</function></funcdef> "
@@ -1643,7 +1673,7 @@ msgstr ""
 "<paramdef><type>geometry</type> <parameter>geom</parameter></paramdef>"
 
 #. Tag: para
-#: reference_sfcgal.xml:1116
+#: reference_sfcgal.xml:1135
 #, fuzzy, no-c-format
 msgid ""
 "Takes as input a surface such a MULTI(POLYGON) or POLYHEDRALSURFACE and "
@@ -1653,7 +1683,7 @@ msgstr ""
 "기(모자이크) 과정을 거친 TIN 표현식을 반환합니다."
 
 #. Tag: programlisting
-#: reference_sfcgal.xml:1130
+#: reference_sfcgal.xml:1149
 #, no-c-format
 msgid ""
 "SELECT ST_GeomFromText('POLYHEDRALSURFACE Z( ((0 0 0, 0 0 1, 0 1 1, 0 1 0, 0 "
@@ -1673,13 +1703,13 @@ msgstr ""
 "1, 0 1 1, 0 0 1)) )');"
 
 #. Tag: para
-#: reference_sfcgal.xml:1136
+#: reference_sfcgal.xml:1155
 #, no-c-format
 msgid "Original Cube"
 msgstr "원본 정육면체"
 
 #. Tag: programlisting
-#: reference_sfcgal.xml:1141
+#: reference_sfcgal.xml:1160
 #, no-c-format
 msgid ""
 "SELECT ST_Tesselate(ST_GeomFromText('POLYHEDRALSURFACE Z( ((0 0 0, 0 0 1, 0 "
@@ -1699,13 +1729,13 @@ msgstr ""
 "0 0 1)) )'));"
 
 #. Tag: para
-#: reference_sfcgal.xml:1142
+#: reference_sfcgal.xml:1161
 #, no-c-format
 msgid "ST_AsText output:"
 msgstr "ST_AsText 출력물:"
 
 #. Tag: screen
-#: reference_sfcgal.xml:1143
+#: reference_sfcgal.xml:1162
 #, no-c-format
 msgid ""
 "TIN Z (((0 0 0,0 0 1,0 1 1,0 0 0)),((0 1 0,0 0 0,0 1 1,0 1 0)),\n"
@@ -1725,13 +1755,13 @@ msgstr ""
 "        ((0 1 1,1 0 1,1 1 1,0 1 1)),((0 1 1,0 0 1,1 0 1,0 1 1)))"
 
 #. Tag: para
-#: reference_sfcgal.xml:1149
+#: reference_sfcgal.xml:1168
 #, no-c-format
 msgid "Tesselated Cube with triangles colored"
 msgstr "삼각형을 색으로 구분한 다듬어진 정육면체"
 
 #. Tag: programlisting
-#: reference_sfcgal.xml:1157
+#: reference_sfcgal.xml:1176
 #, no-c-format
 msgid ""
 "SELECT 'POLYGON (( 10 190, 10 70, 80 70, 80 130, 50 160, 120 160, 120 190, "
@@ -1741,7 +1771,7 @@ msgstr ""
 "10 190 ))'::geometry;"
 
 #. Tag: programlisting
-#: reference_sfcgal.xml:1168
+#: reference_sfcgal.xml:1187
 #, no-c-format
 msgid ""
 "SELECT\n"
@@ -1753,13 +1783,13 @@ msgstr ""
 "160, 120 190, 10 190 ))'::geometry);"
 
 #. Tag: para
-#: reference_sfcgal.xml:1170
+#: reference_sfcgal.xml:1189
 #, no-c-format
 msgid "ST_AsText output"
 msgstr "ST_AsText 출력물:"
 
 #. Tag: screen
-#: reference_sfcgal.xml:1171
+#: reference_sfcgal.xml:1190
 #, no-c-format
 msgid ""
 "TIN(((80 130,50 160,80 70,80 130)),((50 160,10 190,10 70,50 160)),\n"
@@ -1771,25 +1801,25 @@ msgstr ""
 " ((120 190,10 190,50 160,120 190)))"
 
 #. Tag: para
-#: reference_sfcgal.xml:1177
+#: reference_sfcgal.xml:1196
 #, no-c-format
 msgid "Tesselated Polygon"
 msgstr "다듬어진 폴리곤"
 
 #. Tag: para
-#: reference_sfcgal.xml:1190
+#: reference_sfcgal.xml:1209
 #, no-c-format
 msgid ", <xref linkend=\"ST_DelaunayTriangles\"/>"
 msgstr ""
 
 #. Tag: refname
-#: reference_sfcgal.xml:1198
+#: reference_sfcgal.xml:1217
 #, no-c-format
 msgid "ST_Volume"
 msgstr "ST_Volume"
 
 #. Tag: refpurpose
-#: reference_sfcgal.xml:1200
+#: reference_sfcgal.xml:1219
 #, no-c-format
 msgid ""
 "Computes the volume of a 3D solid. If applied to surface (even closed) "
@@ -1799,7 +1829,7 @@ msgstr ""
 "반환할 것입니다."
 
 #. Tag: funcprototype
-#: reference_sfcgal.xml:1205
+#: reference_sfcgal.xml:1224
 #, no-c-format
 msgid ""
 "<funcdef>float <function>ST_Volume</function></funcdef> "
@@ -1809,19 +1839,19 @@ msgstr ""
 "<paramdef><type>geometry</type> <parameter>geom1</parameter></paramdef>"
 
 #. Tag: para
-#: reference_sfcgal.xml:1220
+#: reference_sfcgal.xml:1239
 #, no-c-format
 msgid "&sqlmm_compliant; SQL-MM IEC 13249-3: 9.1 (same as ST_3DVolume)"
 msgstr ""
 
 #. Tag: title
-#: reference_sfcgal.xml:1224
+#: reference_sfcgal.xml:1243
 #, no-c-format
 msgid "Example"
 msgstr "예시"
 
 #. Tag: para
-#: reference_sfcgal.xml:1225
+#: reference_sfcgal.xml:1244
 #, no-c-format
 msgid ""
 "When closed surfaces are created with WKT, they are treated as areal rather "
@@ -1834,7 +1864,7 @@ msgstr ""
 "면 도형은 부피가 없습니다. 다음은 그 사실을 보여주는 예시입니다."
 
 #. Tag: programlisting
-#: reference_sfcgal.xml:1227
+#: reference_sfcgal.xml:1246
 #, no-c-format
 msgid ""
 "SELECT ST_Volume(geom) As cube_surface_vol,\n"
@@ -1864,7 +1894,7 @@ msgstr ""
 "                0 |                 1"
 
 #. Tag: para
-#: reference_sfcgal.xml:1233
+#: reference_sfcgal.xml:1252
 #, no-c-format
 msgid ", <xref linkend=\"ST_MakeSolid\"/>, <xref linkend=\"ST_IsSolid\"/>"
 msgstr ", <xref linkend=\"ST_MakeSolid\"/>, <xref linkend=\"ST_IsSolid\"/>"

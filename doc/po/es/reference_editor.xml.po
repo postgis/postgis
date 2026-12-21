@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PostGIS\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2022-05-03 02:58+0000\n"
+"POT-Creation-Date: 2026-12-21 17:11+0000\n"
 "PO-Revision-Date: 2021-11-28 21:41+0000\n"
 "Last-Translator: Regina Obe\n"
 "Language-Team: Spanish (http://www.transifex.com/postgis/postgis/language/"
@@ -433,8 +433,8 @@ msgstr ""
 msgid ""
 "This function does not ensure that the result is valid. In particular, a "
 "collection containing adjacent or overlapping Polygons will create an "
-"invalid MultiPolygon. This situation can be checked with <xref linkend="
-"\"ST_IsValid\"/> and repaired with <xref linkend=\"ST_MakeValid\"/>."
+"invalid MultiPolygon. This situation can be checked with <xref "
+"linkend=\"ST_IsValid\"/> and repaired with <xref linkend=\"ST_MakeValid\"/>."
 msgstr ""
 
 #. Tag: para
@@ -612,7 +612,7 @@ msgstr ""
 #. Tag: para
 #: reference_editor.xml:265
 #, no-c-format
-msgid "1: Symmetric (orientation idependent) output."
+msgid "1: Symmetric (orientation independent) output."
 msgstr ""
 
 #. Tag: para
@@ -2832,11 +2832,11 @@ msgstr ""
 #: reference_editor.xml:1523
 #, no-c-format
 msgid ""
-"The returned geometry might lose its simplicity (see <xref linkend="
-"\"ST_IsSimple\"/>)."
+"The returned geometry might lose its simplicity (see <xref "
+"linkend=\"ST_IsSimple\"/>)."
 msgstr ""
-"La geometría devuelta podría perder su simplicidad (ver <xref linkend="
-"\"ST_IsSimple\"/>)."
+"La geometría devuelta podría perder su simplicidad (ver <xref "
+"linkend=\"ST_IsSimple\"/>)."
 
 #. Tag: para
 #: reference_editor.xml:1528
@@ -2987,11 +2987,11 @@ msgstr ""
 #: reference_editor.xml:1610
 #, no-c-format
 msgid ""
-"The returned geometry might lose its simplicity (see <xref linkend="
-"\"ST_IsSimple\"/>) and validity (see <xref linkend=\"ST_IsValid\"/>)."
+"The returned geometry might lose its simplicity (see <xref "
+"linkend=\"ST_IsSimple\"/>) and validity (see <xref linkend=\"ST_IsValid\"/>)."
 msgstr ""
-"La geometría devuelta puede perder su simplicidad (ver <xref linkend="
-"\"ST_IsSimple\"/>) y su validez (ver <xref linkend=\"ST_IsValid\"/>)."
+"La geometría devuelta puede perder su simplicidad (ver <xref "
+"linkend=\"ST_IsSimple\"/>) y su validez (ver <xref linkend=\"ST_IsValid\"/>)."
 
 #. Tag: para
 #: reference_editor.xml:1616

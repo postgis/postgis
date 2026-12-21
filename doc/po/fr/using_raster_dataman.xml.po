@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PostGIS\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2022-07-13 19:13+0000\n"
+"POT-Creation-Date: 2026-12-21 17:11+0000\n"
 "PO-Revision-Date: 2021-11-28 22:35+0000\n"
 "Last-Translator: Regina Obe\n"
 "Language-Team: French (http://www.transifex.com/postgis/postgis/language/"
@@ -92,11 +92,11 @@ msgid ""
 "url=\"http://trac.osgeo.org/postgis/ticket/1764\">http://trac.osgeo.org/"
 "postgis/ticket/1764</ulink> for an example where the overviews do not align."
 msgstr ""
-"Lors de la création de vues d'ensemble d'un facteur spécifique à partir d'un"
-" ensemble de rasters alignés, il est possible que les vues d'ensemble ne "
-"soient pas alignées. Consultez <ulink "
-"url=\"http://trac.osgeo.org/postgis/ticket/1764\">http://trac.osgeo.org/postgis/ticket/1764</ulink>"
-" pour un exemple où les vues d'ensemble ne sont pas alignées."
+"Lors de la création de vues d'ensemble d'un facteur spécifique à partir d'un "
+"ensemble de rasters alignés, il est possible que les vues d'ensemble ne "
+"soient pas alignées. Consultez <ulink url=\"http://trac.osgeo.org/postgis/"
+"ticket/1764\">http://trac.osgeo.org/postgis/ticket/1764</ulink> pour un "
+"exemple où les vues d'ensemble ne sont pas alignées."
 
 #. Tag: para
 #: using_raster_dataman.xml:23
@@ -160,8 +160,8 @@ msgid ""
 "Create new table and populate it with raster(s), <emphasis>this is the "
 "default mode</emphasis>"
 msgstr ""
-"Créer une nouvelle table et la remplir de données raster, <emphasis>c'est le"
-" mode par défaut</emphasis>"
+"Créer une nouvelle table et la remplir de données raster, <emphasis>c'est le "
+"mode par défaut</emphasis>"
 
 #. Tag: term
 #: using_raster_dataman.xml:60
@@ -241,8 +241,8 @@ msgid ""
 "Disable setting the max extent constraint. Only applied if -C flag is also "
 "used."
 msgstr ""
-"Désactive la contrainte d'étendue maximale. Ne s'applique que si l'option -C"
-" est également utilisée."
+"Désactive la contrainte d'étendue maximale. Ne s'applique que si l'option -C "
+"est également utilisée."
 
 #. Tag: term
 #: using_raster_dataman.xml:112
@@ -283,9 +283,9 @@ msgid ""
 "Assign output raster with specified SRID. If not provided or is zero, "
 "raster's metadata will be checked to determine an appropriate SRID."
 msgstr ""
-"Attribue au raster de sortie le SRID spécifié. S'il n'est pas fourni ou s'il"
-" est égal à zéro, les métadonnées du raster seront vérifiées pour déterminer"
-" un SRID approprié."
+"Attribue au raster de sortie le SRID spécifié. S'il n'est pas fourni ou s'il "
+"est égal à zéro, les métadonnées du raster seront vérifiées pour déterminer "
+"un SRID approprié."
 
 #. Tag: term
 #: using_raster_dataman.xml:139
@@ -362,8 +362,8 @@ msgid ""
 "Only the metadata of the raster and path location to the raster is stored in "
 "the database (not the pixels)."
 msgstr ""
-"Seules les métadonnées du raster et le chemin d'accès au raster sont stockés"
-" dans la base de données (pas les pixels)."
+"Seules les métadonnées du raster et le chemin d'accès au raster sont stockés "
+"dans la base de données (pas les pixels)."
 
 #. Tag: term
 #: using_raster_dataman.xml:178
@@ -386,9 +386,9 @@ msgstr ""
 "Créer un aperçu du raster. Pour plus d'un facteur, séparez-les par une "
 "virgule (,). Le nom de la table de synthèse suit le modèle "
 "o_<varname>facteur de synthèse</varname>_<varname>table</varname>, où "
-"<varname>facteur de synthèse</varname> est un espace réservé pour le facteur"
-" de synthèse numérique et <varname>table</varname> est remplacé par le nom "
-"de la table de base. La vue d'ensemble créée est stockée dans la base de "
+"<varname>facteur de synthèse</varname> est un espace réservé pour le facteur "
+"de synthèse numérique et <varname>table</varname> est remplacé par le nom de "
+"la table de base. La vue d'ensemble créée est stockée dans la base de "
 "données et n'est pas affectée par -R. Notez que le fichier sql généré "
 "contiendra à la fois la table principale et les tables de synthèse."
 
@@ -459,61 +459,64 @@ msgstr "<term>-q</term>"
 #. Tag: para
 #: using_raster_dataman.xml:230
 #, no-c-format
-msgid "Wrap PostgreSQL identifiers in quotes."
-msgstr "Mettre les identifiants PostgreSQL entre guillemets."
+msgid ""
+"Preserve the spelling of PostgreSQL identifiers. By default, ASCII letters "
+"in identifiers are converted to lowercase and UTF-8 characters outside ASCII "
+"retain their original spelling."
+msgstr ""
 
 #. Tag: term
-#: using_raster_dataman.xml:235
+#: using_raster_dataman.xml:237
 #, no-c-format
 msgid "<term>-I</term>"
 msgstr "<term>-I</term>"
 
 #. Tag: para
-#: using_raster_dataman.xml:237
+#: using_raster_dataman.xml:239
 #, no-c-format
 msgid "Create a GiST index on the raster column."
 msgstr "Créer un index GiST sur la colonne raster."
 
 #. Tag: term
-#: using_raster_dataman.xml:244
+#: using_raster_dataman.xml:246
 #, no-c-format
 msgid "<term>-M</term>"
 msgstr "<term>-M</term>"
 
 #. Tag: para
-#: using_raster_dataman.xml:246
+#: using_raster_dataman.xml:248
 #, no-c-format
 msgid "Vacuum analyze the raster table."
 msgstr "Vacuum analyze la table raster."
 
 #. Tag: term
-#: using_raster_dataman.xml:254
+#: using_raster_dataman.xml:256
 #, no-c-format
 msgid "<term>-k</term>"
 msgstr "<term>-k</term>"
 
 #. Tag: para
-#: using_raster_dataman.xml:256
+#: using_raster_dataman.xml:258
 #, no-c-format
 msgid ""
 "Keeps empty tiles and skips NODATA value checks for each raster band. Note "
 "you save time in checking, but could end up with far more junk rows in your "
 "database and those junk rows are not marked as empty tiles."
 msgstr ""
-"Conserve les tuiles vides et saute les vérifications des valeurs NODATA pour"
-" chaque bande de données matricielles. Vous gagnez du temps en vérifiant, "
+"Conserve les tuiles vides et saute les vérifications des valeurs NODATA pour "
+"chaque bande de données matricielles. Vous gagnez du temps en vérifiant, "
 "mais vous risquez de vous retrouver avec beaucoup plus de lignes inutiles "
-"dans votre base de données et ces lignes inutiles ne sont pas marquées comme"
-" des tuiles vides."
+"dans votre base de données et ces lignes inutiles ne sont pas marquées comme "
+"des tuiles vides."
 
 #. Tag: term
-#: using_raster_dataman.xml:265
+#: using_raster_dataman.xml:267
 #, no-c-format
 msgid "-T <varname>tablespace</varname>"
 msgstr "-T <varname>tablespace</varname>"
 
 #. Tag: para
-#: using_raster_dataman.xml:267
+#: using_raster_dataman.xml:269
 #, no-c-format
 msgid ""
 "Specify the tablespace for the new table. Note that indices (including the "
@@ -525,13 +528,13 @@ msgstr ""
 "moins que l'option -X ne soit également utilisée."
 
 #. Tag: term
-#: using_raster_dataman.xml:276
+#: using_raster_dataman.xml:278
 #, no-c-format
 msgid "-X <varname>tablespace</varname>"
 msgstr "-X <varname>tablespace</varname>"
 
 #. Tag: para
-#: using_raster_dataman.xml:278
+#: using_raster_dataman.xml:280
 #, no-c-format
 msgid ""
 "Specify the tablespace for the table's new index. This applies to the "
@@ -541,13 +544,13 @@ msgstr ""
 "la clé primaire et à l'index spatial si l'option -I est utilisée."
 
 #. Tag: term
-#: using_raster_dataman.xml:287
+#: using_raster_dataman.xml:289
 #, no-c-format
 msgid "-Y <varname>max_rows_per_copy=50</varname>"
 msgstr "-Y <varname>max_rows_per_copy=50</varname>"
 
 #. Tag: para
-#: using_raster_dataman.xml:289
+#: using_raster_dataman.xml:291
 #, no-c-format
 msgid ""
 "Use copy statements instead of insert statements. Optionally specify "
@@ -558,26 +561,26 @@ msgstr ""
 "50 si non spécifié."
 
 #. Tag: term
-#: using_raster_dataman.xml:301
+#: using_raster_dataman.xml:303
 #, no-c-format
 msgid "<term>-e</term>"
 msgstr "<term>-e</term>"
 
 #. Tag: para
-#: using_raster_dataman.xml:302
+#: using_raster_dataman.xml:304
 #, no-c-format
 msgid "Execute each statement individually, do not use a transaction."
 msgstr ""
 "Exécutez chaque déclaration individuellement, n'utilisez pas de transaction."
 
 #. Tag: term
-#: using_raster_dataman.xml:306
+#: using_raster_dataman.xml:308
 #, no-c-format
 msgid "-E ENDIAN"
 msgstr "-E ENDIAN"
 
 #. Tag: para
-#: using_raster_dataman.xml:307
+#: using_raster_dataman.xml:309
 #, no-c-format
 msgid ""
 "Control endianness of generated binary output of raster; specify 0 for XDR "
@@ -588,23 +591,23 @@ msgstr ""
 "prise en charge actuellement"
 
 #. Tag: term
-#: using_raster_dataman.xml:311
+#: using_raster_dataman.xml:313
 #, no-c-format
 msgid "-V <varname>version</varname>"
 msgstr "-V <varname>version</varname>"
 
 #. Tag: para
-#: using_raster_dataman.xml:312
+#: using_raster_dataman.xml:314
 #, no-c-format
 msgid ""
 "Specify version of output format. Default is 0. Only 0 is supported at this "
 "time."
 msgstr ""
-"Indique la version du format de sortie. La valeur par défaut est 0. Seule la"
-" valeur 0 est prise en charge pour l'instant."
+"Indique la version du format de sortie. La valeur par défaut est 0. Seule la "
+"valeur 0 est prise en charge pour l'instant."
 
 #. Tag: para
-#: using_raster_dataman.xml:315
+#: using_raster_dataman.xml:317
 #, no-c-format
 msgid ""
 "An example session using the loader to create an input file and uploading it "
@@ -614,7 +617,7 @@ msgstr ""
 "et le charger en morceaux de 100 x 100 tuiles peut ressembler à ceci :"
 
 #. Tag: para
-#: using_raster_dataman.xml:316
+#: using_raster_dataman.xml:318
 #, no-c-format
 msgid ""
 "You can leave the schema name out e.g <varname>demelevation</varname> "
@@ -623,7 +626,7 @@ msgid ""
 msgstr ""
 
 #. Tag: programlisting
-#: using_raster_dataman.xml:318
+#: using_raster_dataman.xml:320
 #, no-c-format
 msgid ""
 "raster2pgsql -s 4326 -I -C -M *.tif -F -t 100x100 public.demelevation > elev."
@@ -635,7 +638,7 @@ msgstr ""
 "psql -d gisdb -f elev.sql"
 
 #. Tag: para
-#: using_raster_dataman.xml:320
+#: using_raster_dataman.xml:322
 #, no-c-format
 msgid "A conversion and upload can be done all in one step using UNIX pipes:"
 msgstr ""
@@ -643,7 +646,7 @@ msgstr ""
 "étape à l'aide de commandes UNIX :"
 
 #. Tag: programlisting
-#: using_raster_dataman.xml:322
+#: using_raster_dataman.xml:324
 #, no-c-format
 msgid ""
 "raster2pgsql -s 4326 -I -C -M *.tif -F -t 100x100 public.demelevation | psql "
@@ -653,7 +656,7 @@ msgstr ""
 "-d gisdb"
 
 #. Tag: para
-#: using_raster_dataman.xml:324
+#: using_raster_dataman.xml:326
 #, no-c-format
 msgid ""
 "Load rasters Massachusetts state plane meters aerial tiles into a schema "
@@ -668,16 +671,16 @@ msgstr ""
 "Charger les rasters Massachusetts state plane meters aerial tiles dans un "
 "schéma appelé <varname>aerial</varname> et créer une vue complète, des "
 "tables d'ensemble à 2 et 4 niveaux, utiliser le mode copy pour l'insertion "
-"(pas de fichier intermédiaire juste directement dans la base de données), et"
-" -e ne pas forcer tout dans une transaction (bien si vous voulez voir les "
-"données dans les tables tout de suite sans attendre). Décomposer les rasters"
-" en tuiles de 128x128 pixels et appliquer les contraintes des rasters. "
-"Utilisez le mode copy au lieu de l'insertion de table. (-F) Inclure un champ"
-" appelé filename pour contenir le nom du fichier à partir duquel les tuiles "
+"(pas de fichier intermédiaire juste directement dans la base de données), et "
+"-e ne pas forcer tout dans une transaction (bien si vous voulez voir les "
+"données dans les tables tout de suite sans attendre). Décomposer les rasters "
+"en tuiles de 128x128 pixels et appliquer les contraintes des rasters. "
+"Utilisez le mode copy au lieu de l'insertion de table. (-F) Inclure un champ "
+"appelé filename pour contenir le nom du fichier à partir duquel les tuiles "
 "ont été découpées."
 
 #. Tag: programlisting
-#: using_raster_dataman.xml:326
+#: using_raster_dataman.xml:328
 #, no-c-format
 msgid ""
 "raster2pgsql -I -C -e -Y -F -s 26986 -t 128x128  -l 2,4 bostonaerials2008/*."
@@ -687,7 +690,7 @@ msgstr ""
 "jpg aerials.boston | psql -U postgres -d gisdb -h localhost -p 5432"
 
 #. Tag: programlisting
-#: using_raster_dataman.xml:328
+#: using_raster_dataman.xml:330
 #, no-c-format
 msgid ""
 "--get a list of raster types supported:\n"
@@ -695,13 +698,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: using_raster_dataman.xml:330
+#: using_raster_dataman.xml:332
 #, no-c-format
 msgid "The -G commands outputs a list something like"
 msgstr ""
 
 #. Tag: screen
-#: using_raster_dataman.xml:331
+#: using_raster_dataman.xml:333
 #, no-c-format
 msgid ""
 "Available GDAL raster formats:\n"
@@ -805,13 +808,13 @@ msgid ""
 msgstr ""
 
 #. Tag: title
-#: using_raster_dataman.xml:334
+#: using_raster_dataman.xml:336
 #, no-c-format
 msgid "Creating rasters using PostGIS raster functions"
 msgstr "Création de rasters à l'aide des fonctions raster de PostGIS"
 
 #. Tag: para
-#: using_raster_dataman.xml:335
+#: using_raster_dataman.xml:337
 #, no-c-format
 msgid ""
 "On many occasions, you'll want to create rasters and raster tables right in "
@@ -823,7 +826,7 @@ msgstr ""
 "fonctions pour ce faire. Les étapes générales à suivre."
 
 #. Tag: para
-#: using_raster_dataman.xml:337
+#: using_raster_dataman.xml:339
 #, no-c-format
 msgid ""
 "Create a table with a raster column to hold the new raster records which can "
@@ -833,13 +836,13 @@ msgstr ""
 "enregistrements raster, ce qui peut être fait avec :"
 
 #. Tag: programlisting
-#: using_raster_dataman.xml:338
+#: using_raster_dataman.xml:340
 #, no-c-format
 msgid "CREATE TABLE myrasters(rid serial primary key, rast raster);"
 msgstr "CREATE TABLE myrasters(rid serial primary key, rast raster);"
 
 #. Tag: para
-#: using_raster_dataman.xml:341
+#: using_raster_dataman.xml:343
 #, no-c-format
 msgid ""
 "There are many functions to help with that goal. If you are creating rasters "
@@ -848,12 +851,12 @@ msgid ""
 "linkend=\"RT_ST_AddBand\"/>"
 msgstr ""
 "Il existe de nombreuses fonctions pour vous aider à atteindre cet objectif. "
-"Si vous créez des rasters qui ne sont pas des dérivés d'autres rasters, vous"
-" devrez commencer par <xref linkend=\"RT_ST_MakeEmptyRaster\"/>, suivi de "
+"Si vous créez des rasters qui ne sont pas des dérivés d'autres rasters, vous "
+"devrez commencer par <xref linkend=\"RT_ST_MakeEmptyRaster\"/>, suivi de "
 "<xref linkend=\"RT_ST_AddBand\"/>"
 
 #. Tag: para
-#: using_raster_dataman.xml:343
+#: using_raster_dataman.xml:345
 #, no-c-format
 msgid ""
 "You can also create rasters from geometries. To achieve that you'll want to "
@@ -869,20 +872,20 @@ msgstr ""
 "n'importe quelle autre fonction d'algèbre de carte."
 
 #. Tag: para
-#: using_raster_dataman.xml:345
+#: using_raster_dataman.xml:347
 #, no-c-format
 msgid ""
 "There are even many more options for creating new raster tables from "
 "existing tables. For example you can create a raster table in a different "
 "projection from an existing one using <xref linkend=\"RT_ST_Transform\"/>"
 msgstr ""
-"Il existe encore bien d'autres options pour créer de nouvelles tables raster"
-" à partir de tables existantes. Par exemple, vous pouvez créer une table "
+"Il existe encore bien d'autres options pour créer de nouvelles tables raster "
+"à partir de tables existantes. Par exemple, vous pouvez créer une table "
 "raster dans une projection différente de celle d'une table existante en "
 "utilisant <xref linkend=\"RT_ST_Transform\"/>"
 
 #. Tag: para
-#: using_raster_dataman.xml:347
+#: using_raster_dataman.xml:349
 #, no-c-format
 msgid ""
 "Once you are done populating your table initially, you'll want to create a "
@@ -892,7 +895,7 @@ msgstr ""
 "index spatial sur la colonne des données raster avec quelque chose comme :"
 
 #. Tag: programlisting
-#: using_raster_dataman.xml:348
+#: using_raster_dataman.xml:350
 #, no-c-format
 msgid ""
 "CREATE INDEX myrasters_rast_st_convexhull_idx ON myrasters USING "
@@ -902,7 +905,7 @@ msgstr ""
 "gist( ST_ConvexHull(rast) );"
 
 #. Tag: para
-#: using_raster_dataman.xml:349
+#: using_raster_dataman.xml:351
 #, no-c-format
 msgid ""
 "Note the use of <xref linkend=\"RT_ST_ConvexHull\"/> since most raster "
@@ -913,7 +916,7 @@ msgstr ""
 "des données raster."
 
 #. Tag: para
-#: using_raster_dataman.xml:350
+#: using_raster_dataman.xml:352
 #, no-c-format
 msgid ""
 "Pre-2.0 versions of PostGIS raster were based on the envelop rather than the "
@@ -926,7 +929,7 @@ msgstr ""
 "remplacer par des index basés sur l'enveloppe convexe."
 
 #. Tag: para
-#: using_raster_dataman.xml:351
+#: using_raster_dataman.xml:353
 #, no-c-format
 msgid ""
 "Apply raster constraints using <xref linkend=\"RT_AddRasterConstraints\"/>"
@@ -935,13 +938,13 @@ msgstr ""
 "linkend=\"RT_AddRasterConstraints\"/>"
 
 #. Tag: title
-#: using_raster_dataman.xml:356
+#: using_raster_dataman.xml:358
 #, no-c-format
 msgid "Using \"out db\" cloud rasters"
 msgstr "Utilisation de rasters \"out db\" stockés sur le cloud"
 
 #. Tag: para
-#: using_raster_dataman.xml:357
+#: using_raster_dataman.xml:359
 #, no-c-format
 msgid ""
 "The <varname>raster2pgsql</varname> tool uses GDAL to access raster data, "
@@ -952,13 +955,13 @@ msgid ""
 msgstr ""
 "L'outil <varname>raster2pgsql</varname> utilise GDAL pour accéder aux "
 "données raster et peut tirer parti d'une fonctionnalité clé de GDAL : la "
-"possibilité de lire des données raster qui sont <ulink "
-"url=\"https://gdal.org/user/virtual_file_systems.html#network-based-file-"
-"systems\">stockées à distance</ulink> dans des \"magasins d'objets\" en "
-"nuage (par exemple AWS S3, Google Cloud Storage)."
+"possibilité de lire des données raster qui sont <ulink url=\"https://gdal."
+"org/user/virtual_file_systems.html#network-based-file-systems\">stockées à "
+"distance</ulink> dans des \"magasins d'objets\" en nuage (par exemple AWS "
+"S3, Google Cloud Storage)."
 
 #. Tag: para
-#: using_raster_dataman.xml:361
+#: using_raster_dataman.xml:363
 #, no-c-format
 msgid ""
 "Efficient use of cloud stored rasters requires the use of a \"cloud "
@@ -970,15 +973,15 @@ msgid ""
 msgstr ""
 "L'utilisation efficace des rasters stockés dans le cloud nécessite "
 "l'utilisation d'un format \"optimisé pour le cloud\". Le plus connu et le "
-"plus largement utilisé est le format \"<ulink "
-"url=\"https://gdal.org/drivers/raster/cog.html\">cloud optimized "
-"GeoTIFF</ulink>\". L'utilisation d'un format non optimisé pour le cloud, "
-"comme un JPEG ou un TIFF non structuré, se traduira par des performances "
-"très médiocres, car le système devra télécharger l'intégralité du raster "
-"chaque fois qu'il devra accéder à un sous-ensemble."
+"plus largement utilisé est le format \"<ulink url=\"https://gdal.org/drivers/"
+"raster/cog.html\">cloud optimized GeoTIFF</ulink>\". L'utilisation d'un "
+"format non optimisé pour le cloud, comme un JPEG ou un TIFF non structuré, "
+"se traduira par des performances très médiocres, car le système devra "
+"télécharger l'intégralité du raster chaque fois qu'il devra accéder à un "
+"sous-ensemble."
 
 #. Tag: para
-#: using_raster_dataman.xml:364
+#: using_raster_dataman.xml:366
 #, no-c-format
 msgid ""
 "First, load your raster into the cloud storage of your choice. Once it is "
@@ -999,7 +1002,7 @@ msgstr ""
 "données."
 
 #. Tag: programlisting
-#: using_raster_dataman.xml:367
+#: using_raster_dataman.xml:369
 #, no-c-format
 msgid ""
 "AWS_ACCESS_KEY_ID=xxxxxxxxxxxxxxxxxxxx \\\n"
@@ -1015,7 +1018,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: using_raster_dataman.xml:368
+#: using_raster_dataman.xml:370
 #, no-c-format
 msgid ""
 "Once the table is loaded, you need to give the database permission to read "
@@ -1029,15 +1032,15 @@ msgstr ""
 "linkend=\"postgis_gdal_enabled_drivers\"/>."
 
 #. Tag: programlisting
-#: using_raster_dataman.xml:371
+#: using_raster_dataman.xml:373
 #, no-c-format
 msgid ""
 "SET postgis.enable_outdb_rasters = true;\n"
-"SET postgis.gdal_enabled_drivers TO 'ENABLE_ALL';"
+"SET postgis.gdal_enabled_drivers TO 'GTiff COG VSICURL';"
 msgstr ""
 
 #. Tag: para
-#: using_raster_dataman.xml:372
+#: using_raster_dataman.xml:374
 #, no-c-format
 msgid ""
 "To make the changes sticky, set them directly on your database. You will "
@@ -1048,15 +1051,30 @@ msgstr ""
 "nouveaux paramètres."
 
 #. Tag: programlisting
-#: using_raster_dataman.xml:375
+#: using_raster_dataman.xml:377
 #, no-c-format
 msgid ""
 "ALTER DATABASE your_db SET postgis.enable_outdb_rasters = true;\n"
-"ALTER DATABASE your_db SET postgis.gdal_enabled_drivers TO 'ENABLE_ALL';"
+"ALTER DATABASE your_db SET postgis.gdal_enabled_drivers TO 'GTiff COG "
+"VSICURL';"
 msgstr ""
 
 #. Tag: para
-#: using_raster_dataman.xml:376
+#: using_raster_dataman.xml:378
+#, no-c-format
+msgid ""
+"When out-db rasters are enabled, any role that can run SQL can make the "
+"server, as the PostgreSQL operating-system user, open any path it names "
+"through GDAL. Readable files can be returned as pixel values. A GDAL or "
+"format-library bug in a crafted file can crash the backend and restart all "
+"sessions. With VSICURL or ENABLE_ALL, the server can make requests to URLs "
+"chosen by that role. Enable only the drivers you need, such as "
+"<literal>GTiff COG</literal>, and do not enable out-db rasters in databases "
+"with untrusted users."
+msgstr ""
+
+#. Tag: para
+#: using_raster_dataman.xml:379
 #, no-c-format
 msgid ""
 "For non-public rasters, you may have to provide access keys to read from the "
@@ -1067,15 +1085,15 @@ msgid ""
 "pairs."
 msgstr ""
 "Pour les rasters non publics, il se peut que vous deviez fournir des clés "
-"d'accès pour lire les rasters stockés dans le cloud. Les mêmes clés que vous"
-" avez utilisées pour écrire l'appel <varname>raster2pgsql</varname> peuvent "
+"d'accès pour lire les rasters stockés dans le cloud. Les mêmes clés que vous "
+"avez utilisées pour écrire l'appel <varname>raster2pgsql</varname> peuvent "
 "être définies pour être utilisées à l'intérieur de la base de données, avec "
 "la configuration <xref linkend=\"postgis_gdal_vsi_options\"/>. Notez que "
 "plusieurs options peuvent être définies en séparant les paires "
 "<varname>key=value</varname> par des espaces."
 
 #. Tag: programlisting
-#: using_raster_dataman.xml:379
+#: using_raster_dataman.xml:382
 #, no-c-format
 msgid ""
 "SET postgis.gdal_vsi_options = 'AWS_ACCESS_KEY_ID=xxxxxxxxxxxxxxxxxxxx\n"
@@ -1083,7 +1101,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: using_raster_dataman.xml:380
+#: using_raster_dataman.xml:383
 #, no-c-format
 msgid ""
 "Once you have the data loaded and permissions set you can interact with the "
@@ -1098,13 +1116,13 @@ msgstr ""
 "lorsqu'elle aura besoin de lire les données des pixels."
 
 #. Tag: title
-#: using_raster_dataman.xml:386
+#: using_raster_dataman.xml:389
 #, no-c-format
 msgid "Raster Catalogs"
 msgstr "Catalogues Raster"
 
 #. Tag: para
-#: using_raster_dataman.xml:387
+#: using_raster_dataman.xml:390
 #, no-c-format
 msgid ""
 "There are two raster catalog views that come packaged with PostGIS. Both "
@@ -1113,12 +1131,12 @@ msgid ""
 "the tables since the constraints are enforced."
 msgstr ""
 "Deux vues de catalogue raster sont fournies avec PostGIS. Ces deux vues "
-"utilisent des informations intégrées dans les contraintes des tables raster."
-" Par conséquent, les vues de catalogue sont toujours cohérentes avec les "
+"utilisent des informations intégrées dans les contraintes des tables raster. "
+"Par conséquent, les vues de catalogue sont toujours cohérentes avec les "
 "données raster des tables puisque les contraintes sont appliquées."
 
 #. Tag: para
-#: using_raster_dataman.xml:391
+#: using_raster_dataman.xml:394
 #, no-c-format
 msgid ""
 "<varname>raster_columns</varname> this view catalogs all the raster table "
@@ -1128,7 +1146,7 @@ msgstr ""
 "des tables raster de votre base de données."
 
 #. Tag: para
-#: using_raster_dataman.xml:394
+#: using_raster_dataman.xml:397
 #, no-c-format
 msgid ""
 "<varname>raster_overviews</varname> this view catalogs all the raster table "
@@ -1136,19 +1154,19 @@ msgid ""
 "Tables of this type are generated when you use the <varname>-l</varname> "
 "switch during load."
 msgstr ""
-"<varname>raster_overviews</varname> cette vue répertorie toutes les colonnes"
-" des tables raster de votre base de données qui servent d'aperçu pour une "
+"<varname>raster_overviews</varname> cette vue répertorie toutes les colonnes "
+"des tables raster de votre base de données qui servent d'aperçu pour une "
 "table plus finement structurée. Les tables de ce type sont générées lorsque "
 "vous utilisez le commutateur <varname>-l</varname> pendant le chargement."
 
 #. Tag: title
-#: using_raster_dataman.xml:398
+#: using_raster_dataman.xml:401
 #, no-c-format
 msgid "Raster Columns Catalog"
 msgstr "Catalogue des colonnes raster"
 
 #. Tag: para
-#: using_raster_dataman.xml:399
+#: using_raster_dataman.xml:402
 #, no-c-format
 msgid ""
 "The <varname>raster_columns</varname> is a catalog of all raster table "
@@ -1157,15 +1175,15 @@ msgid ""
 "you restore one raster table from a backup of another database. The "
 "following columns exist in the <varname>raster_columns</varname> catalog."
 msgstr ""
-"Le <varname>raster_columns</varname> est un catalogue de toutes les colonnes"
-" des tables raster de votre base de données qui sont de type raster. Il "
+"Le <varname>raster_columns</varname> est un catalogue de toutes les colonnes "
+"des tables raster de votre base de données qui sont de type raster. Il "
 "s'agit d'une vue qui utilise les contraintes des tables afin que les "
 "informations soient toujours cohérentes, même si vous restaurez une table "
 "raster à partir d'une sauvegarde d'une autre base de données. Les colonnes "
 "suivantes existent dans le catalogue <varname>raster_columns</varname>."
 
 #. Tag: para
-#: using_raster_dataman.xml:401
+#: using_raster_dataman.xml:404
 #, no-c-format
 msgid ""
 "If you created your tables not with the loader or forgot to specify the "
@@ -1182,7 +1200,7 @@ msgstr ""
 "vos tuiles raster."
 
 #. Tag: para
-#: using_raster_dataman.xml:406
+#: using_raster_dataman.xml:409
 #, no-c-format
 msgid ""
 "<varname>r_table_catalog</varname> The database the table is in. This will "
@@ -1193,7 +1211,7 @@ msgstr ""
 "actuelle."
 
 #. Tag: para
-#: using_raster_dataman.xml:409
+#: using_raster_dataman.xml:412
 #, no-c-format
 msgid ""
 "<varname>r_table_schema</varname> The database schema the raster table "
@@ -1203,13 +1221,13 @@ msgstr ""
 "appartient la table raster."
 
 #. Tag: para
-#: using_raster_dataman.xml:412
+#: using_raster_dataman.xml:415
 #, no-c-format
 msgid "<varname>r_table_name</varname> raster table"
 msgstr "<varname>r_table_name</varname> table raster"
 
 #. Tag: para
-#: using_raster_dataman.xml:415
+#: using_raster_dataman.xml:418
 #, no-c-format
 msgid ""
 "<varname>r_raster_column</varname> the column in the <varname>r_table_name</"
@@ -1219,24 +1237,23 @@ msgid ""
 "for each."
 msgstr ""
 "<varname>r_raster_column</varname> la colonne de la table "
-"<varname>r_table_name</varname> qui est de type raster. Rien dans PostGIS ne"
-" vous empêche d'avoir plusieurs colonnes raster par table. Il est donc "
+"<varname>r_table_name</varname> qui est de type raster. Rien dans PostGIS ne "
+"vous empêche d'avoir plusieurs colonnes raster par table. Il est donc "
 "possible d'avoir une table raster listée plusieurs fois avec une colonne "
 "raster différente pour chacune d'entre elles."
 
 #. Tag: para
-#: using_raster_dataman.xml:418
+#: using_raster_dataman.xml:421
 #, no-c-format
 msgid ""
 "<varname>srid</varname> The spatial reference identifier of the raster. "
 "Should be an entry in the <xref linkend=\"spatial_ref_sys\"/>."
 msgstr ""
 "<varname>srid</varname> L'identifiant de référence spatiale du raster. Il "
-"doit s'agir d'une entrée dans le fichier <xref "
-"linkend=\"spatial_ref_sys\"/>."
+"doit s'agir d'une entrée dans le fichier <xref linkend=\"spatial_ref_sys\"/>."
 
 #. Tag: para
-#: using_raster_dataman.xml:421
+#: using_raster_dataman.xml:424
 #, no-c-format
 msgid ""
 "<varname>scale_x</varname> The scaling between geometric spatial coordinates "
@@ -1247,11 +1264,11 @@ msgstr ""
 "<varname>scale_x</varname> L'échelle entre les coordonnées spatiales "
 "géométriques et le pixel. Elle n'est disponible que si toutes les tuiles de "
 "la colonne raster ont la même <varname>scale_x</varname> et que cette "
-"contrainte est appliquée. Se référer à <xref linkend=\"RT_ST_ScaleX\"/> pour"
-" plus de détails."
+"contrainte est appliquée. Se référer à <xref linkend=\"RT_ST_ScaleX\"/> pour "
+"plus de détails."
 
 #. Tag: para
-#: using_raster_dataman.xml:424
+#: using_raster_dataman.xml:427
 #, no-c-format
 msgid ""
 "<varname>scale_y</varname> The scaling between geometric spatial coordinates "
@@ -1267,17 +1284,17 @@ msgstr ""
 "linkend=\"RT_ST_ScaleY\"/> pour plus de détails."
 
 #. Tag: para
-#: using_raster_dataman.xml:427
+#: using_raster_dataman.xml:430
 #, no-c-format
 msgid ""
 "<varname>blocksize_x</varname> The width (number of pixels across) of each "
 "raster tile . Refer to <xref linkend=\"RT_ST_Width\"/> for more details."
 msgstr ""
-"<varname>blocksize_x</varname> La largeur (nombre de pixels) de chaque tuile"
-" raster. Pour plus de détails, voir <xref linkend=\"RT_ST_Width\"/>."
+"<varname>blocksize_x</varname> La largeur (nombre de pixels) de chaque tuile "
+"raster. Pour plus de détails, voir <xref linkend=\"RT_ST_Width\"/>."
 
 #. Tag: para
-#: using_raster_dataman.xml:430
+#: using_raster_dataman.xml:433
 #, no-c-format
 msgid ""
 "<varname>blocksize_y</varname> The width (number of pixels down) of each "
@@ -1288,7 +1305,7 @@ msgstr ""
 "détails."
 
 #. Tag: para
-#: using_raster_dataman.xml:433
+#: using_raster_dataman.xml:436
 #, no-c-format
 msgid ""
 "<varname>same_alignment</varname> A boolean that is true if all the raster "
@@ -1300,7 +1317,7 @@ msgstr ""
 "linkend=\"RT_ST_SameAlignment\"/>."
 
 #. Tag: para
-#: using_raster_dataman.xml:436
+#: using_raster_dataman.xml:439
 #, no-c-format
 msgid ""
 "<varname>regular_blocking</varname> If the raster column has the spatially "
@@ -1312,18 +1329,17 @@ msgstr ""
 "valeur sera TRUE. Dans le cas contraire, la valeur sera FALSE."
 
 #. Tag: para
-#: using_raster_dataman.xml:439
+#: using_raster_dataman.xml:442
 #, no-c-format
 msgid ""
 "<varname>num_bands</varname> The number of bands in each tile of your raster "
 "set. This is the same information as what is provided by"
 msgstr ""
 "<varname>num_bands</varname> Le nombre de bandes dans chaque tuile de votre "
-"jeu de données raster. Il s'agit de la même information que celle fournie "
-"par"
+"jeu de données raster. Il s'agit de la même information que celle fournie par"
 
 #. Tag: para
-#: using_raster_dataman.xml:442
+#: using_raster_dataman.xml:445
 #, no-c-format
 msgid ""
 "<varname>pixel_types</varname> An array defining the pixel type for each "
@@ -1337,7 +1353,7 @@ msgstr ""
 "linkend=\"RT_ST_BandPixelType\"/>."
 
 #. Tag: para
-#: using_raster_dataman.xml:445
+#: using_raster_dataman.xml:448
 #, no-c-format
 msgid ""
 "<varname>nodata_values</varname> An array of double precision numbers "
@@ -1355,19 +1371,19 @@ msgstr ""
 "fournies par <xref linkend=\"RT_ST_BandNoDataValue\"/>."
 
 #. Tag: para
-#: using_raster_dataman.xml:448
+#: using_raster_dataman.xml:451
 #, no-c-format
 msgid ""
 "<varname>out_db</varname> An array of boolean flags indicating if the raster "
 "bands data is maintained outside the database. You will have the same number "
 "of elements in this array as you have number of bands."
 msgstr ""
-"<varname>out_db</varname> Un tableau d'indicateurs booléens indiquant si les"
-" données des bandes raster sont conservées en dehors de la base de données. "
+"<varname>out_db</varname> Un tableau d'indicateurs booléens indiquant si les "
+"données des bandes raster sont conservées en dehors de la base de données. "
 "Le nombre d'éléments de ce tableau est égal au nombre de bandes."
 
 #. Tag: para
-#: using_raster_dataman.xml:451
+#: using_raster_dataman.xml:454
 #, no-c-format
 msgid ""
 "<varname>extent</varname> This is the extent of all the raster rows in your "
@@ -1380,11 +1396,11 @@ msgstr ""
 "votre jeu de données raster. Si vous prévoyez de charger d'autres données "
 "qui modifieront l'étendue de l'ensemble, vous devrez exécuter la fonction "
 "<xref linkend=\"RT_DropRasterConstraints\"/> avant le chargement, puis "
-"réappliquer les contraintes avec <xref linkend=\"RT_AddRasterConstraints\"/>"
-" après le chargement."
+"réappliquer les contraintes avec <xref linkend=\"RT_AddRasterConstraints\"/> "
+"après le chargement."
 
 #. Tag: para
-#: using_raster_dataman.xml:454
+#: using_raster_dataman.xml:457
 #, no-c-format
 msgid ""
 "<varname>spatial_index</varname> A boolean that is true if raster column has "
@@ -1394,13 +1410,13 @@ msgstr ""
 "raster a un index spatial."
 
 #. Tag: title
-#: using_raster_dataman.xml:459
+#: using_raster_dataman.xml:462
 #, no-c-format
 msgid "Raster Overviews"
 msgstr "Aperçu des données raster"
 
 #. Tag: para
-#: using_raster_dataman.xml:460
+#: using_raster_dataman.xml:463
 #, no-c-format
 msgid ""
 "<varname>raster_overviews</varname> catalogs information about raster table "
@@ -1417,17 +1433,16 @@ msgstr ""
 "colonnes des tables raster utilisées pour les aperçus et des informations "
 "supplémentaires à leur sujet qu'il est utile de connaître lors de "
 "l'utilisation des aperçus. Les tableaux de synthèse sont catalogués à la "
-"fois dans <varname>raster_columns</varname> et "
-"<varname>raster_overviews</varname> parce qu'il s'agit d'images raster à "
-"part entière, mais aussi parce qu'elles servent de caricature à plus faible "
-"résolution d'un tableau à plus haute résolution. Elles sont générées en même"
-" temps que la table raster principale lorsque vous utilisez le commutateur "
-"<varname>-l</varname> dans le chargement des données raster ou peuvent être "
-"générées manuellement en utilisant <xref "
-"linkend=\"RT_AddOverviewConstraints\"/>."
+"fois dans <varname>raster_columns</varname> et <varname>raster_overviews</"
+"varname> parce qu'il s'agit d'images raster à part entière, mais aussi parce "
+"qu'elles servent de caricature à plus faible résolution d'un tableau à plus "
+"haute résolution. Elles sont générées en même temps que la table raster "
+"principale lorsque vous utilisez le commutateur <varname>-l</varname> dans "
+"le chargement des données raster ou peuvent être générées manuellement en "
+"utilisant <xref linkend=\"RT_AddOverviewConstraints\"/>."
 
 #. Tag: para
-#: using_raster_dataman.xml:461
+#: using_raster_dataman.xml:464
 #, no-c-format
 msgid ""
 "Overview tables contain the same constraints as other raster tables as well "
@@ -1438,7 +1453,7 @@ msgstr ""
 "aperçus."
 
 #. Tag: para
-#: using_raster_dataman.xml:462
+#: using_raster_dataman.xml:465
 #, no-c-format
 msgid ""
 "The information in <varname>raster_overviews</varname> does not duplicate "
@@ -1457,7 +1472,7 @@ msgstr ""
 "dont vous avez besoin."
 
 #. Tag: para
-#: using_raster_dataman.xml:463
+#: using_raster_dataman.xml:466
 #, no-c-format
 msgid "Two main reasons for overviews are:"
 msgstr ""
@@ -1465,7 +1480,7 @@ msgstr ""
 "sont les suivantes :"
 
 #. Tag: para
-#: using_raster_dataman.xml:465
+#: using_raster_dataman.xml:468
 #, no-c-format
 msgid ""
 "Low resolution representation of the core tables commonly used for fast "
@@ -1475,7 +1490,7 @@ msgstr ""
 "pour l'agrandissement rapide des cartes."
 
 #. Tag: para
-#: using_raster_dataman.xml:466
+#: using_raster_dataman.xml:469
 #, no-c-format
 msgid ""
 "Computations are generally faster to do on them than their higher resolution "
@@ -1484,14 +1499,14 @@ msgid ""
 "tables they support, they can be sufficient in many rule-of-thumb "
 "computations."
 msgstr ""
-"Les calculs y sont généralement plus rapides que sur leurs homologues à plus"
-" haute résolution, car il y a moins d'enregistrements et chaque pixel couvre"
-" un plus grand territoire. Bien que les calculs ne soient pas aussi précis "
+"Les calculs y sont généralement plus rapides que sur leurs homologues à plus "
+"haute résolution, car il y a moins d'enregistrements et chaque pixel couvre "
+"un plus grand territoire. Bien que les calculs ne soient pas aussi précis "
 "que les tableaux à haute résolution qu'ils supportent, ils peuvent être "
 "suffisants pour de nombreux calculs empiriques."
 
 #. Tag: para
-#: using_raster_dataman.xml:469
+#: using_raster_dataman.xml:472
 #, no-c-format
 msgid ""
 "The <varname>raster_overviews</varname> catalog contains the following "
@@ -1501,7 +1516,7 @@ msgstr ""
 "d'information suivantes."
 
 #. Tag: para
-#: using_raster_dataman.xml:472
+#: using_raster_dataman.xml:475
 #, no-c-format
 msgid ""
 "<varname>o_table_catalog</varname> The database the overview table is in. "
@@ -1511,7 +1526,7 @@ msgstr ""
 "trouve l'aperçu. Il s'agit toujours de la base de données actuelle."
 
 #. Tag: para
-#: using_raster_dataman.xml:475
+#: using_raster_dataman.xml:478
 #, no-c-format
 msgid ""
 "<varname>o_table_schema</varname> The database schema the overview raster "
@@ -1521,13 +1536,13 @@ msgstr ""
 "appartient l'aperçu de la table raster."
 
 #. Tag: para
-#: using_raster_dataman.xml:478
+#: using_raster_dataman.xml:481
 #, no-c-format
 msgid "<varname>o_table_name</varname> raster overview table name"
 msgstr "<varname>o_table_name</varname> nom de la table d'aperçu du raster"
 
 #. Tag: para
-#: using_raster_dataman.xml:481
+#: using_raster_dataman.xml:484
 #, no-c-format
 msgid ""
 "<varname>o_raster_column</varname> the raster column in the overview table."
@@ -1536,7 +1551,7 @@ msgstr ""
 "synthèse."
 
 #. Tag: para
-#: using_raster_dataman.xml:485
+#: using_raster_dataman.xml:488
 #, no-c-format
 msgid ""
 "<varname>r_table_catalog</varname> The database the raster table that this "
@@ -1547,7 +1562,7 @@ msgstr ""
 "s'agit toujours de la base de données actuelle."
 
 #. Tag: para
-#: using_raster_dataman.xml:488
+#: using_raster_dataman.xml:491
 #, no-c-format
 msgid ""
 "<varname>r_table_schema</varname> The database schema the raster table that "
@@ -1558,14 +1573,14 @@ msgstr ""
 "associé."
 
 #. Tag: para
-#: using_raster_dataman.xml:491
+#: using_raster_dataman.xml:494
 #, no-c-format
 msgid ""
 "<varname>r_table_name</varname> raster table that this overview services."
 msgstr "<varname>r_table_name</varname> table raster que cet aperçu dessert."
 
 #. Tag: para
-#: using_raster_dataman.xml:494
+#: using_raster_dataman.xml:497
 #, no-c-format
 msgid ""
 "<varname>r_raster_column</varname> the raster column that this overview "
@@ -1575,7 +1590,7 @@ msgstr ""
 "d'aperçu dessert."
 
 #. Tag: para
-#: using_raster_dataman.xml:497
+#: using_raster_dataman.xml:500
 #, no-c-format
 msgid ""
 "<varname>overview_factor</varname> - this is the pyramid level of the "
@@ -1597,27 +1612,27 @@ msgstr ""
 "l'aperçu. Plus le nombre est élevé, plus la résolution du tableau est "
 "faible. raster2pgsql, s'il reçoit un dossier d'images, calculera la vue "
 "d'ensemble de chaque fichier image et le chargera séparément. Le niveau 1 "
-"est supposé être le fichier original. Au niveau 2, chaque tuile représente 4"
-" de l'original. Par exemple, si vous avez un dossier de fichiers images de "
+"est supposé être le fichier original. Au niveau 2, chaque tuile représente 4 "
+"de l'original. Par exemple, si vous avez un dossier de fichiers images de "
 "5000x5000 pixels que vous avez choisi de diviser en 125x125, pour chaque "
-"fichier image votre table de base aura (5000*5000)/(125*125) enregistrements"
-" = 1600, votre table (l=2) <varname>o_2</varname> aura un "
-"plafond(1600/Power(2,2)) = 400 lignes, votre (l=3) <varname>o_3</varname> "
-"aura un plafond(1600/Power(2,3) ) = 200 lignes. Si vos pixels ne sont pas "
-"divisibles par la taille de vos tuiles, vous obtiendrez des bouts de tuiles "
-"(tuiles non complètement remplies). Notez que chaque tuile d'aperçu générée "
-"par raster2pgsql a le même nombre de pixels que son parent, mais a une "
-"résolution inférieure, chaque pixel représentant "
-"(Puissance(2,facteur_d'aperçu) pixels de l'original)."
+"fichier image votre table de base aura (5000*5000)/(125*125) enregistrements "
+"= 1600, votre table (l=2) <varname>o_2</varname> aura un plafond(1600/"
+"Power(2,2)) = 400 lignes, votre (l=3) <varname>o_3</varname> aura un "
+"plafond(1600/Power(2,3) ) = 200 lignes. Si vos pixels ne sont pas divisibles "
+"par la taille de vos tuiles, vous obtiendrez des bouts de tuiles (tuiles non "
+"complètement remplies). Notez que chaque tuile d'aperçu générée par "
+"raster2pgsql a le même nombre de pixels que son parent, mais a une "
+"résolution inférieure, chaque pixel représentant (Puissance(2,"
+"facteur_d'aperçu) pixels de l'original)."
 
 #. Tag: title
-#: using_raster_dataman.xml:509
+#: using_raster_dataman.xml:512
 #, no-c-format
 msgid "Building Custom Applications with PostGIS Raster"
 msgstr "Créer des applications personnalisées avec PostGIS Raster"
 
 #. Tag: para
-#: using_raster_dataman.xml:510
+#: using_raster_dataman.xml:513
 #, no-c-format
 msgid ""
 "The fact that PostGIS raster provides you with SQL functions to render "
@@ -1632,14 +1647,14 @@ msgstr ""
 "Le fait que PostGIS raster vous fournisse des fonctions SQL pour rendre les "
 "rasters dans les formats d'image connus vous donne beaucoup d'options pour "
 "les rendre. Par exemple, vous pouvez utiliser OpenOffice / LibreOffice pour "
-"le rendu comme démontré dans <ulink "
-"url=\"http://www.postgresonline.com/journal/archives/244-Rendering-PostGIS-"
-"Raster-graphics-with-LibreOffice-Base-Reports.html\">Rendering PostGIS "
-"Raster graphics with LibreOffice Base Reports</ulink>. En outre, vous pouvez"
-" utiliser une grande variété de langages, comme le montre cette section."
+"le rendu comme démontré dans <ulink url=\"http://www.postgresonline.com/"
+"journal/archives/244-Rendering-PostGIS-Raster-graphics-with-LibreOffice-Base-"
+"Reports.html\">Rendering PostGIS Raster graphics with LibreOffice Base "
+"Reports</ulink>. En outre, vous pouvez utiliser une grande variété de "
+"langages, comme le montre cette section."
 
 #. Tag: title
-#: using_raster_dataman.xml:513
+#: using_raster_dataman.xml:516
 #, no-c-format
 msgid ""
 "PHP Example Outputting using ST_AsPNG in concert with other raster functions"
@@ -1647,7 +1662,7 @@ msgstr ""
 "Exemple de sortie PHP utilisant ST_AsPNG avec d'autres fonctions raster"
 
 #. Tag: para
-#: using_raster_dataman.xml:514
+#: using_raster_dataman.xml:517
 #, no-c-format
 msgid ""
 "In this section, we'll demonstrate how to use the PHP PostgreSQL driver and "
@@ -1656,12 +1671,12 @@ msgid ""
 "an img src html tag."
 msgstr ""
 "Dans cette section, nous allons montrer comment utiliser le driver PHP "
-"PostgreSQL et la famille de fonctions <xref linkend=\"RT_ST_AsGDALRaster\"/>"
-" pour produire les bandes 1,2,3 d'un raster dans un flux de requête PHP qui "
+"PostgreSQL et la famille de fonctions <xref linkend=\"RT_ST_AsGDALRaster\"/> "
+"pour produire les bandes 1,2,3 d'un raster dans un flux de requête PHP qui "
 "peut ensuite être incorporé dans une balise html img src."
 
 #. Tag: para
-#: using_raster_dataman.xml:517 using_raster_dataman.xml:529
+#: using_raster_dataman.xml:520 using_raster_dataman.xml:532
 #, no-c-format
 msgid ""
 "The sample query demonstrates how to combine a whole bunch of raster "
@@ -1680,7 +1695,7 @@ msgstr ""
 "utilisant <xref linkend=\"RT_ST_AsPNG\"/>."
 
 #. Tag: para
-#: using_raster_dataman.xml:520
+#: using_raster_dataman.xml:523
 #, no-c-format
 msgid ""
 "You would call the below using <programlisting>http://mywebserver/"
@@ -1689,7 +1704,7 @@ msgid ""
 msgstr ""
 
 #. Tag: programlisting
-#: using_raster_dataman.xml:521
+#: using_raster_dataman.xml:524
 #, no-c-format
 msgid ""
 "<![CDATA[<?php\n"
@@ -1724,7 +1739,7 @@ msgid ""
 msgstr ""
 
 #. Tag: title
-#: using_raster_dataman.xml:524
+#: using_raster_dataman.xml:527
 #, no-c-format
 msgid ""
 "ASP.NET C# Example Outputting using ST_AsPNG in concert with other raster "
@@ -1734,7 +1749,7 @@ msgstr ""
 "fonctions raster"
 
 #. Tag: para
-#: using_raster_dataman.xml:525
+#: using_raster_dataman.xml:528
 #, no-c-format
 msgid ""
 "In this section, we'll demonstrate how to use Npgsql PostgreSQL .NET driver "
@@ -1744,7 +1759,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: using_raster_dataman.xml:528
+#: using_raster_dataman.xml:531
 #, no-c-format
 msgid ""
 "You will need the npgsql .NET PostgreSQL driver for this exercise which you "
@@ -1753,13 +1768,13 @@ msgid ""
 "latest and drop into your ASP.NET bin folder and you'll be good to go."
 msgstr ""
 "Pour cet exercice, vous aurez besoin du driver PostgreSQL npgsql .NET dont "
-"vous pouvez obtenir la dernière version sur <ulink "
-"url=\"http://npgsql.projects.postgresql.org/\">http://npgsql.projects.postgresql.org/</ulink>."
-" Il vous suffit de télécharger la dernière version et de la placer dans "
-"votre dossier ASP.NET bin."
+"vous pouvez obtenir la dernière version sur <ulink url=\"http://npgsql."
+"projects.postgresql.org/\">http://npgsql.projects.postgresql.org/</ulink>. "
+"Il vous suffit de télécharger la dernière version et de la placer dans votre "
+"dossier ASP.NET bin."
 
 #. Tag: para
-#: using_raster_dataman.xml:532
+#: using_raster_dataman.xml:535
 #, no-c-format
 msgid ""
 "This is same example as <xref linkend=\"RT_PHP_Output\"/> except implemented "
@@ -1769,7 +1784,7 @@ msgstr ""
 "est implémenté en C#."
 
 #. Tag: para
-#: using_raster_dataman.xml:533
+#: using_raster_dataman.xml:536
 #, no-c-format
 msgid ""
 "You would call the below using <programlisting>http://mywebserver/TestRaster."
@@ -1778,7 +1793,7 @@ msgid ""
 msgstr ""
 
 #. Tag: programlisting
-#: using_raster_dataman.xml:534
+#: using_raster_dataman.xml:537
 #, no-c-format
 msgid ""
 "-- web.config connection string section --\n"
@@ -1790,7 +1805,7 @@ msgid ""
 msgstr ""
 
 #. Tag: programlisting
-#: using_raster_dataman.xml:535
+#: using_raster_dataman.xml:538
 #, no-c-format
 msgid ""
 "// Code for TestRaster.ashx\n"
@@ -1864,7 +1879,7 @@ msgid ""
 msgstr ""
 
 #. Tag: title
-#: using_raster_dataman.xml:538
+#: using_raster_dataman.xml:541
 #, no-c-format
 msgid "Java console app that outputs raster query as Image file"
 msgstr ""
@@ -1872,7 +1887,7 @@ msgstr ""
 "fichier image"
 
 #. Tag: para
-#: using_raster_dataman.xml:539
+#: using_raster_dataman.xml:542
 #, no-c-format
 msgid ""
 "This is a simple java console app that takes a query that returns one image "
@@ -1882,7 +1897,7 @@ msgstr ""
 "renvoyant une image et l'envoie dans le fichier spécifié."
 
 #. Tag: para
-#: using_raster_dataman.xml:540
+#: using_raster_dataman.xml:543
 #, no-c-format
 msgid ""
 "You can download the latest PostgreSQL JDBC drivers from <ulink url=\"http://"
@@ -1890,17 +1905,17 @@ msgid ""
 "html</ulink>"
 msgstr ""
 "Vous pouvez télécharger les derniers drivers JDBC de PostgreSQL à partir de "
-"<ulink "
-"url=\"http://jdbc.postgresql.org/download.html\">http://jdbc.postgresql.org/download.html</ulink>"
+"<ulink url=\"http://jdbc.postgresql.org/download.html\">http://jdbc."
+"postgresql.org/download.html</ulink>"
 
 #. Tag: para
-#: using_raster_dataman.xml:541
+#: using_raster_dataman.xml:544
 #, no-c-format
 msgid "You can compile the following code using a command something like:"
 msgstr ""
 
 #. Tag: programlisting
-#: using_raster_dataman.xml:542
+#: using_raster_dataman.xml:545
 #, no-c-format
 msgid ""
 "set env CLASSPATH .:..\\postgresql-9.0-801.jdbc4.jar\n"
@@ -1909,13 +1924,13 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: using_raster_dataman.xml:543
+#: using_raster_dataman.xml:546
 #, no-c-format
 msgid "And call it from the command-line with something like"
 msgstr ""
 
 #. Tag: programlisting
-#: using_raster_dataman.xml:544
+#: using_raster_dataman.xml:547
 #, no-c-format
 msgid ""
 "java -jar SaveQueryImage.jar \"SELECT "
@@ -1924,7 +1939,7 @@ msgid ""
 msgstr ""
 
 #. Tag: programlisting
-#: using_raster_dataman.xml:545
+#: using_raster_dataman.xml:548
 #, no-c-format
 msgid ""
 "-- Manifest.txt --\n"
@@ -1933,7 +1948,7 @@ msgid ""
 msgstr ""
 
 #. Tag: programlisting
-#: using_raster_dataman.xml:546
+#: using_raster_dataman.xml:549
 #, no-c-format
 msgid ""
 "// Code for SaveQueryImage.java\n"
@@ -2000,13 +2015,13 @@ msgid ""
 msgstr ""
 
 #. Tag: title
-#: using_raster_dataman.xml:550
+#: using_raster_dataman.xml:553
 #, no-c-format
 msgid "Use PLPython to dump out images via SQL"
 msgstr "Utiliser PLPython pour extraire des images via SQL"
 
 #. Tag: para
-#: using_raster_dataman.xml:551
+#: using_raster_dataman.xml:554
 #, no-c-format
 msgid ""
 "This is a plpython stored function that creates a file in the server "
@@ -2019,7 +2034,7 @@ msgstr ""
 "plpython3u."
 
 #. Tag: programlisting
-#: using_raster_dataman.xml:553
+#: using_raster_dataman.xml:556
 #, no-c-format
 msgid ""
 "<![CDATA[CREATE OR REPLACE FUNCTION write_file (param_bytes bytea, "
@@ -2033,7 +2048,7 @@ msgid ""
 msgstr ""
 
 #. Tag: programlisting
-#: using_raster_dataman.xml:554
+#: using_raster_dataman.xml:557
 #, no-c-format
 msgid ""
 "--write out 5 images to the PostgreSQL server in varying sizes\n"
@@ -2055,13 +2070,13 @@ msgid ""
 msgstr ""
 
 #. Tag: title
-#: using_raster_dataman.xml:557
+#: using_raster_dataman.xml:560
 #, no-c-format
 msgid "Outputting Rasters with PSQL"
 msgstr "Sortie de données raster avec PSQL"
 
 #. Tag: para
-#: using_raster_dataman.xml:558
+#: using_raster_dataman.xml:561
 #, no-c-format
 msgid ""
 "Sadly PSQL doesn't have easy to use built-in functionality for outputting "
@@ -2071,7 +2086,7 @@ msgid ""
 msgstr ""
 
 #. Tag: para
-#: using_raster_dataman.xml:560
+#: using_raster_dataman.xml:563
 #, no-c-format
 msgid ""
 "Unlike the python approach, this approach creates the file on your local "
@@ -2081,7 +2096,7 @@ msgstr ""
 "ordinateur local."
 
 #. Tag: screen
-#: using_raster_dataman.xml:561
+#: using_raster_dataman.xml:564
 #, no-c-format
 msgid ""
 "SELECT oid, lowrite(lo_open(oid, 131072), png) As num_bytes\n"
@@ -2102,6 +2117,10 @@ msgid ""
 "-- this deletes the file from large object storage on db\n"
 "SELECT lo_unlink(2630819);"
 msgstr ""
+
+#, no-c-format
+#~ msgid "Wrap PostgreSQL identifiers in quotes."
+#~ msgstr "Mettre les identifiants PostgreSQL entre guillemets."
 
 #~ msgid "<term>-Y</term>"
 #~ msgstr "<term>-Y</term>"
