@@ -95,7 +95,7 @@ cp ${PROJECTS}/protobuf/rel-${PROTOBUF_VER}w${OS_BUILD}${GCC_TYPE}/bin/libprotob
 
 echo "POSTGIS: ${POSTGIS_MICRO_VER} http://postgis.net/source" > $verfile
 
-if [ "$POSTGIS_MAJOR_VERSION" > "1" ] ; then
+if [ "$POSTGIS_MAJOR_VERSION" -gt 1 ] ; then
   ## only copy gdal components if 2+.  1.5 doesn't have raster support
   cp -p ${PROJECTS}/gdal/rel-${GDAL_VER}w${OS_BUILD}${GCC_TYPE}/bin/*.dll $outdir/bin
   cp -rp  ${PROJECTS}/gdal/rel-${GDAL_VER}w${OS_BUILD}${GCC_TYPE}/share/gdal $outdir/gdal-data
@@ -186,7 +186,7 @@ for EXTNAME in postgis postgis_raster postgis_topology postgis_sfcgal postgis_ti
 	fi
 
 	for OLD_VERSION in $UPGRADEABLE_VERSIONS; do \
-		if [ "$OLD_VERSION" > "2.5" ] || [ "$OLD_VERSION" in $WIN_RELEASED_VERSIONS ]; then
+		if [[ "$OLD_VERSION" > "2.5" ]] || [[ " $WIN_RELEASED_VERSIONS " == *" $OLD_VERSION "* ]]; then
 			cp extensions/$EXTNAME/sql/$EXTNAME--TEMPLATED--TO--ANY.sql  ${RELDIR}/${RELVERDIR}/share/extension/$EXTNAME--$OLD_VERSION--${POSTGIS_MINOR_MAX_VER}.sql; \
 			if test "$EXTNAME" = "address_standardizer"; then
 				cp extensions/$EXTNAME/sql/$EXTNAME--TEMPLATED--TO--ANY.sql ${RELDIR}/${RELVERDIR}/share/extension/${EXTNAME}_data_us--$OLD_VERSION--${POSTGIS_MINOR_MAX_VER}.sql; \
