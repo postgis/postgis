@@ -74,11 +74,11 @@ PostGIS 3.6.5dev
   selectivity estimation (Maksim Korotkov)
 - GT-770, [topology] Report the actual face-update count when edge removal fails
   (Egor Ivkov)
- - GT-670, Harden extension install and upgrade SQL against
+- GT-670, Harden extension install and upgrade SQL against
    attacker-controlled object resolution, and fix address_standardizer scanner
    and rule-parser bounds checks (reported by Eric Ridge, PlanetScale;
    fixed by Darafei Praliaskouski)
- - GT-671, Harden extension install and upgrade SQL against attacker-controlled
+- GT-671, Harden extension install and upgrade SQL against attacker-controlled
    object resolution in writable schemas
    (reported by Eric Ridge, PlanetScale;
    fixed by Darafei Praliaskouski)
@@ -280,9 +280,8 @@ PostGIS 3.6.5dev
   Tiger Data, Darafei Praliaskouski)
 - GT-1108, Legacy Estimated_Extent calls enforce table privileges after upgrade
   (Darafei Praliaskouski)
-- #3676, GT-1027, GiST indexes can serve geometry_overlaps queries through
-  security-barrier views; non-leakproof spatial operators use default
-  selectivity under row-level security or security-barrier views
+- #3676, GT-1027, Use default selectivity for non-leakproof spatial
+  operators under row-level security or security-barrier views
   (requested by Sandro Santilli; implemented by Darafei Praliaskouski)
 - GT-1058, [raster] Keep malformed CHECKs from breaking raster_columns and
   raster_overviews views (reported by Sven Klemm / Tiger Data; fixed by
@@ -469,7 +468,6 @@ PostGIS 3.6.5dev
   Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
 - GT-993, [raster] Reject out-of-range ST_MakeEmptyRaster dimensions
   (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
-- GT-1069, GT-1043, Handle empty points in ST_RemoveRepeatedPoints (Darafei Praliaskouski)
 - #6016, GT-428, GH-946, [topology] Repair domain storage on upgrade
   (reported by Patrick Stählin / Aiven; fixed by Darafei Praliaskouski)
 - #6144, GT-1026, ST_CreateOverview rejects missing tile-height constraints
@@ -486,32 +484,29 @@ PostGIS 3.6.5dev
   ST_Intersects, ST_DistanceSpheroid and ST_DistanceSphere with a radius
   (reported by Sven Klemm / Tiger Data; fixed by Darafei Praliaskouski)
 
-* Bug Fixes *
-
-
- - GT-1060, [raster] Guard out-db metadata with the GDAL network policy
-          (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
-          Tiger Data, Darafei Praliaskouski)
- - #6150, Build with -Werror no longer fails in mvt.c on PostgreSQL 19
-          (reported by Regina Obe; fixed by Darafei Praliaskouski)
- - #5310, TopoGeo_AddPolygon accepts valid polygons near existing edges
-          (reported by Björn Harrtell; fixed by Darafei Praliaskouski)
- - #5722, GT-431, [topology] Rejoin displaced TopoGeo_AddLineString nodes
-          (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
- - #4851, [topology] Reject incompatible hierarchical TopoGeometry additions
-          (Darafei Praliaskouski)
- - GT-1120, [raster] Accept AWS_PROFILE in postgis.gdal_vsi_options on GDAL
-          versions whose option list omits it (Darafei Praliaskouski)
- - GT-1224, OSSFuzz 5464970094247936, [raster] Refuse missing local out-db
-          files before opening them with GDAL (Darafei Praliaskouski)
- - GT-1229, [topology] Preserve the geometry type when adding elements
-          to a hierarchical TopoGeometry (Darafei Praliaskouski)
- - #2038, GT-434, [topology] Node lines against edges moved by start snaps
+- GT-1060, [raster] Guard out-db metadata with the GDAL network policy
+  (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
+  Tiger Data, Darafei Praliaskouski)
+- #6150, Build with -Werror no longer fails in mvt.c on PostgreSQL 19
+  (reported by Regina Obe; fixed by Darafei Praliaskouski)
+- #5310, TopoGeo_AddPolygon accepts valid polygons near existing edges
+  (reported by Björn Harrtell; fixed by Darafei Praliaskouski)
+- #5722, GT-431, [topology] Rejoin displaced TopoGeo_AddLineString nodes
+  (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
+- #4851, [topology] Reject incompatible hierarchical TopoGeometry additions
+  (Darafei Praliaskouski)
+- GT-1120, [raster] Accept AWS_PROFILE in postgis.gdal_vsi_options on GDAL
+  versions whose option list omits it (Darafei Praliaskouski)
+- GT-1224, OSSFuzz 5464970094247936, [raster] Refuse missing local out-db
+  files before opening them with GDAL (Darafei Praliaskouski)
+- GT-1229, [topology] Preserve the geometry type when adding elements
+  to a hierarchical TopoGeometry (Darafei Praliaskouski)
+- #2038, GT-434, [topology] Node lines against edges moved by start snaps
    (reported by Wim Nederend; fixed by Darafei Praliaskouski)
- - #5786, #6122, GT-1107, [topology] Split nearby edges at input vertices in
-          TopoGeo_AddLineString (reported by Lars Aksel Opsahl / Norwegian
-          Institute of Bioeconomy Research (NIBIO), Sandro Santilli; fixed by
-          Darafei Praliaskouski)
+- #5786, #6122, GT-1107, [topology] Split nearby edges at input vertices in
+  TopoGeo_AddLineString (reported by Lars Aksel Opsahl / Norwegian
+  Institute of Bioeconomy Research (NIBIO), Sandro Santilli; fixed by
+  Darafei Praliaskouski)
 PostGIS 3.6.4
 2026/06/08
 
