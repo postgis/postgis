@@ -236,6 +236,31 @@ test_distance2d_near_collinear_exact(void)
 		CU_ASSERT_EQUAL(lw_dist2d_pt_seg(&p_o, &a_o, &b_o, &dl), LW_TRUE);
 		CU_ASSERT_DOUBLE_EQUAL(dl.distance, 1e200, 1e186);
 	}
+
+	/*
+	 * ClusterFuzz 5522418737938432: fast-path s_top/r_top determinant cancellation across
+	 * a 14-decade segment length ratio must fall back to exact bilinear signs and preserve symmetry.
+	 */
+	{
+		const POINT2D cf_a = {-1e100, 0x1.020202020ffffp-509};
+		const POINT2D cf_b = {0.0, -1e100};
+		const POINT2D cf_c = {-0x1.b9c69cf540de2p+331, -0x1.1ede0f7aaf231p+330};
+		const POINT2D cf_d = {-0x1.b9c69cf540e1fp+331, -0x1.1ede0f7aaf1b6p+330};
+		DISTPTS dl0, dl1, dl2, dl3;
+
+		lw_dist2d_distpts_init(&dl0, DIST_MIN);
+		lw_dist2d_distpts_init(&dl1, DIST_MIN);
+		lw_dist2d_distpts_init(&dl2, DIST_MIN);
+		lw_dist2d_distpts_init(&dl3, DIST_MIN);
+		CU_ASSERT_EQUAL(lw_dist2d_seg_seg(&cf_a, &cf_b, &cf_c, &cf_d, &dl0), LW_TRUE);
+		CU_ASSERT_EQUAL(lw_dist2d_seg_seg(&cf_b, &cf_a, &cf_c, &cf_d, &dl1), LW_TRUE);
+		CU_ASSERT_EQUAL(lw_dist2d_seg_seg(&cf_c, &cf_d, &cf_a, &cf_b, &dl2), LW_TRUE);
+		CU_ASSERT_EQUAL(lw_dist2d_seg_seg(&cf_d, &cf_c, &cf_b, &cf_a, &dl3), LW_TRUE);
+		CU_ASSERT_EQUAL(dl0.distance, dl1.distance);
+		CU_ASSERT_EQUAL(dl0.distance, dl2.distance);
+		CU_ASSERT_EQUAL(dl0.distance, dl3.distance);
+		CU_ASSERT_DOUBLE_EQUAL(dl0.distance, 3.2099680188259887e-154, 1e-165);
+	}
 }
 
 static void

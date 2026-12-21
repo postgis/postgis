@@ -2106,7 +2106,7 @@ but just sending every possible combination further to lw_dist2d_pt_seg
 int
 lw_dist2d_seg_seg(const POINT2D *A, const POINT2D *B, const POINT2D *C, const POINT2D *D, DISTPTS *dl)
 {
-	double s_top, s;
+	double s_top;
 	double r_top, r_bot, r;
 
 	/*A and B are the same point */
@@ -2150,27 +2150,44 @@ lw_dist2d_seg_seg(const POINT2D *A, const POINT2D *B, const POINT2D *C, const PO
 
 	double dx1 = B->x - A->x, dy1 = B->y - A->y;
 	double dx2 = D->x - C->x, dy2 = D->y - C->y;
-	r_top = (A->y - C->y) * dx2 - (A->x - C->x) * dy2;
-	r_bot = dx1 * dy2 - dy1 * dx2;
-	s_top = (A->y - C->y) * dx1 - (A->x - C->x) * dy1;
-	double bot_sum = fabs(dx1 * dy2) + fabs(dy1 * dx2);
+	double acx = A->x - C->x, acy = A->y - C->y;
+	double r_p1 = acy * dx2, r_p2 = acx * dy2;
+	double b_p1 = dx1 * dy2, b_p2 = dy1 * dx2;
+	double s_p1 = acy * dx1, s_p2 = acx * dy1;
+	r_top = r_p1 - r_p2;
+	r_bot = b_p1 - b_p2;
+	s_top = s_p1 - s_p2;
+	double r_sum = fabs(r_p1) + fabs(r_p2);
+	double bot_sum = fabs(b_p1) + fabs(b_p2);
+	double s_sum = fabs(s_p1) + fabs(s_p2);
 
 	bool intersects = false;
 	POINT2D theP = *A;
 
 	/*
-	 * Fast path when segments are far from parallel (|r_bot| > 1e-4 * bot_sum,
-	 * bounding determinant conditioning error well below 1e-11) and cross
-	 * strictly inside both segments (> 1e-6 away from endpoints); boundary
-	 * and near-parallel cases use exact bilinear orientation signs.
+	 * Fast path when r_bot is well-conditioned and both numerators clear their
+	 * cancellation error bounds with margin inside (0, 1); boundary, extreme
+	 * scales, and near-parallel/near-collinear cases use exact bilinear signs.
 	 */
-	if (isfinite(r_bot) && isfinite(r_top) && isfinite(s_top) && bot_sum >= 0x1p-900 &&
-	    fabs(r_bot) > bot_sum * 1e-4)
+	if (isfinite(dx1) && isfinite(dy1) && isfinite(dx2) && isfinite(dy2) && isfinite(acx) && isfinite(acy) &&
+	    isfinite(r_bot) && isfinite(r_top) && isfinite(s_top) && isfinite(bot_sum) && isfinite(r_sum) &&
+	    isfinite(s_sum) && bot_sum >= 0x1p-900 && fabs(r_bot) > bot_sum * 1e-4)
 	{
-		s = s_top / r_bot;
-		r = r_top / r_bot;
-		if (r > 1e-6 && r < 1.0 - 1e-6 && s > 1e-6 && s < 1.0 - 1e-6)
+		double abs_bot = fabs(r_bot);
+		double err_bot = 16.0 * DBL_EPSILON * bot_sum + 16.0 * DBL_MIN;
+		double err_r = 16.0 * DBL_EPSILON * r_sum + 16.0 * DBL_MIN;
+		double err_s = 16.0 * DBL_EPSILON * s_sum + 16.0 * DBL_MIN;
+		double r_sig = (r_bot > 0.0) ? r_top : -r_top;
+		double s_sig = (r_bot > 0.0) ? s_top : -s_top;
+
+		if (abs_bot > err_bot && r_sig > err_r && (abs_bot - r_sig) > (err_bot + err_r) && s_sig > err_s &&
+		    (abs_bot - s_sig) > (err_bot + err_s))
 		{
+			r = r_top / r_bot;
+			if (r < 0.0)
+				r = 0.0;
+			if (r > 1.0)
+				r = 1.0;
 			intersects = true;
 			theP.x = A->x + r * dx1;
 			theP.y = A->y + r * dy1;
@@ -2201,6 +2218,10 @@ lw_dist2d_seg_seg(const POINT2D *A, const POINT2D *B, const POINT2D *C, const PO
 		else if (r_bot != 0.0 && isfinite(r_top / r_bot))
 		{
 			r = r_top / r_bot;
+			if (r < 0.0)
+				r = 0.0;
+			if (r > 1.0)
+				r = 1.0;
 			theP.x = A->x + r * dx1;
 			theP.y = A->y + r * dy1;
 		}
