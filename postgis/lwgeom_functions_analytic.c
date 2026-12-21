@@ -45,6 +45,7 @@ Datum ST_LineCrossingDirection(PG_FUNCTION_ARGS);
 Datum ST_Drape(PG_FUNCTION_ARGS);
 Datum ST_MinimumBoundingRadius(PG_FUNCTION_ARGS);
 Datum ST_MinimumBoundingCircle(PG_FUNCTION_ARGS);
+Datum ST_MaximumInscribedRectangle(PG_FUNCTION_ARGS);
 Datum ST_3DCentroid(PG_FUNCTION_ARGS);
 Datum ST_GeometricMedian(PG_FUNCTION_ARGS);
 Datum ST_GeometricMedoid(PG_FUNCTION_ARGS);
@@ -1402,5 +1403,58 @@ ST_Drape(PG_FUNCTION_ARGS)
 	}
 	result = geometry_serialize(draped);
 	lwgeom_free(draped);
+	PG_RETURN_POINTER(result);
+}
+
+/**********************************************************************
+ *
+ * ST_MaximumInscribedRectangle
+ *
+ **********************************************************************/
+
+PG_FUNCTION_INFO_V1(ST_MaximumInscribedRectangle);
+Datum
+ST_MaximumInscribedRectangle(PG_FUNCTION_ARGS)
+{
+	GSERIALIZED *geom;
+	LWGEOM *input;
+	LWGEOM *rect;
+	GSERIALIZED *result;
+	double aspect_ratio = 0.0;
+	int has_angle = 0;
+	double angle = 0.0;
+
+	if (PG_ARGISNULL(0))
+		PG_RETURN_NULL();
+
+	if (PG_NARGS() > 1 && !PG_ARGISNULL(1))
+	{
+		aspect_ratio = PG_GETARG_FLOAT8(1);
+		if (!isfinite(aspect_ratio) || aspect_ratio <= 0.0)
+			lwpgerror("ST_MaximumInscribedRectangle: aspect_ratio must be a positive finite number");
+	}
+
+	if (PG_NARGS() > 2 && !PG_ARGISNULL(2))
+	{
+		angle = PG_GETARG_FLOAT8(2);
+		if (!isfinite(angle))
+			lwpgerror("ST_MaximumInscribedRectangle: angle must be finite");
+		has_angle = 1;
+	}
+
+	geom = PG_GETARG_GSERIALIZED_P(0);
+	input = lwgeom_from_gserialized(geom);
+	rect = lwgeom_maximum_inscribed_rectangle(input, aspect_ratio, has_angle, angle);
+	lwgeom_free(input);
+	PG_FREE_IF_COPY(geom, 0);
+
+	if (!rect)
+	{
+		CHECK_FOR_INTERRUPTS();
+		lwpgerror("ST_MaximumInscribedRectangle: Error calculating maximum inscribed rectangle");
+	}
+
+	result = geometry_serialize(rect);
+	lwgeom_free(rect);
 	PG_RETURN_POINTER(result);
 }

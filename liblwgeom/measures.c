@@ -287,7 +287,7 @@ lw_bilinear_sign(double a1, double a0, double b1, double b0, double c1, double c
  * so |det_fp - det_exact| <= 4.01*u*(|detleft| + |detright|) + 4*DBL_MIN;
  * 4*DBL_EPSILON (= 8*u) is strictly conservative.
  */
-static int
+int
 lw_cross_sign_exact(const POINT2D *a, const POINT2D *b, const POINT2D *c)
 {
 	double ax = b->x - a->x;

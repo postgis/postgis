@@ -96,6 +96,7 @@ TESTS += \
 	$(top_srcdir)/regress/core/lwgeom_regress \
 	$(top_srcdir)/regress/core/measures \
 	$(top_srcdir)/regress/core/minimum_bounding_circle \
+	$(top_srcdir)/regress/core/maximum_inscribed_rectangle \
 	$(top_srcdir)/regress/core/minimum_clearance \
 	$(top_srcdir)/regress/core/node \
 	$(top_srcdir)/regress/core/normalize \

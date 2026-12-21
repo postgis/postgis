@@ -647,6 +647,7 @@ extern int _lwgeom_interrupt_requested;
 int ptarray_npoints_in_rect(const POINTARRAY *pa, const GBOX *gbox);
 int gbox_contains_point2d(const GBOX *g, const POINT2D *p);
 int lwpoly_contains_point(const LWPOLY *poly, const POINT2D *pt);
+int lw_cross_sign_exact(const POINT2D *a, const POINT2D *b, const POINT2D *c);
 POINT4D *lwmpoint_extract_points_4d(const LWMPOINT *g, uint32_t *npoints, int *input_empty);
 char *lwstrdup(const char *a);
 void *lwalloc0(size_t sz);

@@ -1974,6 +1974,16 @@ extern void lwboundingcircle_destroy(LWBOUNDINGCIRCLE* c);
 extern LWBOUNDINGCIRCLE* lwgeom_calculate_mbc(const LWGEOM* g);
 
 /**
+ * Compute the maximum-area 2D rectangle wholly contained within a polygonal geometry.
+ *
+ * If aspect_ratio > 0, enforces width / height == aspect_ratio.
+ * If aspect_ratio == 0, allows any aspect ratio.
+ * If has_angle is non-zero, fixes the width-axis orientation to angle (radians, CCW from +X).
+ * Preserves input SRID and ignores Z/M dimensions. Returns NULL on error or interrupt.
+ */
+extern LWGEOM *lwgeom_maximum_inscribed_rectangle(const LWGEOM *geom, double aspect_ratio, int has_angle, double angle);
+
+/**
  * Swap ordinate values in every vertex of the geometry.
  *
  * Ordinates to swap are specified using an index with meaning:
