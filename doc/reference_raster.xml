@@ -10458,16 +10458,15 @@ FROM slices;
                 <para>To preview how ordered single-band color channels stack into one
                     multi-band raster (for example before exporting to a
                     3-band GeoTIFF with <function>ST_AsGDALRaster</function>),
-                    split an aerial orthophoto into red, green, and blue bands, restack
+                    split a Minsk urban aerial orthophoto into red, green, and blue bands, restack
                     them with <xref linkend="RT_ST_AddBand"/>, and render each individual
                     channel beside the combined 3-band RGB composite using
                     <xref linkend="RT_ST_AsPNG"/>. The PNG query requires the
                     <literal>PNG</literal> GDAL driver (see
-                    <xref linkend="postgis_gdal_enabled_drivers"/>). Source imagery:
-                    6.5 cm Pix4D RGB orthophoto contributed by Darafei Praliaskouski (CC0 / Public Domain).</para>
+                    <xref linkend="postgis_gdal_enabled_drivers"/>).</para>
                 <programlisting language="sql"><![CDATA[
 WITH ortho AS MATERIALIZED (
-    SELECT :visual_fixture_urban_ortho AS rast
+    SELECT ST_Resize(:visual_fixture_urban_ortho, 480, 320, 'Bilinear') AS rast
 ), slices(ch, rast) AS (
     SELECT ch, ST_Band(ortho.rast, ch)
     FROM ortho, generate_series(1, 3) AS ch
@@ -10484,7 +10483,7 @@ SELECT ST_AsPNG(ST_ColorMap(ST_Band(rast, 1), '255 255 70 70 255
        ST_AsPNG(rast) AS "3-band stack (RGB)"
 FROM stacked;
 ]]></programlisting>
-                <screen xml:id="visual-st-asgdalraster-timeseries" role="visual-primary">PNG image, 720 x 480 pixels | PNG image, 720 x 480 pixels | PNG image, 720 x 480 pixels | PNG image, 720 x 480 pixels</screen>
+                <screen xml:id="visual-st-asgdalraster-timeseries" role="visual-primary">PNG image, 480 x 320 pixels | PNG image, 480 x 320 pixels | PNG image, 480 x 320 pixels | PNG image, 480 x 320 pixels</screen>
 
                 <para>One way to export raster into another format is using <link xlink:href="https://www.postgresql.org/docs/current/static/lo-funcs.html">PostgreSQL large object export functions</link>.
                 The following repeats the JPEG example and exports the result. Note that this requires superuser access because it uses server-side large object functions.
@@ -10780,19 +10779,17 @@ FROM observations;</programlisting>
                     <function>ST_AsTIFFPages</function> preserves different
                     dimensions, pixel sizes, bounds, and color maps per page.
                     This visual comparison renders a regional
-                    <literal>540 x 360</literal> Batumi and eastern Black Sea topobathy
+                    <literal>450 x 300</literal> (360 m) Batumi and eastern Black Sea topobathy
                     overview alongside a higher-resolution
-                    <literal>720 x 480</literal> Minsk urban building height DSM
+                    <literal>480 x 320</literal> (0.75 m) Minsk urban building height DSM
                     using <xref linkend="RT_ST_AsPNG"/> (requires the
                     <literal>PNG</literal> GDAL driver), which can then be
                     packed together via
                     <code>ST_AsTIFFPages(ARRAY[p1, p2])</code> (requires the
-                    <literal>GTiff</literal> GDAL driver). Source elevation models:
-                    GEBCO 2023 Compilation Group global topobathy grid (Public Domain) and
-                    6.5 cm Pix4D DSM by Darafei Praliaskouski (CC0 / Public Domain).</para>
+                    <literal>GTiff</literal> GDAL driver).</para>
                 <programlisting language="sql"><![CDATA[
 WITH batumi AS MATERIALIZED (
-    SELECT :visual_fixture_batumi_gebco AS rast
+    SELECT ST_Resize(:visual_fixture_batumi_gebco, 450, 300, 'Bilinear') AS rast
 ), batumi_col AS (
     SELECT ST_ColorMap(
         rast, 1,
@@ -10821,17 +10818,21 @@ WITH batumi AS MATERIALIZED (
     SELECT ST_HillShade(rast, 1, '32BF', 315, 28, 255, 0.34) AS rast
     FROM batumi
 ), page1 AS (
-    SELECT ST_AddBand(
-        ST_SetBandNoDataValue(ST_MapAlgebra(ST_Band(c.rast, 1), 1, h.rast, 1, 'GREATEST(1, LEAST(255, round([rast1] * (0.24 + 0.92 * ([rast2] / 255.0)))))', '8BUI', 'FIRST', NULL, 'GREATEST(1, LEAST(255, round([rast1] * 0.88)))'), NULL),
-        ARRAY[
-            ST_SetBandNoDataValue(ST_MapAlgebra(ST_Band(c.rast, 2), 1, h.rast, 1, 'GREATEST(1, LEAST(255, round([rast1] * (0.34 + 0.82 * ([rast2] / 255.0)))))', '8BUI', 'FIRST', NULL, 'GREATEST(1, LEAST(255, round([rast1] * 0.90)))'), NULL),
-            ST_SetBandNoDataValue(ST_MapAlgebra(ST_Band(c.rast, 3), 1, h.rast, 1, 'GREATEST(1, LEAST(255, round([rast1] * (0.46 + 0.68 * ([rast2] / 255.0)))))', '8BUI', 'FIRST', NULL, 'GREATEST(1, LEAST(255, round([rast1] * 0.92)))'), NULL)
-        ]
-    ) AS rast
-    FROM batumi_col c CROSS JOIN batumi_hs h
+    SELECT ST_AddBand(NULL::raster, array_agg(
+        ST_SetBandNoDataValue(ST_MapAlgebra(
+            ST_Band(c.rast, ch.b), 1, h.rast, 1,
+            format('GREATEST(1, LEAST(255, round([rast1] * (%s + %s * ([rast2] / 255.0)))))', ch.a, ch.s),
+            '8BUI', 'FIRST', NULL,
+            format('GREATEST(1, LEAST(255, round([rast1] * %s)))', ch.fb)
+        ), NULL)
+        ORDER BY ch.b
+    ), 1) AS rast
+    FROM batumi_col c
+    CROSS JOIN batumi_hs h
+    CROSS JOIN (VALUES (1, 0.24, 0.92, 0.88), (2, 0.34, 0.82, 0.90), (3, 0.46, 0.68, 0.92)) AS ch(b, a, s, fb)
 ), page2 AS (
     SELECT ST_ColorMap(
-        ST_MapAlgebra(:visual_fixture_urban_dsm, 1, '32BF', '[rast] * 0.1'),
+        ST_Resize(:visual_fixture_urban_dsm, 480, 320, 'Bilinear'),
         1,
         '80 116  28  68 255
          45 198  66  70 255
@@ -10845,7 +10846,7 @@ SELECT ST_AsPNG(p1.rast) AS "page 1 (Batumi GEBCO)",
        ST_AsPNG(p2.rast) AS "page 2 (urban DSM)"
 FROM page1 p1 CROSS JOIN page2 p2;
 ]]></programlisting>
-                <screen xml:id="visual-st-astiffpages-pages" role="visual-primary">PNG image, 540 x 360 pixels | PNG image, 720 x 480 pixels</screen>
+                <screen xml:id="visual-st-astiffpages-pages" role="visual-primary">PNG image, 450 x 300 pixels | PNG image, 480 x 320 pixels</screen>
                 <programlisting language="sql">SELECT ST_AsTIFFPages(ARRAY[p1, p2]) AS multipage_tiff
 FROM pages;</programlisting>
             </refsection>

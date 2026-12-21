@@ -1749,6 +1749,9 @@ class VisualExampleTest(unittest.TestCase):
             ":visual_fixture_keda_drone_ortho",
             ":visual_fixture_keda_drone_dsm",
             ":visual_fixture_keda_srtm_dem",
+            ":visual_fixture_batumi_gebco",
+            ":visual_fixture_urban_dsm",
+            ":visual_fixture_urban_ortho",
         ):
             expanded = self.tester.expand_visual_fixtures(
                 f"SELECT {token} AS rast"
