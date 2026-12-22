@@ -16573,6 +16573,7 @@ FROM colored;]]></programlisting>
                             <paramdef choice="opt"><type>double precision </type> <parameter>max_bright=255</parameter></paramdef>
                             <paramdef choice="opt"><type>double precision </type> <parameter>scale=1.0</parameter></paramdef>
                             <paramdef choice="opt"><type>boolean </type> <parameter>interpolate_nodata=FALSE</parameter></paramdef>
+                            <paramdef choice="opt"><type>boolean </type> <parameter>multidirectional=FALSE</parameter></paramdef>
                     </funcprototype>
 
                       <funcprototype>
@@ -16586,6 +16587,7 @@ FROM colored;]]></programlisting>
                             <paramdef choice="opt"><type>double precision </type> <parameter>max_bright=255</parameter></paramdef>
                             <paramdef choice="opt"><type>double precision </type> <parameter>scale=1.0</parameter></paramdef>
                             <paramdef choice="opt"><type>boolean </type> <parameter>interpolate_nodata=FALSE</parameter></paramdef>
+                            <paramdef choice="opt"><type>boolean </type> <parameter>multidirectional=FALSE</parameter></paramdef>
                       </funcprototype>
                     </funcsynopsis>
                 </refsynopsisdiv>
@@ -16596,7 +16598,7 @@ FROM colored;]]></programlisting>
                     <para>Returns the hypothetical illumination of an elevation raster band using the azimuth, altitude, brightness, and scale inputs. Utilizes map algebra and applies the hill shade equation to neighboring pixels. Return pixel values are between 0 and 255.</para>
 
                     <para>
-                        <varname>azimuth</varname> is a value between 0 and 360 degrees measured clockwise from North.
+                        <varname>azimuth</varname> is a value between 0 and 360 degrees measured clockwise from North (ignored when <varname>multidirectional</varname> is TRUE).
                     </para>
 
                     <para>
@@ -16615,6 +16617,10 @@ FROM colored;]]></programlisting>
                         If <varname>interpolate_nodata</varname> is TRUE, values for NODATA pixels from the input raster will be interpolated using <xref linkend="RT_ST_InvDistWeight4ma"/> before computing the hillshade illumination.
                     </para>
 
+                    <para>
+                        If <varname>multidirectional</varname> is TRUE, computes a GDAL-compatible multidirectional hillshade combining four fixed illumination azimuths (225, 270, 315, and 360 degrees) weighted by squared cosine of the angle between terrain aspect and each light azimuth, while preserving PostGIS brightness scaling and NODATA semantics.
+                    </para>
+
                     <note>
                         <para>
                             For more information about Hillshade, please refer to <link xlink:href="http://webhelp.esri.com/arcgisdesktop/9.3/index.cfm?TopicName=How%20Hillshade%20works">How hillshade works</link>.
@@ -16624,6 +16630,7 @@ FROM colored;]]></programlisting>
                     <para role="availability" conformance="2.0.0">Availability: 2.0.0 </para>
                     <para role="enhanced" conformance="2.1.0">Enhanced: 2.1.0 Uses ST_MapAlgebra() and added optional <varname>interpolate_nodata</varname> function parameter</para>
                     <para role="changed" conformance="2.1.0">Changed: 2.1.0 In prior versions, azimuth and altitude were expressed in radians. Now, azimuth and altitude are expressed in degrees</para>
+                    <para role="enhanced" conformance="3.8.0">Enhanced: 3.8.0 Added optional <varname>multidirectional</varname> parameter for GDAL-compatible 4-direction illumination</para>
 
                 </refsection>
 

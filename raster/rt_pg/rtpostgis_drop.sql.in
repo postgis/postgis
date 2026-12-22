@@ -71,6 +71,8 @@ SELECT _postgis_drop_function_by_signature('st_slope(raster, integer, text, bool
 SELECT _postgis_drop_function_by_signature('_st_aspect4ma(float8[], text, text[])', 'xxx');
 -- Removed before 2.0.0 ? see ticket #5491
 SELECT _postgis_drop_function_by_signature('st_aspect(raster, integer, text, boolean)', 'xxx');
+-- Removed in 2.1.0
+SELECT _postgis_drop_function_by_signature('st_hillshade(raster, integer, text, float, float, float, float)', 'xxx');
 
 SELECT _postgis_drop_function_by_signature('ST_Intersection(raster,raster, integer, integer)', 'xxx');
 SELECT _postgis_drop_function_by_signature('ST_Intersection(geometry,raster)', 'xxx');

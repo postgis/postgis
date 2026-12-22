@@ -1801,6 +1801,75 @@ test_band_elevation(void)
 	CU_ASSERT_TRUE(rt_band_get_pixel(dst, 1, 1, &v, &isn) && !isn);
 	CU_ASSERT_DOUBLE_EQUAL(v, 154.0287, 1e-4);
 
+	/* Multidirectional HillShade: flat terrain, NaN azimuth ignored, Esri 3x3, and max_bright=0. */
+	rt_band_init_value(src, 1.0);
+	p = (rt_elevation_params){.op = RT_ELEV_HILLSHADE,
+				  .azimuth = NAN,
+				  .altitude = 45.0,
+				  .max_bright = 255.0,
+				  .scale = 1.0,
+				  .multidirectional = true};
+	CU_ASSERT_TRUE(rt_band_elevation(src, dst, gt, &p, &div_zero, &nodata_1bb));
+	CU_ASSERT_TRUE(rt_band_get_pixel(dst, 1, 1, &v, &isn) && !isn);
+	CU_ASSERT_DOUBLE_EQUAL(v, 180.3122292, 1e-6);
+
+	for (uint16_t y = 0; y < 3; y++)
+		for (uint16_t x = 0; x < 3; x++)
+			rt_band_set_pixel(src, x, y, esri_vals[y * 3 + x], NULL);
+	CU_ASSERT_TRUE(rt_band_elevation(src, dst, gt, &p, &div_zero, &nodata_1bb));
+	CU_ASSERT_TRUE(rt_band_get_pixel(dst, 1, 1, &v, &isn) && !isn);
+	{
+		/* Analytical GDAL 4-direction check on esri_vals with pixsize=5, scale=1, alt=45. */
+		const double dirs[4] = {225.0, 270.0, 315.0, 360.0};
+		double dx = ((2483 + 2.0 * 2483 + 2477) - (2450 + 2.0 * 2452 + 2447)) / 40.0;
+		double dy = ((2447 + 2.0 * 2455 + 2477) - (2450 + 2.0 * 2461 + 2483)) / 40.0;
+		double r = hypot(dx, dy);
+		double aspect = atan2(-dx, dy);
+		double sin_alt = sin(45.0 * (M_PI / 180.0));
+		double cos_alt = cos(45.0 * (M_PI / 180.0));
+		double denom = hypot(1.0, r);
+		double total = 0.0;
+
+		for (int i = 0; i < 4; i++)
+		{
+			double ca = cos(aspect - dirs[i] * (M_PI / 180.0));
+			double illum = (sin_alt + cos_alt * r * ca) / denom;
+			if (illum > 0.0)
+				total += ca * ca * illum;
+		}
+		CU_ASSERT_DOUBLE_EQUAL(v, 0.5 * 255.0 * total, 1e-9);
+	}
+
+	p.max_bright = 0.0;
+	CU_ASSERT_TRUE(rt_band_elevation(src, dst, gt, &p, &div_zero, &nodata_1bb));
+	CU_ASSERT_TRUE(rt_band_get_pixel(dst, 1, 1, &v, &isn) && !isn);
+	CU_ASSERT_DOUBLE_EQUAL(v, 0.0, 1e-12);
+
+	/* Custom-extent offset mapping: 2x2 output shifted to (1,1) picks center at (0,0) and edge NODATA at (1,1). */
+	{
+		rt_raster ext_rast = rt_raster_new(2, 2);
+		rt_band ext_dst = cu_add_band(ext_rast, PT_64BF, 0, 0.0);
+		p.max_bright = 255.0;
+		CU_ASSERT_TRUE(
+		    rt_band_elevation_extent(src, ext_dst, gt, 1, 1, 1, 0, 0, 1, &p, &div_zero, &nodata_1bb));
+		CU_ASSERT_TRUE(rt_band_get_pixel(ext_dst, 0, 0, &v, &isn) && !isn);
+		CU_ASSERT_TRUE(v > 0.0);
+		CU_ASSERT_TRUE(rt_band_get_pixel(ext_dst, 1, 1, &v, &isn) && isn);
+		cu_free_raster(ext_rast);
+	}
+
+	/* Mismatched src/dst dimensions without grid must fail cleanly without OOB writes. */
+	{
+		rt_raster small_rast = rt_raster_new(1, 1);
+		rt_band small_dst = cu_add_band(small_rast, PT_64BF, 0, 0.0);
+		CU_ASSERT_FALSE(rt_band_elevation(src, small_dst, gt, &p, &div_zero, &nodata_1bb));
+		cu_free_raster(small_rast);
+	}
+
+	/* Restore single-direction HillShade for skewed geotransform parity check. */
+	p = (rt_elevation_params){
+	    .op = RT_ELEV_HILLSHADE, .azimuth = 315.0, .altitude = 45.0, .max_bright = 255.0, .scale = 1.0};
+
 	cu_free_raster(dst_rast);
 	dst_rast = rt_raster_new(3, 3);
 	dst = cu_add_band(dst_rast, PT_64BF, 0, 0.0);
