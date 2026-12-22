@@ -6147,6 +6147,118 @@ CREATE OR REPLACE FUNCTION ST_SetValues(
 	LANGUAGE 'sql' IMMUTABLE PARALLEL SAFE;
 
 -----------------------------------------------------------------------
+-- ST_Draw (burn geometries onto a raster in sequence)
+-----------------------------------------------------------------------
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _st_draw_transfn(
+	internal,
+	raster, geometry, double precision[]
+)
+	RETURNS internal
+	AS 'MODULE_PATHNAME', 'RASTER_draw_transfn'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _st_draw_transfn(
+	internal,
+	raster, geometry, double precision[], boolean
+)
+	RETURNS internal
+	AS 'MODULE_PATHNAME', 'RASTER_draw_transfn'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _st_draw_transfn(
+	internal,
+	raster, geometry, double precision[], boolean, boolean
+)
+	RETURNS internal
+	AS 'MODULE_PATHNAME', 'RASTER_draw_transfn'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _st_draw_transfn(
+	internal,
+	raster, geometry, double precision
+)
+	RETURNS internal
+	AS 'MODULE_PATHNAME', 'RASTER_draw_transfn'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _st_draw_transfn(
+	internal,
+	raster, geometry, double precision, boolean
+)
+	RETURNS internal
+	AS 'MODULE_PATHNAME', 'RASTER_draw_transfn'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _st_draw_transfn(
+	internal,
+	raster, geometry, double precision, boolean, boolean
+)
+	RETURNS internal
+	AS 'MODULE_PATHNAME', 'RASTER_draw_transfn'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _st_draw_finalfn(internal)
+	RETURNS raster
+	AS 'MODULE_PATHNAME', 'RASTER_draw_finalfn'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE AGGREGATE ST_Draw(rast raster, geom geometry, band_values double precision[]) (
+	SFUNC = _st_draw_transfn,
+	STYPE = internal,
+	FINALFUNC = _st_draw_finalfn,
+	PARALLEL = safe
+);
+
+-- Availability: 3.8.0
+CREATE AGGREGATE ST_Draw(rast raster, geom geometry, band_values double precision[], keep_nodata boolean) (
+	SFUNC = _st_draw_transfn,
+	STYPE = internal,
+	FINALFUNC = _st_draw_finalfn,
+	PARALLEL = safe
+);
+
+-- Availability: 3.8.0
+CREATE AGGREGATE ST_Draw(rast raster, geom geometry, band_values double precision[], keep_nodata boolean, touched boolean) (
+	SFUNC = _st_draw_transfn,
+	STYPE = internal,
+	FINALFUNC = _st_draw_finalfn,
+	PARALLEL = safe
+);
+
+-- Availability: 3.8.0
+CREATE AGGREGATE ST_Draw(rast raster, geom geometry, value double precision) (
+	SFUNC = _st_draw_transfn,
+	STYPE = internal,
+	FINALFUNC = _st_draw_finalfn,
+	PARALLEL = safe
+);
+
+-- Availability: 3.8.0
+CREATE AGGREGATE ST_Draw(rast raster, geom geometry, value double precision, keep_nodata boolean) (
+	SFUNC = _st_draw_transfn,
+	STYPE = internal,
+	FINALFUNC = _st_draw_finalfn,
+	PARALLEL = safe
+);
+
+-- Availability: 3.8.0
+CREATE AGGREGATE ST_Draw(rast raster, geom geometry, value double precision, keep_nodata boolean, touched boolean) (
+	SFUNC = _st_draw_transfn,
+	STYPE = internal,
+	FINALFUNC = _st_draw_finalfn,
+	PARALLEL = safe
+);
+
+-----------------------------------------------------------------------
 -- ST_SetValue (set one or more pixels to a single value)
 -----------------------------------------------------------------------
 

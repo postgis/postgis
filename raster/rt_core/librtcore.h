@@ -2058,6 +2058,30 @@ rt_raster rt_raster_gdal_rasterize(const unsigned char *wkb,
 				   char **options);
 
 /**
+ * Burn a WKB geometry across the first nvals bands of a raster in place.
+ *
+ * @param rast : target raster whose band data is modified in place
+ * @param wkb : WKB representation of the geometry to burn
+ * @param wkb_len : byte length of the WKB geometry
+ * @param nvals : number of leading bands to update (1 .. numBands)
+ * @param vals : array of nvals pixel values to write
+ * @param val_is_null : array of nvals flags; true writes band NODATA (or skips if none)
+ * @param keep_nodata : if true, skip pixels that are currently NODATA in that band
+ * @param touched : if true, enable GDAL ALL_TOUCHED=TRUE rasterization
+ *
+ * @return true on success (including empty or non-overlapping geometry/raster),
+ *   false after raising an error via rterror()
+ */
+bool rt_raster_burn_geom(rt_raster rast,
+			 const unsigned char *wkb,
+			 uint32_t wkb_len,
+			 uint32_t nvals,
+			 const double *vals,
+			 const bool *val_is_null,
+			 bool keep_nodata,
+			 bool touched);
+
+/**
  * Return whether the rasters intersect. Errors are raised with rterror().
  *
  * @param rast1 : the first raster whose band will be tested

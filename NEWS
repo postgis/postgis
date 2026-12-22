@@ -84,6 +84,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * New Features *
 
+ - GT-1624, [raster] Add ST_Draw aggregate to burn geometries with single or
+          multi-band values onto a raster in input ORDER BY order
+          (Darafei Praliaskouski)
  - GT-1621, [raster] Add ST_MakeEmptyRaster(rast, geom) and
           ST_MakeEmptyRaster(geom, scalex, scaley) to build oriented empty
           grids fitting a geometry (Darafei Praliaskouski)
