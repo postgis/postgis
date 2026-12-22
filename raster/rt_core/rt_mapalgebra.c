@@ -1799,8 +1799,8 @@ rt_raster_grid_init(rt_iterator itrset,
 	grid->band_width = rtalloc(sizeof(int) * itrcount);
 	grid->band_height = rtalloc(sizeof(int) * itrcount);
 	grid->hasnodata = rtalloc(sizeof(bool) * itrcount);
-	grid->offset_x = rtalloc(sizeof(int) * itrcount);
-	grid->offset_y = rtalloc(sizeof(int) * itrcount);
+	grid->offset_x = rtalloc(sizeof(int64_t) * itrcount);
+	grid->offset_y = rtalloc(sizeof(int64_t) * itrcount);
 	if (!grid->bands || !grid->band_width || !grid->band_height || !grid->hasnodata || !grid->offset_x ||
 	    !grid->offset_y)
 	{
@@ -1823,12 +1823,22 @@ rt_raster_grid_init(rt_iterator itrset,
 		}
 		else
 		{
+			double ox = _param->offset[i][0];
+			double oy = _param->offset[i][1];
+			if (!isfinite(ox) || ox < (double)INT64_MIN || ox >= -(double)INT64_MIN || !isfinite(oy) ||
+			    oy < (double)INT64_MIN || oy >= -(double)INT64_MIN)
+			{
+				_rti_iterator_arg_destroy(_param);
+				rt_raster_grid_destroy(grid);
+				rterror("Raster offset out of range");
+				return false;
+			}
 			grid->bands[i] = _param->band.rtband[i];
 			grid->band_width[i] = _param->width[i];
 			grid->band_height[i] = _param->height[i];
 			grid->hasnodata[i] = _param->band.hasnodata[i];
-			grid->offset_x[i] = (int)_param->offset[i][0];
-			grid->offset_y[i] = (int)_param->offset[i][1];
+			grid->offset_x[i] = (int64_t)ox;
+			grid->offset_y[i] = (int64_t)oy;
 		}
 	}
 

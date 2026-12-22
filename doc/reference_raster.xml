@@ -4850,6 +4850,12 @@ SELECT x, y, val,geom
                         <paramdef choice="opt"><type>text </type> <parameter>extenttype=INTERSECTION</parameter></paramdef>
                         <paramdef choice="opt"><type>boolean </type> <parameter>exclude_nodata_value=TRUE</parameter></paramdef>
                     </funcprototype>
+                    <funcprototype>
+                        <funcdef>table(x integer, y integer, vals double precision[]) <function>ST_PixelTable</function></funcdef>
+                        <paramdef><type>raster[] </type> <parameter>rasts</parameter></paramdef>
+                        <paramdef choice="opt"><type>text </type> <parameter>extenttype=INTERSECTION</parameter></paramdef>
+                        <paramdef choice="opt"><type>boolean </type> <parameter>exclude_nodata_value=TRUE</parameter></paramdef>
+                    </funcprototype>
                 </funcsynopsis>
             </refsynopsisdiv>
 
@@ -4865,10 +4871,13 @@ SELECT x, y, val,geom
                     <varname>LAST</varname>). <varname>vals</varname> is a 1-based
                     <varname>double precision[]</varname> array whose <varname>i</varname>-th
                     element holds the pixel value from the <varname>i</varname>-th entry of
-                    <varname>rastbandargset</varname>.
+                    <varname>rastbandargset</varname>, or when passing <varname>rasts</varname>
+                    (<varname>raster[]</varname>), all bands <varname>1..ST_NumBands(r)</varname>
+                    of each raster in input order.
                 </para>
                 <para>
-                    All non-empty input rasters must share the same alignment and SRID.
+                    All non-empty input rasters must share the same alignment, SRID, and matching axis
+                    orientation (identical signs for <varname>scaleX</varname> and <varname>scaleY</varname>).
                     When <varname>exclude_nodata_value</varname> is <varname>TRUE</varname> (default),
                     any pixel where at least one input band is NODATA, missing, or outside its
                     band extent is omitted. When <varname>exclude_nodata_value</varname> is
@@ -4983,16 +4992,33 @@ FROM scene, stats;</programlisting>
                     <paramdef><type>integer </type> <parameter>y</parameter></paramdef>
                     <paramdef choice="opt"><type>boolean </type> <parameter>exclude_nodata_value=true</parameter></paramdef>
                   </funcprototype>
+                  <funcprototype>
+                    <funcdef>double precision[] <function>ST_Value</function></funcdef>
+                    <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                    <paramdef><type>integer[] </type> <parameter>bands</parameter></paramdef>
+                    <paramdef><type>geometry </type> <parameter>pt</parameter></paramdef>
+                    <paramdef choice="opt"><type>boolean </type> <parameter>exclude_nodata_value=true</parameter></paramdef>
+                    <paramdef choice="opt"><type>text </type> <parameter>resample='nearest'</parameter></paramdef>
+                  </funcprototype>
+                  <funcprototype>
+                    <funcdef>double precision[] <function>ST_Value</function></funcdef>
+                    <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                    <paramdef><type>integer[] </type> <parameter>bands</parameter></paramdef>
+                    <paramdef><type>integer </type> <parameter>x</parameter></paramdef>
+                    <paramdef><type>integer </type> <parameter>y</parameter></paramdef>
+                    <paramdef choice="opt"><type>boolean </type> <parameter>exclude_nodata_value=true</parameter></paramdef>
+                  </funcprototype>
                 </funcsynopsis>
             </refsynopsisdiv>
 
             <refsection>
                 <title>Description</title>
 
-                <para>Returns the value of a given band in a given columnx, rowy pixel or at a given geometry point. Band numbers start at 1 and band is assumed to be 1 if not specified.</para>
+                <para>Returns the value of a given band in a given columnx, rowy pixel or at a given geometry point. Band numbers start at 1 and band is assumed to be 1 if not specified. When <varname>bands</varname> is an <varname>integer[]</varname> array, deserializes the raster once and returns a 1-based <varname>double precision[]</varname> array containing one element per requested band in input order (including duplicates). Passing <varname>NULL::integer[]</varname> reads all bands <varname>1..ST_NumBands(rast)</varname> (returning an empty array for a 0-band raster), and an empty <varname>integer[]</varname> returns an empty array. <varname>NULL</varname> or out-of-range band entries (emitting a <varname>NOTICE</varname>), out-of-bounds coordinates, and <varname>nodata</varname> pixels when <varname>exclude_nodata_value</varname> is true produce <varname>NULL</varname> array elements.</para>
                 <para>If <varname>exclude_nodata_value</varname> is set to true, then only non <varname>nodata</varname> pixels are considered.  If <varname>exclude_nodata_value</varname> is set to false, then all pixels are considered.</para>
                 <para>The allowed values of the <varname>resample</varname> parameter are "nearest" which performs the default nearest-neighbor resampling, "bilinear" which performs a <link xlink:href="https://en.wikipedia.org/wiki/Bilinear_interpolation">bilinear interpolation</link> to estimate the value between pixel centers, and the nearest-neighbor boundary options "nearest-UL", "nearest-UR", "nearest-LL", and "nearest-LR". Boundary options choose which pixel is returned when the point lies on a horizontal or vertical pixel boundary, including corner intersections.</para>
 
+                <para role="enhanced" conformance="3.8.0">Enhanced: 3.8.0 Added <varname>bands integer[]</varname> overloads returning <varname>double precision[]</varname>.</para>
                 <para role="enhanced" conformance="3.7.0">Enhanced: 3.7.0 resample accepts nearest-neighbor boundary options "nearest-UL", "nearest-UR", "nearest-LL", and "nearest-LR".</para>
                 <para role="enhanced" conformance="3.2.0">Enhanced: 3.2.0 resample optional argument was added.</para>
                 <para role="enhanced" conformance="2.0.0">Enhanced: 2.0.0 exclude_nodata_value optional argument was added.</para>
@@ -13042,7 +13068,7 @@ FROM test;</programlisting>
                 <refnamediv>
                     <refname>ST_MapAlgebra (expression version)</refname>
                     <refpurpose>
-                        Expression version - Returns a one-band raster given one or more input rasters, band indexes and user-specified SQL expressions.
+                        Expression version - Returns a single- or multi-band raster given one or more input rasters, band indexes and user-specified SQL expressions.
                     </refpurpose>
                 </refnamediv>
 
@@ -13101,6 +13127,33 @@ FROM test;</programlisting>
                             <paramdef choice="opt"><type>text </type> <parameter>nodataexpr=NULL</parameter></paramdef>
                         </funcprototype>
 
+                        <funcprototype>
+                            <funcdef>raster <function>ST_MapAlgebra</function></funcdef>
+                            <paramdef><type>raster[] </type> <parameter>rasts</parameter></paramdef>
+                            <paramdef><type>text </type> <parameter>pixeltype</parameter></paramdef>
+                            <paramdef><type>text[] </type> <parameter>expression</parameter></paramdef>
+                            <paramdef choice="opt"><type>double precision[] </type> <parameter>nodataval=NULL</parameter></paramdef>
+                            <paramdef choice="opt"><type>text </type> <parameter>extenttype=FIRST</parameter></paramdef>
+                        </funcprototype>
+
+                        <funcprototype>
+                            <funcdef>raster <function>ST_MapAlgebra</function></funcdef>
+                            <paramdef><type>raster[] </type> <parameter>rasts</parameter></paramdef>
+                            <paramdef><type>text[] </type> <parameter>pixeltype</parameter></paramdef>
+                            <paramdef><type>text[] </type> <parameter>expression</parameter></paramdef>
+                            <paramdef choice="opt"><type>double precision[] </type> <parameter>nodataval=NULL</parameter></paramdef>
+                            <paramdef choice="opt"><type>text </type> <parameter>extenttype=FIRST</parameter></paramdef>
+                        </funcprototype>
+
+                        <funcprototype>
+                            <funcdef>raster <function>ST_MapAlgebra</function></funcdef>
+                            <paramdef><type>raster[] </type> <parameter>rasts</parameter></paramdef>
+                            <paramdef><type>text </type> <parameter>pixeltype</parameter></paramdef>
+                            <paramdef><type>text </type> <parameter>expression</parameter></paramdef>
+                            <paramdef choice="opt"><type>double precision </type> <parameter>nodataval=NULL</parameter></paramdef>
+                            <paramdef choice="opt"><type>text </type> <parameter>extenttype=FIRST</parameter></paramdef>
+                        </funcprototype>
+
                     </funcsynopsis>
                 </refsynopsisdiv>
 
@@ -13108,10 +13161,10 @@ FROM test;</programlisting>
                     <title>Description</title>
 
                     <para>
-                        Expression version - Returns a one-band raster given one or more input rasters, band indexes and user-specified SQL expressions.
+                        Expression version - Returns a single- or multi-band raster given one or more input rasters, band indexes and user-specified SQL expressions.
                     </para>
 
-                    <para role="availability" conformance="3.8.0">Availability: 3.8.0 — Added <varname>rastbandarg[]</varname> N-raster expression overload.</para>
+                    <para role="availability" conformance="3.8.0">Availability: 3.8.0 — Added <varname>rastbandarg[]</varname> N-raster expression overload and multi-band <varname>raster[]</varname> overloads with <varname>[rastN.B]</varname> placeholders.</para>
                     <para role="availability" conformance="2.1.0">Availability: 2.1.0</para>
                 </refsection>
 
@@ -13309,6 +13362,48 @@ FROM test;</programlisting>
                 </refsection>
 
                 <refsection>
+                    <title>Description: Variants 6 and 7 (multi-band) and Variant 8 (single-band)</title>
+
+                    <para>
+                        Variants 6 and 7 evaluate an array of PostgreSQL SQL <varname>expression</varname>
+                        strings (<varname>text[]</varname>) across <varname>rasts</varname> in a single pass,
+                        producing one output band per expression, with optional per-band
+                        <varname>pixeltype</varname> and <varname>nodataval</varname> arrays. Variant 8 is a
+                        single-band convenience overload accepting a scalar <varname>expression text</varname>
+                        and scalar <varname>nodataval double precision</varname>. All non-empty input rasters
+                        in <varname>rasts</varname> must share the same alignment, SRID, and matching axis
+                        orientation (identical signs for <varname>scaleX</varname> and <varname>scaleY</varname>).
+                    </para>
+
+                    <para>
+                        Each expression can reference any band of any input raster using 1-based
+                        <varname>[rastN.B]</varname> placeholders, as well as <varname>[rastN]</varname> /
+                        <varname>[rastN.val]</varname> (band 1 of raster <varname>N</varname>),
+                        <varname>[rast]</varname> / <varname>[rast.val]</varname> (band 1 of raster 1),
+                        <varname>[rastN.x]</varname> / <varname>[rastN.y]</varname> (1-based source pixel
+                        coordinates relative to raster <varname>N</varname>), and
+                        <varname>[rast.x]</varname> / <varname>[rast.y]</varname> (1-based output pixel
+                        coordinates). Unlike pixel value placeholders, <varname>[rastN.x]</varname> and
+                        <varname>[rastN.y]</varname> remain defined outside raster <varname>N</varname>'s valid
+                        band coverage (whether outside its spatial extent or where its bands are all NODATA),
+                        reflecting raster <varname>N</varname>'s grid coordinates (raising an out-of-range
+                        error if a referenced source coordinate exceeds signed 32-bit integer bounds).
+                    </para>
+
+                    <para>
+                        <varname>pixeltype</varname> may be a scalar <varname>text</varname> applied to all
+                        output bands, <varname>NULL</varname> (defaulting from the reference raster), or a
+                        <varname>text[]</varname> array of length 1 or matching <varname>expression</varname>.
+                        <varname>nodataval</varname> may be <varname>NULL</varname> (no NODATA on any output
+                        band) or, in Variants 6 and 7, an array of length 1 or matching
+                        <varname>expression</varname> (where a <varname>NULL</varname> element leaves that band
+                        without NODATA). When an input pixel is NODATA or outside its extent, its placeholder
+                        binds SQL <varname>NULL</varname>; if an expression evaluates to <varname>NULL</varname>,
+                        <varname>nodataval</varname> is written when defined or an error is raised.
+                    </para>
+                </refsection>
+
+                <refsection>
                     <title>Examples</title>
                     <para>Variants 1 and 2.</para>
 
@@ -13398,6 +13493,36 @@ SELECT ST_DumpValues(
     1
 )
 FROM rgb;</programlisting>
+
+                    <para>Variants 6 and 7 (multi-band): scale a 3-band RGB raster by a shadow raster in one pass.</para>
+                    <programlisting language="sql">
+WITH scene AS (
+    SELECT
+        ST_AddBand(
+            ST_AddBand(
+                ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1, -1, 0, 0, 0), 1, '8BUI', 100, 0),
+                2, '8BUI', 150, 0
+            ),
+            3, '8BUI', 200, 0
+        ) AS rgb,
+        ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1, -1, 0, 0, 0), 1, '32BF', 0.5, -9999) AS shade
+)
+SELECT
+    ST_NumBands(lit) AS nbands,
+    ST_Value(lit, ARRAY[1, 2, 3], 1, 1) AS rgb_vals
+FROM scene,
+LATERAL (
+    SELECT ST_MapAlgebra(
+        ARRAY[rgb, shade],
+        '8BUI',
+        ARRAY[
+            '[rast1.1] * COALESCE([rast2.1], 1)',
+            '[rast1.2] * COALESCE([rast2.1], 1)',
+            '[rast1.3] * COALESCE([rast2.1], 1)'
+        ],
+        ARRAY[0, 0, 0]
+    ) AS lit
+) s;</programlisting>
                 </refsection>
 <refsection>
                     <title>See Also</title>

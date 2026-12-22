@@ -2404,8 +2404,8 @@ struct rt_raster_grid_t {
 	int *band_width;
 	int *band_height;
 	bool *hasnodata;
-	int *offset_x;
-	int *offset_y;
+	int64_t *offset_x;
+	int64_t *offset_y;
 };
 
 /**

@@ -3419,6 +3419,42 @@ CREATE OR REPLACE FUNCTION st_mapalgebra(
 	AS 'MODULE_PATHNAME', 'RASTER_nMapAlgebraMultiExpr'
 	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
 
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION st_mapalgebra(
+	rasts raster[],
+	pixeltype text,
+	expression text[],
+	nodataval double precision[] DEFAULT NULL,
+	extenttype text DEFAULT 'FIRST'
+)
+	RETURNS raster
+	AS 'MODULE_PATHNAME', 'RASTER_nMapAlgebraRasters'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION st_mapalgebra(
+	rasts raster[],
+	pixeltype text[],
+	expression text[],
+	nodataval double precision[] DEFAULT NULL,
+	extenttype text DEFAULT 'FIRST'
+)
+	RETURNS raster
+	AS 'MODULE_PATHNAME', 'RASTER_nMapAlgebraRasters'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION st_mapalgebra(
+	rasts raster[],
+	pixeltype text,
+	expression text,
+	nodataval double precision DEFAULT NULL,
+	extenttype text DEFAULT 'FIRST'
+)
+	RETURNS raster
+	AS $$ SELECT @extschema@.st_mapalgebra($1, $2, ARRAY[$3]::text[], CASE WHEN $4 IS NULL THEN NULL ELSE ARRAY[$4]::double precision[] END, $5) $$
+	LANGUAGE 'sql' IMMUTABLE PARALLEL SAFE;
+
 -----------------------------------------------------------------------
 -- ST_MapAlgebra callback functions
 -- Should be called with values for distancex and distancey
@@ -5804,6 +5840,30 @@ CREATE OR REPLACE FUNCTION st_value(rast raster, pt geometry, exclude_nodata_val
     LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE _COST_MEDIUM;
 
 -- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION st_value(
+	rast raster,
+	bands integer[],
+	pt geometry,
+	exclude_nodata_value boolean DEFAULT TRUE,
+	resample text DEFAULT 'nearest'
+)
+	RETURNS double precision[]
+	AS 'MODULE_PATHNAME', 'RASTER_getPixelValueBandsResample'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE _COST_MEDIUM;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION st_value(
+	rast raster,
+	bands integer[],
+	x integer,
+	y integer,
+	exclude_nodata_value boolean DEFAULT TRUE
+)
+	RETURNS double precision[]
+	AS 'MODULE_PATHNAME', 'RASTER_getPixelValueBands'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE _COST_MEDIUM;
+
+-- Availability: 3.8.0
 CREATE OR REPLACE FUNCTION st_values(rast raster, pixels integer[], band integer DEFAULT 1, exclude_nodata_value boolean DEFAULT TRUE)
 	RETURNS double precision[]
 	AS 'MODULE_PATHNAME', 'RASTER_getPixelValues'
@@ -6726,6 +6786,20 @@ CREATE OR REPLACE FUNCTION st_pixeltable(
 		vals double precision[]
 	)
 	AS 'MODULE_PATHNAME', 'RASTER_pixelTable'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION st_pixeltable(
+	rasts raster[],
+	extenttype text DEFAULT 'INTERSECTION',
+	exclude_nodata_value boolean DEFAULT TRUE
+)
+	RETURNS TABLE(
+		x integer,
+		y integer,
+		vals double precision[]
+	)
+	AS 'MODULE_PATHNAME', 'RASTER_pixelTableRasters'
 	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
 
 -----------------------------------------------------------------------

@@ -1,0 +1,34 @@
+multiband-rgb-shade|3|8BUI|8BUI|8BUI|t|{{50,100},{50,50}}|{{75,150},{75,75}}|{{100,200},{100,100}}
+placeholders-coords|1|1|{{1120}}|{{1140}}
+10rast-10band|203
+pixtype-array|8BUI|16BSI|32BF|{{11,11}}|{{-1000,-1000}}|{{505,505}}|16BUI|16BUI|8BUI|16BUI
+nodataval-variants|0|t|255|{{50,NULL}}|{{50,7}}|{{50,NULL}}|0|0|t|f|{{50,9}}
+extent-FIRST|2|2|0|0|{{1,1},{1,3}}|{{NULL,NULL},{NULL,3}}
+extent-INTERSECTION|1|1|1|-1|{{3}}|{{3}}
+extent-LAST|2|2|1|-1|{{3,2},{2,2}}|{{3,NULL},{NULL,NULL}}
+extent-SECOND|2|2|1|-1|{{3,2},{2,2}}|{{3,NULL},{NULL,NULL}}
+extent-UNION|3|3|0|0|{{1,1,0},{1,3,2},{0,2,2}}|{{NULL,NULL,NULL},{NULL,3,NULL},{NULL,NULL,NULL}}
+named-extenttype-union|3|1|{{10,30,20}}
+scalar-expr-overload|1|32BF|-9999|{{NULL,33},{33,33}}|t|{{20,23},{23,23}}
+const-exprs|3|2|3|{{20,20,20},{20,20,20}}|{{25,25,25},{25,25,25}}|{{32,32,32},{32,32,32}}|3|1|3|{{20,20,20}}|{{25,25,25}}|{{32,32,32}}
+spi-fallback|{{13,13}}|{{20,20}}
+all-null|t
+all-empty|t
+null-first|t
+b4-src-coords-order|t|t|{{0,10},{1,11}}
+b5-disjoint-intersection|t|4326|t|4326
+b6-flt-eq-nodata|{NULL}|{{99,5}}|{{NULL},{5}}
+src-coord-neg-int32|-2147483647
+ERROR:  RASTER_nMapAlgebraRasters: Output raster size exceeds maximum allocation
+ERROR:  RASTER_nMapAlgebraRasters: Input rasters have opposite scale orientation
+ERROR:  RASTER_nMapAlgebraRasters: Raster index 2 out of range (1..1)
+ERROR:  RASTER_nMapAlgebraRasters: Raster index 0 out of range (1..1)
+ERROR:  RASTER_nMapAlgebraRasters: Band index 2 out of range for raster 1 (1..1)
+ERROR:  RASTER_nMapAlgebraRasters: Band index 0 out of range for raster 1 (1..1)
+ERROR:  RASTER_nMapAlgebraRasters: pixeltype array length (2) must be 1 or match expression count (1)
+ERROR:  RASTER_nMapAlgebraRasters: nodataval array length (3) must be 1 or match expression count (2)
+ERROR:  RASTER_nMapAlgebraRasters: expression array must contain between 1 and 65535 elements
+ERROR:  RASTER_nMapAlgebraRasters: expression[1] cannot be NULL
+ERROR:  RASTER_nMapAlgebraRasters: Expression returned NULL but output band 1 has no NODATA value
+ERROR:  RASTER_nMapAlgebraRasters: The set of rasters provided do not have the same alignment
+ERROR:  RASTER_nMapAlgebraRasters: Raster 2 source x coordinate out of int32 range
