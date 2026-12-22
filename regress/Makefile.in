@@ -91,7 +91,7 @@ staged-install-raster:
 
 staged-install-address-standardizer:
 	@if test x"@ADDRESS_STANDARDIZER@" != "x"; then \
-		$(MAKE) -C ../extensions/address_standardizer REGRESS=1 DESTDIR=$(REGRESS_INSTALLDIR) install; \
+		$(MAKE) -C ../extensions/address_standardizer REGRESS=1 DESTDIR=$(REGRESS_INSTALLDIR) docdir= install; \
 	fi
 
 staged-install-core:
