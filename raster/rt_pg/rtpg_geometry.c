@@ -68,6 +68,10 @@ Datum RASTER_rasterExtent_serialfn(PG_FUNCTION_ARGS);
 Datum RASTER_rasterExtent_deserialfn(PG_FUNCTION_ARGS);
 Datum RASTER_rasterExtent_finalfn(PG_FUNCTION_ARGS);
 
+/* raster <-> world geometry coordinate transformation */
+Datum RASTER_rasterToWorld(PG_FUNCTION_ARGS);
+Datum RASTER_worldToRaster(PG_FUNCTION_ARGS);
+
 static int
 rtpg_lwgeom_needs_curve_linearize(const LWGEOM *geom)
 {
@@ -1782,3 +1786,68 @@ RASTER_rasterExtent_finalfn(PG_FUNCTION_ARGS)
 	SET_VARSIZE(gser, gser_size);
 	PG_RETURN_POINTER(gser);
 }
+
+static Datum
+rtpg_transform_geom_coords(FunctionCallInfo fcinfo, bool to_raster, const char *caller)
+{
+	rt_pgraster *pgraster = NULL;
+	rt_raster raster = NULL;
+	GSERIALIZED *gser_in = NULL;
+	GSERIALIZED *gser_out = NULL;
+	LWGEOM *geom_in = NULL;
+	LWGEOM *geom_out = NULL;
+	char reason[256];
+	bool ok;
+
+	if (PG_ARGISNULL(0) || PG_ARGISNULL(1))
+		PG_RETURN_NULL();
+
+	/* Only geotransform and SRID are needed, so skip band payload detoasting. */
+	pgraster = (rt_pgraster *)PG_DETOAST_DATUM_SLICE(PG_GETARG_DATUM(0), 0, sizeof(struct rt_raster_serialized_t));
+	raster = rt_raster_deserialize(pgraster, TRUE);
+	if (!raster)
+	{
+		PG_FREE_IF_COPY(pgraster, 0);
+		elog(ERROR, "%s: Could not deserialize raster", caller);
+		PG_RETURN_NULL();
+	}
+
+	gser_in = PG_GETARG_GSERIALIZED_P(1);
+	geom_in = lwgeom_from_gserialized(gser_in);
+	if (!geom_in)
+	{
+		rt_raster_destroy(raster);
+		PG_FREE_IF_COPY(pgraster, 0);
+		PG_FREE_IF_COPY(gser_in, 1);
+		elog(ERROR, "%s: Could not deserialize geometry", caller);
+		PG_RETURN_NULL();
+	}
+
+	reason[0] = '\0';
+	if (to_raster)
+		ok = rt_raster_world_to_raster(raster, geom_in, &geom_out, reason, sizeof(reason));
+	else
+		ok = rt_raster_raster_to_world(raster, geom_in, &geom_out, reason, sizeof(reason));
+
+	lwgeom_free(geom_in);
+	rt_raster_destroy(raster);
+	PG_FREE_IF_COPY(pgraster, 0);
+	PG_FREE_IF_COPY(gser_in, 1);
+
+	if (!ok)
+		elog(ERROR, "%s: %s", caller, reason[0] ? reason : "Could not transform geometry coordinates");
+
+	gser_out = geometry_serialize(geom_out);
+	lwgeom_free(geom_out);
+	PG_RETURN_POINTER(gser_out);
+}
+
+PG_FUNCTION_INFO_V1(RASTER_rasterToWorld);
+Datum
+RASTER_rasterToWorld(PG_FUNCTION_ARGS)
+{ return rtpg_transform_geom_coords(fcinfo, false, __func__); }
+
+PG_FUNCTION_INFO_V1(RASTER_worldToRaster);
+Datum
+RASTER_worldToRaster(PG_FUNCTION_ARGS)
+{ return rtpg_transform_geom_coords(fcinfo, true, __func__); }

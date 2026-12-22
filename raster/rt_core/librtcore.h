@@ -1603,6 +1603,42 @@ rt_raster_extent_merge(rt_raster_extent_state *dst, const rt_raster_extent_state
 bool rt_raster_extent_to_geom(const rt_raster_extent_state *state, LWGEOM **geom);
 
 /**
+ * Transform a geometry from continuous 1-based raster coordinates (column, row)
+ * to world coordinates using the raster's geotransform.
+ *
+ * Input geometry must have SRID_UNKNOWN (0); output receives the raster's SRID.
+ * Non-similarity geotransforms reject geometries containing circular arcs.
+ *
+ * @param raster : the raster providing geotransform and target SRID
+ * @param geom_in : input geometry in 1-based raster coordinates (not mutated)
+ * @param geom_out : output transformed geometry
+ * @param reason : optional buffer for human-readable error message
+ * @param reason_len : size of reason buffer
+ *
+ * @return true on success, false on error
+ */
+bool
+rt_raster_raster_to_world(rt_raster raster, const LWGEOM *geom_in, LWGEOM **geom_out, char *reason, size_t reason_len);
+
+/**
+ * Transform a geometry from world coordinates to continuous 1-based raster
+ * coordinates (column, row) using the inverse of the raster's geotransform.
+ *
+ * Input geometry SRID must match the raster's SRID; output has SRID_UNKNOWN (0).
+ * Non-similarity geotransforms reject geometries containing circular arcs.
+ *
+ * @param raster : the raster providing geotransform and expected SRID
+ * @param geom_in : input geometry in world coordinates (not mutated)
+ * @param geom_out : output transformed geometry
+ * @param reason : optional buffer for human-readable error message
+ * @param reason_len : size of reason buffer
+ *
+ * @return true on success, false on error
+ */
+bool
+rt_raster_world_to_raster(rt_raster raster, const LWGEOM *geom_in, LWGEOM **geom_out, char *reason, size_t reason_len);
+
+/**
  * Retrieve a point value from the raster using a world coordinate
  * and bilinear interpolation.
  *

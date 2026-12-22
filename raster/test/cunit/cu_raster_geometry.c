@@ -940,6 +940,240 @@ test_raster_copy_to_geometry_immutability(void)
 	cu_free_raster(rast);
 }
 
+static void
+test_raster_geom_coords_basic_and_precision(void)
+{
+	rt_raster rast;
+	LWGEOM *pt_in, *pt_w = NULL, *pt_r = NULL;
+	LWGEOM *poly_in, *poly_w = NULL, *poly_r = NULL;
+	LWGEOM *rot90_w = NULL, *rot90_r = NULL;
+	POINT4D p;
+	char reason[256];
+
+	/* Bandless raster: origin (100,200), scale (2,-3), skew (0.5,1), SRID 3857 */
+	rast = rt_raster_new(4, 3);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(rast);
+	rt_raster_set_offsets(rast, 100.0, 200.0);
+	rt_raster_set_scale(rast, 2.0, -3.0);
+	rt_raster_set_skews(rast, 0.5, 1.0);
+	rt_raster_set_srid(rast, 3857);
+
+	pt_in = lwgeom_from_wkt("POINT(1.5 1.5)", LW_PARSER_CHECK_NONE);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(pt_in);
+	CU_ASSERT_TRUE(rt_raster_raster_to_world(rast, pt_in, &pt_w, reason, sizeof(reason)));
+	CU_ASSERT_PTR_NOT_NULL_FATAL(pt_w);
+	CU_ASSERT_EQUAL(pt_w->srid, 3857);
+	CU_ASSERT_TRUE(lwpoint_getPoint4d_p(lwgeom_as_lwpoint(pt_w), &p));
+	CU_ASSERT_DOUBLE_EQUAL(p.x, 101.25, 1e-12);
+	CU_ASSERT_DOUBLE_EQUAL(p.y, 199.0, 1e-12);
+
+	CU_ASSERT_TRUE(rt_raster_world_to_raster(rast, pt_w, &pt_r, reason, sizeof(reason)));
+	CU_ASSERT_PTR_NOT_NULL_FATAL(pt_r);
+	CU_ASSERT_EQUAL(pt_r->srid, SRID_UNKNOWN);
+	CU_ASSERT_TRUE(lwpoint_getPoint4d_p(lwgeom_as_lwpoint(pt_r), &p));
+	CU_ASSERT_DOUBLE_EQUAL(p.x, 1.5, 1e-12);
+	CU_ASSERT_DOUBLE_EQUAL(p.y, 1.5, 1e-12);
+
+	/* Input remains unmodified */
+	CU_ASSERT_TRUE(lwpoint_getPoint4d_p(lwgeom_as_lwpoint(pt_in), &p));
+	CU_ASSERT_DOUBLE_EQUAL(p.x, 1.5, 1e-12);
+	CU_ASSERT_DOUBLE_EQUAL(p.y, 1.5, 1e-12);
+
+	lwgeom_free(pt_in);
+	lwgeom_free(pt_w);
+	lwgeom_free(pt_r);
+
+	/* Polygon with hole + cached bbox refresh + negative & beyond-bounds coords */
+	poly_in =
+	    lwgeom_from_wkt("POLYGON((-1 0, 5 0, 5 4, -1 4, -1 0), (1.5 1.5, 2.5 1.5, 2.5 2.5, 1.5 2.5, 1.5 1.5))",
+			    LW_PARSER_CHECK_NONE);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(poly_in);
+	lwgeom_add_bbox(poly_in);
+	CU_ASSERT_TRUE(rt_raster_raster_to_world(rast, poly_in, &poly_w, reason, sizeof(reason)));
+	CU_ASSERT_PTR_NOT_NULL_FATAL(poly_w);
+	CU_ASSERT_PTR_NOT_NULL(poly_w->bbox);
+	CU_ASSERT_DOUBLE_EQUAL(poly_w->bbox->xmin, 95.5, 1e-12);
+	CU_ASSERT_DOUBLE_EQUAL(poly_w->bbox->xmax, 109.5, 1e-12);
+	CU_ASSERT_DOUBLE_EQUAL(poly_w->bbox->ymin, 189.0, 1e-12);
+	CU_ASSERT_DOUBLE_EQUAL(poly_w->bbox->ymax, 207.0, 1e-12);
+	CU_ASSERT_TRUE(rt_raster_world_to_raster(rast, poly_w, &poly_r, reason, sizeof(reason)));
+	CU_ASSERT_PTR_NOT_NULL_FATAL(poly_r);
+	CU_ASSERT_PTR_NOT_NULL(poly_r->bbox);
+	CU_ASSERT_DOUBLE_EQUAL(poly_r->bbox->xmin, -1.0, 1e-12);
+	CU_ASSERT_DOUBLE_EQUAL(poly_r->bbox->xmax, 5.0, 1e-12);
+	CU_ASSERT_DOUBLE_EQUAL(poly_r->bbox->ymin, 0.0, 1e-12);
+	CU_ASSERT_DOUBLE_EQUAL(poly_r->bbox->ymax, 4.0, 1e-12);
+	lwgeom_free(poly_in);
+	lwgeom_free(poly_w);
+	lwgeom_free(poly_r);
+
+	/* Large origin (1e12, -1e12) cancellation avoidance (including sub-ULP component sum) */
+	rt_raster_set_offsets(rast, 1e12, -1e12);
+	pt_in = lwgeom_from_wkt("POINT(1.5 1.5)", LW_PARSER_CHECK_NONE);
+	CU_ASSERT_TRUE(rt_raster_raster_to_world(rast, pt_in, &pt_w, reason, sizeof(reason)));
+	CU_ASSERT_TRUE(rt_raster_world_to_raster(rast, pt_w, &pt_r, reason, sizeof(reason)));
+	CU_ASSERT_TRUE(lwpoint_getPoint4d_p(lwgeom_as_lwpoint(pt_r), &p));
+	CU_ASSERT_DOUBLE_EQUAL(p.x, 1.5, 1e-9);
+	CU_ASSERT_DOUBLE_EQUAL(p.y, 1.5, 1e-9);
+	lwgeom_free(pt_w);
+	lwgeom_free(pt_r);
+
+	{
+		double s_ulp = ldexp(1.0, -13);
+		rt_raster_set_scale(rast, s_ulp, -s_ulp);
+		rt_raster_set_skews(rast, s_ulp, s_ulp);
+		CU_ASSERT_TRUE(rt_raster_raster_to_world(rast, pt_in, &pt_w, reason, sizeof(reason)));
+		CU_ASSERT_TRUE(rt_raster_world_to_raster(rast, pt_w, &pt_r, reason, sizeof(reason)));
+		CU_ASSERT_TRUE(lwpoint_getPoint4d_p(lwgeom_as_lwpoint(pt_r), &p));
+		CU_ASSERT_DOUBLE_EQUAL(p.x, 1.5, 1e-12);
+		CU_ASSERT_DOUBLE_EQUAL(p.y, 1.5, 1e-12);
+		lwgeom_free(pt_w);
+		lwgeom_free(pt_r);
+	}
+	lwgeom_free(pt_in);
+
+	/* Tiny scale (1.5 * 2^-537) whose unnormalized determinant would underflow in subnormals */
+	{
+		double tiny = 1.5 * ldexp(1.0, -537);
+		rt_raster_set_offsets(rast, 0.0, 0.0);
+		rt_raster_set_scale(rast, tiny, -tiny);
+		rt_raster_set_skews(rast, 0.0, 0.0);
+		pt_in = lwgeom_from_wkt("POINT(2 2)", LW_PARSER_CHECK_NONE);
+		CU_ASSERT_TRUE(rt_raster_raster_to_world(rast, pt_in, &pt_w, reason, sizeof(reason)));
+		CU_ASSERT_TRUE(rt_raster_world_to_raster(rast, pt_w, &pt_r, reason, sizeof(reason)));
+		CU_ASSERT_TRUE(lwpoint_getPoint4d_p(lwgeom_as_lwpoint(pt_r), &p));
+		CU_ASSERT_DOUBLE_EQUAL(p.x, 2.0, 1e-12);
+		CU_ASSERT_DOUBLE_EQUAL(p.y, 2.0, 1e-12);
+		lwgeom_free(pt_in);
+		lwgeom_free(pt_w);
+		lwgeom_free(pt_r);
+	}
+
+	/* 90-degree rotated grid (gt[1] == 0 && gt[5] == 0) */
+	rt_raster_set_offsets(rast, 10.0, 20.0);
+	rt_raster_set_scale(rast, 0.0, 0.0);
+	rt_raster_set_skews(rast, 2.0, -3.0);
+	pt_in = lwgeom_from_wkt("POINT(2 3)", LW_PARSER_CHECK_NONE);
+	CU_ASSERT_TRUE(rt_raster_raster_to_world(rast, pt_in, &rot90_w, reason, sizeof(reason)));
+	CU_ASSERT_TRUE(lwpoint_getPoint4d_p(lwgeom_as_lwpoint(rot90_w), &p));
+	CU_ASSERT_DOUBLE_EQUAL(p.x, 14.0, 1e-12);
+	CU_ASSERT_DOUBLE_EQUAL(p.y, 17.0, 1e-12);
+	CU_ASSERT_TRUE(rt_raster_world_to_raster(rast, rot90_w, &rot90_r, reason, sizeof(reason)));
+	CU_ASSERT_TRUE(lwpoint_getPoint4d_p(lwgeom_as_lwpoint(rot90_r), &p));
+	CU_ASSERT_DOUBLE_EQUAL(p.x, 2.0, 1e-12);
+	CU_ASSERT_DOUBLE_EQUAL(p.y, 3.0, 1e-12);
+	lwgeom_free(pt_in);
+	lwgeom_free(rot90_w);
+	lwgeom_free(rot90_r);
+
+	cu_free_raster(rast);
+}
+
+static void
+test_raster_geom_coords_dims_curves_and_errors(void)
+{
+	rt_raster rast;
+	LWGEOM *in, *out = NULL, *back = NULL;
+	POINT4D p;
+	char reason[256];
+	double angle = M_PI / 6.0;
+	double s = 2.0;
+
+	/* XYZM including NaN Z */
+	rast = rt_raster_new(2, 2);
+	rt_raster_set_offsets(rast, 10.0, 20.0);
+	rt_raster_set_scale(rast, 2.0, -2.0);
+	rt_raster_set_srid(rast, 4326);
+
+	{
+		POINTARRAY *pa = ptarray_construct(1, 1, 1);
+		POINT4D src = {.x = 1.5, .y = 2.5, .z = NAN, .m = 99.5};
+		ptarray_set_point4d(pa, 0, &src);
+		in = lwpoint_as_lwgeom(lwpoint_construct(SRID_UNKNOWN, NULL, pa));
+		CU_ASSERT_TRUE(rt_raster_raster_to_world(rast, in, &out, reason, sizeof(reason)));
+		CU_ASSERT_TRUE(lwpoint_getPoint4d_p(lwgeom_as_lwpoint(out), &p));
+		CU_ASSERT_DOUBLE_EQUAL(p.x, 11.0, 1e-12);
+		CU_ASSERT_DOUBLE_EQUAL(p.y, 17.0, 1e-12);
+		CU_ASSERT_TRUE(isnan(p.z));
+		CU_ASSERT_DOUBLE_EQUAL(p.m, 99.5, 1e-12);
+		lwgeom_free(in);
+		lwgeom_free(out);
+	}
+
+	/* Similarity-rotated CIRCULARSTRING allowed (including 45-degree trigonometric matrix) */
+	rt_raster_set_scale(rast, s * cos(angle), -s * cos(angle));
+	rt_raster_set_skews(rast, s * sin(angle), s * sin(angle));
+	in = lwgeom_from_wkt("CIRCULARSTRING(1 1, 2 2, 3 1)", LW_PARSER_CHECK_NONE);
+	CU_ASSERT_TRUE(rt_raster_raster_to_world(rast, in, &out, reason, sizeof(reason)));
+	CU_ASSERT_TRUE(rt_raster_world_to_raster(rast, out, &back, reason, sizeof(reason)));
+	CU_ASSERT_EQUAL(back->type, CIRCSTRINGTYPE);
+	lwgeom_free(out);
+	lwgeom_free(back);
+
+	rt_raster_set_scale(rast, s * cos(M_PI / 4.0), -s * cos(M_PI / 4.0));
+	rt_raster_set_skews(rast, s * sin(M_PI / 4.0), s * sin(M_PI / 4.0));
+	CU_ASSERT_TRUE(rt_raster_raster_to_world(rast, in, &out, reason, sizeof(reason)));
+	CU_ASSERT_TRUE(rt_raster_world_to_raster(rast, out, &back, reason, sizeof(reason)));
+	CU_ASSERT_EQUAL(back->type, CIRCSTRINGTYPE);
+	lwgeom_free(out);
+	lwgeom_free(back);
+
+	/* Slightly anisotropic (2147483648, 2147483649) rejects CIRCULARSTRING */
+	rt_raster_set_scale(rast, 2147483648.0, -2147483649.0);
+	rt_raster_set_skews(rast, 0.0, 0.0);
+	CU_ASSERT_FALSE(rt_raster_raster_to_world(rast, in, &out, reason, sizeof(reason)));
+	CU_ASSERT_PTR_NOT_NULL(strstr(reason, "ST_CurveToLine"));
+	lwgeom_free(in);
+
+	/* Anisotropic / sheared raster rejects CIRCULARSTRING inside GEOMETRYCOLLECTION & CURVEPOLYGON */
+	rt_raster_set_scale(rast, 2.0, -3.0);
+	rt_raster_set_skews(rast, 0.5, 1.0);
+	in = lwgeom_from_wkt("GEOMETRYCOLLECTION(POINT(1 1), CIRCULARSTRING(1 1, 2 2, 3 1))", LW_PARSER_CHECK_NONE);
+	CU_ASSERT_FALSE(rt_raster_raster_to_world(rast, in, &out, reason, sizeof(reason)));
+	CU_ASSERT_PTR_NOT_NULL(strstr(reason, "ST_CurveToLine"));
+	lwgeom_free(in);
+
+	in = lwgeom_from_wkt("CURVEPOLYGON(COMPOUNDCURVE(CIRCULARSTRING(1 1, 2 2, 3 1), (3 1, 1 1)))",
+			     LW_PARSER_CHECK_NONE);
+	CU_ASSERT_FALSE(rt_raster_raster_to_world(rast, in, &out, reason, sizeof(reason)));
+	CU_ASSERT_PTR_NOT_NULL(strstr(reason, "ST_CurveToLine"));
+	lwgeom_free(in);
+
+	/* NURBSCURVE allowed on non-similarity raster */
+	in = lwgeom_from_wkt("NURBSCURVE(2, (1 1, 2 3, 4 1))", LW_PARSER_CHECK_NONE);
+	CU_ASSERT_TRUE(rt_raster_raster_to_world(rast, in, &out, reason, sizeof(reason)));
+	CU_ASSERT_EQUAL(out->type, NURBSCURVETYPE);
+	CU_ASSERT_TRUE(rt_raster_world_to_raster(rast, out, &back, reason, sizeof(reason)));
+	CU_ASSERT_EQUAL(back->type, NURBSCURVETYPE);
+	lwgeom_free(in);
+	lwgeom_free(out);
+	lwgeom_free(back);
+
+	/* SRID errors */
+	in = lwgeom_from_wkt("SRID=4326;POINT(1 1)", LW_PARSER_CHECK_NONE);
+	CU_ASSERT_FALSE(rt_raster_raster_to_world(rast, in, &out, reason, sizeof(reason)));
+	lwgeom_free(in);
+
+	in = lwgeom_from_wkt("SRID=3857;POINT(1 1)", LW_PARSER_CHECK_NONE);
+	CU_ASSERT_FALSE(rt_raster_world_to_raster(rast, in, &out, reason, sizeof(reason)));
+	lwgeom_free(in);
+
+	/* Singular & non-finite geotransforms rejected */
+	rt_raster_set_scale(rast, 1.0, 4.0);
+	rt_raster_set_skews(rast, 2.0, 2.0);
+	in = lwgeom_from_wkt("POINT(1 1)", LW_PARSER_CHECK_NONE);
+	CU_ASSERT_FALSE(rt_raster_raster_to_world(rast, in, &out, reason, sizeof(reason)));
+	rt_raster_set_scale(rast, 0.0, 0.0);
+	rt_raster_set_skews(rast, 0.0, 0.0);
+	CU_ASSERT_FALSE(rt_raster_world_to_raster(rast, in, &out, reason, sizeof(reason)));
+	rt_raster_set_offsets(rast, NAN, 0.0);
+	rt_raster_set_scale(rast, 1.0, -1.0);
+	CU_ASSERT_FALSE(rt_raster_raster_to_world(rast, in, &out, reason, sizeof(reason)));
+	lwgeom_free(in);
+
+	cu_free_raster(rast);
+}
+
 /* register tests */
 void raster_geometry_suite_setup(void);
 void raster_geometry_suite_setup(void)
@@ -957,5 +1191,7 @@ void raster_geometry_suite_setup(void)
 	PG_ADD_TEST(suite, test_raster_get_pixel_bilinear);
 	PG_ADD_TEST(suite, test_raster_new_from_geom);
 	PG_ADD_TEST(suite, test_raster_copy_to_geometry_immutability);
+	PG_ADD_TEST(suite, test_raster_geom_coords_basic_and_precision);
+	PG_ADD_TEST(suite, test_raster_geom_coords_dims_curves_and_errors);
 }
 

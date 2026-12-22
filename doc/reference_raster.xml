@@ -3089,6 +3089,70 @@ FROM dummy_rast;</programlisting>
             </refsection>
         </refentry>
 
+        <refentry xml:id="RT_ST_RasterToWorld">
+            <refnamediv>
+                <refname>ST_RasterToWorld</refname>
+                <refpurpose>Transforms a geometry from continuous 1-based raster coordinates (column, row) to world coordinates using the raster's geotransform.</refpurpose>
+            </refnamediv>
+
+            <refsynopsisdiv>
+                <funcsynopsis>
+                  <funcprototype>
+                    <funcdef>geometry <function>ST_RasterToWorld</function></funcdef>
+                    <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                    <paramdef><type>geometry </type> <parameter>geom</parameter></paramdef>
+                  </funcprototype>
+                </funcsynopsis>
+            </refsynopsisdiv>
+
+            <refsection>
+                <title>Description</title>
+
+                <para>
+                    Transforms all vertices of <varname>geom</varname> from continuous 1-based upper-left-corner raster coordinates
+                    (where <literal>(1, 1)</literal> is the upper-left corner of the raster, <literal>(1.5, 1.5)</literal> is the center
+                    of the first pixel, and <literal>(width + 1, height + 1)</literal> is the opposite outer corner) into world coordinates
+                    using the geotransform of <varname>rast</varname>. Coordinates outside the raster bounds (negative or beyond
+                    <literal>width + 1</literal> / <literal>height + 1</literal>) are transformed using the same affine grid.
+                </para>
+
+                <para>
+                    Input geometry <varname>geom</varname> must have an unknown SRID (<literal>0</literal>); the returned geometry
+                    receives the SRID of <varname>rast</varname>. Only X and Y coordinates are transformed; Z and M ordinates,
+                    typed empty geometries, nested collections, and <literal>NURBSCURVE</literal> control points are preserved.
+                    Geometries containing circular arcs (<literal>CIRCULARSTRING</literal>, <literal>COMPOUNDCURVE</literal>,
+                    <literal>CURVEPOLYGON</literal>, <literal>MULTICURVE</literal>, <literal>MULTISURFACE</literal>) are transformed
+                    when the raster geotransform is a similarity transform (isotropic scale with optional rotation or reflection),
+                    and otherwise raise an error advising linearization with <xref linkend="ST_CurveToLine"/>.
+                </para>
+
+                <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+            </refsection>
+
+            <refsection>
+                <title>Examples</title>
+
+                <programlisting language="sql">
+SELECT ST_AsEWKT(ST_RasterToWorld(
+    ST_MakeEmptyRaster(4, 3, 100, 200, 2, -3, 0.5, 1, 3857),
+    'POINT(1.5 1.5)'::geometry
+));</programlisting>
+                <screen role="text-primary">st_asewkt
+---------------------------
+ SRID=3857;POINT(101.25 199)</screen>
+            </refsection>
+
+            <refsection>
+                <title>See Also</title>
+                <para>
+                    <xref linkend="RT_ST_WorldToRaster"/>,
+                    <xref linkend="RT_ST_RasterToWorldCoord"/>,
+                    <xref linkend="RT_ST_WorldToRasterCoord"/>,
+                    <xref linkend="ST_CurveToLine"/>
+                </para>
+            </refsection>
+        </refentry>
+
         <refentry xml:id="RT_ST_RasterToWorldCoord">
             <refnamediv>
                 <refname>ST_RasterToWorldCoord</refname>
@@ -3697,6 +3761,68 @@ FROM dummy_rast WHERE rid=1;</programlisting>
             </refsection>
         </refentry>
 
+
+        <refentry xml:id="RT_ST_WorldToRaster">
+            <refnamediv>
+                <refname>ST_WorldToRaster</refname>
+                <refpurpose>Transforms a geometry from world coordinates to continuous 1-based raster coordinates (column, row).</refpurpose>
+            </refnamediv>
+
+            <refsynopsisdiv>
+                <funcsynopsis>
+                  <funcprototype>
+                    <funcdef>geometry <function>ST_WorldToRaster</function></funcdef>
+                    <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                    <paramdef><type>geometry </type> <parameter>geom</parameter></paramdef>
+                  </funcprototype>
+                </funcsynopsis>
+            </refsynopsisdiv>
+
+            <refsection>
+                <title>Description</title>
+
+                <para>
+                    Transforms all vertices of <varname>geom</varname> from world coordinates into continuous 1-based
+                    upper-left-corner raster coordinates (where <literal>(1, 1)</literal> is the upper-left corner of the raster,
+                    <literal>(1.5, 1.5)</literal> is the center of the first pixel, and <literal>(width + 1, height + 1)</literal>
+                    is the opposite outer corner) using the inverse of the geotransform of <varname>rast</varname>.
+                    Coordinates outside the raster extent are transformed normally.
+                </para>
+
+                <para>
+                    The SRID of <varname>geom</varname> must match the SRID of <varname>rast</varname>; no implicit reprojection
+                    is performed, and the returned geometry has unknown SRID (<literal>0</literal>). Only X and Y coordinates are
+                    transformed; Z and M ordinates, typed empty geometries, nested collections, and <literal>NURBSCURVE</literal>
+                    control points are preserved. Geometries containing circular arcs require a similarity raster geotransform
+                    and otherwise raise an error advising linearization with <xref linkend="ST_CurveToLine"/>.
+                </para>
+
+                <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+            </refsection>
+
+            <refsection>
+                <title>Examples</title>
+
+                <programlisting language="sql">
+SELECT ST_AsEWKT(ST_WorldToRaster(
+    ST_MakeEmptyRaster(4, 3, 100, 200, 2, -3, 0.5, 1, 3857),
+    'SRID=3857;POINT(101.25 199)'::geometry
+));</programlisting>
+                <screen role="text-primary">st_asewkt
+---------------
+ POINT(1.5 1.5)</screen>
+            </refsection>
+
+            <refsection>
+                <title>See Also</title>
+                <para>
+                    <xref linkend="RT_ST_RasterToWorld"/>,
+                    <xref linkend="RT_ST_WorldToRasterCoord"/>,
+                    <xref linkend="RT_ST_RasterToWorldCoord"/>,
+                    <xref linkend="ST_CurveToLine"/>
+                </para>
+            </refsection>
+        </refentry>
 
         <refentry xml:id="RT_ST_WorldToRasterCoord">
             <refnamediv>
