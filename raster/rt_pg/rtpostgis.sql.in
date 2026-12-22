@@ -6327,6 +6327,84 @@ CREATE AGGREGATE ST_Draw(rast raster, geom geometry, value double precision, kee
 );
 
 -----------------------------------------------------------------------
+-- ST_Composite (composite aligned raster layers in sequence)
+-----------------------------------------------------------------------
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _st_composite_transfn(
+	internal,
+	raster
+)
+	RETURNS internal
+	AS 'MODULE_PATHNAME', 'RASTER_composite_transfn'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _st_composite_transfn(
+	internal,
+	raster, text
+)
+	RETURNS internal
+	AS 'MODULE_PATHNAME', 'RASTER_composite_transfn'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _st_composite_transfn(
+	internal,
+	raster, text, double precision
+)
+	RETURNS internal
+	AS 'MODULE_PATHNAME', 'RASTER_composite_transfn'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _st_composite_transfn(
+	internal,
+	raster, text, double precision, double precision
+)
+	RETURNS internal
+	AS 'MODULE_PATHNAME', 'RASTER_composite_transfn'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _st_composite_finalfn(internal)
+	RETURNS raster
+	AS 'MODULE_PATHNAME', 'RASTER_composite_finalfn'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE AGGREGATE ST_Composite(rast raster) (
+	SFUNC = _st_composite_transfn,
+	STYPE = internal,
+	FINALFUNC = _st_composite_finalfn,
+	PARALLEL = safe
+);
+
+-- Availability: 3.8.0
+CREATE AGGREGATE ST_Composite(rast raster, blend_mode text) (
+	SFUNC = _st_composite_transfn,
+	STYPE = internal,
+	FINALFUNC = _st_composite_finalfn,
+	PARALLEL = safe
+);
+
+-- Availability: 3.8.0
+CREATE AGGREGATE ST_Composite(rast raster, blend_mode text, opacity double precision) (
+	SFUNC = _st_composite_transfn,
+	STYPE = internal,
+	FINALFUNC = _st_composite_finalfn,
+	PARALLEL = safe
+);
+
+-- Availability: 3.8.0
+CREATE AGGREGATE ST_Composite(rast raster, blend_mode text, opacity double precision, feather double precision) (
+	SFUNC = _st_composite_transfn,
+	STYPE = internal,
+	FINALFUNC = _st_composite_finalfn,
+	PARALLEL = safe
+);
+
+-----------------------------------------------------------------------
 -- ST_SetValue (set one or more pixels to a single value)
 -----------------------------------------------------------------------
 
