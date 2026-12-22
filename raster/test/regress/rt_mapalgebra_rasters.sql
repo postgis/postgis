@@ -351,3 +351,102 @@ SELECT ST_MapAlgebra(
 	'32BF',
 	ARRAY['[rast2.x]']
 );
+
+-- Bound expression parameters on all 3 raster[] overloads
+WITH r AS (
+	SELECT
+		ST_SetValue(
+			ST_AddBand(
+				ST_AddBand(ST_MakeEmptyRaster(2, 1, 0, 0, 1, -1, 0, 0, 0), 1, '32BF', 10, -999),
+				2, '32BF', 20, -999
+			),
+			1, 2, 1, -999
+		) AS a,
+		ST_AddBand(ST_MakeEmptyRaster(2, 1, 0, 0, 1, -1, 0, 0, 0), 1, '32BF', 30, -999) AS b
+)
+SELECT 'rasters-params-text-pixtype',
+	ST_DumpValues(r_out, 1),
+	ST_DumpValues(r_out, 2)
+FROM r,
+LATERAL (
+	SELECT ST_MapAlgebra(
+		ARRAY[r.a, r.b],
+		'32BF',
+		ARRAY['COALESCE([rast1.1], 0) * [p.a] + [p.b]', '[rast1.2] * [P.B] + [rast2.1] * [p.a]'],
+		ARRAY[-999.0, -999.0],
+		'FIRST',
+		w
+	) AS r_out
+	FROM (SELECT 0.5::float8 AS a, 2.0::float8 AS b, 999.0::float8 AS unused, r.a AS unused_rast) w
+) s
+UNION ALL
+SELECT 'rasters-params-pixtype-arr-named',
+	ST_DumpValues(r_out, 1),
+	ST_DumpValues(r_out, 2)
+FROM r,
+LATERAL (
+	SELECT ST_MapAlgebra(
+		ARRAY[a, b],
+		ARRAY['32BF', '64BF'],
+		ARRAY['[rast1.2] + COALESCE([p.f1], 7)', 'CASE WHEN [p.f1] IS NULL THEN [p.f2] ELSE [p.f1] END'],
+		ARRAY[-999.0, -999.0],
+		params => ROW(NULL::float8, 42.5::float8)
+	) AS r_out
+) s
+UNION ALL
+SELECT 'rasters-params-scalar-overload',
+	ST_DumpValues(r_out, 1),
+	NULL::float8[][]
+FROM r,
+LATERAL (
+	SELECT ST_MapAlgebra(
+		ARRAY[a, b],
+		'32BF',
+		'[rast1.2] * [p.mul] + [p."OffSet"] + [p.arr][2]',
+		-999.0,
+		'FIRST',
+		params => w
+	) AS r_out
+	FROM (SELECT 3.0::float8 AS mul, 1.5::float8 AS "OffSet", ARRAY[10.0, 4.0]::float8[] AS arr) w
+) s
+UNION ALL
+SELECT 'rasters-params-const-only-and-null',
+	ST_DumpValues(
+		ST_MapAlgebra(ARRAY[a], '32BF', ARRAY['[p.f1] * 2', '[p.f2]'], ARRAY[-999.0, -999.0], 'FIRST', ROW(4.5::float8, NULL::float8)),
+		1
+	),
+	ST_DumpValues(
+		ST_MapAlgebra(ARRAY[a], '32BF', ARRAY['[p.f1] * 2', '[p.f2]'], ARRAY[-999.0, -999.0], 'FIRST', ROW(4.5::float8, NULL::float8)),
+		2
+	)
+FROM r
+UNION ALL
+SELECT 'rasters-params-spi-and-scanner',
+	ST_DumpValues(
+		ST_MapAlgebra(
+			ARRAY[a],
+			'32BF',
+			ARRAY['(SELECT COALESCE([rast1.1], 0) + [p.f1] + length($$[p.missing]$$) + length(''it''''s [p.missing]'')) -- [p.missing]'],
+			ARRAY[-999.0],
+			'FIRST',
+			ROW(3.0::float8)
+		),
+		1
+	),
+	NULL::float8[][]
+FROM r
+ORDER BY 1;
+
+-- Early returns preserved for NULL / empty raster[] even with [p.f1]
+SELECT 'rasters-params-early',
+	ST_MapAlgebra(ARRAY[NULL::raster], '32BF', ARRAY['[p.f1]'], NULL, 'FIRST', NULL) IS NULL,
+	ST_IsEmpty(ST_MapAlgebra(ARRAY[ST_MakeEmptyRaster(0, 0, 0, 0, 1)], '32BF', ARRAY['[p.f1]'], NULL, 'FIRST', NULL));
+
+-- Error cases for bound params on raster[] overloads
+SELECT ST_MapAlgebra(ARRAY[ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1), 1, '32BF', 1)], '32BF', ARRAY['[p.x]'], NULL, 'FIRST', NULL);
+SELECT ST_MapAlgebra(ARRAY[ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1), 1, '32BF', 1)], '32BF', ARRAY['[p.missing]'], NULL, 'FIRST', ROW(1.0::float8));
+SELECT ST_MapAlgebra(ARRAY[ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1), 1, '32BF', 1)], '32BF', ARRAY['[p.1]'], NULL, 'FIRST', ROW(1.0::float8));
+SELECT ST_MapAlgebra(ARRAY[ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1), 1, '32BF', 1)], '32BF', ARRAY['[p.a]'], NULL, 'FIRST', dup)
+FROM (SELECT 1.0::float8 AS a, 2.0::float8 AS a) dup;
+SELECT ST_MapAlgebra(ARRAY[ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1), 1, '32BF', 1)], '32BF', ARRAY['[p.f1]'], NULL, 'FIRST', ROW(NULL));
+SELECT ST_MapAlgebra(ARRAY[ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1), 1, '32BF', 1)], '32BF', ARRAY['[p.f1]'], NULL, 'FIRST', ROW(NULL::float8));

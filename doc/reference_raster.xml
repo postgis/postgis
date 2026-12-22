@@ -12523,6 +12523,10 @@ CREATE OR REPLACE FUNCTION sample_callbackfunc(value double precision[][][], pos
                                     Note that PostgreSQL array types do not encode dimensions in function signatures, so multidimensional callback arguments are written as <type>double precision[]</type> and <type>integer[]</type> in the <type>regprocedure</type> signature.
                                 </para>
 
+                                <para>
+                                    Always cast <varname>callbackfunc</varname> to <type>regprocedure</type> (rather than passing an untyped string literal), especially in 6-argument calls passing <literal>NULL</literal> for <varname>customextent</varname>, so PostgreSQL does not consider the 6-argument expression overload ambiguous.
+                                </para>
+
                             </listitem>
                         </varlistentry>
 
@@ -13208,6 +13212,7 @@ FROM test;</programlisting>
                             <paramdef><type>text </type> <parameter>pixeltype</parameter></paramdef>
                             <paramdef><type>text </type> <parameter>expression</parameter></paramdef>
                             <paramdef choice="opt"><type>double precision </type> <parameter>nodataval=NULL</parameter></paramdef>
+                            <paramdef choice="opt"><type>record </type> <parameter>params=NULL</parameter></paramdef>
                         </funcprototype>
 
                         <funcprototype>
@@ -13216,6 +13221,7 @@ FROM test;</programlisting>
                             <paramdef><type>text </type> <parameter>pixeltype</parameter></paramdef>
                             <paramdef><type>text </type> <parameter>expression</parameter></paramdef>
                             <paramdef choice="opt"><type>double precision </type> <parameter>nodataval=NULL</parameter></paramdef>
+                            <paramdef choice="opt"><type>record </type> <parameter>params=NULL</parameter></paramdef>
                         </funcprototype>
 
                         <funcprototype>
@@ -13230,6 +13236,7 @@ FROM test;</programlisting>
                             <paramdef choice="opt"><type>text </type> <parameter>nodata1expr=NULL</parameter></paramdef>
                             <paramdef choice="opt"><type>text </type> <parameter>nodata2expr=NULL</parameter></paramdef>
                             <paramdef choice="opt"><type>double precision </type> <parameter>nodatanodataval=NULL</parameter></paramdef>
+                            <paramdef choice="opt"><type>record </type> <parameter>params=NULL</parameter></paramdef>
                         </funcprototype>
 
                         <funcprototype>
@@ -13242,6 +13249,7 @@ FROM test;</programlisting>
                             <paramdef choice="opt"><type>text </type> <parameter>nodata1expr=NULL</parameter></paramdef>
                             <paramdef choice="opt"><type>text </type> <parameter>nodata2expr=NULL</parameter></paramdef>
                             <paramdef choice="opt"><type>double precision </type> <parameter>nodatanodataval=NULL</parameter></paramdef>
+                            <paramdef choice="opt"><type>record </type> <parameter>params=NULL</parameter></paramdef>
                         </funcprototype>
 
                         <funcprototype>
@@ -13251,6 +13259,7 @@ FROM test;</programlisting>
                             <paramdef><type>text </type> <parameter>expression</parameter></paramdef>
                             <paramdef choice="opt"><type>text </type> <parameter>extenttype=FIRST</parameter></paramdef>
                             <paramdef choice="opt"><type>text </type> <parameter>nodataexpr=NULL</parameter></paramdef>
+                            <paramdef choice="opt"><type>record </type> <parameter>params=NULL</parameter></paramdef>
                         </funcprototype>
 
                         <funcprototype>
@@ -13260,6 +13269,7 @@ FROM test;</programlisting>
                             <paramdef><type>text[] </type> <parameter>expression</parameter></paramdef>
                             <paramdef choice="opt"><type>double precision[] </type> <parameter>nodataval=NULL</parameter></paramdef>
                             <paramdef choice="opt"><type>text </type> <parameter>extenttype=FIRST</parameter></paramdef>
+                            <paramdef choice="opt"><type>record </type> <parameter>params=NULL</parameter></paramdef>
                         </funcprototype>
 
                         <funcprototype>
@@ -13269,6 +13279,7 @@ FROM test;</programlisting>
                             <paramdef><type>text[] </type> <parameter>expression</parameter></paramdef>
                             <paramdef choice="opt"><type>double precision[] </type> <parameter>nodataval=NULL</parameter></paramdef>
                             <paramdef choice="opt"><type>text </type> <parameter>extenttype=FIRST</parameter></paramdef>
+                            <paramdef choice="opt"><type>record </type> <parameter>params=NULL</parameter></paramdef>
                         </funcprototype>
 
                         <funcprototype>
@@ -13278,6 +13289,7 @@ FROM test;</programlisting>
                             <paramdef><type>text </type> <parameter>expression</parameter></paramdef>
                             <paramdef choice="opt"><type>double precision </type> <parameter>nodataval=NULL</parameter></paramdef>
                             <paramdef choice="opt"><type>text </type> <parameter>extenttype=FIRST</parameter></paramdef>
+                            <paramdef choice="opt"><type>record </type> <parameter>params=NULL</parameter></paramdef>
                         </funcprototype>
 
                     </funcsynopsis>
@@ -13290,8 +13302,66 @@ FROM test;</programlisting>
                         Expression version - Returns a single- or multi-band raster given one or more input rasters, band indexes and user-specified SQL expressions.
                     </para>
 
-                    <para role="availability" conformance="3.8.0">Availability: 3.8.0 — Added <varname>rastbandarg[]</varname> N-raster expression overload and multi-band <varname>raster[]</varname> overloads with <varname>[rastN.B]</varname> placeholders.</para>
+                    <para role="availability" conformance="3.8.0">Availability: 3.8.0 — Added <varname>rastbandarg[]</varname> N-raster expression overload, multi-band <varname>raster[]</varname> overloads with <varname>[rastN.B]</varname> placeholders, and bound expression parameters <varname>params record</varname> (<varname>[p.field]</varname>).</para>
                     <para role="availability" conformance="2.1.0">Availability: 2.1.0</para>
+                </refsection>
+
+                <refsection>
+                    <title>Bound Expression Parameters (<varname>params</varname>)</title>
+
+                    <para>
+                        All expression variants accept an optional trailing <varname>params record</varname>
+                        argument (default <literal>NULL</literal>). Referenced fields of <varname>params</varname>
+                        are bound directly as typed SQL parameters preserving their real PostgreSQL types and
+                        referenced inside <varname>expression</varname>, <varname>nodata1expr</varname>,
+                        <varname>nodata2expr</varname>, and <varname>nodataexpr</varname> using
+                        <varname>[p.&lt;field&gt;]</varname> (prefix <varname>p.</varname> or <varname>P.</varname>).
+                    </para>
+
+                    <itemizedlist>
+                        <listitem>
+                            <para>
+                                Unquoted field names (for example <varname>[p.scale]</varname> or
+                                <varname>[p.Scale]</varname>) are ASCII-lowercased to match standard PostgreSQL
+                                identifiers. Double-quoted field names (<varname>[p."MixedCase"]</varname>, with
+                                <literal>""</literal> unescaped to <literal>"</literal>) perform an exact
+                                case-sensitive match. Anonymous <literal>ROW(val1, val2)</literal> expressions bind
+                                fields as <varname>[p.f1]</varname>, <varname>[p.f2]</varname>, and so on.
+                            </para>
+                        </listitem>
+                        <listitem>
+                            <para>
+                                Only referenced fields are extracted and bound, so a full table or
+                                <literal>LATERAL</literal> row containing extra or unused <type>raster</type>
+                                columns can be passed directly. Any PostgreSQL data type (such as
+                                <type>double precision</type>, <type>integer</type>, <type>numeric</type>,
+                                <type>boolean</type>, <type>text</type>, or arrays like <varname>[p.arr][1]</varname>)
+                                is supported; untyped <type>unknown</type> fields (such as bare <literal>ROW(NULL)</literal>)
+                                must be explicitly cast (for example <literal>ROW(NULL::double precision)</literal>).
+                            </para>
+                        </listitem>
+                        <listitem>
+                            <para>
+                                Referencing a field when <varname>params</varname> is <literal>NULL</literal>,
+                                referencing a missing or ambiguous duplicate column name, or using invalid field
+                                syntax raises an error. Repeated placeholders reuse the same bound parameter slot.
+                            </para>
+                        </listitem>
+                        <listitem>
+                            <para>
+                                <literal>NULL</literal> field values bind as typed SQL <literal>NULL</literal>
+                                values (usable with <function>COALESCE</function>, <literal>CASE</literal>, or
+                                <literal>IS NULL</literal>) without marking input pixels as missing or NODATA.
+                            </para>
+                        </listitem>
+                        <listitem>
+                            <para>
+                                Placeholders inside single-quoted string literals, <literal>E'...'</literal> escape
+                                strings, double-quoted identifiers, dollar-quoted strings, and SQL comments
+                                (<literal>--</literal> and <literal>/* ... */</literal>) are not rewritten.
+                            </para>
+                        </listitem>
+                    </itemizedlist>
                 </refsection>
 
                 <refsection>
@@ -13649,6 +13719,22 @@ LATERAL (
         ARRAY[0, 0, 0]
     ) AS lit
 ) s;</programlisting>
+
+                    <para>Bound expression parameters: pass a <literal>LATERAL</literal> row or <literal>ROW(...)</literal> record to apply dynamic scaling (<varname>[p.scale] * [rast] + [p.offset]</varname>) without string interpolation.</para>
+                    <programlisting language="sql">
+WITH src AS (
+    SELECT ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1, -1, 0, 0, 0), 1, '32BF', 10, -9999) AS rast
+)
+SELECT ST_DumpValues(
+    ST_MapAlgebra(
+        src.rast, 1, '32BF',
+        '[rast] * [p.scale] + COALESCE([p.offset], 0)',
+        params => w
+    ),
+    1
+)
+FROM src
+CROSS JOIN LATERAL (SELECT 2.5::float8 AS scale, NULL::float8 AS offset) w;</programlisting>
                 </refsection>
 <refsection>
                     <title>See Also</title>

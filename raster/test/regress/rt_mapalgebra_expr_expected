@@ -166,3 +166,31 @@ trac2133-div0-caught
 trac2133-overflow-caught
 trac2133-underflow-caught
 trac2133-recovered-ok
+params-1r-default-named|{{15,NULL}}
+params-1r-explicit|{{29,NULL}}
+params-1r-spi-fallback|{{15,NULL}}
+params-2r-default-named|{{12,110}}
+params-2r-explicit-nodataexpr|{{18,107}}
+params-array-subscript-p|{{63,NULL}}
+params-keywords-and-comments|{{13,NULL}}
+params-mixed-types-and-array|{{38,NULL}}
+params-mixedcase-quoted|{{35,NULL}}
+params-sunposition|{{11,NULL}}
+params-toasted-record|{{10010,NULL}}
+params-token-cr-comment|{{11}}
+params-token-ident-dollar|{{15}}
+params-token-newline-continue|{{38}}
+params-token-scanner|{{76}}
+params-early-null|t|t
+callback-6arg-null-customextent|42
+ERROR:  RASTER_nMapAlgebraExpr: Parameter [p.x] referenced but params is NULL
+ERROR:  RASTER_nMapAlgebraExpr: Parameter field "missing" not found in params
+ERROR:  RASTER_nMapAlgebraExpr: Parameter field "a" is ambiguous in params
+ERROR:  RASTER_nMapAlgebraExpr: Parameter field "f1" has unknown type; cast explicitly (e.g. NULL::double precision)
+ERROR:  RASTER_nMapAlgebraExpr: Invalid parameter placeholder
+ERROR:  RASTER_nMapAlgebraExpr: Invalid parameter placeholder
+ERROR:  RASTER_nMapAlgebraExpr: Empty parameter field name
+ERROR:  RASTER_nMapAlgebraExpr: Parameter field "missing" not found in params
+ERROR:  RASTER_nMapAlgebraExpr: Parameter field "missing" not found in params
+ERROR:  RASTER_nMapAlgebraExpr: Expression returned NULL but output raster has no NODATA value
+ERROR:  rtpg_nmapalgebra_rastbandarg_process: Band number provided for rastbandarg at index 0 must be greater than zero (1-based)

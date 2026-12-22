@@ -78,3 +78,30 @@ SELECT
 	st_hillshade(NULL::raster) sig2,
 	st_hillshade(r, 1) sig3
 FROM upgrade_test_raster;
+
+CREATE VIEW upgrade_test_raster_view_st_mapalgebra AS
+SELECT
+	st_mapalgebra(r, 1, '32BF', '[rast] + 1', NULL::float8) sig1,
+	st_mapalgebra(r, '32BF', '[rast] + 2', NULL::float8) sig2,
+	st_mapalgebra(r, 1, r, 1, '[rast1] + [rast2]', '32BF') sig3,
+	st_mapalgebra(r, r, '[rast1] + 5', '32BF') sig4
+FROM upgrade_test_raster;
+
+DO $$
+BEGIN
+	IF EXISTS (
+		SELECT 1 FROM pg_proc
+		WHERE proname = 'st_mapalgebra'
+		  AND proargtypes[0] = 'raster[]'::regtype
+	) THEN
+		EXECUTE $v$
+			CREATE VIEW upgrade_test_raster_view_st_mapalgebra_array AS
+			SELECT
+				st_mapalgebra(ARRAY[ROW(r, 1)]::rastbandarg[], '32BF', '[rast1] + 10') sig5,
+				st_mapalgebra(ARRAY[r], '32BF', ARRAY['[rast1.1] + 20']) sig6,
+				st_mapalgebra(ARRAY[r], ARRAY['32BF'], ARRAY['[rast1.1] + 30']) sig7,
+				st_mapalgebra(ARRAY[r], '32BF', '[rast1.1] + 40') sig8
+			FROM upgrade_test_raster
+		$v$;
+	END IF;
+END $$;

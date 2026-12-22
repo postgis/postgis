@@ -32,3 +32,15 @@ ERROR:  RASTER_nMapAlgebraRasters: expression[1] cannot be NULL
 ERROR:  RASTER_nMapAlgebraRasters: Expression returned NULL but output band 1 has no NODATA value
 ERROR:  RASTER_nMapAlgebraRasters: The set of rasters provided do not have the same alignment
 ERROR:  RASTER_nMapAlgebraRasters: Raster 2 source x coordinate out of int32 range
+rasters-params-const-only-and-null|{{9,9}}|{{NULL,NULL}}
+rasters-params-pixtype-arr-named|{{27,27}}|{{42.5,42.5}}
+rasters-params-scalar-overload|{{65.5,65.5}}|
+rasters-params-spi-and-scanner|{{40,30}}|
+rasters-params-text-pixtype|{{7,2}}|{{55,55}}
+rasters-params-early|t|t
+ERROR:  RASTER_nMapAlgebraRasters: Parameter [p.x] referenced but params is NULL
+ERROR:  RASTER_nMapAlgebraRasters: Parameter field "missing" not found in params
+ERROR:  RASTER_nMapAlgebraRasters: Invalid parameter placeholder
+ERROR:  RASTER_nMapAlgebraRasters: Parameter field "a" is ambiguous in params
+ERROR:  RASTER_nMapAlgebraRasters: Parameter field "f1" has unknown type; cast explicitly (e.g. NULL::double precision)
+ERROR:  RASTER_nMapAlgebraRasters: Expression returned NULL but output band 1 has no NODATA value

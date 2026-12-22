@@ -3354,106 +3354,138 @@ CREATE OR REPLACE FUNCTION st_mapalgebra(
 -- 1 or 2-Raster ST_MapAlgebra with expressions
 -----------------------------------------------------------------------
 
+-- Availability: 2.1.0
+-- Changed: 3.8.0 - added params parameter
+-- Replaces _st_mapalgebra(rastbandarg[], text, text, text, text, text, float8) deprecated in 3.8.0
 CREATE OR REPLACE FUNCTION _st_mapalgebra(
 	rastbandargset rastbandarg[],
 	expression text,
 	pixeltype text DEFAULT NULL, extenttype text DEFAULT 'INTERSECTION',
 	nodata1expr text DEFAULT NULL, nodata2expr text DEFAULT NULL,
-	nodatanodataval double precision DEFAULT NULL
+	nodatanodataval double precision DEFAULT NULL,
+	params record DEFAULT NULL
 )
 	RETURNS raster
 	AS 'MODULE_PATHNAME', 'RASTER_nMapAlgebraExpr'
 	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
 
+-- Availability: 2.1.0
+-- Changed: 3.8.0 - added params parameter
+-- Replaces st_mapalgebra(raster, integer, text, text, float8) deprecated in 3.8.0
 CREATE OR REPLACE FUNCTION st_mapalgebra(
 	rast raster, nband integer,
 	pixeltype text,
-	expression text, nodataval double precision DEFAULT NULL
+	expression text, nodataval double precision DEFAULT NULL,
+	params record DEFAULT NULL
 )
 	RETURNS raster
-	AS $$ SELECT @extschema@._ST_mapalgebra(ARRAY[ROW($1, $2)]::@extschema@.rastbandarg[], $4, $3, 'FIRST', $5::text) $$
-	LANGUAGE 'sql' IMMUTABLE PARALLEL SAFE;
+	AS 'MODULE_PATHNAME', 'RASTER_nMapAlgebraExpr'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
 
+-- Availability: 2.1.0
+-- Changed: 3.8.0 - added params parameter
+-- Replaces st_mapalgebra(raster, text, text, float8) deprecated in 3.8.0
 CREATE OR REPLACE FUNCTION st_mapalgebra(
 	rast raster,
 	pixeltype text,
-	expression text, nodataval double precision DEFAULT NULL
+	expression text, nodataval double precision DEFAULT NULL,
+	params record DEFAULT NULL
 )
 	RETURNS raster
-	AS $$ SELECT @extschema@.ST_mapalgebra($1, 1, $2, $3, $4) $$
-	LANGUAGE 'sql' IMMUTABLE PARALLEL SAFE;
+	AS 'MODULE_PATHNAME', 'RASTER_nMapAlgebraExpr'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
 
+-- Availability: 2.1.0
+-- Changed: 3.8.0 - added params parameter
+-- Replaces st_mapalgebra(raster, integer, raster, integer, text, text, text, text, text, float8) deprecated in 3.8.0
 CREATE OR REPLACE FUNCTION st_mapalgebra(
 	rast1 raster, band1 integer,
 	rast2 raster, band2 integer,
 	expression text,
 	pixeltype text DEFAULT NULL, extenttype text DEFAULT 'INTERSECTION',
 	nodata1expr text DEFAULT NULL, nodata2expr text DEFAULT NULL,
-	nodatanodataval double precision DEFAULT NULL
+	nodatanodataval double precision DEFAULT NULL,
+	params record DEFAULT NULL
 )
 	RETURNS raster
-	AS $$ SELECT @extschema@._ST_mapalgebra(ARRAY[ROW($1, $2), ROW($3, $4)]::@extschema@.rastbandarg[], $5, $6, $7, $8, $9, $10) $$
-	LANGUAGE 'sql' IMMUTABLE PARALLEL SAFE;
+	AS 'MODULE_PATHNAME', 'RASTER_nMapAlgebraExpr'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
 
+-- Availability: 2.1.0
+-- Changed: 3.8.0 - added params parameter
+-- Replaces st_mapalgebra(raster, raster, text, text, text, text, text, float8) deprecated in 3.8.0
 CREATE OR REPLACE FUNCTION st_mapalgebra(
 	rast1 raster,
 	rast2 raster,
 	expression text,
 	pixeltype text DEFAULT NULL, extenttype text DEFAULT 'INTERSECTION',
 	nodata1expr text DEFAULT NULL, nodata2expr text DEFAULT NULL,
-	nodatanodataval double precision DEFAULT NULL
+	nodatanodataval double precision DEFAULT NULL,
+	params record DEFAULT NULL
 )
 	RETURNS raster
-	AS $$ SELECT @extschema@.ST_mapalgebra($1, 1, $2, 1, $3, $4, $5, $6, $7, $8) $$
-	LANGUAGE 'sql' IMMUTABLE PARALLEL SAFE;
+	AS 'MODULE_PATHNAME', 'RASTER_nMapAlgebraExpr'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
 
 -- Availability: 3.8.0
+-- Changed: 3.8.0 - added params parameter
+-- Replaces st_mapalgebra(rastbandarg[], text, text, text, text) deprecated in 3.8.0
 CREATE OR REPLACE FUNCTION st_mapalgebra(
 	rastbandargset rastbandarg[],
 	pixeltype text,
 	expression text,
 	extenttype text DEFAULT 'FIRST',
-	nodataexpr text DEFAULT NULL
+	nodataexpr text DEFAULT NULL,
+	params record DEFAULT NULL
 )
 	RETURNS raster
 	AS 'MODULE_PATHNAME', 'RASTER_nMapAlgebraMultiExpr'
 	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
 
 -- Availability: 3.8.0
+-- Changed: 3.8.0 - added params parameter
+-- Replaces st_mapalgebra(raster[], text, text[], float8[], text) deprecated in 3.8.0
 CREATE OR REPLACE FUNCTION st_mapalgebra(
 	rasts raster[],
 	pixeltype text,
 	expression text[],
 	nodataval double precision[] DEFAULT NULL,
-	extenttype text DEFAULT 'FIRST'
+	extenttype text DEFAULT 'FIRST',
+	params record DEFAULT NULL
 )
 	RETURNS raster
 	AS 'MODULE_PATHNAME', 'RASTER_nMapAlgebraRasters'
 	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
 
 -- Availability: 3.8.0
+-- Changed: 3.8.0 - added params parameter
+-- Replaces st_mapalgebra(raster[], text[], text[], float8[], text) deprecated in 3.8.0
 CREATE OR REPLACE FUNCTION st_mapalgebra(
 	rasts raster[],
 	pixeltype text[],
 	expression text[],
 	nodataval double precision[] DEFAULT NULL,
-	extenttype text DEFAULT 'FIRST'
+	extenttype text DEFAULT 'FIRST',
+	params record DEFAULT NULL
 )
 	RETURNS raster
 	AS 'MODULE_PATHNAME', 'RASTER_nMapAlgebraRasters'
 	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
 
 -- Availability: 3.8.0
+-- Changed: 3.8.0 - added params parameter
+-- Replaces st_mapalgebra(raster[], text, text, float8, text) deprecated in 3.8.0
 CREATE OR REPLACE FUNCTION st_mapalgebra(
 	rasts raster[],
 	pixeltype text,
 	expression text,
 	nodataval double precision DEFAULT NULL,
-	extenttype text DEFAULT 'FIRST'
+	extenttype text DEFAULT 'FIRST',
+	params record DEFAULT NULL
 )
 	RETURNS raster
-	AS $$ SELECT @extschema@.st_mapalgebra($1, $2, ARRAY[$3]::text[], CASE WHEN $4 IS NULL THEN NULL ELSE ARRAY[$4]::double precision[] END, $5) $$
-	LANGUAGE 'sql' IMMUTABLE PARALLEL SAFE;
+	AS 'MODULE_PATHNAME', 'RASTER_nMapAlgebraRasters'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
 
 -----------------------------------------------------------------------
 -- ST_MapAlgebra callback functions
