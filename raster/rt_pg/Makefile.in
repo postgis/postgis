@@ -47,6 +47,9 @@ OBJS = \
 	rtpg_legacy.o \
 	rtpg_spatial_relationship.o \
 	rtpg_mapalgebra.o \
+	rtpg_union.o \
+	rtpg_clip.o \
+	rtpg_reclass.o \
 	rtpg_utility.o \
 	rtpg_inout.o \
 	rtpg_wkb.o \
