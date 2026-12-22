@@ -333,3 +333,28 @@ SELECT 'hud-partial-nonodata',
 	ST_BandNoDataValue(rast) IS NULL,
 	(ST_DumpValues(rast)).valarray
 FROM out_r;
+
+-- NULL reference raster with FIRST/SECOND returns NULL (not 0x0 empty raster)
+WITH r AS (
+	SELECT ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1, -1, 0, 0, 0), 1, '32BF', 5) AS a
+)
+SELECT 'null-ref-extent',
+	ST_MapAlgebra(ARRAY[ROW(NULL::raster, 1), ROW(a, 1)]::rastbandarg[], '32BF', '[rast2]', 'FIRST') IS NULL,
+	ST_MapAlgebra(ARRAY[ROW(a, 1), ROW(NULL::raster, 1)]::rastbandarg[], '32BF', '[rast1]', 'SECOND') IS NULL,
+	ST_MapAlgebra(NULL::raster, a, '[rast2]', '32BF', 'FIRST') IS NULL,
+	ST_MapAlgebra(a, NULL::raster, '[rast1]', '32BF', 'SECOND') IS NULL
+FROM r;
+
+-- Wide raster (width = 65535) must not overflow uint16 strip counter
+WITH r AS (
+	SELECT ST_AddBand(ST_MakeEmptyRaster(65535, 1, 0, 0, 1, -1, 0, 0, 0), 1, '8BUI', 2, 0) AS a
+), out_r AS (
+	SELECT ST_MapAlgebra(ARRAY[ROW(a, 1)]::rastbandarg[], '8BUI', '[rast1] + 3') AS rast
+	FROM r
+)
+SELECT 'wide-65535',
+	ST_Width(rast),
+	ST_Height(rast),
+	ST_Value(rast, 1, 1, 1),
+	ST_Value(rast, 1, 65535, 1)
+FROM out_r;

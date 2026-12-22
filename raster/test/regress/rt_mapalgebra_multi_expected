@@ -21,3 +21,5 @@ vm-errors|22012|OK:NaN|22003|2201E|2201F
 vm-nan-logic|{{1,NULL}}|{{NaN,7}}|{{1,NULL}}
 vm-negzero-case-kleene|-0|-0|-0|{{10,99}}|0|6
 hud-partial-nonodata|t|{{25,25,25,25},{25,60,60,25}}
+null-ref-extent|t|t|t|t
+wide-65535|65535|1|5|5

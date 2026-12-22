@@ -838,14 +838,7 @@ rtpg_expr_eval_grid(const rtpg_nmapalgebra_arg bandarg,
 		return false;
 
 	if (!grid)
-	{
-		raster = rt_raster_new(0, 0);
-		if (!raster)
-			return false;
-		rt_raster_set_scale(raster, 0, 0);
-		*rtnraster = raster;
-		return true;
-	}
+		return false;
 
 	width = grid->width;
 	height = grid->height;
@@ -905,27 +898,28 @@ rtpg_expr_eval_grid(const rtpg_nmapalgebra_arg bandarg,
 	src_nodata = palloc(sizeof(bool) * count);
 	sy_row = palloc(sizeof(int) * count);
 
-	for (uint16_t y = 0; y < height; y++)
+	for (uint32_t y = 0; y < height; y++)
 	{
-		CHECK_FOR_INTERRUPTS();
 		for (uint32_t k = 0; k < count; k++)
 			sy_row[k] = bands[k].band ? ((int)y - bands[k].oy) : -1;
 
-		for (uint16_t x0 = 0; x0 < width; x0 += RTPG_EXPR_STRIP)
+		for (uint32_t x0 = 0; x0 < width; x0 += RTPG_EXPR_STRIP)
 		{
-			uint16_t n = (width - x0 < RTPG_EXPR_STRIP) ? (width - x0) : RTPG_EXPR_STRIP;
+			uint32_t n = (width - x0 < RTPG_EXPR_STRIP) ? (width - x0) : RTPG_EXPR_STRIP;
 			double out_vals[RTPG_EXPR_STRIP];
 			bool out_nulls[RTPG_EXPR_STRIP];
 			bool row_missing[RTPG_EXPR_STRIP];
 			MemoryContext oldctx = NULL;
 
+			CHECK_FOR_INTERRUPTS();
+
 			/* Switch to per-tuple memory once per strip; always restore before any PG alloc/error. */
 			if (cb->econtext)
 				oldctx = MemoryContextSwitchTo(cb->econtext->ecxt_per_tuple_memory);
 
-			for (uint16_t j = 0; j < n; j++)
+			for (uint32_t j = 0; j < n; j++)
 			{
-				uint16_t x = x0 + j;
+				uint16_t x = (uint16_t)(x0 + j);
 				bool missing = false;
 				bool has_fallback = false;
 				double fallback_val = 0.0;
@@ -993,7 +987,7 @@ rtpg_expr_eval_grid(const rtpg_nmapalgebra_arg bandarg,
 					Datum datum;
 					bool isnull = false;
 
-					rtpg_populate_params(slot, bands, src_vals, src_nodata, x, y);
+					rtpg_populate_params(slot, bands, src_vals, src_nodata, x, (uint16_t)y);
 					cb->econtext->ecxt_param_list_info = slot->fast.param_list;
 					datum = ExecEvalExpr(slot->fast.expr_state, cb->econtext, &isnull);
 					if (isnull)
@@ -1015,9 +1009,9 @@ rtpg_expr_eval_grid(const rtpg_nmapalgebra_arg bandarg,
 				ResetExprContext(cb->econtext);
 			}
 
-			for (uint16_t j = 0; j < n; j++)
+			for (uint32_t j = 0; j < n; j++)
 			{
-				uint16_t x = x0 + j;
+				uint16_t x = (uint16_t)(x0 + j);
 
 				if (out_nulls[j])
 				{
@@ -1044,7 +1038,7 @@ rtpg_expr_eval_grid(const rtpg_nmapalgebra_arg bandarg,
 							   out_data,
 							   width,
 							   x,
-							   y,
+							   (uint16_t)y,
 							   out_vals[j],
 							   out_hasnodata,
 							   out_nodata,
