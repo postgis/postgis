@@ -8,6 +8,8 @@ resample_inscribed|32637|t|t
 empty|0|0|t|4326
 line|0|0|t
 subpixel|0|0|t
+materialized_short_varlena|1|6|4|6|4
+materialized_short_varlena|2|8|4|8|4
 ERROR:  ST_MakeEmptyRaster: Pixel size must be finite and non-zero
 ERROR:  ST_MakeEmptyRaster: Pixel size must be finite and non-zero
 ERROR:  ST_MakeEmptyRaster: Pixel size must be finite and non-zero

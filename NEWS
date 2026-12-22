@@ -560,6 +560,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
+ - GT-1643, [raster] Fix use-after-free of detoasted short-varlena geometry
+          inputs in ST_Draw and ST_MakeEmptyRaster(geom, ...) /
+          ST_MakeEmptyRaster(rast, geom) by keeping the backing GSERIALIZED
+          copy alive until lwgeom_free (Darafei Praliaskouski)
  - GT-1638, [raster] Fix PT_16BF GDAL warp compatibility on GDAL < 3.11,
           preserve exact floating NoData markers across single-band and
           mixed-band warps, close GDAL MEM and out-db VRT handles safely

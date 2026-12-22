@@ -361,4 +361,16 @@ SELECT 'err_opacity_nan',
 		)
 	$$);
 
+-- 16. Materialized short-varlena and 3D geometries across detoast
+WITH canvas AS MATERIALIZED (
+	SELECT ST_AddBand(ST_MakeEmptyRaster(3, 3, 0, 0, 1, -1, 0, 0, 0), 1, '8BUI', 1, 0) AS rast
+), shapes AS MATERIALIZED (
+	SELECT 1 AS z, ST_MakeEnvelope(0, -3, 1, 0, 0) AS geom, 10.0 AS val
+	UNION ALL
+	SELECT 2 AS z, ST_Force3DZ(ST_MakeEnvelope(2, -3, 3, 0, 0), 5.0) AS geom, 20.0 AS val
+)
+SELECT 'materialized_short_varlena',
+	ST_DumpValues(ST_Draw(c.rast, s.geom, s.val ORDER BY s.z), 1, false)
+FROM canvas c, shapes s;
+
 DROP FUNCTION _rt_draw_err(text);

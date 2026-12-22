@@ -168,13 +168,17 @@ RASTER_makeEmptyFromGeom(PG_FUNCTION_ARGS)
 
 	gser = PG_GETARG_GSERIALIZED_P(0);
 	srid = clamp_srid(gserialized_get_srid(gser));
+	/* lwgeom_from_gserialized borrows coordinate storage from gser; keep gser alive until lwgeom_free. */
 	lwgeom = lwgeom_from_gserialized(gser);
-	PG_FREE_IF_COPY(gser, 0);
 	if (!lwgeom)
+	{
+		PG_FREE_IF_COPY(gser, 0);
 		elog(ERROR, "ST_MakeEmptyRaster: Could not deserialize geometry");
+	}
 
 	raster = rt_raster_new_from_geom(lwgeom, px, py, srid);
 	lwgeom_free(lwgeom);
+	PG_FREE_IF_COPY(gser, 0);
 	if (!raster)
 		PG_RETURN_NULL();
 
@@ -237,13 +241,17 @@ RASTER_makeEmptyFromRasterGeom(PG_FUNCTION_ARGS)
 		elog(ERROR, "ST_MakeEmptyRaster: Template raster pixel size must be finite and positive");
 	}
 
+	/* lwgeom_from_gserialized borrows coordinate storage from gser; keep gser alive until lwgeom_free. */
 	lwgeom = lwgeom_from_gserialized(gser);
-	PG_FREE_IF_COPY(gser, 1);
 	if (!lwgeom)
+	{
+		PG_FREE_IF_COPY(gser, 1);
 		elog(ERROR, "ST_MakeEmptyRaster: Could not deserialize geometry");
+	}
 
 	raster = rt_raster_new_from_geom(lwgeom, px, py, rast_srid);
 	lwgeom_free(lwgeom);
+	PG_FREE_IF_COPY(gser, 1);
 	if (!raster)
 		PG_RETURN_NULL();
 
