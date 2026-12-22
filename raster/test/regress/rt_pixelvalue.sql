@@ -421,3 +421,92 @@ WITH r AS (
 SELECT ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 1, 1, -1, 0, 0, 4326), '16BSI'::text, 1, -999) AS rast
 )
 SELECT ST_Value(rast, 1, 'SRID=4326;POINT(0.5 0.5)'::geometry, resample => 'bilinearXYZ') FROM r;
+
+-- ST_Value(rast, bands int[], ...) overloads
+WITH r AS (
+	SELECT
+		ST_SetValues(
+			ST_SetValues(
+				ST_SetValues(
+					ST_AddBand(
+						ST_AddBand(
+							ST_AddBand(
+								ST_MakeEmptyRaster(2, 2, 0, 2, 1.0, -1.0, 0, 0, 4326),
+								1, '16BSI', 0, -999
+							),
+							2, '16BSI', 0, -999
+						),
+						3, '16BSI', 0, -999
+					),
+					1, 1, 1,
+					ARRAY[ARRAY[10.0::float8, 50.0::float8], ARRAY[40.0::float8, 20.0::float8]]
+				),
+				2, 1, 1,
+				ARRAY[ARRAY[100.0::float8, -999.0::float8], ARRAY[400.0::float8, 200.0::float8]]
+			),
+			3, 1, 1,
+			ARRAY[ARRAY[1.0::float8, 5.0::float8], ARRAY[4.0::float8, 2.0::float8]]
+		) AS rast
+)
+SELECT 'bands-xy-explicit',
+	ST_Value(rast, ARRAY[1, 2, 3], 1, 1),
+	ST_Value(rast, ARRAY[3, 1, 3], 2, 2),
+	ST_Value(rast, NULL::int[], 2, 1),
+	ST_Value(rast, NULL::int[], 2, 1, false),
+	ST_Value(rast, ARRAY[1, NULL, 0, 4], 1, 1),
+	ST_Value(rast, ARRAY[1, 2], 5, 5),
+	ST_Value(rast, ARRAY[1, 2], -2147483648, -2147483648),
+	ST_Value(rast, ARRAY[]::int[], 1, 1)
+FROM r;
+
+WITH r AS (
+	SELECT
+		ST_SetValues(
+			ST_SetValues(
+				ST_SetValues(
+					ST_AddBand(
+						ST_AddBand(
+							ST_AddBand(
+								ST_MakeEmptyRaster(2, 2, 0, 2, 1.0, -1.0, 0, 0, 4326),
+								1, '16BSI', 0, -999
+							),
+							2, '16BSI', 0, -999
+						),
+						3, '16BSI', 0, -999
+					),
+					1, 1, 1,
+					ARRAY[ARRAY[10.0::float8, 50.0::float8], ARRAY[40.0::float8, 20.0::float8]]
+				),
+				2, 1, 1,
+				ARRAY[ARRAY[100.0::float8, -999.0::float8], ARRAY[400.0::float8, 200.0::float8]]
+			),
+			3, 1, 1,
+			ARRAY[ARRAY[1.0::float8, 5.0::float8], ARRAY[4.0::float8, 2.0::float8]]
+		) AS rast
+)
+SELECT 'bands-pt-resample',
+	ST_Value(rast, ARRAY[1, 2, 3], 'SRID=4326;POINT(0.5 1.5)'::geometry),
+	ST_Value(rast, ARRAY[3, 1], 'SRID=4326;POINT(1.5 1.5)'::geometry),
+	ST_Value(rast, NULL::int[], 'SRID=4326;POINT(1.5 1.5)'::geometry, true),
+	ST_Value(rast, NULL::int[], 'SRID=4326;POINT(1.5 1.5)'::geometry, false),
+	ST_Value(rast, ARRAY[1, 3], 'SRID=4326;POINT(1.0 1.0)'::geometry, resample => 'bilinear'),
+	ST_Value(rast, ARRAY[1, 3], 'SRID=4326;POINT(1.0 1.0)'::geometry, resample => 'nearest-ul'),
+	ST_Value(rast, ARRAY[1, 3], 'SRID=4326;POINT(1.0 1.0)'::geometry, resample => 'nearest-lr'),
+	ST_Value(rast, ARRAY[1, 2], 'SRID=4326;POINT(10.0 10.0)'::geometry)
+FROM r;
+
+SELECT 'bands-zero-band-rast',
+	ST_Value(ST_MakeEmptyRaster(2, 2, 0, 2, 1.0, -1.0, 0, 0, 4326), NULL::int[], 1, 1),
+	ST_Value(ST_MakeEmptyRaster(2, 2, 0, 2, 1.0, -1.0, 0, 0, 4326), NULL::int[], 'SRID=4326;POINT(0.5 1.5)'::geometry);
+
+SELECT ST_Value(
+	ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 2, 1.0, -1.0, 0, 0, 4326), 1, '8BUI', 1),
+	ARRAY[1],
+	'SRID=3857;POINT(0.5 1.5)'::geometry
+);
+
+SELECT ST_Value(
+	ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 2, 1.0, -1.0, 0, 0, 4326), 1, '8BUI', 1),
+	ARRAY[1],
+	'SRID=4326;LINESTRING(0 0, 1 1)'::geometry
+);

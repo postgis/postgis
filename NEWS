@@ -84,6 +84,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * New Features *
 
+ - GT-1635, [raster] Add multi-band ST_MapAlgebra, ST_PixelTable, and ST_Value
+          array overloads (Darafei Praliaskouski)
  - GT-1629, Add ST_SunPosition (Earth, Moon, and Mars SRIDs) and
           ST_MoonPosition (Earth SRIDs) for geometry, geography, and raster
           returning solar/lunar azimuth, altitude, and lunar illumination

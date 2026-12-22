@@ -15,3 +15,16 @@ Test 5|50|40|30|26|38
 #2116.snap|10|20
 ERROR:  Unknown resample type 'nearest-foo' requested
 ERROR:  Unknown resample type 'bilinearxyz' requested
+NOTICE:  Invalid band index (must use 1-based). Returning NULL
+NOTICE:  Could not find raster band of index 4 when getting pixel value. Returning NULL
+NOTICE:  Attempting to get pixel value with out of range raster coordinates: (4, 4)
+NOTICE:  Attempting to get pixel value with out of range raster coordinates: (4, 4)
+NOTICE:  Attempting to get pixel value with out of range raster coordinates: (-2147483649, -2147483649)
+NOTICE:  Attempting to get pixel value with out of range raster coordinates: (-2147483649, -2147483649)
+bands-xy-explicit|{10,100,1}|{2,20,2}|{50,NULL,5}|{50,-999,5}|{10,NULL,NULL,NULL}|{NULL,NULL}|{NULL,NULL}|{}
+NOTICE:  Attempting to get pixel value with out of range raster coordinates: (10, -8)
+NOTICE:  Attempting to get pixel value with out of range raster coordinates: (10, -8)
+bands-pt-resample|{10,100,1}|{5,50}|{50,NULL,5}|{50,-999,5}|{30,3}|{10,1}|{20,2}|{NULL,NULL}
+bands-zero-band-rast|{}|{}
+ERROR:  Raster and geometry do not have the same SRID
+ERROR:  Attempting to get the value of a pixel with a non-point geometry

@@ -44,14 +44,17 @@
 
 Datum RASTER_nMapAlgebraExpr(PG_FUNCTION_ARGS);
 Datum RASTER_nMapAlgebraMultiExpr(PG_FUNCTION_ARGS);
+Datum RASTER_nMapAlgebraRasters(PG_FUNCTION_ARGS);
 Datum RASTER_pixelTable(PG_FUNCTION_ARGS);
+Datum RASTER_pixelTableRasters(PG_FUNCTION_ARGS);
 
 #define RTPG_EXPR_STRIP 256
 
 typedef enum
 {
 	RTPG_EXPR_MODE_MULTI = 0,
-	RTPG_EXPR_MODE_LEGACY
+	RTPG_EXPR_MODE_LEGACY,
+	RTPG_EXPR_MODE_RASTERS
 } rtpg_expr_mode;
 
 typedef enum
@@ -69,6 +72,11 @@ typedef struct {
 } rtpg_expr_param_spec;
 
 typedef struct {
+	uint32_t raster_idx;
+	int band_idx;
+} rtpg_rast_input_ref;
+
+typedef struct {
 	SPIPlanPtr spi_plan;
 	rtpg_expr_fast_plan fast;
 	uint32_t nparams;
@@ -82,7 +90,8 @@ typedef struct {
 	rtpg_expr_mode mode;
 	const char *caller;
 	int exprcount;
-	rtpg_expr_slot expr[3]; /* MULTI: 0=expr, 1=nodata; LEGACY: 0=expr, 1=nd1, 2=nd2 */
+	rtpg_expr_slot inline_expr[3];
+	rtpg_expr_slot *expr;
 	struct {
 		int hasval;
 		double val;
@@ -92,7 +101,28 @@ typedef struct {
 	char *param_nulls;
 	int hasnodata;
 	uint32_t numraster;
+	const uint16_t *rasts_nbands;
+	rtpg_rast_input_ref *inputs;
+	uint32_t ninputs;
+	uint32_t inputs_cap;
+	const int64_t *raster_ox;
+	const int64_t *raster_oy;
 } rtpg_expr_callback_arg;
+
+typedef struct {
+	uint32_t num_rasts;
+	rt_pgraster **pgrasters;
+	rt_raster *rasters;
+	uint8_t *owns;
+	uint8_t *isempty;
+	uint16_t *nbands;
+	uint32_t allnull;
+	uint32_t allempty;
+	rt_raster first_nonempty;
+	uint32_t first_nonempty_idx;
+	int64_t *ox;
+	int64_t *oy;
+} rtpg_raster_array;
 
 static uint32_t
 rtpg_expr_intern_param(rtpg_expr_slot *slot, rtpg_expr_param_kind kind, uint32_t raster_idx)
@@ -117,12 +147,37 @@ rtpg_expr_intern_param(rtpg_expr_slot *slot, rtpg_expr_param_kind kind, uint32_t
 	return slot->nparams;
 }
 
+static uint32_t
+rtpg_expr_intern_input(rtpg_expr_callback_arg *cb, uint32_t raster_idx, int band_idx)
+{
+	for (uint32_t i = 0; i < cb->ninputs; i++)
+	{
+		if (cb->inputs[i].raster_idx == raster_idx && cb->inputs[i].band_idx == band_idx)
+			return i;
+	}
+
+	if (cb->ninputs == cb->inputs_cap)
+	{
+		uint32_t new_cap = cb->inputs_cap ? cb->inputs_cap * 2 : 8;
+		cb->inputs = cb->inputs ? repalloc(cb->inputs, sizeof(rtpg_rast_input_ref) * new_cap)
+					: palloc(sizeof(rtpg_rast_input_ref) * new_cap);
+		cb->inputs_cap = new_cap;
+	}
+
+	cb->inputs[cb->ninputs].raster_idx = raster_idx;
+	cb->inputs[cb->ninputs].band_idx = band_idx;
+	return cb->ninputs++;
+}
+
 static bool
 rtpg_parse_placeholder(const char *p,
 		       uint32_t numraster,
+		       const uint16_t *rasts_nbands,
 		       rtpg_expr_mode mode,
+		       const char *caller,
 		       rtpg_expr_param_kind *kind,
 		       uint32_t *raster_idx,
+		       int *band_out,
 		       const char **end_out)
 {
 	const char *q;
@@ -131,24 +186,27 @@ rtpg_parse_placeholder(const char *p,
 		return false;
 	q = p + 5;
 
-	if (*q == ']')
+	if (*q == ']' || strncmp(q, ".val]", 5) == 0)
 	{
 		*kind = RTPG_EXPR_PARAM_VAL;
 		*raster_idx = 0;
-		*end_out = q + 1;
-		return true;
-	}
-	if (strncmp(q, ".val]", 5) == 0)
-	{
-		*kind = RTPG_EXPR_PARAM_VAL;
-		*raster_idx = 0;
-		*end_out = q + 5;
+		*end_out = (*q == ']') ? (q + 1) : (q + 5);
+		if (band_out)
+		{
+			if (rasts_nbands && rasts_nbands[0] < 1)
+				ereport(ERROR,
+					(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+					 errmsg("%s: Band index 1 out of range for raster 1 (1..0)", caller)));
+			*band_out = 0;
+		}
 		return true;
 	}
 	if (strncmp(q, ".x]", 3) == 0)
 	{
 		*kind = (mode == RTPG_EXPR_MODE_LEGACY) ? RTPG_EXPR_PARAM_SRC_X : RTPG_EXPR_PARAM_DST_X;
 		*raster_idx = 0;
+		if (band_out)
+			*band_out = 0;
 		*end_out = q + 3;
 		return true;
 	}
@@ -156,6 +214,8 @@ rtpg_parse_placeholder(const char *p,
 	{
 		*kind = (mode == RTPG_EXPR_MODE_LEGACY) ? RTPG_EXPR_PARAM_SRC_Y : RTPG_EXPR_PARAM_DST_Y;
 		*raster_idx = 0;
+		if (band_out)
+			*band_out = 0;
 		*end_out = q + 3;
 		return true;
 	}
@@ -164,6 +224,7 @@ rtpg_parse_placeholder(const char *p,
 	{
 		uint64_t max_rnum = (mode == RTPG_EXPR_MODE_LEGACY) ? 2 : numraster;
 		uint64_t rnum = 0;
+		uint64_t bnum = 1;
 		const char *r = q;
 
 		while (isdigit((unsigned char)*r))
@@ -193,6 +254,21 @@ rtpg_parse_placeholder(const char *p,
 			*kind = RTPG_EXPR_PARAM_SRC_Y;
 			*end_out = r + 3;
 		}
+		else if (band_out && *r == '.' && isdigit((unsigned char)r[1]))
+		{
+			const char *s = r + 1;
+			bnum = 0;
+			while (isdigit((unsigned char)*s))
+			{
+				if (bnum <= UINT16_MAX)
+					bnum = bnum * 10 + (uint64_t)(*s - '0');
+				s++;
+			}
+			if (*s != ']')
+				return false;
+			*kind = RTPG_EXPR_PARAM_VAL;
+			*end_out = s + 1;
+		}
 		else
 			return false;
 
@@ -203,12 +279,30 @@ rtpg_parse_placeholder(const char *p,
 				return false;
 			ereport(ERROR,
 				(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
-				 errmsg("RASTER_nMapAlgebraMultiExpr: Raster index %llu out of range (1..%u)",
+				 errmsg("%s: Raster index %llu out of range (1..%u)",
+					caller,
 					(unsigned long long)rnum,
 					numraster)));
 		}
 
 		*raster_idx = (uint32_t)(rnum - 1);
+		if (band_out)
+		{
+			if (*kind == RTPG_EXPR_PARAM_VAL)
+			{
+				if (rasts_nbands && (bnum < 1 || bnum > rasts_nbands[*raster_idx]))
+					ereport(ERROR,
+						(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+						 errmsg("%s: Band index %llu out of range for raster %llu (1..%u)",
+							caller,
+							(unsigned long long)bnum,
+							(unsigned long long)rnum,
+							rasts_nbands[*raster_idx])));
+				*band_out = (int)(bnum - 1);
+			}
+			else
+				*band_out = 0;
+		}
 		return true;
 	}
 
@@ -221,6 +315,7 @@ rtpg_compile_expr_slot(rtpg_expr_callback_arg *cb, int slot_id, int argpos, cons
 	rtpg_expr_slot *slot = &cb->expr[slot_id];
 	StringInfoData sql;
 	const char *p = raw_expr;
+	bool multiband = (cb->mode == RTPG_EXPR_MODE_RASTERS);
 
 	initStringInfo(&sql);
 	appendStringInfoString(&sql, "SELECT (");
@@ -229,12 +324,23 @@ rtpg_compile_expr_slot(rtpg_expr_callback_arg *cb, int slot_id, int argpos, cons
 	{
 		rtpg_expr_param_kind kind;
 		uint32_t raster_idx = 0;
+		int band_idx = 0;
 		const char *end = NULL;
 
-		if (*p == '[' && rtpg_parse_placeholder(p, numraster, cb->mode, &kind, &raster_idx, &end))
+		if (*p == '[' && rtpg_parse_placeholder(p,
+							numraster,
+							cb->rasts_nbands,
+							cb->mode,
+							cb->caller,
+							&kind,
+							&raster_idx,
+							multiband ? &band_idx : NULL,
+							&end))
 		{
-			uint32_t param_num = rtpg_expr_intern_param(slot, kind, raster_idx);
-			appendStringInfo(&sql, "$%u", param_num);
+			uint32_t ref_idx = raster_idx;
+			if (multiband && kind == RTPG_EXPR_PARAM_VAL)
+				ref_idx = rtpg_expr_intern_input(cb, raster_idx, band_idx);
+			appendStringInfo(&sql, "$%u", rtpg_expr_intern_param(slot, kind, ref_idx));
 			p = end;
 		}
 		else
@@ -314,19 +420,30 @@ rtpg_expr_destroy(rtpg_expr_callback_arg *cb)
 		FreeExprContext(cb->econtext, true);
 		cb->econtext = NULL;
 	}
-	for (int i = 0; i < cb->exprcount; i++)
+	if (cb->expr)
 	{
-		rtpg_expr_fast_destroy(&cb->expr[i].fast);
-		if (cb->expr[i].spi_plan)
+		for (int i = 0; i < cb->exprcount; i++)
 		{
-			SPI_freeplan(cb->expr[i].spi_plan);
-			cb->expr[i].spi_plan = NULL;
+			rtpg_expr_fast_destroy(&cb->expr[i].fast);
+			if (cb->expr[i].spi_plan)
+			{
+				SPI_freeplan(cb->expr[i].spi_plan);
+				cb->expr[i].spi_plan = NULL;
+			}
+			if (cb->expr[i].params)
+			{
+				pfree(cb->expr[i].params);
+				cb->expr[i].params = NULL;
+			}
 		}
-		if (cb->expr[i].params)
-		{
-			pfree(cb->expr[i].params);
-			cb->expr[i].params = NULL;
-		}
+		if (cb->expr != cb->inline_expr)
+			pfree(cb->expr);
+		cb->expr = NULL;
+	}
+	if (cb->inputs)
+	{
+		pfree(cb->inputs);
+		cb->inputs = NULL;
 	}
 	if (cb->param_values)
 	{
@@ -577,8 +694,8 @@ typedef struct {
 	const void *data;
 	int bw;
 	int bh;
-	int ox;
-	int oy;
+	int64_t ox;
+	int64_t oy;
 	bool hasnodata;
 	bool offline;
 	uint8_t nd_u8;
@@ -663,13 +780,13 @@ rtpg_read_band_pixel(const rtpg_grid_band_cache *bc, int sx, int sy, double *val
 	case PT_32BF: {
 		float rv = ((const float *)bc->data)[off];
 		*val = (double)rv;
-		*isn = bc->hasnodata && (isnan(bc->nd_f32) ? isnan(rv) : (rv == bc->nd_f32));
+		*isn = bc->hasnodata && (FLT_EQ((double)rv, bc->nd_f64) || FLT_EQ(rv, bc->nd_f32));
 		return true;
 	}
 	case PT_64BF: {
 		double rv = ((const double *)bc->data)[off];
 		*val = rv;
-		*isn = bc->hasnodata && (isnan(bc->nd_f64) ? isnan(rv) : (rv == bc->nd_f64));
+		*isn = bc->hasnodata && FLT_EQ(rv, bc->nd_f64);
 		return true;
 	}
 	default:
@@ -677,9 +794,63 @@ rtpg_read_band_pixel(const rtpg_grid_band_cache *bc, int sx, int sy, double *val
 	}
 }
 
+static inline Datum
+rtpg_resolve_param_datum(rtpg_expr_param_spec spec,
+			 const char *caller,
+			 const rtpg_grid_band_cache *bands,
+			 const int64_t *raster_ox,
+			 const int64_t *raster_oy,
+			 const double *src_vals,
+			 const bool *src_nodata,
+			 uint16_t x,
+			 uint16_t y,
+			 bool *isnull)
+{
+	*isnull = false;
+	switch (spec.kind)
+	{
+	case RTPG_EXPR_PARAM_VAL:
+		if (src_nodata[spec.raster_idx])
+		{
+			*isnull = true;
+			return (Datum)0;
+		}
+		return Float8GetDatum(src_vals[spec.raster_idx]);
+	case RTPG_EXPR_PARAM_SRC_X: {
+		int64_t ox = raster_ox ? raster_ox[spec.raster_idx] : bands[spec.raster_idx].ox;
+		if (ox < (int64_t)x + 1 - PG_INT32_MAX || ox > (int64_t)x + 1 - PG_INT32_MIN)
+			ereport(ERROR,
+				(errcode(ERRCODE_NUMERIC_VALUE_OUT_OF_RANGE),
+				 errmsg("%s: Raster %u source x coordinate out of int32 range",
+					caller,
+					spec.raster_idx + 1)));
+		return Int32GetDatum((int32)(((int64_t)x - ox) + 1));
+	}
+	case RTPG_EXPR_PARAM_SRC_Y: {
+		int64_t oy = raster_oy ? raster_oy[spec.raster_idx] : bands[spec.raster_idx].oy;
+		if (oy < (int64_t)y + 1 - PG_INT32_MAX || oy > (int64_t)y + 1 - PG_INT32_MIN)
+			ereport(ERROR,
+				(errcode(ERRCODE_NUMERIC_VALUE_OUT_OF_RANGE),
+				 errmsg("%s: Raster %u source y coordinate out of int32 range",
+					caller,
+					spec.raster_idx + 1)));
+		return Int32GetDatum((int32)(((int64_t)y - oy) + 1));
+	}
+	case RTPG_EXPR_PARAM_DST_X:
+		return Int32GetDatum((int32)x + 1);
+	case RTPG_EXPR_PARAM_DST_Y:
+		return Int32GetDatum((int32)y + 1);
+	}
+	*isnull = true;
+	return (Datum)0;
+}
+
 static inline void
 rtpg_populate_params(const rtpg_expr_slot *slot,
+		     const char *caller,
 		     const rtpg_grid_band_cache *bands,
+		     const int64_t *raster_ox,
+		     const int64_t *raster_oy,
 		     const double *src_vals,
 		     const bool *src_nodata,
 		     uint16_t x,
@@ -689,31 +860,32 @@ rtpg_populate_params(const rtpg_expr_slot *slot,
 
 	for (uint32_t i = 0; i < slot->nparams; i++)
 	{
-		rtpg_expr_param_spec spec = slot->params[i];
+		bool isnull = false;
+		params[i].value = rtpg_resolve_param_datum(
+		    slot->params[i], caller, bands, raster_ox, raster_oy, src_vals, src_nodata, x, y, &isnull);
+		params[i].isnull = isnull;
+	}
+}
 
-		switch (spec.kind)
-		{
-		case RTPG_EXPR_PARAM_VAL:
-			params[i].isnull = src_nodata[spec.raster_idx];
-			params[i].value = params[i].isnull ? (Datum)0 : Float8GetDatum(src_vals[spec.raster_idx]);
-			break;
-		case RTPG_EXPR_PARAM_SRC_X:
-			params[i].isnull = false;
-			params[i].value = Int32GetDatum(((int32)x - bands[spec.raster_idx].ox) + 1);
-			break;
-		case RTPG_EXPR_PARAM_SRC_Y:
-			params[i].isnull = false;
-			params[i].value = Int32GetDatum(((int32)y - bands[spec.raster_idx].oy) + 1);
-			break;
-		case RTPG_EXPR_PARAM_DST_X:
-			params[i].isnull = false;
-			params[i].value = Int32GetDatum((int32)x + 1);
-			break;
-		case RTPG_EXPR_PARAM_DST_Y:
-			params[i].isnull = false;
-			params[i].value = Int32GetDatum((int32)y + 1);
-			break;
-		}
+static void
+rtpg_populate_spi_params(const rtpg_expr_slot *slot,
+			 const char *caller,
+			 const rtpg_grid_band_cache *bands,
+			 const int64_t *raster_ox,
+			 const int64_t *raster_oy,
+			 const double *src_vals,
+			 const bool *src_nodata,
+			 uint16_t x,
+			 uint16_t y,
+			 Datum *param_values,
+			 char *param_nulls)
+{
+	for (uint32_t i = 0; i < slot->nparams; i++)
+	{
+		bool isnull = false;
+		param_values[i] = rtpg_resolve_param_datum(
+		    slot->params[i], caller, bands, raster_ox, raster_oy, src_vals, src_nodata, x, y, &isnull);
+		param_nulls[i] = isnull ? 'n' : ' ';
 	}
 }
 
@@ -742,11 +914,11 @@ rtpg_write_band_pixel(rt_band out_band,
 		{
 		case PT_32BF: {
 			float fv = rt_util_clamp_to_32F(out_val);
-			if (out_hasnodata && (isnan(out_nd_f32) ? isnan(fv) : (fv == out_nd_f32)) &&
-			    !(isnan(out_nodata) ? isnan(out_val) : (out_val == out_nodata)))
+			if (out_hasnodata && (FLT_EQ((double)fv, out_nodata) || FLT_EQ(fv, out_nd_f32)) &&
+			    !FLT_EQ(out_val, out_nodata))
 				break;
 			((float *)out_data)[doff] = fv;
-			if (!out_hasnodata || (isnan(out_nd_f32) ? !isnan(fv) : (fv != out_nd_f32)))
+			if (!out_hasnodata || (!FLT_EQ((double)fv, out_nodata) && !FLT_EQ(fv, out_nd_f32)))
 				*any_valid = true;
 			else
 				*need_nodata_scan = true;
@@ -754,7 +926,7 @@ rtpg_write_band_pixel(rt_band out_band,
 		}
 		case PT_64BF:
 			((double *)out_data)[doff] = out_val;
-			if (!out_hasnodata || (isnan(out_nodata) ? !isnan(out_val) : (out_val != out_nodata)))
+			if (!out_hasnodata || !FLT_EQ(out_val, out_nodata))
 				*any_valid = true;
 			else
 				*need_nodata_scan = true;
@@ -804,37 +976,88 @@ rtpg_write_band_pixel(rt_band out_band,
 }
 
 static bool
-rtpg_expr_eval_grid(const rtpg_nmapalgebra_arg bandarg,
-		    const rtpg_expr_callback_arg *cb,
+rtpg_read_grid_pixel_row(const rtpg_grid_band_cache *bands,
+			 uint32_t ninputs,
+			 const int *sy_row,
+			 uint16_t x,
+			 double *src_vals,
+			 bool *src_nodata,
+			 bool *any_missing_out)
+{
+	bool missing = false;
+
+	for (uint32_t k = 0; k < ninputs; k++)
+	{
+		const rtpg_grid_band_cache *bc = &bands[k];
+		int sy = sy_row[k];
+
+		if (!bc->band || sy < 0 || sy >= bc->bh || bc->ox > (int64_t)x ||
+		    bc->ox <= (int64_t)x - (int64_t)bc->bw)
+		{
+			src_vals[k] = 0.0;
+			src_nodata[k] = true;
+			missing = true;
+		}
+		else
+		{
+			int sx = (int)((int64_t)x - bc->ox);
+			double v = 0.0;
+			bool isn = false;
+
+			if (!rtpg_read_band_pixel(bc, sx, sy, &v, &isn))
+			{
+				if (!rt_band_get_pixel(bc->band, sx, sy, &v, &isn))
+					return false;
+				isn = bc->hasnodata && isn;
+			}
+			src_vals[k] = v;
+			src_nodata[k] = isn;
+			missing |= isn;
+		}
+	}
+
+	if (any_missing_out)
+		*any_missing_out = missing;
+	return true;
+}
+
+static bool
+rtpg_expr_eval_grid(const rtpg_expr_callback_arg *cb,
 		    rt_iterator itrset,
+		    uint16_t itrcount,
+		    uint32_t ninputs,
+		    rt_extenttype extenttype,
+		    rt_raster customextent,
+		    int nbands,
+		    const rt_pixtype *out_pt,
+		    const int *out_hasnodata,
+		    const double *req_nodata,
 		    rt_raster *rtnraster)
 {
 	rt_raster_grid grid = NULL;
 	rt_raster raster = NULL;
-	rt_band out_band = NULL;
 	uint16_t width, height;
-	uint32_t count;
-	size_t bytes = 0;
-	int band_idx;
+	rt_band *out_bands = NULL;
+	void **out_data = NULL;
+	double *out_nodata = NULL;
+	uint8_t *out_nd_u8 = NULL;
+	uint16_t *out_nd_u16 = NULL;
+	int16_t *out_nd_i16 = NULL;
+	float *out_nd_f32 = NULL;
+	bool *any_valid = NULL;
+	bool *need_nodata_scan = NULL;
 	rtpg_grid_band_cache *bands = NULL;
-	double *src_vals = NULL;
-	bool *src_nodata = NULL;
+	double *strip_vals = NULL;
+	bool *strip_nodata = NULL;
 	int *sy_row = NULL;
-	rt_pixtype out_pt = bandarg->pixtype;
-	int out_hasnodata = bandarg->hasnodata;
-	double out_nodata = bandarg->nodataval;
-	void *out_data = NULL;
-	uint8_t out_nd_u8 = 0;
-	uint16_t out_nd_u16 = 0;
-	int16_t out_nd_i16 = 0;
-	float out_nd_f32 = 0.0f;
-	bool any_valid = false;
-	bool need_nodata_scan = false;
+	bool legacy_mode = (cb->mode != RTPG_EXPR_MODE_RASTERS);
+	int null_error_band = -1;
+	bool ok = true;
 
 	*rtnraster = NULL;
 
 	if (!rt_raster_grid_init(
-		itrset, (uint16_t)cb->numraster, bandarg->extenttype, NULL, "rt_raster_iterator", &grid))
+		itrset, itrcount, extenttype, customextent, legacy_mode ? "rt_raster_iterator" : cb->caller, &grid))
 		return false;
 
 	if (!grid)
@@ -842,238 +1065,410 @@ rtpg_expr_eval_grid(const rtpg_nmapalgebra_arg bandarg,
 
 	width = grid->width;
 	height = grid->height;
-	count = grid->count;
 
-	/*
-	 * Fall back to rt_raster_iterator for:
-	 *  - legacy 1-raster expressions referencing [rast2.*] (error fires only if slot runs)
-	 *  - SRC_X/Y on missing bands (exact -1+1 vs offset parity with iterator)
-	 */
-	for (int s = 0; s < cb->exprcount; s++)
+	if (legacy_mode)
 	{
-		const rtpg_expr_slot *slot = &cb->expr[s];
-		for (uint32_t p = 0; p < slot->nparams; p++)
+		/*
+		 * Fall back to rt_raster_iterator for:
+		 *  - legacy 1-raster expressions referencing [rast2.*] (error fires only if slot runs)
+		 *  - SRC_X/Y on missing bands (exact -1+1 vs offset parity with iterator)
+		 */
+		for (int s = 0; s < cb->exprcount; s++)
 		{
-			uint32_t ridx = slot->params[p].raster_idx;
-			if ((cb->mode == RTPG_EXPR_MODE_LEGACY && count == 1 && ridx >= 1) ||
-			    ((slot->params[p].kind == RTPG_EXPR_PARAM_SRC_X ||
-			      slot->params[p].kind == RTPG_EXPR_PARAM_SRC_Y) &&
-			     !grid->bands[ridx]))
+			const rtpg_expr_slot *slot = &cb->expr[s];
+			for (uint32_t p = 0; p < slot->nparams; p++)
+			{
+				uint32_t ridx = slot->params[p].raster_idx;
+				if ((cb->mode == RTPG_EXPR_MODE_LEGACY && grid->count == 1 && ridx >= 1) ||
+				    ((slot->params[p].kind == RTPG_EXPR_PARAM_SRC_X ||
+				      slot->params[p].kind == RTPG_EXPR_PARAM_SRC_Y) &&
+				     !grid->bands[ridx]))
+				{
+					rt_raster_grid_destroy(grid);
+					return false;
+				}
+			}
+		}
+	}
+
+	/* Check per-band and combined serialized size against PostgreSQL MaxAllocSize upfront. */
+	{
+		size_t total_size = 64;
+		for (int b = 0; b < nbands; b++)
+		{
+			int pixbytes = rt_pixtype_size_for(cb->caller, out_pt[b]);
+			size_t band_bytes = 0;
+			size_t overhead;
+
+			if (pixbytes < 1 ||
+			    !rt_band_data_size(cb->caller, width, height, pixbytes, MaxAllocSize, &band_bytes))
 			{
 				rt_raster_grid_destroy(grid);
+				return false;
+			}
+			overhead = 2 * rt_util_size_from_signed(pixbytes);
+			if (!rt_util_size_add(&total_size, overhead, MaxAllocSize) ||
+			    !rt_util_size_add(&total_size, band_bytes, MaxAllocSize) ||
+			    !rt_util_size_add(&total_size, (8 - total_size % 8) % 8, MaxAllocSize))
+			{
+				rt_raster_grid_destroy(grid);
+				if (!legacy_mode)
+					ereport(
+					    ERROR,
+					    (errcode(ERRCODE_PROGRAM_LIMIT_EXCEEDED),
+					     errmsg("%s: Output raster size exceeds maximum allocation", cb->caller)));
 				return false;
 			}
 		}
 	}
 
-	if (!rt_band_data_size(
-		cb->caller, width, height, rt_pixtype_size_for(cb->caller, out_pt), MaxAllocSize, &bytes))
-	{
-		rt_raster_grid_destroy(grid);
-		return false;
-	}
-
 	raster = rt_raster_clone(grid->extent, 0);
-	if (!raster || (band_idx = rt_raster_generate_new_band(
-			    raster, out_pt, out_hasnodata ? out_nodata : 0.0, out_hasnodata, out_nodata, 0)) < 0)
+	if (!raster)
 	{
-		if (raster)
-			rt_raster_destroy_with_bands(raster);
 		rt_raster_grid_destroy(grid);
 		return false;
 	}
-	out_band = rt_raster_get_band(raster, band_idx);
-	if (!rt_band_is_offline(out_band))
-		out_data = rt_band_get_data(out_band);
-	if (out_hasnodata)
+
+	out_bands = palloc0(sizeof(rt_band) * nbands);
+	out_data = palloc0(sizeof(void *) * nbands);
+	out_nodata = palloc0(sizeof(double) * nbands);
+	out_nd_u8 = palloc0(sizeof(uint8_t) * nbands);
+	out_nd_u16 = palloc0(sizeof(uint16_t) * nbands);
+	out_nd_i16 = palloc0(sizeof(int16_t) * nbands);
+	out_nd_f32 = palloc0(sizeof(float) * nbands);
+	any_valid = palloc0(sizeof(bool) * nbands);
+	need_nodata_scan = palloc0(sizeof(bool) * nbands);
+
+	for (int b = 0; b < nbands; b++)
 	{
-		out_nd_u8 = rt_util_clamp_to_8BUI(out_nodata);
-		out_nd_u16 = rt_util_clamp_to_16BUI(out_nodata);
-		out_nd_i16 = rt_util_clamp_to_16BSI(out_nodata);
-		out_nd_f32 = rt_util_clamp_to_32F(out_nodata);
+		int band_idx = rt_raster_generate_new_band(
+		    raster, out_pt[b], out_hasnodata[b] ? req_nodata[b] : 0.0, out_hasnodata[b], req_nodata[b], b);
+		if (band_idx < 0)
+		{
+			ok = false;
+			break;
+		}
+		out_bands[b] = rt_raster_get_band(raster, band_idx);
+		if (!rt_band_is_offline(out_bands[b]))
+			out_data[b] = rt_band_get_data(out_bands[b]);
+		if (out_hasnodata[b])
+		{
+			double nd = req_nodata[b];
+			rt_band_get_nodata(out_bands[b], &nd);
+			out_nodata[b] = nd;
+			out_nd_u8[b] = rt_util_clamp_to_8BUI(nd);
+			out_nd_u16[b] = rt_util_clamp_to_16BUI(nd);
+			out_nd_i16[b] = rt_util_clamp_to_16BSI(nd);
+			out_nd_f32[b] = rt_util_clamp_to_32F(nd);
+		}
 	}
 
-	bands = rtpg_grid_band_cache_init(grid);
-	src_vals = palloc(sizeof(double) * count);
-	src_nodata = palloc(sizeof(bool) * count);
-	sy_row = palloc(sizeof(int) * count);
-
-	for (uint32_t y = 0; y < height; y++)
+	if (ok)
 	{
-		for (uint32_t k = 0; k < count; k++)
-			sy_row[k] = bands[k].band ? ((int)y - bands[k].oy) : -1;
+		bands = rtpg_grid_band_cache_init(grid);
+		if (ninputs > 0)
+		{
+			strip_vals = palloc(sizeof(double) * ninputs * RTPG_EXPR_STRIP);
+			strip_nodata = palloc(sizeof(bool) * ninputs * RTPG_EXPR_STRIP);
+			sy_row = palloc(sizeof(int) * ninputs);
+		}
+	}
 
-		for (uint32_t x0 = 0; x0 < width; x0 += RTPG_EXPR_STRIP)
+	for (uint32_t y = 0; ok && y < height; y++)
+	{
+		for (uint32_t k = 0; k < ninputs; k++)
+		{
+			const rtpg_grid_band_cache *bc = &bands[k];
+			sy_row[k] = (bc->band && bc->oy <= (int64_t)y && bc->oy > (int64_t)y - (int64_t)bc->bh)
+					? (int)((int64_t)y - bc->oy)
+					: -1;
+		}
+
+		for (uint32_t x0 = 0; ok && x0 < width; x0 += RTPG_EXPR_STRIP)
 		{
 			uint32_t n = (width - x0 < RTPG_EXPR_STRIP) ? (width - x0) : RTPG_EXPR_STRIP;
-			double out_vals[RTPG_EXPR_STRIP];
-			bool out_nulls[RTPG_EXPR_STRIP];
+			MemoryContext oldctx = CurrentMemoryContext;
 			bool row_missing[RTPG_EXPR_STRIP];
-			MemoryContext oldctx = NULL;
 
 			CHECK_FOR_INTERRUPTS();
 
-			/* Switch to per-tuple memory once per strip; always restore before any PG alloc/error. */
-			if (cb->econtext)
-				oldctx = MemoryContextSwitchTo(cb->econtext->ecxt_per_tuple_memory);
-
 			for (uint32_t j = 0; j < n; j++)
 			{
-				uint16_t x = (uint16_t)(x0 + j);
-				bool missing = false;
-				bool has_fallback = false;
-				double fallback_val = 0.0;
-				int slot_id;
-
-				for (uint32_t k = 0; k < count; k++)
+				row_missing[j] = false;
+				if (ninputs > 0 && !rtpg_read_grid_pixel_row(bands,
+									     ninputs,
+									     sy_row,
+									     (uint16_t)(x0 + j),
+									     &strip_vals[(size_t)j * ninputs],
+									     &strip_nodata[(size_t)j * ninputs],
+									     &row_missing[j]))
 				{
-					const rtpg_grid_band_cache *bc = &bands[k];
-					int sx = (int)x - bc->ox;
-					int sy = sy_row[k];
+					ok = false;
+					break;
+				}
+			}
 
-					if (!bc->band || sx < 0 || sx >= bc->bw || sy < 0 || sy >= bc->bh)
+			for (int b = 0; ok && b < nbands; b++)
+			{
+				const rtpg_expr_slot *slot = legacy_mode ? NULL : &cb->expr[b];
+				double out_vals[RTPG_EXPR_STRIP];
+				bool out_nulls[RTPG_EXPR_STRIP];
+
+				if (legacy_mode)
+				{
+					bool switched_ctx = false;
+
+					if (cb->econtext)
 					{
-						src_vals[k] = 0.0;
-						src_nodata[k] = true;
-						missing = true;
+						MemoryContextSwitchTo(cb->econtext->ecxt_per_tuple_memory);
+						switched_ctx = true;
 					}
-					else
+					for (uint32_t j = 0; j < n; j++)
 					{
-						double v = 0.0;
-						bool isn = false;
+						const double *sv = &strip_vals[(size_t)j * ninputs];
+						const bool *sn = &strip_nodata[(size_t)j * ninputs];
+						bool has_fallback = false;
+						double fallback_val = 0.0;
+						int slot_id = rtpg_select_expr_slot(cb,
+										    sn[0],
+										    ninputs > 1 ? sn[1] : false,
+										    row_missing[j],
+										    &has_fallback,
+										    &fallback_val);
 
-						if (!rtpg_read_band_pixel(bc, sx, sy, &v, &isn))
+						if (slot_id < 0)
 						{
-							if (oldctx)
-								MemoryContextSwitchTo(oldctx);
-							if (!rt_band_get_pixel(bc->band, sx, sy, &v, &isn))
-							{
-								if (cb->econtext)
-									ResetExprContext(cb->econtext);
-								goto fail;
-							}
-							if (oldctx)
-								MemoryContextSwitchTo(
-								    cb->econtext->ecxt_per_tuple_memory);
-							isn = bc->hasnodata && isn;
+							out_nulls[j] = !has_fallback;
+							out_vals[j] = has_fallback ? fallback_val : 0.0;
 						}
-						src_vals[k] = v;
-						src_nodata[k] = isn;
-						missing |= isn;
+						else if (cb->expr[slot_id].hasval)
+						{
+							out_vals[j] = cb->expr[slot_id].val;
+							out_nulls[j] = false;
+						}
+						else
+						{
+							const rtpg_expr_slot *lslot = &cb->expr[slot_id];
+							Datum datum;
+							bool isnull = false;
+
+							rtpg_populate_params(lslot,
+									     cb->caller,
+									     bands,
+									     NULL,
+									     NULL,
+									     sv,
+									     sn,
+									     (uint16_t)(x0 + j),
+									     (uint16_t)y);
+							cb->econtext->ecxt_param_list_info = lslot->fast.param_list;
+							datum =
+							    ExecEvalExpr(lslot->fast.expr_state, cb->econtext, &isnull);
+							out_nulls[j] = isnull && !has_fallback;
+							out_vals[j] = isnull ? (has_fallback ? fallback_val : 0.0)
+									     : DatumGetFloat8(datum);
+						}
+					}
+					if (switched_ctx)
+					{
+						MemoryContextSwitchTo(oldctx);
+						ResetExprContext(cb->econtext);
 					}
 				}
-
-				row_missing[j] = missing;
-				slot_id = rtpg_select_expr_slot(cb,
-								src_nodata[0],
-								count > 1 ? src_nodata[1] : false,
-								missing,
-								&has_fallback,
-								&fallback_val);
-
-				if (slot_id < 0)
+				else if (slot->hasval)
 				{
-					out_nulls[j] = !has_fallback;
-					out_vals[j] = has_fallback ? fallback_val : 0.0;
+					for (uint32_t j = 0; j < n; j++)
+					{
+						out_vals[j] = slot->val;
+						out_nulls[j] = false;
+					}
 				}
-				else if (cb->expr[slot_id].hasval)
+				else if (slot->spi_plan == NULL)
 				{
-					out_vals[j] = cb->expr[slot_id].val;
-					out_nulls[j] = false;
+					for (uint32_t j = 0; j < n; j++)
+					{
+						out_vals[j] = 0.0;
+						out_nulls[j] = true;
+					}
+				}
+				else if (slot->fast.expr_state != NULL)
+				{
+					bool switched_ctx = false;
+
+					if (cb->econtext)
+					{
+						MemoryContextSwitchTo(cb->econtext->ecxt_per_tuple_memory);
+						cb->econtext->ecxt_param_list_info = slot->fast.param_list;
+						switched_ctx = true;
+					}
+					for (uint32_t j = 0; j < n; j++)
+					{
+						Datum datum;
+						bool isnull = false;
+						const double *sv =
+						    ninputs > 0 ? &strip_vals[(size_t)j * ninputs] : NULL;
+						const bool *sn =
+						    ninputs > 0 ? &strip_nodata[(size_t)j * ninputs] : NULL;
+
+						rtpg_populate_params(slot,
+								     cb->caller,
+								     bands,
+								     cb->raster_ox,
+								     cb->raster_oy,
+								     sv,
+								     sn,
+								     (uint16_t)(x0 + j),
+								     (uint16_t)y);
+						datum = ExecEvalExpr(slot->fast.expr_state, cb->econtext, &isnull);
+						out_nulls[j] = isnull;
+						out_vals[j] = isnull ? 0.0 : DatumGetFloat8(datum);
+					}
+					if (switched_ctx)
+					{
+						MemoryContextSwitchTo(oldctx);
+						ResetExprContext(cb->econtext);
+					}
 				}
 				else
 				{
-					const rtpg_expr_slot *slot = &cb->expr[slot_id];
-					Datum datum;
-					bool isnull = false;
+					for (uint32_t j = 0; j < n; j++)
+					{
+						double val = 0.0;
+						bool isnull = false;
+						const double *sv =
+						    ninputs > 0 ? &strip_vals[(size_t)j * ninputs] : NULL;
+						const bool *sn =
+						    ninputs > 0 ? &strip_nodata[(size_t)j * ninputs] : NULL;
 
-					rtpg_populate_params(slot, bands, src_vals, src_nodata, x, (uint16_t)y);
-					cb->econtext->ecxt_param_list_info = slot->fast.param_list;
-					datum = ExecEvalExpr(slot->fast.expr_state, cb->econtext, &isnull);
-					if (isnull)
-					{
-						out_nulls[j] = !has_fallback;
-						out_vals[j] = has_fallback ? fallback_val : 0.0;
-					}
-					else
-					{
-						out_nulls[j] = false;
-						out_vals[j] = DatumGetFloat8(datum);
+						rtpg_populate_spi_params(slot,
+									 cb->caller,
+									 bands,
+									 cb->raster_ox,
+									 cb->raster_oy,
+									 sv,
+									 sn,
+									 (uint16_t)(x0 + j),
+									 (uint16_t)y,
+									 cb->param_values,
+									 cb->param_nulls);
+						if (!rtpg_expr_eval(slot->spi_plan,
+								    NULL,
+								    NULL,
+								    cb->param_values,
+								    cb->param_nulls,
+								    slot->nparams,
+								    &val,
+								    &isnull,
+								    cb->caller,
+								    b))
+						{
+							ok = false;
+							break;
+						}
+						out_nulls[j] = isnull;
+						out_vals[j] = isnull ? 0.0 : val;
 					}
 				}
-			}
 
-			if (oldctx)
-			{
-				MemoryContextSwitchTo(oldctx);
-				ResetExprContext(cb->econtext);
-			}
-
-			for (uint32_t j = 0; j < n; j++)
-			{
-				uint16_t x = (uint16_t)(x0 + j);
-
-				if (out_nulls[j])
+				for (uint32_t j = 0; ok && j < n; j++)
 				{
-					if (!cb->hasnodata)
-					{
-						if (row_missing[j])
-							goto fail;
-						pfree(sy_row);
-						pfree(bands);
-						pfree(src_vals);
-						pfree(src_nodata);
-						rt_raster_destroy_with_bands(raster);
-						rt_raster_grid_destroy(grid);
-						elog(
-						    ERROR,
-						    "%s: Expression returned NULL but output raster has no NODATA value",
-						    cb->caller);
-					}
-					continue;
-				}
+					uint16_t x = (uint16_t)(x0 + j);
 
-				if (!rtpg_write_band_pixel(out_band,
-							   out_pt,
-							   out_data,
-							   width,
-							   x,
-							   (uint16_t)y,
-							   out_vals[j],
-							   out_hasnodata,
-							   out_nodata,
-							   out_nd_u8,
-							   out_nd_u16,
-							   out_nd_i16,
-							   out_nd_f32,
-							   &any_valid,
-							   &need_nodata_scan))
-					goto fail;
+					if (out_nulls[j])
+					{
+						if (!out_hasnodata[b])
+						{
+							if (legacy_mode && row_missing[j])
+							{
+								ok = false;
+								break;
+							}
+							null_error_band = b;
+							ok = false;
+							break;
+						}
+						if (isnan(out_nodata[b]) ||
+						    (FLT_EQ(out_nodata[b], 0.0) && out_nodata[b] != 0.0))
+						{
+							if (!rt_band_set_pixel(
+								out_bands[b], x, (uint16_t)y, out_nodata[b], NULL))
+							{
+								ok = false;
+								break;
+							}
+							need_nodata_scan[b] = true;
+						}
+						continue;
+					}
+
+					if (!rtpg_write_band_pixel(out_bands[b],
+								   out_pt[b],
+								   out_data[b],
+								   width,
+								   x,
+								   (uint16_t)y,
+								   out_vals[j],
+								   out_hasnodata[b],
+								   out_nodata[b],
+								   out_nd_u8[b],
+								   out_nd_u16[b],
+								   out_nd_i16[b],
+								   out_nd_f32[b],
+								   &any_valid[b],
+								   &need_nodata_scan[b]))
+					{
+						ok = false;
+						break;
+					}
+				}
 			}
 		}
 	}
 
-	if (any_valid)
-		rt_band_set_isnodata_flag(out_band, 0);
-	else if (!need_nodata_scan && out_hasnodata)
-		rt_band_set_isnodata_flag(out_band, 1);
+	if (ok)
+	{
+		for (int b = 0; b < nbands; b++)
+		{
+			if (any_valid[b])
+				rt_band_set_isnodata_flag(out_bands[b], 0);
+			else if (!need_nodata_scan[b] && out_hasnodata[b])
+				rt_band_set_isnodata_flag(out_bands[b], 1);
+		}
+		*rtnraster = raster;
+	}
+	else
+		rt_raster_destroy_with_bands(raster);
 
-	pfree(sy_row);
-	pfree(bands);
-	pfree(src_vals);
-	pfree(src_nodata);
+	if (sy_row)
+		pfree(sy_row);
+	if (strip_vals)
+		pfree(strip_vals);
+	if (strip_nodata)
+		pfree(strip_nodata);
+	if (bands)
+		pfree(bands);
+	pfree(out_bands);
+	pfree(out_data);
+	pfree(out_nodata);
+	pfree(out_nd_u8);
+	pfree(out_nd_u16);
+	pfree(out_nd_i16);
+	pfree(out_nd_f32);
+	pfree(any_valid);
+	pfree(need_nodata_scan);
 	rt_raster_grid_destroy(grid);
-	*rtnraster = raster;
-	return true;
 
-fail:
-	pfree(sy_row);
-	pfree(bands);
-	pfree(src_vals);
-	pfree(src_nodata);
-	rt_raster_destroy_with_bands(raster);
-	rt_raster_grid_destroy(grid);
-	return false;
+	if (null_error_band >= 0)
+	{
+		if (legacy_mode)
+			elog(ERROR, "%s: Expression returned NULL but output raster has no NODATA value", cb->caller);
+		elog(ERROR,
+		     "%s: Expression returned NULL but output band %d has no NODATA value",
+		     cb->caller,
+		     null_error_band + 1);
+	}
+
+	return ok;
 }
 
 static Datum
@@ -1170,6 +1565,7 @@ rtpg_expr_run(FunctionCallInfo fcinfo,
 	cb.mode = mode;
 	cb.caller = caller;
 	cb.exprcount = exprcount;
+	cb.expr = cb.inline_expr;
 	cb.hasnodata = bandarg->hasnodata;
 	cb.numraster = active_numraster;
 
@@ -1208,7 +1604,17 @@ rtpg_expr_run(FunctionCallInfo fcinfo,
 
 	itrset = rtpg_build_itrset(bandarg, active_numraster);
 
-	if (all_fast && rtpg_expr_eval_grid(bandarg, &cb, itrset, &raster))
+	if (all_fast && rtpg_expr_eval_grid(&cb,
+					    itrset,
+					    (uint16_t)active_numraster,
+					    active_numraster,
+					    bandarg->extenttype,
+					    NULL,
+					    1,
+					    &bandarg->pixtype,
+					    &bandarg->hasnodata,
+					    &bandarg->nodataval,
+					    &raster))
 		success = true;
 	else
 		success = rt_raster_iterator(itrset,
@@ -1275,6 +1681,719 @@ RASTER_nMapAlgebraMultiExpr(PG_FUNCTION_ARGS)
 	return rtpg_expr_run(fcinfo, RTPG_EXPR_MODE_MULTI, "RASTER_nMapAlgebraMultiExpr", 1, 3, -1, 2, exprpos);
 }
 
+static void
+rtpg_raster_array_destroy(rtpg_raster_array *ra)
+{
+	if (!ra->rasters)
+		return;
+	for (uint32_t i = 0; i < ra->num_rasts; i++)
+		if (ra->owns[i] && ra->rasters[i])
+			rt_raster_destroy_with_bands(ra->rasters[i]);
+	pfree(ra->pgrasters);
+	pfree(ra->rasters);
+	pfree(ra->owns);
+	pfree(ra->isempty);
+	pfree(ra->nbands);
+	pfree(ra->ox);
+	pfree(ra->oy);
+	memset(ra, 0, sizeof(*ra));
+}
+
+static bool
+rtpg_deserialize_raster_array(ArrayType *array, const char *caller, bool allow_empty, rtpg_raster_array *out)
+{
+	Oid etype;
+	int16 typlen;
+	bool typbyval;
+	char typalign;
+	Datum *elems = NULL;
+	bool *nulls = NULL;
+	int nelems = 0;
+
+	memset(out, 0, sizeof(*out));
+
+	if (ARR_NDIM(array) > 1)
+		ereport(ERROR,
+			(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+			 errmsg("%s: Input raster array must be one-dimensional", caller)));
+
+	etype = ARR_ELEMTYPE(array);
+	get_typlenbyvalalign(etype, &typlen, &typbyval, &typalign);
+	deconstruct_array(array, etype, typlen, typbyval, typalign, &elems, &nulls, &nelems);
+
+	if (nelems <= 0)
+	{
+		pfree(elems);
+		pfree(nulls);
+		if (allow_empty)
+			return false;
+		ereport(ERROR,
+			(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+			 errmsg("%s: Input raster array must not be empty", caller)));
+	}
+	if ((uint32_t)nelems > UINT16_MAX)
+	{
+		pfree(elems);
+		pfree(nulls);
+		ereport(ERROR,
+			(errcode(ERRCODE_PROGRAM_LIMIT_EXCEEDED),
+			 errmsg("%s: Too many rasters (%d > %u)", caller, nelems, UINT16_MAX)));
+	}
+
+	out->num_rasts = (uint32_t)nelems;
+	out->pgrasters = palloc0(sizeof(rt_pgraster *) * out->num_rasts);
+	out->rasters = palloc0(sizeof(rt_raster) * out->num_rasts);
+	out->owns = palloc0(sizeof(uint8_t) * out->num_rasts);
+	out->isempty = palloc0(sizeof(uint8_t) * out->num_rasts);
+	out->nbands = palloc0(sizeof(uint16_t) * out->num_rasts);
+	out->ox = palloc0(sizeof(int64_t) * out->num_rasts);
+	out->oy = palloc0(sizeof(int64_t) * out->num_rasts);
+
+	{
+		uint32_t *ht = NULL;
+		uint32_t ht_mask = 0;
+
+		if (out->num_rasts > 16)
+		{
+			uint32_t ht_cap = 32;
+			while (ht_cap < out->num_rasts * 2)
+				ht_cap *= 2;
+			ht = palloc0(sizeof(uint32_t) * ht_cap);
+			ht_mask = ht_cap - 1;
+		}
+
+		for (uint32_t i = 0; i < out->num_rasts; i++)
+		{
+			uint32_t ht_slot = 0;
+
+			if (nulls[i])
+			{
+				out->isempty[i] = 1;
+				out->allnull++;
+				out->allempty++;
+				continue;
+			}
+
+			out->pgrasters[i] = (rt_pgraster *)PG_DETOAST_DATUM(elems[i]);
+			if (ht)
+			{
+				uint64_t h = (uint64_t)(uintptr_t)out->pgrasters[i];
+				h ^= h >> 33;
+				h *= 0xff51afd7ed558ccdULL;
+				h ^= h >> 33;
+				h *= 0xc4ceb9fe1a85ec53ULL;
+				h ^= h >> 33;
+				ht_slot = (uint32_t)(h & ht_mask);
+				while (ht[ht_slot] != 0)
+				{
+					uint32_t j = ht[ht_slot] - 1;
+					if (out->pgrasters[j] == out->pgrasters[i])
+					{
+						out->rasters[i] = out->rasters[j];
+						break;
+					}
+					ht_slot = (ht_slot + 1) & ht_mask;
+				}
+			}
+			else
+			{
+				for (uint32_t j = 0; j < i; j++)
+				{
+					if (out->pgrasters[j] == out->pgrasters[i])
+					{
+						out->rasters[i] = out->rasters[j];
+						break;
+					}
+				}
+			}
+
+			if (out->rasters[i] == NULL)
+			{
+				out->rasters[i] = rt_raster_deserialize(out->pgrasters[i], FALSE);
+				if (out->rasters[i] == NULL)
+					elog(ERROR, "%s: Could not deserialize raster at index %u", caller, i + 1);
+				out->owns[i] = 1;
+				if (ht)
+					ht[ht_slot] = i + 1;
+			}
+
+			out->isempty[i] = rt_raster_is_empty(out->rasters[i]) ? 1 : 0;
+			if (out->isempty[i])
+			{
+				out->allempty++;
+				continue;
+			}
+
+			out->nbands[i] = rt_raster_get_num_bands(out->rasters[i]);
+			if (!out->first_nonempty)
+			{
+				out->first_nonempty = out->rasters[i];
+				out->first_nonempty_idx = i;
+			}
+			else if (out->rasters[i] != out->first_nonempty)
+			{
+				if (!rt_raster_same_alignment(out->first_nonempty, out->rasters[i], NULL))
+					ereport(
+					    ERROR,
+					    (errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+					     errmsg("%s: The set of rasters provided do not have the same alignment",
+						    caller)));
+				if ((rt_raster_get_x_scale(out->first_nonempty) < 0) !=
+					(rt_raster_get_x_scale(out->rasters[i]) < 0) ||
+				    (rt_raster_get_y_scale(out->first_nonempty) < 0) !=
+					(rt_raster_get_y_scale(out->rasters[i]) < 0))
+					ereport(ERROR,
+						(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+						 errmsg("%s: Input rasters have opposite scale orientation", caller)));
+			}
+		}
+
+		if (ht)
+			pfree(ht);
+	}
+
+	pfree(elems);
+	pfree(nulls);
+	return true;
+}
+
+static bool
+rtpg_resolve_rasters_extent(rtpg_raster_array *ra,
+			    rt_extenttype extenttype,
+			    const char *caller,
+			    rt_raster *extent_out,
+			    bool *return_null_out,
+			    bool *return_empty_out)
+{
+	rt_raster extent = NULL;
+
+	*extent_out = NULL;
+	*return_null_out = false;
+	*return_empty_out = false;
+
+	if (extenttype == ET_FIRST || extenttype == ET_SECOND || extenttype == ET_LAST)
+	{
+		uint32_t ext_idx = 0;
+		if (extenttype == ET_SECOND)
+			ext_idx = (ra->num_rasts > 1) ? 1 : 0;
+		else if (extenttype == ET_LAST)
+			ext_idx = ra->num_rasts - 1;
+
+		if (ra->rasters[ext_idx] == NULL)
+		{
+			*return_null_out = true;
+			return true;
+		}
+		if (ra->isempty[ext_idx])
+		{
+			*extent_out = rt_raster_clone(ra->rasters[ext_idx], 0);
+			if (!*extent_out)
+				return false;
+			*return_empty_out = true;
+			return true;
+		}
+		extent = rt_raster_clone(ra->rasters[ext_idx], 0);
+		if (!extent)
+			return false;
+	}
+	else
+	{
+		extent = rt_raster_clone(ra->first_nonempty, 0);
+		if (!extent)
+			return false;
+
+		for (uint32_t i = 0; i < ra->num_rasts; i++)
+		{
+			rt_raster next = NULL;
+			bool ok;
+
+			if (!ra->rasters[i] || ra->isempty[i] || ra->rasters[i] == ra->first_nonempty)
+				continue;
+
+			ok = rt_raster_from_two_rasters(extent, ra->rasters[i], extenttype, &next, NULL);
+			rt_raster_destroy(extent);
+			if (!ok || !next)
+				return false;
+			if (rt_raster_is_empty(next))
+			{
+				*extent_out = next;
+				*return_empty_out = true;
+				return true;
+			}
+			extent = next;
+		}
+	}
+
+	/* Compute per-raster pixel offsets relative to the resolved output extent (independent of bands/NODATA). */
+	for (uint32_t i = 0; i < ra->num_rasts; i++)
+	{
+		double offset[4] = {0.0};
+		rt_raster tmp = NULL;
+
+		if (!ra->rasters[i] || ra->isempty[i])
+			continue;
+		if (!rt_raster_from_two_rasters(extent, ra->rasters[i], ET_FIRST, &tmp, offset))
+		{
+			rt_raster_destroy(extent);
+			ereport(
+			    ERROR,
+			    (errcode(ERRCODE_INTERNAL_ERROR), errmsg("%s: Could not compute raster offsets", caller)));
+		}
+		if (tmp)
+			rt_raster_destroy(tmp);
+		if (!isfinite(offset[2]) || offset[2] < (double)INT64_MIN || offset[2] >= -(double)INT64_MIN ||
+		    !isfinite(offset[3]) || offset[3] < (double)INT64_MIN || offset[3] >= -(double)INT64_MIN)
+		{
+			rt_raster_destroy(extent);
+			ereport(ERROR,
+				(errcode(ERRCODE_NUMERIC_VALUE_OUT_OF_RANGE),
+				 errmsg("%s: Raster offset out of range", caller)));
+		}
+		ra->ox[i] = (int64_t)offset[2];
+		ra->oy[i] = (int64_t)offset[3];
+	}
+
+	*extent_out = extent;
+	return true;
+}
+
+static void
+rtpg_parse_pixtype_arg(FunctionCallInfo fcinfo, int argidx, int nbands, rt_pixtype *out_pt)
+{
+	Oid argtype = get_fn_expr_argtype(fcinfo->flinfo, argidx);
+
+	for (int b = 0; b < nbands; b++)
+		out_pt[b] = PT_END;
+
+	if (PG_ARGISNULL(argidx))
+		return;
+
+	if (argtype == TEXTARRAYOID)
+	{
+		ArrayType *arr = PG_GETARG_ARRAYTYPE_P(argidx);
+		Oid etype = ARR_ELEMTYPE(arr);
+		int16 typlen;
+		bool typbyval;
+		char typalign;
+		Datum *elems = NULL;
+		bool *nulls = NULL;
+		int nelems = 0;
+
+		if (ARR_NDIM(arr) > 1)
+			ereport(ERROR,
+				(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+				 errmsg("RASTER_nMapAlgebraRasters: pixeltype array must be one-dimensional")));
+
+		get_typlenbyvalalign(etype, &typlen, &typbyval, &typalign);
+		deconstruct_array(arr, etype, typlen, typbyval, typalign, &elems, &nulls, &nelems);
+		if (nelems != 1 && nelems != nbands)
+		{
+			pfree(elems);
+			pfree(nulls);
+			ereport(
+			    ERROR,
+			    (errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+			     errmsg(
+				 "RASTER_nMapAlgebraRasters: pixeltype array length (%d) must be 1 or match expression count (%d)",
+				 nelems,
+				 nbands)));
+		}
+
+		for (int i = 0; i < nelems; i++)
+		{
+			rt_pixtype pt = PT_END;
+			if (!nulls[i])
+			{
+				char *name = text_to_cstring(DatumGetTextPP(elems[i]));
+				pt = rt_pixtype_index_from_name(name);
+				if (pt == PT_END)
+					ereport(ERROR,
+						(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+						 errmsg("RASTER_nMapAlgebraRasters: Invalid pixel type: %s", name)));
+				pfree(name);
+			}
+			out_pt[i] = pt;
+		}
+		if (nelems == 1)
+		{
+			for (int b = 1; b < nbands; b++)
+				out_pt[b] = out_pt[0];
+		}
+
+		pfree(elems);
+		pfree(nulls);
+	}
+	else
+	{
+		char *name = text_to_cstring(PG_GETARG_TEXT_P(argidx));
+		rt_pixtype pt = rt_pixtype_index_from_name(name);
+		if (pt == PT_END)
+			ereport(ERROR,
+				(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+				 errmsg("RASTER_nMapAlgebraRasters: Invalid pixel type: %s", name)));
+		pfree(name);
+		for (int b = 0; b < nbands; b++)
+			out_pt[b] = pt;
+	}
+}
+
+static void
+rtpg_parse_nodataval_arg(FunctionCallInfo fcinfo, int argidx, int nbands, int *out_hasnodata, double *out_nodata)
+{
+	ArrayType *arr;
+	Oid etype;
+	int16 typlen;
+	bool typbyval;
+	char typalign;
+	Datum *elems = NULL;
+	bool *nulls = NULL;
+	int nelems = 0;
+
+	for (int b = 0; b < nbands; b++)
+	{
+		out_hasnodata[b] = 0;
+		out_nodata[b] = 0.0;
+	}
+
+	if (PG_ARGISNULL(argidx))
+		return;
+
+	arr = PG_GETARG_ARRAYTYPE_P(argidx);
+	if (ARR_NDIM(arr) > 1)
+		ereport(ERROR,
+			(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+			 errmsg("RASTER_nMapAlgebraRasters: nodataval array must be one-dimensional")));
+
+	etype = ARR_ELEMTYPE(arr);
+	get_typlenbyvalalign(etype, &typlen, &typbyval, &typalign);
+	deconstruct_array(arr, etype, typlen, typbyval, typalign, &elems, &nulls, &nelems);
+	if (nelems != 1 && nelems != nbands)
+	{
+		pfree(elems);
+		pfree(nulls);
+		ereport(
+		    ERROR,
+		    (errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+		     errmsg(
+			 "RASTER_nMapAlgebraRasters: nodataval array length (%d) must be 1 or match expression count (%d)",
+			 nelems,
+			 nbands)));
+	}
+
+	for (int i = 0; i < nelems; i++)
+	{
+		if (!nulls[i])
+		{
+			out_hasnodata[i] = 1;
+			out_nodata[i] = DatumGetFloat8(elems[i]);
+		}
+	}
+	if (nelems == 1)
+	{
+		for (int b = 1; b < nbands; b++)
+		{
+			out_hasnodata[b] = out_hasnodata[0];
+			out_nodata[b] = out_nodata[0];
+		}
+	}
+
+	pfree(elems);
+	pfree(nulls);
+}
+
+/*
+ * ST_MapAlgebra(rasts raster[], pixeltype text | text[], expression text[], nodataval double precision[], extenttype
+ * text)
+ */
+PG_FUNCTION_INFO_V1(RASTER_nMapAlgebraRasters);
+Datum
+RASTER_nMapAlgebraRasters(PG_FUNCTION_ARGS)
+{
+	MemoryContext mainMemCtx = CurrentMemoryContext;
+	ArrayType *expr_arr;
+	Oid expr_etype;
+	int16 expr_typlen;
+	bool expr_typbyval;
+	char expr_typalign;
+	Datum *expr_elems = NULL;
+	bool *expr_nulls = NULL;
+	int nbands = 0;
+	char **expr_strs = NULL;
+	rt_pixtype *out_pt = NULL;
+	int *out_hasnodata = NULL;
+	double *out_nodata = NULL;
+	rt_extenttype extenttype;
+	rtpg_raster_array ra;
+	rtpg_expr_callback_arg cb;
+	rt_iterator itrset = NULL;
+	uint16_t itrcount = 0;
+	uint32_t max_params = 0;
+	rt_raster resolved_extent = NULL;
+	bool return_null = false;
+	bool return_empty = false;
+	rt_raster out_rast = NULL;
+	rt_pgraster *pgrtn = NULL;
+	bool success = false;
+
+	if (PG_ARGISNULL(0))
+		PG_RETURN_NULL();
+
+	if (PG_ARGISNULL(2))
+		ereport(ERROR,
+			(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+			 errmsg("RASTER_nMapAlgebraRasters: expression array cannot be NULL")));
+
+	expr_arr = PG_GETARG_ARRAYTYPE_P(2);
+	if (ARR_NDIM(expr_arr) > 1)
+		ereport(ERROR,
+			(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+			 errmsg("RASTER_nMapAlgebraRasters: expression array must be one-dimensional")));
+
+	expr_etype = ARR_ELEMTYPE(expr_arr);
+	get_typlenbyvalalign(expr_etype, &expr_typlen, &expr_typbyval, &expr_typalign);
+	deconstruct_array(
+	    expr_arr, expr_etype, expr_typlen, expr_typbyval, expr_typalign, &expr_elems, &expr_nulls, &nbands);
+	if (nbands <= 0 || nbands > UINT16_MAX)
+	{
+		pfree(expr_elems);
+		pfree(expr_nulls);
+		ereport(ERROR,
+			(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+			 errmsg("RASTER_nMapAlgebraRasters: expression array must contain between 1 and %u elements",
+				UINT16_MAX)));
+	}
+
+	expr_strs = palloc(sizeof(char *) * nbands);
+	for (int b = 0; b < nbands; b++)
+	{
+		if (expr_nulls[b])
+			ereport(ERROR,
+				(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+				 errmsg("RASTER_nMapAlgebraRasters: expression[%d] cannot be NULL", b + 1)));
+		expr_strs[b] = text_to_cstring(DatumGetTextPP(expr_elems[b]));
+	}
+	pfree(expr_elems);
+	pfree(expr_nulls);
+
+	out_pt = palloc(sizeof(rt_pixtype) * nbands);
+	out_hasnodata = palloc(sizeof(int) * nbands);
+	out_nodata = palloc(sizeof(double) * nbands);
+	rtpg_parse_pixtype_arg(fcinfo, 1, nbands, out_pt);
+	rtpg_parse_nodataval_arg(fcinfo, 3, nbands, out_hasnodata, out_nodata);
+
+	rtpg_deserialize_raster_array(PG_GETARG_ARRAYTYPE_P(0), "RASTER_nMapAlgebraRasters", false, &ra);
+
+	extenttype = rtpg_parse_extenttype_nocustom(
+	    PG_ARGISNULL(4), PG_ARGISNULL(4) ? NULL : PG_GETARG_TEXT_P(4), ET_FIRST, ra.num_rasts);
+
+	if (ra.allnull == ra.num_rasts)
+	{
+		elog(NOTICE, "All input rasters are NULL. Returning NULL");
+		rtpg_raster_array_destroy(&ra);
+		PG_RETURN_NULL();
+	}
+
+	if (ra.allempty == ra.num_rasts)
+	{
+		elog(NOTICE, "All input rasters are empty. Returning empty raster");
+		rtpg_raster_array_destroy(&ra);
+		out_rast = rt_raster_new(0, 0);
+		if (!out_rast)
+			elog(ERROR, "RASTER_nMapAlgebraRasters: Could not create empty raster");
+		pgrtn = rt_raster_serialize(out_rast);
+		rt_raster_destroy(out_rast);
+		if (!pgrtn)
+			PG_RETURN_NULL();
+		SET_VARSIZE(pgrtn, pgrtn->size);
+		PG_RETURN_POINTER(pgrtn);
+	}
+
+	/* Resolve default pixeltypes (PT_END) from reference raster before compilation. */
+	{
+		uint32_t ref_idx = 0;
+		if (extenttype == ET_LAST)
+			ref_idx = ra.num_rasts - 1;
+		else if (extenttype == ET_SECOND && ra.num_rasts > 1)
+			ref_idx = 1;
+
+		if (ra.isempty[ref_idx] || ra.nbands[ref_idx] == 0)
+		{
+			for (uint32_t i = 0; i < ra.num_rasts; i++)
+			{
+				if (!ra.isempty[i] && ra.nbands[i] > 0)
+				{
+					ref_idx = i;
+					break;
+				}
+			}
+		}
+
+		for (int b = 0; b < nbands; b++)
+		{
+			if (out_pt[b] == PT_END)
+			{
+				int src_b;
+				if (ra.isempty[ref_idx] || ra.nbands[ref_idx] == 0)
+					ereport(
+					    ERROR,
+					    (errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+					     errmsg(
+						 "RASTER_nMapAlgebraRasters: pixeltype must be specified when input rasters have no bands")));
+				src_b = (b < ra.nbands[ref_idx]) ? b : 0;
+				out_pt[b] = rt_band_get_pixtype(rt_raster_get_band(ra.rasters[ref_idx], src_b));
+			}
+		}
+	}
+
+	memset(&cb, 0, sizeof(cb));
+	cb.mode = RTPG_EXPR_MODE_RASTERS;
+	cb.caller = "RASTER_nMapAlgebraRasters";
+	cb.exprcount = nbands;
+	cb.expr = palloc0(sizeof(rtpg_expr_slot) * nbands);
+	cb.numraster = ra.num_rasts;
+	cb.rasts_nbands = ra.nbands;
+	cb.raster_ox = ra.ox;
+	cb.raster_oy = ra.oy;
+
+	if (SPI_connect() != SPI_OK_CONNECT)
+	{
+		rtpg_raster_array_destroy(&ra);
+		elog(ERROR, "RASTER_nMapAlgebraRasters: Could not connect to the SPI manager");
+	}
+
+	for (int b = 0; b < nbands; b++)
+	{
+		rtpg_compile_expr_slot(&cb, b, b, expr_strs[b], ra.num_rasts);
+		pfree(expr_strs[b]);
+		if (cb.expr[b].nparams > max_params)
+			max_params = cb.expr[b].nparams;
+	}
+	pfree(expr_strs);
+
+	if (cb.ninputs > UINT16_MAX)
+	{
+		uint32_t ninputs = cb.ninputs;
+		rtpg_expr_destroy(&cb);
+		rtpg_raster_array_destroy(&ra);
+		SPI_finish();
+		ereport(ERROR,
+			(errcode(ERRCODE_PROGRAM_LIMIT_EXCEEDED),
+			 errmsg("RASTER_nMapAlgebraRasters: Too many referenced raster bands (%u > %u)",
+				ninputs,
+				UINT16_MAX)));
+	}
+
+	if (max_params > 0)
+	{
+		cb.param_values = palloc(sizeof(Datum) * max_params);
+		cb.param_nulls = palloc(sizeof(char) * max_params);
+	}
+
+	if (!rtpg_resolve_rasters_extent(
+		&ra, extenttype, "RASTER_nMapAlgebraRasters", &resolved_extent, &return_null, &return_empty))
+	{
+		rtpg_expr_destroy(&cb);
+		rtpg_raster_array_destroy(&ra);
+		SPI_finish();
+		elog(ERROR, "RASTER_nMapAlgebraRasters: Could not resolve output extent");
+	}
+
+	if (return_null || return_empty)
+	{
+		rtpg_expr_destroy(&cb);
+		rtpg_raster_array_destroy(&ra);
+		pfree(out_pt);
+		pfree(out_hasnodata);
+		pfree(out_nodata);
+		if (return_null)
+		{
+			if (resolved_extent)
+				rt_raster_destroy(resolved_extent);
+			SPI_finish();
+			PG_RETURN_NULL();
+		}
+		MemoryContextSwitchTo(mainMemCtx);
+		out_rast = resolved_extent ? resolved_extent : rt_raster_new(0, 0);
+		if (!out_rast)
+		{
+			SPI_finish();
+			elog(ERROR, "RASTER_nMapAlgebraRasters: Could not create empty raster");
+		}
+		if (!resolved_extent)
+			rt_raster_set_scale(out_rast, 0, 0);
+		pgrtn = rt_raster_serialize(out_rast);
+		rt_raster_destroy(out_rast);
+		SPI_finish();
+		if (!pgrtn)
+			PG_RETURN_NULL();
+		SET_VARSIZE(pgrtn, pgrtn->size);
+		PG_RETURN_POINTER(pgrtn);
+	}
+
+	if (cb.ninputs > 0)
+	{
+		itrcount = (uint16_t)cb.ninputs;
+		itrset = palloc(sizeof(struct rt_iterator_t) * itrcount);
+		for (uint32_t k = 0; k < cb.ninputs; k++)
+		{
+			itrset[k].raster = ra.rasters[cb.inputs[k].raster_idx];
+			itrset[k].nband = cb.inputs[k].band_idx;
+			itrset[k].nbnodata = 1;
+		}
+	}
+	else
+	{
+		/* Purely constant expressions: anchor extent on first non-empty raster's band 1. */
+		itrcount = 1;
+		itrset = palloc(sizeof(struct rt_iterator_t));
+		itrset[0].raster = ra.first_nonempty;
+		itrset[0].nband = 0;
+		itrset[0].nbnodata = 1;
+	}
+
+	success = rtpg_expr_eval_grid(&cb,
+				      itrset,
+				      itrcount,
+				      cb.ninputs,
+				      ET_CUSTOM,
+				      resolved_extent,
+				      nbands,
+				      out_pt,
+				      out_hasnodata,
+				      out_nodata,
+				      &out_rast);
+
+	rt_raster_destroy(resolved_extent);
+	pfree(itrset);
+	rtpg_expr_destroy(&cb);
+	rtpg_raster_array_destroy(&ra);
+	pfree(out_pt);
+	pfree(out_hasnodata);
+	pfree(out_nodata);
+
+	if (!success)
+	{
+		SPI_finish();
+		elog(ERROR, "RASTER_nMapAlgebraRasters: Could not run multi-band map algebra");
+	}
+	if (out_rast == NULL)
+	{
+		SPI_finish();
+		PG_RETURN_NULL();
+	}
+
+	MemoryContextSwitchTo(mainMemCtx);
+	pgrtn = rt_raster_serialize(out_rast);
+	rt_raster_destroy_with_bands(out_rast);
+	SPI_finish();
+
+	if (!pgrtn)
+		PG_RETURN_NULL();
+
+	SET_VARSIZE(pgrtn, pgrtn->size);
+	PG_RETURN_POINTER(pgrtn);
+}
+
 typedef struct {
 	rtpg_nmapalgebra_arg bandarg;
 	rt_raster_grid grid;
@@ -1289,13 +2408,218 @@ typedef struct {
 	char f8_typalign;
 } rtpg_pixeltable_state;
 
-/*
- * ST_PixelTable(rastbandarg[], extenttype, exclude_nodata_value)
- * Returns TABLE(x integer, y integer, vals double precision[])
- */
-PG_FUNCTION_INFO_V1(RASTER_pixelTable);
-Datum
-RASTER_pixelTable(PG_FUNCTION_ARGS)
+static rtpg_nmapalgebra_arg
+rtpg_pixeltable_expand_rasters(ArrayType *array, rt_extenttype extenttype, rt_raster *resolved_extent_out)
+{
+	rtpg_raster_array ra;
+	rt_raster resolved_extent = NULL;
+	bool return_null = false;
+	bool return_empty = false;
+	uint32_t total_bands = 0;
+	rtpg_nmapalgebra_arg bandarg;
+	uint32_t k = 0;
+
+	*resolved_extent_out = NULL;
+
+	if (!rtpg_deserialize_raster_array(array, "RASTER_pixelTableRasters", true, &ra))
+		return NULL;
+
+	if (ra.allnull == ra.num_rasts || ra.allempty == ra.num_rasts)
+	{
+		rtpg_raster_array_destroy(&ra);
+		return NULL;
+	}
+
+	for (uint32_t i = 0; i < ra.num_rasts; i++)
+	{
+		if (ra.isempty[i])
+			continue;
+		if (total_bands > UINT16_MAX - ra.nbands[i])
+		{
+			uint32_t over = total_bands + ra.nbands[i];
+			rtpg_raster_array_destroy(&ra);
+			ereport(ERROR,
+				(errcode(ERRCODE_PROGRAM_LIMIT_EXCEEDED),
+				 errmsg("RASTER_pixelTableRasters: Too many bands (%u > %u)", over, UINT16_MAX)));
+		}
+		total_bands += ra.nbands[i];
+	}
+
+	if (total_bands == 0 ||
+	    !rtpg_resolve_rasters_extent(
+		&ra, extenttype, "RASTER_pixelTableRasters", &resolved_extent, &return_null, &return_empty) ||
+	    return_null || return_empty)
+	{
+		if (resolved_extent)
+			rt_raster_destroy(resolved_extent);
+		rtpg_raster_array_destroy(&ra);
+		return NULL;
+	}
+
+	bandarg = rtpg_nmapalgebra_arg_init();
+	bandarg->numraster = total_bands;
+	bandarg->pgraster = palloc(sizeof(rt_pgraster *) * total_bands);
+	bandarg->raster = palloc(sizeof(rt_raster) * total_bands);
+	bandarg->isempty = palloc(sizeof(uint8_t) * total_bands);
+	bandarg->ownsdata = palloc(sizeof(uint8_t) * total_bands);
+	bandarg->nband = palloc(sizeof(int) * total_bands);
+	bandarg->hasband = palloc(sizeof(uint8_t) * total_bands);
+
+	for (uint32_t i = 0; i < ra.num_rasts; i++)
+	{
+		bool transferred_owner = false;
+		if (ra.isempty[i] || ra.nbands[i] == 0)
+		{
+			if (ra.owns[i] && ra.rasters[i])
+				rt_raster_destroy_with_bands(ra.rasters[i]);
+			ra.owns[i] = 0;
+			continue;
+		}
+		for (uint16_t b = 0; b < ra.nbands[i]; b++)
+		{
+			bandarg->pgraster[k] = ra.pgrasters[i];
+			bandarg->raster[k] = ra.rasters[i];
+			bandarg->isempty[k] = 0;
+			bandarg->ownsdata[k] = (ra.owns[i] && !transferred_owner) ? 1 : 0;
+			transferred_owner = true;
+			bandarg->nband[k] = (int)b;
+			bandarg->hasband[k] = 1;
+			k++;
+		}
+		ra.owns[i] = 0;
+	}
+
+	rtpg_raster_array_destroy(&ra);
+	*resolved_extent_out = resolved_extent;
+	return bandarg;
+}
+
+static bool
+rtpg_pixeltable_init_srf(FunctionCallInfo fcinfo, FuncCallContext *funcctx, bool from_rasters)
+{
+	rtpg_nmapalgebra_arg bandarg = NULL;
+	rt_iterator itrset = NULL;
+	rt_raster_grid grid = NULL;
+	rt_raster customextent = NULL;
+	rt_extenttype extenttype = ET_INTERSECTION;
+	bool exclude_nodata = true;
+	TupleDesc tupdesc;
+	rtpg_pixeltable_state *state;
+
+	if (PG_ARGISNULL(0))
+		return false;
+
+	if (from_rasters)
+	{
+		extenttype = rtpg_parse_extenttype_nocustom(
+		    PG_ARGISNULL(1), PG_ARGISNULL(1) ? NULL : PG_GETARG_TEXT_P(1), ET_INTERSECTION, 2);
+		bandarg = rtpg_pixeltable_expand_rasters(PG_GETARG_ARRAYTYPE_P(0), extenttype, &customextent);
+		if (!bandarg)
+			return false;
+	}
+	else
+	{
+		uint32_t allnull = 0;
+		uint32_t allempty = 0;
+		uint32_t noband = 0;
+
+		bandarg = rtpg_nmapalgebra_arg_init();
+		if (!rtpg_nmapalgebra_rastbandarg_process_ext(
+			bandarg, PG_GETARG_ARRAYTYPE_P(0), true, &allnull, &allempty, &noband))
+		{
+			rtpg_nmapalgebra_arg_destroy(bandarg);
+			elog(ERROR, "RASTER_pixelTable: Could not process rastbandarg");
+		}
+
+		if (bandarg->numraster == 0 || allnull == bandarg->numraster || allempty == bandarg->numraster ||
+		    noband == bandarg->numraster)
+		{
+			rtpg_nmapalgebra_arg_destroy(bandarg);
+			return false;
+		}
+
+		extenttype = rtpg_parse_extenttype_nocustom(
+		    PG_ARGISNULL(1), PG_ARGISNULL(1) ? NULL : PG_GETARG_TEXT_P(1), ET_INTERSECTION, bandarg->numraster);
+	}
+
+	if (!PG_ARGISNULL(2))
+		exclude_nodata = PG_GETARG_BOOL(2);
+
+	itrset = rtpg_build_itrset(bandarg, bandarg->numraster);
+
+	if (!rt_raster_grid_init(itrset,
+				 (uint16_t)bandarg->numraster,
+				 from_rasters ? ET_CUSTOM : extenttype,
+				 customextent,
+				 "rt_raster_grid_init",
+				 &grid))
+	{
+		if (customextent)
+			rt_raster_destroy(customextent);
+		pfree(itrset);
+		rtpg_nmapalgebra_arg_destroy(bandarg);
+		elog(ERROR,
+		     "%s: Could not initialize pixel grid",
+		     from_rasters ? "RASTER_pixelTableRasters" : "RASTER_pixelTable");
+	}
+	if (customextent)
+		rt_raster_destroy(customextent);
+	pfree(itrset);
+
+	if (grid == NULL || grid->width == 0 || grid->height == 0)
+	{
+		rt_raster_grid_destroy(grid);
+		rtpg_nmapalgebra_arg_destroy(bandarg);
+		return false;
+	}
+
+	if (get_call_result_type(fcinfo, NULL, &tupdesc) != TYPEFUNC_COMPOSITE)
+	{
+		rt_raster_grid_destroy(grid);
+		rtpg_nmapalgebra_arg_destroy(bandarg);
+		ereport(ERROR,
+			(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
+			 errmsg("function returning record called in context that cannot accept type record")));
+	}
+
+	BlessTupleDesc(tupdesc);
+	funcctx->tuple_desc = tupdesc;
+
+	state = palloc(sizeof(rtpg_pixeltable_state));
+	state->bandarg = bandarg;
+	state->grid = grid;
+	state->bands = rtpg_grid_band_cache_init(grid);
+	/* Pre-load out-db bands inside multi_call_memory_ctx so buffers survive across SRF rows. */
+	for (uint32_t k = 0; k < grid->count; k++)
+	{
+		if (state->bands[k].band && state->bands[k].offline)
+		{
+			void *offdata = rt_band_get_data(state->bands[k].band);
+			if (!offdata)
+			{
+				pfree(state->bands);
+				pfree(state);
+				rt_raster_grid_destroy(grid);
+				rtpg_nmapalgebra_arg_destroy(bandarg);
+				elog(ERROR,
+				     "%s: Could not load out-db band data",
+				     from_rasters ? "RASTER_pixelTableRasters" : "RASTER_pixelTable");
+			}
+			state->bands[k].data = offdata;
+		}
+	}
+	state->exclude_nodata = exclude_nodata;
+	state->cur_x = 0;
+	state->cur_y = 0;
+	state->elem_values = palloc(sizeof(Datum) * grid->count);
+	state->elem_nulls = palloc(sizeof(bool) * grid->count);
+	get_typlenbyvalalign(FLOAT8OID, &state->f8_typlen, &state->f8_typbyval, &state->f8_typalign);
+	funcctx->user_fctx = state;
+	return true;
+}
+
+static Datum
+rtpg_pixeltable_srf(FunctionCallInfo fcinfo, bool from_rasters)
 {
 	FuncCallContext *funcctx;
 	rtpg_pixeltable_state *state;
@@ -1303,96 +2627,15 @@ RASTER_pixelTable(PG_FUNCTION_ARGS)
 	if (SRF_IS_FIRSTCALL())
 	{
 		MemoryContext oldcontext;
-		rtpg_nmapalgebra_arg bandarg = NULL;
-		rt_iterator itrset = NULL;
-		rt_raster_grid grid = NULL;
-		rt_extenttype extenttype = ET_INTERSECTION;
-		bool exclude_nodata = true;
-		uint32_t allnull = 0;
-		uint32_t allempty = 0;
-		uint32_t noband = 0;
-		TupleDesc tupdesc;
+		bool initialized;
 
 		funcctx = SRF_FIRSTCALL_INIT();
 		oldcontext = MemoryContextSwitchTo(funcctx->multi_call_memory_ctx);
-
-		if (PG_ARGISNULL(0))
-		{
-			MemoryContextSwitchTo(oldcontext);
-			SRF_RETURN_DONE(funcctx);
-		}
-
-		bandarg = rtpg_nmapalgebra_arg_init();
-		if (!rtpg_nmapalgebra_rastbandarg_process_ext(
-			bandarg, PG_GETARG_ARRAYTYPE_P(0), true, &allnull, &allempty, &noband))
-		{
-			rtpg_nmapalgebra_arg_destroy(bandarg);
-			MemoryContextSwitchTo(oldcontext);
-			elog(ERROR, "RASTER_pixelTable: Could not process rastbandarg");
-			SRF_RETURN_DONE(funcctx);
-		}
-
-		if (bandarg->numraster == 0 || allnull == bandarg->numraster || allempty == bandarg->numraster ||
-		    noband == bandarg->numraster)
-		{
-			rtpg_nmapalgebra_arg_destroy(bandarg);
-			MemoryContextSwitchTo(oldcontext);
-			SRF_RETURN_DONE(funcctx);
-		}
-
-		extenttype = rtpg_parse_extenttype_nocustom(
-		    PG_ARGISNULL(1), PG_ARGISNULL(1) ? NULL : PG_GETARG_TEXT_P(1), ET_INTERSECTION, bandarg->numraster);
-
-		if (!PG_ARGISNULL(2))
-			exclude_nodata = PG_GETARG_BOOL(2);
-
-		itrset = rtpg_build_itrset(bandarg, bandarg->numraster);
-
-		if (!rt_raster_grid_init(
-			itrset, (uint16_t)bandarg->numraster, extenttype, NULL, "rt_raster_grid_init", &grid))
-		{
-			pfree(itrset);
-			rtpg_nmapalgebra_arg_destroy(bandarg);
-			MemoryContextSwitchTo(oldcontext);
-			elog(ERROR, "RASTER_pixelTable: Could not initialize pixel grid");
-			SRF_RETURN_DONE(funcctx);
-		}
-		pfree(itrset);
-
-		if (grid == NULL || grid->width == 0 || grid->height == 0)
-		{
-			rt_raster_grid_destroy(grid);
-			rtpg_nmapalgebra_arg_destroy(bandarg);
-			MemoryContextSwitchTo(oldcontext);
-			SRF_RETURN_DONE(funcctx);
-		}
-
-		if (get_call_result_type(fcinfo, NULL, &tupdesc) != TYPEFUNC_COMPOSITE)
-		{
-			rt_raster_grid_destroy(grid);
-			rtpg_nmapalgebra_arg_destroy(bandarg);
-			MemoryContextSwitchTo(oldcontext);
-			ereport(ERROR,
-				(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
-				 errmsg("function returning record called in context that cannot accept type record")));
-		}
-
-		BlessTupleDesc(tupdesc);
-		funcctx->tuple_desc = tupdesc;
-
-		state = palloc(sizeof(rtpg_pixeltable_state));
-		state->bandarg = bandarg;
-		state->grid = grid;
-		state->bands = rtpg_grid_band_cache_init(grid);
-		state->exclude_nodata = exclude_nodata;
-		state->cur_x = 0;
-		state->cur_y = 0;
-		state->elem_values = palloc(sizeof(Datum) * grid->count);
-		state->elem_nulls = palloc(sizeof(bool) * grid->count);
-		get_typlenbyvalalign(FLOAT8OID, &state->f8_typlen, &state->f8_typbyval, &state->f8_typalign);
-		funcctx->user_fctx = state;
-
+		initialized = rtpg_pixeltable_init_srf(fcinfo, funcctx, from_rasters);
 		MemoryContextSwitchTo(oldcontext);
+
+		if (!initialized)
+			SRF_RETURN_DONE(funcctx);
 	}
 
 	funcctx = SRF_PERCALL_SETUP();
@@ -1423,21 +2666,25 @@ RASTER_pixelTable(PG_FUNCTION_ARGS)
 				isnodata = true;
 			else
 			{
-				int sx = _x - bc->ox;
-				int sy = _y - bc->oy;
-
-				if (sx < 0 || sx >= bc->bw || sy < 0 || sy >= bc->bh)
+				if (bc->ox > (int64_t)_x || bc->ox <= (int64_t)_x - (int64_t)bc->bw ||
+				    bc->oy > (int64_t)_y || bc->oy <= (int64_t)_y - (int64_t)bc->bh)
 					isnodata = true;
-				else if (!rtpg_read_band_pixel(bc, sx, sy, &val, &isnodata))
+				else
 				{
-					bool band_nodata = false;
-					if (!rt_band_get_pixel(bc->band, sx, sy, &val, &band_nodata))
-						elog(ERROR,
-						     "RASTER_pixelTable: Could not get pixel (%d, %d) of input %u",
-						     sx + 1,
-						     sy + 1,
-						     i + 1);
-					isnodata = bc->hasnodata && band_nodata;
+					int sx = (int)((int64_t)_x - bc->ox);
+					int sy = (int)((int64_t)_y - bc->oy);
+					if (!rtpg_read_band_pixel(bc, sx, sy, &val, &isnodata))
+					{
+						bool band_nodata = false;
+						if (!rt_band_get_pixel(bc->band, sx, sy, &val, &band_nodata))
+							elog(
+							    ERROR,
+							    "RASTER_pixelTable: Could not get pixel (%d, %d) of input %u",
+							    sx + 1,
+							    sy + 1,
+							    i + 1);
+						isnodata = bc->hasnodata && band_nodata;
+					}
 				}
 			}
 
@@ -1488,3 +2735,21 @@ RASTER_pixelTable(PG_FUNCTION_ARGS)
 
 	SRF_RETURN_DONE(funcctx);
 }
+
+/*
+ * ST_PixelTable(rastbandarg[], extenttype, exclude_nodata_value)
+ * Returns TABLE(x integer, y integer, vals double precision[])
+ */
+PG_FUNCTION_INFO_V1(RASTER_pixelTable);
+Datum
+RASTER_pixelTable(PG_FUNCTION_ARGS)
+{ return rtpg_pixeltable_srf(fcinfo, false); }
+
+/*
+ * ST_PixelTable(rasts raster[], extenttype, exclude_nodata_value)
+ * Returns TABLE(x integer, y integer, vals double precision[])
+ */
+PG_FUNCTION_INFO_V1(RASTER_pixelTableRasters);
+Datum
+RASTER_pixelTableRasters(PG_FUNCTION_ARGS)
+{ return rtpg_pixeltable_srf(fcinfo, true); }
