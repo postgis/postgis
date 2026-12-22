@@ -45,7 +45,7 @@ FROM r;
 -- General non-rectangular polygon falls back to oriented envelope
 WITH p AS (
 	SELECT ST_Rotate(
-		ST_GeomFromText('POLYGON((0 0, 20 0, 20 8, 12 8, 12 4, 0 4, 0 0))', 0),
+		ST_GeomFromText('POLYGON((0 0, 20.5 0, 20.5 8.5, 12 8.5, 12 4, 0 4, 0 0))', 0),
 		pi() / 5.0
 	) AS geom
 ), r AS (

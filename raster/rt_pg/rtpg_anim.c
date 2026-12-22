@@ -25,13 +25,16 @@
 #include "rtpg_internal.h"
 
 #define RTPG_WEBP_MAX_DIMENSION 16383
+#if POSTGIS_GDAL_VERSION >= 31200
 #define RTPG_APNG_MAX_DELAY_NUM 65535u
 #define RTPG_PNG_SIG_LEN 8
+#endif
 
 #define RTPG_ANIM_DISPOSE_NONE 0u
 #define RTPG_ANIM_BLEND_SOURCE 0u
 #define RTPG_ANIM_BLEND_OVER 1u
 
+#if POSTGIS_GDAL_VERSION >= 31200
 static const uint8_t rtpg_png_sig[RTPG_PNG_SIG_LEN] = {
 	0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a
 };
@@ -41,6 +44,7 @@ static const uint8_t rtpg_png_iend[12] = {
 	'I', 'E', 'N', 'D',
 	0xae, 0x42, 0x60, 0x82
 };
+#endif
 
 typedef enum {
 	RTPG_ANIM_APNG = 0,
@@ -90,6 +94,7 @@ typedef struct {
 	uint32_t len;
 } rtpg_chunk_span;
 
+#if POSTGIS_GDAL_VERSION >= 31200
 typedef struct {
 	size_t ihdr_offset;
 	rtpg_chunk_span *pre_idat;
@@ -97,6 +102,7 @@ typedef struct {
 	rtpg_chunk_span *idats;
 	size_t n_idats;
 } rtpg_png_parsed;
+#endif
 
 typedef struct {
 	rtpg_chunk_span *chunks;
@@ -105,6 +111,7 @@ typedef struct {
 	bool has_alpha;
 } rtpg_webp_parsed;
 
+#if POSTGIS_GDAL_VERSION >= 31200
 static uint32_t rtpg_png_crc_table[256];
 static bool rtpg_png_crc_ready = false;
 
@@ -156,6 +163,7 @@ rtpg_write_be16(uint8_t *p, uint16_t v)
 	p[0] = (uint8_t)(v >> 8);
 	p[1] = (uint8_t)v;
 }
+#endif
 
 static inline uint32_t
 rtpg_read_le32(const uint8_t *p)
@@ -181,6 +189,7 @@ rtpg_write_le24(uint8_t *p, uint32_t v)
 	p[2] = (uint8_t)(v >> 16);
 }
 
+#if POSTGIS_GDAL_VERSION >= 31200
 static uint32_t
 rtpg_gcd_u32(uint32_t a, uint32_t b)
 {
@@ -192,6 +201,7 @@ rtpg_gcd_u32(uint32_t a, uint32_t b)
 	}
 	return a;
 }
+#endif
 
 static const char *
 rtpg_anim_name(rtpg_anim_kind kind)
@@ -213,6 +223,7 @@ rtpg_anim_validate_delay(rtpg_anim_kind kind, rtpg_anim_state *state, PG_FUNCTIO
 
 	if (kind == RTPG_ANIM_APNG)
 	{
+#if POSTGIS_GDAL_VERSION >= 31200
 		uint32_t g, num, den;
 
 		if (PG_ARGISNULL(2) || (delay = PG_GETARG_INT32(2)) < 1)
@@ -225,6 +236,7 @@ rtpg_anim_validate_delay(rtpg_anim_kind kind, rtpg_anim_state *state, PG_FUNCTIO
 		*delay_ms_out = (uint32_t)delay;
 		*delay_num_out = (uint16_t)num;
 		*delay_den_out = (uint16_t)den;
+#endif
 	}
 	else
 	{
@@ -771,6 +783,7 @@ rtpg_anim_try_coalesce_duplicate(rtpg_anim_state *state, uint32_t delay_ms)
 	}
 	else
 	{
+#if POSTGIS_GDAL_VERSION >= 31200
 		uint64_t sum = (uint64_t)prev->delay_ms + (uint64_t)delay_ms;
 		uint32_t g, num, den;
 
@@ -785,6 +798,9 @@ rtpg_anim_try_coalesce_duplicate(rtpg_anim_state *state, uint32_t delay_ms)
 		prev->delay_num = (uint16_t)num;
 		prev->delay_den = (uint16_t)den;
 		return true;
+#else
+		return false;
+#endif
 	}
 }
 
@@ -1123,6 +1139,7 @@ rtpg_anim_transfn(PG_FUNCTION_ARGS, rtpg_anim_kind kind, bool with_options)
 	PG_RETURN_POINTER(state);
 }
 
+#if POSTGIS_GDAL_VERSION >= 31200
 static uint8_t *
 rtpg_png_write_chunk(uint8_t *dst, const char type[4], const uint8_t *payload, uint32_t len)
 {
@@ -1361,6 +1378,7 @@ rtpg_apng_assemble(rtpg_anim_state *state)
 
 	return result;
 }
+#endif /* POSTGIS_GDAL_VERSION >= 31200 */
 
 static void
 rtpg_webp_parse(const uint8_t *data, size_t size, rtpg_webp_parsed *out)
@@ -1544,22 +1562,46 @@ PG_FUNCTION_INFO_V1(RASTER_asAPNG_transfn);
 Datum
 RASTER_asAPNG_transfn(PG_FUNCTION_ARGS)
 {
+#if POSTGIS_GDAL_VERSION < 31200
+	elog(
+	    ERROR,
+	    "The GDAL version this PostGIS binary was compiled against (%d) doesn't support 'ST_AsAPNG' function (3.12.0+ required)",
+	    POSTGIS_GDAL_VERSION);
+	PG_RETURN_NULL();
+#else
 	return rtpg_anim_transfn(fcinfo, RTPG_ANIM_APNG, false);
+#endif
 }
 
 PG_FUNCTION_INFO_V1(RASTER_asAPNG_opts_transfn);
 Datum
 RASTER_asAPNG_opts_transfn(PG_FUNCTION_ARGS)
 {
+#if POSTGIS_GDAL_VERSION < 31200
+	elog(
+	    ERROR,
+	    "The GDAL version this PostGIS binary was compiled against (%d) doesn't support 'ST_AsAPNG' function (3.12.0+ required)",
+	    POSTGIS_GDAL_VERSION);
+	PG_RETURN_NULL();
+#else
 	return rtpg_anim_transfn(fcinfo, RTPG_ANIM_APNG, true);
+#endif
 }
 
 PG_FUNCTION_INFO_V1(RASTER_asAPNG_finalfn);
 Datum
 RASTER_asAPNG_finalfn(PG_FUNCTION_ARGS)
 {
+#if POSTGIS_GDAL_VERSION < 31200
+	elog(
+	    ERROR,
+	    "The GDAL version this PostGIS binary was compiled against (%d) doesn't support 'ST_AsAPNG' function (3.12.0+ required)",
+	    POSTGIS_GDAL_VERSION);
+	PG_RETURN_NULL();
+#else
 	rtpg_anim_state *state = (rtpg_anim_state *)PG_GETARG_POINTER(0);
 	PG_RETURN_BYTEA_P(rtpg_apng_assemble(state));
+#endif
 }
 
 PG_FUNCTION_INFO_V1(RASTER_asWebP_transfn);
