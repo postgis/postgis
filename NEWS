@@ -67,6 +67,8 @@ PostGIS 3.2.11 (EOL)
           (Darafei Praliaskouski)
  - GT-1095, [raster] Check pixel-search and band-operation results (Darafei
           Praliaskouski)
+ - GT-1048, [raster] Honor interrupt requests in rt_band_get_nearest_pixel
+          (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
 
  - GT-1095, Reject geometry and raster sizes above supported limits
           (Darafei Praliaskouski)
@@ -194,7 +196,7 @@ PostGIS 3.2.11 (EOL)
 
  - [tiger_geocoder] Avoid temporary-table collisions in parallel TIGER loads (Darafei Praliaskouski)
 
- - GT-848, [geography] Skip empty members in ST_Centroid, ST_DWithin, ST_Intersects, ST_DistanceSpheroid and ST_DistanceSphere with a radius (reported by Sven Klemm / Tiger Data; fixed by Darafei Praliaskouski)
+ - GT-848, [geography] Skip empty members in ST_DWithin, ST_Intersects, ST_DistanceSpheroid and ST_DistanceSphere (reported by Sven Klemm / Tiger Data; fixed by Darafei Praliaskouski)
 
  - GT-848, [geography] Skip empty members during ST_Covers
           (Darafei Praliaskouski, Aleksander Alekseev / Tiger Data)
@@ -522,17 +524,15 @@ PostGIS 3.2.11 (EOL)
    syntax error while keeping the qualification on PostgreSQL 16 and above
    (Darafei Praliaskouski)
  - #6044, Skip doc XML validation without DocBook XSL stylesheets (Regina Obe)
- - GH-894, [raster] Fix Float16 import, mixed nodata warping,
-   band replacement cleanup, GDAL credential redaction, and Python
-   GDAL compatibility (Darafei Praliaskouski)
+ - GH-894, [raster] Fix Python GDAL compatibility (Darafei Praliaskouski)
  - GH-895, Qualify pg_class lookup during SRID/PROJ validation
    (Darafei Praliaskouski)
  - Fix PostgreSQL 19 SFCGAL builds (Paul Ramsey)
  - GH-897, [topology] Harden topology helper functions and
    maintenance SQL against identifier, tolerance, bigint, and cleanup
    regressions (Darafei Praliaskouski)
- - GH-898, Fix ST_DFullyWithin indexed plans and large-coordinate
-   ring-orientation precision regressions (Darafei Praliaskouski)
+ - GH-898, Fix large-coordinate ring-orientation precision regressions
+   (Darafei Praliaskouski)
  - Add missing upgrade targets from 2.5 (Regina Obe)
 
  - GT-1112, Initialize ST_ClusterKMeans cluster assignments before iteration
