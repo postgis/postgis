@@ -247,7 +247,7 @@
 		</xsl:choose>
 		<xsl:text>\textheight,keepaspectratio]{images/visual-examples/</xsl:text>
 		<xsl:value-of select="$visual.id"/>
-		<xsl:text>.png}\end{center}&#10;\end{minipage}\par&#10;</xsl:text>
+		<xsl:text>}\end{center}&#10;\end{minipage}\par&#10;</xsl:text>
 	</xsl:if>
 </xsl:template>
 

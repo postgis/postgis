@@ -11,12 +11,14 @@ import os
 from pathlib import Path
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
 import unittest
 from unittest import mock
 import xml.etree.ElementTree as ET
+import zlib
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -769,6 +771,8 @@ SELECT 'POINT(1 2)', $$LINESTRING(0 0,1 1)$$,
 
         def record(database, query):
             calls.append(query)
+            if "AS caps(name, present)" in query:
+                return "sfcgal"
             return "2.3.0"
 
         tester.run_psql_scalar = record
@@ -786,7 +790,9 @@ SELECT 'POINT(1 2)', $$LINESTRING(0 0,1 1)$$,
             {"sfcgal": (2, 3, 0)},
             tester.runtime_capabilities("db", {"sfcgal"}),
         )
-        self.assertEqual(["SELECT postgis_sfcgal_version()"], calls)
+        self.assertEqual(2, len(calls))
+        self.assertIn("AS caps(name, present)", calls[0])
+        self.assertEqual("SELECT postgis_sfcgal_version()", calls[1])
 
     def test_legacy_2d_wkt_output_compares_against_2d_projection(self):
         tester = ExampleTester.__new__(ExampleTester)
@@ -921,7 +927,12 @@ class ExampleTestComparisonTest(unittest.TestCase):
 
     @staticmethod
     def _png_chunk(tag, payload):
-        return len(payload).to_bytes(4, "big") + tag + payload + b"\x00\x00\x00\x00"
+        return (
+            struct.pack(">I", len(payload))
+            + tag
+            + payload
+            + struct.pack(">I", zlib.crc32(tag + payload) & 0xFFFFFFFF)
+        )
 
     @staticmethod
     def _riff_chunk(tag, payload):
@@ -1002,6 +1013,145 @@ class ExampleTestComparisonTest(unittest.TestCase):
         self.assertRegex(svg, r'<image[^>]+width="560"[^>]+height="336"')
         self.assertNotIn('image-rendering:pixelated', svg)
         self.assertNotIn('class="legend-row"', svg)
+
+    @staticmethod
+    def _prepare_svg_script():
+        return (
+            Path(__file__).resolve().parents[3]
+            / "doc" / "html" / "images" / "prepare-svg-for-converter.py"
+        )
+
+    @classmethod
+    def _solid_png_bytes(cls, width=12, height=8, rgba=(12, 34, 56, 255)):
+        ihdr = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
+        raw = (b"\x00" + bytes(rgba) * width) * height
+        return (
+            b"\x89PNG\r\n\x1a\n"
+            + cls._png_chunk(b"IHDR", ihdr)
+            + cls._png_chunk(b"IDAT", zlib.compress(raw))
+            + cls._png_chunk(b"IEND", b"")
+        )
+
+    @classmethod
+    def _solid_apng_bytes(cls, width=8, height=6):
+        colors = [
+            (255, 0, 0, 255),
+            (0, 255, 0, 255),
+            (0, 0, 255, 255),
+            (255, 255, 0, 255),
+        ]
+        ihdr = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
+        actl = struct.pack(">II", len(colors), 0)
+        chunks = [cls._png_chunk(b"IHDR", ihdr), cls._png_chunk(b"acTL", actl)]
+        seq = 0
+        for idx, rgba in enumerate(colors):
+            raw = (b"\x00" + bytes(rgba) * width) * height
+            fctl = struct.pack(">IIIIIHHBB", seq, width, height, 0, 0, 100, 1000, 0, 0)
+            seq += 1
+            chunks.append(cls._png_chunk(b"fcTL", fctl))
+            compressed = zlib.compress(raw)
+            if idx == 0:
+                chunks.append(cls._png_chunk(b"IDAT", compressed))
+            else:
+                chunks.append(cls._png_chunk(b"fdAT", struct.pack(">I", seq) + compressed))
+                seq += 1
+        chunks.append(cls._png_chunk(b"IEND", b""))
+        return b"\x89PNG\r\n\x1a\n" + b"".join(chunks)
+
+    def _run_prepare_svg(self, mime, payload, is_b64=False):
+        b64 = payload if is_b64 else base64.b64encode(payload).decode("ascii")
+        svg = (
+            '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400">'
+            f'<image x="20" y="20" width="560" height="360" href="data:{mime};base64,{b64}"/></svg>'
+        )
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            src_svg = root / "in.svg"
+            dst_svg = root / "out.svg"
+            asset_dir = root / "assets"
+            src_svg.write_text(svg, encoding="utf-8")
+            proc = subprocess.run(
+                [sys.executable, str(self._prepare_svg_script()), str(src_svg), str(dst_svg), str(asset_dir)],
+                capture_output=True,
+                text=True,
+            )
+            out_png = asset_dir / "embedded-image-001.png"
+            out_bytes = out_png.read_bytes() if out_png.is_file() else None
+            rewritten = dst_svg.read_text(encoding="utf-8") if dst_svg.is_file() else None
+            return proc.returncode, proc.stderr, rewritten, out_bytes
+
+    def _assert_storyboard_quadrants(self, png_bytes, expected_size):
+        self.assertTrue(png_bytes.startswith(b"\x89PNG\r\n\x1a\n"))
+        w, h = struct.unpack(">II", png_bytes[16:24])
+        self.assertEqual(expected_size, (w, h))
+        try:
+            from PIL import Image
+        except ImportError:
+            return
+        with Image.open(io.BytesIO(png_bytes)) as im:
+            rgb = im.convert("RGB")
+            qw, qh = w // 4, h // 4
+            r0, g0, b0 = rgb.getpixel((qw, qh))
+            r1, g1, b1 = rgb.getpixel((w - qw, qh))
+            r2, g2, b2 = rgb.getpixel((qw, h - qh))
+            r3, g3, b3 = rgb.getpixel((w - qw, h - qh))
+            self.assertTrue(r0 > 200 and g0 < 30 and b0 < 30, (r0, g0, b0))
+            self.assertTrue(g1 > 200 and r1 < 30 and b1 < 30, (r1, g1, b1))
+            self.assertTrue(b2 > 200 and r2 < 30 and g2 < 30, (r2, g2, b2))
+            self.assertTrue(r3 > 200 and g3 > 200 and b3 < 30, (r3, g3, b3))
+
+    def test_prepare_svg_apng_storyboard(self):
+        rc, stderr, rewritten, out_bytes = self._run_prepare_svg(
+            "image/png", self._solid_apng_bytes(8, 6)
+        )
+        self.assertEqual(0, rc, stderr)
+        self.assertIn("assets/embedded-image-001.png", rewritten)
+        self.assertIn('preserveAspectRatio="xMidYMid meet"', rewritten)
+        self._assert_storyboard_quadrants(out_bytes, (24, 20))
+
+    def test_prepare_svg_webp_storyboard(self):
+        try:
+            from PIL import Image
+            probe = io.BytesIO()
+            f = [Image.new("RGB", (4, 4), (255, 0, 0)), Image.new("RGB", (4, 4), (0, 0, 255))]
+            f[0].save(probe, format="WEBP", save_all=True, append_images=f[1:], duration=100, loop=0)
+            probe.seek(0)
+            with Image.open(probe) as check:
+                if getattr(check, "n_frames", 1) < 2:
+                    self.skipTest("Pillow animated WebP encoding unavailable")
+        except Exception as exc:
+            self.skipTest(f"Animated WebP capability unavailable: {exc}")
+        frames = [
+            Image.new("RGB", (24, 16), color)
+            for color in [(255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 0)]
+        ]
+        buf = io.BytesIO()
+        frames[0].save(buf, format="WEBP", save_all=True, append_images=frames[1:], duration=100, loop=0)
+        rc, stderr, rewritten, out_bytes = self._run_prepare_svg("image/webp", buf.getvalue())
+        self.assertEqual(0, rc, stderr)
+        self.assertIn("assets/embedded-image-001.png", rewritten)
+        self.assertIn('preserveAspectRatio="xMidYMid meet"', rewritten)
+        self._assert_storyboard_quadrants(out_bytes, (56, 40))
+
+    def test_prepare_svg_still_passthrough(self):
+        still = self._solid_png_bytes(12, 8)
+        rc, stderr, rewritten, out_bytes = self._run_prepare_svg("image/png", still)
+        self.assertEqual(0, rc, stderr)
+        self.assertIn("assets/embedded-image-001.png", rewritten)
+        self.assertEqual(still, out_bytes)
+
+    def test_prepare_svg_rejects_malformed_or_empty_base64(self):
+        for payload in ("", "   \n  ", "not!valid!base64"):
+            with self.subTest(payload=payload):
+                rc, stderr, _, out_bytes = self._run_prepare_svg(
+                    "image/png", payload, is_b64=True
+                )
+                self.assertNotEqual(0, rc)
+                self.assertIsNone(out_bytes)
+                self.assertTrue(
+                    "empty" in stderr or "invalid base64" in stderr,
+                    stderr,
+                )
 
     def test_image_gallery_uses_one_shared_pixel_scale(self):
         svg = self.tester.visual_image_svg("crop", [
@@ -1762,6 +1912,7 @@ class VisualExampleTest(unittest.TestCase):
             ":visual_fixture_batumi_gebco",
             ":visual_fixture_batumi_sentinel2_rgb",
             ":visual_fixture_keda_srtm_dem",
+            ":visual_fixture_maui_topobathy",
             ":visual_fixture_urban_dsm",
             ":visual_fixture_urban_ortho",
         ):

@@ -752,7 +752,7 @@ VALUES (1,
 	</section>
 	<section xml:id="RT_Sample_Datasets">
 		<title>Sample real-world raster datasets</title>
-		<para>Most visual examples in the <xref linkend="RT_reference"/> demonstrate terrain analysis, radiometric calibration, compositing, and relighting on three real-world geographic sites (public domain, CC0, or Copernicus open data). In executable manual examples these shared fixtures appear as preprocessor tokens (<literal>:visual_fixture_*</literal>), which you can replace with your own <command>raster2pgsql</command>-loaded tables or <xref linkend="RT_ST_FromGDALRaster"/> calls:</para>
+		<para>Most visual examples in the <xref linkend="RT_reference"/> demonstrate terrain analysis, radiometric calibration, compositing, and relighting on four real-world geographic sites (public domain, CC0, or Copernicus open data). In executable manual examples these shared fixtures appear as preprocessor tokens (<literal>:visual_fixture_*</literal>), which you can replace with your own <command>raster2pgsql</command>-loaded tables or <xref linkend="RT_ST_FromGDALRaster"/> calls:</para>
 		<informaltable rowsep="1" colsep="1" frame="all" tabstyle="postgis-reference-table">
 			<tgroup cols="4">
 				<thead>
@@ -782,10 +782,16 @@ VALUES (1,
 						<entry><literal>EPSG:32635</literal> (UTM 35N)</entry>
 						<entry>Building-scale cast shadows, Sky-View Factor sky occlusion, and orthophoto/DSM edge detection.</entry>
 					</row>
+					<row>
+						<entry><emphasis role="bold">Maui Nui (Hawaii)</emphasis></entry>
+						<entry>~59 m NOAA NCEI CUDEM 1/9 and 1/3 arc-second bathymetric-topographic DEM merged with GEBCO 2023 offshore bathymetry (<literal>maui_topobathy</literal>, −3495 to 3047 m).</entry>
+						<entry><literal>EPSG:32604</literal> (UTM 4N)</entry>
+						<entry>Animated late-Quaternary sea-level rise and N-raster bathymetric/hypsometric compositing (<xref linkend="RT_ST_AsAPNG"/>).</entry>
+					</row>
 				</tbody>
 			</tgroup>
 		</informaltable>
-		<para>Below is a preview of the three shared fixture sites rendered directly from their sample rasters:</para>
+		<para>Below is a preview of the Keda Gorge, Batumi, and Minsk sample rasters:</para>
 		<programlisting language="sql" role="example-test"><![CDATA[WITH panels(ord, title, img) AS (
   VALUES
     (1, 'Keda Gorge - 6 m UAV orthophoto',

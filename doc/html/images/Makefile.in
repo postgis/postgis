@@ -27,6 +27,7 @@ INSTALL_DATA=@INSTALL_DATA@
 
 SHELL = @SHELL@
 PERL = @PERL@
+PYTHON3 ?= @PYTHON3@
 
 VPATH = $(srcdir)
 
@@ -37,8 +38,11 @@ STATIC_SVGS = topology-primitives.svg topology-model.svg
 ALL_IMAGES = $(STATIC_IMAGES) $(STATIC_SVGS)
 
 PDF_IMAGES_BUILD_DIR ?= pdf-images
-PDF_IMAGES = $(addprefix $(PDF_IMAGES_BUILD_DIR)/,$(STATIC_IMAGES))
-PDF_SVGS = $(STATIC_SVGS)
+# Raster PNG fallback resolution; vector PDF output stays at CSS 96 px/in.
+VISUAL_EXAMPLES_PDF_DPI ?= 600
+POSTGIS_DOC_CONVERTER ?=
+POSTGIS_SINGLE_QUOTE := '
+POSTGIS_DOC_CONVERTER_SH = $(subst $(POSTGIS_SINGLE_QUOTE),$(POSTGIS_SINGLE_QUOTE)\$(POSTGIS_SINGLE_QUOTE)$(POSTGIS_SINGLE_QUOTE),$(POSTGIS_DOC_CONVERTER))
 VISUAL_EXAMPLES ?= @VISUAL_EXAMPLES@
 VISUAL_EXAMPLES_DIR = visual-examples
 VISUAL_EXAMPLES_MANIFEST = $(VISUAL_EXAMPLES_DIR)/manifest.json
@@ -78,7 +82,8 @@ regen-topology-diagrams:
 # generate the images
 images: visual-examples-check $(ALL_IMAGES)
 
-pdf-images: $(PDF_IMAGES) svg-pdf-images
+.PHONY: pdf-images visual-examples-pdf
+pdf-images: visual-examples-pdf
 
 visual-examples-check:
 ifeq ($(VISUAL_EXAMPLES),yes)
@@ -87,51 +92,208 @@ else
 	@true
 endif
 
-ifneq ($(have_visual_examples),)
-PDF_SVGS += $(wildcard $(VISUAL_EXAMPLES_DIR)/*.svg)
-endif
+VISUAL_EXAMPLES_SVGS = $(if $(have_visual_examples),$(wildcard $(VISUAL_EXAMPLES_DIR)/*.svg))
 
-# Rasterize static diagrams and SQL examples with the same PDF converter.
-svg-pdf-images: visual-examples-check $(STATIC_SVGS)
-	@mkdir -p $(PDF_IMAGES_BUILD_DIR)/$(VISUAL_EXAMPLES_DIR)
-	@converter=$${POSTGIS_DOC_CONVERTER:-}; rasterizer=convert; \
-	if test -z "$$converter"; then \
-		if command -v rsvg-convert >/dev/null 2>&1; then rasterizer=rsvg; \
-		elif command -v gm >/dev/null 2>&1; then converter="gm convert"; \
-		elif command -v magick >/dev/null 2>&1; then converter="magick"; \
-		elif command -v convert >/dev/null 2>&1; then converter="convert"; \
-		else echo "Could not find a converter for SVG images in the PDF manual." >&2; exit 1; fi; \
+define prepare-static-pdf-images
+	case "$$static_converter" in \
+		""|rsvg-convert|*/rsvg-convert|*" rsvg-convert"|*"/rsvg-convert") \
+			if command -v gm >/dev/null 2>&1; then \
+				static_converter="gm convert"; \
+			elif command -v magick >/dev/null 2>&1; then \
+				static_converter="magick convert"; \
+			elif command -v convert >/dev/null 2>&1; then \
+				static_converter="convert"; \
+			else \
+				echo "Could not find GraphicsMagick or ImageMagick executables (gm, magick, convert)." >&2; \
+				exit 1; \
+			fi ;; \
+	esac; \
+	static_stamp="$(PDF_IMAGES_BUILD_DIR)/.static-images-converter"; \
+	static_changed=0; \
+	if test ! -f "$$static_stamp" || test "$$(cat "$$static_stamp" 2>/dev/null)" != "$$static_converter"; then \
+		static_changed=1; \
+		rm -f "$(PDF_IMAGES_BUILD_DIR)/.pdf-images-stamp" "$$static_stamp" || exit 1; \
+	fi;
+endef
+
+define static-pdf-image
+	if test "$$static_changed" -eq 1 || test ! -e "$$target" || test "$$source" -nt "$$target"; then \
+		temporary="$$target.tmp.$$$$"; \
+		$$static_converter "$$source" -background white -flatten "$$temporary" && \
+			test -f "$$temporary" && test -s "$$temporary" && \
+			{ test ! -d "$$target" || { echo "Target $$target is a directory." >&2; exit 1; }; } && \
+			mv "$$temporary" "$$target" || exit 1; \
+		temporary=; \
 	fi; \
-	work=$$(mktemp -d "$(PDF_IMAGES_BUILD_DIR)/.svg.XXXXXX") || exit 1; \
-	trap 'rm -rf "$$work"' EXIT; \
-	for source in $(PDF_SVGS); do \
+	if test ! -f "$$target" || test ! -s "$$target"; then \
+		echo "Static image $$target is missing or not a regular file." >&2; exit 1; \
+	fi;
+endef
+
+# dblatex uses PNG fallbacks for the topology diagrams as well as the
+# separately referenced PDF or PNG fallbacks for SQL examples.
+# Timestamps alone cannot establish the converter used for an existing raster.
+visual-examples-pdf: visual-examples-check $(ALL_IMAGES)
+	@unset CDPATH; mkdir -p "$(PDF_IMAGES_BUILD_DIR)"
+	@unset CDPATH; converter='$(POSTGIS_DOC_CONVERTER_SH)'; \
+	if test -z "$$converter"; then converter=$${POSTGIS_DOC_CONVERTER:-}; fi; \
+	static_converter="$$converter"; \
+	rasterizer=convert; \
+	case "$$converter" in \
+		"") \
+			if command -v rsvg-convert >/dev/null 2>&1; then rasterizer=rsvg; converter=rsvg-convert; \
+			elif command -v gm >/dev/null 2>&1; then converter="gm convert"; \
+			elif command -v magick >/dev/null 2>&1; then converter="magick"; \
+			elif command -v convert >/dev/null 2>&1; then converter="convert"; \
+			elif test -n "$(STATIC_SVGS)$(VISUAL_EXAMPLES_SVGS)"; then \
+				echo "Could not find a converter for SVG images in the PDF manual." >&2; exit 1; \
+			fi ;; \
+		rsvg-convert|*/rsvg-convert|*" rsvg-convert"|*"/rsvg-convert") \
+			rasterizer=rsvg ;; \
+	esac; \
+	if test -n "$(STATIC_IMAGES)"; then \
+		$(prepare-static-pdf-images) \
+	fi; \
+	stamp="$(PDF_IMAGES_BUILD_DIR)/.pdf-images-stamp"; \
+	stamp_tmp=; static_stamp_tmp=; embedded_tmpdir=; temporary=; diagnostics=; \
+	cleanup() { \
+		test -z "$$embedded_tmpdir" || rm -rf "$$embedded_tmpdir"; \
+		test -z "$$temporary" || rm -f "$$temporary"; \
+		test -z "$$diagnostics" || rm -f "$$diagnostics"; \
+		test -z "$$stamp_tmp" || rm -f "$$stamp_tmp"; \
+		test -z "$$static_stamp_tmp" || rm -f "$$static_stamp_tmp"; \
+	}; \
+	trap cleanup EXIT; \
+	trap 'trap - EXIT; cleanup; exit 130' INT; \
+	trap 'trap - EXIT; cleanup; exit 143' TERM; \
+	mode=$(if $(have_visual_examples),with,without); \
+	inputs_digest=; \
+	if test "$$mode" = with; then \
+		inputs_digest=$$($(PERL) -MDigest::SHA -e 'my $$c = Digest::SHA->new(256); for my $$f (sort @ARGV) { next unless -f $$f; open my $$h, "<:raw", $$f or die $$!; $$c->add($$f, "\0"); local $$/ = \65536; $$c->add($$_) while <$$h>; $$c->add("\0"); } print $$c->hexdigest;' \
+			"$(VISUAL_EXAMPLES_MANIFEST)" "$(VISUAL_EXAMPLES_XML_MANIFEST)" $(VISUAL_EXAMPLES_SVGS)) || exit 1; \
+	fi; \
+	spec="mode=$$mode|rasterizer=$$rasterizer|converter=$$converter|dpi=$(VISUAL_EXAMPLES_PDF_DPI)|digest=$$inputs_digest"; \
+	changed=0; \
+	if test ! -f "$$stamp" || test "$$(cat "$$stamp" 2>/dev/null)" != "$$spec"; then \
+		changed=1; \
+	fi; \
+	for source in $(STATIC_IMAGES); do \
+		target="$(PDF_IMAGES_BUILD_DIR)/$$source"; \
+		$(static-pdf-image) \
+		if test "$$changed" -eq 0 && test "$$target" -nt "$$stamp"; then \
+			changed=1; \
+		fi; \
+	done; \
+	if test -n "$(STATIC_IMAGES)" && test "$$static_changed" -eq 1; then \
+		static_stamp_tmp="$$static_stamp.tmp.$$$$"; \
+		printf '%s\n' "$$static_converter" > "$$static_stamp_tmp" && mv "$$static_stamp_tmp" "$$static_stamp" || exit 1; \
+		static_stamp_tmp=; \
+	fi; \
+	if test "$$mode" = with; then \
+		mkdir -p "$(PDF_IMAGES_BUILD_DIR)/$(VISUAL_EXAMPLES_DIR)" || exit 1; \
+	fi; \
+	force_all=0; \
+	if test "$$changed" -eq 1 || \
+	   test "$(srcdir)/prepare-svg-for-converter.py" -nt "$$stamp" || \
+	   test Makefile -nt "$$stamp"; then \
+		force_all=1; \
+		rm -f "$$stamp" || exit 1; \
+	fi; \
+	for stale in "$(PDF_IMAGES_BUILD_DIR)/$(VISUAL_EXAMPLES_DIR)"/*.pdf \
+	             "$(PDF_IMAGES_BUILD_DIR)/$(VISUAL_EXAMPLES_DIR)"/*.png; do \
+		test -e "$$stale" || continue; \
+		stale_name=$$(basename "$$stale"); \
+		stale_stem=$${stale_name%.*}; \
+		if test "$$mode" = without || test ! -f "$(VISUAL_EXAMPLES_DIR)/$$stale_stem.svg"; then \
+			rm -f "$$stamp" "$$stale" || exit 1; \
+			test ! -e "$$stale" || exit 1; \
+			changed=1; \
+		fi; \
+	done; \
+	for source in $(STATIC_SVGS) $(VISUAL_EXAMPLES_SVGS); do \
 		name=$$(basename "$$source" .svg); \
-		target="$(PDF_IMAGES_BUILD_DIR)/$${source%.svg}.png"; \
-		temporary="$$work/$$name.png"; \
-		diagnostics="$$work/$$name.log"; \
+		base="$(PDF_IMAGES_BUILD_DIR)/$${source%.svg}"; \
+		case "$$source" in \
+			$(VISUAL_EXAMPLES_DIR)/*) \
+				dpi=$(VISUAL_EXAMPLES_PDF_DPI); size=3600x3600; \
+				rsvg_options="-f pdf -d 96 -p 96"; \
+				if test "$$rasterizer" = rsvg; then \
+					target="$$base.pdf"; other="$$base.png"; \
+				else \
+					target="$$base.png"; other="$$base.pdf"; \
+				fi ;; \
+			*) \
+				dpi=240; size=1200x1200; rsvg_options="-w 1200"; \
+				target="$$base.png"; other= ;; \
+		esac; \
+		if test "$$force_all" -eq 0 && test -f "$$target" && test -s "$$target" && test ! "$$source" -nt "$$target"; then \
+			if test -e "$$other"; then \
+				rm -f "$$stamp" "$$other" || exit 1; \
+				test ! -e "$$other" || exit 1; \
+				changed=1; \
+			fi; \
+			continue; \
+		fi; \
+		rm -f "$$stamp" || exit 1; \
+		temporary="$$target.tmp.$$$$.$${target##*.}"; \
+		diagnostics="$$target.tmp.$$$$.log"; \
 		embedded_tmpdir=; \
 		converter_source="$$source"; \
 		pattern="(xlink:)?href=['\"]data:image/[^;]+;base64,"; \
 		if grep -Eq "$$pattern" "$$source"; then \
-			embedded_tmpdir=$$(mktemp -d "$${TMPDIR:-/tmp}/postgis-visual-svg.XXXXXX"); \
+			embedded_tmpdir=$$(mktemp -d "$${TMPDIR:-/tmp}/postgis-visual-svg.XXXXXX") || exit 1; \
+			test -n "$$embedded_tmpdir" && test -d "$$embedded_tmpdir" || \
+				{ echo "Failed to create temporary directory." >&2; exit 1; }; \
+			embedded_tmpdir_abs=$$(CDPATH= cd "$$embedded_tmpdir" && pwd) || exit 1; \
+			test -n "$$embedded_tmpdir_abs" && test -d "$$embedded_tmpdir_abs" || exit 1; \
+			embedded_tmpdir="$$embedded_tmpdir_abs"; \
 			converter_source="$$embedded_tmpdir/$$name.svg"; \
-			$(PERL) $(srcdir)/prepare-svg-for-converter.pl "$$source" "$$converter_source" "$$embedded_tmpdir" || \
-				{ rm -rf "$$embedded_tmpdir"; exit 1; }; \
+			if test -n "$(PYTHON3)"; then \
+				"$(PYTHON3)" "$(srcdir)/prepare-svg-for-converter.py" "$$source" "$$converter_source" "$$embedded_tmpdir" || exit 1; \
+			else \
+				echo "PYTHON3 is required to run prepare-svg-for-converter.py for embedded image data URIs." >&2; \
+				exit 1; \
+			fi; \
 		fi; \
 		rm -f "$$temporary" "$$diagnostics"; \
 		if test "$$rasterizer" = rsvg; then \
-			rsvg-convert -w 1200 -b white -o "$$temporary" "$$converter_source" 2>"$$diagnostics"; \
+			$$converter $$rsvg_options -b white -o "$$temporary" "$$converter_source" 2>"$$diagnostics"; \
+		elif test -n "$$embedded_tmpdir"; then \
+			temporary_abs=$$(CDPATH= cd "$$(dirname "$$temporary")" && pwd)/$$(basename "$$temporary") || exit 1; \
+			set -- $$converter; \
+			conv_bin="$$1"; shift; \
+			case "$$conv_bin" in \
+				/*) ;; \
+				*/*) conv_bin=$$(CDPATH= cd "$$(dirname "$$conv_bin")" && pwd)/$$(basename "$$conv_bin") || exit 1 ;; \
+			esac; \
+			(CDPATH= cd "$$embedded_tmpdir" && "$$conv_bin" "$$@" -density "$$dpi" "$$name.svg" -background white -flatten \
+				-resize "$$size"\> "$$temporary_abs") 2>"$$diagnostics"; \
 		else \
-			$$converter -density 240 "$$converter_source" -background white -flatten \
-				-resize 1200x1200\> "$$temporary" 2>"$$diagnostics"; \
+			$$converter -density "$$dpi" "$$converter_source" -background white -flatten \
+				-resize "$$size"\> "$$temporary" 2>"$$diagnostics"; \
 		fi; \
 		status=$$?; \
-		test -z "$$embedded_tmpdir" || rm -rf "$$embedded_tmpdir"; \
+		if test -n "$$embedded_tmpdir"; then rm -rf "$$embedded_tmpdir" || exit 1; embedded_tmpdir=; fi; \
 		test "$$status" -eq 0 || { cat "$$diagnostics" >&2; exit 1; }; \
 		test ! -s "$$diagnostics" || { cat "$$diagnostics" >&2; exit 1; }; \
 		test -s "$$temporary" || { echo "Failed to rasterize $$source" >&2; exit 1; }; \
+		test ! -d "$$target" || { echo "Target $$target is a directory." >&2; exit 1; }; \
 		mv "$$temporary" "$$target" || exit 1; \
-	done
+		test -f "$$target" && test -s "$$target" || exit 1; \
+		temporary=; \
+		if test -n "$$other"; then \
+			rm -f "$$other" || exit 1; \
+			test ! -e "$$other" || exit 1; \
+		fi; \
+		rm -f "$$diagnostics" || exit 1; \
+		diagnostics=; \
+		changed=1; \
+	done; \
+	if test "$$changed" -eq 1 || test ! -f "$$stamp"; then \
+		stamp_tmp="$$stamp.tmp.$$$$"; \
+		printf '%s\n' "$$spec" > "$$stamp_tmp" && mv "$$stamp_tmp" "$$stamp" || exit 1; \
+		stamp_tmp=; \
+	fi
 
 images-install: visual-examples-check $(ALL_IMAGES)
 	mkdir -p $(DESTDIR)$(htmldir)/images
@@ -158,22 +320,19 @@ $(ALL_IMAGES): %: $(srcdir)/static/% check-static-image-copy
 		$(INSTALL_DATA) "$<" "$$temporary" && mv -f "$$temporary" "$@"; \
 	fi
 
-$(PDF_IMAGES_BUILD_DIR)/%: %
-	@mkdir -p $(dir $@)
-	@converter=$${POSTGIS_DOC_CONVERTER:-}; \
-	if test -z "$$converter"; then \
-		if command -v gm >/dev/null 2>&1; then \
-			converter="gm convert"; \
-		elif command -v magick >/dev/null 2>&1; then \
-			converter="magick convert"; \
-		elif command -v convert >/dev/null 2>&1; then \
-			converter="convert"; \
-		else \
-			echo "Could not find GraphicsMagick or ImageMagick executables (gm, magick, convert)." >&2; \
-			exit 1; \
-		fi; \
-	fi; \
-	$$converter "$<" -background white -flatten "$@"
+# Check converter metadata even for an up-to-date individual target.
+# Only a complete batch can publish the converter for the whole set.
+.PHONY: check-static-pdf-image
+$(PDF_IMAGES_BUILD_DIR)/%: % check-static-pdf-image
+	@mkdir -p "$(dir $@)"
+	@source="$<"; target="$@"; static_converter='$(POSTGIS_DOC_CONVERTER_SH)'; \
+	if test -z "$$static_converter"; then static_converter=$${POSTGIS_DOC_CONVERTER:-}; fi; \
+	$(prepare-static-pdf-images) \
+	temporary=; \
+	trap 'test -z "$$temporary" || rm -f "$$temporary"' EXIT; \
+	trap 'exit 130' INT; \
+	trap 'exit 143' TERM; \
+	$(static-pdf-image)
 
 # Clean target
 clean:

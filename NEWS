@@ -508,6 +508,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
  - #5083, [topology] Coalesce polygonizer edge left/right face updates into a
           single batch pass to halve face-label row updates during
           ST_CreateTopoGeo (Darafei Praliaskouski)
+ - GT-1586, Render visual manual figures as vector PDFs with 600 DPI raster
+          fallback and 2x2 animation storyboards, and add real Maui and Minsk
+          animation examples for ST_AsAPNG and ST_AsWebP
+          (Darafei Praliaskouski)
  - #4048, Add geography overload for postgis_srs_search and fix CRS area
           sorting element size (Darafei Praliaskouski)
  - GT-1333, Opt-in manual builds run examples on a temporary PostgreSQL

@@ -156,8 +156,12 @@ packages listed above (``docbook-xsl-ns``, ``libxml2-utils`` and ``xsltproc``):
 
 * An SVG rasterizer for PDF output -- ``rsvg-convert`` (from librsvg) is
   preferred, with GraphicsMagick (``gm``) or ImageMagick (``convert`` /
-  ``magick``) as fallbacks. HTML and EPUB embed the SVG files directly and do
-  not need a rasterizer.
+  ``magick``) as fallbacks. Converting static manual images for PDF output also
+  requires GraphicsMagick or ImageMagick even when ``rsvg-convert`` is used for
+  SVG visual examples. Visual examples that embed animated WebP figures
+  additionally require Python Pillow with WebP support, ``anim_dump``,
+  ``dwebp``, GraphicsMagick with WebP support, or ImageMagick with WebP
+  support. HTML and EPUB embed the SVG files directly and do not need a rasterizer.
 
 CONFIGURATION
 -------------

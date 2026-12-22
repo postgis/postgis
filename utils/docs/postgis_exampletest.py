@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 import queue
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -37,6 +38,7 @@ GEOMETRY_OUTPUT_PRECISION_ROLE_RE = re.compile(r"^geometry-output-precision-(\d+
 CAPABILITY_VERSION_QUERIES = {
     "geos": "SELECT PostGIS_GEOS_Version()",
     "proj": "SELECT PostGIS_PROJ_Version()",
+    "proj_compiled": "SELECT postgis_proj_compiled_version()",
     "sfcgal": "SELECT postgis_sfcgal_version()",
     "cgal": "SELECT postgis_sfcgal_full_version()",
     "protobuf": "SELECT postgis_libprotobuf_version()",
@@ -46,14 +48,140 @@ CAPABILITY_VERSION_QUERIES = {
         "SELECT 1 FROM pg_proc WHERE proname = 'st_makeemptyraster'"
         ") THEN '1.0.0' ELSE '' END"
     ),
+    "gdal": "SELECT PostGIS_GDAL_Version()",
+    # Compile-time check only: RASTER_asAPNG_transfn checks POSTGIS_GDAL_VERSION < 31200
+    # before inspecting the raster argument. Runtime PNG write support is checked
+    # separately via gdal_png_write so GDAL < 3.12 does not poison the visual cache.
+    "gdal_apng": "SELECT CASE WHEN ST_AsAPNG(NULL::raster, 100) IS NULL THEN '1.0.0' ELSE '' END",
+    "gdal_gtiff_read": (
+        "SELECT CASE WHEN EXISTS ("
+        "SELECT 1 FROM ST_GDALDrivers() WHERE short_name = 'GTiff' AND can_read"
+        ") THEN '1.0.0' ELSE '' END"
+    ),
+    "gdal_gtiff_write": (
+        "SELECT CASE WHEN EXISTS ("
+        "SELECT 1 FROM ST_GDALDrivers() WHERE short_name = 'GTiff' AND can_write"
+        ") THEN '1.0.0' ELSE '' END"
+    ),
+    "gdal_png_read": (
+        "SELECT CASE WHEN EXISTS ("
+        "SELECT 1 FROM ST_GDALDrivers() WHERE short_name = 'PNG' AND can_read"
+        ") THEN '1.0.0' ELSE '' END"
+    ),
+    "gdal_png_write": (
+        "SELECT CASE WHEN EXISTS ("
+        "SELECT 1 FROM ST_GDALDrivers() WHERE short_name = 'PNG' AND can_write"
+        ") THEN '1.0.0' ELSE '' END"
+    ),
     "gdal_webp": (
         "SELECT CASE WHEN EXISTS ("
-        "SELECT 1 FROM ST_GDALDrivers() WHERE short_name = 'WEBP'"
+        "SELECT 1 FROM ST_GDALDrivers() WHERE short_name = 'WEBP' AND can_write"
         ") THEN '1.0.0' ELSE '' END"
+    ),
+}
+CAPABILITY_CATALOG_CHECKS = {
+    "geos": (
+        "EXISTS (SELECT 1 FROM pg_catalog.pg_proc p "
+        "WHERE p.proname = 'postgis_geos_version' AND pg_catalog.pg_function_is_visible(p.oid))"
+    ),
+    "proj": (
+        "EXISTS (SELECT 1 FROM pg_catalog.pg_proc p "
+        "WHERE p.proname = 'postgis_proj_version' AND pg_catalog.pg_function_is_visible(p.oid))"
+    ),
+    "proj_compiled": (
+        "EXISTS (SELECT 1 FROM pg_catalog.pg_proc p "
+        "WHERE p.proname = 'postgis_proj_compiled_version' AND pg_catalog.pg_function_is_visible(p.oid))"
+    ),
+    "sfcgal": (
+        "EXISTS (SELECT 1 FROM pg_catalog.pg_proc p "
+        "WHERE p.proname = 'postgis_sfcgal_version' AND pg_catalog.pg_function_is_visible(p.oid))"
+    ),
+    "cgal": (
+        "EXISTS (SELECT 1 FROM pg_catalog.pg_proc p "
+        "WHERE p.proname = 'postgis_sfcgal_full_version' AND pg_catalog.pg_function_is_visible(p.oid))"
+    ),
+    "protobuf": (
+        "EXISTS (SELECT 1 FROM pg_catalog.pg_proc p "
+        "WHERE p.proname = 'postgis_libprotobuf_version' AND pg_catalog.pg_function_is_visible(p.oid))"
+    ),
+    "topology": (
+        "EXISTS (SELECT 1 FROM pg_catalog.pg_proc p "
+        "JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace "
+        "WHERE n.nspname = 'topology' AND p.proname = 'postgis_topology_scripts_installed')"
+    ),
+    "gdal": (
+        "EXISTS (SELECT 1 FROM pg_catalog.pg_proc p "
+        "WHERE p.proname = 'postgis_gdal_version' AND pg_catalog.pg_function_is_visible(p.oid))"
+    ),
+    "gdal_apng": (
+        "EXISTS (SELECT 1 FROM pg_catalog.pg_proc p "
+        "WHERE p.proname = 'st_asapng' AND p.pronargs = 2 "
+        "AND pg_catalog.pg_function_is_visible(p.oid)) "
+        "AND EXISTS (SELECT 1 FROM pg_catalog.pg_type t "
+        "WHERE t.typname = 'raster' AND pg_catalog.pg_type_is_visible(t.oid))"
+    ),
+    "gdal_gtiff_read": (
+        "EXISTS (SELECT 1 FROM pg_catalog.pg_proc p "
+        "WHERE p.proname = 'st_gdaldrivers' AND pg_catalog.pg_function_is_visible(p.oid))"
+    ),
+    "gdal_gtiff_write": (
+        "EXISTS (SELECT 1 FROM pg_catalog.pg_proc p "
+        "WHERE p.proname = 'st_gdaldrivers' AND pg_catalog.pg_function_is_visible(p.oid))"
+    ),
+    "gdal_png_read": (
+        "EXISTS (SELECT 1 FROM pg_catalog.pg_proc p "
+        "WHERE p.proname = 'st_gdaldrivers' AND pg_catalog.pg_function_is_visible(p.oid))"
+    ),
+    "gdal_png_write": (
+        "EXISTS (SELECT 1 FROM pg_catalog.pg_proc p "
+        "WHERE p.proname = 'st_gdaldrivers' AND pg_catalog.pg_function_is_visible(p.oid))"
+    ),
+    "gdal_webp": (
+        "EXISTS (SELECT 1 FROM pg_catalog.pg_proc p "
+        "WHERE p.proname = 'st_gdaldrivers' AND pg_catalog.pg_function_is_visible(p.oid))"
     ),
 }
 VISUAL_FIXTURE_RE = re.compile(r":visual_fixture_([a-z][a-z0-9_]*)\b")
 VISUAL_MANIFEST_VERSION = "2"
+DEFAULT_GDAL_ENABLED_DRIVERS = "PNG WEBP GTiff"
+RUNTIME_GDAL_CAPABILITIES = frozenset({
+    "gdal_gtiff_read",
+    "gdal_gtiff_write",
+    "gdal_png_read",
+    "gdal_png_write",
+    "gdal_webp",
+})
+
+
+def effective_gdal_enabled_drivers(env=None):
+    source = os.environ if env is None else env
+    options = source.get("PGOPTIONS", "").strip()
+    env_var = source.get("POSTGIS_GDAL_ENABLED_DRIVERS", "")
+    drivers = None
+    if options:
+        try:
+            tokens = shlex.split(options)
+        except ValueError:
+            return (f"raw-pgoptions:{options}", env_var)
+        idx = 0
+        while idx < len(tokens):
+            token = tokens[idx]
+            param = None
+            if token == "-c" and idx + 1 < len(tokens):
+                param = tokens[idx + 1]
+                idx += 1
+            elif token.startswith("-c") and len(token) > 2:
+                param = token[2:]
+            elif token.startswith("--"):
+                param = token[2:]
+            if param and "=" in param:
+                key, value = param.split("=", 1)
+                if key.strip().lower() == "postgis.gdal_enabled_drivers":
+                    drivers = value
+            idx += 1
+        if drivers is None and "postgis.gdal_enabled_drivers" in options.lower():
+            return (f"raw-pgoptions:{options}", env_var)
+    return (DEFAULT_GDAL_ENABLED_DRIVERS if drivers is None else drivers, env_var)
 
 
 def visual_fixture_paths():
@@ -61,7 +189,7 @@ def visual_fixture_paths():
     return sorted(path for path in fixture_dir.iterdir() if path.suffix in {".sql", ".png", ".tif"})
 
 
-def visual_inputs_digest(xml_file, visual_config=""):
+def visual_inputs_digest(xml_file, visual_config="", env=None, gdal_drivers=None, ignore_pgoptions=False):
     renderer = Path(__file__)
     inputs = [
         ("manual", Path(xml_file)),
@@ -69,21 +197,32 @@ def visual_inputs_digest(xml_file, visual_config=""):
         ("xml_tree", renderer.with_name("xml_tree.py")),
     ]
     inputs.extend((f"fixture/{path.name}", path) for path in visual_fixture_paths())
+    source_env = os.environ if env is None else env
+    if ignore_pgoptions:
+        source_env = {k: v for k, v in source_env.items() if k != "PGOPTIONS"}
+    env_drivers, env_var_drivers = effective_gdal_enabled_drivers(source_env)
+    active_drivers = env_drivers if gdal_drivers is None else gdal_drivers
     digest = hashlib.sha256(visual_config.encode("utf-8") + b"\0")
+    digest.update(b"gdal_drivers\0" + active_drivers.encode("utf-8") + b"\0")
+    if env_var_drivers:
+        digest.update(b"gdal_drivers_env\0" + env_var_drivers.encode("utf-8") + b"\0")
     for name, path in inputs:
         digest.update(name.encode("utf-8") + b"\0")
         digest.update(hashlib.sha256(path.read_bytes()).digest())
     return digest.hexdigest()
 
 
-def visual_cache_matches(manifest_file, xml_file, visual_config=""):
+def visual_cache_matches(manifest_file, xml_file, visual_config="", env=None, ignore_pgoptions=False):
     manifest = Path(manifest_file)
     try:
         root = ET.parse(manifest).getroot()
         return (
             root.tag == "visual-examples"
             and root.get("format-version") == VISUAL_MANIFEST_VERSION
-            and root.get("inputs-sha256") == visual_inputs_digest(xml_file, visual_config)
+            and not root.get("incomplete-capabilities")
+            and root.get("inputs-sha256") == visual_inputs_digest(
+                xml_file, visual_config, env=env, ignore_pgoptions=ignore_pgoptions,
+            )
             and complete_cache(manifest, root)
         )
     except (OSError, ET.ParseError):
@@ -185,7 +324,14 @@ FUNCTION_CAPABILITY_REQUIREMENTS = (
         r"SetBand|SetM|SetValue|SetValues|SetZ|Transform|Value)|PostGIS_Raster_)",
         re.I,
     )),
+    ("gdal_apng", (1, 0, 0), re.compile(r"\bST_AsAPNG\s*\(", re.I)),
+    ("gdal_png_write", (1, 0, 0), re.compile(r"\bST_AsAPNG\s*\(", re.I)),
+    ("gdal_png_write", (1, 0, 0), re.compile(r"\bST_AsPNG\s*\(", re.I)),
+    ("gdal_gtiff_write", (1, 0, 0), re.compile(r"\bST_AsTIFFPages\s*\(", re.I)),
+    ("gdal", (3, 0, 0), re.compile(r"\bST_AsTIFFPages\s*\(", re.I)),
+    ("gdal_gtiff_write", (1, 0, 0), re.compile(r"\bST_AsGDALRaster\s*\([^;]*'GTiff'", re.I)),
     ("gdal_webp", (1, 0, 0), re.compile(r"\bST_AsWebP\s*\(", re.I)),
+    ("proj_compiled", (8, 1, 0), re.compile(r"\bST_(?:Sun|Moon)Position\s*\(", re.I)),
     ("geos", (3, 11, 0), re.compile(
         r"\bST_(?:DelaunayTriangles|LargestEmptyCircle|LineMerge|"
         r"MaximumInscribedCircle|OffsetCurve|OrientedEnvelope|"
@@ -529,6 +675,23 @@ class ExampleTester:
                     "minimum": minimum,
                     "role": f"auto-requires-{name}-" + ".".join(str(part) for part in minimum),
                 })
+        fixture_names = set(VISUAL_FIXTURE_RE.findall(query))
+        if fixture_names:
+            fixture_suffixes = {path.stem: path.suffix for path in visual_fixture_paths()}
+            for fixture_name in sorted(fixture_names):
+                suffix = fixture_suffixes.get(fixture_name)
+                if suffix == ".tif":
+                    requirements.append({
+                        "name": "gdal_gtiff_read",
+                        "minimum": (1, 0, 0),
+                        "role": "auto-requires-gdal_gtiff_read-1.0.0",
+                    })
+                elif suffix == ".png":
+                    requirements.append({
+                        "name": "gdal_png_read",
+                        "minimum": (1, 0, 0),
+                        "role": "auto-requires-gdal_png_read-1.0.0",
+                    })
         return requirements
 
     def chapter_capability_requirements(self, node):
@@ -558,29 +721,73 @@ class ExampleTester:
                 merged[name] = requirement
         return list(merged.values())
 
+    def is_unsupported_capability_error(self, name, exc):
+        # Missing extensions/functions are detected via pg_catalog checks before
+        # running version probes so localized PostgreSQL error messages are never
+        # parsed. Only the untranslated elog() compile-time GDAL gate in
+        # RASTER_asAPNG_transfn cannot be observed from pg_catalog alone.
+        if name == "gdal_apng" and re.search(
+            r"doesn't support 'ST_AsAPNG'|GDAL 3\.12\.0\+|3\.12\.0\+ required",
+            str(exc),
+            re.I,
+        ):
+            return True
+        return False
+
+    def capability_catalog_available(self, database, names):
+        checked = [name for name in sorted(names) if name in CAPABILITY_CATALOG_CHECKS]
+        if not checked:
+            return set(names)
+        values_sql = ",\n".join(
+            f"('{name}', {CAPABILITY_CATALOG_CHECKS[name]})"
+            for name in checked
+        )
+        query = (
+            "SELECT COALESCE(string_agg(name, ','), '') FROM (\nVALUES\n"
+            f"{values_sql}\n"
+            ") AS caps(name, present) WHERE present"
+        )
+        raw = self.run_psql_scalar(database, query)
+        available = {part for part in raw.split(",") if part}
+        for name in names:
+            if name not in CAPABILITY_CATALOG_CHECKS:
+                available.add(name)
+        return available
+
     def runtime_capabilities(self, database, names):
         capabilities = {}
+        active_names = []
         for name in sorted(names):
             if name in self.disabled_capabilities:
+                capabilities[name] = ()
+            else:
+                active_names.append(name)
+        available = self.capability_catalog_available(database, active_names)
+        for name in active_names:
+            if name not in available:
                 capabilities[name] = ()
                 continue
             query = CAPABILITY_VERSION_QUERIES[name]
             try:
                 value = self.run_psql_scalar(database, query)
-            except RuntimeError:
-                capabilities[name] = ()
-                continue
+            except RuntimeError as exc:
+                if self.is_unsupported_capability_error(name, exc):
+                    capabilities[name] = ()
+                    continue
+                raise
             capabilities[name] = self.capability_version(name, value)
         return capabilities
 
     def capability_version(self, name, value):
         if name == "cgal":
             match = re.search(r"\bCGAL\b[^0-9]*(\d+(?:\.\d+)+)", value, re.I)
+        elif name == "gdal":
+            match = re.search(r"\bGDAL\b[^0-9]*(\d+(?:\.\d+)+)", value, re.I)
         else:
             match = re.search(r"\d+(?:\.\d+)+", value)
         if not match:
             return ()
-        version_text = match.group(1 if name == "cgal" else 0)
+        version_text = match.group(1 if name in {"cgal", "gdal"} else 0)
         return tuple(int(part) for part in version_text.split("."))
 
     def requirements_satisfied(self, requirements, capabilities):
@@ -1959,8 +2166,9 @@ class ExampleTester:
         env = os.environ.copy()
         options = env.get("PGOPTIONS", "").strip()
         settings = []
-        if "postgis.gdal_enabled_drivers" not in options:
-            settings.extend(["-c", r"postgis.gdal_enabled_drivers=PNG\ WEBP\ GTiff"])
+        if "postgis.gdal_enabled_drivers" not in options.lower():
+            escaped_drivers = DEFAULT_GDAL_ENABLED_DRIVERS.replace(" ", r"\ ")
+            settings.extend(["-c", f"postgis.gdal_enabled_drivers={escaped_drivers}"])
         if "statement_timeout" not in options:
             timeout = env.get("POSTGIS_EXAMPLETEST_STATEMENT_TIMEOUT", "60s")
             settings.extend(["-c", f"statement_timeout={timeout}"])
@@ -2276,8 +2484,33 @@ class ExampleTester:
                 visual_config=visual_config,
             )
 
+    def incomplete_runtime_capabilities(self, unavailable_examples, capabilities, render_dir=None):
+        # Compile-time exclusions (builds without raster or with GDAL < 3.12)
+        # are already encoded in VISUAL_EXAMPLES_CONFIG; only missing runtime
+        # GDAL drivers on a raster-enabled build should invalidate the cache.
+        if not capabilities.get("raster"):
+            return []
+        incomplete = set()
+        for example in unavailable_examples:
+            if example.get("documented_only") or not (
+                example["visual_id"] or example.get("geometry_as_text") or (
+                    render_dir and self.expected_has_geometry_text(example["expected"])
+                )
+            ):
+                continue
+            requirements = example.get("requirements", [])
+            non_runtime = [r for r in requirements if r["name"] not in RUNTIME_GDAL_CAPABILITIES]
+            if not self.requirements_satisfied(non_runtime, capabilities):
+                continue
+            for requirement in requirements:
+                if (
+                    requirement["name"] in RUNTIME_GDAL_CAPABILITIES
+                    and not self.requirements_satisfied([requirement], capabilities)
+                ):
+                    incomplete.add(requirement["name"])
+        return sorted(incomplete)
+
     def _run_examples_in_scope(self, database, keep_going=False, render_dir=None, visual_only=False, jobs=1, visual_config=""):
-        input_digest = visual_inputs_digest(self.xml_file, visual_config) if render_dir else None
         all_examples = self.examples()
         self.validate_visual_fixtures(database)
         required_capabilities = {
@@ -2285,11 +2518,28 @@ class ExampleTester:
             for example in all_examples
             for requirement in example.get("requirements", [])
         }
+        if render_dir and (required_capabilities & RUNTIME_GDAL_CAPABILITIES):
+            required_capabilities.add("raster")
         capabilities = self.runtime_capabilities(database, required_capabilities)
+        server_gdal_drivers = None
+        if render_dir and capabilities.get("raster"):
+            rows = self.run_psql_query(
+                database,
+                "SELECT setting FROM pg_catalog.pg_settings WHERE name = 'postgis.gdal_enabled_drivers'",
+            )
+            if rows and rows[0] and isinstance(rows[0][0], str):
+                server_gdal_drivers = rows[0][0]
+        input_digest = (
+            visual_inputs_digest(self.xml_file, visual_config, gdal_drivers=server_gdal_drivers)
+            if render_dir else None
+        )
         unavailable_examples = [
             example for example in all_examples
             if not self.requirements_satisfied(example.get("requirements", []), capabilities)
         ]
+        incomplete_capabilities = self.incomplete_runtime_capabilities(
+            unavailable_examples, capabilities, render_dir=render_dir,
+        )
         # Documented-output figures are drawn from their recorded screen and never
         # touch a backend, so they are deliberately not capability filtered.
         documented_visuals = [
@@ -2378,7 +2628,12 @@ class ExampleTester:
             if render_dir:
                 visuals.extend(render_documented_visuals())
             if render_dir:
-                self.publish_visual_examples(render_dir, visuals, input_digest)
+                prev_incomplete = getattr(self, "_incomplete_capabilities", ())
+                self._incomplete_capabilities = incomplete_capabilities
+                try:
+                    self.publish_visual_examples(render_dir, visuals, input_digest)
+                finally:
+                    self._incomplete_capabilities = prev_incomplete
             print(f"manual example tests passed: {ran}")
             if unavailable_examples:
                 print(f"manual examples skipped for unavailable capabilities: {len(unavailable_examples)}")
@@ -2407,7 +2662,12 @@ class ExampleTester:
 
         if render_dir:
             visuals.extend(render_documented_visuals())
-            self.publish_visual_examples(render_dir, visuals, input_digest)
+            prev_incomplete = getattr(self, "_incomplete_capabilities", ())
+            self._incomplete_capabilities = incomplete_capabilities
+            try:
+                self.publish_visual_examples(render_dir, visuals, input_digest)
+            finally:
+                self._incomplete_capabilities = prev_incomplete
 
         print(f"manual example tests passed: {ran}")
         if unavailable_examples:
@@ -5537,7 +5797,9 @@ FROM rendered_and_edge_patches
             + "".join(legend_svg) + '\n</svg>\n'
         )
 
-    def publish_visual_examples(self, render_dir, visuals, input_digest):
+    def publish_visual_examples(self, render_dir, visuals, input_digest, incomplete_capabilities=None):
+        if incomplete_capabilities is None:
+            incomplete_capabilities = getattr(self, "_incomplete_capabilities", ())
         destination = Path(render_dir)
         destination.parent.mkdir(parents=True, exist_ok=True)
         temporary = Path(tempfile.mkdtemp(prefix=f".{destination.name}-", dir=destination.parent))
@@ -5574,10 +5836,13 @@ FROM rendered_and_edge_patches
             (temporary / "manifest.json").write_text(
                 json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8"
             )
-            manifest_root = ET.Element("visual-examples", {
+            manifest_attrs = {
                 "format-version": VISUAL_MANIFEST_VERSION,
                 "inputs-sha256": input_digest,
-            })
+            }
+            if incomplete_capabilities:
+                manifest_attrs["incomplete-capabilities"] = ",".join(sorted(incomplete_capabilities))
+            manifest_root = ET.Element("visual-examples", manifest_attrs)
             for item in manifest:
                 if item.get("native_output"):
                     native_output = ET.SubElement(manifest_root, "native-output", {
@@ -5659,6 +5924,11 @@ def parse_args():
     parser.add_argument("--render-dir", help="write SVG figures and native output metadata after a successful --run")
     parser.add_argument("--visual-config", default="", help="configured backend capabilities for the visual cache")
     parser.add_argument(
+        "--ignore-pgoptions",
+        action="store_true",
+        help="ignore PGOPTIONS when computing the visual cache key (for private runners that strip PG*)",
+    )
+    parser.add_argument(
         "--visual-only",
         action="store_true",
         help="run examples selected for figures or native output metadata",
@@ -5678,7 +5948,12 @@ def main():
 
     try:
         if args.check_visual_cache:
-            return 0 if visual_cache_matches(args.check_visual_cache, args.xml_file, args.visual_config) else 1
+            return 0 if visual_cache_matches(
+                args.check_visual_cache,
+                args.xml_file,
+                args.visual_config,
+                ignore_pgoptions=args.ignore_pgoptions,
+            ) else 1
 
         disabled_capabilities = {"sfcgal", "cgal"} if args.disable_sfcgal else ()
         tester = ExampleTester(args.xml_file, disabled_capabilities=disabled_capabilities)

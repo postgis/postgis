@@ -1,10 +1,11 @@
 # Visual Example Raster Fixtures
 
-Shared public-domain / CC0 GeoTIFF fixtures for manual visual examples (total: 5,310.8 KiB / 5.19 MiB across the seven GeoTIFF rasters).
+Shared public-domain / CC0 GeoTIFF fixtures for manual visual examples (total: 6,272.1 KiB / 6.13 MiB across the eight GeoTIFF rasters).
 
 | File | Dimensions | Bands & Type | Units & Compression | Size (KiB) | SRID | Source & Provenance | License |
 |---|---:|---|---|---:|---:|---|---|
 | `batumi_gebco.tif` | 1500×1000 | 1× `Int16` (`NoData=-32768`) | Elevation (m), `DEFLATE PREDICTOR=2` | 1368.2 | `EPSG:32637` | Copernicus DEM GLO-30 (30 m COG land) merged with GEBCO 2023 bathymetry (Batumi & eastern Black Sea) | Public Domain / Copernicus License |
+| `maui_topobathy.tif` | 1500×1000 | 1× `Int16` (`NoData=-32768`) | Elevation (m), `DEFLATE PREDICTOR=2` | 961.3 | `EPSG:32604` | NOAA NCEI CUDEM 1/9 and 1/3 arc-second bathymetric-topographic DEM merged with GEBCO 2023 offshore bathymetry (Maui Nui) | Public Domain |
 | `keda_drone_ortho.tif` | 1334×1003 | 4× `Byte` RGBA | 8-bit sRGB + binary alpha drone orthophoto, `WEBP Q=80` | 277.6 | `EPSG:32637` | Keda vineyard drone orthophoto by Darafei Praliaskouski | CC0 / Public Domain |
 | `keda_drone_dsm.tif` | 1334×1003 | 1× `Int16` (`NoData=-32768`) | Elevation (m), 6.0 m/px aligned 1:1 with `keda_drone_ortho.tif` (71–1012 m, includes 167-pixel interior NODATA hole), `DEFLATE PREDICTOR=2` | 394.4 | `EPSG:32637` | Calibrated Keda vineyard UAV DSM by Darafei Praliaskouski | CC0 / Public Domain |
 | `batumi_sentinel2_rgb.tif` | 2250×1500 | 3× `Byte` RGB (`NoData=0`) | 8-bit sRGB satellite imagery, `WEBP` lossless (`TILED=YES`) | 2652.2 | `EPSG:32637` | Copernicus Sentinel-2 L2A TCI (`2024-10-28`, S2A 37TFF/TFG/TGF/TGG, 38TKL/TKM) over Batumi & Adjara | Public Domain / Copernicus License |
