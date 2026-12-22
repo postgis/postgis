@@ -9,7 +9,7 @@ mkdir "$tmp/bin"
 cat > "$tmp/bin/pg_dump" <<'MOCK'
 #!/bin/sh
 if [ "${1-}" = --version ]; then
-    echo 'pg_dump (PostgreSQL) 19.0'
+    echo 'pg_dump (PostGIS mock) 19.0'
     exit 0
 fi
 exit 1
@@ -17,7 +17,7 @@ MOCK
 cat > "$tmp/bin/pg_restore" <<'MOCK'
 #!/bin/sh
 if [ "${1-}" = --version ]; then
-    echo 'pg_restore (PostgreSQL) 19.0'
+    echo 'pg_restore (PostGIS mock) 19.0'
 fi
 while [ "$#" -gt 0 ]; do
     if [ "$1" = "-L" ]; then
@@ -43,14 +43,14 @@ if is_windows_host; then
     cat > "$tmp/bin/pg_dump.cmd" <<'MOCK'
 @echo off
 if "%~1"=="--version" (
-    echo pg_dump (PostgreSQL) 19.0
+    echo pg_dump (PostGIS mock) 19.0
     exit /b 0
 )
 exit /b 1
 MOCK
     cat > "$tmp/bin/pg_restore.cmd" <<'MOCK'
 @echo off
-if "%~1"=="--version" echo pg_restore (PostgreSQL) 19.0
+if "%~1"=="--version" echo pg_restore (PostGIS mock) 19.0
 :loop
 if "%~1"=="" exit /b 0
 if "%~1"=="-L" (
@@ -65,7 +65,7 @@ MOCK
 #include <string.h>
 int main(int argc, char **argv) {
     if (argc > 1 && strcmp(argv[1], "--version") == 0) {
-        puts("pg_dump (PostgreSQL) 19.0");
+        puts("pg_dump (PostGIS mock) 19.0");
         return 0;
     }
     return 1;
@@ -80,7 +80,7 @@ int main(int argc, char **argv) {
     char buf[4096];
     size_t n;
     if (argc > 1 && strcmp(argv[1], "--version") == 0)
-        puts("pg_restore (PostgreSQL) 19.0");
+        puts("pg_restore (PostGIS mock) 19.0");
     for (i = 1; i < argc; i++) {
         if (strcmp(argv[i], "-L") == 0 && i + 1 < argc) {
             const char *dst = getenv("RESTORE_MANIFEST");
@@ -104,6 +104,11 @@ EOF
     compile_windows_mock "$tmp/pg_restore.c" "$tmp/bin/pg_restore.exe"
 fi
 
+# Convert Windows TMPDIR drive paths (e.g. E:/...) so colon-delimited POSIX PATH
+# does not split on the drive colon.
+mock_bin=$(posix_path "$tmp/bin")
+verify_mock_tools "$mock_bin"
+
 touch "$tmp/dump"
 cat > "$tmp/toc" <<'TOC'
 100; 0 0 COMMENT public PROCEDURE _addrasterconstraints(rastschema name, rasttable name, rastcolumn name, commit_between_constraints boolean, INOUT added boolean, VARIADIC constraints text[]) postgres
@@ -116,7 +121,7 @@ cat > "$tmp/toc" <<'TOC'
 107; 0 0 FUNCTION public st_sunposition(public.raster, timestamp with time zone) postgres
 TOC
 
-RESTORE_MANIFEST="$manifest_env" PATH="$tmp/bin:$PATH" "$restore" -L "$tmp/toc" -s public "$tmp/dump" >/dev/null
+RESTORE_MANIFEST="$manifest_env" PATH="$mock_bin:$PATH" "$restore" -L "$tmp/toc" -s public "$tmp/dump" >/dev/null
 
 if grep -q 'addrasterconstraints' "$tmp/dump.lst"; then
     echo 'postgis_restore failed to skip PostGIS PROCEDURE comment lines' >&2
