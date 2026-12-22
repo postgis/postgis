@@ -11143,7 +11143,7 @@ END;</programlisting>
 <para>Crop, single-band clipping, and all-band clipping.</para>
 <para>The figures above are generated from this section's example query.</para>
 
-<para>Crop a georeferenced 1334x1003 drone orthophoto mosaic (EPSG:32637; Keda vineyard flight by Darafei Praliaskouski, CC0) with irregular NODATA borders and two small interior NODATA holes (5,577 m² and 72 m²) to its largest interior rectangles using <xref linkend="ST_Polygon"/>, <xref linkend="ST_RemoveHoles"/>, <xref linkend="ST_MaximumInscribedRectangle"/>, <xref linkend="RT_ST_MakeEmptyRaster"/>, <xref linkend="RT_ST_ResampleToGrid"/>, <xref linkend="RT_ST_Draw"/>, and <function>ST_Clip</function>. The first panel overlays the strict zero-NODATA rectangles—axis-aligned (orange), freely oriented (cyan), and A4 <literal>sqrt(2):1</literal> landscape (magenta)—plus the larger freely oriented rectangle obtained after ignoring holes under 10,000 m² (yellow). Panels 2–4 show the zero-NODATA crops; panels 5–6 show the larger hole-ignoring crops, leaving only the small interior gaps transparent.</para>
+<para>Crop a georeferenced 1334x1003 Keda vineyard drone orthophoto mosaic (<literal>EPSG:32637</literal>) with irregular NODATA borders and two small interior NODATA holes (5,577 m² and 72 m²) to its largest interior rectangles using <xref linkend="ST_Polygon"/>, <xref linkend="ST_RemoveHoles"/>, <xref linkend="ST_MaximumInscribedRectangle"/>, <xref linkend="RT_ST_MakeEmptyRaster"/>, <xref linkend="RT_ST_ResampleToGrid"/>, <xref linkend="RT_ST_Draw"/>, and <function>ST_Clip</function>. The first panel overlays the strict zero-NODATA rectangles—axis-aligned (orange), freely oriented (cyan), and A4 <literal>sqrt(2):1</literal> landscape (magenta)—plus the larger freely oriented rectangle obtained after ignoring holes under 10,000 m² (yellow). Panels 2–4 show the zero-NODATA crops; panels 5–6 show the larger hole-ignoring crops, leaving only the small interior gaps transparent.</para>
 <programlisting language="sql"><![CDATA[WITH source AS MATERIALIZED (
   -- Load the RGBA GeoTIFF and treat transparent alpha pixels (band 4 = 0) as NODATA.
   SELECT ST_SetBandNoDataValue(:visual_fixture_keda_drone_ortho, 4, 0) AS rast
@@ -14990,7 +14990,7 @@ SELECT ST_Value(
 ) AS interpolated_value
 FROM foo;</programlisting>
 <screen role="text-primary">15</screen>
-                <para>Fill the 5,577 m² interior NODATA hole in the 6 m Keda UAV DSM (<xref linkend="RT_ST_Clip"/>; calibrated UAV DSM by Darafei Praliaskouski, CC0 / Public Domain) from its 17×17 neighborhood using <function>ST_InvDistWeight4ma</function> with <xref linkend="RT_ST_MapAlgebra"/>, then compare the before and after <xref linkend="RT_ST_HillShade"/> surfaces (NODATA highlighted in crimson).</para>
+                <para>Fill the 5,577 m² interior NODATA hole in the 6 m Keda UAV DSM (<xref linkend="RT_ST_Clip"/>) from its 17×17 neighborhood using <function>ST_InvDistWeight4ma</function> with <xref linkend="RT_ST_MapAlgebra"/>, then compare the before and after <xref linkend="RT_ST_HillShade"/> surfaces (NODATA highlighted in crimson).</para>
                 <programlisting language="sql"><![CDATA[WITH dsm AS MATERIALIZED (
     -- Load the 6 m Keda UAV DSM containing a real 167-pixel interior NODATA gap.
     SELECT :visual_fixture_keda_drone_dsm AS rast
@@ -15707,7 +15707,7 @@ SELECT ST_AsPNG(rast, 1) AS "source band",
                            1, '0:0,1:255', '8BUI')) AS "Canny (50, 100)"
 FROM source;</programlisting>
                     <screen xml:id="ST_EdgeDetect_compare" role="visual-primary">PNG image, 199 x 140 pixels | PNG image, 199 x 140 pixels | PNG image, 199 x 140 pixels | PNG image, 199 x 140 pixels</screen>
-                    <para>Highlight steep gorge cliffs and ridge breaks across the Keda vineyard UAV DSM (Darafei Praliaskouski, CC0 / Public Domain) by running Sobel <function>ST_EdgeDetect</function> over <xref linkend="RT_ST_HillShade"/> and styling gradient magnitudes with <xref linkend="RT_ST_ColorMap"/>.</para>
+                    <para>Highlight steep gorge cliffs and ridge breaks across the 6 m Keda UAV DSM by running Sobel <function>ST_EdgeDetect</function> over <xref linkend="RT_ST_HillShade"/> and styling gradient magnitudes with <xref linkend="RT_ST_ColorMap"/>.</para>
                     <programlisting language="sql"><![CDATA[WITH dsm AS (
     -- Downsample the 6 m UAV DSM to 667x502 to suppress micro-canopy noise.
     SELECT ST_Resize(:visual_fixture_keda_drone_dsm, 667, 502, 'Average') AS rast
@@ -15875,7 +15875,7 @@ CROSS JOIN foo t2
 WHERE ST_Intersects(t1.rast, t2.rast)
 GROUP BY t1.rast;
                     </programlisting>
-                    <para>Compute compass slope aspect across the Keda vineyard UAV DSM (Darafei Praliaskouski, CC0 / Public Domain) and render it with a cyclical <xref linkend="RT_ST_ColorMap"/> wrapping North (<literal>0°</literal>/<literal>360°</literal>, blue) through East (green), South (coral), and West (violet), with flat pixels (<literal>-1</literal>) in neutral gray.</para>
+                    <para>Compute compass slope aspect across the 6 m Keda UAV DSM and render it with a cyclical <xref linkend="RT_ST_ColorMap"/> wrapping North (<literal>0°</literal>/<literal>360°</literal>, blue) through East (green), South (coral), and West (violet), with flat pixels (<literal>-1</literal>) in neutral gray.</para>
                     <programlisting language="sql"><![CDATA[WITH dsm AS (
     -- Resize the 6 m UAV DSM to 800x601 while preserving irregular NODATA borders.
     SELECT ST_Resize(:visual_fixture_keda_drone_dsm, 800, 601, 'Bilinear') AS rast
@@ -16037,7 +16037,7 @@ CROSS JOIN foo t2
 WHERE ST_Intersects(t1.rast, t2.rast)
 GROUP BY t1.rast;
                     </programlisting>
-                    <para>Fuse the high-resolution Keda vineyard UAV DSM (Darafei Praliaskouski, CC0 / Public Domain) over resampled 30 m SRTM Adjara gorge elevations (NASA SRTM, Public Domain) using <xref linkend="RT_ST_Resample"/> and <xref linkend="RT_ST_Union"/>, then compare classic grayscale <function>ST_HillShade</function> with an elevation-tinted relief via <xref linkend="RT_ST_ColorMap"/> and <xref linkend="RT_ST_MapAlgebra"/>.</para>
+                    <para>Fuse the 6 m Keda UAV DSM over resampled 30 m SRTM gorge elevations using <xref linkend="RT_ST_Resample"/> and <xref linkend="RT_ST_Union"/>, then compare classic grayscale <function>ST_HillShade</function> with an elevation-tinted relief via <xref linkend="RT_ST_ColorMap"/> and <xref linkend="RT_ST_MapAlgebra"/>.</para>
                     <programlisting language="sql"><![CDATA[WITH srtm AS MATERIALIZED (
     -- Resample the 30 m SRTM gorge DEM to 800x600 as the surrounding terrain base.
     SELECT ST_Resample(:visual_fixture_keda_srtm_dem, 800, 600, NULL, NULL, 0, 0, 'Bilinear') AS rast
@@ -16194,7 +16194,7 @@ FROM image;</programlisting>
 ----------+-----
  6.777778 |   6
 (1 row)</screen>
-                    <para>Compare unsharp-mask (<literal>UMM</literal>) and Laplacian-of-Gaussian (<literal>LoG</literal>) <function>ST_Sharpen</function> filters on a 400×320 crop of the Keda UAV DSM <xref linkend="RT_ST_HillShade"/> (Darafei Praliaskouski, CC0 / Public Domain), trimming 3 border pixels after filtering to remove kernel edge effects.</para>
+                    <para>Compare unsharp-mask (<literal>UMM</literal>) and Laplacian-of-Gaussian (<literal>LoG</literal>) <function>ST_Sharpen</function> filters on a 400×320 crop of the Keda UAV DSM <xref linkend="RT_ST_HillShade"/>, trimming 3 border pixels after filtering to remove kernel edge effects.</para>
                     <programlisting language="sql"><![CDATA[WITH dsm AS MATERIALIZED (
     -- Load the 6 m Keda UAV DSM.
     SELECT :visual_fixture_keda_drone_dsm AS rast
@@ -16306,7 +16306,7 @@ ORDER BY ord;]]></programlisting>
 SELECT ST_Value(ST_Roughness(rast, 1, '32BF'), 3, 3) AS roughness
 FROM foo;</programlisting>
 <screen role="text-primary">13</screen>
-                    <para>Visualize local elevation range (<function>ST_Roughness</function>) across the Keda vineyard UAV DSM (Darafei Praliaskouski, CC0 / Public Domain) using <xref linkend="RT_ST_ColorMap"/> from smooth river terraces (cream) through moderate slopes (amber/red) to steep cliff bands (dark plum).</para>
+                    <para>Visualize local elevation range (<function>ST_Roughness</function>) across the 6 m Keda UAV DSM using <xref linkend="RT_ST_ColorMap"/> from smooth river terraces (cream) through moderate slopes (amber/red) to steep cliff bands (dark plum).</para>
                     <programlisting language="sql"><![CDATA[WITH dsm AS (
     -- Resize the 6 m UAV DSM to 800x601 while preserving NODATA boundaries.
     SELECT ST_Resize(:visual_fixture_keda_drone_dsm, 800, 601, 'Bilinear') AS rast
@@ -16458,7 +16458,7 @@ CROSS JOIN foo t2
 WHERE ST_Intersects(t1.rast, t2.rast)
 GROUP BY t1.rast;
                     </programlisting>
-                    <para>Compute terrain slope in degrees across the Keda vineyard UAV DSM (Darafei Praliaskouski, CC0 / Public Domain) and style it with <xref linkend="RT_ST_ColorMap"/> from flat valley floors (dark green, <literal>0°</literal>) through moderate hillsides (gold/orange) to steep gorge walls (crimson/plum, <literal>44°+</literal>).</para>
+                    <para>Compute terrain slope in degrees across the 6 m Keda UAV DSM and style it with <xref linkend="RT_ST_ColorMap"/> from flat valley floors (dark green, <literal>0°</literal>) through moderate hillsides (gold/orange) to steep gorge walls (crimson/plum, <literal>44°+</literal>).</para>
                     <programlisting language="sql"><![CDATA[WITH dsm AS (
     -- Resize the 6 m UAV DSM to 800x601 while preserving irregular NODATA margins.
     SELECT ST_Resize(:visual_fixture_keda_drone_dsm, 800, 601, 'Bilinear') AS rast
@@ -16540,7 +16540,7 @@ FROM colored;]]></programlisting>
 SELECT ST_Value(ST_TPI(rast, 1, '32BF'), 3, 3) AS tpi
 FROM foo;</programlisting>
 <screen role="text-primary">3.75</screen>
-                    <para>Compute the Topographic Position Index (<function>ST_TPI</function>) on an area-averaged Keda UAV DSM grid (Darafei Praliaskouski, CC0 / Public Domain) and render it with a diverging <xref linkend="RT_ST_ColorMap"/> highlighting incised gorge channels (blue) and ridge crests (crimson).</para>
+                    <para>Compute the Topographic Position Index (<function>ST_TPI</function>) on an area-averaged Keda UAV DSM grid and render it with a diverging <xref linkend="RT_ST_ColorMap"/> highlighting incised gorge channels (blue) and ridge crests (crimson).</para>
                     <programlisting language="sql"><![CDATA[WITH dsm AS (
     -- Average to ~30 m resolution so 3x3 TPI captures macro-ridges and stream gullies.
     SELECT ST_Resize(:visual_fixture_keda_drone_dsm, 267, 201, 'Average') AS rast
@@ -16625,7 +16625,7 @@ FROM colored;]]></programlisting>
 SELECT ST_Value(ST_TRI(rast, 1, '32BF'), 3, 3) AS tri
 FROM foo;</programlisting>
 <screen role="text-primary">5</screen>
-                    <para>Compute the Terrain Ruggedness Index (<function>ST_TRI</function>) across the Keda vineyard UAV DSM (Darafei Praliaskouski, CC0 / Public Domain) and style it with <xref linkend="RT_ST_ColorMap"/> from flat valley terraces (pale green) to rugged cliff faces (deep indigo).</para>
+                    <para>Compute the Terrain Ruggedness Index (<function>ST_TRI</function>) across the 6 m Keda UAV DSM and style it with <xref linkend="RT_ST_ColorMap"/> from flat valley terraces (pale green) to rugged cliff faces (deep indigo).</para>
                     <programlisting language="sql"><![CDATA[WITH dsm AS (
     -- Resize the 6 m UAV DSM to 800x601 while preserving NODATA boundaries.
     SELECT ST_Resize(:visual_fixture_keda_drone_dsm, 800, 601, 'Bilinear') AS rast
@@ -16741,7 +16741,7 @@ FROM colored;]]></programlisting>
     ST_AddBand(ST_MakeEmptyRaster(200, 400, 10, 10, 0.01, -0.005, 0, 0), '16BSI')
 )</programlisting>
 
-        <para>Sample valid elevation points around the 5,577 m² interior NODATA hole of the Keda UAV DSM (Darafei Praliaskouski, CC0 / Public Domain) and reconstruct the missing canyon slope with <function>ST_InterpolateRaster</function> (<literal>invdistnn</literal>), comparing before and after <xref linkend="RT_ST_HillShade"/> surfaces (NODATA highlighted in crimson).</para>
+        <para>Sample valid elevation points around the 5,577 m² interior NODATA hole of the 6 m Keda UAV DSM and reconstruct the missing canyon slope with <function>ST_InterpolateRaster</function> (<literal>invdistnn</literal>), comparing before and after <xref linkend="RT_ST_HillShade"/> surfaces (NODATA highlighted in crimson).</para>
         <programlisting language="sql"><![CDATA[WITH dsm AS MATERIALIZED (
     -- Load the 6 m Keda UAV DSM containing the interior NODATA hole.
     SELECT :visual_fixture_keda_drone_dsm AS rast
@@ -16911,7 +16911,7 @@ FROM dem_grid WHERE rid = 1
 SELECT geom, id, value
 FROM c;</programlisting>
 
-        <para>Fuse the Keda vineyard UAV DSM (Darafei Praliaskouski, CC0 / Public Domain) over resampled 30 m SRTM Adjara gorge elevations (NASA SRTM, Public Domain) via <xref linkend="RT_ST_Resample"/> and <xref linkend="RT_ST_Union"/>, extract 50 m minor and 200 m major <function>ST_Contour</function> lines, and burn them in order over warm <xref linkend="RT_ST_HillShade"/> relief with <xref linkend="RT_ST_Draw"/>.</para>
+        <para>Fuse the 6 m Keda UAV DSM over resampled 30 m SRTM gorge elevations via <xref linkend="RT_ST_Resample"/> and <xref linkend="RT_ST_Union"/>, extract 50 m minor and 200 m major <function>ST_Contour</function> lines, and burn them in order over warm <xref linkend="RT_ST_HillShade"/> relief with <xref linkend="RT_ST_Draw"/>.</para>
         <programlisting language="sql"><![CDATA[WITH srtm AS MATERIALIZED (
     -- Resample the 30 m SRTM gorge DEM to 800x600 as the surrounding base grid.
     SELECT ST_Resample(:visual_fixture_keda_srtm_dem, 800, 600, NULL, NULL, 0, 0, 'Bilinear') AS rast
