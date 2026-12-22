@@ -4274,6 +4274,15 @@ CREATE OR REPLACE FUNCTION _st_slope4ma(value double precision[][][], pos intege
 	END;
 	$$ LANGUAGE 'plpgsql' IMMUTABLE PARALLEL SAFE;
 
+CREATE OR REPLACE FUNCTION _st_slope(
+	rast raster, nband integer,
+	pixeltype text, units text, scale double precision,
+	interpolate_nodata boolean
+)
+	RETURNS raster
+	AS 'MODULE_PATHNAME', 'RASTER_slope'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
+
 -- Availability: 2.1.0
 CREATE OR REPLACE FUNCTION st_slope(
 	rast raster,
@@ -4299,10 +4308,9 @@ CREATE OR REPLACE FUNCTION st_slope(
 	BEGIN
 		_customextent := customextent;
 		IF _customextent IS NULL THEN
-			_extenttype := 'FIRST';
-		ELSE
-			_extenttype := 'CUSTOM';
+			RETURN @extschema@._st_slope(rast, nband, pixeltype, units, scale, interpolate_nodata);
 		END IF;
+		_extenttype := 'CUSTOM';
 
 		IF interpolate_nodata IS TRUE THEN
 			_rast := @extschema@.ST_MapAlgebra(
@@ -4350,7 +4358,7 @@ CREATE OR REPLACE FUNCTION st_slope(
 	interpolate_nodata boolean DEFAULT FALSE
 )
 	RETURNS raster
-	AS $$ SELECT @extschema@.ST_slope($1, $2, NULL::@extschema@.raster, $3, $4, $5, $6) $$
+	AS $$ SELECT @extschema@._st_slope($1, $2, $3, $4, $5, $6) $$
 	LANGUAGE 'sql' IMMUTABLE PARALLEL SAFE;
 
 -----------------------------------------------------------------------
@@ -4482,6 +4490,15 @@ CREATE OR REPLACE FUNCTION _st_aspect4ma(value double precision[][][], pos integ
 	END;
 	$$ LANGUAGE 'plpgsql' IMMUTABLE PARALLEL SAFE;
 
+CREATE OR REPLACE FUNCTION _st_aspect(
+	rast raster, nband integer,
+	pixeltype text, units text,
+	interpolate_nodata boolean
+)
+	RETURNS raster
+	AS 'MODULE_PATHNAME', 'RASTER_aspect'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
+
 -- Availability: 2.1.0
 CREATE OR REPLACE FUNCTION st_aspect(
 	rast raster,
@@ -4504,10 +4521,9 @@ CREATE OR REPLACE FUNCTION st_aspect(
 	BEGIN
 		_customextent := customextent;
 		IF _customextent IS NULL THEN
-			_extenttype := 'FIRST';
-		ELSE
-			_extenttype := 'CUSTOM';
+			RETURN @extschema@._st_aspect(rast, nband, pixeltype, units, interpolate_nodata);
 		END IF;
+		_extenttype := 'CUSTOM';
 
 		IF interpolate_nodata IS TRUE THEN
 			_rast := @extschema@.ST_MapAlgebra(
@@ -4551,7 +4567,7 @@ CREATE OR REPLACE FUNCTION st_aspect(
 	interpolate_nodata boolean DEFAULT FALSE
 )
 	RETURNS raster
-	AS $$ SELECT @extschema@.ST_aspect($1, $2, NULL::@extschema@.raster, $3, $4, $5) $$
+	AS $$ SELECT @extschema@._st_aspect($1, $2, $3, $4, $5) $$
 	LANGUAGE 'sql' IMMUTABLE PARALLEL SAFE;
 
 -----------------------------------------------------------------------
@@ -4762,6 +4778,17 @@ CREATE OR REPLACE FUNCTION _st_hillshade4ma(value double precision[][][], pos in
 	END;
 	$$ LANGUAGE 'plpgsql' IMMUTABLE PARALLEL SAFE;
 
+CREATE OR REPLACE FUNCTION _st_hillshade(
+	rast raster, nband integer,
+	pixeltype text,
+	azimuth double precision, altitude double precision,
+	max_bright double precision, scale double precision,
+	interpolate_nodata boolean
+)
+	RETURNS raster
+	AS 'MODULE_PATHNAME', 'RASTER_hillShade'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
+
 CREATE OR REPLACE FUNCTION st_hillshade(
 	rast raster, nband integer,
 	customextent raster,
@@ -4785,10 +4812,9 @@ CREATE OR REPLACE FUNCTION st_hillshade(
 	BEGIN
 		_customextent := customextent;
 		IF _customextent IS NULL THEN
-			_extenttype := 'FIRST';
-		ELSE
-			_extenttype := 'CUSTOM';
+			RETURN @extschema@._st_hillshade(rast, nband, pixeltype, azimuth, altitude, max_bright, scale, interpolate_nodata);
 		END IF;
+		_extenttype := 'CUSTOM';
 
 		IF interpolate_nodata IS TRUE THEN
 			_rast := @extschema@.ST_MapAlgebra(
@@ -4833,7 +4859,7 @@ CREATE OR REPLACE FUNCTION st_hillshade(
 	interpolate_nodata boolean DEFAULT FALSE
 )
 	RETURNS RASTER
-	AS $$ SELECT @extschema@.ST_hillshade($1, $2, NULL::@extschema@.raster, $3, $4, $5, $6, $7, $8) $$
+	AS $$ SELECT @extschema@._st_hillshade($1, $2, $3, $4, $5, $6, $7, $8) $$
 	LANGUAGE 'sql' IMMUTABLE PARALLEL SAFE;
 
 -----------------------------------------------------------------------
@@ -4925,6 +4951,14 @@ CREATE OR REPLACE FUNCTION _st_tpi4ma(value double precision[][][], pos integer[
 	END;
 	$$ LANGUAGE 'plpgsql' IMMUTABLE PARALLEL SAFE;
 
+CREATE OR REPLACE FUNCTION _st_tpi(
+	rast raster, nband integer,
+	pixeltype text, interpolate_nodata boolean
+)
+	RETURNS raster
+	AS 'MODULE_PATHNAME', 'RASTER_tpi'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
+
 CREATE OR REPLACE FUNCTION st_tpi(
 	rast raster, nband integer,
 	customextent raster,
@@ -4941,10 +4975,9 @@ CREATE OR REPLACE FUNCTION st_tpi(
 	BEGIN
 		_customextent := customextent;
 		IF _customextent IS NULL THEN
-			_extenttype := 'FIRST';
-		ELSE
-			_extenttype := 'CUSTOM';
+			RETURN @extschema@._st_tpi(rast, nband, pixeltype, interpolate_nodata);
 		END IF;
+		_extenttype := 'CUSTOM';
 
 		IF interpolate_nodata IS TRUE THEN
 			_rast := @extschema@.ST_MapAlgebra(
@@ -4976,7 +5009,7 @@ CREATE OR REPLACE FUNCTION st_tpi(
 	pixeltype text DEFAULT '32BF', interpolate_nodata boolean DEFAULT FALSE
 )
 	RETURNS RASTER
-	AS $$ SELECT @extschema@.ST_tpi($1, $2, NULL::@extschema@.raster, $3, $4) $$
+	AS $$ SELECT @extschema@._st_tpi($1, $2, $3, $4) $$
 	LANGUAGE 'sql' IMMUTABLE PARALLEL SAFE;
 
 -----------------------------------------------------------------------
@@ -5052,6 +5085,14 @@ CREATE OR REPLACE FUNCTION _st_roughness4ma(value double precision[][][], pos in
 	END;
 	$$ LANGUAGE 'plpgsql' IMMUTABLE PARALLEL SAFE;
 
+CREATE OR REPLACE FUNCTION _st_roughness(
+	rast raster, nband integer,
+	pixeltype text, interpolate_nodata boolean
+)
+	RETURNS raster
+	AS 'MODULE_PATHNAME', 'RASTER_roughness'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
+
 CREATE OR REPLACE FUNCTION st_roughness(
 	rast raster, nband integer,
 	customextent raster,
@@ -5068,10 +5109,9 @@ CREATE OR REPLACE FUNCTION st_roughness(
 	BEGIN
 		_customextent := customextent;
 		IF _customextent IS NULL THEN
-			_extenttype := 'FIRST';
-		ELSE
-			_extenttype := 'CUSTOM';
+			RETURN @extschema@._st_roughness(rast, nband, pixeltype, interpolate_nodata);
 		END IF;
+		_extenttype := 'CUSTOM';
 
 		IF interpolate_nodata IS TRUE THEN
 			_rast := @extschema@.ST_MapAlgebra(
@@ -5103,7 +5143,7 @@ CREATE OR REPLACE FUNCTION ST_roughness(
 	pixeltype text DEFAULT '32BF', interpolate_nodata boolean DEFAULT FALSE
 )
 	RETURNS RASTER
-	AS $$ SELECT @extschema@.ST_roughness($1, $2, NULL::@extschema@.raster, $3, $4) $$
+	AS $$ SELECT @extschema@._st_roughness($1, $2, $3, $4) $$
 	LANGUAGE 'sql' IMMUTABLE PARALLEL SAFE;
 
 -----------------------------------------------------------------------
@@ -5194,6 +5234,14 @@ CREATE OR REPLACE FUNCTION _st_tri4ma(value double precision[][][], pos integer[
 	END;
 	$$ LANGUAGE 'plpgsql' IMMUTABLE PARALLEL SAFE;
 
+CREATE OR REPLACE FUNCTION _st_tri(
+	rast raster, nband integer,
+	pixeltype text, interpolate_nodata boolean
+)
+	RETURNS raster
+	AS 'MODULE_PATHNAME', 'RASTER_tri'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
+
 CREATE OR REPLACE FUNCTION st_tri(
 	rast raster, nband integer,
 	customextent raster,
@@ -5210,10 +5258,9 @@ CREATE OR REPLACE FUNCTION st_tri(
 	BEGIN
 		_customextent := customextent;
 		IF _customextent IS NULL THEN
-			_extenttype := 'FIRST';
-		ELSE
-			_extenttype := 'CUSTOM';
+			RETURN @extschema@._st_tri(rast, nband, pixeltype, interpolate_nodata);
 		END IF;
+		_extenttype := 'CUSTOM';
 
 		IF interpolate_nodata IS TRUE THEN
 			_rast := @extschema@.ST_MapAlgebra(
@@ -5245,7 +5292,7 @@ CREATE OR REPLACE FUNCTION st_tri(
 	pixeltype text DEFAULT '32BF', interpolate_nodata boolean DEFAULT FALSE
 )
 	RETURNS RASTER
-	AS $$ SELECT @extschema@.ST_tri($1, $2, NULL::@extschema@.raster, $3, $4) $$
+	AS $$ SELECT @extschema@._st_tri($1, $2, $3, $4) $$
 	LANGUAGE 'sql' IMMUTABLE PARALLEL SAFE;
 
 -----------------------------------------------------------------------
