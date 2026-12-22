@@ -84,6 +84,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
  * New Features *
 
+ - GT-1641, [raster] Add bound expression parameters (params record)
+          with [p.<field>] placeholders across all expression-mode
+          ST_MapAlgebra overloads (Darafei Praliaskouski)
  - GT-1640, [raster] Add multidirectional boolean option to ST_HillShade for
           GDAL-compatible 4-direction illumination (Darafei Praliaskouski)
  - GT-1639, [raster] Add ST_RasterToWorld(raster, geometry) and

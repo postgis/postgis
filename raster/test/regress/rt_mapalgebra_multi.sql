@@ -358,3 +358,72 @@ SELECT 'wide-65535',
 	ST_Value(rast, 1, 1, 1),
 	ST_Value(rast, 1, 65535, 1)
 FROM out_r;
+
+-- Bound expression parameters on rastbandarg[] overload
+WITH r AS (
+	SELECT
+		ST_SetValue(ST_AddBand(ST_MakeEmptyRaster(2, 1, 0, 0, 1, -1, 0, 0, 0), 1, '32BF', 10, -999), 1, 2, 1, -999) AS a,
+		ST_AddBand(ST_MakeEmptyRaster(2, 1, 0, 0, 1, -1, 0, 0, 0), 1, '32BF', 20, -999) AS b
+)
+SELECT 'multi-params-nodataexpr',
+	ST_DumpValues(
+		ST_MapAlgebra(
+			ARRAY[ROW(a, 1), ROW(b, 1)]::rastbandarg[],
+			'32BF',
+			'[rast1] * [p.w1] + [rast2] * [P.W2]',
+			'FIRST',
+			'COALESCE([rast1], [p.nd]) + [rast2]',
+			w
+		),
+		1
+	)
+FROM r
+CROSS JOIN LATERAL (SELECT 0.5::float8 AS w1, 2.0::float8 AS w2, -5.0::float8 AS nd, b AS extra_rast) w
+UNION ALL
+SELECT 'multi-params-named-null-row',
+	ST_DumpValues(
+		ST_MapAlgebra(
+			ARRAY[ROW(a, 1), ROW(b, 1)]::rastbandarg[],
+			'32BF',
+			'CASE WHEN [p.f1] IS NULL THEN [rast2] * [p.f2] ELSE [p.f1] END /* [p.missing] */',
+			params => ROW(NULL::float8, 3.0::float8)
+		),
+		1
+	)
+FROM r
+UNION ALL
+SELECT 'multi-params-spi-fallback',
+	ST_DumpValues(
+		ST_MapAlgebra(
+			ARRAY[ROW(b, 1)]::rastbandarg[],
+			'32BF',
+			'(SELECT [rast1] + [p.f2] + length(''[p.missing]''))',
+			params => ROW(1.0::float8, 4.0::float8)
+		),
+		1
+	)
+FROM r
+ORDER BY 1;
+
+-- Bound parameter error cases on rastbandarg[] overload
+SELECT ST_MapAlgebra(
+	ARRAY[ROW(ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1), 1, '32BF', 1), 1)]::rastbandarg[],
+	'32BF', '[rast1] + [p.]', 'FIRST', NULL, ROW(1.0::float8)
+);
+SELECT ST_MapAlgebra(
+	ARRAY[ROW(ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1), 1, '32BF', 1), 1)]::rastbandarg[],
+	'32BF', '[rast1] + [p.missing]', 'FIRST', NULL, ROW(1.0::float8)
+);
+SELECT ST_MapAlgebra(
+	ARRAY[ROW(ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1), 1, '32BF', 1), 1)]::rastbandarg[],
+	'32BF', '[rast1]', 'FIRST', '[p.missing]', ROW(1.0::float8)
+);
+SELECT ST_MapAlgebra(
+	ARRAY[ROW(ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1), 1, '32BF', 1), 1)]::rastbandarg[],
+	'32BF', '[rast1] + [p.a]', 'FIRST', NULL, dup
+)
+FROM (SELECT 1.0::float8 AS a, 2.0::float8 AS a) dup;
+SELECT ST_MapAlgebra(
+	ARRAY[ROW(ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1), 1, '32BF', 1), 1)]::rastbandarg[],
+	'32BF', '[rast1] + [p.f1]', 'FIRST', NULL, ROW(NULL)
+);
