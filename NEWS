@@ -91,7 +91,7 @@ PostGIS 3.5.8dev
     (Darafei Praliaskouski)
   - #6158, GT-843, GH-1194, [raster] Accept valid small determinants in ST_Reskew
     (Waniya Badar, Darafei Praliaskouski)
-  - #5854, References #5918, [raster] Compute ST_Reskew dimensions
+  - #5854, #5918, [raster] Compute ST_Reskew dimensions
     deterministically (Paul Ramsey)
   - #5914, GT-718, GH-905, [raster] Interrupt skewed raster resampling
     (Darafei Praliaskouski)
@@ -491,7 +491,7 @@ PostGIS 3.5.8dev
   - GT-1033, [raster] Fix a NULL-band dereference in ST_Union
     (reported by Sven Klemm / Tiger Data; fixed by
     Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
-  - GT-848, [geography] Skip empty members in ST_Centroid, ST_DWithin,
+  - GT-848, [geography] Skip empty members in ST_DWithin,
     ST_Intersects, ST_DistanceSpheroid and ST_DistanceSphere with a radius
     (reported by Sven Klemm / Tiger Data; fixed by Darafei Praliaskouski)
   - OSSFuzz 525554772, avoid signed integer overflow (Even Rouault)
@@ -509,6 +509,15 @@ PostGIS 3.5.8dev
     (Darafei Praliaskouski)
   - GH-895, Qualify pg_class lookup during SRID/PROJ validation
     (Darafei Praliaskouski)
+  - GT-874, [raster] Bound histogram bin initialization for repeating widths
+    (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
+    Tiger Data, Darafei Praliaskouski)
+  - GT-885, Keep ST_ClusterKMeans radius splitting safe when squared distances
+    overflow (reported by Sven Klemm / Tiger Data;
+    fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+  - GT-813, Fix ST_LocateBetween error on an empty multilinestring with equal
+    measures; ST_LocateAlong now returns an empty multipoint for it
+    (Andrew Kroh)
 
 PostGIS 3.5.7
 2026/06/10
