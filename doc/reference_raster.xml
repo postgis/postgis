@@ -6549,6 +6549,27 @@ FROM aligned;</programlisting>
                         <funcdef>raster <function>ST_Draw</function></funcdef>
                         <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
                         <paramdef><type>geometry </type> <parameter>geom</parameter></paramdef>
+                        <paramdef><type>double precision[] </type> <parameter>band_values</parameter></paramdef>
+                        <paramdef><type>boolean </type> <parameter>keep_nodata</parameter></paramdef>
+                        <paramdef><type>boolean </type> <parameter>touched</parameter></paramdef>
+                        <paramdef><type>double precision </type> <parameter>opacity</parameter></paramdef>
+                    </funcprototype>
+
+                    <funcprototype>
+                        <funcdef>raster <function>ST_Draw</function></funcdef>
+                        <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                        <paramdef><type>geometry </type> <parameter>geom</parameter></paramdef>
+                        <paramdef><type>double precision[] </type> <parameter>band_values</parameter></paramdef>
+                        <paramdef><type>boolean </type> <parameter>keep_nodata</parameter></paramdef>
+                        <paramdef><type>boolean </type> <parameter>touched</parameter></paramdef>
+                        <paramdef><type>double precision </type> <parameter>opacity</parameter></paramdef>
+                        <paramdef><type>boolean </type> <parameter>antialias</parameter></paramdef>
+                    </funcprototype>
+
+                    <funcprototype>
+                        <funcdef>raster <function>ST_Draw</function></funcdef>
+                        <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                        <paramdef><type>geometry </type> <parameter>geom</parameter></paramdef>
                         <paramdef><type>double precision </type> <parameter>value</parameter></paramdef>
                     </funcprototype>
 
@@ -6567,6 +6588,27 @@ FROM aligned;</programlisting>
                         <paramdef><type>double precision </type> <parameter>value</parameter></paramdef>
                         <paramdef><type>boolean </type> <parameter>keep_nodata</parameter></paramdef>
                         <paramdef><type>boolean </type> <parameter>touched</parameter></paramdef>
+                    </funcprototype>
+
+                    <funcprototype>
+                        <funcdef>raster <function>ST_Draw</function></funcdef>
+                        <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                        <paramdef><type>geometry </type> <parameter>geom</parameter></paramdef>
+                        <paramdef><type>double precision </type> <parameter>value</parameter></paramdef>
+                        <paramdef><type>boolean </type> <parameter>keep_nodata</parameter></paramdef>
+                        <paramdef><type>boolean </type> <parameter>touched</parameter></paramdef>
+                        <paramdef><type>double precision </type> <parameter>opacity</parameter></paramdef>
+                    </funcprototype>
+
+                    <funcprototype>
+                        <funcdef>raster <function>ST_Draw</function></funcdef>
+                        <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                        <paramdef><type>geometry </type> <parameter>geom</parameter></paramdef>
+                        <paramdef><type>double precision </type> <parameter>value</parameter></paramdef>
+                        <paramdef><type>boolean </type> <parameter>keep_nodata</parameter></paramdef>
+                        <paramdef><type>boolean </type> <parameter>touched</parameter></paramdef>
+                        <paramdef><type>double precision </type> <parameter>opacity</parameter></paramdef>
+                        <paramdef><type>boolean </type> <parameter>antialias</parameter></paramdef>
                     </funcprototype>
                 </funcsynopsis>
             </refsynopsisdiv>
@@ -6599,6 +6641,18 @@ FROM aligned;</programlisting>
                     ignored; rows with <literal>NULL</literal> or empty <varname>geom</varname> or
                     <literal>NULL</literal>/empty <varname>band_values</varname> are skipped.
                     Returns <literal>NULL</literal> if no non-NULL <varname>rast</varname> is seen.
+                </para>
+                <para>
+                    <varname>opacity</varname> (default <literal>1.0</literal>, must be finite in
+                    <literal>[0, 1]</literal>) blends drawn colors over existing valid pixels using
+                    <literal>dst * (1 - alpha) + value * alpha</literal>, where
+                    <literal>alpha = coverage * opacity</literal>. When <varname>antialias</varname>
+                    is TRUE (default FALSE), pixel coverage is supersampled on a 4x4 subpixel grid
+                    inside the clipped geometry bounding box for smooth polygon and text edges.
+                    When <varname>keep_nodata</varname> is FALSE, existing NODATA pixels receive
+                    the drawn value directly when <literal>alpha &gt; 0</literal> without blending
+                    against the NODATA sentinel; <literal>NULL</literal> band values write NODATA
+                    when <literal>alpha &gt;= 0.5</literal>.
                 </para>
 
                 <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
@@ -6669,6 +6723,30 @@ ORDER BY grp;</programlisting>
 -------+--------------------------------
  left  | {{10,1,1},{10,1,1},{10,1,1}}
  right | {{1,1,20},{1,1,20},{1,1,20}}</screen>
+
+                <para>Blend a translucent shape with 4x4 antialiasing onto a raster.</para>
+                <programlisting language="sql">WITH canvas AS (
+    SELECT ST_AddBand(
+        ST_MakeEmptyRaster(4, 2, 0, 0, 1, -1, 0, 0, 0),
+        1, '8BUI', 20, 0
+    ) AS rast
+)
+SELECT ST_DumpValues(
+    ST_Draw(
+        rast,
+        ST_MakeEnvelope(0, -2, 2.5, 0, 0),
+        220,
+        false,
+        false,
+        0.5,
+        true
+    ),
+    1, false
+)
+FROM canvas;</programlisting>
+<screen role="text-primary">           st_dumpvalues
+------------------------------------
+ {{120,120,70,20},{120,120,70,20}}</screen>
             </refsection>
 
             <refsection>

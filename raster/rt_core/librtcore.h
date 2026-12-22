@@ -2082,6 +2082,39 @@ bool rt_raster_burn_geom(rt_raster rast,
 			 bool touched);
 
 /**
+ * Burn and alpha-blend a WKB geometry across the first nvals bands of rast in place.
+ *
+ * When opacity == 1.0 and antialias is false, delegates directly to rt_raster_burn_geom().
+ * Otherwise computes per-pixel coverage over the geometry's clipped pixel bounding box
+ * (at 4x4 subpixel resolution when antialias is true) and blends valid destination pixels
+ * using effective alpha = coverage * opacity.
+ *
+ * @param rast : destination raster modified in place
+ * @param wkb : OGC WKB geometry buffer (2D)
+ * @param wkb_len : byte length of the WKB geometry
+ * @param nvals : number of leading bands to update (1 .. numBands)
+ * @param vals : array of nvals pixel values to blend/write
+ * @param val_is_null : array of nvals flags; true writes band NODATA when alpha >= 0.5
+ * @param keep_nodata : if true, skip pixels that are currently NODATA in that band
+ * @param touched : if true, enable GDAL ALL_TOUCHED=TRUE rasterization
+ * @param opacity : finite blend factor in [0.0, 1.0]
+ * @param antialias : if true, supersample 4x4 subpixels per destination pixel
+ *
+ * @return true on success (including empty or non-overlapping geometry/raster),
+ *   false after raising an error via rterror()
+ */
+bool rt_raster_burn_geom_blend(rt_raster rast,
+			       const unsigned char *wkb,
+			       uint32_t wkb_len,
+			       uint32_t nvals,
+			       const double *vals,
+			       const bool *val_is_null,
+			       bool keep_nodata,
+			       bool touched,
+			       double opacity,
+			       bool antialias);
+
+/**
  * Return whether the rasters intersect. Errors are raised with rterror().
  *
  * @param rast1 : the first raster whose band will be tested

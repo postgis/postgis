@@ -84,6 +84,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * New Features *
 
+ - GT-1626, Add monospace option to ST_Letters for uniform tabular glyph spacing
+          and opacity/antialias overloads to ST_Draw for translucent 4x4
+          antialiased vector overlays (Darafei Praliaskouski)
  - GT-1624, [raster] Add ST_Draw aggregate to burn geometries with single or
           multi-band values onto a raster in input ORDER BY order
           (Darafei Praliaskouski)

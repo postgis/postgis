@@ -1511,6 +1511,7 @@ has an unknown SRID (as is the case by default).</para>
             <funcdef>geometry <function>ST_Letters</function></funcdef>
             <paramdef><type>text</type> <parameter> letters</parameter></paramdef>
             <paramdef choice="opt"><type>json</type> <parameter> font</parameter></paramdef>
+            <paramdef choice="opt"><type>boolean</type> <parameter> monospace</parameter></paramdef>
           </funcprototype>
          </funcsynopsis>
         </refsynopsisdiv>
@@ -1523,7 +1524,10 @@ has an unknown SRID (as is the case by default).</para>
 
             <para>The text is generated at the origin by default, so to reposition and resize the text, first apply the <code>ST_Scale</code> function and then apply the <code>ST_Translate</code> function.</para>
 
+            <para>If <varname>monospace</varname> is <literal>true</literal> (default <literal>false</literal>), glyphs are laid out on a fixed-width tabular grid sized from the <literal>'0'</literal> glyph (falling back to 70% of <literal>'m'</literal> width). Narrower glyphs such as <literal>'1'</literal> and <literal>':'</literal> are centered horizontally within each cell, wider glyphs are scaled horizontally to fit, and proportional distance kerning is disabled so digits and columns align identically across lines or frames.</para>
+
             <para role="availability" conformance="3.3.0">Availability: 3.3.0</para>
+            <para role="enhanced" conformance="3.8.0">Enhanced: 3.8.0 monospace parameter was added.</para>
         </refsection>
 
         <refsection>

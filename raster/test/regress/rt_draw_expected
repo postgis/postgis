@@ -15,3 +15,9 @@ err_srid|ST_Draw: Raster and geometry do not have the same SRID (4326 vs 3857)
 err_too_many_bands|ST_Draw: Number of band values (2) exceeds raster band count (1)
 err_zero_bands_scalar|ST_Draw: Number of band values (1) exceeds raster band count (0)
 err_2d_array|ST_Draw: band_values must be a one-dimensional array
+opacity_blend|{{220,70,70},{70,70,70}}|{{125,125,125},{125,125,125}}|{{NULL,120,120},{120,120,120}}|{{NULL,20,20},{20,20,20}}
+antialias_edges|{{120,120,70,20},{120,120,70,20}}|{{100,60,20,20},{20,20,20,20}}|{{NULL,NULL,NULL,20},{NULL,NULL,NULL,20}}|{{NULL,NULL,20,20},{NULL,NULL,20,20}}|{{20,20,20,20},{20,20,20,20}}
+hud_letters_aa|t|t|t|t
+err_opacity_neg|ST_Draw: opacity must be between 0 and 1
+err_opacity_gt1|ST_Draw: opacity must be between 0 and 1
+err_opacity_nan|ST_Draw: opacity must be between 0 and 1

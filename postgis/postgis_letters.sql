@@ -1,4 +1,6 @@
-CREATE OR REPLACE FUNCTION ST_Letters(letters text, font json DEFAULT NULL)
+-- Availability: 3.3.0
+-- Changed: 3.8.0 add monospace parameter
+CREATE OR REPLACE FUNCTION ST_Letters(letters text, font json DEFAULT NULL, monospace boolean DEFAULT false)
 RETURNS geometry
 AS
 $$
@@ -12,6 +14,7 @@ DECLARE
   text_height float8 = 100.0;
   width float8;
   m_width float8;
+  cell_width float8;
   spacing float8;
   dist float8;
   wordarr geometry[];
@@ -109,32 +112,55 @@ BEGIN
   m_width := ST_XMax(geom) - ST_XMin(geom);
   spacing := m_width / 12;
 
+  IF monospace THEN
+    -- Base tabular cell width on '0' so digits 0..9 sit unscaled on a uniform grid.
+    geom := ST_GeomFromTWKB(decode(font->>'0', 'base64'));
+    IF geom IS NOT NULL THEN
+      cell_width := (ST_XMax(geom) - ST_XMin(geom)) * 1.15;
+    END IF;
+    IF cell_width IS NULL OR cell_width <= 0 THEN
+      cell_width := m_width * 0.7 * 1.15;
+    END IF;
+  END IF;
+
   letterarray := regexp_split_to_array(replace(letters, ' ', E'\t'), E'');
   FOREACH letter IN ARRAY letterarray
   LOOP
     geom := ST_GeomFromTWKB(decode(font->>(letter), 'base64'));
     -- Chars are not already zeroed out, so do it now
     geom := ST_Translate(geom, -1 * ST_XMin(geom), 0.0);
-    -- unknown characters are treated as spaces
-    IF geom IS NULL THEN
-      -- spaces are a "quarter m" in width
-      width := m_width / 3.5;
-    ELSE
-      width := (ST_XMax(geom) - ST_XMin(geom));
-    END IF;
-    geom := ST_Translate(geom, position, 0.0);
-    -- Tighten up spacing when characters have a large gap
-    -- between them like Yo or To
-    adjustment := 0.0;
-    IF prevgeom IS NOT NULL AND geom IS NOT NULL THEN
-      dist = ST_Distance(prevgeom, geom);
-      IF dist > spacing THEN
-        adjustment = spacing - dist;
-        geom := ST_Translate(geom, adjustment, 0.0);
+    IF monospace THEN
+      IF geom IS NOT NULL THEN
+        width := ST_XMax(geom) - ST_XMin(geom);
+        IF width > cell_width THEN
+          geom := ST_Scale(geom, cell_width / width, 1.0);
+          width := cell_width;
+        END IF;
+        geom := ST_Translate(geom, position + (cell_width - width) / 2.0, 0.0);
       END IF;
+      position := position + cell_width + spacing;
+    ELSE
+      -- unknown characters are treated as spaces
+      IF geom IS NULL THEN
+        -- spaces are a "quarter m" in width
+        width := m_width / 3.5;
+      ELSE
+        width := (ST_XMax(geom) - ST_XMin(geom));
+      END IF;
+      geom := ST_Translate(geom, position, 0.0);
+      -- Tighten up spacing when characters have a large gap
+      -- between them like Yo or To
+      adjustment := 0.0;
+      IF prevgeom IS NOT NULL AND geom IS NOT NULL THEN
+        dist = ST_Distance(prevgeom, geom);
+        IF dist > spacing THEN
+          adjustment = spacing - dist;
+          geom := ST_Translate(geom, adjustment, 0.0);
+        END IF;
+      END IF;
+      prevgeom := geom;
+      position := position + width + spacing + adjustment;
     END IF;
-    prevgeom := geom;
-    position := position + width + spacing + adjustment;
     wordarr := array_append(wordarr, geom);
   END LOOP;
   -- apply the start point and scaling options
