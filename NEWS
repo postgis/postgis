@@ -240,6 +240,43 @@ PostGIS 3.4.7
     (Darafei Praliaskouski)
   - GH-1146, Reset interrupt callbacks when PostgreSQL clears
     cancellation state (Darafei Praliaskouski)
+  - GT-874, [raster] Bound histogram bin initialization for repeating widths
+    (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
+    Tiger Data, Darafei Praliaskouski)
+  - GT-885, Keep ST_ClusterKMeans radius splitting safe when squared distances
+    overflow (reported by Sven Klemm / Tiger Data;
+    fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+  - #6146, GT-807, Fix crash in ST_CombineBBox(box3d, geometry) with a NULL box
+    (Alexander Lakhin)
+  - #6147, GT-808, Fix crash in ST_AsFlatGeobuf() with a NULL row
+    (Alexander Lakhin)
+  - #6148, GT-809, Fix crash in ST_AsMVT() with a NULL row (Alexander Lakhin)
+  - GT-813, Fix ST_LocateBetween error on an empty multilinestring with equal
+    measures; ST_LocateAlong now returns an empty multipoint for it
+    (Andrew Kroh)
+  - GT-1005, ST_EstimatedExtent respects table privileges when reading spatial
+    statistics, and non-leakproof spatial operators use default selectivity
+    under row-level security or security-barrier views
+    (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
+    Tiger Data, Darafei Praliaskouski)
+  - GT-943, GT-1108, Legacy Estimated_Extent calls enforce table privileges,
+    including after upgrade (reported by Aleksander Alekseev / Tiger Data;
+    fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+  - GT-990, [raster] Respect the out-db setting in ST_FromGDALRaster input
+    (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+  - GT-857, [raster] Validate map-algebra callback signatures and privileges
+    (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
+    Tiger Data, Darafei Praliaskouski)
+  - GT-1003, [mvt] Skip empty line and ring point arrays during MVT encoding
+    (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
+    Tiger Data, Darafei Praliaskouski)
+  - #6063, GT-986, GT-1002, [upgrade] Keep application tables in other schemas
+    and tables named layer or topology when postgis_restore skips PostGIS
+    objects (reported by Robert Aussem; fixed by Darafei Praliaskouski)
+  - GT-837, GH-1195, GH-1197, GH-1198, Fix SP-GiST index correctness for EMPTY,
+    NaN, and mixed-dimension geometries (reported by Sven Klemm / Tiger Data;
+    fixed by Bilal Kahraman, Aleksander Alekseev / Tiger Data,
+    Darafei Praliaskouski)
 
 
 PostGIS 3.4.6
