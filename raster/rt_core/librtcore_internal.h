@@ -57,6 +57,18 @@ bool rt_band_write_masked(rt_band dst,
 
 void *rt_register_cleanup(void *state, size_t size, void (*cleanup)(void *));
 
+typedef struct rt_gdal_cleanup_node rt_gdal_cleanup_node;
+struct rt_gdal_cleanup_node {
+	void (*cleanup)(void *arg);
+	void *arg;
+	rt_gdal_cleanup_node *prev;
+	rt_gdal_cleanup_node *next;
+	bool registered;
+};
+
+void rt_util_gdal_register_open_cleanup(rt_gdal_cleanup_node *node, void (*cleanup)(void *), void *arg);
+void rt_util_gdal_unregister_open_cleanup(rt_gdal_cleanup_node *node);
+
 /* Returns 1 on success, 0 on invalid/degenerate grid, -1 on interrupt. */
 int rt_raster_compute_skewed_grid(rt_envelope extent,
 				  double skew[2],

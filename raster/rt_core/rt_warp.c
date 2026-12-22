@@ -297,10 +297,21 @@ _rti_warp_arg_destroy(_rti_warp_arg arg)
 	rtdealloc(arg);
 }
 
+/* Map PostGIS pixel types without a native GDAL equivalent on older GDAL to a lossless wider type. */
+static GDALDataType
+_rti_warp_gdal_datatype(rt_pixtype pt)
+{
+#if POSTGIS_GDAL_VERSION < 31100
+	if (pt == PT_16BF)
+		return GDT_Float32;
+#endif
+	return rt_util_pixtype_to_gdal_datatype(pt);
+}
+
 static bool
 _rti_warp_rasterio_alg(GDALResampleAlg resample_alg, rt_pixtype pt, GDALRIOResampleAlg *rio_alg)
 {
-	GDALDataType gdal_pt = rt_util_pixtype_to_gdal_datatype(pt);
+	GDALDataType gdal_pt = _rti_warp_gdal_datatype(pt);
 	if (gdal_pt == GDT_Unknown || rt_util_gdal_datatype_to_pixtype(gdal_pt) == PT_END)
 		return false;
 
@@ -392,6 +403,14 @@ _rti_warp_copy_nearest_pixel(uint8_t *dst_data,
 {
 	if (src_pt == PT_8BSI && out_pt == PT_16BSI)
 		((int16_t *)dst_data)[dst_idx] = (int16_t)((const int8_t *)src_data)[src_idx];
+	else if (src_pt == PT_16BF && out_pt == PT_32BF)
+	{
+		uint16_t raw;
+		float fval;
+		memcpy(&raw, src_data + src_idx * sizeof(raw), sizeof(raw));
+		fval = rt_util_float16_to_float(raw);
+		memcpy(dst_data + dst_idx * sizeof(fval), &fval, sizeof(fval));
+	}
 	else
 		memcpy(dst_data + dst_idx * pixbytes, src_data + src_idx * pixbytes, pixbytes);
 }
@@ -594,7 +613,7 @@ _rti_warp_try_rasterio(rt_raster raster,
 		GDALRIOResampleAlg rio_alg = GRIORA_NearestNeighbour;
 		_rti_warp_rasterio_alg(resample_alg, pt, &rio_alg);
 
-		GDALDataType gdal_pt = rt_util_pixtype_to_gdal_datatype(pt);
+		GDALDataType gdal_pt = _rti_warp_gdal_datatype(pt);
 		rt_pixtype out_pt = rt_util_gdal_datatype_to_pixtype(gdal_pt);
 		int pixbytes;
 		size_t band_bytes = 0;
@@ -624,11 +643,16 @@ _rti_warp_try_rasterio(rt_raster raster,
 
 		bool hasnodata = rt_band_get_hasnodata_flag(src_band) != FALSE;
 		double nodata = 0.0;
+		int idx;
 		if (hasnodata)
+		{
 			rt_band_get_nodata(src_band, &nodata);
-
-		double init_val = (!full_cover && hasnodata) ? nodata : 0.0;
-		int idx = rt_raster_generate_new_band(dst, out_pt, init_val, hasnodata ? 1 : 0, nodata, i);
+			idx = rt_raster_generate_nodata_band(dst, out_pt, nodata, i);
+		}
+		else
+		{
+			idx = rt_raster_generate_new_band(dst, out_pt, 0.0, 0, 0.0, i);
+		}
 		if (idx < 0)
 		{
 			if (err_msg && err_msg_sz > 0)
@@ -1438,7 +1462,7 @@ _rti_raster_gdal_warp(rt_raster raster,
 			return NULL;
 		}
 		pt = rt_band_get_pixtype(rtband);
-		gdal_pt = rt_util_pixtype_to_gdal_datatype(pt);
+		gdal_pt = _rti_warp_gdal_datatype(pt);
 		out_pt = rt_util_gdal_datatype_to_pixtype(gdal_pt);
 		if (out_pt == PT_END)
 		{
@@ -1540,7 +1564,7 @@ _rti_raster_gdal_warp(rt_raster raster,
 		}
 
 		pt = rt_band_get_pixtype(rtband);
-		gdal_pt = rt_util_pixtype_to_gdal_datatype(pt);
+		gdal_pt = _rti_warp_gdal_datatype(pt);
 		if (gdal_pt == GDT_Unknown)
 			rtwarn("rt_raster_gdal_warp: Unknown pixel type for band %d", i);
 

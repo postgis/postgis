@@ -2729,6 +2729,7 @@ int rt_util_gdal_configured(void);
 	register all GDAL drivers
 */
 int rt_util_gdal_register_all(int force_register_all);
+void rt_util_gdal_destroy_driver_manager(void);
 
 /*
 	is the driver registered?
