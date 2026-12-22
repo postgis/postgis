@@ -16616,7 +16616,7 @@ FROM ST_MoonPosition(
                 <refsection>
                     <title>Description</title>
 
-                    <para>Calculates whether each pixel of an elevation raster is directly lit by the sun or hidden in the shadow of higher terrain. Unlike <xref linkend="RT_ST_HillShade"/>, which only checks the slope of each pixel by itself, <function>ST_CastShadow</function> follows shadows cast across valleys by distant ridges and buildings.</para>
+                    <para>Calculates whether each pixel of an elevation raster is directly lit by a celestial light source (such as the sun or moon, computed with <xref linkend="RT_ST_SunPosition"/> or <xref linkend="RT_ST_MoonPosition"/>) or hidden in the shadow of higher terrain. Unlike <xref linkend="RT_ST_HillShade"/>, which only checks the slope of each pixel by itself, <function>ST_CastShadow</function> follows shadows cast across valleys by distant ridges and buildings.</para>
 
                     <para>Pixels in full shadow receive <literal>0</literal>, pixels in direct sunlight receive <varname>max_bright</varname> (default <literal>255</literal>), and NODATA pixels are kept unchanged.</para>
 
@@ -16651,108 +16651,69 @@ FROM dem;</programlisting>
 --------------------------+-------------------------------
  (1,"{{255,255,0,0,255}}") | (1,"{{255,255,0,127.5,255}}")
 (1 row)</screen>
-                    <para>Animate daylight cast shadows (06:00 to 19:00 on the June 21 solstice, 53.92N) across an urban block in Minsk
-                        from an aligned 6.5 cm UAV DSM and RGB orthophoto using <function>ST_CastShadow</function>, <xref linkend="RT_ST_HillShade"/>,
-                        single-pass N-raster <xref linkend="RT_ST_MapAlgebra_expr"/> compositing, and lossy <literal>QUALITY=80</literal> <xref linkend="RT_ST_AsWebP"/> compression.</para>
+                    <para>Animate daylight cast shadows (06:00 to 19:00 on the June 21 solstice) across the 6.5 cm Minsk urban DSM and RGB orthophoto using <xref linkend="RT_ST_SunPosition"/>, <function>ST_CastShadow</function>, <xref linkend="RT_ST_HillShade"/>, N-raster <xref linkend="RT_ST_MapAlgebra_expr"/> shading, <xref linkend="ST_Letters"/> + <xref linkend="RT_ST_Draw"/> antialiased HUD overlays, and <xref linkend="RT_ST_AsWebP"/> compression.</para>
                     <programlisting language="sql"><![CDATA[
-WITH raw AS MATERIALIZED (
-    -- 1. Downsample the full 1500x1000 fixtures to 480x320 for fast animation rendering.
-    SELECT ST_Resize(:visual_fixture_urban_dsm, 480, 320, 'Bilinear') AS dsm,
-           ST_Resize(:visual_fixture_urban_ortho, 480, 320, 'Bilinear') AS ortho
--- 2. Prepare 1x and 3x grids in the top-left corner for a crisp supersampled clock badge.
-), scene AS MATERIALIZED (
-    SELECT r.dsm,
-           r.ortho,
-           ST_MakeEmptyRaster(116, 28, ST_UpperLeftX(r.dsm) + 8 * ST_ScaleX(r.dsm),
-                              ST_UpperLeftY(r.dsm) + 8 * ST_ScaleY(r.dsm),
-                              ST_ScaleX(r.dsm), ST_ScaleY(r.dsm),
-                              0, 0, ST_SRID(r.dsm)) AS g1,
-           ST_MakeEmptyRaster(348, 84, ST_UpperLeftX(r.dsm) + 8 * ST_ScaleX(r.dsm),
-                              ST_UpperLeftY(r.dsm) + 8 * ST_ScaleY(r.dsm),
-                              ST_ScaleX(r.dsm) / 3.0, ST_ScaleY(r.dsm) / 3.0,
-                              0, 0, ST_SRID(r.dsm)) AS g3
-    FROM raw r
--- 3. Compute 45 sun direction vectors from 06:00 to 19:00 on June 21 (53.92N, decl +23.44, solar noon 12:30).
-), solar AS (
-    SELECT f, hr,
-           lpad(floor(hr)::int::text, 2, '0') || ':' || lpad((round((hr - floor(hr)) * 60.0)::int % 60)::text, 2, '0') AS hm,
-           -cos(radians(23.44)) * sin(radians(15.0 * (hr - 12.5))) AS sx,
-           cos(radians(53.92)) * sin(radians(23.44)) - sin(radians(53.92)) * cos(radians(23.44)) * cos(radians(15.0 * (hr - 12.5))) AS sy,
-           sin(radians(53.92)) * sin(radians(23.44)) + cos(radians(53.92)) * cos(radians(23.44)) * cos(radians(15.0 * (hr - 12.5))) AS sz
-    FROM generate_series(0, 44) AS f,
-         LATERAL (SELECT 6.0 + f * (13.0 / 44.0) AS hr) t
--- 4. Compute per-frame slope hillshade, soft-penumbra cast shadows (60 m reach), and 3x supersampled HUD mask.
+WITH scene AS MATERIALIZED (
+    -- Downsample 1500x1000 fixtures to 480x320 and define the top-left HUD pill box.
+    SELECT dsm, ortho,
+           ST_MakeEnvelope(ST_UpperLeftX(dsm) + 8 * ST_ScaleX(dsm), ST_UpperLeftY(dsm) + 36 * ST_ScaleY(dsm),
+                           ST_UpperLeftX(dsm) + 122 * ST_ScaleX(dsm), ST_UpperLeftY(dsm) + 8 * ST_ScaleY(dsm),
+                           ST_SRID(dsm)) AS pill
+    FROM (SELECT ST_Resize(:visual_fixture_urban_dsm, 480, 320, 'Bilinear') AS dsm,
+                 ST_Resize(:visual_fixture_urban_ortho, 480, 320, 'Bilinear') AS ortho) r
 ), lit AS MATERIALIZED (
-    SELECT s.f,
-           exp(-1.0 * power((alt_deg - 12.0) / 14.0, 2)) AS warm_w,
-           ST_HillShade(sc.dsm, 1, '32BF', az_deg, alt_deg, 1.0, 1.0) AS hs,
-           ST_CastShadow(sc.dsm, 1, '32BF', az_deg, alt_deg, 1.0, 1.0, 1.5, 60.0) AS sh,
-           ST_SetBandNoDataValue(ST_Resample(ST_SetBandNoDataValue(ST_AsRaster(
-               ST_SetSRID(ST_Translate(ST_Scale(ST_Letters(
-                   s.hm || ' ' || (ARRAY['N','NE','E','SE','S','SW','W','NW','N'])[1 + floor((az_deg + 22.5) / 45.0)::int]),
-                   0.18 * ST_ScaleX(sc.g1), 0.18 * abs(ST_ScaleY(sc.g1))),
-                   ST_UpperLeftX(sc.g1) + 5 * ST_ScaleX(sc.g1), ST_UpperLeftY(sc.g1) - 21 * abs(ST_ScaleY(sc.g1))),
-                   ST_SRID(sc.g1)),
-               sc.g3, '8BUI', 255, 0), NULL), sc.g1, 'Average'), NULL) AS hud
-    FROM solar s CROSS JOIN scene sc,
-         LATERAL (SELECT (degrees(atan2(s.sx, s.sy)) + 360.0)::numeric % 360 AS az_deg,
-                         GREATEST(8.0, degrees(asin(GREATEST(-1.0, LEAST(1.0, s.sz))))) AS alt_deg) ang
--- 5. Composite warm direct sun + cool sky ambient onto RGB orthophoto, then darken/label the HUD pill.
-), frames AS (
+    -- Compute 45 sun positions (06:00..19:00 UTC+3), hillshade, 60 m cast shadows, and monospace HUD text.
+    SELECT f,
+           exp(-power((GREATEST(8.0, sun.altitude) - 12.0) / 14.0, 2)) AS warm_w,
+           ST_HillShade(sc.dsm, 1, '32BF', sun.azimuth, GREATEST(8.0, sun.altitude), 1.0, 1.0) AS hs,
+           ST_CastShadow(sc.dsm, 1, '32BF', sun.azimuth, GREATEST(8.0, sun.altitude), 1.0, 1.0, 1.5, 60.0) AS sh,
+           ST_SetSRID(ST_Translate(ST_Scale(
+               ST_Letters(to_char(ts AT TIME ZONE '+03', 'HH24:MI') || ' ' ||
+                          (ARRAY['N','NE','E','SE','S','SW','W','NW','N'])[1 + floor((sun.azimuth + 22.5) / 45.0)::int],
+                          monospace => true),
+               0.18 * ST_ScaleX(sc.dsm), 0.18 * abs(ST_ScaleY(sc.dsm))),
+               ST_UpperLeftX(sc.dsm) + 14 * ST_ScaleX(sc.dsm), ST_UpperLeftY(sc.dsm) + 29 * ST_ScaleY(sc.dsm)),
+               ST_SRID(sc.dsm)) AS label
+    FROM scene sc, generate_series(0, 44) AS f,
+         LATERAL (SELECT '2025-06-21 06:00+03'::timestamptz + (f * 780.0 / 44.0) * interval '1 minute' AS ts) t,
+         LATERAL ST_SunPosition(sc.dsm, t.ts) AS sun
+), shaded AS (
+    -- Two-component physical relighting: Rayleigh cool sky ambient + low-sun warm direct beam (warm_w).
     SELECT l.f,
            ST_AddBand(NULL::raster, ARRAY(
                SELECT ST_SetBandNoDataValue(ST_MapAlgebra(
-                   ARRAY[ROW(sc.ortho, ch.b), ROW(l.hs, 1), ROW(l.sh, 1), ROW(l.hud, 1)]::rastbandarg[],
+                   ARRAY[ROW(sc.ortho, ch.b), ROW(l.hs, 1), ROW(l.sh, 1)]::rastbandarg[],
                    '8BUI',
-                   format('GREATEST(1, LEAST(255, round(((%s) * 0.32 + 8.0) * (1.0 - [rast4] / 255.0) + 252.0 * ([rast4] / 255.0))))', expr.px),
-                   'FIRST',
-                   format('GREATEST(1, LEAST(255, round(%s)))', expr.px)
+                   format('GREATEST(1, LEAST(255, round([rast1] * (%s + %s * COALESCE([rast2], 0.85) * COALESCE([rast3], 1.0)))))',
+                          ch.sky0 + ch.sky_w * l.warm_w, ch.sun0 + ch.sun_w * l.warm_w)
                ), NULL)
-               FROM (VALUES (1, 0.38, -0.04, 0.66, 0.16), (2, 0.41, -0.06, 0.64, 0.02), (3, 0.50, -0.04, 0.56, -0.16)) AS ch(b, a0, aw, s0, sw)
-               CROSS JOIN LATERAL (
-                   -- Direct light = hillshade * cast shadow; warm_w boosts red and reduces blue at low sun angles.
-                   SELECT format('[rast1] * (%s + %s * COALESCE([rast2], 0.85) * COALESCE([rast3], 1.0))',
-                                 ch.a0 + ch.aw * l.warm_w, ch.s0 + ch.sw * l.warm_w) AS px
-               ) AS expr
+               FROM (VALUES (1, 0.38, -0.04, 0.66,  0.16),
+                            (2, 0.41, -0.06, 0.64,  0.02),
+                            (3, 0.50, -0.04, 0.56, -0.16)) AS ch(b, sky0, sky_w, sun0, sun_w)
                ORDER BY ch.b
            ), 1) AS rast
     FROM lit l CROSS JOIN scene sc
+), frames AS (
+    -- Burn translucent HUD pill (0.68) and 4x4 antialiased monospace text (0.88).
+    SELECT s.f, d.rast
+    FROM shaded s JOIN lit l ON l.f = s.f CROSS JOIN scene sc,
+         LATERAL (SELECT ST_Draw(s.rast, h.geom, h.rgb, false, false, h.opacity, h.aa ORDER BY h.z) AS rast
+                  FROM (VALUES (1, sc.pill, ARRAY[14, 18, 24]::double precision[],   0.68, false),
+                               (2, l.label, ARRAY[252, 252, 252]::double precision[], 0.88, true)) AS h(z, geom, rgb, opacity, aa)) d
 )
--- 6. Encode the ordered frames into one looping lossy WebP animation (100 ms/frame).
 SELECT ST_AsWebP(rast, 100, ARRAY['LOSSLESS=NO', 'QUALITY=80', 'METHOD=0'] ORDER BY f) AS animation
 FROM frames;
 ]]></programlisting>
                     <screen xml:id="visual-st-castshadow-minsk-solar" role="visual-primary">Animated WebP image, 480 x 320 pixels</screen>
-                    <para>Animate full-day winter cast shadows (09:00 to 16:45 on January 30, 41.58N, UTC+4) sweeping across the Keda mountain gorge
-                        in Adjara, fusing the UAV DSM and surrounding 30 m SRTM ridges in SQL before shading with <function>ST_CastShadow</function> (soft <literal>1.5</literal> degree penumbra),
-                        <xref linkend="RT_ST_HillShade"/>, and <xref linkend="RT_ST_SkyViewFactor"/> cool sky-blue ambient occlusion.</para>
+                    <para>Animate full-day winter cast shadows (09:00 to 16:45 on January 30) sweeping across the Keda mountain gorge by fusing the 6 m Keda UAV DSM over the 30 m SRTM gorge DEM with <xref linkend="RT_ST_Composite"/> (<literal>2.5</literal> px feathering) before shading with <xref linkend="RT_ST_SunPosition"/>, <function>ST_CastShadow</function> (<literal>1.5</literal> degree penumbra), <xref linkend="RT_ST_HillShade"/>, <xref linkend="RT_ST_SkyViewFactor"/> ambient occlusion, and <xref linkend="RT_ST_Draw"/> antialiased <xref linkend="ST_Letters"/> overlays.</para>
                     <programlisting language="sql"><![CDATA[
-WITH grid AS MATERIALIZED (
-    -- 1. Resize the 30 m SRTM ridge DEM to 500x375 (~26 m/px) and resample the 6 m drone DSM onto it once.
-    SELECT g.srtm,
-           ST_Resample(:visual_fixture_keda_drone_dsm, g.srtm, 'Bilinear') AS dsm
-    FROM (SELECT ST_Resize(:visual_fixture_keda_srtm_dem, 500, 375, 'Bilinear') AS srtm) g
--- 2. Feather the irregular drone DSM edge over ~5 px using a blurred validity mask (0.55..0.95 ramp),
---    so the noisy perimeter blends seamlessly into the 30 m SRTM ridges with no cliff seam.
-), raw AS MATERIALIZED (
-    SELECT ST_MapAlgebra(
-        ARRAY[ROW(g.srtm, 1),
-              ROW(u.r, 1),
-              ROW(ST_Blur(ST_SetBandNoDataValue(m.r, NULL), 2.5), 1)]::rastbandarg[],
-        '32BF',
-        '[rast1] + ([rast2] - [rast1]) * GREATEST(0.0, LEAST(1.0, ([rast3] - 0.55) / 0.40))'
-    ) AS dem
-    FROM grid g
-    CROSS JOIN LATERAL (SELECT ST_Union(x, 'FIRST' ORDER BY ord) AS r
-                        FROM (VALUES (1, g.dsm), (2, g.srtm)) AS t(ord, x)) u
-    CROSS JOIN LATERAL (SELECT ST_Union(x, 'FIRST' ORDER BY ord) AS r
-                        FROM (VALUES (1, ST_SetBandNoDataValue(ST_MapAlgebra(g.dsm, 1, '32BF', '1.0', 0.0), 0.0)),
-                                     (2, ST_AddBand(ST_MakeEmptyRaster(g.srtm), 1, '32BF', 0.0, NULL))) AS t(ord, x)) m
--- 3. Precompute Sky-View Factor (3 km reach), autumn elevation albedo, and 1x/3x HUD badge grids once.
+WITH srtm AS MATERIALIZED (
+    SELECT ST_Resize(:visual_fixture_keda_srtm_dem, 500, 375, 'Bilinear') AS r
 ), scene AS MATERIALIZED (
-    SELECT r.dem,
-           ST_SkyViewFactor(r.dem, 1, '32BF', 16, 3000.0) AS svf,
-           ST_ColorMap(r.dem, 1,
+    -- Fuse 6 m UAV DSM over 30 m SRTM gorge via 2.5 px ST_Composite feathering; precompute SVF and albedo.
+    SELECT dem,
+           ST_SkyViewFactor(dem, 1, '32BF', 16, 3000.0) AS svf,
+           ST_ColorMap(dem, 1,
                '100% 222 216 206
                 1300 176 160 138
                 950  146 132 100
@@ -16761,71 +16722,138 @@ WITH grid AS MATERIALIZED (
                 160   94 110  76
                 0%    72  92  74
                 nv    72  92  74', 'INTERPOLATE') AS alb,
-           ST_MakeEmptyRaster(116, 28, ST_UpperLeftX(r.dem) + 8 * ST_ScaleX(r.dem),
-                              ST_UpperLeftY(r.dem) + 8 * ST_ScaleY(r.dem),
-                              ST_ScaleX(r.dem), ST_ScaleY(r.dem),
-                              0, 0, ST_SRID(r.dem)) AS g1,
-           ST_MakeEmptyRaster(348, 84, ST_UpperLeftX(r.dem) + 8 * ST_ScaleX(r.dem),
-                              ST_UpperLeftY(r.dem) + 8 * ST_ScaleY(r.dem),
-                              ST_ScaleX(r.dem) / 3.0, ST_ScaleY(r.dem) / 3.0,
-                              0, 0, ST_SRID(r.dem)) AS g3
-    FROM raw r
--- 4. Compute 45 winter sun vectors from 09:00 to 16:45 on Jan 30 (41.58N, decl -17.9, solar noon 13:26 UTC+4).
-), solar AS (
-    SELECT f, hr,
-           lpad(floor(hr)::int::text, 2, '0') || ':' || lpad((round((hr - floor(hr)) * 60.0)::int % 60)::text, 2, '0') AS hm,
-           -cos(radians(-17.9)) * sin(radians(15.0 * (hr - 13.43))) AS sx,
-           cos(radians(41.58)) * sin(radians(-17.9)) - sin(radians(41.58)) * cos(radians(-17.9)) * cos(radians(15.0 * (hr - 13.43))) AS sy,
-           sin(radians(41.58)) * sin(radians(-17.9)) + cos(radians(41.58)) * cos(radians(-17.9)) * cos(radians(15.0 * (hr - 13.43))) AS sz
-    FROM generate_series(0, 44) AS f,
-         LATERAL (SELECT 9.0 + f * (7.75 / 44.0) AS hr) t
--- 5. Compute per-frame hillshade, ridge cast shadows (1.5 deg penumbra, 6 km reach), and 3x supersampled clock HUD.
+           ST_MakeEnvelope(ST_UpperLeftX(dem) + 8 * ST_ScaleX(dem), ST_UpperLeftY(dem) + 36 * ST_ScaleY(dem),
+                           ST_UpperLeftX(dem) + 122 * ST_ScaleX(dem), ST_UpperLeftY(dem) + 8 * ST_ScaleY(dem),
+                           ST_SRID(dem)) AS pill
+    FROM (
+        SELECT ST_Composite(r, 'over', 1.0, 2.5 ORDER BY z) AS dem
+        FROM (SELECT 1 AS z, r FROM srtm
+              UNION ALL
+              SELECT 2 AS z, ST_Resample(:visual_fixture_keda_drone_dsm, srtm.r, 'Bilinear') FROM srtm) layers
+    ) fused
 ), lit AS MATERIALIZED (
-    SELECT s.f,
-           exp(-1.0 * power((alt_deg - 10.0) / 14.0, 2)) AS warm_w,
-           ST_HillShade(sc.dem, 1, '32BF', az_deg, alt_deg, 1.0, 1.0) AS hs,
-           ST_CastShadow(sc.dem, 1, '32BF', az_deg, alt_deg, 1.0, 1.0, 1.5, 6000.0) AS sh,
-           ST_SetBandNoDataValue(ST_Resample(ST_SetBandNoDataValue(ST_AsRaster(
-               ST_SetSRID(ST_Translate(ST_Scale(ST_Letters(
-                   s.hm || ' ' || (ARRAY['N','NE','E','SE','S','SW','W','NW','N'])[1 + floor((az_deg + 22.5) / 45.0)::int]),
-                   0.18 * ST_ScaleX(sc.g1), 0.18 * abs(ST_ScaleY(sc.g1))),
-                   ST_UpperLeftX(sc.g1) + 5 * ST_ScaleX(sc.g1), ST_UpperLeftY(sc.g1) - 21 * abs(ST_ScaleY(sc.g1))),
-                   ST_SRID(sc.g1)),
-               sc.g3, '8BUI', 255, 0), NULL), sc.g1, 'Average'), NULL) AS hud
-    FROM solar s CROSS JOIN scene sc,
-         LATERAL (SELECT (degrees(atan2(s.sx, s.sy)) + 360.0)::numeric % 360 AS az_deg,
-                         GREATEST(5.0, degrees(asin(GREATEST(-1.0, LEAST(1.0, s.sz))))) AS alt_deg) ang
--- 6. Shade RGB albedo with warm sunlit slopes, SVF-modulated cool sky-blue shadows, and crisp HUD badge.
-), frames AS (
+    -- Compute 45 winter sun vectors (09:00..16:45 UTC+4), hillshade, 6 km cast shadows, and monospace HUD text.
+    SELECT f,
+           exp(-power((GREATEST(5.0, sun.altitude) - 10.0) / 14.0, 2)) AS warm_w,
+           ST_HillShade(sc.dem, 1, '32BF', sun.azimuth, GREATEST(5.0, sun.altitude), 1.0, 1.0) AS hs,
+           ST_CastShadow(sc.dem, 1, '32BF', sun.azimuth, GREATEST(5.0, sun.altitude), 1.0, 1.0, 1.5, 6000.0) AS sh,
+           ST_SetSRID(ST_Translate(ST_Scale(
+               ST_Letters(to_char(ts AT TIME ZONE '+04', 'HH24:MI') || ' ' ||
+                          (ARRAY['N','NE','E','SE','S','SW','W','NW','N'])[1 + floor((sun.azimuth + 22.5) / 45.0)::int],
+                          monospace => true),
+               0.18 * ST_ScaleX(sc.dem), 0.18 * abs(ST_ScaleY(sc.dem))),
+               ST_UpperLeftX(sc.dem) + 14 * ST_ScaleX(sc.dem), ST_UpperLeftY(sc.dem) + 29 * ST_ScaleY(sc.dem)),
+               ST_SRID(sc.dem)) AS label
+    FROM scene sc, generate_series(0, 44) AS f,
+         LATERAL (SELECT '2025-01-30 09:00+04'::timestamptz + (f * 465.0 / 44.0) * interval '1 minute' AS ts) t,
+         LATERAL ST_SunPosition(sc.dem, t.ts) AS sun
+), shaded AS (
+    -- Rayleigh sky dome (attenuated by SVF), warm low-sun direct beam, and additive shadow haze [4, 10, 24].
     SELECT l.f,
            ST_AddBand(NULL::raster, ARRAY(
                SELECT ST_SetBandNoDataValue(ST_MapAlgebra(
-                   ARRAY[ROW(sc.alb, ch.b), ROW(l.hs, 1), ROW(l.sh, 1), ROW(sc.svf, 1), ROW(l.hud, 1)]::rastbandarg[],
+                   ARRAY[ROW(sc.alb, ch.b), ROW(l.hs, 1), ROW(l.sh, 1), ROW(sc.svf, 1)]::rastbandarg[],
                    '8BUI',
-                   format('GREATEST(1, LEAST(255, round(((%s) * 0.32 + 8.0) * (1.0 - [rast5] / 255.0) + 252.0 * ([rast5] / 255.0))))', expr.px),
-                   'FIRST',
-                   format('GREATEST(1, LEAST(255, round(%s)))', expr.px)
+                   format('GREATEST(1, LEAST(255, round([rast1] * ((%s) * (0.32 + 0.68 * COALESCE([rast4], 1.0)) + (%s) * COALESCE([rast2], 0.85) * COALESCE([rast3], 1.0)) + %s * (1.0 - COALESCE([rast3], 1.0)))))',
+                          ch.sky0 + ch.sky_w * l.warm_w, ch.sun0 + ch.sun_w * l.warm_w, ch.haze)
                ), NULL)
-               FROM (VALUES (1, 0.30, -0.04, 0.86, 0.16), (2, 0.43, -0.05, 0.76, 0.04), (3, 0.66, -0.04, 0.58, -0.16)) AS ch(b, a0, aw, s0, sw)
-               CROSS JOIN LATERAL (
-                   -- Ambient sky light is attenuated by SVF; cast-shadow pixels receive a subtle cool atmospheric fill (4, 10, 24).
-                   SELECT format('[rast1] * ((%s) * (0.32 + 0.68 * COALESCE([rast4], 1.0)) + (%s) * COALESCE([rast2], 0.85) * COALESCE([rast3], 1.0)) + %s * (1.0 - COALESCE([rast3], 1.0))',
-                                 ch.a0 + ch.aw * l.warm_w, ch.s0 + ch.sw * l.warm_w, CASE ch.b WHEN 1 THEN 4 WHEN 2 THEN 10 ELSE 24 END) AS px
-               ) AS expr
+               FROM (VALUES (1, 0.30, -0.04, 0.86,  0.16,  4),
+                            (2, 0.43, -0.05, 0.76,  0.04, 10),
+                            (3, 0.66, -0.04, 0.58, -0.16, 24)) AS ch(b, sky0, sky_w, sun0, sun_w, haze)
                ORDER BY ch.b
            ), 1) AS rast
     FROM lit l CROSS JOIN scene sc
+), frames AS (
+    SELECT s.f, d.rast
+    FROM shaded s JOIN lit l ON l.f = s.f CROSS JOIN scene sc,
+         LATERAL (SELECT ST_Draw(s.rast, h.geom, h.rgb, false, false, h.opacity, h.aa ORDER BY h.z) AS rast
+                  FROM (VALUES (1, sc.pill, ARRAY[14, 18, 24]::double precision[],   0.68, false),
+                               (2, l.label, ARRAY[252, 252, 252]::double precision[], 0.88, true)) AS h(z, geom, rgb, opacity, aa)) d
 )
--- 7. Encode the ordered frames into one looping lossy WebP animation (110 ms/frame).
 SELECT ST_AsWebP(rast, 110, ARRAY['LOSSLESS=NO', 'QUALITY=80', 'METHOD=0'] ORDER BY f) AS animation
 FROM frames;
 ]]></programlisting>
                     <screen xml:id="visual-st-castshadow-keda-gorge" role="visual-primary">Animated WebP image, 500 x 375 pixels</screen>
+                    <para>Animate moonlit night cast shadows across the Keda mountain gorge during the January 13–14, 2025 full moon (<literal>19:30</literal> to <literal>06:30 UTC+4</literal>), using <xref linkend="RT_ST_MoonPosition"/> (<varname>azimuth</varname>, <varname>altitude</varname>, and <varname>illumination</varname>) to drive cool silver-blue <function>ST_CastShadow</function> and <xref linkend="RT_ST_HillShade"/> over <xref linkend="RT_ST_SkyViewFactor"/> ambient occlusion.</para>
+                    <programlisting language="sql"><![CDATA[
+WITH srtm AS MATERIALIZED (
+    SELECT ST_Resize(:visual_fixture_keda_srtm_dem, 500, 375, 'Bilinear') AS r
+), scene AS MATERIALIZED (
+    -- Fuse 6 m UAV DSM over 30 m SRTM gorge via 2.5 px ST_Composite feathering; precompute SVF and albedo.
+    SELECT dem,
+           ST_SkyViewFactor(dem, 1, '32BF', 16, 3000.0) AS svf,
+           ST_ColorMap(dem, 1,
+               '100% 216 222 232
+                1300 156 164 176
+                950  114 126 122
+                650   88 106  98
+                380   96 108  90
+                160   74  92  88
+                0%    56  74  78
+                nv    56  74  78', 'INTERPOLATE') AS alb,
+           ST_MakeEnvelope(ST_UpperLeftX(dem) + 8 * ST_ScaleX(dem), ST_UpperLeftY(dem) + 36 * ST_ScaleY(dem),
+                           ST_UpperLeftX(dem) + 190 * ST_ScaleX(dem), ST_UpperLeftY(dem) + 8 * ST_ScaleY(dem),
+                           ST_SRID(dem)) AS pill
+    FROM (
+        SELECT ST_Composite(r, 'over', 1.0, 2.5 ORDER BY z) AS dem
+        FROM (SELECT 1 AS z, r FROM srtm
+              UNION ALL
+              SELECT 2 AS z, ST_Resample(:visual_fixture_keda_drone_dsm, srtm.r, 'Bilinear') FROM srtm) layers
+    ) fused
+), lit AS MATERIALIZED (
+    -- Sample 36 topocentric full-moon positions (19:30..06:30 UTC+4) with illumination-weighted moonlight.
+    SELECT f,
+           GREATEST(0.0, moon.illumination) AS illum,
+           ST_HillShade(sc.dem, 1, '32BF', moon.azimuth, GREATEST(5.0, moon.altitude), 1.0, 1.0) AS hs,
+           ST_CastShadow(sc.dem, 1, '32BF', moon.azimuth, GREATEST(5.0, moon.altitude), 1.0, 1.0, 2.0, 6000.0) AS sh,
+           ST_SetSRID(ST_Translate(ST_Scale(
+               ST_Letters(to_char(ts AT TIME ZONE '+04', 'HH24:MI') || ' ' ||
+                          (ARRAY['N','NE','E','SE','S','SW','W','NW','N'])[1 + floor((moon.azimuth + 22.5) / 45.0)::int] ||
+                          ' ' || round(moon.illumination * 100)::int || ' PCT',
+                          monospace => true),
+               0.18 * ST_ScaleX(sc.dem), 0.18 * abs(ST_ScaleY(sc.dem))),
+               ST_UpperLeftX(sc.dem) + 14 * ST_ScaleX(sc.dem), ST_UpperLeftY(sc.dem) + 29 * ST_ScaleY(sc.dem)),
+               ST_SRID(sc.dem)) AS label
+    FROM scene sc, generate_series(0, 35) AS f,
+         LATERAL (SELECT '2025-01-13 19:30+04'::timestamptz + (f * 660.0 / 35.0) * interval '1 minute' AS ts) t,
+         LATERAL ST_MoonPosition(sc.dem, t.ts) AS moon
+), shaded AS (
+    -- Midnight blue sky ambient (SVF-attenuated) + cool silver-blue direct moonlight scaled by disk illumination.
+    SELECT l.f,
+           ST_AddBand(NULL::raster, ARRAY(
+               SELECT ST_SetBandNoDataValue(ST_MapAlgebra(
+                   ARRAY[ROW(sc.alb, ch.b), ROW(l.hs, 1), ROW(l.sh, 1), ROW(sc.svf, 1)]::rastbandarg[],
+                   '8BUI',
+                   format('GREATEST(1, LEAST(255, round([rast1] * (%s * (0.30 + 0.70 * COALESCE([rast4], 1.0)) + %s * COALESCE([rast2], 0.85) * COALESCE([rast3], 1.0)) + %s * (1.0 - COALESCE([rast3], 1.0)))))',
+                          ch.sky, ch.moon * l.illum, ch.haze)
+               ), NULL)
+               FROM (VALUES (1, 0.10, 0.72,  2),
+                            (2, 0.16, 0.84,  6),
+                            (3, 0.30, 1.04, 18)) AS ch(b, sky, moon, haze)
+               ORDER BY ch.b
+           ), 1) AS rast
+    FROM lit l CROSS JOIN scene sc
+), frames AS (
+    SELECT s.f, d.rast
+    FROM shaded s JOIN lit l ON l.f = s.f CROSS JOIN scene sc,
+         LATERAL (SELECT ST_Draw(s.rast, h.geom, h.rgb, false, false, h.opacity, h.aa ORDER BY h.z) AS rast
+                  FROM (VALUES (1, sc.pill, ARRAY[8, 12, 22]::double precision[],    0.72, false),
+                               (2, l.label, ARRAY[224, 236, 255]::double precision[], 0.90, true)) AS h(z, geom, rgb, opacity, aa)) d
+)
+SELECT ST_AsWebP(rast, 120, ARRAY['LOSSLESS=NO', 'QUALITY=80', 'METHOD=0'] ORDER BY f) AS animation
+FROM frames;
+]]></programlisting>
+                    <screen xml:id="visual-st-castshadow-keda-moon" role="visual-primary">Animated WebP image, 500 x 375 pixels</screen>
                 </refsection>
 
                 <refsection>
                     <title>See Also</title>
                     <para>
+                        <xref linkend="RT_ST_SunPosition"/>,
+                        <xref linkend="RT_ST_MoonPosition"/>,
+                        <xref linkend="RT_ST_Composite"/>,
+                        <xref linkend="RT_ST_Draw"/>,
+                        <xref linkend="ST_Letters"/>,
                         <xref linkend="RT_ST_HillShade"/>,
                         <xref linkend="RT_ST_SkyViewFactor"/>,
                         <xref linkend="RT_ST_Slope"/>,
@@ -16895,34 +16923,25 @@ FROM dems;</programlisting>
 ----------+---------
         1 |  0.3578
 (1 row)</screen>
-                    <para>Four-panel comparison of <function>ST_SkyViewFactor</function> across an urban block in Minsk (top row, 40 m search radius)
-                        and the Keda mountain gorge in Adjara (bottom row, 3 km search radius, fusing the 6 m UAV DSM onto 30 m SRTM ridges in SQL): raw SVF (left), Minsk orthophoto with SVF ambient occlusion
-                        (top right), and Keda terrain relief combining <xref linkend="RT_ST_HillShade"/> and SVF ambient occlusion (bottom right).</para>
+                    <para>Four-panel comparison of <function>ST_SkyViewFactor</function> across the Minsk urban block (top row, 40 m search radius)
+                        and the Keda mountain gorge (bottom row, 3 km search radius, fusing the 6 m UAV DSM onto 30 m SRTM ridges with <xref linkend="RT_ST_Composite"/>): raw SVF (left), Minsk orthophoto with SVF ambient occlusion
+                        (top right), and Keda terrain relief combining <xref linkend="RT_ST_HillShade"/> and SVF ambient occlusion (bottom right), labeled with <xref linkend="ST_Letters"/> and <xref linkend="RT_ST_Draw"/>.</para>
                     <programlisting language="sql"><![CDATA[
-WITH raw AS MATERIALIZED (
-    -- 1. Resize the urban fixtures (3:2) and SRTM gorge DEM (4:3) to crisp 600 px-wide panel grids.
-    SELECT g.udsm, g.uortho, g.ksrtm,
-           ST_Resample(:visual_fixture_keda_drone_dsm, g.ksrtm, 'Bilinear') AS kdsm
-    FROM (SELECT ST_Resize(:visual_fixture_urban_dsm, 600, 400, 'Bilinear') AS udsm,
-                 ST_Resize(:visual_fixture_urban_ortho, 600, 400, 'Bilinear') AS uortho,
-                 ST_Resize(:visual_fixture_keda_srtm_dem, 600, 450, 'Bilinear') AS ksrtm) g
--- 2. Feather the Keda drone DSM perimeter into the SRTM ridges with a blurred validity mask (no seam).
+WITH ksrtm AS MATERIALIZED (
+    -- Resize the 30 m SRTM gorge DEM to 600x450 (4:3) to match the bottom-row panel grid.
+    SELECT ST_Resize(:visual_fixture_keda_srtm_dem, 600, 450, 'Bilinear') AS r
 ), src AS MATERIALIZED (
-    SELECT r.udsm, r.uortho,
-           ST_MapAlgebra(
-               ARRAY[ROW(r.ksrtm, 1),
-                     ROW(u.r, 1),
-                     ROW(ST_Blur(ST_SetBandNoDataValue(m.r, NULL), 2.5), 1)]::rastbandarg[],
-               '32BF',
-               '[rast1] + ([rast2] - [rast1]) * GREATEST(0.0, LEAST(1.0, ([rast3] - 0.55) / 0.40))'
-           ) AS kdem
-    FROM raw r
-    CROSS JOIN LATERAL (SELECT ST_Union(x, 'FIRST' ORDER BY ord) AS r
-                        FROM (VALUES (1, r.kdsm), (2, r.ksrtm)) AS t(ord, x)) u
-    CROSS JOIN LATERAL (SELECT ST_Union(x, 'FIRST' ORDER BY ord) AS r
-                        FROM (VALUES (1, ST_SetBandNoDataValue(ST_MapAlgebra(r.kdsm, 1, '32BF', '1.0', 0.0), 0.0)),
-                                     (2, ST_AddBand(ST_MakeEmptyRaster(r.ksrtm), 1, '32BF', 0.0, NULL))) AS t(ord, x)) m
--- 3. Compute 16-direction SVF (40 m urban / 3 km gorge reach), Keda hillshade, and autumn elevation palette.
+    -- Resize urban fixtures (3:2) and fuse the 6 m Keda UAV DSM over SRTM with 2.5 px ST_Composite feathering.
+    SELECT ST_Resize(:visual_fixture_urban_dsm, 600, 400, 'Bilinear') AS udsm,
+           ST_Resize(:visual_fixture_urban_ortho, 600, 400, 'Bilinear') AS uortho,
+           fused.kdem
+    FROM (
+        SELECT ST_Composite(r, 'over', 1.0, 2.5 ORDER BY z) AS kdem
+        FROM (SELECT 1 AS z, r FROM ksrtm
+              UNION ALL
+              SELECT 2 AS z, ST_Resample(:visual_fixture_keda_drone_dsm, ksrtm.r, 'Bilinear') FROM ksrtm) layers
+    ) fused
+-- Compute 16-direction SVF (40 m urban / 3 km gorge reach), Keda hillshade, and autumn elevation palette.
 ), drv AS MATERIALIZED (
     SELECT s.udsm, s.uortho, s.kdem,
            ST_SkyViewFactor(s.udsm, 1, '32BF', 16, 40.0) AS usvf,
@@ -16938,9 +16957,8 @@ WITH raw AS MATERIALIZED (
                 0%    72  92  74
                 nv    72  92  74', 'INTERPOLATE') AS kalb
     FROM src s
--- 4. Build four RGB panels: raw urban SVF, SVF-occluded orthophoto, raw gorge SVF, and shaded gorge relief.
+-- Build four RGB panels: raw urban SVF, SVF-occluded orthophoto, raw gorge SVF, and shaded gorge relief.
 ), panels AS (
-    -- Top left: Minsk urban DSM Sky-View Factor (cool-slate ramp).
     SELECT 0 AS ox, 856 AS oy, 'MINSK SVF' AS lbl,
            ST_ColorMap(usvf, 1,
                '1.0  244 246 250
@@ -16951,7 +16969,6 @@ WITH raw AS MATERIALIZED (
                 nv    12  16  26', 'INTERPOLATE') AS rast
     FROM drv
     UNION ALL
-    -- Top right: Minsk orthophoto darkened in narrow courtyards using SVF ambient occlusion.
     SELECT 606, 856, 'MINSK AO',
            ST_AddBand(NULL::raster, ARRAY(
                SELECT ST_SetBandNoDataValue(ST_MapAlgebra(
@@ -16964,7 +16981,6 @@ WITH raw AS MATERIALIZED (
            ), 1)
     FROM drv d
     UNION ALL
-    -- Bottom left: Keda mountain gorge Sky-View Factor (highlights ridges bright and deep valleys dark).
     SELECT 0, 450, 'KEDA SVF',
            ST_ColorMap(ksvf, 1,
                '1.0  244 246 250
@@ -16975,7 +16991,6 @@ WITH raw AS MATERIALIZED (
                 nv    14  20  32', 'INTERPOLATE')
     FROM drv
     UNION ALL
-    -- Bottom right: Keda terrain combining HillShade direct light with SVF-weighted cool sky ambient.
     SELECT 606, 450, 'KEDA RELIEF',
            ST_AddBand(NULL::raster, ARRAY(
                SELECT ST_SetBandNoDataValue(ST_MapAlgebra(
@@ -16987,37 +17002,29 @@ WITH raw AS MATERIALIZED (
                ORDER BY ch.b
            ), 1)
     FROM drv d
--- 5. Stamp a 3x supersampled ST_Letters corner badge onto each panel and place it in pixel coordinates.
+-- Burn translucent pill and antialiased monospace ST_Letters label onto each panel, then place on pixel grid.
 ), labeled AS (
     SELECT p.ox, p.oy,
-           ST_SetSRID(ST_SetGeoReference(ST_AddBand(NULL::raster, ARRAY(
-               SELECT ST_SetBandNoDataValue(ST_MapAlgebra(
-                   ARRAY[ROW(p.rast, b), ROW(h.hud, 1)]::rastbandarg[],
-                   '8BUI',
-                   'GREATEST(1, LEAST(255, round(([rast1] * 0.30 + 8.0) * (1.0 - [rast2] / 255.0) + 250.0 * ([rast2] / 255.0))))',
-                   'FIRST',
-                   '[rast1]'
-               ), NULL)
-               FROM generate_series(1, 3) AS b
-               ORDER BY b
-           ), 1), p.ox, p.oy, 1, -1, 0, 0), 0) AS rast
+           ST_SetSRID(ST_SetGeoReference(d.rast, p.ox, p.oy, 1, -1, 0, 0), 0) AS rast
     FROM panels p,
-         LATERAL (SELECT 10 + length(p.lbl) * 11 AS bw) sz,
-         LATERAL (SELECT ST_MakeEmptyRaster(sz.bw, 26,
-                                            ST_UpperLeftX(p.rast) + 10 * ST_ScaleX(p.rast),
-                                            ST_UpperLeftY(p.rast) + 10 * ST_ScaleY(p.rast),
-                                            ST_ScaleX(p.rast), ST_ScaleY(p.rast), 0, 0, ST_SRID(p.rast)) AS g1,
-                         ST_MakeEmptyRaster(sz.bw * 3, 78,
-                                            ST_UpperLeftX(p.rast) + 10 * ST_ScaleX(p.rast),
-                                            ST_UpperLeftY(p.rast) + 10 * ST_ScaleY(p.rast),
-                                            ST_ScaleX(p.rast) / 3.0, ST_ScaleY(p.rast) / 3.0, 0, 0, ST_SRID(p.rast)) AS g3) gr,
-         LATERAL (SELECT ST_SetBandNoDataValue(ST_Resample(ST_SetBandNoDataValue(ST_AsRaster(
-             ST_SetSRID(ST_Translate(ST_Scale(ST_Letters(p.lbl),
-                 0.19 * ST_ScaleX(gr.g1), 0.19 * abs(ST_ScaleY(gr.g1))),
-                 ST_UpperLeftX(gr.g1) + 6 * ST_ScaleX(gr.g1), ST_UpperLeftY(gr.g1) - 20 * abs(ST_ScaleY(gr.g1))),
-                 ST_SRID(p.rast)),
-             gr.g3, '8BUI', 255, 0), NULL), gr.g1, 'Average'), NULL) AS hud) h
--- 6. Create the dark #141920 canvas (6 px gutters) and composite all four panels in order.
+         LATERAL (SELECT ST_Band(p.rast, ARRAY[1, 2, 3]) AS rgb) b3,
+         LATERAL (SELECT 14 + length(p.lbl) * 11 AS bw) sz,
+         LATERAL (SELECT ST_MakeEnvelope(
+                             ST_UpperLeftX(p.rast) + 10 * ST_ScaleX(p.rast),
+                             ST_UpperLeftY(p.rast) + 36 * ST_ScaleY(p.rast),
+                             ST_UpperLeftX(p.rast) + (10 + sz.bw) * ST_ScaleX(p.rast),
+                             ST_UpperLeftY(p.rast) + 10 * ST_ScaleY(p.rast),
+                             ST_SRID(p.rast)) AS pill,
+                         ST_SetSRID(ST_Translate(ST_Scale(
+                             ST_Letters(p.lbl, monospace => true),
+                             0.19 * ST_ScaleX(p.rast), 0.19 * abs(ST_ScaleY(p.rast))),
+                             ST_UpperLeftX(p.rast) + 16 * ST_ScaleX(p.rast),
+                             ST_UpperLeftY(p.rast) + 29 * ST_ScaleY(p.rast)),
+                             ST_SRID(p.rast)) AS label) h,
+         LATERAL (SELECT ST_Draw(b3.rgb, v.geom, v.rgb, false, false, v.opacity, v.aa ORDER BY v.z) AS rast
+                  FROM (VALUES (1, h.pill, ARRAY[14, 18, 24]::double precision[],   0.70, false),
+                               (2, h.label, ARRAY[250, 250, 250]::double precision[], 0.90, true)) AS v(z, geom, rgb, opacity, aa)) d
+-- Create the dark #141920 canvas (6 px gutters) and composite all four panels in order.
 ), bg AS (
     SELECT ST_AddBand(ST_AddBand(ST_AddBand(
         ST_MakeEmptyRaster(1206, 856, 0, 856, 1, -1, 0, 0, 0),
@@ -17034,6 +17041,9 @@ FROM (SELECT 0 AS z, rast FROM bg UNION ALL SELECT 1, rast FROM labeled) all_r;
                     <para>
                         <xref linkend="RT_ST_CastShadow"/>,
                         <xref linkend="RT_ST_HillShade"/>,
+                        <xref linkend="RT_ST_Composite"/>,
+                        <xref linkend="RT_ST_Draw"/>,
+                        <xref linkend="ST_Letters"/>,
                         <xref linkend="RT_ST_TPI"/>,
                         <xref linkend="RT_ST_Slope"/>
                     </para>
