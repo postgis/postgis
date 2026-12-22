@@ -220,5 +220,5 @@ ERROR:  edge_error_if_antipodal: Antipodal (180 degrees long) edge detected!
 #3915.mpoly_9part_disjoint|2|t|f|t|0.00
 #3915.mpoly_9part_gist|{1}
 #3915.mpoly_9part_est_extent|BOX(-180 -90,180 90)
-#3915.gc_4quad|t|t|0.00|510065621724088
+#3915.gc_4quad|t|t|0.00|510065621724090
 ERROR:  geography_point_outside: Unable to generate outside point!

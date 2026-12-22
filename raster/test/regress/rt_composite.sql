@@ -228,7 +228,15 @@ BEGIN
 END;
 $$;
 
-SET debug_parallel_query = on;
+DO $$
+BEGIN
+	IF EXISTS (SELECT 1 FROM pg_settings WHERE name = 'debug_parallel_query') THEN
+		PERFORM set_config('debug_parallel_query', 'on', false);
+	ELSE
+		PERFORM set_config('force_parallel_mode', 'on', false);
+	END IF;
+END;
+$$;
 SET parallel_setup_cost = 0;
 SET parallel_tuple_cost = 0;
 SET min_parallel_table_scan_size = 0;
@@ -245,7 +253,15 @@ RESET max_parallel_workers_per_gather;
 RESET min_parallel_table_scan_size;
 RESET parallel_tuple_cost;
 RESET parallel_setup_cost;
-RESET debug_parallel_query;
+DO $$
+BEGIN
+	IF EXISTS (SELECT 1 FROM pg_settings WHERE name = 'debug_parallel_query') THEN
+		EXECUTE 'RESET debug_parallel_query';
+	ELSE
+		EXECUTE 'RESET force_parallel_mode';
+	END IF;
+END;
+$$;
 DROP FUNCTION _rt_comp_qnodes(text);
 DROP TABLE rt_composite_par_test;
 

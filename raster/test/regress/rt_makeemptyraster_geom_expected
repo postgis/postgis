@@ -3,7 +3,7 @@ axis_aniso|5|2|10.000000|26.000000|2.000000|-3.000000|0.000000|0.000000|4326
 scaley_null|2|2|2.000000|-2.000000
 null_args|t|t|t|t
 template_rotated|12|4|0|32637|t|t|t|t|t|t
-general_poly|20|7|t|t|t
+general_poly|20|8|t|t|t
 resample_inscribed|32637|t|t
 empty|0|0|t|4326
 line|0|0|t

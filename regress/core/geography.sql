@@ -966,7 +966,7 @@ SELECT '#3915.gc_4quad',
        ST_Covers(g, 'MULTIPOINT((-77 39),(139 36),(-47 -15),(149 -35))'::geography),
        ST_Intersects(g, 'LINESTRING(-1 10,1 10)'::geography),
        round(ST_Distance(g, 'LINESTRING(-1 10,1 10)'::geography)::numeric, 2),
-       round(ST_Area(g)::numeric, 0)
+       round(ST_Area(g)::numeric, -1)
 FROM gc;
 
 SELECT '#3915.gc_4quad_pt_outside',

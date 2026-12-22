@@ -10785,11 +10785,12 @@ FROM dummy_rast WHERE rid=2;
                     <code>16BUI</code>. Each frame replaces the previous one without blending.
                     All frames must have the same dimensions, SRID, band count, pixel types,
                     and finite geotransform.</para>
-                <para>Requires the GDAL <code>PNG</code> driver to be enabled via
+                <para>Requires GDAL 3.12.0 or higher and the GDAL <code>PNG</code> driver to be enabled via
                     <varname>postgis.gdal_enabled_drivers</varname> (for example,
                     <code>SET postgis.gdal_enabled_drivers = 'PNG';</code>).</para>
                 <para role="availability" conformance="3.8.0">Availability: 3.8.0.
-                    Requires GDAL PNG driver enabled in <varname>postgis.gdal_enabled_drivers</varname>.</para>
+                    Requires GDAL 3.12.0 or higher and the GDAL PNG driver enabled in
+                    <varname>postgis.gdal_enabled_drivers</varname>.</para>
             </refsection>
             <refsection>
                 <title>Examples</title>
