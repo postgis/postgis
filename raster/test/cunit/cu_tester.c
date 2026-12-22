@@ -42,6 +42,7 @@ extern void raster_misc_suite_setup(void);
 extern void band_stats_suite_setup(void);
 extern void band_misc_suite_setup(void);
 extern void mapalgebra_suite_setup(void);
+extern void composite_suite_setup(void);
 extern void spatial_relationship_suite_setup(void);
 extern void misc_suite_setup(void);
 
@@ -58,6 +59,7 @@ PG_SuiteSetup setupfuncs[] =
 	band_stats_suite_setup,
 	band_misc_suite_setup,
 	mapalgebra_suite_setup,
+	composite_suite_setup,
 	spatial_relationship_suite_setup,
 	misc_suite_setup,
 	NULL

@@ -2081,6 +2081,58 @@ bool rt_raster_burn_geom(rt_raster rast,
 			 bool keep_nodata,
 			 bool touched);
 
+/* Blend modes for raster compositing */
+typedef enum
+{
+	RT_BLEND_OVER = 0,
+	RT_BLEND_MULTIPLY,
+	RT_BLEND_SCREEN,
+	RT_BLEND_OVERLAY,
+	RT_BLEND_SOFT_LIGHT,
+	RT_BLEND_ADD
+} rt_blend_mode;
+
+/**
+ * Parse a blend mode name (case-insensitive) into an rt_blend_mode value.
+ *
+ * Supported names: 'over', 'multiply', 'screen', 'overlay', 'soft_light', 'add'.
+ *
+ * @param str  : NUL-terminated blend mode name
+ * @param mode : output parameter receiving parsed blend mode
+ *
+ * @return true on success, false if str or mode is NULL or name is unknown
+ */
+bool rt_blend_mode_from_string(const char *str, rt_blend_mode *mode);
+
+/**
+ * Expand dst raster to the union grid extent of dst and src if src extends
+ * beyond dst. If src lies completely within dst or either raster is empty or
+ * bandless, *out_rast is set to dst without allocating a new raster.
+ *
+ * @param dst      : current canvas raster
+ * @param src      : incoming aligned layer raster
+ * @param out_rast : receives either dst (unchanged) or a newly allocated raster
+ *                   covering the union extent with dst pixels copied into place
+ *
+ * @return true on success, false after raising an error via rterror()
+ */
+bool rt_raster_composite_expand(rt_raster dst, rt_raster src, rt_raster *out_rast);
+
+/**
+ * Composite src raster onto aligned dst raster in place over their pixel
+ * intersection using the specified blend mode, opacity, and edge feathering.
+ *
+ * @param dst     : target raster modified in place
+ * @param src     : source layer raster (same alignment and SRID as dst)
+ * @param mode    : Porter-Duff / W3C blend mode
+ * @param opacity : layer opacity in [0.0, 1.0]
+ * @param feather : distance-transform edge feather width in pixels (>= 0.0)
+ *
+ * @return true on success (including empty, 0-band, or disjoint rasters),
+ *   false after raising an error via rterror()
+ */
+bool rt_raster_composite(rt_raster dst, rt_raster src, rt_blend_mode mode, double opacity, double feather);
+
 /**
  * Burn and alpha-blend a WKB geometry across the first nvals bands of rast in place.
  *

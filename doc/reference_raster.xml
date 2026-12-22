@@ -11495,6 +11495,122 @@ CROSS JOIN LATERAL (VALUES
                 </refsection>
             </refentry>
 
+            <refentry xml:id="RT_ST_Composite">
+                <refnamediv>
+                    <refname>ST_Composite</refname>
+                    <refpurpose>Aggregate. Composites aligned raster layers in order with blend modes, opacity, and edge feathering.</refpurpose>
+                </refnamediv>
+
+                <refsynopsisdiv>
+                    <funcsynopsis>
+                        <funcprototype>
+                            <funcdef>raster <function>ST_Composite</function></funcdef>
+                            <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                        </funcprototype>
+
+                        <funcprototype>
+                            <funcdef>raster <function>ST_Composite</function></funcdef>
+                            <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                            <paramdef><type>text </type> <parameter>blend_mode</parameter></paramdef>
+                        </funcprototype>
+
+                        <funcprototype>
+                            <funcdef>raster <function>ST_Composite</function></funcdef>
+                            <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                            <paramdef><type>text </type> <parameter>blend_mode</parameter></paramdef>
+                            <paramdef><type>double precision </type> <parameter>opacity</parameter></paramdef>
+                        </funcprototype>
+
+                        <funcprototype>
+                            <funcdef>raster <function>ST_Composite</function></funcdef>
+                            <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                            <paramdef><type>text </type> <parameter>blend_mode</parameter></paramdef>
+                            <paramdef><type>double precision </type> <parameter>opacity</parameter></paramdef>
+                            <paramdef><type>double precision </type> <parameter>feather</parameter></paramdef>
+                        </funcprototype>
+                    </funcsynopsis>
+                </refsynopsisdiv>
+
+                <refsection>
+                    <title>Description</title>
+                    <para>
+                        Aggregate that composites a sequence of aligned <varname>rast</varname> layers
+                        in input order onto the union extent of non-NULL layers. Use an
+                        <literal>ORDER BY</literal> clause inside the aggregate call to control
+                        layer stacking order when layers overlap, or <literal>GROUP BY</literal>
+                        to composite independent layer stacks per group.
+                    </para>
+                    <para>
+                        <varname>blend_mode</varname> (default <literal>'over'</literal>,
+                        case-insensitive) selects the compositing formula:
+                        <literal>'over'</literal> (Porter-Duff source-over),
+                        <literal>'multiply'</literal>, <literal>'screen'</literal>,
+                        <literal>'overlay'</literal>, <literal>'soft_light'</literal> (W3C SVG 1.2
+                        formulas on normalized band values), or <literal>'add'</literal>.
+                        <varname>opacity</varname> (default <literal>1.0</literal>) scales layer
+                        alpha within <literal>[0.0, 1.0]</literal>.
+                    </para>
+                    <para>
+                        When <varname>feather</varname> (default <literal>0.0</literal>) is positive,
+                        an exact 2D Euclidean distance transform over each source layer's valid
+                        pixel mask smoothly attenuates alpha over <varname>feather</varname> pixels
+                        from the layer boundary and interior NODATA holes.
+                    </para>
+                    <para>
+                        Input layers must share alignment and SRID. Supported band mappings from
+                        each source layer onto the base canvas are 1-to-1
+                        (<literal>src_nbands = dst_nbands</literal>), single-band broadcast
+                        (<literal>src_nbands = 1</literal>), and per-pixel alpha channel
+                        (<literal>src_nbands = dst_nbands + 1</literal>, where the trailing band
+                        is normalized by its pixel type range and multiplied by
+                        <varname>opacity</varname> and feather weight). Source NODATA pixels leave
+                        the destination unchanged; valid source pixels with positive effective alpha
+                        write directly onto destination NODATA cells. NULL, empty, and 0-band
+                        layers are skipped cleanly, and returns <literal>NULL</literal> when all
+                        input rows are <literal>NULL</literal>.
+                    </para>
+
+                    <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+                </refsection>
+
+                <refsection>
+                    <title>Examples</title>
+                    <para>Composite an overlapping layer over a base raster at 50% opacity using <literal>ORDER BY</literal>.</para>
+                    <programlisting language="sql">WITH layers(z, rast) AS (
+    VALUES
+        (1, ST_AddBand(ST_MakeEmptyRaster(3, 3, 0, 0, 1, -1, 0, 0, 0), 1, '8BUI', 20, 0)),
+        (2, ST_AddBand(ST_MakeEmptyRaster(1, 1, 1, -1, 1, -1, 0, 0, 0), 1, '8BUI', 200, 0))
+)
+SELECT ST_DumpValues(ST_Composite(rast, 'over', 0.5 ORDER BY z), 1, false)
+FROM layers;</programlisting>
+<screen role="text-primary">           st_dumpvalues
+-----------------------------------
+ {{20,20,20},{20,110,20},{20,20,20}}</screen>
+
+                    <para>Blend a hillshade or tint layer with <literal>'multiply'</literal> and feather seam edges.</para>
+                    <programlisting language="sql">WITH layers(z, rast) AS (
+    VALUES
+        (1, ST_AddBand(ST_MakeEmptyRaster(4, 4, 0, 0, 1, -1, 0, 0, 0), 1, '8BUI', 200, 0)),
+        (2, ST_AddBand(ST_MakeEmptyRaster(4, 4, 0, 0, 1, -1, 0, 0, 0), 1, '8BUI', 128, 0))
+)
+SELECT ST_DumpValues(ST_Composite(rast, 'multiply', 1.0, 1.5 ORDER BY z), 1, false)
+FROM layers;</programlisting>
+<screen role="text-primary">                         st_dumpvalues
+----------------------------------------------------------------
+ {{174,174,174,174},{174,100,100,174},{174,100,100,174},{174,174,174,174}}</screen>
+                </refsection>
+
+                <refsection>
+                    <title>See Also</title>
+                    <para>
+                        <xref linkend="RT_ST_Union"/>,
+                        <xref linkend="RT_ST_Draw"/>,
+                        <xref linkend="RT_ST_SameAlignment"/>,
+                        <xref linkend="RT_ST_ResampleToGrid"/>
+                    </para>
+                </refsection>
+            </refentry>
+
             <refentry xml:id="RT_ST_Grayscale">
                 <refnamediv>
                     <refname>ST_Grayscale</refname>

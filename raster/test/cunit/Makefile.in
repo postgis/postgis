@@ -76,6 +76,7 @@ OBJS=	\
 	cu_gdal.o \
 	cu_spatial_relationship.o \
 	cu_mapalgebra.o \
+	cu_composite.o \
 	cu_misc.o \
 	../../loader/rtloader_encoding.o \
 	cu_tester.o

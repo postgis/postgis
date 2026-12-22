@@ -1,0 +1,20 @@
+overloads|{{200,200},{200,200}}|{{255,255},{255,255}}|{{150,150},{150,150}}|{{150,150},{150,150}}
+blend_modes|150|89|161|128|117|200|0.34880000
+broadcast_1_to_3|{{20,20,20},{20,110,20},{20,20,20}}|{{40,40,40},{40,120,40},{40,40,40}}|{{60,60,60},{60,130,60},{60,60,60}}
+rgba_and_ga|{{100,100,100},{100,200,100},{100,100,200}}|{{100,100,100},{100,40,100},{100,100,40}}|{{2000,2000},{2000,2000}}
+extent_expansion|4|4|0|0|{{10,10,10,10},{10,50,50,10},{10,50,50,10},{10,10,10,10}}|{{10,10,10,10},{10,50,50,10},{10,50,50,10},{10,10,10,10}}|6|4|{{10,10,10,10,50,50},{10,10,10,10,50,50},{10,10,10,10,NULL,NULL},{10,10,10,10,NULL,NULL}}
+feathering|15.6250|84.3750|100.0000|15.6250|0.0000
+group_by|g1|{{20,20},{20,20}}
+group_by|g2|{{55,55},{55,55}}
+window_over|1|{{10,10},{10,10}}
+window_over|2|{{20,20},{20,20}}
+null_and_empty_only|t|t|t
+parallel_catalog|4|4|4
+parallel_plan_checks|t|t|t|t
+err_blend_mode|ST_Composite: Unknown blend mode 'bogus' (expected 'over', 'multiply', 'screen', 'overlay', 'soft_light', or 'add')
+err_opacity_high|ST_Composite: opacity must be finite and between 0.0 and 1.0
+err_opacity_nan|ST_Composite: opacity must be finite and between 0.0 and 1.0
+err_feather_neg|ST_Composite: feather must be finite and >= 0.0
+err_srid_mismatch|rt_raster_composite: Rasters do not have the same alignment: The rasters have different SRIDs
+err_alignment_mismatch|rt_raster_composite: Rasters do not have the same alignment: The rasters (pixel corner coordinates) are not aligned
+err_band_mismatch|rt_raster_composite: Incompatible band counts (dst has 3, src has 2)
