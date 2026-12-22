@@ -12,7 +12,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: postgis 3.5\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2025-08-21 03:28+0000\n"
+"POT-Creation-Date: 2026-12-22 06:40+0000\n"
 "PO-Revision-Date: 2025-07-01 00:47+0000\n"
 "Last-Translator: Weblate <noreply-mt-weblate@weblate.org>\n"
 "Language-Team: French <https://weblate.osgeo.org/projects/postgis/postgis-"
@@ -4836,6 +4836,32 @@ msgstr ""
 "colonnes de la table topology.layer. Renvoie un résumé de l'état d'abandon. "
 "NOTE : il définit d'abord toutes les valeurs à NULL avant de procéder à "
 "l'abandon afin de contourner les contrôles d'intégrité référentielle."
+
+#. Tag: refpurpose
+#, no-c-format
+msgid ""
+"Fixes topogeometry corruption caused by upgrade to postgis_topology 3.6.0 "
+"and higher"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"When upgrading from PostGIS topology &lt;3.6.0 to version &gt;3.6.0+, the "
+"topogeometry column definition was changed. This caused corruption in "
+"topogeometries created before the upgrade. This function fixes this "
+"corruption in affected tables."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "Availability: 3.6.1"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "Fix all topology columns"
+msgstr ""
 
 #. Tag: refpurpose
 #, no-c-format
@@ -11093,6 +11119,11 @@ msgstr "Nathan Wagner"
 #, no-c-format
 msgid "Nathaniel Clay"
 msgstr "Nathaniel Clay"
+
+#. Tag: member
+#, no-c-format
+msgid "Nikolai Berkoff"
+msgstr ""
 
 #. Tag: member
 #, no-c-format
@@ -27339,6 +27370,18 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid ""
+"When casting a subdivided geometry to geography, the resulting geography may "
+"differ from the original. Subdivision adds vertices in planar (geometry) "
+"space. If vertices are inserted along the boundary, they will alter the "
+"geographical representation, where edges are interpreted as geodesic "
+"segments. To minimize distortion, first densify the geography using <xref "
+"linkend=\"ST_Segmentize\"/> to add geodesic vertices, then cast to geometry "
+"before subdivision."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
 "This is a <link xlink:href=\"https://www.postgresql.org/docs/current/queries-"
 "table-expressions.html#QUERIES-TABLEFUNCTIONS\">set-returning function</"
 "link> (SRF) that return a set of rows containing single geometry values. It "
@@ -27381,11 +27424,10 @@ msgstr "Subdivisé en un maximum de 10 sommets"
 msgid ""
 "<emphasis role=\"bold\">Example:</emphasis> Densify a long geography line "
 "using ST_Segmentize(geography, distance), and use ST_Subdivide to split the "
-"resulting line into sublines of 8 vertices."
+"resulting line into sublines of 8 vertices. Densification minimizes the "
+"impact of changes to the geography representation of a geometry when "
+"subdividing."
 msgstr ""
-"<emphasis role=\"bold\">Exemple:</emphasis> Densifier une longue ligne de "
-"type geography en utilisant ST_Segmentize(geography, distance), et utiliser "
-"ST_Subdivide pour diviser la ligne résultante en sous-lignes de 8 sommets."
 
 #. Tag: para
 #, no-c-format
@@ -45926,12 +45968,2221 @@ msgstr "Notes de version"
 
 #. Tag: title
 #, no-c-format
-msgid "PostGIS 3.6.0rc2"
+msgid "PostGIS 3.6.5"
 msgstr ""
 
 #. Tag: para
 #, no-c-format
-msgid "2025/08/25"
+msgid "2026/12/22"
+msgstr ""
+
+#. Tag: title
+#, no-c-format
+msgid "Fixes"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6174\">#6174</"
+"link>, Fix geography ST_Intersects, ST_DWithin and ST_Distance for points on "
+"meridian edges near the poles, including repeated (cached) calls (reported "
+"by Youssef Harby; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6173\">#6173</"
+"link>, Fix geography &amp;&amp;, ST_Covers, and GiST/SP-GiST/BRIN index "
+"scans missing matches at ±180 degrees and the poles by eliminating trig "
+"roundoff at ±180 and ±90 degrees and rounding 2D geodetic bounding boxes "
+"outward in float. REINDEX affected geography indexes, and for existing "
+"stored non-point geometries with ±180 or polar vertices run UPDATE t SET g = "
+"g::geometry::geography before REINDEX (reported by Youssef Harby; fixed by "
+"Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6172\">#6172</"
+"link>, Upgrades by non-superusers on managed PostgreSQL no longer fail on "
+"the BRIN or geometry operator catalog fixups; when superuser privileges are "
+"missing, a warning reports affected BRIN indexes and how a superuser can "
+"finish the fix (reported by maf99; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6130\">#6130</"
+"link>, <link xlink:href=\"https://trac.osgeo.org/postgis/"
+"ticket/6128\">#6128</link>, <link xlink:href=\"https://gitea.osgeo.org/"
+"postgis/postgis/pulls/1004\">GT-1004</link>, <link xlink:href=\"https://"
+"gitea.osgeo.org/postgis/postgis/pulls/1476\">GT-1476</link>, [geography] Fix "
+"false intersections and distances at antipodal endpoints and small gaps "
+"between arcs. This affects ST_Distance, ST_DWithin, ST_Intersects, "
+"ST_Covers, ST_CoveredBy, ST_ShortestLine, ST_ClosestPoint, "
+"ST_LineLocatePoint, geography &lt;-&gt;, ST_DistanceSphere and "
+"ST_DistanceSpheroid. After upgrading, REINDEX affected expression and "
+"partial indexes before using them for repairs. Recompute stored generated "
+"values and rebuild indexes on those values, then refresh dependent "
+"materialized views in dependency order. Ordinary geography GiST indexes do "
+"not need a rebuild (Esteban Zimányi / Université libre de Bruxelles, Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1400\">GT-1400</link>, [topology] Preserve user domain defaults when "
+"upgrading TopoGeometry on PostgreSQL 12 (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1332\">GT-1332</link>, <link xlink:href=\"https://gitea.osgeo.org/"
+"postgis/postgis/pulls/1421\">GT-1421</link>, [topology] Restore view and "
+"column grants when upgrading through pgextwlist (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6142\">#6142</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1109\">GT-1109</link>, [topology] Preserve TopoGeometry carrier values "
+"on upgrade from 3.5 or older (reported by Regina Obe; fixed by Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1421\">GT-1421</link>, <link xlink:href=\"https://gitea.osgeo.org/"
+"postgis/postgis/pulls/716\">GT-716</link>, Point deprecated-function cleanup "
+"warnings to dependent objects listed in PostgreSQL DETAIL (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1155\">GT-1155</link>, [raster] Build with -Werror no longer fails on "
+"PostgreSQL 19 against GDAL headers (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1145\">GT-1145</link>, OSSFuzz testcases 6225511880392704 and "
+"6343047384989696, [raster] ST_AsBinary and ST_AsHexWKB with outasin no "
+"longer crash when out-db raster data cannot be read (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/870\">GT-870</link>, Preserve signed-area residuals on 32-bit builds "
+"(Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "Qualify the TIGER rate_attributes helper (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "Avoid an implicit dependency on Abseil in FlatGeobuf (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5041\">#5041</"
+"link>, Generate valid SQL for the TIGER 2020 tract loader (Regina Obe)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"[tiger_geocoder] Treat address fragments literally during normalization "
+"(Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/2850\">#2850</"
+"link>, <link xlink:href=\"https://github.com/postgis/postgis/"
+"pull/1020\">GH-1020</link>, Preserve fixed numeric DBF widths and scale in "
+"pgsql2shp (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "Return zero azimuth for a due-north geometry segment (Sandro Santilli)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://github.com/postgis/postgis/pull/1173\">GH-1173</"
+"link>, <link xlink:href=\"https://github.com/postgis/postgis/"
+"pull/1174\">GH-1174</link>, guard raster OOM cleanup paths against NULL "
+"dereferences (Maksim Korotkov, Postgres Pro)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/778\">GT-778</link>, [raster] Reject malformed and oversized bands and "
+"guard allocation and serialization size calculations against overflow (Paul "
+"Wouters / Aiven, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"Fix geometry input parsing to stop malformed SRID prefixes before the end of "
+"the input string (Dennis Tighe, Google)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6118\">#6118</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/769\">GT-769</link>, Reject empty geometry type modifiers before they "
+"can read past the input buffer (Egor Ivkov)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/771\">GT-771</link>, <link xlink:href=\"https://github.com/postgis/"
+"postgis/pull/1175\">GH-1175</link>, Guard missing operands before reading "
+"node tags in spatial selectivity estimation (Maksim Korotkov)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/770\">GT-770</link>, [topology] Report the actual face-update count "
+"when edge removal fails (Egor Ivkov)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/670\">GT-670</link>, Harden extension install and upgrade SQL against "
+"attacker-controlled object resolution, and fix address_standardizer scanner "
+"and rule-parser bounds checks (reported by Eric Ridge, PlanetScale; fixed by "
+"Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/671\">GT-671</link>, Harden extension install and upgrade SQL against "
+"attacker-controlled object resolution in writable schemas (reported by Eric "
+"Ridge, PlanetScale; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"[address_standardizer] Load lexicon rows by documented tuple order so copied "
+"or upgraded lexicon tables do not change parser priority (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"[tiger_geocoder] Resolve the fuzzy location helper in the tiger schema "
+"(Regina Obe)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://github.com/postgis/postgis/pull/836\">GH-836</"
+"link>, Correct the ST_Boundary multiline example (Peter Nguyen)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"[tiger_geocoder] Skip soundex matching for numeric street names (Tag Spilman)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"[tiger_geocoder] Resolve the PAGC lookup tables in the tiger schema (Regina "
+"Obe)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "Remove process addresses from public errors and notices (Andrew Kroh)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"[topology] Correct the CreateTopoGeom INSERT example (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"[raster] Correct the documented ST_BandIsNoData forceChecking default "
+"(Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"[raster] Avoid padding single-tile overviews in raster2pgsql (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"Preserve complete type definitions in generated upgrade SQL (Sandro Santilli)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"[raster] Allocate the right size for GDAL option strings (Maksim Korotkov)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"[topology] Initialize the edge linkage when snapping an edge to a node "
+"(Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"Drop the obsolete ST_TileEnvelope signature on upgrade (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6048\">#6048</"
+"link>, [raster] Preserve requested band order in ST_Clip (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "Handle a failed point clone during ST_WrapX (Maksim Korotkov)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://github.com/postgis/postgis/pull/1169\">GH-1169</"
+"link>, Handle connection-string allocation failure in the shapefile loader "
+"(Svyatoslav Bogdanov)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "Initialize output column metadata in pgsql2shp (Maksim Korotkov)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"Clear the shapefile loader GUI progress path after freeing it (Maksim "
+"Korotkov)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "Avoid a use-after-free in the shapefile loader GUI (Maksim Korotkov)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "Avoid overlapping memory copies in ST_Simplify (Maksim Korotkov)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://github.com/postgis/postgis/pull/1168\">GH-1168</"
+"link>, Handle an empty MVT aggregate context during serialization "
+"(Svyatoslav Bogdanov)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://github.com/postgis/postgis/pull/1181\">GH-1181</"
+"link>, Avoid undefined signed left shifts in MVT coordinate encoding (John "
+"Carmack)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6160\">#6160</"
+"link>, Clarify the vector tile format schema license (Bas Couwenberg)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://github.com/postgis/postgis/pull/1191\">GH-1191</"
+"link>, [topology] Return SQL NULL for a NULL topology name in "
+"_RegisterMissingFaces (Bilal Kahraman)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6159\">#6159</"
+"link>, Avoid negative geography areas when subtracting polygon holes (Sandro "
+"Santilli)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/3776\">#3776</"
+"link>, [raster] Preserve distinct integer pixels in ST_DumpAsPolygons "
+"(Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://github.com/postgis/postgis/pull/1178\">GH-1178</"
+"link>, Avoid NULL dereferences when column-map allocation fails and make "
+"partial column-map cleanup safe (Maksim Korotkov)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/779\">GT-779</link>, [raster] Make postgis.enable_outdb_rasters=off "
+"enforce offline-band metadata and pixel-read restrictions after upgrade "
+"(reported by Sarath Kumar, IITM Pravartak Security Team; fixed by Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6120\">#6120</"
+"link>, Improve topology robustness by restoring edge collapse handling "
+"during building (Sandro Santilli)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/675\">GT-675</link>, Preserve TRIANGLE children while normalizing "
+"malformed TINs (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6038\">#6038</"
+"link>, Avoid stale geometry_columns relation lookups after relations are "
+"dropped or SELECT privilege is revoked (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"Stop the extension upgrade script running ANALYZE inside its transaction, "
+"where it can deadlock with autovacuum (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"OSSFuzz 5877056525893632, reject truncated encoded polyline input (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/677\">GT-677</link>, Fix temporary geometry leaks in ST_DWithin "
+"(Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/674\">GT-674</link>, Validate size-prefixed buffers and variable-"
+"length property values before decoding (reported by Mehmet Ince, Sarath "
+"Kumar / IITM Pravartak Security Team; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/619\">GT-619</link>, Make interrupt regression tests compare timeout "
+"latency to same-machine uninterrupted runtime, avoiding false failures under "
+"slow CI load (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/582\">GT-582</link>, Make the computed-columns regression test assert "
+"the query plan instead of racing two stopwatches, so it no longer fails at "
+"random under CI load (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/569\">GT-569</link>, Initialize GSERIALIZED peek test fixtures so "
+"check-unit stays clean under Valgrind (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/575\">GT-575</link>, Scope interrupt regression timeouts to the "
+"statements being canceled (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/522\">GT-522</link>, Reject malformed GSERIALIZED payload counts "
+"before deserializing geometry data (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/523\">GT-523</link>, [raster] Fix invalid reads in raster band "
+"initialization and geotransform property access (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/519\">GT-519</link>, Reject invalid ST_LargestEmptyCircle boundaries "
+"before GEOS can spend unbounded time on them (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6046\">#6046</"
+"link>, Prefer GraphicsMagick for documentation image generation (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5989\">#5989</"
+"link>, CurvePolygon distance corner case (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5357\">#5357</"
+"link>, ST_LineFromEncodedPolyline dropping close points (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "OSSFuzz 525554772, avoid signed integer overflow (Even Rouault)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "OSSFuzz 525548201, avoid overly nested inputs (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "Avoid Inf loop in Geohash calculation (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"[address_standardizer] Guard scanner tokens, rule parsing, and cleanup paths "
+"against oversized input, invalid rule types, and partial allocation failures "
+"(Paul Ramsey, Darafei Praliaskouski, Maksim Korotkov)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"[tiger_geocoder] Qualify PostGIS and fuzzystrmatch calls, generated table "
+"DDL, PAGC tables, loader scripts, topology loader, and dynamic SQL against "
+"unsafe search paths (Regina Obe, Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6081\">#6081</"
+"link>, Fix SFCGAL 2.3 regression tests (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://github.com/postgis/postgis/pull/888\">GH-888</"
+"link>, [sfcgal] Avoid stale detoasted geometry access in CG_Visibility empty-"
+"input handling for SFCGAL &lt; 2.2 (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://github.com/postgis/postgis/pull/889\">GH-889</"
+"link>, ST_Relate pattern inversion avoids out-of-bounds access on short "
+"DE-9IM patterns (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://github.com/postgis/postgis/pull/890\">GH-890</"
+"link>, Avoid GIDX BRIN summary merges across mismatched dimensions (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://github.com/postgis/postgis/pull/894\">GH-894</"
+"link>, [raster] Fix mixed nodata warping, band replacement cleanup, GDAL "
+"credential redaction, and Python GDAL compatibility (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/874\">GT-874</link>, [raster] Bound histogram bin initialization for "
+"repeating widths (reported by Sven Klemm / Tiger Data; fixed by Aleksander "
+"Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/885\">GT-885</link>, Keep ST_ClusterKMeans radius splitting safe when "
+"squared distances overflow (reported by Sven Klemm / Tiger Data; fixed by "
+"Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6146\">#6146</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/807\">GT-807</link>, Fix crash in ST_CombineBBox(box3d, geometry) with "
+"a NULL box (Alexander Lakhin)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6147\">#6147</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/808\">GT-808</link>, Fix crash in ST_AsFlatGeobuf() with a NULL row "
+"(Alexander Lakhin)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6148\">#6148</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/809\">GT-809</link>, Fix crash in ST_AsMVT() with a NULL row "
+"(Alexander Lakhin)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/813\">GT-813</link>, Fix ST_LocateBetween error on an empty "
+"multilinestring with equal measures; ST_LocateAlong now returns an empty "
+"multipoint for it (Andrew Kroh)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6158\">#6158</"
+"link>, <link xlink:href=\"https://github.com/postgis/postgis/"
+"pull/1194\">GH-1194</link>, [raster] Accept ST_Reskew geotransforms with "
+"small nonzero determinants (Waniya Badar)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5854\">#5854</"
+"link>, <link xlink:href=\"https://trac.osgeo.org/postgis/"
+"ticket/5918\">#5918</link>, [raster] Compute ST_Reskew dimensions "
+"deterministically (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6141\">#6141</"
+"link>, [raster] Initialize postgis.enable_outdb_rasters to its boot value to "
+"avoid crash on install (Regina Obe)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://github.com/postgis/postgis/pull/895\">GH-895</"
+"link>, Qualify pg_class lookup during SRID/PROJ validation (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://github.com/postgis/postgis/pull/897\">GH-897</"
+"link>, [topology] Harden topology helper functions and maintenance SQL "
+"against identifier, tolerance, bigint, and cleanup regressions (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://github.com/postgis/postgis/pull/898\">GH-898</"
+"link>, Fix ST_DFullyWithin indexed plans and large-coordinate ring-"
+"orientation precision regressions (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://github.com/postgis/postgis/pull/1146\">GH-1146</"
+"link>, Reset interrupt callbacks when PostgreSQL clears cancellation state "
+"(Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5948\">#5948</"
+"link>, [topology] Prevent MakeTopologyPrecise from erasing edges when grid "
+"size exceeds their extent (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6094\">#6094</"
+"link>, [upgrade] Avoid legacy string literal warnings in downgrade checks "
+"with standard_conforming_strings off (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://github.com/postgis/postgis/pull/1160\">GH-1160</"
+"link>, [topology] Preserve overlay intersection boundaries when noding lines "
+"with GEOS main (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/493\">GT-493</link>, Fix 32-bit topology and coverage crashes (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/564\">GT-564</link>, Avoid ST_MakePolygon failures with NULL hole "
+"array entries (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6109\">#6109</"
+"link>, Out-of-bounds heap read in BOX2D_out and BOX2D_expand on 65-byte "
+"box2d under ASAN (Dennis Tighe, Google)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6127\">#6127</"
+"link>, ToastCacheGetGeometry error on PG20 (Laurenz Albe)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://github.com/postgis/postgis/pull/1179\">GH-1179</"
+"link>, [raster] check array_range allocation and free on the error branch "
+"(Maksim Korotkov, PostgresPro)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://github.com/postgis/postgis/pull/1180\">GH-1180</"
+"link>, [raster] make rtstrdup return NULL on allocation failure (Maksim "
+"Korotkov, PostgresPro)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://github.com/postgis/postgis/pull/1184\">GH-1184</"
+"link>, <link xlink:href=\"https://github.com/postgis/postgis/"
+"pull/1187\">GH-1187</link> [raster] Hardening (Maksim Korotkov)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/851\">GT-851</link>, Match geometry metadata columns by type OID "
+"rather than name (reported by Sven Klemm / Tiger Data; fixed by Aleksander "
+"Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1030\">GT-1030</link>, Let ST_RemEdgeModFace and ST_RemEdgeNewFace "
+"handle many incident edges (Aleksander Alekseev / Tiger Data, Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6163\">#6163</"
+"link>, Make ST_Area(geography) on the sphere compute on the sphere rather "
+"than on a spheroid scaled to its mean radius (Esteban Zimanyi)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/973\">GT-973</link>, [loader] Reject partless lines in shp2pgsql "
+"simple mode (reported by Sven Klemm / Tiger Data; fixed by Aleksander "
+"Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"Avoid invalid access for polygons with one-point inner rings (Aleksander "
+"Alekseev / Tiger Data)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/3701\">#3701</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1029\">GT-1029</link>, [loader] Quote identifiers in pgsql2shp queries "
+"(Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/854\">GT-854</link>, [raster] Keep sampled summary-statistics values "
+"within the allocated array (reported by Dawid Żak, Software Mansion; fixed "
+"by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/1764\">#1764</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/893\">GT-893</link>, <link xlink:href=\"https://github.com/postgis/"
+"postgis/pull/1059\">GH-1059</link>, Keep raster2pgsql overviews aligned, "
+"including skew (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/985\">GT-985</link>, [raster] Reject NaN quantile inputs (Aleksander "
+"Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5176\">#5176</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1052\">GT-1052</link>, [raster] Decode each wide TIFF strip once when "
+"raster2pgsql loads tiled rasters (reported by Regina Obe; fixed by Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/886\">GT-886</link>, Include indentation when sizing polygon summary "
+"buffers (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / "
+"Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1012\">GT-1012</link>, Reject dimension mismatches in nested WKT "
+"collections (reported by Sven Klemm / Tiger Data; fixed by Aleksander "
+"Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/996\">GT-996</link>, Release XML after ST_GeomFromGML and ST_GMLToSQL "
+"errors (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1047\">GT-1047</link>, Reject circular-arc linearizations above the "
+"supported segment count (Aleksander Alekseev / Tiger Data, Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/922\">GT-922</link>, <link xlink:href=\"https://github.com/postgis/"
+"postgis/pull/1196\">GH-1196</link>, Keep EMPTY rows in GiST @ scans; REINDEX "
+"to apply (reported by Bilal Kahraman; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/974\">GT-974</link>, [geometry] Stop spheroid text output at the "
+"stored name (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6073\">#6073</"
+"link>, <link xlink:href=\"https://trac.osgeo.org/postgis/"
+"ticket/6074\">#6074</link>, Stabilize geography LRS interpolation and pole-"
+"centroid regressions on 32-bit systems (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6153\">#6153</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1020\">GT-1020</link>, Fold ASCII syntax and loader names "
+"independently of locale (reported by Greg Troxel, Regina Obe; fixed by "
+"Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1095\">GT-1095</link>, Keep GEOS simplicity errors distinct from false "
+"topology results (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1095\">GT-1095</link>, Preserve point-in-curve errors instead of "
+"reporting boundary (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1095\">GT-1095</link>, [raster] Check pixel-search and band-operation "
+"results (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1095\">GT-1095</link>, Reject geometry and raster sizes above "
+"supported limits (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6062\">#6062</"
+"link>, [topology] Stop using recursive snapping for improved robustness "
+"(Sandro Santilli)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/2821\">#2821</"
+"link>, [raster] Avoid raster_columns ACL dependency in overview constraints "
+"(Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"[raster] Remove an unused pg_type join that duplicated raster_columns rows "
+"(Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1108\">GT-1108</link>, ST_GeomFromGML now raises an error for "
+"documents with XLinks that expand more than 10000 times instead of "
+"exhausting memory (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"Fix a memory leak when unstroking an empty polygon ring (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/837\">GT-837</link>, <link xlink:href=\"https://github.com/postgis/"
+"postgis/pull/1195\">GH-1195</link>, <link xlink:href=\"https://github.com/"
+"postgis/postgis/pull/1197\">GH-1197</link>, <link xlink:href=\"https://"
+"github.com/postgis/postgis/pull/1198\">GH-1198</link>, Fix SP-GiST index "
+"correctness (Bilal Kahraman, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1009\">GT-1009</link>, [geography] Reject truncated ST_GeogFromWKB "
+"payloads (Aleksander Alekseev / Tiger Data)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/966\">GT-966</link>, [geometry] Fix uninitialised results in "
+"ST_ClosestPointOfApproach, ST_LineInterpolatePoints and ST_InteriorRingN "
+"bounding boxes (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/999\">GT-999</link>, Reject empty GML curve segments and bound "
+"recursive parsing (reported by Sven Klemm / Tiger Data; fixed by Aleksander "
+"Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1108\">GT-1108</link>, Legacy Estimated_Extent calls enforce table "
+"privileges after upgrade (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1058\">GT-1058</link>, [raster] Keep malformed CHECKs from breaking "
+"raster_columns and raster_overviews views (reported by Sven Klemm / Tiger "
+"Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1003\">GT-1003</link>, [mvt] Skip empty line and ring point arrays "
+"during MVT encoding (reported by Sven Klemm / Tiger Data; fixed by "
+"Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/940\">GT-940</link>, Handle empty rings and patches in X3D output, "
+"polyhedral surface closedness, curve unstroking and compound curve first "
+"points (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / "
+"Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/873\">GT-873</link>, Reject excessively nested collections before "
+"recursive geometry output (reported by Sven Klemm / Tiger Data; fixed by "
+"Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1011\">GT-1011</link>, Reject unsafe XML names in ST_AsGML, ST_AsKML "
+"and ST_AsX3D (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"Avoid selectivity crashes for NaN query geometries (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1071\">GT-1071</link>, <link xlink:href=\"https://gitea.osgeo.org/"
+"postgis/postgis/pulls/1069\">GT-1069</link>, <link xlink:href=\"https://"
+"gitea.osgeo.org/postgis/postgis/pulls/1043\">GT-1043</link>, Handle empty "
+"points in ST_RemoveRepeatedPoints (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6135\">#6135</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1035\">GT-1035</link>, Fix ST_GeneratePoints counts for multipolygons "
+"(reported by Henni; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1023\">GT-1023</link>, Fix unpackaged schema lookup for ST_Transform "
+"and ST_AsGeoJSON(record) (reported by Sven Klemm / Tiger Data; fixed by "
+"Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1036\">GT-1036</link>, Avoid crashes in geography ST_Covers and "
+"ST_CoveredBy with empty collection members (reported by Sven Klemm / Tiger "
+"Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/595\">GT-595</link>, [raster] Honor ST_CreateOverview resampling "
+"algorithm (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6063\">#6063</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1002\">GT-1002</link>, [upgrade] Keep app tables layer or topology in "
+"PostGIS schema (reported by Robert Aussem; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1043\">GT-1043</link>, Speed up ST_RemoveRepeatedPoints for zero-"
+"tolerance multipoints (reported by Evgenios Gkritsis / Athena Research "
+"Center and University of Piraeus, Constantinos Patsakis / Athena Research "
+"Center and University of Piraeus, George C. Stergiopoulos / AUEB (Athens "
+"University of Economics and Business); fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"Preserve input geometry and box values in ST_Scroll and ST_ClipByBox2D "
+"(reported by Aleksander Alekseev / Tiger Data; fixed by Aleksander "
+"Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1024\">GT-1024</link>, Resolve helper calls in "
+"Populate_Geometry_Columns, AddGeometryColumn and UpdateGeometrySRID "
+"(reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger "
+"Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1024\">GT-1024</link>, Read TopoGeometry fields directly in "
+"TopologySummary and related functions (reported by Sven Klemm / Tiger Data; "
+"fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6031\">#6031</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/585\">GT-585</link>, [sfcgal] Fix CG_Extrude on multipolygons with "
+"empty members (reported by Regina Obe; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/3318\">#3318</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/596\">GT-596</link>, <link xlink:href=\"https://github.com/postgis/"
+"postgis/pull/941\">GH-941</link>, [raster] Fix ST_MapAlgebra mask radius "
+"(reported by Regina Obe; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1038\">GT-1038</link>, [upgrade] Scope postgis_extensions_upgrade() "
+"cleanup by target (reported by Sven Klemm / Tiger Data, Aleksander "
+"Alekseev / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/944\">GT-944</link>, Validate point counts in arc distance inputs "
+"(reported by Aleksander Alekseev / Tiger Data; fixed by Aleksander "
+"Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/990\">GT-990</link>, [raster] Respect the out-db setting in "
+"ST_FromGDALRaster input (Aleksander Alekseev / Tiger Data, Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1037\">GT-1037</link>, [input] Bound ST_GeomFromMARC21 coordinate "
+"separator reads (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/852\">GT-852</link>, Preserve caller-owned geometry during typmod "
+"enforcement (reported by Dawid Żak / Software Mansion; fixed by Aleksander "
+"Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1001\">GT-1001</link>, [upgrade] Fix spaces in postgis_restore paths "
+"(Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/859\">GT-859</link>, Validate fixed fid and geometry types when "
+"reading FlatGeobuf (reported by Sven Klemm / Tiger Data; fixed by Aleksander "
+"Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/2800\">#2800</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/595\">GT-595</link>, <link xlink:href=\"https://github.com/postgis/"
+"postgis/pull/1021\">GH-1021</link>, [raster] Preserve ST_Rescale extent "
+"(reported by Sandro Santilli; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/4122\">#4122</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/997\">GT-997</link>, <link xlink:href=\"https://github.com/postgis/"
+"postgis/pull/1086\">GH-1086</link>, [geography] Keep _ST_Expand bounds "
+"through I/O (reported by Pavan Deolasee; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/595\">GT-595</link>, [raster] Preserve small nonzero warp scales "
+"(Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/3508\">#3508</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/388\">GT-388</link>, [topology] Allow isolated edge motion in the "
+"universal face (reported by Sandro Santilli; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1006\">GT-1006</link>, [geometry] Ignore uncoded MARC21 subfields in "
+"ST_GeomFromMARC21 (reported by Sven Klemm / Tiger Data; fixed by Aleksander "
+"Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/879\">GT-879</link>, [raster] Select a pixel type from an available "
+"input band in two-raster map algebra (reported by Sven Klemm / Tiger Data; "
+"fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/884\">GT-884</link>, [raster] Check reclassification bounds before "
+"combining range delimiters (reported by Sven Klemm, Tiger Data; fixed by "
+"Aleksander Alekseev, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/4502\">#4502</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/892\">GT-892</link>, <link xlink:href=\"https://github.com/postgis/"
+"postgis/pull/1045\">GH-1045</link>, Make ST_SameAlignment symmetric (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1015\">GT-1015</link>, [topology] ST_NewEdgesSplit preserves lineal "
+"TopoGeometry relations (Aleksander Alekseev / Tiger Data, Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/951\">GT-951</link>, Use unsigned indexes in rectangle trees (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1044\">GT-1044</link>, ST_AsGeobuf handles empty polygon rings "
+"(Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/983\">GT-983</link>, [srs] Resolve GML spatial references from the "
+"PostGIS schema (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/992\">GT-992</link>, [raster] Reject oversized raster neighborhood "
+"requests (reported by Sven Klemm / Tiger Data; fixed by Aleksander "
+"Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5284\">#5284</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/417\">GT-417</link>, [topology] Import manually renamed TopoGeometry "
+"columns (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6157\">#6157</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1025\">GT-1025</link>, [geometry] ST_Split returns non-simple lines "
+"unchanged for disjoint blades (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5994\">#5994</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/964\">GT-964</link>, [geometry] Fix legacy ST_AsGeoJSON row calls "
+"after upgrade (reported by Paul Ramsey; fixed by Aleksander Alekseev / Tiger "
+"Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/945\">GT-945</link>, Print ST_AsGeoJSON bounding boxes with the "
+"coordinate formatter (reported by Aleksander Alekseev / Tiger Data; fixed by "
+"Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/857\">GT-857</link>, [raster] Validate map-algebra callback signatures "
+"and privileges (reported by Sven Klemm / Tiger Data; fixed by Aleksander "
+"Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6063\">#6063</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/986\">GT-986</link>, [upgrade] Keep application tables in other "
+"schemas when postgis_restore skips same-named PostGIS objects (reported by "
+"Robert Aussem; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5895\">#5895</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/905\">GT-905</link>, <link xlink:href=\"https://github.com/postgis/"
+"postgis/pull/908\">GH-908</link>, [geography] Fix false zero distance from "
+"polygons to far points (reported by Giovanni Cimolin da Silva; fixed by "
+"Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5937\">#5937</"
+"link>, [topology] Fix spurious RemoveUnusedPrimitives warnings on rings "
+"(reported by Sandro Santilli; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/968\">GT-968</link>, Ignore included columns when reading spatial "
+"index extents (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5797\">#5797</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/405\">GT-405</link>, <link xlink:href=\"https://github.com/postgis/"
+"postgis/pull/969\">GH-969</link>, [topology] Preserve TopoGeo_addPoint edge "
+"endpoints (reported by Sandro Santilli; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/989\">GT-989</link>, [raster] Preserve source nodata in ST_Clip with "
+"an empty nodata array (Aleksander Alekseev / Tiger Data, Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6133\">#6133</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1028\">GT-1028</link>, Fix geography interpolation on meridians and "
+"preserve Z/M in ST_LineInterpolatePoint, ST_LineInterpolatePoints, and "
+"ST_LineSubstring (Esteban Zimányi, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5772\">#5772</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/891\">GT-891</link>, <link xlink:href=\"https://github.com/postgis/"
+"postgis/pull/904\">GH-904</link>, [geometry] Order crossings along the "
+"second line in ST_LineCrossingDirection (reported by fkcheng; fixed by "
+"Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1016\">GT-1016</link>, [topology] Preserve ValidateTopology "
+"search_path and resolve IDs (reported by Arunachalam TKS / Microsoft, Sven "
+"Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/888\">GT-888</link>, Quote identifiers in ST_FindExtent dynamic "
+"queries (reported by Aleksander Alekseev / Tiger Data; fixed by Aleksander "
+"Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1022\">GT-1022</link>, [geography] Skip empty members when computing "
+"ST_Centroid (reported by Sven Klemm / Tiger Data; fixed by Aleksander "
+"Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6164\">#6164</"
+"link>, ST_LineLocatePoint of a geography on the sphere initializes the "
+"spheroid before making it a sphere (Esteban Zimanyi)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/837\">GT-837</link>, Keep ND traversal boxes safe across dimensions "
+"(reported by Sven Klemm, Aleksander Alekseev, Tiger Data; fixed by "
+"Aleksander Alekseev, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/2536\">#2536</"
+"link>, [topology] Mark editable catalog rows in unpackaged upgrade scripts "
+"(Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1048\">GT-1048</link>, [raster] Keep ST_NearestValue, ST_Neighborhood "
+"and callback-based ST_MapAlgebra nearest-pixel scans interruptible "
+"(Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1010\">GT-1010</link>, [topology] Preserve 64-bit edge identifiers "
+"when splitting faces (reported by Sven Klemm / Tiger Data; fixed by "
+"Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/988\">GT-988</link>, [topology] Quote TopoGeometry constraint "
+"identifiers (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1108\">GT-1108</link>, ST_GeomFromMARC21 rejects coordinate literals "
+"with misplaced separators (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/881\">GT-881</link>, Reject non-geometry columns in the cache_bbox "
+"trigger (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / "
+"Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1057\">GT-1057</link>, Interrupt Wagyu/raster/median loops; prevent "
+"geohash and buffer overflow (reported by Sven Klemm / Tiger Data; fixed by "
+"Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5864\">#5864</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/403\">GT-403</link>, <link xlink:href=\"https://github.com/postgis/"
+"postgis/pull/918\">GH-918</link>, [topology] Preserve face 0 in "
+"TopoGeo_AddLinestring (reported by Lars Aksel Opsahl / Norwegian Institute "
+"of Bioeconomy Research; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1005\">GT-1005</link>, ST_EstimatedExtent respects table privileges "
+"when reading spatial statistics, and non-leakproof spatial operators use "
+"default selectivity under row-level security or security-barrier views "
+"(reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger "
+"Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5905\">#5905</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/954\">GT-954</link>, [geometry] Bound ST_Dump and ST_DumpSegments "
+"nesting and keep complete ST_Dump paths (reported by dmyzl; fixed by "
+"Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/858\">GT-858</link>, Reject mismatched row layouts in ST_AsMVT, "
+"ST_AsGeobuf, and ST_AsFlatGeobuf (reported by Dawid Żak / Software Mansion; "
+"fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/943\">GT-943</link>, Make legacy Estimated_Extent use caller "
+"privileges (reported by Aleksander Alekseev / Tiger Data; fixed by "
+"Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1108\">GT-1108</link>, [flatgeobuf] ST_FromFlatGeobuf converts "
+"DateTime values to date, time and timestamp according to the target column "
+"type (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/980\">GT-980</link>, <link xlink:href=\"https://gitea.osgeo.org/"
+"postgis/postgis/pulls/266\">GT-266</link>, [topology] Fix compiler warnings "
+"for 64-bit IDs (Nicklas Larsson, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6162\">#6162</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/957\">GT-957</link>, <link xlink:href=\"https://github.com/postgis/"
+"postgis/pull/1199\">GH-1199</link>, Cache repeated envelopes and box2d casts "
+"(John Carmack, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/994\">GT-994</link>, [raster] Resolve spatial reference lookups in "
+"install schema (reported by Sven Klemm / Tiger Data; fixed by Aleksander "
+"Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/872\">GT-872</link>, Reject bounds without a bounding box in "
+"postgis_srs_search (reported by Sven Klemm / Tiger Data; fixed by Aleksander "
+"Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/991\">GT-991</link>, ST_AsFlatGeobuf preserves property positions and "
+"rejects unsupported types (reported by Sven Klemm / Tiger Data; fixed by "
+"Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/993\">GT-993</link>, [raster] Reject out-of-range ST_MakeEmptyRaster "
+"dimensions (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6016\">#6016</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/428\">GT-428</link>, <link xlink:href=\"https://github.com/postgis/"
+"postgis/pull/946\">GH-946</link>, [topology] Repair domain storage on "
+"upgrade (reported by Patrick Stählin / Aiven; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6144\">#6144</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1026\">GT-1026</link>, ST_CreateOverview rejects missing tile-height "
+"constraints (reported by amorevosgeo; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/877\">GT-877</link>, Reject malformed and infinite FlatGeobuf "
+"datetimes (reported by Sven Klemm / Tiger Data; fixed by Aleksander "
+"Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6152\">#6152</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1019\">GT-1019</link>, Fix ST_ShortestLine and ST_Distance for "
+"segments and arcs (reported by Dan Baston; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1033\">GT-1033</link>, [raster] Fix a NULL-band dereference in "
+"ST_Union (reported by Sven Klemm / Tiger Data; fixed by Aleksander "
+"Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/848\">GT-848</link>, [geography] Skip empty members in ST_DWithin, "
+"ST_Intersects, ST_DistanceSpheroid and ST_DistanceSphere with a radius "
+"(reported by Sven Klemm / Tiger Data; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1060\">GT-1060</link>, [raster] Guard out-db metadata with the GDAL "
+"network policy (reported by Sven Klemm / Tiger Data; fixed by Aleksander "
+"Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6150\">#6150</"
+"link>, Build with -Werror no longer fails in mvt.c on PostgreSQL 19 "
+"(reported by Regina Obe; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5310\">#5310</"
+"link>, TopoGeo_AddPolygon accepts valid polygons near existing edges "
+"(reported by Björn Harrtell; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5722\">#5722</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/431\">GT-431</link>, [topology] Rejoin displaced TopoGeo_AddLineString "
+"nodes (reported by Sandro Santilli; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/4851\">#4851</"
+"link>, [topology] Reject incompatible hierarchical TopoGeometry additions "
+"(Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1120\">GT-1120</link>, [raster] Accept AWS_PROFILE in postgis."
+"gdal_vsi_options on GDAL versions whose option list omits it (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1224\">GT-1224</link>, OSSFuzz 5464970094247936, [raster] Refuse "
+"missing local out-db files before opening them with GDAL (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1229\">GT-1229</link>, [topology] Preserve the geometry type when "
+"adding elements to a hierarchical TopoGeometry (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/2038\">#2038</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/434\">GT-434</link>, [topology] Node lines against edges moved by "
+"start snaps (reported by Wim Nederend; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5786\">#5786</"
+"link>, <link xlink:href=\"https://trac.osgeo.org/postgis/"
+"ticket/6122\">#6122</link>, <link xlink:href=\"https://gitea.osgeo.org/"
+"postgis/postgis/pulls/1107\">GT-1107</link>, [topology] Split nearby edges "
+"at input vertices in TopoGeo_AddLineString (reported by Lars Aksel Opsahl / "
+"Norwegian Institute of Bioeconomy Research (NIBIO), Sandro Santilli; fixed "
+"by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: title
+#, no-c-format
+msgid "PostGIS 3.6.4"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "2026/06/08"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6076\">6076</link>, "
+"ST_Length(geography) for GeometryCollection not consistent with geometry "
+"implementation"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://github.com/postgis/postgis/pull/862\">GH-862</"
+"link>, Use SFCGAL undeprecated function sfcgal_geometry_tessellate() (Jean "
+"Felder)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "Flatgeobuf schema mismatch vulnerability (NeuroWinter)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5899\">5899</link>, "
+"pg_upgrade issue for non-standard geography SRID (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5916\">5916</link>, "
+"ST_Split hang with very large ordinates (Paul Ramsey)"
+msgstr ""
+
+#. Tag: title
+#, no-c-format
+msgid "PostGIS 3.6.3"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "2026/04/14"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6055\">6055</link>, "
+"Remove rare extension priv escalation case. Reported by Sven Klemm (Tiger "
+"Data), Allistair Ishmael Hakim (allistair.sh) and Daniel Bakker"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://github.com/postgis/postgis/pull/850\">GH-850</"
+"link>, Use quote_identifier to build tables in pgis_tablefromflatgeobuf "
+"(Ariel Mashraki)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6058\">6058</link>, "
+"Use Pg composite_to_json() function in 19+ (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6060\">6060</link>, "
+"fully quality calls to helper functions (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6026\">6026</link>, "
+"KNN failure in rare IEEE double rounding case (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6061\">6061</link>, "
+"WKT parser produces incorrect error locations (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6069\">6069</link>, "
+"Build warnings / CI failures on K&amp;R style, fallthroughs (Paul Ramsey)"
+msgstr ""
+
+#. Tag: title
+#, no-c-format
+msgid "PostGIS 3.6.2"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "2026/02/09"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"If you are upgrading postgis_topology and have topogeometry columns, make "
+"sure to run after the upgrade to fix topogeometry corruption: <code>SELECT "
+"topology.FixCorruptTopoGeometryColumn(schema_name, table_name, "
+"feature_column) FROM topology.layer</code>"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6023\">6023</link>, "
+"Fix robustness issue in ptarray_contains_point (Sandro Santilli)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6027\">6027</link>, "
+"Fix RemoveUnusedPrimitives without topology in search_path (Sandro Santilli)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6019\">6019</link>, "
+"make clean does not remove cunit generated files (Bas Couwenberg)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6020\">6020</link>, "
+"schema qualify call in ST_MPointFromText (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6028\">6028</link>, "
+"crash indexing malformed empty polygon (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://github.com/postgis/postgis/pull/841\">GH-841</"
+"link>, small memory leak in address_standardizer (Maxim Korotkov)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5853\">5853</link>, "
+"Issue with topology and tiger geocoder upgrade scripts (Regina Obe, Spencer "
+"Bryson)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6032\">6032</link>, "
+"Fix postgis_tiger_geocoder upgrade for PostgreSQL &lt; 16 (Regina Obe)"
+msgstr ""
+
+#. Tag: title
+#, no-c-format
+msgid "PostGIS 3.6.1"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "2025/11/13"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5978\">#5978</"
+"link>, geometry_columns needs to still parse table constraints (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5987\">#5987</"
+"link>, ST_GeometryN fails for non-collections (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5991\">#5991</"
+"link>, CircularString distance error (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5994\">#5994</"
+"link>, Null pointer in ST_AsGeoJsonRow (Alexander Kukushkin)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5998\">#5998</"
+"link>, ST_Distance error on CurvePolygon (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5962\">#5962</"
+"link>, Consistent clipping of MULTI/POINT (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5998\">#5998</"
+"link>, [tiger_geocoder] [security] CVE-2022-2625, make sure tables requires "
+"by extension are owned by extension authored: Andrey Borodin (Yandex), "
+"reported by Sergey Bobrov (Kaspersky)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5754\">#5754</"
+"link>, ST_ForcePolygonCCW reverses lines (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5959\">#5959</"
+"link>, <link xlink:href=\"https://trac.osgeo.org/postgis/"
+"ticket/5984\">#5984</link>, Prevent histogram target overflow when analysing "
+"massive tables (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6012\">#6012</"
+"link>, Remove memory leak from lwcircstring_from_lwpointarray (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6013\">#6013</"
+"link>, [tiger_geocoder] Load Tiger 2025 data (Regina Obe)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5983\">#5983</"
+"link>, [topology] topology.FixCorruptTopoGeometryColumn to fix corruption "
+"caused by 3.6.0 upgrade (Regina Obe, Francois Bonzon)"
+msgstr ""
+
+#. Tag: title
+#, no-c-format
+msgid "PostGIS 3.6.0"
+msgstr "PostGIS 3.6.0"
+
+#. Tag: para
+#, no-c-format
+msgid "2025/09/01"
 msgstr ""
 
 #. Tag: para
@@ -46002,7 +48253,7 @@ msgid ""
 "<link xlink:href=\"https://git.osgeo.org/gitea/postgis/postgis/"
 "pulls/252\">GT-252</link>, ST_NumGeometries/ST_GeometryN treat TIN and "
 "PolyhedralSurface as unitary geometries, use ST_NumPatches/ST_PatchN for "
-"patch access (Loïc Bartoletti)"
+"patch access (LoÃ¯c Bartoletti)"
 msgstr ""
 
 #. Tag: para
@@ -46047,14 +48298,14 @@ msgstr ""
 #, no-c-format
 msgid ""
 "<link xlink:href=\"https://github.com/postgis/postgis/pull/803\">GH-803</"
-"link>, [sfcgal] ADD CG_Simplify function (Loïc Bartoletti)"
+"link>, [sfcgal] ADD CG_Simplify function (LoÃ¯c Bartoletti)"
 msgstr ""
 
 #. Tag: para
 #, no-c-format
 msgid ""
 "<link xlink:href=\"https://github.com/postgis/postgis/pull/805\">GH-805</"
-"link>, [sfcgal] Add M support for SFCGAL &gt;= 1.5.0 (Loïc Bartoletti)"
+"link>, [sfcgal] Add M support for SFCGAL &gt;= 1.5.0 (LoÃ¯c Bartoletti)"
 msgstr ""
 
 #. Tag: para
@@ -46108,7 +48359,7 @@ msgstr ""
 msgid ""
 "<link xlink:href=\"https://git.osgeo.org/gitea/postgis/postgis/"
 "pulls/228\">GT-228</link> [sfcgal] Add new functions (Scale, Translate, "
-"Rotate, Buffer 3D and Straight Skeleton Partition) from SFCGAL 2 (Loïc "
+"Rotate, Buffer 3D and Straight Skeleton Partition) from SFCGAL 2 (LoÃ¯c "
 "Bartoletti)"
 msgstr ""
 
@@ -46147,6 +48398,13 @@ msgstr ""
 #, no-c-format
 msgid ""
 "[raster] Add ST_ReclassExact to quickly remap values in raster (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5971\">#5971</"
+"link>, [tiger] Option to build --without-tiger (Regina Obe)"
 msgstr ""
 
 #. Tag: title
@@ -52687,2529 +54945,3 @@ msgstr "Support 2.5/3D"
 #, no-c-format
 msgid "Supports geography"
 msgstr "Prise en charge du type geography"
-
-#, no-c-format
-#~ msgid ""
-#~ "Disable topology support. There is no corresponding library as all logic "
-#~ "needed for topology is in postgis-&last_release_version; library."
-#~ msgstr ""
-#~ "Désactive le support des topologies. Il n'y a pas de bibliothèque "
-#~ "correspondante car toute la logique requise pour les topologies est "
-#~ "incluse dans postgis-&last_release_version;."
-
-#, no-c-format
-#~ msgid "PostGIS 3.6.0"
-#~ msgstr "PostGIS 3.6.0"
-
-#, no-c-format
-#~ msgid "2025/xx/xx"
-#~ msgstr "2025/xx/xx"
-
-#, no-c-format
-#~ msgid ""
-#~ "PostgreSQL &min_postgres_version; - &max_postgres_version;. A complete "
-#~ "installation of PostgreSQL (including server headers) is required. "
-#~ "PostgreSQL is available from <link xlink:href=\"https://www.postgresql."
-#~ "org\"> https://www.postgresql.org </link> ."
-#~ msgstr ""
-#~ "PostgreSQL &min_postgres_version; - &max_postgres_version;. Une "
-#~ "installation complète de PostgreSQL (y compris les en-têtes du serveur) "
-#~ "est nécessaire. PostgreSQL est disponible à partir de <link xlink:"
-#~ "href=\"https://www.postgresql.org\"> https://www.postgresql.org </link> ."
-
-#, no-c-format
-#~ msgid ""
-#~ "GEOS geometry library, version &min_geos_version; or greater, but GEOS "
-#~ "3.12+ is required to take full advantage of all the new functions and "
-#~ "features. GEOS is available for download from <link xlink:href=\"https://"
-#~ "libgeos.org/\"> https://libgeos.org </link>."
-#~ msgstr ""
-#~ "La bibliothèque de géométrie GEOS, version &min_geos_version; ou "
-#~ "supérieure, mais GEOS 3.12+ est nécessaire pour profiter pleinement de "
-#~ "toutes les nouvelles fonctions et caractéristiques. GEOS peut être "
-#~ "téléchargé à partir de <link xlink:href=\"https://libgeos.org/\"> https://"
-#~ "libgeos.org </link>."
-
-#, no-c-format
-#~ msgid ""
-#~ "The <varname>srid</varname> is the <link "
-#~ "linkend=\"spatial_ref_sys\">spatial reference system</link> SRID for the "
-#~ "topology."
-#~ msgstr ""
-#~ "Le <varname>srid</varname> est le <link "
-#~ "linkend=\"spatial_ref_sys\">système de référence spatiale</link> SRID "
-#~ "pour la topologie."
-
-#, no-c-format
-#~ msgid ""
-#~ ", <xref linkend=\"ST_CoverageUnion\"/>, <xref "
-#~ "linkend=\"ST_CoverageSimplify\"/>"
-#~ msgstr ""
-#~ ", <xref linkend=\"ST_CoverageUnion\"/>, <xref "
-#~ "linkend=\"ST_CoverageSimplify\"/>"
-
-#, no-c-format
-#~ msgid ""
-#~ "Returns the OGC/ISO <link linkend=\"OpenGISWKBWKT\">Well-Known Binary</"
-#~ "link> (WKB) representation of the geometry. The first function variant "
-#~ "defaults to encoding using server machine endian. The second function "
-#~ "variant takes a text argument specifying the endian encoding, either "
-#~ "little-endian ('NDR') or big-endian ('XDR')."
-#~ msgstr ""
-#~ "Renvoie la représentation OGC/ISO <link linkend=\"OpenGISWKBWKT\">Well-"
-#~ "Known Binary</link> (WKB) de la géométrie. La première variante de "
-#~ "fonction propose par défaut un encodage utilisant l'endian de la machine "
-#~ "serveur. La deuxième variante de la fonction prend un argument texte "
-#~ "spécifiant l'encodage endian, soit little-endian ('NDR') ou big-endian "
-#~ "('XDR')."
-
-#, no-c-format
-#~ msgid ""
-#~ "Returns the <link linkend=\"EWKB_EWKT\">Extended Well-Known Binary</link> "
-#~ "(EWKB) representation of the geometry with SRID metadata. The first "
-#~ "function variant defaults to encoding using server machine endian. The "
-#~ "second function variant takes a text argument specifying the endian "
-#~ "encoding, either little-endian ('NDR') or big-endian ('XDR')."
-#~ msgstr ""
-#~ "Renvoie la représentation <link linkend=\"EWKB_EWKT\">Extended Well-Known "
-#~ "Binary</link> (EWKB) de la géométrie avec les métadonnées SRID. La "
-#~ "première variante de la fonction utilise par défaut l'encodage endian de "
-#~ "la machine du serveur. La deuxième variante de la fonction prend un "
-#~ "argument texte spécifiant l'encodage endian, soit little-endian ('NDR') "
-#~ "ou big-endian ('XDR')."
-
-#, no-c-format
-#~ msgid ""
-#~ "Buffer output is always a valid polygonal geometry. Buffer can handle "
-#~ "invalid inputs, so buffering by distance 0 is sometimes used as a way of "
-#~ "repairing invalid polygons. <xref linkend=\"ST_MakeValid\"/> can also be "
-#~ "used for this purpose."
-#~ msgstr ""
-#~ "La sortie du tampon est toujours une géométrie polygonale valide. La "
-#~ "mémoire tampon peut gérer des entrées non valides, de sorte que la mise "
-#~ "en mémoire tampon par la distance 0 est parfois utilisée comme moyen de "
-#~ "réparer les polygones non valides. <xref linkend=\"ST_MakeValid\"/> peut "
-#~ "également être utilisé à cette fin."
-
-#, no-c-format
-#~ msgid ""
-#~ "The functions given below are the ones which a user of PostGIS Raster is "
-#~ "likely to need and which are currently available in PostGIS Raster. There "
-#~ "are other functions which are required support functions to the raster "
-#~ "objects which are not of use to a general user."
-#~ msgstr ""
-#~ "Les fonctions mentionnées ci-dessous sont celles qu'un utilisateur "
-#~ "typique de PostGIS Raster sera amené à utiliser et qui sont disponibles "
-#~ "dans PostGIS Raster. D'autres fonctions sont également définies, requises "
-#~ "en interne pour le support des objets rasters, mais ne sont pas destinées "
-#~ "à être utilisées par le grand public."
-
-#, no-c-format
-#~ msgid ""
-#~ "<varname>raster</varname> is a new PostGIS type for storing and analyzing "
-#~ "raster data."
-#~ msgstr ""
-#~ "<varname>raster</varname> est un nouveau type PostGIS pour stocker et "
-#~ "analyser les données raster."
-
-#, no-c-format
-#~ msgid ""
-#~ "For the examples in this reference we will be using a raster table of "
-#~ "dummy rasters - Formed with the following code"
-#~ msgstr ""
-#~ "Pour les exemples dans cette section, nous utiliserons une table de "
-#~ "rasters fictifs, créée via la requête suivante"
-
-#, no-c-format
-#~ msgid ""
-#~ "<refpurpose>A composite type used as input into the ST_Reclass function "
-#~ "defining the behavior of reclassification.</refpurpose>"
-#~ msgstr ""
-#~ "<refpurpose>Un type composite utilisé comme entrée pour la fonction "
-#~ "ST_Reclass pour définir le comportement de la reclassification.</"
-#~ "refpurpose>"
-
-#, no-c-format
-#~ msgid ""
-#~ "<para>A composite type used as input into the ST_Reclass function "
-#~ "defining the behavior of reclassification.</para>"
-#~ msgstr ""
-#~ "<para>Un type composite utilisé comme entrée pour la fonction ST_Reclass "
-#~ "pour définir le comportement de la reclassification.</para>"
-
-#, no-c-format
-#~ msgid ""
-#~ "Returns summarystats consisting of count, sum, mean, stddev, min, max for "
-#~ "a given raster band of a raster or raster coverage. Band 1 is assumed is "
-#~ "no band is specified."
-#~ msgstr ""
-#~ "Retourne des résumés statistiques (count, sum, mean, stddev, min, max) "
-#~ "pour une bande raster ou une couverture raster spécifiée. Si aucune bande "
-#~ "n'est spécifiée, la bande 1 est utilisée."
-
-#, no-c-format
-#~ msgid ""
-#~ "Aggregate. Returns summarystats consisting of count, sum, mean, stddev, "
-#~ "min, max for a given raster band of a set of raster. Band 1 is assumed is "
-#~ "no band is specified."
-#~ msgstr ""
-#~ "Agrégat. Retourne des résumés statistiques (count, sum, mean, stddev, "
-#~ "min, max) pour une bande raster spécifiée pour une ensemble de rasters. "
-#~ "Si aucune bande n'est spécifiée, la bande 1 est utilisée."
-
-#, no-c-format
-#~ msgid ""
-#~ "Creates a new raster formed by applying a valid PostgreSQL algebraic "
-#~ "operation defined by the <varname>reclassexpr</varname> on the input "
-#~ "raster (<varname>rast</varname>). If no <varname>band</varname> is "
-#~ "specified band 1 is assumed. The new raster will have the same "
-#~ "georeference, width, and height as the original raster. Bands not "
-#~ "designated will come back unchanged. Refer to <xref "
-#~ "linkend=\"reclassarg\"/> for description of valid reclassification "
-#~ "expressions."
-#~ msgstr ""
-#~ "Crée un nouveau raster formé par l'application d'une opération algébrique "
-#~ "PostgreSQL valide définie par <varname>reclassexpr</varname> sur le "
-#~ "raster d'entrée (<varname>rast</varname>). Si aucune bande <varname>band</"
-#~ "varname> n'est spécifiée, la bande 1 est utilisée. Le nouveau raster aura "
-#~ "la même géoréférence, la même largeur et la même hauteur que le raster "
-#~ "original. Les bandes non désignées seront retournées inchangées. Voir "
-#~ "<xref linkend=\"reclassarg\"/> pour la description des expressions de "
-#~ "reclassification valides."
-
-#, no-c-format
-#~ msgid ""
-#~ "The bands of the new raster will have pixel type of <varname>pixeltype</"
-#~ "varname>. If <varname>reclassargset</varname> is passed in then each "
-#~ "reclassarg defines behavior of each band generated."
-#~ msgstr ""
-#~ "Les bandes du nouveau raster auront le type de pixel <varname>pixeltype</"
-#~ "varname>. Si <varname>reclassargset</varname> est spécifié, chaque "
-#~ "reclassarg définit le comportement de chaque bande générée."
-
-#, no-c-format
-#~ msgid ""
-#~ "SFCGAL, 1.4.1 or higher is required and 1.5.0+ is needed to be able to "
-#~ "use all functionality. SFCGAL can be used to provide additional 2D and 3D "
-#~ "advanced analysis functions to PostGIS cf <xref "
-#~ "linkend=\"reference_sfcgal\"/>. And also allow to use SFCGAL rather than "
-#~ "GEOS for some 2D functions provided by both backends (like "
-#~ "ST_Intersection or ST_Area, for instance). A PostgreSQL configuration "
-#~ "variable <code>postgis.backend</code> allow end user to control which "
-#~ "backend he want to use if SFCGAL is installed (GEOS by default). Nota: "
-#~ "SFCGAL 1.2 require at least CGAL 4.3 and Boost 1.54 (cf: <link xlink:"
-#~ "href=\"https://sfcgal.org\">https://sfcgal.org</link>) <link xlink:"
-#~ "href=\"https://gitlab.com/sfcgal/SFCGAL/\">https://gitlab.com/sfcgal/"
-#~ "SFCGAL/</link>."
-#~ msgstr ""
-#~ "SFCGAL, 1.4.1 ou plus est nécessaire et 1.5.0+ est nécessaire pour "
-#~ "pouvoir utiliser toutes les fonctionnalités. SFCGAL peut être utilisé "
-#~ "pour fournir des fonctions d'analyse avancées 2D et 3D supplémentaires à "
-#~ "PostGIS cf <xref linkend=\"reference_sfcgal\"/>. Il permet également "
-#~ "d'utiliser SFCGAL plutôt que GEOS pour certaines fonctions 2D fournies "
-#~ "par les deux backends (comme ST_Intersection ou ST_Area, par exemple). "
-#~ "Une variable de configuration PostgreSQL <code>postgis.backend</code> "
-#~ "permet à l'utilisateur final de contrôler le backend qu'il souhaite "
-#~ "utiliser si SFCGAL est installé (GEOS par défaut). Nota : SFCGAL 1.2 "
-#~ "nécessite au minimum CGAL 4.3 et Boost 1.54 (cf : <link xlink:"
-#~ "href=\"https://sfcgal.org\">https://sfcgal.org</link>) <link xlink:"
-#~ "href=\"https://gitlab.com/sfcgal/SFCGAL/\">https://gitlab.com/sfcgal/"
-#~ "SFCGAL/</link>."
-
-#, no-c-format
-#~ msgid ""
-#~ "In order to build the <xref linkend=\"Address_Standardizer\"/> you will "
-#~ "also need PCRE <link xlink:href=\"http://www.pcre.org\">http://www.pcre."
-#~ "org</link> (which generally is already installed on nix systems). <xref "
-#~ "linkend=\"Address_Standardizer\"/> will automatically be built if it "
-#~ "detects a PCRE library, or you pass in a valid <varname>--with-pcre-dir=/"
-#~ "path/to/pcre</varname> during configure."
-#~ msgstr ""
-#~ "Pour compiler <xref linkend=\"Address_Standardizer\"/>, vous aurez "
-#~ "également besoin de PCRE <link xlink:href=\"http://www.pcre.org\">http://"
-#~ "www.pcre.org</link> (qui est généralement déjà installé sur les systèmes "
-#~ "nix). <xref linkend=\"Address_Standardizer\"/> sera automatiquement "
-#~ "compilé s'il détecte une bibliothèque PCRE, ou si vous passez un "
-#~ "<varname>--with-pcre-dir=/path/to/pcre</varname> valide pendant la "
-#~ "configuration."
-
-#, no-c-format
-#~ msgid ""
-#~ "Generates a 3D buffer around the input geometry <parameter>geom</"
-#~ "parameter> with a specified <parameter>radius</parameter>. The buffer is "
-#~ "constructed in 3D space, creating a volumetric representation of the "
-#~ "geometry's surroundings. The <parameter>segments</parameter> parameter "
-#~ "defines the number of segments used to approximate the curved sections of "
-#~ "the buffer. The <parameter>buffer_type</parameter> specifies the type of "
-#~ "buffer to create: 0: Rounded buffer (default) 1: Flat buffer 2: Square "
-#~ "buffer"
-#~ msgstr ""
-#~ "Génère un tampon 3D autour de la géométrie d'entrée <parameter>geom</"
-#~ "parameter> avec un <parameter>radius</parameter> spécifié . Le tampon est "
-#~ "construit dans l'espace 3D, créant une représentation volumétrique de "
-#~ "l'environnement de la géométrie. Le paramètre <parameter>segments</"
-#~ "parameter> définit le nombre de segments utilisés pour approximer les "
-#~ "sections courbes du tampon. Le paramètre <parameter>buffer_type</"
-#~ "parameter> spécifie le type de tampon à créer : 0 : tampon arrondi (par "
-#~ "défaut) 1 : tampon plat 2 : tampon carré"
-
-#, no-c-format
-#~ msgid ""
-#~ "A plpgsql based geocoder written to work with the <link xlink:"
-#~ "href=\"http://www.census.gov/geo/www/tiger/\">TIGER (Topologically "
-#~ "Integrated Geographic Encoding and Referencing system ) / Line and Master "
-#~ "Address database export</link> released by the US Census Bureau."
-#~ msgstr ""
-#~ "Un géocodeur basé sur plpgsql écrit pour fonctionner avec le <link xlink:"
-#~ "href=\"http://www.census.gov/geo/www/tiger/\">TIGER (Topologically "
-#~ "Integrated Geographic Encoding and Referencing system ) / Line and Master "
-#~ "Address database export</link> publié par le US Census Bureau."
-
-#, no-c-format
-#~ msgid ""
-#~ "If the <parameter>tolerance</parameter> parameter is provided, vertices "
-#~ "within the tolerance distance of one another are considered to be "
-#~ "duplicates."
-#~ msgstr ""
-#~ "Si le paramètre <parameter>tolérance</parameter> est fourni, les sommets "
-#~ "situés dans la distance de tolérance les uns des autres sont considérés "
-#~ "comme des doublons."
-
-#, no-c-format
-#~ msgid ""
-#~ "The backend to service a function where GEOS and SFCGAL overlap. Options: "
-#~ "geos or sfcgal. Defaults to geos."
-#~ msgstr ""
-#~ "Le backend qui sera utilisé par les fonctions lorsque GEOS et SFCGAL se "
-#~ "recouvrent. Options : geos ou sfcgal. Valeur par défaut geos."
-
-#, no-c-format
-#~ msgid ""
-#~ "This GUC is only relevant if you compiled PostGIS with sfcgal support. By "
-#~ "default <varname>geos</varname> backend is used for functions where both "
-#~ "GEOS and SFCGAL have the same named function. This variable allows you to "
-#~ "override and make sfcgal the backend to service the request."
-#~ msgstr ""
-#~ "Cette GUC n'a de sens que si vous avez compilé PostGIS avec le support "
-#~ "SFCGAL. Par défaut le backend <varname>geos</varname> est utilisé pour "
-#~ "les fonctions proposées à la fois par GEOS et SFCGAL (même nom). Cette "
-#~ "variable permet de surcharger la valeur par défaut et d'utiliser sfcgal "
-#~ "comme backend pour effectuer la requête."
-
-#, no-c-format
-#~ msgid "Sets backend just for life of connection"
-#~ msgstr "Régler le backend juste pour le temps de la connexion"
-
-#, no-c-format
-#~ msgid "Sets backend for new connections to database"
-#~ msgstr ""
-#~ "Régler le backend pour les nouvelles connexions à une base de données"
-
-#, no-c-format
-#~ msgid ""
-#~ "Canonical example for a Web Mercator tile using a computed tile bounds to "
-#~ "query and clip geometry."
-#~ msgstr ""
-#~ "Exemple canonique d'une tuile Web Mercator utilisant les limites "
-#~ "calculées d'une tuile pour interroger et découper la géométrie."
-
-#, no-c-format
-#~ msgid ""
-#~ "If the optional <code>gridSize</code> argument is provided, the inputs "
-#~ "are snapped to a grid of the given size, and the result vertices are "
-#~ "computed on that same grid. (Requires GEOS-3.9.0 or higher)"
-#~ msgstr ""
-#~ "Si l'argument optionnel <code>gridSize</code> est fourni, les entrées "
-#~ "sont placées sur une grille de la taille donnée, et les sommets du "
-#~ "résultat sont calculés sur cette même grille. (Nécessite GEOS-3.9.0 ou "
-#~ "plus)"
-
-#, no-c-format
-#~ msgid ", <xref linkend=\"ST_Intersection\"/>, <xref linkend=\"ST_Union\"/>"
-#~ msgstr ", <xref linkend=\"ST_Intersection\"/>, <xref linkend=\"ST_Union\"/>"
-
-#, no-c-format
-#~ msgid ""
-#~ ", <xref linkend=\"ST_Difference\"/>, <xref linkend=\"ST_Union\"/>, <xref "
-#~ "linkend=\"ST_Dimension\"/>, <xref linkend=\"ST_Dump\"/>, <xref "
-#~ "linkend=\"ST_Force2D\"/>, <xref linkend=\"ST_SymDifference\"/>, <xref "
-#~ "linkend=\"ST_Intersects\"/>, <xref linkend=\"ST_Multi\"/>"
-#~ msgstr ""
-#~ ", <xref linkend=\"ST_Difference\"/>, <xref linkend=\"ST_Union\"/>, <xref "
-#~ "linkend=\"ST_Dimension\"/>, <xref linkend=\"ST_Dump\"/>, <xref "
-#~ "linkend=\"ST_Force2D\"/>, <xref linkend=\"ST_SymDifference\"/>, <xref "
-#~ "linkend=\"ST_Intersects\"/>, <xref linkend=\"ST_Multi\"/>"
-
-#, no-c-format
-#~ msgid ""
-#~ "<code>max_vertices</code> must be 5 or more, as 5 points are needed to "
-#~ "represent a closed box. <code>gridSize</code> can be specified to have "
-#~ "clipping work in fixed-precision space (requires GEOS-3.9.0+)."
-#~ msgstr ""
-#~ "<code>max_vertices</code> doit être égal ou supérieur à 5, car 5 points "
-#~ "sont nécessaires pour représenter une boîte fermée. <code>gridSize</code> "
-#~ "peut être spécifié pour que la subdivision fonctionne dans un espace de "
-#~ "précision fixe (nécessite GEOS-3.9.0+)."
-
-#, no-c-format
-#~ msgid ""
-#~ ", <xref linkend=\"ST_Segmentize\"/>, <xref linkend=\"ST_Split\"/>, <xref "
-#~ "linkend=\"ST_NPoints\"/>"
-#~ msgstr ""
-#~ ", <xref linkend=\"ST_Segmentize\"/>, <xref linkend=\"ST_Split\"/>, <xref "
-#~ "linkend=\"ST_NPoints\"/>"
-
-#, no-c-format
-#~ msgid ""
-#~ ", <xref linkend=\"ST_MemUnion\"/>, <xref linkend=\"ST_MakeValid\"/>, "
-#~ "<xref linkend=\"ST_Collect\"/>, <xref linkend=\"ST_Node\"/>"
-#~ msgstr ""
-#~ ", <xref linkend=\"ST_MemUnion\"/>, <xref linkend=\"ST_MakeValid\"/>, "
-#~ "<xref linkend=\"ST_Collect\"/>, <xref linkend=\"ST_Node\"/>"
-
-#, no-c-format
-#~ msgid ""
-#~ "A <code>gridSize</code> can be specified to work in fixed-precision "
-#~ "space. The inputs are snapped to a grid of the given size, and the result "
-#~ "vertices are computed on that same grid. (Requires GEOS-3.9.0 or higher)"
-#~ msgstr ""
-#~ "Un <code>gridSize</code> peut être spécifiée pour travailler dans un "
-#~ "espace de précision fixe. Les entrées sont placées sur une grille de la "
-#~ "taille donnée, et les sommets du résultat sont calculés sur cette même "
-#~ "grille. (Nécessite GEOS-3.9.0 ou plus)"
-
-#, no-c-format
-#~ msgid ""
-#~ ", <xref linkend=\"ST_UnaryUnion\"/>, <xref linkend=\"ST_MemUnion\"/>, "
-#~ "<xref linkend=\"ST_Intersection\"/>, <xref linkend=\"ST_Difference\"/>, "
-#~ "<xref linkend=\"ST_SymDifference\"/>"
-#~ msgstr ""
-#~ ", <xref linkend=\"ST_UnaryUnion\"/>, <xref linkend=\"ST_MemUnion\"/>, "
-#~ "<xref linkend=\"ST_Intersection\"/>, <xref linkend=\"ST_Difference\"/>, "
-#~ "<xref linkend=\"ST_SymDifference\"/>"
-
-#, no-c-format
-#~ msgid ", <xref linkend=\"CG_StraightSkeleton\"/>"
-#~ msgstr ", <xref linkend=\"CG_StraightSkeleton\"/>"
-
-#, no-c-format
-#~ msgid ""
-#~ "Squares are generated with no SRID set, so use <xref "
-#~ "linkend=\"ST_SetSRID\"/> to set the SRID to the one you expect."
-#~ msgstr ""
-#~ "Les carrés sont générés sans SRID défini, utilisez donc <xref "
-#~ "linkend=\"ST_SetSRID\"/> pour définir le SRID à celui que vous attendez."
-
-#, no-c-format
-#~ msgid ""
-#~ "While not OGC-compliant, <varname>ST_MakePoint</varname> is faster and "
-#~ "more precise than <xref linkend=\"ST_GeomFromText\"/> and <xref "
-#~ "linkend=\"ST_PointFromText\"/>. It is also easier to use for numeric "
-#~ "coordinate values."
-#~ msgstr ""
-#~ "Bien que non conforme à l'OGC, <varname>ST_MakePoint</varname> est plus "
-#~ "rapide et plus précis que <xref linkend=\"ST_GeomFromText\"/> et <xref "
-#~ "linkend=\"ST_PointFromText\"/>. Elle est également plus facile à utiliser "
-#~ "pour les valeurs de coordonnées numériques."
-
-#, no-c-format
-#~ msgid "Set and reset <varname>postgis.gdal_enabled_drivers</varname>"
-#~ msgstr ""
-#~ "Définir et réinitialiser <varname>postgis.gdal_enabled_drivers</varname>"
-
-#, no-c-format
-#~ msgid "Sets backend for all new connections to database"
-#~ msgstr ""
-#~ "Définit le backend pour toutes les nouvelles connexions à la base de "
-#~ "données"
-
-#, no-c-format
-#~ msgid ""
-#~ "Sets default enabled drivers for all new connections to server. Requires "
-#~ "super user access and PostgreSQL 9.4+. Also note that database, session, "
-#~ "and user settings override this."
-#~ msgstr ""
-#~ "Définit les drivers activés par défaut pour toutes les nouvelles "
-#~ "connexions au serveur. Nécessite un accès super utilisateur et PostgreSQL "
-#~ "9.4+. Notez également que les paramètres de la base de données, de la "
-#~ "session et de l'utilisateur sont prioritaires."
-
-#, no-c-format
-#~ msgid "Enable all GDAL Drivers"
-#~ msgstr "Activer tous les drivers GDAL"
-
-#, no-c-format
-#~ msgid "Disable all GDAL Drivers"
-#~ msgstr "Désactiver tous les drivers GDAL"
-
-#, no-c-format
-#~ msgid "Set for specific database"
-#~ msgstr "Défini pour une base de données spécifique"
-
-#, no-c-format
-#~ msgid ""
-#~ "Setting for whole database cluster. You need to reconnect to the database "
-#~ "for changes to take effect."
-#~ msgstr ""
-#~ "Paramètres pour l'ensemble du cluster de bases de données. Vous devez "
-#~ "vous reconnecter à la base de données pour que les modifications soient "
-#~ "prises en compte."
-
-#, no-c-format
-#~ msgid ""
-#~ "Enhanced: 2.1.0 improved speed for geography. See <link xlink:"
-#~ "href=\"http://boundlessgeo.com/2012/07/making-geography-faster/\">Making "
-#~ "Geography faster</link> for details."
-#~ msgstr ""
-#~ "Amélioration : la version 2.1.0 a amélioré la vitesse pour le type "
-#~ "geography. Voir <link xlink:href=\"http://boundlessgeo.com/2012/07/making-"
-#~ "geography-faster/\">Making Geography faster</link> pour plus de détails."
-
-#, no-c-format
-#~ msgid ""
-#~ ", <xref linkend=\"RT_ST_DumpAsPolygons\"/>, <xref "
-#~ "linkend=\"RT_ST_NumBands\"/>, <xref linkend=\"RT_ST_PixelAsPolygon\"/>, "
-#~ "<xref linkend=\"RT_ST_ScaleX\"/>, <xref linkend=\"RT_ST_ScaleY\"/>, <xref "
-#~ "linkend=\"RT_ST_UpperLeftX\"/>, <xref linkend=\"RT_ST_UpperLeftY\"/>, "
-#~ "<xref linkend=\"RT_ST_SRID\"/>, <xref linkend=\"ST_AsText\"/>, <xref "
-#~ "linkend=\"ST_Point\"/>, <xref linkend=\"ST_MakeEnvelope\"/>, <xref "
-#~ "linkend=\"ST_Intersects\"/>, <xref linkend=\"ST_Intersection\"/>"
-#~ msgstr ""
-#~ ", <xref linkend=\"RT_ST_DumpAsPolygons\"/>, <xref "
-#~ "linkend=\"RT_ST_NumBands\"/>, <xref linkend=\"RT_ST_PixelAsPolygon\"/>, "
-#~ "<xref linkend=\"RT_ST_ScaleX\"/>, <xref linkend=\"RT_ST_ScaleY\"/>, <xref "
-#~ "linkend=\"RT_ST_UpperLeftX\"/>, <xref linkend=\"RT_ST_UpperLeftY\"/>, "
-#~ "<xref linkend=\"RT_ST_SRID\"/>, <xref linkend=\"ST_AsText\"/>, <xref "
-#~ "linkend=\"ST_Point\"/>, <xref linkend=\"ST_MakeEnvelope\"/>, <xref "
-#~ "linkend=\"ST_Intersects\"/>, <xref linkend=\"ST_Intersection\"/>"
-
-#, no-c-format
-#~ msgid ""
-#~ ", <xref linkend=\"RT_ST_Value\"/>, <xref linkend=\"RT_ST_Polygon\"/>, "
-#~ "<xref linkend=\"RT_ST_ValueCount\"/>"
-#~ msgstr ""
-#~ ", <xref linkend=\"RT_ST_Value\"/>, <xref linkend=\"RT_ST_Polygon\"/>, "
-#~ "<xref linkend=\"RT_ST_ValueCount\"/>"
-
-#, no-c-format
-#~ msgid ""
-#~ "Enhanced: 2.1.0 improved speed for geography. See <link xlink:"
-#~ "href=\"http://blog.opengeo.org/2012/07/12/making-geography-faster/"
-#~ "\">Making Geography faster</link> for details."
-#~ msgstr ""
-#~ "Amélioration : la version 2.1.0 a amélioré la vitesse de la géographie. "
-#~ "Voir <link xlink:href=\"http://blog.opengeo.org/2012/07/12/making-"
-#~ "geography-faster/\">Making Geography faster</link> pour plus de détails."
-
-#, no-c-format
-#~ msgid "Vincent Bre (French Team)"
-#~ msgstr "Vincent Bre (French Team)"
-
-#, no-c-format
-#~ msgid "New features"
-#~ msgstr "Nouvelles fonctionnalités"
-
-#, no-c-format
-#~ msgid "Enhancements"
-#~ msgstr "Améliorations"
-
-#, no-c-format
-#~ msgid ""
-#~ "Adds a linestring to an existing topology using a tolerance and possibly "
-#~ "splitting existing edges/faces. Returns edge identifiers."
-#~ msgstr ""
-#~ "Ajoute une ligne à une topologie existante en utilisant une tolérance et "
-#~ "en divisant éventuellement les arêtes/faces existantes. Retourne les "
-#~ "identifiants des arêtes."
-
-#, no-c-format
-#~ msgid ""
-#~ "Returns the raster clipped by the input geometry. If band number not is "
-#~ "specified, all bands are processed. If <varname>crop</varname> is not "
-#~ "specified or TRUE, the output raster is cropped."
-#~ msgstr ""
-#~ "Retourne le raster coupé par la géométrie d'entrée. Si le numéro de bande "
-#~ "n'est pas spécifié, toutes les bandes sont traitées. Si <varname>crop</"
-#~ "varname> n'est pas spécifié ou est TRUE, le raster de sortie est recadré."
-
-#, no-c-format
-#~ msgid ""
-#~ "GDAL, version 2+ is required 3+ is preferred. This is required for raster "
-#~ "support. <link xlink:href=\"https://gdal.org/download.html\">https://gdal."
-#~ "org/download.html</link>."
-#~ msgstr ""
-#~ "GDAL, version 2+ nécessaire, 3+ de préférence. GDAL est nécessaire pour "
-#~ "le support raster. <link xlink:href=\"https://gdal.org/download."
-#~ "html\">https://gdal.org/download.html</link>."
-
-#, no-c-format
-#~ msgid ""
-#~ "SFCGAL, version 1.3.1 (or higher), 1.4.1 or higher is recommended and "
-#~ "required to be able to use all functionality. SFCGAL can be used to "
-#~ "provide additional 2D and 3D advanced analysis functions to PostGIS cf "
-#~ "<xref linkend=\"reference_sfcgal\"/>. And also allow to use SFCGAL rather "
-#~ "than GEOS for some 2D functions provided by both backends (like "
-#~ "ST_Intersection or ST_Area, for instance). A PostgreSQL configuration "
-#~ "variable <code>postgis.backend</code> allow end user to control which "
-#~ "backend he want to use if SFCGAL is installed (GEOS by default). Nota: "
-#~ "SFCGAL 1.2 require at least CGAL 4.3 and Boost 1.54 (cf: <link xlink:"
-#~ "href=\"https://sfcgal.org\">https://sfcgal.org</link>) <link xlink:"
-#~ "href=\"https://gitlab.com/sfcgal/SFCGAL/\">https://gitlab.com/sfcgal/"
-#~ "SFCGAL/</link>."
-#~ msgstr ""
-#~ "SFCGAL, version 1.3.1 (ou supérieure), 1.4.1 ou supérieure est "
-#~ "recommandée et requise pour pouvoir utiliser toutes les fonctionnalités. "
-#~ "SFCGAL can be used to provide additional 2D and 3D advanced analysis "
-#~ "functions to PostGIS cf <xref linkend=\"reference_sfcgal\"/>. Il permet "
-#~ "également d'utiliser SFCGAL plutôt que GEOS pour certaines fonctions 2D "
-#~ "fournies par les deux backends (comme ST_Intersection ou ST_Area, par "
-#~ "exemple). Une variable de configuration PostgreSQL <code>postgis.backend</"
-#~ "code> permet à l'utilisateur final de contrôler quel backend il veut "
-#~ "utiliser si SFCGAL est installé (GEOS par défaut). Nota : SFCGAL 1.2 "
-#~ "nécessite au minimum CGAL 4.3 et Boost 1.54 (cf : <link xlink:"
-#~ "href=\"https://sfcgal.org\">https://sfcgal.org</link>) <link xlink:"
-#~ "href=\"https://gitlab.com/sfcgal/SFCGAL/\">https://gitlab.com/sfcgal/"
-#~ "SFCGAL/</link>."
-
-#, no-c-format
-#~ msgid "PostGIS 3.4.0"
-#~ msgstr "PostGIS 3.4.0"
-
-#, no-c-format
-#~ msgid "2023/08/15"
-#~ msgstr "2023/08/15"
-
-#, no-c-format
-#~ msgid ""
-#~ "This version requires PostgreSQL 12-16, GEOS 3.6 or higher, and Proj "
-#~ "6.1+. To take advantage of all features, GEOS 3.12+ is needed. To take "
-#~ "advantage of all SFCGAL features, SFCGAL 1.4.1+ is needed."
-#~ msgstr ""
-#~ "Cette version nécessite PostgreSQL 12-16, GEOS 3.6 ou plus, et Proj 6.1+. "
-#~ "Pour profiter de toutes les fonctionnalités, GEOS 3.12+ est nécessaire. "
-#~ "Pour bénéficier de toutes les fonctionnalités de SFCGAL, SFCGAL 1.4.1+ "
-#~ "est nécessaire."
-
-#, no-c-format
-#~ msgid ""
-#~ "NOTE: GEOS 3.12.0 details at <link xlink:href=\"https://libgeos.org/"
-#~ "posts/2023-06-27-geos-3-12-released/\">GEOS 3.12.0 release notes</link>"
-#~ msgstr ""
-#~ "NOTE : GEOS 3.12.0 détails à <link xlink:href=\"https://libgeos.org/"
-#~ "posts/2023-06-27-geos-3-12-released/\">GEOS 3.12.0 release notes</link>"
-
-#, no-c-format
-#~ msgid "There are 2 new ./configure switches:"
-#~ msgstr "Il existe deux nouveaux arguments ./configure :"
-
-#, no-c-format
-#~ msgid ""
-#~ "--disable-extension-upgrades-install, will skip installing all the "
-#~ "extension upgrade scripts except for the ANY--currentversion. If you use "
-#~ "this, you can install select upgrades using the postgis commandline tool"
-#~ msgstr ""
-#~ "--disable-extension-upgrades-install, permet de ne pas installer tous les "
-#~ "scripts de mise à jour des extensions, à l'exception de ANY--"
-#~ "currentversion. Si vous utilisez cette option, vous pouvez installer "
-#~ "certaines mises à jour à l'aide de l'outil de ligne de commande postgis"
-
-#, no-c-format
-#~ msgid ""
-#~ "--without-pgconfig, will build just the commandline tools raster2pgsql "
-#~ "and shp2pgsql even if PostgreSQL is not installed"
-#~ msgstr ""
-#~ "--without-pgconfig, construit uniquement les outils en ligne de commande "
-#~ "raster2pgsql et shp2pgsql même si PostgreSQL n'est pas installé"
-
-#, no-c-format
-#~ msgid ""
-#~ "<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5055\">5055</"
-#~ "link>, complete manual internationalization (Sandro Santilli)"
-#~ msgstr ""
-#~ "<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5055\">5055</"
-#~ "link>, internationalisation complète du manuel (Sandro Santilli)"
-
-#, no-c-format
-#~ msgid ""
-#~ "<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5052\">5052</"
-#~ "link>, target version support in postgis_extensions_upgrade (Sandro "
-#~ "Santilli)"
-#~ msgstr ""
-#~ "<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5052\">5052</"
-#~ "link>, support de la version cible dans postgis_extensions_upgrade "
-#~ "(Sandro Santilli)"
-
-#, no-c-format
-#~ msgid ""
-#~ "<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5306\">5306</"
-#~ "link>, expose version of GEOS at compile time (Sandro Santilli)"
-#~ msgstr ""
-#~ "<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5306\">5306</"
-#~ "link>, expose la version de GEOS au moment de la compilation (Sandro "
-#~ "Santilli)"
-
-#, no-c-format
-#~ msgid ""
-#~ "New install-extension-upgrades command in postgis script (Sandro Santilli)"
-#~ msgstr ""
-#~ "Nouvelle commande install-extension-upgrades dans le script postgis "
-#~ "(Sandro Santilli)"
-
-#, no-c-format
-#~ msgid ""
-#~ "<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5257\">5257</"
-#~ "link>, <link xlink:href=\"https://trac.osgeo.org/postgis/"
-#~ "ticket/5261\">5261</link>, <link xlink:href=\"https://trac.osgeo.org/"
-#~ "postgis/ticket/5277\">5277</link>, Support changes for PostgreSQL 16 "
-#~ "(Regina Obe)"
-#~ msgstr ""
-#~ "<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5257\">5257</"
-#~ "link>, <link xlink:href=\"https://trac.osgeo.org/postgis/"
-#~ "ticket/5261\">5261</link>, <link xlink:href=\"https://trac.osgeo.org/"
-#~ "postgis/ticket/5277\">5277</link>, Changements de support pour PostgreSQL "
-#~ "16 (Regina Obe)"
-
-#, no-c-format
-#~ msgid ""
-#~ "<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5006\">5006</"
-#~ "link>, <link xlink:href=\"https://github.com/postgis/postgis/"
-#~ "pull/705\">705</link>, ST_Transform: Support PROJ pipelines (Robert Coup, "
-#~ "Koordinates)"
-#~ msgstr ""
-#~ "<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5006\">5006</"
-#~ "link>, <link xlink:href=\"https://github.com/postgis/postgis/"
-#~ "pull/705\">705</link>, ST_Transform : Prise en charge des pipelines PROJ "
-#~ "(Robert Coup, Koordinates)"
-
-#, no-c-format
-#~ msgid ""
-#~ "<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5283\">5283</"
-#~ "link>, [postgis_topology] RenameTopology (Sandro Santilli)"
-#~ msgstr ""
-#~ "<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5283\">5283</"
-#~ "link>, [postgis_topology] RenameTopology (Sandro Santilli)"
-
-#, no-c-format
-#~ msgid ""
-#~ "<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5286\">5286</"
-#~ "link>, [postgis_topology] RenameTopoGeometryColumn (Sandro Santilli)"
-#~ msgstr ""
-#~ "<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5286\">5286</"
-#~ "link>, [postgis_topology] RenameTopoGeometryColumn (Sandro Santilli)"
-
-#, no-c-format
-#~ msgid ""
-#~ "<link xlink:href=\"https://github.com/postgis/postgis/pull/703\">703</"
-#~ "link>, [postgis_raster] Add min/max resampling as options (Christian "
-#~ "Schroeder)"
-#~ msgstr ""
-#~ "<link xlink:href=\"https://github.com/postgis/postgis/pull/703\">703</"
-#~ "link>, [postgis_raster] Ajouter le sampling min/max comme options "
-#~ "(Christian Schroeder)"
-
-#, no-c-format
-#~ msgid ""
-#~ "<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5336\">5336</"
-#~ "link>, [postgis_topology] topogeometry cast to topoelement support "
-#~ "(Regina Obe)"
-#~ msgstr ""
-#~ "<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5336\">5336</"
-#~ "link>, [postgis_topology] topogeometry cast to topoelement support "
-#~ "(Regina Obe)"
-
-#, no-c-format
-#~ msgid ""
-#~ "Allow singleton geometry to be inserted into Geometry(Multi*) columns "
-#~ "(Paul Ramsey)"
-#~ msgstr ""
-#~ "Permettre l'insertion d'une géométrie singleton dans les colonnes "
-#~ "Geometry(Multi*) (Paul Ramsey)"
-
-#, no-c-format
-#~ msgid ""
-#~ "<link xlink:href=\"https://github.com/postgis/postgis/pull/721\">721</"
-#~ "link>, New window-based ST_ClusterWithinWin and ST_ClusterIntersectingWin "
-#~ "(Paul Ramsey)"
-#~ msgstr ""
-#~ "<link xlink:href=\"https://github.com/postgis/postgis/pull/721\">721</"
-#~ "link>, Nouveau ST_ClusterWithinWin et ST_ClusterIntersectingWin basé sur "
-#~ "une window (Paul Ramsey)"
-
-#, no-c-format
-#~ msgid ""
-#~ "<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5397\">5397</"
-#~ "link>, [address_standardizer] debug_standardize_address function (Regina "
-#~ "Obe)"
-#~ msgstr ""
-#~ "<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5397\">5397</"
-#~ "link>, [address_standardizer] fonction debug_standardize_address (Regina "
-#~ "Obe)"
-
-#, no-c-format
-#~ msgid ""
-#~ "<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5373\">5373</"
-#~ "link>ST_LargestEmptyCircle, exposes extra semantics on circle finding. "
-#~ "Geos 3.9+ required(Martin Davis)"
-#~ msgstr ""
-#~ "<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5373\">5373</"
-#~ "link>ST_LargestEmptyCircle, expose une sémantique supplémentaire sur la "
-#~ "recherche de cercles. Geos 3.9+ requis(Martin Davis)"
-
-#, no-c-format
-#~ msgid ""
-#~ "<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5267\">5267</"
-#~ "link>, ST_Project signature for geometry, and two-point signature (Paul "
-#~ "Ramsey)"
-#~ msgstr ""
-#~ "<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5267\">5267</"
-#~ "link>, signature ST_Project pour la géométrie, et signature en deux "
-#~ "points (Paul Ramsey)"
-
-#, no-c-format
-#~ msgid ""
-#~ "<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5267\">5267</"
-#~ "link>, ST_LineExtend for extending linestrings (Paul Ramsey)"
-#~ msgstr ""
-#~ "<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5267\">5267</"
-#~ "link>, ST_LineExtend pour étendre les lignes (Paul Ramsey)"
-
-#, no-c-format
-#~ msgid ""
-#~ "New coverage functions ST_CoverageInvalidEdges, ST_CoverageSimplify, "
-#~ "ST_CoverageUnion (Paul Ramsey)"
-#~ msgstr ""
-#~ "Nouvelles fonctions de couverture ST_CoverageInvalidEdges, "
-#~ "ST_CoverageSimplify, ST_CoverageUnion (Paul Ramsey)"
-
-#, no-c-format
-#~ msgid ""
-#~ "<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5194\">5194</"
-#~ "link>, do not update system catalogs from postgis_extensions_upgrade "
-#~ "(Sandro Santilli)"
-#~ msgstr ""
-#~ "<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5194\">5194</"
-#~ "link>, ne pas mettre à jour les catalogues systèmes à partir de "
-#~ "postgis_extensions_upgrade (Sandro Santilli)"
-
-#, no-c-format
-#~ msgid ""
-#~ "<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5092\">5092</"
-#~ "link>, reduce number of upgrade paths installed on system (Sandro "
-#~ "Santilli)"
-#~ msgstr ""
-#~ "<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5092\">5092</"
-#~ "link>, réduction du nombre de chemins de mise à niveau installés sur le "
-#~ "système (Sandro Santilli)"
-
-#, no-c-format
-#~ msgid ""
-#~ "<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/635\">635</"
-#~ "link>, honour --bindir (and --prefix) configure switch for executables "
-#~ "(Sandro Santilli)"
-#~ msgstr ""
-#~ "<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/635\">635</"
-#~ "link>, honorer l'argument de configuration --bindir (et --prefix) pour "
-#~ "les exécutables (Sandro Santilli)"
-
-#, no-c-format
-#~ msgid ""
-#~ "Honour --mandir (and --prefix) configure switch for man pages install "
-#~ "path (Sandro Santilli)"
-#~ msgstr ""
-#~ "Honorer l'argument de configuration --mandir (et --prefix) pour le chemin "
-#~ "d'installation des pages de manuel (Sandro Santilli)"
-
-#, no-c-format
-#~ msgid ""
-#~ "Honour --htmldir (and --docdir and --prefix) configure switch for html "
-#~ "pages install path (Sandro Santilli)"
-#~ msgstr ""
-#~ "Honorer l'argument de configuration --htmldir (et --docdir et --prefix) "
-#~ "pour le chemin d'installation des pages html (Sandro Santilli)"
-
-#, no-c-format
-#~ msgid ""
-#~ "<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5447\">5447</"
-#~ "link> Manual pages added for postgis and postgis_restore utilities "
-#~ "(Sandro Santilli)"
-#~ msgstr ""
-#~ "<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5447\">5447</"
-#~ "link> Ajout de pages de manuel pour les utilitaires postgis et "
-#~ "postgis_restore (Sandro Santilli)"
-
-#, no-c-format
-#~ msgid ""
-#~ "[postgis_topology] Speed up check of topology faces without edges (Sandro "
-#~ "Santilli)"
-#~ msgstr ""
-#~ "[postgis_topology] Accélérer la vérification des faces topologiques sans "
-#~ "arêtes (Sandro Santilli)"
-
-#, no-c-format
-#~ msgid ""
-#~ "[postgis_topology] Speed up coincident nodes check in topology validation "
-#~ "(Sandro Santilli)"
-#~ msgstr ""
-#~ "[postgis_topology] Accélérer la vérification des noeuds coïncidents dans "
-#~ "la validation de la topologie (Sandro Santilli)"
-
-#, no-c-format
-#~ msgid ""
-#~ "<link xlink:href=\"https://github.com/postgis/postgis/pull/718\">718</"
-#~ "link>, ST_QuantizeCoordinates(): speed-up implementation (Even Rouault)"
-#~ msgstr ""
-#~ "<link xlink:href=\"https://github.com/postgis/postgis/pull/718\">718</"
-#~ "link>, ST_QuantizeCoordinates() : accélération de l'implémentation (Even "
-#~ "Rouault)"
-
-#, no-c-format
-#~ msgid ""
-#~ "Repair spatial planner stats to use computed selectivity for contains/"
-#~ "within queries (Paul Ramsey)"
-#~ msgstr ""
-#~ "Réparer les statistiques du planificateur spatial pour utiliser la "
-#~ "sélectivité calculée pour les requêtes contains/within (Paul Ramsey)"
-
-#, no-c-format
-#~ msgid ""
-#~ "<link xlink:href=\"https://github.com/postgis/postgis/pull/734\">734</"
-#~ "link>, Additional metadata on Proj installation in postgis_proj_version "
-#~ "(Paul Ramsey)"
-#~ msgstr ""
-#~ "<link xlink:href=\"https://github.com/postgis/postgis/pull/734\">734</"
-#~ "link>, Métadonnées supplémentaires sur l'installation de Proj dans "
-#~ "postgis_proj_version (Paul Ramsey)"
-
-#, no-c-format
-#~ msgid ""
-#~ "<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5177\">5177</"
-#~ "link>, Allow building tools without PostgreSQL server headers. Respect "
-#~ "prefix/bin for tools install (Sandro Santilli)"
-#~ msgstr ""
-#~ "<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5177\">5177</"
-#~ "link>, Permettre la construction d'outils sans les en-têtes du serveur "
-#~ "PostgreSQL. Respecter le préfixe/bin pour l'installation des outils "
-#~ "(Sandro Santilli)"
-
-#, no-c-format
-#~ msgid ""
-#~ "ST_Project signature for geometry, and two-point signature (Paul Ramsey)"
-#~ msgstr ""
-#~ "ST_Signature de projet pour la géométrie, et signature en deux points "
-#~ "(Paul Ramsey)"
-
-#, no-c-format
-#~ msgid ""
-#~ "<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/4913\">4913</"
-#~ "link>, ST_AsSVG support for curve types CircularString, CompoundCurve, "
-#~ "MultiCurve, and MultiSurface (Regina Obe)"
-#~ msgstr ""
-#~ "<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/4913\">4913</"
-#~ "link>, ST_AsSVG support pour les types de courbes CircularString, "
-#~ "CompoundCurve, MultiCurve, et MultiSurface (Regina Obe)"
-
-#, no-c-format
-#~ msgid ""
-#~ "<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5266\">5266</"
-#~ "link>, ST_ClosestPoint, ST_ShortestLine, ST_LineSubString support for "
-#~ "geography type (MobilityDB Esteban Zimanyi, Maxime Schoemans, Paul Ramsey)"
-#~ msgstr ""
-#~ "<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5266\">5266</"
-#~ "link>, Prise en charge des fonctions ST_ClosestPoint, ST_ShortestLine, "
-#~ "ST_LineSubString pour le type geography (MobilityDB Esteban Zimanyi, "
-#~ "Maxime Schoemans, Paul Ramsey)"
-
-#, no-c-format
-#~ msgid ""
-#~ "<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5229\">5229</"
-#~ "link>, Drop support for Proj &lt; 6.1 and PG 11 (Regina Obe)"
-#~ msgstr ""
-#~ "<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5229\">5229</"
-#~ "link>, Supprimer le support pour Proj &lt; 6.1 et PG 11 (Regina Obe)"
-
-#, no-c-format
-#~ msgid ""
-#~ "<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5306\">5306</"
-#~ "link>, <link xlink:href=\"https://github.com/postgis/postgis/"
-#~ "pull/734\">734</link>, postgis_full_version() and postgis_proj_version() "
-#~ "now output more information about proj network configuration and data "
-#~ "paths. GEOS compile-time version also shown if different from run-time "
-#~ "(Paul Ramsey, Sandro Santilli)"
-#~ msgstr ""
-#~ "<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5306\">5306</"
-#~ "link>, <link xlink:href=\"https://github.com/postgis/postgis/"
-#~ "pull/734\">734</link>, postgis_full_version() et postgis_proj_version() "
-#~ "fournissent maintenant plus d'informations sur la configuration du réseau "
-#~ "proj et les chemins de données. La version compilée de GEOS est également "
-#~ "affichée si elle est différente de la version exécutée (Paul Ramsey, "
-#~ "Sandro Santilli)"
-
-#, no-c-format
-#~ msgid ""
-#~ "<link xlink:href=\"https://github.com/postgis/postgis/pull/5447\">5447</"
-#~ "link>, postgis_restore.pl renamed to postgis_restore (Sandro Santilli)"
-#~ msgstr ""
-#~ "<link xlink:href=\"https://github.com/postgis/postgis/pull/5447\">5447</"
-#~ "link>, postgis_restore.pl renommé en postgis_restore (Sandro Santilli)"
-
-#, no-c-format
-#~ msgid ""
-#~ "Utilities now installed in OS bin or user specified --bindir and --prefix "
-#~ "instead of postgresql bin and extension stripped except on windows "
-#~ "(postgis, postgis_restore, shp2pgsql, raster2pgsql, pgsql2shp, "
-#~ "pgtopo_import, pgtopo_export)"
-#~ msgstr ""
-#~ "Les utilitaires sont désormais installés dans le répertoire bin du "
-#~ "système d'exploitation ou dans le répertoire --bindir et --prefix "
-#~ "spécifiés par l'utilisateur au lieu du répertoire bin de postgresql et "
-#~ "des extensions, sauf sous Windows (postgis, postgis_restore, shp2pgsql, "
-#~ "raster2pgsql, pgsql2shp, pgtopo_import, pgtopo_export)"
-
-#, no-c-format
-#~ msgid ""
-#~ "Adds a linestring to an existing topology and returns a set of edge "
-#~ "identifiers forming it up. The given line will snap to existing nodes or "
-#~ "edges within given tolerance. Existing edges and faces may be split by "
-#~ "the line."
-#~ msgstr ""
-#~ "Ajoute une ligne à une topologie existante et renvoie un ensemble "
-#~ "d'identifiants d'arêtes la constituant. La ligne donnée s'accroche aux "
-#~ "nœuds ou aux arêtes existants dans la limite d'une tolérance donnée. Les "
-#~ "arêtes et les faces existantes peuvent être divisées par la ligne."
-
-#, no-c-format
-#~ msgid ""
-#~ "&reference_type; &reference_management; &reference_constructor; "
-#~ "&reference_accessor; &reference_editor; &reference_validation; "
-#~ "&reference_srs; &reference_input; &reference_output; &reference_operator; "
-#~ "&reference_relationship; &reference_measure; &reference_overlay; "
-#~ "&reference_processing; &reference_coverage; &reference_transformation; "
-#~ "&reference_cluster; &reference_bbox; &reference_lrs; "
-#~ "&reference_trajectory; &reference_transaction; &reference_version; "
-#~ "&reference_guc; &reference_troubleshooting;"
-#~ msgstr ""
-#~ "&reference_type; &reference_management; &reference_constructor; "
-#~ "&reference_accessor; &reference_editor; &reference_validation; "
-#~ "&reference_srs; &reference_input; &reference_output; &reference_operator; "
-#~ "&reference_relationship; &reference_measure; &reference_overlay; "
-#~ "&reference_processing; &reference_coverage; &reference_transformation; "
-#~ "&reference_cluster; &reference_bbox; &reference_lrs; "
-#~ "&reference_trajectory; &reference_transaction; &reference_version; "
-#~ "&reference_guc; &reference_troubleshooting;"
-
-#, no-c-format
-#~ msgid ""
-#~ "In mathematical terms: <emphasis>ST_Touches(A, B) ⇔ (Int(A) ⋂ Int(B) ≠ ∅) "
-#~ "∧ (A ⋂ B ≠ ∅) </emphasis>"
-#~ msgstr ""
-#~ "En termes mathématiques : <emphasis>ST_Touches(A, B) ⇔ (Int(A) ⋂ Int(B) ≠ "
-#~ "∅) ∧ (A ⋂ B ≠ ∅) </emphasis>"
-
-#, no-c-format
-#~ msgid ""
-#~ ", <xref linkend=\"ST_AsX3D\"/>, <xref linkend=\"ST_3DIntersection\"/> "
-#~ "<xref linkend=\"ST_3DUnion\"/>"
-#~ msgstr ""
-#~ ", <xref linkend=\"ST_AsX3D\"/>, <xref linkend=\"ST_3DIntersection\"/> "
-#~ "<xref linkend=\"ST_3DUnion\"/>"
-
-#, no-c-format
-#~ msgid ", <xref linkend=\"ST_Distance\"/>"
-#~ msgstr ", <xref linkend=\"ST_Distance\"/>"
-
-#, no-c-format
-#~ msgid ""
-#~ ", <xref linkend=\"ST_AsX3D\"/>, <xref linkend=\"ST_3DIntersection\"/> "
-#~ "<xref linkend=\"ST_3DDifference\"/>"
-#~ msgstr ""
-#~ ", <xref linkend=\"ST_AsX3D\"/>, <xref linkend=\"ST_3DIntersection\"/> "
-#~ "<xref linkend=\"ST_3DDifference\"/>"
-
-#, no-c-format
-#~ msgid ""
-#~ "Alpha-shape of a MultiPoint (same example As <xref "
-#~ "linkend=\"ST_OptimalAlphaShape\"/>)"
-#~ msgstr ""
-#~ "Forme alpha d'un multipoint (même exemple que <xref "
-#~ "linkend=\"ST_OptimalAlphaShape\"/>)"
-
-#, no-c-format
-#~ msgid ""
-#~ "Alpha-shape of a MultiPoint, allowing holes (same example as <xref "
-#~ "linkend=\"ST_OptimalAlphaShape\"/>)"
-#~ msgstr ""
-#~ "Forme alpha d'un MultiPoint, autorisant les trous (même exemple que <xref "
-#~ "linkend=\"ST_OptimalAlphaShape\"/>)"
-
-#, no-c-format
-#~ msgid ", <xref linkend=\"ST_OptimalAlphaShape\"/>"
-#~ msgstr ", <xref linkend=\"ST_OptimalAlphaShape\"/>"
-
-#, no-c-format
-#~ msgid "ST_ConstrainedDelaunayTriangles of 2 polygons"
-#~ msgstr "ST_ConstrainedDelaunayTriangles de 2 polygones"
-
-#, no-c-format
-#~ msgid ""
-#~ ", <xref linkend=\"ST_TriangulatePolygon\"/>, <xref "
-#~ "linkend=\"ST_Tesselate\"/>, <xref linkend=\"ST_ConcaveHull\"/>, <xref "
-#~ "linkend=\"ST_Dump\"/>"
-#~ msgstr ""
-#~ ", <xref linkend=\"ST_TriangulatePolygon\"/>, <xref "
-#~ "linkend=\"ST_Tesselate\"/>, <xref linkend=\"ST_ConcaveHull\"/>, <xref "
-#~ "linkend=\"ST_Dump\"/>"
-
-#, no-c-format
-#~ msgid ""
-#~ "Perhaps the first (historically) use-case of straight skeletons: given a "
-#~ "polygonal roof, the straight skeleton directly gives the layout of each "
-#~ "tent. If each skeleton edge is lifted from the plane a height equal to "
-#~ "its offset distance, the resulting roof is \"correct\" in that water will "
-#~ "always fall down to the contour edges (the roof's border), regardless of "
-#~ "where it falls on the roof. The function computes this extrusion aka "
-#~ "\"roof\" on a polygon. If the argument body_height > 0, so the polygon is "
-#~ "extruded like with ST_Extrude(polygon, 0, 0, body_height). The result is "
-#~ "an union of these polyhedralsurfaces."
-#~ msgstr ""
-#~ "Il s'agit peut-être du premier cas d'utilisation (historique) des "
-#~ "squelettes droits : étant donné un toit polygonal, le squelette droit "
-#~ "donne directement la disposition de chaque tente. Si chaque arête du "
-#~ "squelette est soulevée du plan d'une hauteur égale à sa distance de "
-#~ "décalage, le toit résultant est \"correct\" en ce sens que l'eau tombera "
-#~ "toujours vers les bords du contour (la bordure du toit), quel que soit "
-#~ "l'endroit où elle tombe sur le toit. La fonction calcule cette extrusion "
-#~ "ou \"toit\" sur un polygone. Si l'argument hauteur_du_corps > 0, le "
-#~ "polygone est extrudé comme avec ST_Extrude(polygon, 0, 0, "
-#~ "hauteur_du_corps). Le résultat est une union de ces polyhedralsurfaces."
-
-#, no-c-format
-#~ msgid ""
-#~ "Optimal alpha-shape of a MultiPoint (same example as <xref "
-#~ "linkend=\"ST_AlphaShape\"/>)"
-#~ msgstr ""
-#~ "Forme alpha optimale d'un MultiPoint (même exemple que <xref "
-#~ "linkend=\"ST_AlphaShape\"/>)"
-
-#, no-c-format
-#~ msgid ""
-#~ "Optimal alpha-shape of a MultiPoint, allowing holes (same example as "
-#~ "<xref linkend=\"ST_AlphaShape\"/>)"
-#~ msgstr ""
-#~ "Forme alpha optimale d'un MultiPoint, autorisant les trous (même exemple "
-#~ "que <xref linkend=\"ST_AlphaShape\"/>)"
-
-#, no-c-format
-#~ msgid ", <xref linkend=\"ST_AlphaShape\"/>"
-#~ msgstr ", <xref linkend=\"ST_AlphaShape\"/>"
-
-#, no-c-format
-#~ msgid "Long Transaction Support"
-#~ msgstr "Support des transactions longues"
-
-#, no-c-format
-#~ msgid ""
-#~ "These functions implement a row locking mechanism to support long "
-#~ "transactions. They are provided primarily for implementors of the <link "
-#~ "xlink:href=\"http://www.opengeospatial.org/standards/wfs\">Web Feature "
-#~ "Service</link> specification."
-#~ msgstr ""
-#~ "Ces fonctions mettent en œuvre un mécanisme de verrouillage des lignes "
-#~ "pour prendre en charge les transactions longues. Elles sont fournies "
-#~ "principalement pour les implémenteurs de la spécification <link xlink:"
-#~ "href=\"http://www.opengeospatial.org/standards/wfs\">Web Feature Service</"
-#~ "link>."
-
-#, no-c-format
-#~ msgid ""
-#~ "For the locking mechanism to operate correctly the <emphasis "
-#~ "role=\"bold\">serializable</emphasis> <link xlink:href=\"http://www."
-#~ "postgresql.org/docs/current/static/transaction-iso.html\"> transaction "
-#~ "isolation level</link> must be used."
-#~ msgstr ""
-#~ "Pour que le mécanisme de verrouillage fonctionne correctement, le "
-#~ "<emphasis role=\"bold\">sérialisable</emphasis> <link xlink:href=\"http://"
-#~ "www.postgresql.org/docs/current/static/transaction-iso.html\"> niveau "
-#~ "d'isolation de la transaction</link> doit être utilisé."
-
-#, no-c-format
-#~ msgid ""
-#~ "<refpurpose>Adds an authorization token to be used in the current "
-#~ "transaction.</refpurpose>"
-#~ msgstr ""
-#~ "<refpurpose>Ajoute un jeton d'autorisation à utiliser dans la transaction "
-#~ "courante.</refpurpose>"
-
-#, no-c-format
-#~ msgid ""
-#~ "<para>Adds an authorization token to be used in the current transaction.</"
-#~ "para>"
-#~ msgstr ""
-#~ "<para>Ajoute un jeton d'autorisation à utiliser dans la transaction "
-#~ "courante.</para>"
-
-#, no-c-format
-#~ msgid ""
-#~ "Adds the current transaction identifier and authorization token to a "
-#~ "temporary table called <varname>temp_lock_have_table</varname>."
-#~ msgstr ""
-#~ "Ajoute l'identifiant de la transaction en cours et le jeton "
-#~ "d'autorisation à une table temporaire appelée "
-#~ "<varname>temp_lock_have_table</varname>."
-
-#, no-c-format
-#~ msgid "Availability: 1.1.3"
-#~ msgstr "Disponibilité : 1.1.3"
-
-#, no-c-format
-#~ msgid ""
-#~ "Creates a trigger on a table to prevent/allow updates and deletes of rows "
-#~ "based on authorization token."
-#~ msgstr ""
-#~ "Crée un déclencheur sur une table pour empêcher/autoriser les mises à "
-#~ "jour (UPDATE) et les suppressions (DELETE) de lignes en se basant sur le "
-#~ "jeton d'autorisation."
-
-#, no-c-format
-#~ msgid ""
-#~ "Creates trigger on a table to prevent/allow updates and deletes of rows "
-#~ "based on an authorization token. Identify rows using &lt;rowid_col&gt; "
-#~ "column."
-#~ msgstr ""
-#~ "Crée un déclencheur sur une table pour empêcher/autoriser les mises à "
-#~ "jour (UPDATE) et les suppressions (DELETE) de lignes en se basant sur le "
-#~ "jeton d'autorisation. Identifie les lignes en utilisant la colonne &lt;"
-#~ "rowid_col&gt; ."
-
-#, no-c-format
-#~ msgid ""
-#~ "If a_schema_name is not passed in, then searches for table in current "
-#~ "schema."
-#~ msgstr ""
-#~ "Si a_schema_name n'est pas passé en entrée, alors la table est cherchée "
-#~ "dans le schéma courant."
-
-#, no-c-format
-#~ msgid ""
-#~ "If an authorization trigger already exists on this table function errors."
-#~ msgstr ""
-#~ "Si un déclencheur d'autorisation existe déjà sur la table alors la "
-#~ "fonction renvoie une erreur."
-
-#, no-c-format
-#~ msgid "If Transaction support is not enabled, function throws an exception."
-#~ msgstr ""
-#~ "Si le support des transactions longues n'est pas activé alors la fonction "
-#~ "lance une exception."
-
-#, no-c-format
-#~ msgid "Disables long transaction support."
-#~ msgstr "Désactive le support des transactions longues."
-
-#, no-c-format
-#~ msgid ""
-#~ "Disables long transaction support. This function removes the long "
-#~ "transaction support metadata tables, and drops all triggers attached to "
-#~ "lock-checked tables."
-#~ msgstr ""
-#~ "Désactive le support des transactions longues. Cette fonction supprime "
-#~ "les tables de métadonnées du support de transactions longues, et supprime "
-#~ "également tous les déclencheurs attachés aux tables pour lesquelles il y "
-#~ "a une vérification de verrou."
-
-#, no-c-format
-#~ msgid ""
-#~ "Drops meta table called <varname>authorization_table</varname> and a view "
-#~ "called <varname>authorized_tables</varname> and all triggers called "
-#~ "<varname>checkauthtrigger</varname>"
-#~ msgstr ""
-#~ "Supprime la table de métadonnées nommée <varname>authorization_table</"
-#~ "varname> et la vue nommée <varname>authorized_tables</varname> ainsi que "
-#~ "tous les déclencheurs nommés <varname>checkauthtrigger</varname>"
-
-#, no-c-format
-#~ msgid "Enables long transaction support."
-#~ msgstr "Active le support des transactions longues."
-
-#, no-c-format
-#~ msgid ""
-#~ "Enables long transaction support. This function creates the required "
-#~ "metadata tables. It must be called once before using the other functions "
-#~ "in this section. Calling it twice is harmless."
-#~ msgstr ""
-#~ "Active le support des transactions longues. Cette fonction crée les "
-#~ "tables de métadonnées requises. Elle doit être appelée une fois avant "
-#~ "d'utiliser les autres fonctions de cette section. L'appeler deux fois est "
-#~ "inoffensif."
-
-#, no-c-format
-#~ msgid ""
-#~ "Creates a meta table called <varname>authorization_table</varname> and a "
-#~ "view called <varname>authorized_tables</varname>"
-#~ msgstr ""
-#~ "Crée une table de métadonnées nommée <varname>authorization_table</"
-#~ "varname> et une vue nommée <varname>authorized_tables</varname>"
-
-#, no-c-format
-#~ msgid "Sets lock/authorization for a row in a table."
-#~ msgstr "Définit le verrouillage/autorisation pour une ligne dans une table."
-
-#, no-c-format
-#~ msgid ""
-#~ "Sets lock/authorization for a specific row in a table. "
-#~ "<varname>an_auth_token</varname> is a text value. <varname>expire_dt</"
-#~ "varname> is a timestamp which defaults to <emphasis>now() + 1 hour</"
-#~ "emphasis>. Returns 1 if lock has been assigned, 0 otherwise (i.e. row is "
-#~ "already locked by another auth.)"
-#~ msgstr ""
-#~ "Définit le verrouillage/autorisation pour une ligne spécifique dans une "
-#~ "table. <varname>an_auth_token</varname> est une valeur texte. "
-#~ "<varname>expire_dt</varname> est un timestamp qui a pour valeur par "
-#~ "défaut <emphasis>now() + 1 heure</emphasis>. Renvoie 1 si le verrou a été "
-#~ "attribué, 0 sinon (c'est-à-dire que la rangée est déjà verrouillée par "
-#~ "une autre auth.)"
-
-#, no-c-format
-#~ msgid "Removes all locks held by an authorization token."
-#~ msgstr "Supprime tous les verrous détenus par un jeton d'autorisation."
-
-#, no-c-format
-#~ msgid ""
-#~ "Removes all locks held by specified authorization token. Returns the "
-#~ "number of locks released."
-#~ msgstr ""
-#~ "Supprime tous les verrous détenus par le jeton d'autorisation spécifié. "
-#~ "Renvoie le nombre de verrous libérés."
-
-#, no-c-format
-#~ msgid ""
-#~ ", <xref linkend=\"CreateTopology\"/>, <xref linkend=\"DropTopology\"/>"
-#~ msgstr ""
-#~ ", <xref linkend=\"CreateTopology\"/>, <xref linkend=\"DropTopology\"/>"
-
-#, no-c-format
-#~ msgid ""
-#~ ", <xref linkend=\"TopoGeo_AddPolygon\"/>, <xref linkend=\"AddNode\"/>, "
-#~ "<xref linkend=\"CreateTopology\"/>"
-#~ msgstr ""
-#~ ", <xref linkend=\"TopoGeo_AddPolygon\"/>, <xref linkend=\"AddNode\"/>, "
-#~ "<xref linkend=\"CreateTopology\"/>"
-
-#, no-c-format
-#~ msgid ""
-#~ ", <xref linkend=\"TopoGeo_AddPolygon\"/>, <xref linkend=\"AddEdge\"/>, "
-#~ "<xref linkend=\"CreateTopology\"/>"
-#~ msgstr ""
-#~ ", <xref linkend=\"TopoGeo_AddPolygon\"/>, <xref linkend=\"AddEdge\"/>, "
-#~ "<xref linkend=\"CreateTopology\"/>"
-
-#, no-c-format
-#~ msgid ""
-#~ ", <xref linkend=\"TopoGeo_AddLineString\"/>, <xref linkend=\"AddFace\"/>, "
-#~ "<xref linkend=\"CreateTopology\"/>"
-#~ msgstr ""
-#~ ", <xref linkend=\"TopoGeo_AddLineString\"/>, <xref linkend=\"AddFace\"/>, "
-#~ "<xref linkend=\"CreateTopology\"/>"
-
-#, no-c-format
-#~ msgid ""
-#~ "the <parameter>geom</parameter> field <varname>LINESTRING</varname>s "
-#~ "represent the segments of the supplied geometry."
-#~ msgstr ""
-#~ "le champ <parameter>géom</parameter> <varname>LINESTRING</varname> "
-#~ "représente les segments de la géométrie fournie."
-
-#, no-c-format
-#~ msgid ""
-#~ "Return an approximate medial axis for the areal input based on its "
-#~ "straight skeleton. Uses an SFCGAL specific API when built against a "
-#~ "capable version (1.2.0+). Otherwise the function is just a wrapper around "
-#~ "ST_StraightSkeleton (slower case)."
-#~ msgstr ""
-#~ "Renvoie un axe médian approximatif pour l'entrée aréolaire en se basant "
-#~ "sur son squelette. Utilise une API spécifique à SFCGAL lorsqu'elle est "
-#~ "construite avec une version compatible (1.2.0+). Sinon, la fonction est "
-#~ "juste une enveloppe autour de ST_StraightSkeleton (cas le plus lent)."
-
-#, no-c-format
-#~ msgid ", <xref linkend=\"ST_StraightSkeleton\"/>"
-#~ msgstr ", <xref linkend=\"ST_StraightSkeleton\"/>"
-
-#, no-c-format
-#~ msgid "Tests if two geometries are entirely within a given distance"
-#~ msgstr ""
-#~ "Teste si deux géométries sont entièrement comprises dans une distance "
-#~ "donnée"
-
-#, no-c-format
-#~ msgid ""
-#~ "Returns true if the geometries are entirely within the specified distance "
-#~ "of one another. The distance is specified in units defined by the spatial "
-#~ "reference system of the geometries. For this function to make sense, the "
-#~ "source geometries must both be of the same coordinate projection, having "
-#~ "the same SRID."
-#~ msgstr ""
-#~ "Renvoie un résultat positif si les géométries sont entièrement situées à "
-#~ "la distance spécifiée l'une de l'autre. La distance est spécifiée en "
-#~ "unités définies par le système de référence spatiale des géométries. Pour "
-#~ "que cette fonction ait un sens, les géométries sources doivent toutes "
-#~ "deux avoir la même projection de coordonnées et le même SRID."
-
-#, no-c-format
-#~ msgid ""
-#~ "Returns the n-D distance between the centroids of A and B bounding boxes."
-#~ msgstr ""
-#~ "Renvoie la distance n-D entre les centroïdes des boîtes de délimitation A "
-#~ "et B."
-
-#, no-c-format
-#~ msgid ", <xref linkend=\"geometry_distance_knn\"/>"
-#~ msgstr ", <xref linkend=\"geometry_distance_knn\"/>"
-
-#, no-c-format
-#~ msgid "Returns the n-D distance between A and B bounding boxes."
-#~ msgstr "Renvoie la distance n-D entre les boîtes de délimitation A et B."
-
-#, no-c-format
-#~ msgid ""
-#~ "The <varname>&lt;&lt;#&gt;&gt;</varname> operator returns distance "
-#~ "between two floating point bounding boxes, possibly reading them from a "
-#~ "spatial index (PostgreSQL 9.1+ required). Useful for doing nearest "
-#~ "neighbor <emphasis role=\"strong\">approximate</emphasis> distance "
-#~ "ordering."
-#~ msgstr ""
-#~ "L'opérateur <varname>&lt;&lt;#&gt;&gt;</varname> renvoie la distance "
-#~ "entre deux boîtes de délimitation en virgule flottante, en les lisant "
-#~ "éventuellement à partir d'un index spatial (PostgreSQL 9.1+ requis). "
-#~ "Utile pour effectuer un classement par distance du plus proche voisin "
-#~ "<emphasis role=\"strong\">approximate</emphasis>."
-
-#, no-c-format
-#~ msgid ""
-#~ "Index only kicks in if one of the geometries is a constant e.g. ORDER BY "
-#~ "(ST_GeomFromText('POINT(1 2)') &lt;&lt;#&gt;&gt; geom) instead of g1.geom "
-#~ "&lt;&lt;#&gt;&gt;."
-#~ msgstr ""
-#~ "L'index n'intervient que si l'une des géométries est une constante, par "
-#~ "exemple ORDER BY (ST_GeomFromText('POINT(1 2)') &lt;&lt;#&gt;&gt; geom) "
-#~ "au lieu de g1.geom &lt;&lt;#&gt;&gt;."
-
-#, no-c-format
-#~ msgid ", <xref linkend=\"geometry_distance_box\"/>"
-#~ msgstr ", <xref linkend=\"geometry_distance_box\"/>"
-
-#, no-c-format
-#~ msgid ""
-#~ "&reference_type; &reference_management; &reference_constructor; "
-#~ "&reference_accessor; &reference_editor; &reference_validation; "
-#~ "&reference_srs; &reference_input; &reference_output; &reference_operator; "
-#~ "&reference_relationship; &reference_measure; &reference_overlay; "
-#~ "&reference_processing; &reference_coverage; &reference_transformation; "
-#~ "&reference_cluster; &reference_bbox; &reference_lrs; "
-#~ "&reference_trajectory; &reference_sfcgal; &reference_transaction; "
-#~ "&reference_version; &reference_guc; &reference_troubleshooting;"
-#~ msgstr ""
-#~ "&reference_type; &reference_management; &reference_constructor; "
-#~ "&reference_accessor; &reference_editor; &reference_validation; "
-#~ "&reference_srs; &reference_input; &reference_output; &reference_operator; "
-#~ "&reference_relationship; &reference_measure; &reference_overlay; "
-#~ "&reference_processing; &reference_coverage; &reference_transformation; "
-#~ "&reference_cluster; &reference_bbox; &reference_lrs; "
-#~ "&reference_trajectory; &reference_sfcgal; &reference_transaction; "
-#~ "&reference_version; &reference_guc; &reference_troubleshooting;"
-
-#, no-c-format
-#~ msgid "SFCGAL Functions"
-#~ msgstr "Fonctions SFCGAL"
-
-#, no-c-format
-#~ msgid "This will only have data is you marked zcta5 to be loaded"
-#~ msgstr ""
-#~ "Il n'y aura de données que si vous avez marqué zcta5 pour qu'il soit "
-#~ "chargé"
-
-#, no-c-format
-#~ msgid ""
-#~ "ST_ClusterWithin is equivalent to running <xref "
-#~ "linkend=\"ST_ClusterDBSCAN\"/> with <code>minpoints := 0</code>."
-#~ msgstr ""
-#~ "ST_ClusterWithin est équivalent à l'exécution de <xref "
-#~ "linkend=\"ST_ClusterDBSCAN\"/> avec <code>minpoints := 0</code>."
-
-#, no-c-format
-#~ msgid ""
-#~ "ST_ClusterWithinWin is equivalent to running <xref "
-#~ "linkend=\"ST_ClusterDBSCAN\"/> with <code>minpoints := 0</code>."
-#~ msgstr ""
-#~ "ST_ClusterWithinWin est équivalent à l'exécution de <xref "
-#~ "linkend=\"ST_ClusterDBSCAN\"/> avec <code>minpoints := 0</code>."
-
-#, no-c-format
-#~ msgid ""
-#~ "Returns a simplified version of a geometry, using the Douglas-Peucker "
-#~ "algorithm."
-#~ msgstr ""
-#~ "Renvoie une version simplifiée d'une géométrie, en utilisant l'algorithme "
-#~ "de Douglas-Peucker."
-
-#, no-c-format
-#~ msgid ""
-#~ "Returns a \"simplified\" version of the given geometry using the Douglas-"
-#~ "Peucker algorithm. Will actually do something only with (multi)lines and "
-#~ "(multi)polygons but you can safely call it with any kind of geometry. "
-#~ "Since simplification occurs on a object-by-object basis you can also feed "
-#~ "a GeometryCollection to this function."
-#~ msgstr ""
-#~ "Renvoie une version \"simplifiée\" de la géométrie donnée en utilisant "
-#~ "l'algorithme de Douglas-Peucker. Cette fonction ne fonctionne qu'avec les "
-#~ "(multi)lignes et les (multi)polygones, mais vous pouvez l'appeler en "
-#~ "toute sécurité avec n'importe quel type de géométrie. Comme la "
-#~ "simplification se fait objet par objet, vous pouvez également utiliser "
-#~ "une collection de géométries dans cette fonction."
-
-#, no-c-format
-#~ msgid ""
-#~ "The \"preserve collapsed\" flag will retain objects that would otherwise "
-#~ "be too small given the tolerance. For example, a 1m long line simplified "
-#~ "with a 10m tolerance. If <varname>preserveCollapsed</varname> argument is "
-#~ "specified as true, the line will not disappear. This flag is useful for "
-#~ "rendering engines, to avoid having large numbers of very small objects "
-#~ "disappear from a map leaving surprising gaps."
-#~ msgstr ""
-#~ "L'option \"preserve collapsed\" permet de conserver les objets qui "
-#~ "seraient autrement trop petits compte tenu de la tolérance. Par exemple, "
-#~ "une ligne de 1 m de long simplifiée avec une tolérance de 10 m. Si "
-#~ "l'argument <varname>preserveCollapsed</varname> est spécifié comme true, "
-#~ "la ligne ne disparaîtra pas. Cet indicateur est utile pour les moteurs de "
-#~ "rendu, afin d'éviter qu'un grand nombre d'objets très petits ne "
-#~ "disparaissent d'une carte en laissant des vides surprenants."
-
-#, no-c-format
-#~ msgid ""
-#~ ", <xref linkend=\"ST_SimplifyPreserveTopology\"/>, <xref "
-#~ "linkend=\"ST_SimplifyVW\"/>, Topology <xref linkend=\"TP_ST_Simplify\"/>"
-#~ msgstr ""
-#~ ", <xref linkend=\"ST_SimplifyPreserveTopology\"/>, <xref "
-#~ "linkend=\"ST_SimplifyVW\"/>, Topologie <xref linkend=\"TP_ST_Simplify\"/>"
-
-#, no-c-format
-#~ msgid ""
-#~ "Returns a simplified and valid version of a geometry, using the Douglas-"
-#~ "Peucker algorithm."
-#~ msgstr ""
-#~ "Renvoie une version simplifiée et valide d'une géométrie, en utilisant "
-#~ "l'algorithme de Douglas-Peucker."
-
-#, no-c-format
-#~ msgid ""
-#~ "Returns a \"simplified\" version of the given geometry using the Douglas-"
-#~ "Peucker algorithm. Will avoid creating derived geometries (polygons in "
-#~ "particular) that are invalid. Will actually do something only with "
-#~ "(multi)lines and (multi)polygons but you can safely call it with any kind "
-#~ "of geometry. Since simplification occurs on a object-by-object basis you "
-#~ "can also feed a GeometryCollection to this function."
-#~ msgstr ""
-#~ "Renvoie une version \"simplifiée\" de la géométrie donnée en utilisant "
-#~ "l'algorithme de Douglas-Peucker. Évite de créer des géométries dérivées "
-#~ "(polygones en particulier) qui ne sont pas valides. Cette fonction ne "
-#~ "fonctionne qu'avec les (multi)lignes et les (multi)polygones, mais vous "
-#~ "pouvez l'appeler en toute sécurité avec n'importe quel type de géométrie. "
-#~ "Comme la simplification se produit objet par objet, vous pouvez également "
-#~ "utiliser une collection de géométries dans cette fonction."
-
-#, no-c-format
-#~ msgid ""
-#~ "Same example as Simplify, but we see Preserve Topology prevents "
-#~ "oversimplification. The circle can at most become a square."
-#~ msgstr ""
-#~ "Même exemple que Simplify, mais nous voyons que Preserve Topology empêche "
-#~ "une simplification excessive. Le cercle peut au maximum devenir un carré."
-
-#, no-c-format
-#~ msgid ""
-#~ "Returns a simplified version of a geometry, using the Visvalingam-Whyatt "
-#~ "algorithm"
-#~ msgstr ""
-#~ "Renvoie une version simplifiée d'une géométrie, en utilisant l'algorithme "
-#~ "de Visvalingam-Whyatt"
-
-#, no-c-format
-#~ msgid ""
-#~ "Returns a \"simplified\" version of the given geometry using the "
-#~ "Visvalingam-Whyatt algorithm. Will actually do something only with "
-#~ "(multi)lines and (multi)polygons but you can safely call it with any kind "
-#~ "of geometry. Since simplification occurs on a object-by-object basis you "
-#~ "can also feed a GeometryCollection to this function."
-#~ msgstr ""
-#~ "Renvoie une version \"simplifiée\" de la géométrie donnée en utilisant "
-#~ "l'algorithme de Visvalingam-Whyatt. Cette fonction ne fonctionne qu'avec "
-#~ "les (multi)lignes et les (multi)polygones, mais vous pouvez l'appeler en "
-#~ "toute sécurité avec n'importe quel type de géométrie. Comme la "
-#~ "simplification s'effectue objet par objet, vous pouvez également utiliser "
-#~ "une collection de géométries dans cette fonction."
-
-#, no-c-format
-#~ msgid "A LineString is simplified with a minimum area threshold of 30."
-#~ msgstr "Un LineString est simplifié avec un seuil de surface minimum de 30."
-
-#, no-c-format
-#~ msgid ""
-#~ ", <xref linkend=\"ST_Simplify\"/>, <xref "
-#~ "linkend=\"ST_SimplifyPreserveTopology\"/>, Topology <xref "
-#~ "linkend=\"TP_ST_Simplify\"/>"
-#~ msgstr ""
-#~ ", <xref linkend=\"ST_Simplify\"/>, <xref "
-#~ "linkend=\"ST_SimplifyPreserveTopology\"/>, Topologie <xref "
-#~ "linkend=\"TP_ST_Simplify\"/>"
-
-#, no-c-format
-#~ msgid ""
-#~ "If <varname>crop</varname> is not specified, true is assumed meaning the "
-#~ "output raster is cropped to the intersection of the <varname>geom</"
-#~ "varname>and <varname>rast</varname> extents. If <varname>crop</varname> "
-#~ "is set to false, the new raster gets the same extent as <varname>rast</"
-#~ "varname>."
-#~ msgstr ""
-#~ "Si <varname>crop</varname> n'est pas spécifié, true est utilisé par "
-#~ "défaut, signifiant que le raster de sortie est recadré à l'intersection "
-#~ "des étendues de <varname>geom</varname>et <varname>rast</varname>. Si "
-#~ "<varname>crop</varname> est défini à false, le nouveau raster a la même "
-#~ "étendue que <varname>rast</varname>."
-
-#, no-c-format
-#~ msgid ""
-#~ "Examples here use Massachusetts aerial data available on MassGIS site "
-#~ "<link xlink:href=\"http://www.mass.gov/mgis/colororthos2008.htm\">MassGIS "
-#~ "Aerial Orthos</link>. Coordinates are in Massachusetts State Plane Meters."
-#~ msgstr ""
-#~ "Les exemples présentés ici utilisent les données aériennes du "
-#~ "Massachusetts disponibles sur le site MassGIS <link xlink:href=\"http://"
-#~ "www.mass.gov/mgis/colororthos2008.htm\">MassGIS Aerial Orthos</link>. Les "
-#~ "coordonnées sont exprimées en mètres (Massachusetts State Plane Meters)."
-
-#, no-c-format
-#~ msgid "Examples: 1 band clipping"
-#~ msgstr "Exemples : Coupe d'une bande"
-
-#, no-c-format
-#~ msgid ""
-#~ ", <xref linkend=\"RT_ST_MapAlgebra\"/>, <xref "
-#~ "linkend=\"RT_ST_Intersection\"/>"
-#~ msgstr ""
-#~ ", <xref linkend=\"RT_ST_MapAlgebra\"/>, <xref "
-#~ "linkend=\"RT_ST_Intersection\"/>"
-
-#, no-c-format
-#~ msgid ""
-#~ ", <xref linkend=\"ST_LineInterpolatePoint\"/>, <xref "
-#~ "linkend=\"ST_LineMerge\"/>"
-#~ msgstr ""
-#~ ", <xref linkend=\"ST_LineInterpolatePoint\"/>, <xref "
-#~ "linkend=\"ST_LineMerge\"/>"
-
-#, no-c-format
-#~ msgid ""
-#~ "An alternate way to generate Features with an <varname>id</varname> "
-#~ "property is to use JSONB functions and operators:"
-#~ msgstr ""
-#~ "Une autre façon de générer des caractéristiques avec une propriété "
-#~ "<varname>id</varname> est d'utiliser les fonctions et les opérateurs "
-#~ "JSONB :"
-
-#, no-c-format
-#~ msgid ""
-#~ ", <xref linkend=\"ST_ConstrainedDelaunayTriangles\"/>, <xref "
-#~ "linkend=\"ST_Tesselate\"/>"
-#~ msgstr ""
-#~ ", <xref linkend=\"ST_ConstrainedDelaunayTriangles\"/>, <xref "
-#~ "linkend=\"ST_Tesselate\"/>"
-
-#, no-c-format
-#~ msgid ", <xref linkend=\"ST_DelaunayTriangles\"/>"
-#~ msgstr ", <xref linkend=\"ST_DelaunayTriangles\"/>"
-
-#, no-c-format
-#~ msgid ""
-#~ "Buildbot Maintenance, Windows production and experimental builds, "
-#~ "documentation, alignment of PostGIS with PostgreSQL releases, X3D "
-#~ "support, TIGER geocoder support, management functions."
-#~ msgstr ""
-#~ "Maintenance du robot de build, Build de production et expérimental pour "
-#~ "Windows, documentation, Alignement de PostGIS avec les publications "
-#~ "PostgreSQL, support X3D, support du géocoder TIGER, fonctions de gestion."
-
-#, no-c-format
-#~ msgid ""
-#~ "Index improvements, bug fixing and geometry/geography function "
-#~ "improvements, SFCGAL, raster, GitHub curation, and bot maintenance."
-#~ msgstr ""
-#~ "Améliorations des index, correction de bugs et améliorations des "
-#~ "fonctions geometry/geography, SFCGAL, raster, nettoyage de GitHub, "
-#~ "maintenance du robot de build."
-
-#, no-c-format
-#~ msgid ""
-#~ "Bug fixes and maintenance, buildbot maintenance, git mirror management, "
-#~ "management functions, integration of new GEOS functionality and alignment "
-#~ "with GEOS releases, topology support, and raster framework and low level "
-#~ "API functions."
-#~ msgstr ""
-#~ "Maintenance et correction de bugs, maintenance du robot de build, gestion "
-#~ "du miroir git, fonctions de gestions, intégration des fonctionnalités "
-#~ "GEOS et alignement avec les publications GEOS, support des topologies, "
-#~ "raster et fonctions de l'API bas-niveau."
-
-#, no-c-format
-#~ msgid ""
-#~ "MapBox Vector Tile and GeoBuf functions. Gogs testing and GitLab "
-#~ "experimentation."
-#~ msgstr ""
-#~ "Fonctions MapBox Vector Tile et GeoBuf. Tests Gogs et expérimentations "
-#~ "GitLab."
-
-#, no-c-format
-#~ msgid ""
-#~ "A <inlinemediaobject><imageobject><imagedata fileref=\"images/"
-#~ "matrix_sfcgal_enhanced.png\"/></imageobject></inlinemediaobject> means "
-#~ "the function support is provided by SFCGAL if PostGIS compiled with "
-#~ "SFCGAL support, otherwise GEOS/built-in support."
-#~ msgstr ""
-#~ "Un <inlinemediaobject><imageobject><imagedata fileref=\"images/"
-#~ "matrix_sfcgal_enhanced.png\"/></imageobject></inlinemediaobject> signifie "
-#~ "que le support de la fonction est fourni par SFCGAL si PostGIS a été "
-#~ "compilé avec le support SFCGAL, sinon le support GEOS/intégré."
-
-#, no-c-format
-#~ msgid ""
-#~ "GEOS geometry library, version 3.6 or greater, but GEOS 3.12+ is required "
-#~ "to take full advantage of all the new functions and features. GEOS is "
-#~ "available for download from <link xlink:href=\"https://libgeos.org/\"> "
-#~ "https://libgeos.org </link>."
-#~ msgstr ""
-#~ "Bibliothèque géométrique GEOS, version 3.6 ou supérieure, mais GEOS 3.12+ "
-#~ "est nécessaire pour profiter pleinement de toutes les nouvelles fonctions "
-#~ "et caractéristiques. GEOS peut être téléchargé à partir de <link xlink:"
-#~ "href=\"https://libgeos.org/\"> https://libgeos.org </link>."
-
-#, no-c-format
-#~ msgid ""
-#~ "SFCGAL, version 1.3.1 (or higher), 1.4.1 or higher is recommended and "
-#~ "required to be able to use all functionality. SFCGAL can be used to "
-#~ "provide additional 2D and 3D advanced analysis functions to PostGIS cf "
-#~ "<xref linkend=\"reference_sfcgal\"/>. And also allow to use SFCGAL rather "
-#~ "than GEOS for some 2D functions provided by both backends (like "
-#~ "ST_Intersection or ST_Area, for instance). A PostgreSQL configuration "
-#~ "variable <code>postgis.backend</code> allow end user to control which "
-#~ "backend he want to use if SFCGAL is installed (GEOS by default). Nota: "
-#~ "SFCGAL 1.2 require at least CGAL 4.3 and Boost 1.54 (cf: <link xlink:"
-#~ "href=\"https://oslandia.gitlab.io/SFCGAL/dev.html\">https://oslandia."
-#~ "gitlab.io/SFCGAL/dev.html</link>) <link xlink:href=\"https://gitlab.com/"
-#~ "Oslandia/SFCGAL/\">https://gitlab.com/Oslandia/SFCGAL/</link>."
-#~ msgstr ""
-#~ "SFCGAL, version 1.3.1 (ou supérieur), 1.4.1 ou supérieur est recommandé "
-#~ "et nécessaire pour utiliser l'ensemble des fonctionnalités. SFCGAL peut "
-#~ "être utilisée pour fournir des fonctions additionnelles d'analyses "
-#~ "avancées 2D et 3D dans PostGIS cf <xref linkend=\"reference_sfcgal\"/>. "
-#~ "Pour utiliser SFCGAL au lieu de GEOS pour certaines fonctions 2D "
-#~ "disponibles dans les deux bibliothèques (comme ST_Intersection et "
-#~ "ST_Area, par exemples), la variable de configuration PostgreSQL "
-#~ "<code>postgis.backend</code> vous permet de choisir quel backend utiliser "
-#~ "lorsque SFCGAL est installé (GEOS par default). Note : SFCGAL 1.2 "
-#~ "nécessite CGAL 4.3 ou supérieur et Boost 1.54 (cf. <link xlink:"
-#~ "href=\"https://oslandia.gitlab.io/SFCGAL/dev.html\">https://oslandia."
-#~ "gitlab.io/SFCGAL/dev.html</link>) <link xlink:href=\"https://gitlab.com/"
-#~ "Oslandia/SFCGAL/\">https://gitlab.com/Oslandia/SFCGAL/</link>."
-
-#, no-c-format
-#~ msgid "Creates a 2D, 3D Z or 4D ZM Point geometry."
-#~ msgstr "Crée une géométrie de points 2D, 3D Z ou 4D ZM."
-
-#, no-c-format
-#~ msgid ""
-#~ "Use <xref linkend=\"ST_MakePointM\"/> to make points with XYM coordinates."
-#~ msgstr ""
-#~ "Utilisez <xref linkend=\"ST_MakePointM\"/> pour créer des points avec des "
-#~ "coordonnées XYM."
-
-#, no-c-format
-#~ msgid ""
-#~ ", <xref linkend=\"ST_PointFromText\"/>, <xref linkend=\"ST_SetSRID\"/>, "
-#~ "<xref linkend=\"ST_MakePointM\"/>"
-#~ msgstr ""
-#~ ", <xref linkend=\"ST_PointFromText\"/>, <xref linkend=\"ST_SetSRID\"/>, "
-#~ "<xref linkend=\"ST_MakePointM\"/>"
-
-#, no-c-format
-#~ msgid "Creates a point with X, Y and M (measure) coordinates."
-#~ msgstr "Crée un point avec des coordonnées X, Y et M (mesure)."
-
-#, no-c-format
-#~ msgid ""
-#~ "Use <xref linkend=\"ST_MakePoint\"/> to make points with XY, XYZ, or XYZM "
-#~ "coordinates."
-#~ msgstr ""
-#~ "Utilisez <xref linkend=\"ST_MakePoint\"/> pour créer des points avec des "
-#~ "coordonnées XY, XYZ ou XYZM."
-
-#, no-c-format
-#~ msgid ", <xref linkend=\"ST_MakePoint\"/>, <xref linkend=\"ST_SetSRID\"/>"
-#~ msgstr ", <xref linkend=\"ST_MakePoint\"/>, <xref linkend=\"ST_SetSRID\"/>"
-
-#, no-c-format
-#~ msgid "New in 3.2.0: With SRID specified"
-#~ msgstr "Nouveau dans 3.2.0 : en spécifiant un SRID"
-
-#, no-c-format
-#~ msgid "Pre-PostGIS 3.2 syntax"
-#~ msgstr "Syntaxe pré-PostGIS 3.2"
-
-#, no-c-format
-#~ msgid "3.2 and on you can include the srid"
-#~ msgstr "3.2 et plus vous pouvez inclure le srid"
-
-#, no-c-format
-#~ msgid ""
-#~ "PostgreSQL also provides the <varname>::</varname> short-hand for casting"
-#~ msgstr ""
-#~ "PostgreSQL fournit également l'abréviation <varname>::</varname> pour le "
-#~ "casting"
-
-#, no-c-format
-#~ msgid ""
-#~ ", <xref linkend=\"ST_MakePoint\"/>, <xref linkend=\"ST_SetSRID\"/>, <xref "
-#~ "linkend=\"ST_Transform\"/>, <xref linkend=\"ST_PointZ\"/>, <xref "
-#~ "linkend=\"ST_PointM\"/>, <xref linkend=\"ST_PointZM\"/>"
-#~ msgstr ""
-#~ ", <xref linkend=\"ST_MakePoint\"/>, <xref linkend=\"ST_SetSRID\"/>, <xref "
-#~ "linkend=\"ST_Transform\"/>, <xref linkend=\"ST_PointZ\"/>, <xref "
-#~ "linkend=\"ST_PointM\"/>, <xref linkend=\"ST_PointZM\"/>"
-
-#, no-c-format
-#~ msgid "Return a geometry as a GeoJSON element."
-#~ msgstr "Renvoie une géométrie sous la forme d'un élément GeoJSON."
-
-#, no-c-format
-#~ msgid ""
-#~ "Returns a geometry as a GeoJSON \"geometry\", or a row as a GeoJSON "
-#~ "\"feature\". (See the <link xlink:href=\"https://tools.ietf.org/html/"
-#~ "rfc7946\">GeoJSON specifications RFC 7946</link>). 2D and 3D Geometries "
-#~ "are both supported. GeoJSON only support SFS 1.1 geometry types (no curve "
-#~ "support for example)."
-#~ msgstr ""
-#~ "Renvoie une géométrie sous la forme d'une \"géométrie\" GeoJSON, ou une "
-#~ "ligne sous la forme d'une \"caractéristique\" GeoJSON. (Voir le <link "
-#~ "xlink:href=\"https://tools.ietf.org/html/rfc7946\">spécifications GeoJSON "
-#~ "RFC 7946</link>). Les géométries 2D et 3D sont toutes deux supportées. "
-#~ "GeoJSON ne supporte que les types de géométrie SFS 1.1 (pas de support "
-#~ "des courbes par exemple)."
-
-#, no-c-format
-#~ msgid ""
-#~ "Returns the smallest measure at which points interpolated along the given "
-#~ "trajectories are at the smallest distance."
-#~ msgstr ""
-#~ "Retourne la plus petite mesure à laquelle les points interpolés le long "
-#~ "des trajectoires données sont à la plus petite distance."
-
-#, no-c-format
-#~ msgid ""
-#~ "See <xref linkend=\"ST_LocateAlong\"/> for getting the actual points at "
-#~ "the given measure."
-#~ msgstr ""
-#~ "Voir <xref linkend=\"ST_LocateAlong\"/> pour obtenir les points réels à "
-#~ "la mesure donnée."
-
-#, no-c-format
-#~ msgid ""
-#~ "Returns the minimum distance two moving objects have ever been each other."
-#~ msgstr ""
-#~ "Renvoie la distance minimale à laquelle deux objets en mouvement ont pu "
-#~ "se trouver l'un par rapport à l'autre."
-
-#, no-c-format
-#~ msgid "SPHEROID[\"GRS_1980\",6378137,298.257222101]"
-#~ msgstr "SPHEROID[\"GRS_1980\",6378137,298.257222101]"
-
-#, no-c-format
-#~ msgid "MACRO_C"
-#~ msgstr "MACRO_C"
-
-#, no-c-format
-#~ msgid ""
-#~ "<emphasis role=\"bold\">MACRO_C output tokens</emphasis> (excerpted from "
-#~ "<link xlink:href=\"http://www.pagcgeo.org/docs/html/pagc-12.html#--r-typ--"
-#~ "\">http://www.pagcgeo.org/docs/html/pagc-12.html#--r-typ--</link>."
-#~ msgstr ""
-#~ "<emphasis role=\"bold\">MACRO_C output tokens</emphasis> (extrait de "
-#~ "<link xlink:href=\"http://www.pagcgeo.org/docs/html/pagc-12.html#--r-typ--"
-#~ "\">http://www.pagcgeo.org/docs/html/pagc-12.html#--r-typ--</link>."
-
-#, no-c-format
-#~ msgid "MICRO_C"
-#~ msgstr "MICRO_C"
-
-#, no-c-format
-#~ msgid ""
-#~ "<emphasis role=\"bold\">MICRO_C output tokens</emphasis> (excerpted from "
-#~ "<link xlink:href=\"http://www.pagcgeo.org/docs/html/pagc-12.html#--r-typ--"
-#~ "\">http://www.pagcgeo.org/docs/html/pagc-12.html#--r-typ--</link>."
-#~ msgstr ""
-#~ "<emphasis role=\"bold\">MICRO_C output tokens</emphasis> (extrait de "
-#~ "<link xlink:href=\"http://www.pagcgeo.org/docs/html/pagc-12.html#--r-typ--"
-#~ "\">http://www.pagcgeo.org/docs/html/pagc-12.html#--r-typ--</link>."
-
-#, no-c-format
-#~ msgid "ARC_C"
-#~ msgstr "ARC_C"
-
-#, no-c-format
-#~ msgid "CIVIC_C"
-#~ msgstr "CIVIC_C"
-
-#, no-c-format
-#~ msgid "EXTRA_C"
-#~ msgstr "EXTRA_C"
-
-#, no-c-format
-#~ msgid ""
-#~ "<emphasis role=\"bold\">EXTRA_C output tokens</emphasis> (excerpted from "
-#~ "<link xlink:href=\"http://www.pagcgeo.org/docs/html/pagc-12.html#--r-typ--"
-#~ "\">http://www.pagcgeo.org/docs/html/pagc-12.html#--r-typ--</link>."
-#~ msgstr ""
-#~ "<emphasis role=\"bold\">EXTRA_C output tokens</emphasis> (extrait de "
-#~ "<link xlink:href=\"http://www.pagcgeo.org/docs/html/pagc-12.html#--r-typ--"
-#~ "\">http://www.pagcgeo.org/docs/html/pagc-12.html#--r-typ--</link>."
-
-#, no-c-format
-#~ msgid "PointOnSurface of a <varname>MULTIPOINT</varname>"
-#~ msgstr "PointOnSurface d'un <varname>MULTIPOINT</varname>"
-
-#, no-c-format
-#~ msgid "PointOnSurface of a <varname>LINESTRING</varname>"
-#~ msgstr "PointOnSurface d'une <varname>LINESTRING</varname>"
-
-#, no-c-format
-#~ msgid "PointOnSurface of a <varname>POLYGON</varname>"
-#~ msgstr "PointOnSurface d'un <varname>POLYGON</varname>"
-
-#, no-c-format
-#~ msgid "PointOnSurface of a <varname>GEOMETRYCOLLECTION</varname>"
-#~ msgstr "PointOnSurface d'une <varname>GEOMETRYCOLLECTION</varname>"
-
-#, no-c-format
-#~ msgid ""
-#~ "Returns a <varname>POINT</varname> which is guaranteed to lie in the "
-#~ "interior of a surface (POLYGON, MULTIPOLYGON, and CURVED POLYGON). In "
-#~ "PostGIS this function also works on line and point geometries."
-#~ msgstr ""
-#~ "Renvoie un <varname>POINT</varname> dont il est garanti qu'il se trouve à "
-#~ "l'intérieur d'une surface (POLYGON, MULTIPOLYGON et CURVED POLYGON). Dans "
-#~ "PostGIS, cette fonction fonctionne également pour les géométries de "
-#~ "lignes et de points."
-
-#, no-c-format
-#~ msgid "make comments"
-#~ msgstr "make comments"
-
-#, no-c-format
-#~ msgid "make cheatsheets"
-#~ msgstr "make cheatsheets"
-
-#, no-c-format
-#~ msgid "make check"
-#~ msgstr "make check"
-
-#, no-c-format
-#~ msgid "make install"
-#~ msgstr "make install"
-
-#, no-c-format
-#~ msgid "make comments-install"
-#~ msgstr "make comments-install"
-
-#, no-c-format
-#~ msgid "git clone https://git.osgeo.org/gitea/postgis/postgis.git"
-#~ msgstr "git clone https://git.osgeo.org/gitea/postgis/postgis.git"
-
-#, no-c-format
-#~ msgid "vim doc/postgis.xml"
-#~ msgstr "vim doc/postgis.xml"
-
-#, no-c-format
-#~ msgid "git diff doc/postgis.xml &gt; doc.patch"
-#~ msgstr "git diff doc/postgis.xml &gt; doc.patch"
-
-#, no-c-format
-#~ msgid "building"
-#~ msgstr "building"
-
-#, no-c-format
-#~ msgid "house_num"
-#~ msgstr "house_num"
-
-#, no-c-format
-#~ msgid "predir"
-#~ msgstr "predir"
-
-#, no-c-format
-#~ msgid "qual"
-#~ msgstr "qual"
-
-#, no-c-format
-#~ msgid "pretype"
-#~ msgstr "pretype"
-
-#, no-c-format
-#~ msgid "name"
-#~ msgstr "name"
-
-#, no-c-format
-#~ msgid "suftype"
-#~ msgstr "suftype"
-
-#, no-c-format
-#~ msgid "sufdir"
-#~ msgstr "sufdir"
-
-#, no-c-format
-#~ msgid "ruralroute"
-#~ msgstr "route rurale"
-
-#, no-c-format
-#~ msgid "extra"
-#~ msgstr "extra"
-
-#, no-c-format
-#~ msgid "city"
-#~ msgstr "city"
-
-#, no-c-format
-#~ msgid "state"
-#~ msgstr "state"
-
-#, no-c-format
-#~ msgid "country"
-#~ msgstr "country"
-
-#, no-c-format
-#~ msgid "postcode"
-#~ msgstr "postcode"
-
-#, no-c-format
-#~ msgid "<term>box</term>"
-#~ msgstr "<term>box</term>"
-
-#, no-c-format
-#~ msgid "unit"
-#~ msgstr "unité"
-
-#, no-c-format
-#~ msgid "<term>id</term>"
-#~ msgstr "<term>id</term>"
-
-#, no-c-format
-#~ msgid "rule"
-#~ msgstr "rule"
-
-#, no-c-format
-#~ msgid "AMPERS"
-#~ msgstr "AMPERS"
-
-#, no-c-format
-#~ msgid "DASH"
-#~ msgstr "DASH"
-
-#, no-c-format
-#~ msgid "DOUBLE"
-#~ msgstr "DOUBLE"
-
-#, no-c-format
-#~ msgid "FRACT"
-#~ msgstr "FRACT"
-
-#, no-c-format
-#~ msgid "MIXED"
-#~ msgstr "MÉLANGÉ"
-
-#, no-c-format
-#~ msgid "NUMBER"
-#~ msgstr "NUMBER"
-
-#, no-c-format
-#~ msgid "<term>ORD</term>"
-#~ msgstr "<term>ORD</term>"
-
-#, no-c-format
-#~ msgid "WORD"
-#~ msgstr "WORD"
-
-#, no-c-format
-#~ msgid "BOXH"
-#~ msgstr "BOXH"
-
-#, no-c-format
-#~ msgid "BUILDH"
-#~ msgstr "BUILDH"
-
-#, no-c-format
-#~ msgid "BUILDT"
-#~ msgstr "BUILDT"
-
-#, no-c-format
-#~ msgid "DIRECT"
-#~ msgstr "DIRECT"
-
-#, no-c-format
-#~ msgid "MILE"
-#~ msgstr "MILE"
-
-#, no-c-format
-#~ msgid "ROAD"
-#~ msgstr "ROAD"
-
-#, no-c-format
-#~ msgid "<term>RR</term>"
-#~ msgstr "<term>RR</term>"
-
-#, no-c-format
-#~ msgid "TYPE"
-#~ msgstr "TYPE"
-
-#, no-c-format
-#~ msgid "UNITH"
-#~ msgstr "UNITH"
-
-#, no-c-format
-#~ msgid "QUINT"
-#~ msgstr "QUINT"
-
-#, no-c-format
-#~ msgid "QUAD"
-#~ msgstr "QUAD"
-
-#, no-c-format
-#~ msgid "<term>PCH</term>"
-#~ msgstr "<term>PCH</term>"
-
-#, no-c-format
-#~ msgid "<term>PCT</term>"
-#~ msgstr "<term>PCT</term>"
-
-#, no-c-format
-#~ msgid "STOPWORD"
-#~ msgstr "STOPWORD"
-
-#, no-c-format
-#~ msgid "CITY"
-#~ msgstr "CITY"
-
-#, no-c-format
-#~ msgid "STATE"
-#~ msgstr "STATE"
-
-#, no-c-format
-#~ msgid "NATION"
-#~ msgstr "NATION"
-
-#, no-c-format
-#~ msgid "POSTAL"
-#~ msgstr "POSTAL"
-
-#, no-c-format
-#~ msgid "HOUSE"
-#~ msgstr "HOUSE"
-
-#, no-c-format
-#~ msgid "street"
-#~ msgstr "street"
-
-#, no-c-format
-#~ msgid "BLDNG"
-#~ msgstr "BLDNG"
-
-#, no-c-format
-#~ msgid "BOXT"
-#~ msgstr "BOXT"
-
-#, no-c-format
-#~ msgid "UNITT"
-#~ msgstr "UNITT"
-
-#, no-c-format
-#~ msgid "UNKNWN"
-#~ msgstr "UNKNWN"
-
-#, no-c-format
-#~ msgid "<term>seq</term>"
-#~ msgstr "<term>seq</term>"
-
-#, no-c-format
-#~ msgid "word"
-#~ msgstr "word"
-
-#, no-c-format
-#~ msgid "stdword"
-#~ msgstr "stdword"
-
-#, no-c-format
-#~ msgid "token"
-#~ msgstr "token"
-
-#, no-c-format
-#~ msgid "input_tokens"
-#~ msgstr "input_tokens"
-
-#, no-c-format
-#~ msgid "rules"
-#~ msgstr "rules"
-
-#, no-c-format
-#~ msgid "<term>stdaddr</term>"
-#~ msgstr "<term>stdaddr</term>"
-
-#, no-c-format
-#~ msgid "polygon_hull"
-#~ msgstr "polygon_hull"
-
-#, no-c-format
-#~ msgid "points_hull"
-#~ msgstr "points_hull"
-
-#, no-c-format
-#~ msgid "value"
-#~ msgstr "value"
-
-#, no-c-format
-#~ msgid "input_points"
-#~ msgstr "input_points"
-
-#, no-c-format
-#~ msgid "algorithm_options"
-#~ msgstr "algorithm_options"
-
-#, no-c-format
-#~ msgid "template"
-#~ msgstr "template"
-
-#, no-c-format
-#~ msgid "template_band_num"
-#~ msgstr "template_band_num"
-
-#, no-c-format
-#~ msgid "rast,rast1,rast2, rastbandargset"
-#~ msgstr "rast,rast1,rast2, rastbandargset"
-
-#, no-c-format
-#~ msgid "nband, nband1, nband2"
-#~ msgstr "nband, nband1, nband2"
-
-#, no-c-format
-#~ msgid "callbackfunc"
-#~ msgstr "callbackfunc"
-
-#, no-c-format
-#~ msgid "mask"
-#~ msgstr "mask"
-
-#, no-c-format
-#~ msgid "weighted"
-#~ msgstr "weighted"
-
-#, no-c-format
-#~ msgid "pixeltype"
-#~ msgstr "pixeltype"
-
-#, no-c-format
-#~ msgid "extenttype"
-#~ msgstr "extenttype"
-
-#, no-c-format
-#~ msgid "customextent"
-#~ msgstr "customextent"
-
-#, no-c-format
-#~ msgid "distancex"
-#~ msgstr "distancex"
-
-#, no-c-format
-#~ msgid "distancey"
-#~ msgstr "distancey"
-
-#, no-c-format
-#~ msgid "userargs"
-#~ msgstr "userargs"
-
-#, no-c-format
-#~ msgid "expression"
-#~ msgstr "expression"
-
-#, no-c-format
-#~ msgid "nodata1expr"
-#~ msgstr "nodata1expr"
-
-#, no-c-format
-#~ msgid "nodata2expr"
-#~ msgstr "nodata2expr"
-
-#, no-c-format
-#~ msgid "nodatanodataval"
-#~ msgstr "nodatanodataval"
-
-#, no-c-format
-#~ msgid "rast"
-#~ msgstr "rast"
-
-#, no-c-format
-#~ msgid "band"
-#~ msgstr "band"
-
-#, no-c-format
-#~ msgid "ngbwidth"
-#~ msgstr "ngbwidth"
-
-#, no-c-format
-#~ msgid "ngbheight"
-#~ msgstr "ngbheight"
-
-#, no-c-format
-#~ msgid "onerastngbuserfunc"
-#~ msgstr "onerastngbuserfunc"
-
-#, no-c-format
-#~ msgid "nodatamode"
-#~ msgstr "nodatamode"
-
-#, no-c-format
-#~ msgid "args"
-#~ msgstr "args"
-
-#, no-c-format
-#~ msgid "T********"
-#~ msgstr "T********"
-
-#, no-c-format
-#~ msgid "*T*******"
-#~ msgstr "*T*******"
-
-#, no-c-format
-#~ msgid "***T*****"
-#~ msgstr "***T*****"
-
-#, no-c-format
-#~ msgid "****T****"
-#~ msgstr "****T****"
-
-#, no-c-format
-#~ msgid "srid"
-#~ msgstr "srid"
-
-#, no-c-format
-#~ msgid "auth_name"
-#~ msgstr "auth_name"
-
-#, no-c-format
-#~ msgid "auth_srid"
-#~ msgstr "auth_srid"
-
-#, no-c-format
-#~ msgid "srtext"
-#~ msgstr "srtext"
-
-#, no-c-format
-#~ msgid "proj4text"
-#~ msgstr "proj4text"
-
-#, no-c-format
-#~ msgid "f_table_catalog, f_table_schema, f_table_name"
-#~ msgstr "f_table_catalog, f_table_schema, f_table_name"
-
-#, no-c-format
-#~ msgid "f_geometry_column"
-#~ msgstr "f_geometry_column"
-
-#, no-c-format
-#~ msgid "coord_dimension"
-#~ msgstr "coord_dimension"
-
-#, no-c-format
-#~ msgid "type"
-#~ msgstr "type"
-
-#, no-c-format
-#~ msgid "<term>-c</term>"
-#~ msgstr "<term>-c</term>"
-
-#, no-c-format
-#~ msgid "<term>-a</term>"
-#~ msgstr "<term>-a</term>"
-
-#, no-c-format
-#~ msgid "<term>-d</term>"
-#~ msgstr "<term>-d</term>"
-
-#, no-c-format
-#~ msgid "<term>-p</term>"
-#~ msgstr "<term>-p</term>"
-
-#, no-c-format
-#~ msgid "<term>-?</term>"
-#~ msgstr "<term>-?</term>"
-
-#, no-c-format
-#~ msgid "<term>-D</term>"
-#~ msgstr "<term>-D</term>"
-
-#, no-c-format
-#~ msgid "-s [&lt;FROM_SRID&gt;:]&lt;SRID&gt;"
-#~ msgstr "-s [&lt;FROM_SRID&gt;:]&lt;SRID&gt;"
-
-#, no-c-format
-#~ msgid "<term>-k</term>"
-#~ msgstr "<term>-k</term>"
-
-#, no-c-format
-#~ msgid "<term>-i</term>"
-#~ msgstr "<term>-i</term>"
-
-#, no-c-format
-#~ msgid "<term>-I</term>"
-#~ msgstr "<term>-I</term>"
-
-#, no-c-format
-#~ msgid "<term>-m</term>"
-#~ msgstr "<term>-m</term>"
-
-#, no-c-format
-#~ msgid "<term>-S</term>"
-#~ msgstr "<term>-S</term>"
-
-#, no-c-format
-#~ msgid "-t &lt;dimensionality&gt;"
-#~ msgstr "-t &lt;dimensionality&gt;"
-
-#, no-c-format
-#~ msgid "<term>-w</term>"
-#~ msgstr "<term>-w</term>"
-
-#, no-c-format
-#~ msgid "<term>-e</term>"
-#~ msgstr "<term>-e</term>"
-
-#, no-c-format
-#~ msgid "-W &lt;encoding&gt;"
-#~ msgstr "-W &lt;encoding&gt;"
-
-#, no-c-format
-#~ msgid "-N &lt;policy&gt;"
-#~ msgstr "-N &lt;policy&gt;"
-
-#, no-c-format
-#~ msgid "<term>-n</term>"
-#~ msgstr "<term>-n</term>"
-
-#, no-c-format
-#~ msgid "<term>-G</term>"
-#~ msgstr "<term>-G</term>"
-
-#, no-c-format
-#~ msgid "-T &lt;tablespace&gt;"
-#~ msgstr "-T &lt;tablespace&gt;"
-
-#, no-c-format
-#~ msgid "-X &lt;tablespace&gt;"
-#~ msgstr "-X &lt;tablespace&gt;"
-
-#, no-c-format
-#~ msgid "<term>-Z</term>"
-#~ msgstr "<term>-Z</term>"
-
-#, no-c-format
-#~ msgid "ST_Intersects"
-#~ msgstr "ST_Intersects"
-
-#, no-c-format
-#~ msgid "<term>=</term>"
-#~ msgstr "<term>=</term>"
-
-#, no-c-format
-#~ msgid "-f &lt;filename&gt;"
-#~ msgstr "-f &lt;filename&gt;"
-
-#, no-c-format
-#~ msgid "-h &lt;host&gt;"
-#~ msgstr "-h &lt;host&gt;"
-
-#, no-c-format
-#~ msgid "-p &lt;port&gt;"
-#~ msgstr "-p &lt;port&gt;"
-
-#, no-c-format
-#~ msgid "-P &lt;password&gt;"
-#~ msgstr "-P &lt;password&gt;"
-
-#, no-c-format
-#~ msgid "-u &lt;user&gt;"
-#~ msgstr "-u &lt;user&gt;"
-
-#, no-c-format
-#~ msgid "-g &lt;geometry column&gt;"
-#~ msgstr "-g &lt;geometry column&gt;"
-
-#, no-c-format
-#~ msgid "<term>-b</term>"
-#~ msgstr "<term>-b</term>"
-
-#, no-c-format
-#~ msgid "<term>-r</term>"
-#~ msgstr "<term>-r</term>"
-
-#, no-c-format
-#~ msgid "<term>-C</term>"
-#~ msgstr "<term>-C</term>"
-
-#, no-c-format
-#~ msgid "<term>-x</term>"
-#~ msgstr "<term>-x</term>"
-
-#, no-c-format
-#~ msgid "-s &lt;SRID&gt;"
-#~ msgstr "-s &lt;SRID&gt;"
-
-#, no-c-format
-#~ msgid "-b BAND"
-#~ msgstr "-b BAND"
-
-#, no-c-format
-#~ msgid "-t TILE_SIZE"
-#~ msgstr "-t TILE_SIZE"
-
-#, no-c-format
-#~ msgid "<term>-P</term>"
-#~ msgstr "<term>-P</term>"
-
-#, no-c-format
-#~ msgid "-R, --register"
-#~ msgstr "-R, --register"
-
-#, no-c-format
-#~ msgid "-f COLUMN"
-#~ msgstr "-f COLUMN"
-
-#, no-c-format
-#~ msgid "<term>-F</term>"
-#~ msgstr "<term>-F</term>"
-
-#, no-c-format
-#~ msgid "-n COLUMN"
-#~ msgstr "-n COLONNE"
-
-#, no-c-format
-#~ msgid "<term>-q</term>"
-#~ msgstr "<term>-q</term>"
-
-#, no-c-format
-#~ msgid "<term>-M</term>"
-#~ msgstr "<term>-M</term>"
-
-#, no-c-format
-#~ msgid "-E ENDIAN"
-#~ msgstr "-E ENDIAN"
