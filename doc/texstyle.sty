@@ -12,3 +12,20 @@
 \usepackage{listings}
 \lstset{upquote=true}
 
+%% Box-drawing characters used in programlisting examples. Under XeTeX
+%% listings treats them as undefined control sequences unless they are
+%% given an explicit replacement.
+\lstset{literate=
+  {─}{{\char"2500}}1
+  {│}{{\char"2502}}1
+  {┌}{{\char"250C}}1
+  {┬}{{\char"252C}}1
+  {┐}{{\char"2510}}1
+  {├}{{\char"251C}}1
+  {┼}{{\char"253C}}1
+  {┤}{{\char"2524}}1
+  {└}{{\char"2514}}1
+  {┴}{{\char"2534}}1
+  {┘}{{\char"2518}}1
+}
+
