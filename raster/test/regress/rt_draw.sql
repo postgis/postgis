@@ -259,4 +259,106 @@ SELECT 'err_2d_array',
 		)
 	$$);
 
+-- 12. Translucent blending (opacity in [0, 1]) + zero opacity + keep_nodata
+WITH r AS (
+	SELECT ST_SetValue(
+		ST_AddBand(
+			ST_AddBand(
+				ST_MakeEmptyRaster(3, 2, 0, 0, 1, -1, 0, 0, 0),
+				1, '8BUI', 20, 0
+			),
+			2, '8BUI', 100, 0
+		),
+		1, 1, 1, 0
+	) AS rast
+)
+SELECT 'opacity_blend',
+	ST_DumpValues(ST_Draw(rast, ST_MakeEnvelope(0, -2, 3, 0, 0), ARRAY[220, 200]::double precision[], false, false, 0.25), 1),
+	ST_DumpValues(ST_Draw(rast, ST_MakeEnvelope(0, -2, 3, 0, 0), ARRAY[220, 200]::double precision[], false, false, 0.25), 2, false),
+	ST_DumpValues(ST_Draw(rast, ST_MakeEnvelope(0, -2, 3, 0, 0), 220, true, false, 0.5), 1),
+	ST_DumpValues(ST_Draw(rast, ST_MakeEnvelope(0, -2, 3, 0, 0), 220, false, false, 0.0), 1)
+FROM r;
+
+-- 13. 4x4 antialiased edges (half-pixel & quarter-pixel coverage, NULL erase threshold, disjoint)
+WITH r AS (
+	SELECT ST_AddBand(ST_MakeEmptyRaster(4, 2, 0, 0, 1, -1, 0, 0, 0), 1, '8BUI', 20, 0) AS rast
+)
+SELECT 'antialias_edges',
+	ST_DumpValues(ST_Draw(rast, ST_MakeEnvelope(0, -2, 2.5, 0, 0), 220, false, false, 0.5, true), 1, false),
+	ST_DumpValues(ST_Draw(rast, ST_MakeEnvelope(0, -0.5, 1.5, 0, 0), 180, false, false, 1.0, true), 1, false),
+	ST_DumpValues(ST_Draw(rast, ST_MakeEnvelope(0, -2, 2.5, 0, 0), NULL::double precision, false, false, 1.0, true), 1),
+	ST_DumpValues(ST_Draw(rast, ST_MakeEnvelope(0, -2, 2.5, 0, 0), NULL::double precision, false, false, 0.8, true), 1),
+	ST_DumpValues(ST_Draw(rast, ST_MakePoint(100, 100), 200, false, false, 0.5, true), 1, false)
+FROM r;
+
+-- 14. Antialiased ST_Letters(..., monospace => true) HUD overlay produces smooth anti-aliased grays and uniform width
+WITH canvas AS (
+	SELECT ST_AddBand(ST_MakeEmptyRaster(120, 32, 0, 0, 1, -1, 0, 0, 0), 1, '8BUI', 20, 0) AS rast
+),
+hud_11 AS (
+	SELECT ST_Draw(
+		c.rast,
+		ST_Translate(ST_Scale(ST_Letters('11:11', monospace => true), 0.22, 0.22), 4, -26),
+		220, false, false, 0.85, true
+	) AS rast
+	FROM canvas c
+),
+hud_88 AS (
+	SELECT ST_Draw(
+		c.rast,
+		ST_Translate(ST_Scale(ST_Letters('88:88', monospace => true), 0.22, 0.22), 4, -26),
+		220, false, false, 0.85, true
+	) AS rast
+	FROM canvas c
+),
+hud_hard AS (
+	SELECT ST_Draw(
+		c.rast,
+		ST_Translate(ST_Scale(ST_Letters('11:11', monospace => true), 0.22, 0.22), 4, -26),
+		220, false, false, 0.85, false
+	) AS rast
+	FROM canvas c
+),
+aa_vals AS (
+	SELECT ST_DumpValues(rast, 1, false) AS arr FROM hud_11
+),
+hard_vals AS (
+	SELECT ST_DumpValues(rast, 1, false) AS arr FROM hud_hard
+)
+SELECT 'hud_letters_aa',
+	(SELECT count(DISTINCT v) FROM unnest(aa_vals.arr) AS v WHERE v > 20 AND v < 190) > 2 AS has_smooth_aa_levels,
+	(SELECT count(DISTINCT v) FROM unnest(hard_vals.arr) AS v WHERE v > 20 AND v < 190) = 0 AS hard_edges_have_no_aa,
+	(SELECT max(v) FROM unnest(aa_vals.arr) AS v) = 190 AS blended_peak_value,
+	(SELECT count(*) FROM unnest((SELECT ST_DumpValues(rast, 1, false) FROM hud_88)) AS v WHERE v > 20) >
+	(SELECT count(*) FROM unnest(aa_vals.arr) AS v WHERE v > 20) AS digits_rendered
+FROM aa_vals, hard_vals;
+
+-- 15. Invalid opacity error checks
+SELECT 'err_opacity_neg',
+	_rt_draw_err($$
+		SELECT ST_Draw(
+			ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1, -1, 0, 0, 0), 1, '8BUI', 1, 0),
+			ST_MakePoint(0.5, -0.5),
+			5, false, false, -0.1
+		)
+	$$);
+
+SELECT 'err_opacity_gt1',
+	_rt_draw_err($$
+		SELECT ST_Draw(
+			ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1, -1, 0, 0, 0), 1, '8BUI', 1, 0),
+			ST_MakePoint(0.5, -0.5),
+			ARRAY[5]::double precision[], false, false, 1.5, true
+		)
+	$$);
+
+SELECT 'err_opacity_nan',
+	_rt_draw_err($$
+		SELECT ST_Draw(
+			ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1, -1, 0, 0, 0), 1, '8BUI', 1, 0),
+			ST_MakePoint(0.5, -0.5),
+			5, false, false, 'NaN'::double precision, false
+		)
+	$$);
+
 DROP FUNCTION _rt_draw_err(text);

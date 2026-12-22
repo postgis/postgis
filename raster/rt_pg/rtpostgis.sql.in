@@ -6180,6 +6180,24 @@ CREATE OR REPLACE FUNCTION _st_draw_transfn(
 -- Availability: 3.8.0
 CREATE OR REPLACE FUNCTION _st_draw_transfn(
 	internal,
+	raster, geometry, double precision[], boolean, boolean, double precision
+)
+	RETURNS internal
+	AS 'MODULE_PATHNAME', 'RASTER_draw_transfn'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _st_draw_transfn(
+	internal,
+	raster, geometry, double precision[], boolean, boolean, double precision, boolean
+)
+	RETURNS internal
+	AS 'MODULE_PATHNAME', 'RASTER_draw_transfn'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _st_draw_transfn(
+	internal,
 	raster, geometry, double precision
 )
 	RETURNS internal
@@ -6199,6 +6217,24 @@ CREATE OR REPLACE FUNCTION _st_draw_transfn(
 CREATE OR REPLACE FUNCTION _st_draw_transfn(
 	internal,
 	raster, geometry, double precision, boolean, boolean
+)
+	RETURNS internal
+	AS 'MODULE_PATHNAME', 'RASTER_draw_transfn'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _st_draw_transfn(
+	internal,
+	raster, geometry, double precision, boolean, boolean, double precision
+)
+	RETURNS internal
+	AS 'MODULE_PATHNAME', 'RASTER_draw_transfn'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _st_draw_transfn(
+	internal,
+	raster, geometry, double precision, boolean, boolean, double precision, boolean
 )
 	RETURNS internal
 	AS 'MODULE_PATHNAME', 'RASTER_draw_transfn'
@@ -6235,6 +6271,22 @@ CREATE AGGREGATE ST_Draw(rast raster, geom geometry, band_values double precisio
 );
 
 -- Availability: 3.8.0
+CREATE AGGREGATE ST_Draw(rast raster, geom geometry, band_values double precision[], keep_nodata boolean, touched boolean, opacity double precision) (
+	SFUNC = _st_draw_transfn,
+	STYPE = internal,
+	FINALFUNC = _st_draw_finalfn,
+	PARALLEL = safe
+);
+
+-- Availability: 3.8.0
+CREATE AGGREGATE ST_Draw(rast raster, geom geometry, band_values double precision[], keep_nodata boolean, touched boolean, opacity double precision, antialias boolean) (
+	SFUNC = _st_draw_transfn,
+	STYPE = internal,
+	FINALFUNC = _st_draw_finalfn,
+	PARALLEL = safe
+);
+
+-- Availability: 3.8.0
 CREATE AGGREGATE ST_Draw(rast raster, geom geometry, value double precision) (
 	SFUNC = _st_draw_transfn,
 	STYPE = internal,
@@ -6252,6 +6304,22 @@ CREATE AGGREGATE ST_Draw(rast raster, geom geometry, value double precision, kee
 
 -- Availability: 3.8.0
 CREATE AGGREGATE ST_Draw(rast raster, geom geometry, value double precision, keep_nodata boolean, touched boolean) (
+	SFUNC = _st_draw_transfn,
+	STYPE = internal,
+	FINALFUNC = _st_draw_finalfn,
+	PARALLEL = safe
+);
+
+-- Availability: 3.8.0
+CREATE AGGREGATE ST_Draw(rast raster, geom geometry, value double precision, keep_nodata boolean, touched boolean, opacity double precision) (
+	SFUNC = _st_draw_transfn,
+	STYPE = internal,
+	FINALFUNC = _st_draw_finalfn,
+	PARALLEL = safe
+);
+
+-- Availability: 3.8.0
+CREATE AGGREGATE ST_Draw(rast raster, geom geometry, value double precision, keep_nodata boolean, touched boolean, opacity double precision, antialias boolean) (
 	SFUNC = _st_draw_transfn,
 	STYPE = internal,
 	FINALFUNC = _st_draw_finalfn,

@@ -79,6 +79,14 @@ SELECT _postgis_drop_function_by_identity
 	'380'
 	);
 
+-- FUNCTION ST_Letters added monospace boolean DEFAULT false parameter in 3.8.0
+SELECT _postgis_drop_function_by_identity
+	(
+	'ST_Letters',
+	'letters text, font json',
+	'380'
+	);
+
 
 --deprecated and removed in 2.1
 -- Hack to fix 2.0 naming

@@ -2585,7 +2585,7 @@ typedef struct rtpg_draw_agg_state_t {
 
 /* Parse (geom, band_values|value) and burn onto rast in place; returns true if burned. */
 static bool
-rtpg_draw_burn(rt_raster rast, FunctionCallInfo fcinfo, bool keep_nodata, bool touched)
+rtpg_draw_burn(rt_raster rast, FunctionCallInfo fcinfo, bool keep_nodata, bool touched, double opacity, bool antialias)
 {
 	Datum geom_datum;
 	Datum values_datum;
@@ -2771,14 +2771,16 @@ rtpg_draw_burn(rt_raster rast, FunctionCallInfo fcinfo, bool keep_nodata, bool t
 		elog(ERROR, "ST_Draw: Could not convert geometry to WKB");
 	}
 
-	ok = rt_raster_burn_geom(rast,
-				 (const unsigned char *)wkb->data,
-				 (uint32_t)(LWSIZE_GET(wkb->size) - LWVARHDRSZ),
-				 (uint32_t)n,
-				 vals,
-				 nulls,
-				 keep_nodata,
-				 touched);
+	ok = rt_raster_burn_geom_blend(rast,
+				       (const unsigned char *)wkb->data,
+				       (uint32_t)(LWSIZE_GET(wkb->size) - LWVARHDRSZ),
+				       (uint32_t)n,
+				       vals,
+				       nulls,
+				       keep_nodata,
+				       touched,
+				       opacity,
+				       antialias);
 
 	pfree(wkb);
 	if (heap_vals)
@@ -2802,13 +2804,24 @@ RASTER_draw_transfn(PG_FUNCTION_ARGS)
 	rtpg_draw_agg_state state = NULL;
 	bool keep_nodata = false;
 	bool touched = false;
+	double opacity = 1.0;
+	bool antialias = false;
 	int nargs = PG_NARGS();
 
 	if (!AggCheckCallContext(fcinfo, &aggcontext))
 		elog(ERROR, "RASTER_draw_transfn: Cannot be called in a non-aggregate context");
 
-	if (nargs < 4 || nargs > 6)
+	if (nargs < 4 || nargs > 8)
 		elog(ERROR, "RASTER_draw_transfn: Invalid argument count %d", nargs);
+
+	if (nargs >= 7 && !PG_ARGISNULL(6))
+	{
+		opacity = PG_GETARG_FLOAT8(6);
+		if (!isfinite(opacity) || opacity < 0.0 || opacity > 1.0)
+			elog(ERROR, "ST_Draw: opacity must be between 0 and 1");
+	}
+	if (nargs >= 8 && !PG_ARGISNULL(7))
+		antialias = PG_GETARG_BOOL(7);
 
 	if (PG_ARGISNULL(0))
 	{
@@ -2839,7 +2852,7 @@ RASTER_draw_transfn(PG_FUNCTION_ARGS)
 	if (nargs >= 6 && !PG_ARGISNULL(5))
 		touched = PG_GETARG_BOOL(5);
 
-	rtpg_draw_burn(state->rast, fcinfo, keep_nodata, touched);
+	rtpg_draw_burn(state->rast, fcinfo, keep_nodata, touched, opacity, antialias);
 
 	PG_RETURN_POINTER(state);
 }

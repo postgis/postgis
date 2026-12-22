@@ -3824,7 +3824,39 @@ typedef struct rt_burn_band_t {
 	rt_band band;
 	double nodataval;
 	bool hasnodata;
+	bool is_int;
 } rt_burn_band;
+
+static rt_burn_band *
+rt_raster_burn_init_targets(rt_raster rast, uint32_t nvals, const char *caller)
+{
+	rt_burn_band *targets = rtalloc(sizeof(rt_burn_band) * nvals);
+	if (!targets)
+	{
+		rterror("%s: Out of memory", caller);
+		return NULL;
+	}
+
+	for (uint32_t b = 0; b < nvals; b++)
+	{
+		rt_pixtype pt;
+		targets[b].band = rt_raster_get_band(rast, (int)b);
+		if (!targets[b].band)
+		{
+			rtdealloc(targets);
+			rterror("%s: Could not get band %u", caller, b);
+			return NULL;
+		}
+		targets[b].hasnodata = rt_band_get_hasnodata_flag(targets[b].band) != 0;
+		targets[b].nodataval = 0.0;
+		if (targets[b].hasnodata)
+			rt_band_get_nodata(targets[b].band, &targets[b].nodataval);
+		pt = rt_band_get_pixtype(targets[b].band);
+		targets[b].is_int = (pt != PT_16BF && pt != PT_32BF && pt != PT_64BF);
+	}
+
+	return targets;
+}
 
 static bool
 rt_raster_burn_pixel_bands(const rt_burn_band *targets,
@@ -3833,30 +3865,63 @@ rt_raster_burn_pixel_bands(const rt_burn_band *targets,
 			   int ry,
 			   const double *vals,
 			   const bool *val_is_null,
-			   bool keep_nodata)
+			   bool keep_nodata,
+			   double alpha)
 {
+	if (alpha <= 0.0)
+		return true;
+
 	for (uint32_t b = 0; b < nvals; b++)
 	{
-		if (keep_nodata && targets[b].hasnodata)
-		{
-			double cur = 0.0;
-			bool cur_nodata = false;
-			if (!rt_band_get_pixel(targets[b].band, rx, ry, &cur, &cur_nodata))
-				return false;
-			if (cur_nodata)
-				continue;
-		}
+		double cur = 0.0;
+		bool cur_nodata = false;
 
 		if (val_is_null[b])
 		{
-			if (targets[b].hasnodata &&
-			    !rt_band_set_pixel(targets[b].band, rx, ry, targets[b].nodataval, NULL))
+			if (alpha < 0.5 || !targets[b].hasnodata)
+				continue;
+			if (keep_nodata)
+			{
+				if (!rt_band_get_pixel(targets[b].band, rx, ry, &cur, &cur_nodata))
+					return false;
+				if (cur_nodata)
+					continue;
+			}
+			if (!rt_band_set_pixel(targets[b].band, rx, ry, targets[b].nodataval, NULL))
 				return false;
 			continue;
 		}
 
-		if (!rt_band_set_pixel(targets[b].band, rx, ry, vals[b], NULL))
+		if (alpha >= 1.0 && (!keep_nodata || !targets[b].hasnodata))
+		{
+			if (!rt_band_set_pixel(targets[b].band, rx, ry, vals[b], NULL))
+				return false;
+			continue;
+		}
+
+		if (!rt_band_get_pixel(targets[b].band, rx, ry, &cur, &cur_nodata))
 			return false;
+
+		if (cur_nodata)
+		{
+			if (keep_nodata)
+				continue;
+			/* Overwrite NODATA directly instead of blending against the sentinel value. */
+			if (!rt_band_set_pixel(targets[b].band, rx, ry, vals[b], NULL))
+				return false;
+			continue;
+		}
+
+		{
+			double out_val = vals[b];
+			if (alpha < 1.0)
+			{
+				double blended = cur * (1.0 - alpha) + vals[b] * alpha;
+				out_val = targets[b].is_int ? round(blended) : blended;
+			}
+			if (!rt_band_set_pixel(targets[b].band, rx, ry, out_val, NULL))
+				return false;
+		}
 	}
 	return true;
 }
@@ -3889,27 +3954,9 @@ rt_raster_apply_burn_mask(rt_raster rast,
 	if (rt_band_get_isnodata_flag(maskband))
 		return true;
 
-	targets = rtalloc(sizeof(rt_burn_band) * nvals);
+	targets = rt_raster_burn_init_targets(rast, nvals, "rt_raster_burn_geom");
 	if (!targets)
-	{
-		rterror("rt_raster_burn_geom: Out of memory");
 		return false;
-	}
-
-	for (uint32_t b = 0; b < nvals; b++)
-	{
-		targets[b].band = rt_raster_get_band(rast, (int)b);
-		if (!targets[b].band)
-		{
-			rtdealloc(targets);
-			rterror("rt_raster_burn_geom: Could not get band %u", b);
-			return false;
-		}
-		targets[b].hasnodata = rt_band_get_hasnodata_flag(targets[b].band) != 0;
-		targets[b].nodataval = 0.0;
-		if (targets[b].hasnodata)
-			rt_band_get_nodata(targets[b].band, &targets[b].nodataval);
-	}
 
 	if (rt_band_get_pixtype(maskband) == PT_8BUI && !rt_band_is_offline(maskband))
 		maskdata = (const uint8_t *)rt_band_get_data(maskband);
@@ -3939,8 +3986,8 @@ rt_raster_apply_burn_mask(rt_raster rast,
 				burn = !mnodata && mval != 0.0;
 			}
 
-			if (burn &&
-			    !rt_raster_burn_pixel_bands(targets, nvals, mx + ox, ry, vals, val_is_null, keep_nodata))
+			if (burn && !rt_raster_burn_pixel_bands(
+					targets, nvals, mx + ox, ry, vals, val_is_null, keep_nodata, 1.0))
 			{
 				rtdealloc(targets);
 				return false;
@@ -3950,6 +3997,115 @@ rt_raster_apply_burn_mask(rt_raster rast,
 
 	rtdealloc(targets);
 	return true;
+}
+
+static uint8_t *
+rt_raster_rasterize_submask(OGRGeometryH ogr_geom,
+			    const double *gt,
+			    int x0,
+			    int y0,
+			    int w,
+			    int h,
+			    int scale,
+			    bool touched)
+{
+	int sub_w;
+	int sub_h;
+	uint8_t *mask_buf = NULL;
+	int unload_drv = 0;
+	GDALDriverH drv = NULL;
+	GDALDatasetH ds = NULL;
+	GDALRasterBandH band = NULL;
+	double sub_gt[6];
+	int band_num = 1;
+	double burn_val = 1.0;
+	char *opts[] = {"ALL_TOUCHED=TRUE", NULL};
+	CPLErr err = CE_Failure;
+
+	if (w <= 0 || h <= 0 || scale <= 0 || w > INT_MAX / scale || h > INT_MAX / scale)
+	{
+		rterror("rt_raster_burn_geom_blend: Subpixel mask dimensions overflow");
+		return NULL;
+	}
+
+	sub_w = w * scale;
+	sub_h = h * scale;
+	if ((size_t)sub_w > SIZE_MAX / (size_t)sub_h)
+	{
+		rterror("rt_raster_burn_geom_blend: Subpixel mask size overflow");
+		return NULL;
+	}
+
+	mask_buf = rtalloc((size_t)sub_w * (size_t)sub_h);
+	if (!mask_buf)
+	{
+		rterror("rt_raster_burn_geom_blend: Out of memory");
+		return NULL;
+	}
+
+	if (!rt_util_gdal_driver_registered("MEM"))
+	{
+		GDALRegister_MEM();
+		unload_drv = 1;
+	}
+	drv = GDALGetDriverByName("MEM");
+	if (!drv)
+	{
+		rtdealloc(mask_buf);
+		rterror("rt_raster_burn_geom_blend: Could not load the MEM GDAL driver");
+		return NULL;
+	}
+	if (unload_drv)
+		GDALDeregisterDriver(drv);
+
+	ds = GDALCreate(drv, "", sub_w, sub_h, 1, GDT_Byte, NULL);
+	if (!ds)
+	{
+		rtdealloc(mask_buf);
+		if (unload_drv)
+			GDALDestroyDriver(drv);
+		rterror("rt_raster_burn_geom_blend: Could not create GDALDataset");
+		return NULL;
+	}
+
+	sub_gt[0] = gt[0] + (double)x0 * gt[1] + (double)y0 * gt[2];
+	sub_gt[1] = gt[1] / (double)scale;
+	sub_gt[2] = gt[2] / (double)scale;
+	sub_gt[3] = gt[3] + (double)x0 * gt[4] + (double)y0 * gt[5];
+	sub_gt[4] = gt[4] / (double)scale;
+	sub_gt[5] = gt[5] / (double)scale;
+
+	if (GDALSetGeoTransform(ds, sub_gt) != CE_None)
+	{
+		GDALClose(ds);
+		if (unload_drv)
+			GDALDestroyDriver(drv);
+		rtdealloc(mask_buf);
+		rterror("rt_raster_burn_geom_blend: Could not set geotransform");
+		return NULL;
+	}
+
+	band = GDALGetRasterBand(ds, 1);
+	if (band && GDALFillRaster(band, 0.0, 0.0) == CE_None)
+	{
+		err = GDALRasterizeGeometries(
+		    ds, 1, &band_num, 1, &ogr_geom, NULL, NULL, &burn_val, touched ? opts : NULL, NULL, NULL);
+		if (err == CE_None)
+			err = GDALRasterIO(band, GF_Read, 0, 0, sub_w, sub_h, mask_buf, sub_w, sub_h, GDT_Byte, 0, 0);
+	}
+
+	GDALClose(ds);
+	if (unload_drv)
+		GDALDestroyDriver(drv);
+
+	if (err != CE_None)
+	{
+		rtdealloc(mask_buf);
+		rterror("rt_raster_burn_geom_blend: Could not rasterize geometry");
+		return NULL;
+	}
+
+	return mask_buf;
 }
 
 bool
@@ -4064,4 +4220,198 @@ rt_raster_burn_geom(rt_raster rast,
 	ok = rt_raster_apply_burn_mask(rast, mask, ox, oy, x0, y0, x1, y1, nvals, vals, val_is_null, keep_nodata);
 	rt_raster_destroy_with_bands(mask);
 	return ok;
+}
+
+bool
+rt_raster_burn_geom_blend(rt_raster rast,
+			  const unsigned char *wkb,
+			  uint32_t wkb_len,
+			  uint32_t nvals,
+			  const double *vals,
+			  const bool *val_is_null,
+			  bool keep_nodata,
+			  bool touched,
+			  double opacity,
+			  bool antialias)
+{
+	uint16_t num_bands;
+	uint16_t rw;
+	uint16_t rh;
+	double gt[6] = {0};
+	double igt[6] = {0};
+	OGRGeometryH ogr_geom = NULL;
+	OGREnvelope env;
+	double min_fx = DBL_MAX;
+	double max_fx = -DBL_MAX;
+	double min_fy = DBL_MAX;
+	double max_fy = -DBL_MAX;
+	double lo_x;
+	double lo_y;
+	double hi_x;
+	double hi_y;
+	int x0;
+	int y0;
+	int x1;
+	int y1;
+	int scale;
+	int sub_w;
+	double inv_sub_area;
+	uint8_t *mask = NULL;
+	rt_burn_band *targets = NULL;
+
+	if (!rast || !wkb || wkb_len == 0 || nvals == 0 || !vals || !val_is_null)
+	{
+		rterror("rt_raster_burn_geom_blend: Invalid arguments");
+		return false;
+	}
+
+	if (!isfinite(opacity) || opacity < 0.0 || opacity > 1.0)
+	{
+		rterror("rt_raster_burn_geom_blend: opacity must be between 0 and 1");
+		return false;
+	}
+
+	num_bands = rt_raster_get_num_bands(rast);
+	if (nvals > num_bands)
+	{
+		rterror("rt_raster_burn_geom_blend: Number of values (%u) exceeds raster band count (%u)",
+			nvals,
+			num_bands);
+		return false;
+	}
+
+	if (!antialias && opacity == 1.0)
+		return rt_raster_burn_geom(rast, wkb, wkb_len, nvals, vals, val_is_null, keep_nodata, touched);
+
+	rw = rt_raster_get_width(rast);
+	rh = rt_raster_get_height(rast);
+	if (rw == 0 || rh == 0 || opacity == 0.0)
+		return true;
+
+	rt_raster_get_geotransform_matrix(rast, gt);
+	if (!rt_raster_get_inverse_geotransform_matrix(NULL, gt, igt))
+		return false;
+
+	if (OGR_G_CreateFromWkb((unsigned char *)wkb, NULL, &ogr_geom, wkb_len) != OGRERR_NONE)
+	{
+		rterror("rt_raster_burn_geom_blend: Could not create OGR geometry from WKB");
+		return false;
+	}
+
+	if (OGR_G_IsEmpty(ogr_geom))
+	{
+		OGR_G_DestroyGeometry(ogr_geom);
+		return true;
+	}
+
+	OGR_G_GetEnvelope(ogr_geom, &env);
+	{
+		double xs[2] = {env.MinX, env.MaxX};
+		double ys[2] = {env.MinY, env.MaxY};
+		for (int ix = 0; ix < 2; ix++)
+		{
+			for (int iy = 0; iy < 2; iy++)
+			{
+				double fx = 0.0;
+				double fy = 0.0;
+				if (!rt_raster_geopoint_to_cell(rast, xs[ix], ys[iy], &fx, &fy, igt) || !isfinite(fx) ||
+				    !isfinite(fy))
+				{
+					OGR_G_DestroyGeometry(ogr_geom);
+					return false;
+				}
+				if (fx < min_fx)
+					min_fx = fx;
+				if (fx > max_fx)
+					max_fx = fx;
+				if (fy < min_fy)
+					min_fy = fy;
+				if (fy > max_fy)
+					max_fy = fy;
+			}
+		}
+	}
+
+	/* Pad by 1 pixel so subpixel edges and touched boundary cells are captured. */
+	lo_x = floor(min_fx - 1.0);
+	lo_y = floor(min_fy - 1.0);
+	hi_x = ceil(max_fx + 1.0);
+	hi_y = ceil(max_fy + 1.0);
+	if (hi_x <= 0.0 || hi_y <= 0.0 || lo_x >= (double)rw || lo_y >= (double)rh)
+	{
+		OGR_G_DestroyGeometry(ogr_geom);
+		return true;
+	}
+
+	x0 = lo_x < 0.0 ? 0 : (int)lo_x;
+	y0 = lo_y < 0.0 ? 0 : (int)lo_y;
+	x1 = hi_x > (double)rw ? (int)rw : (int)hi_x;
+	y1 = hi_y > (double)rh ? (int)rh : (int)hi_y;
+	if (x0 >= x1 || y0 >= y1)
+	{
+		OGR_G_DestroyGeometry(ogr_geom);
+		return true;
+	}
+
+	scale = antialias ? 4 : 1;
+	mask = rt_raster_rasterize_submask(ogr_geom, gt, x0, y0, x1 - x0, y1 - y0, scale, touched);
+	OGR_G_DestroyGeometry(ogr_geom);
+	if (!mask)
+		return false;
+
+	targets = rt_raster_burn_init_targets(rast, nvals, "rt_raster_burn_geom_blend");
+	if (!targets)
+	{
+		rtdealloc(mask);
+		return false;
+	}
+
+	sub_w = (x1 - x0) * scale;
+	inv_sub_area = 1.0 / (double)(scale * scale);
+	for (int ry = y0; ry < y1; ry++)
+	{
+		int base_sy = (ry - y0) * scale;
+		LW_ON_INTERRUPT({
+			rtdealloc(targets);
+			rtdealloc(mask);
+			return false;
+		});
+
+		for (int rx = x0; rx < x1; rx++)
+		{
+			double cov = 0.0;
+			double alpha;
+
+			if (scale == 1)
+			{
+				cov = mask[(size_t)base_sy * (size_t)sub_w + (size_t)(rx - x0)] ? 1.0 : 0.0;
+			}
+			else
+			{
+				int base_sx = (rx - x0) * scale;
+				int sum = 0;
+				for (int sy = 0; sy < scale; sy++)
+				{
+					const uint8_t *row =
+					    mask + (size_t)(base_sy + sy) * (size_t)sub_w + (size_t)base_sx;
+					for (int sx = 0; sx < scale; sx++)
+						sum += (row[sx] != 0);
+				}
+				cov = (double)sum * inv_sub_area;
+			}
+
+			alpha = cov * opacity;
+			if (alpha > 0.0 &&
+			    !rt_raster_burn_pixel_bands(targets, nvals, rx, ry, vals, val_is_null, keep_nodata, alpha))
+			{
+				rtdealloc(targets);
+				rtdealloc(mask);
+				return false;
+			}
+		}
+	}
+
+	rtdealloc(targets);
+	rtdealloc(mask);
+	return true;
 }
