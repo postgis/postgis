@@ -2782,7 +2782,9 @@ SELECT json_build_object(
         gap = 14
         outer = 20
         label_height = 24
-        cell_width = (560 - gap * (columns - 1)) / columns
+        max_row_width = max(image["width"] for image in images) * columns + gap * (columns - 1)
+        svg_width = min(960, max(600, max_row_width + 2 * outer))
+        cell_width = (svg_width - 2 * outer - gap * (columns - 1)) / columns
         shared_scale = min(cell_width / image["width"] for image in images)
         cell_height = max(image["height"] * shared_scale for image in images)
         svg_height = outer + rows * (label_height + cell_height) + (rows - 1) * gap + 44
@@ -2823,8 +2825,8 @@ SELECT json_build_object(
         safe_id = html.escape(visual_id, quote=True)
         return (
             '<?xml version="1.0" encoding="UTF-8"?>\n'
-            f'<svg xmlns="http://www.w3.org/2000/svg" width="600" height="{svg_height}" '
-            f'viewBox="0 0 600 {svg_height}" role="img" aria-labelledby="{safe_id}-title">\n'
+            f'<svg xmlns="http://www.w3.org/2000/svg" width="{svg_width}" height="{svg_height}" '
+            f'viewBox="0 0 {svg_width} {svg_height}" role="img" aria-labelledby="{safe_id}-title">\n'
             f'<title id="{safe_id}-title">Rendered SQL image output for {safe_id}</title>\n'
             '<style>.frame-label{font-family:sans-serif;font-size:12px;font-weight:600;fill:#344}'
             '.geometry-layer{opacity:1;transition:opacity 90ms ease}'

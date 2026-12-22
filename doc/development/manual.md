@@ -118,6 +118,30 @@ categorical bands), and downscale inside the query with `ST_Resize()` only when
 a multi-frame animation or small preview needs faster rendering. Add a short
 sentence beside each fixture-backed example to state its provenance and license.
 
+#### Authoring clean raster image figures
+
+* **Single images vs. multi-panel galleries:** `postgis_exampletest.py` wraps
+  every raster query returning `bytea` PNG/WebP columns into an SVG figure
+  (scaling up to `960 px` wide across 1 or 2 columns). To show one image, return
+  `SELECT ST_AsPNG(rast) AS "Caption"`. To show a multi-panel comparison, return
+  multiple rows (`SELECT title, ST_AsPNG(rast) AS image ORDER BY ord`): the
+  renderer automatically arranges them in a crisp 2-column grid with native SVG
+  titles above each panel.
+* **Never pre-stitch static panels or burn static titles into pixels:** Do not
+  combine comparison images onto one canvas or draw panel headers with
+  `ST_Letters` + `ST_Draw` for static figures—doing so forces extra SQL
+  boilerplate and shrinks every panel inside the gallery frame. Reserve
+  `ST_Letters` + `ST_Draw` overlays for dynamic per-frame HUD readouts inside
+  animations (`ST_AsWebP` / `ST_AsAPNG`) or in-map cartographic labels (contour
+  elevations, colorbar legend ticks).
+* **Put flagship map examples first:** Inside each `<title>Examples</title>`
+  section, place the most informative real-world map or geographic visual
+  example at the top, followed by synthetic array/grid snippets, text-only
+  outputs, and non-map sample photos.
+* **Format colormaps cleanly:** Write multi-stop `ST_ColorMap` tables as
+  readable multi-line SQL string literals (one stop per line), not single-line
+  `E'...\n...'` strings.
+
 Write formulas as DocBook MathML inside `equation` or `informalequation`.
 The HTML DocBook XSL transform copies MathML into the page; dblatex converts
 the same markup to TeX for PDF output. The DocBook Relax NG check accepts

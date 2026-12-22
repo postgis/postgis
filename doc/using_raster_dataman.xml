@@ -750,6 +750,74 @@ VALUES (1,
 '41000000007719564100000000000000000000000000000000FFFFFFFF050005000400FDFEFDFEFEFDFEFEFDF9FAFEF' ||
 'EFCF9FBFDFEFEFDFCFAFEFEFE04004E627AADD16076B4F9FE6370A9F5FE59637AB0E54F58617087040046566487A1506CA2E3FA5A6CAFFBFE4D566DA4CB3E454C5665')::raster);</programlisting>
 	</section>
+	<section xml:id="RT_Sample_Datasets">
+		<title>Sample real-world raster datasets</title>
+		<para>Most visual examples in the <xref linkend="RT_reference"/> demonstrate terrain analysis, radiometric calibration, compositing, and relighting on three real-world geographic sites (public domain, CC0, or Copernicus open data). In executable manual examples these shared fixtures appear as preprocessor tokens (<literal>:visual_fixture_*</literal>), which you can replace with your own <command>raster2pgsql</command>-loaded tables or <xref linkend="RT_ST_FromGDALRaster"/> calls:</para>
+		<informaltable rowsep="1" colsep="1" frame="all" tabstyle="postgis-reference-table">
+			<tgroup cols="4">
+				<thead>
+					<row>
+						<entry>Site</entry>
+						<entry>Layers &amp; resolution</entry>
+						<entry>Spatial reference</entry>
+						<entry>Used to demonstrate</entry>
+					</row>
+				</thead>
+				<tbody>
+					<row>
+						<entry><emphasis role="bold">Keda Gorge</emphasis> (Adjara, Georgia)</entry>
+						<entry>6 m UAV orthophoto (<literal>keda_drone_ortho</literal>) and aligned 6 m DSM (<literal>keda_drone_dsm</literal>, 71–1012 m with a 167-pixel interior NODATA hole), plus surrounding 30 m SRTM gorge DEM (<literal>keda_srtm_dem</literal>, 61–1689 m).</entry>
+						<entry><literal>EPSG:32637</literal> (UTM 37N)</entry>
+						<entry>Hillshading, terrain indices (Slope, TRI, TPI, Roughness), smoothed contours, hole filling, seam-feathered DEM fusion, and solar/lunar relighting.</entry>
+					</row>
+					<row>
+						<entry><emphasis role="bold">Batumi &amp; eastern Black Sea</emphasis></entry>
+						<entry>30 m Copernicus GLO-30 DEM merged with GEBCO 2023 bathymetry (<literal>batumi_gebco</literal>) and cloudless Copernicus Sentinel-2 L2A imagery from <literal>2024-10-28</literal> (<literal>batumi_sentinel2_rgb</literal>).</entry>
+						<entry><literal>EPSG:32637</literal> (UTM 37N)</entry>
+						<entry>Cross-sensor radiometric calibration (<function>ST_PixelTable</function>) and combined land–bathymetry palette extraction (<function>ST_ColorMap</function>).</entry>
+					</row>
+					<row>
+						<entry><emphasis role="bold">Minsk (Komarovka)</emphasis></entry>
+						<entry>24 cm UAV RGB orthophoto (<literal>urban_ortho</literal>) and aligned height-above-ground surface model (<literal>urban_dsm</literal>), resampled from a 6.5 cm Pix4D survey.</entry>
+						<entry><literal>EPSG:32635</literal> (UTM 35N)</entry>
+						<entry>Building-scale cast shadows, Sky-View Factor sky occlusion, and orthophoto/DSM edge detection.</entry>
+					</row>
+				</tbody>
+			</tgroup>
+		</informaltable>
+		<para>Below is a preview of the three shared fixture sites rendered directly from their sample rasters:</para>
+		<programlisting language="sql" role="example-test"><![CDATA[WITH panels(ord, title, img) AS (
+  VALUES
+    (1, 'Keda Gorge - 6 m UAV orthophoto',
+     ST_Resize(:visual_fixture_keda_drone_ortho, 440, 331, 'Average')),
+    (2, 'Keda Gorge - 30 m SRTM hillshade',
+     ST_HillShade(
+       ST_Resize(:visual_fixture_keda_srtm_dem, 440, 331, 'Bilinear'),
+       1, '8BUI', 315, 45, 255, 1.0)),
+    (3, 'Batumi & Black Sea - Sentinel-2 (Oct 28)',
+     ST_MapAlgebra(
+       ARRAY[ST_Resize(:visual_fixture_batumi_sentinel2_rgb, 440, 293, 'Average')],
+       '8BUI',
+       ARRAY[
+         'CASE WHEN [rast1.1] IS NOT NULL THEN GREATEST(1, LEAST(255, round(power([rast1.1] / 255.0, 0.58) * 255))) ELSE NULL END',
+         'CASE WHEN [rast1.2] IS NOT NULL THEN GREATEST(1, LEAST(255, round(power([rast1.2] / 255.0, 0.58) * 255))) ELSE NULL END',
+         'CASE WHEN [rast1.3] IS NOT NULL THEN GREATEST(1, LEAST(255, round(power([rast1.3] / 255.0, 0.58) * 255))) ELSE NULL END'
+       ],
+       ARRAY[0])),
+    (4, 'Minsk (Komarovka) - 24 cm UAV orthophoto',
+     ST_Resize(:visual_fixture_urban_ortho, 440, 293, 'Average'))
+)
+SELECT title, ST_AsPNG(img) AS image
+FROM panels
+ORDER BY ord;]]></programlisting>
+		<screen xml:id="visual-rt-sample-datasets" role="visual-primary">                   title                   |           image
+-------------------------------------------+---------------------------
+ Keda Gorge - 6 m UAV orthophoto           | PNG image, 440 x 331 pixels
+ Keda Gorge - 30 m SRTM hillshade          | PNG image, 440 x 331 pixels
+ Batumi &amp; Black Sea - Sentinel-2 (Oct 28)  | PNG image, 440 x 293 pixels
+ Minsk (Komarovka) - 24 cm UAV orthophoto  | PNG image, 440 x 293 pixels
+(4 rows)</screen>
+	</section>
     </section>
 
     <section xml:id="RT_Binary_IO">
