@@ -948,10 +948,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           sequences (reported by Arunachalam TKS / Microsoft, Sven Klemm /
           Tiger Data; fixed by Aleksander Alekseev / Tiger Data,
           Darafei Praliaskouski)
- - GT-1045, [topology] ValidateTopology, ValidateTopologyRelation and AsTopoJSON
-          refuse a topology schema that roles outside the caller's membership
-          can write to (reported by Arunachalam TKS / Microsoft, Sven Klemm /
-          Tiger Data; fixed by Darafei Praliaskouski)
+ - GT-1045, [topology] ValidateTopology, ValidateTopologyRelation and
+          AsTopoJSON keep topology schemas out of function search_path
+          (reported by Arunachalam TKS / Microsoft, Sven Klemm / Tiger Data;
+          fixed by Darafei Praliaskouski)
  - GT-983, [srs] ST_GeomFromGML resolves spatial references from the PostGIS
           schema, independent of the caller's search_path (Aleksander Alekseev /
           Tiger Data, Darafei Praliaskouski)
