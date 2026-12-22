@@ -2,6 +2,313 @@
 <appendix id="release_notes">
   <title>Appendix</title>
    <subtitle>Release Notes</subtitle>
+    <sect1>
+      <title>PostGIS 3.2.11</title>
+      <para>2026/12/21</para>
+      <simplesect>
+        <title>Bug Fixes</title>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/6130">6130</ulink>, <ulink url="https://trac.osgeo.org/postgis/ticket/6128">6128</ulink>, <ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/1004">GT-1004</ulink>, <ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/1476">GT-1476</ulink>, [geography] Fix false intersections and distances at antipodal endpoints and small gaps between arcs. This affects ST_Distance, ST_DWithin, ST_Intersects, ST_Covers, ST_CoveredBy, geography &lt;-&gt;, ST_DistanceSphere and ST_DistanceSpheroid. After upgrading, REINDEX affected expression and partial indexes before using them for repairs. Recompute stored generated values and rebuild indexes on those values, then refresh dependent materialized views in dependency order. Ordinary geography GiST indexes do not need a rebuild (Esteban Zimányi / Université libre de Bruxelles, Darafei Praliaskouski)</para>
+        <para>Fix compilation with PostgreSQL 9.6 (Darafei Praliaskouski)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/1502">1502</ulink>, ST_DWithin and ST_Distance find points lying on a segment again on aarch64 builds (Darafei Praliaskouski)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5310">5310</ulink>, TopoGeo_AddPolygon accepts valid polygons near existing edges (reported by Björn Harrtell; fixed by Darafei Praliaskouski)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5722">5722</ulink>, <ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/431">GT-431</ulink>, [topology] Rejoin displaced TopoGeo_AddLineString nodes (reported by Sandro Santilli; fixed by Darafei Praliaskouski)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/4851">4851</ulink>, [topology] Reject incompatible hierarchical TopoGeometry additions (Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/1120">GT-1120</ulink>, [raster] Accept AWS_PROFILE in postgis.gdal_vsi_options on GDAL versions whose option list omits it (Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/1224">GT-1224</ulink>, OSSFuzz 5464970094247936, [raster] Refuse missing local out-db files before opening them with GDAL (Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/1229">GT-1229</ulink>, [topology] Preserve the geometry type when adding elements to a hierarchical TopoGeometry (Darafei Praliaskouski)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/2038">2038</ulink>, <ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/434">GT-434</ulink>, [topology] Node lines against edges moved by start snaps (reported by Wim Nederend; fixed by Darafei Praliaskouski)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5786">5786</ulink>, <ulink url="https://trac.osgeo.org/postgis/ticket/6122">6122</ulink>, <ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/1107">GT-1107</ulink>, [topology] Split nearby edges at input vertices in TopoGeo_AddLineString (reported by Lars Aksel Opsahl / Norwegian Institute of Bioeconomy Research (NIBIO), Sandro Santilli; fixed by Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/1115">GT-1115</ulink>, Free raster allocations before reporting deserialize errors (Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/1114">GT-1114</ulink>, Test local VSI path policy safely with GDAL 3.5 (Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/1111">GT-1111</ulink>, Use one 3100 ms tolerance for interrupt tests (Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/1108">GT-1108</ulink>, Recompute TWKB bounds for mixed-dimension collections (Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/1108">GT-1108</ulink>, Treat all-empty geography collections as not covered (Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/1108">GT-1108</ulink>, Apply SFCGAL force3D to each collection member (Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/1060">GT-1060</ulink>, Apply the out-db policy to VRT sources passed to ST_FromGDALRaster (Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/1060">GT-1060</ulink>, [raster] Guard out-db metadata with the GDAL network policy (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/1095">GT-1095</ulink>, Keep GEOS simplicity errors distinct from false topology results (Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/1095">GT-1095</ulink>, Preserve point-in-curve errors instead of reporting boundary (Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/1095">GT-1095</ulink>, [raster] Check pixel-search and band-operation results (Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/1095">GT-1095</ulink>, Reject geometry and raster sizes above supported limits (Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/1108">GT-1108</ulink>, Bound repeated GML XLink expansion to prevent excessive memory use (Darafei Praliaskouski)</para>
+        <para>[raster] Support PostgreSQL 9.6 in callback validation (Darafei Praliaskouski)</para>
+        <para>[raster] Resolve schema-local raster types on PostgreSQL 9.6 (Darafei Praliaskouski)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/6010">6010</ulink>, [raster] Exclude NODATA pixels before polygonizing (Paul Ramsey / Clever Elephant)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5176">5176</ulink>, <ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/1052">GT-1052</ulink>, [raster] raster2pgsql loads TIFFs stored in wide strips about 1000 times faster (87 s to 0.1 s in our test): each strip is decoded once instead of once per tile (reported by Regina Obe; fixed by Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/953">GT-953</ulink>, Fix a memory leak when unstroking an empty polygon ring (Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/955">GT-955</ulink>, Handle non-finite query bounds in selectivity estimates (Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/857">GT-857</ulink>, [raster] Validate map-algebra callback signatures and privileges (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/940">GT-940</ulink>, Handle empty rings and patches in X3D output, polyhedral surface closedness, curve unstroking and compound curve first points (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/945">GT-945</ulink>, Print ST_AsGeoJSON bounding boxes with the coordinate formatter (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/943">GT-943</ulink>, Make legacy Estimated_Extent use caller privileges (reported by Aleksander Alekseev / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/944">GT-944</ulink>, Validate point counts in arc distance inputs (reported by Aleksander Alekseev / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/881">GT-881</ulink>, Reject non-geometry columns in the cache_bbox trigger (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/852">GT-852</ulink>, Preserve caller-owned geometry during typmod enforcement (reported by Dawid Żak / Software Mansion; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/877">GT-877</ulink>, Reject malformed and infinite FlatGeobuf datetimes (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/947">GT-947</ulink>, Recompute bounding boxes from TWKB coordinates (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/942">GT-942</ulink>, Copy cstring attribute values before assembling ST_AsMVT features (reported by Aleksander Alekseev / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/4502">4502</ulink>, <ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/892">GT-892</ulink>, <ulink url="https://github.com/postgis/postgis/pull/1045">GH-1045</ulink>, Make ST_SameAlignment symmetric (Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/937">GT-937</ulink>, ST_AsMVT encodes empty points without extra geometry commands (reported by Aleksander Alekseev / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5854">5854</ulink>, [raster] Compute skewed raster extents deterministically (Paul Ramsey / Clever Elephant)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5854">5854</ulink>, [raster] Preserve per-band nodata handling during warping (Darafei Praliaskouski)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5914">5914</ulink>, <ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/718">GT-718</ulink>, [raster] Keep ST_Resample responsive to interrupts (Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/883">GT-883</ulink>, [raster] Compact NULL elements in map algebra and union argument arrays (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/889">GT-889</ulink>, Avoid generating indices for empty ST_AsX3D rings (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/874">GT-874</ulink>, [raster] Bound histogram bin initialization for repeating widths (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/873">GT-873</ulink>, Reject excessively nested collections before recursive geometry output (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/879">GT-879</ulink>, [raster] Select a pixel type from an available input band in two-raster map algebra (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/4699">4699</ulink>, <ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/878">GT-878</ulink>, [raster] Handle NULL-only MEAN and RANGE unions (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/876">GT-876</ulink>, Skip empty components in relative ST_AsSVG output (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/875">GT-875</ulink>, [raster] Reject non-raster columns in value count queries (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/866">GT-866</ulink>, [raster] Reject file-naming options in postgis.gdal_vsi_options (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/6135">6135</ulink>, <ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/1035">GT-1035</ulink>, Fix ST_GeneratePoints counts for multipolygons (reported by Henni; fixed by Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/1059">GT-1059</ulink>, [geography] Initialize the spheroid for ST_Distance when an SRID lookup fails (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/1022">GT-1022</ulink>, [geography] Handle empty members in ST_Centroid (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/1071">GT-1071</ulink>, Handle empty points in zero-tolerance ST_RemoveRepeatedPoints (Darafei Praliaskouski)</para>
+        <para>[tiger_geocoder] Avoid temporary-table collisions in parallel TIGER loads (Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/848">GT-848</ulink>, [geography] Skip empty members in ST_Centroid, ST_DWithin, ST_Intersects, ST_DistanceSpheroid and ST_DistanceSphere with a radius (reported by Sven Klemm / Tiger Data; fixed by Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/848">GT-848</ulink>, [geography] Skip empty members during ST_Covers (Darafei Praliaskouski, Aleksander Alekseev / Tiger Data)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5905">5905</ulink>, <ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/954">GT-954</ulink>, [geometry] Bound ST_Dump, ST_DumpPoints and ST_DumpSegments nesting and keep complete paths (reported by dmyzl; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/114">GT-114</ulink>, Test upgrade hooks with an ST_Union view on pre-12 PostgreSQL (Sandro Santilli)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/858">GT-858</ulink>, Reject mismatched row layouts in ST_AsMVT, ST_AsGeobuf, and ST_AsFlatGeobuf (reported by Dawid Żak / Software Mansion; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)</para>
+        <para>[tiger_geocoder] Quote identifiers in generated maintenance SQL (Darafei Praliaskouski)</para>
+        <para>[tiger_geocoder] Set the install search path without executing configuration text (Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/871">GT-871</ulink>, Return SQL NULL from 3D closest-point and distance-line functions with empty input geometries (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)</para>
+        <para>[address_standardizer] Safely truncate full output fields (reported by Bill Sahar; fixed by Darafei Praliaskouski)</para>
+        <para>[address_standardizer] Reject out-of-range lexicon tokens (reported by Dickson Wu; fixed by Darafei Praliaskouski)</para>
+        <para>[address_standardizer] Reject input beyond the morpheme array limit (reported by Zachariah Mithani / AploSec; fixed by Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/888">GT-888</ulink>, Quote identifiers in ST_FindExtent dynamic queries (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/886">GT-886</ulink>, Include indentation when sizing polygon summary buffers (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/859">GT-859</ulink>, Validate fixed fid and geometry column types in ST_FromFlatGeobuf (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/935">GT-935</ulink>, Normalize large coordinates in ST_AsLatLonText (reported by Nitish Ramaraj / Artemis Security; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/928">GT-928</ulink>, [raster] Keep reclassification interval trimming within string bounds (reported by Zachariah Mithani / AploSec; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/929">GT-929</ulink>, <ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/870">GT-870</ulink>, Preserve signed-area residuals on 32-bit builds (Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/988">GT-988</ulink>, [topology] Quote TopoGeometry constraint identifiers (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/6163">6163</ulink>, <ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/1017">GT-1017</ulink>, ST_Area of a geography on the sphere computes on the sphere, not on the spheroid scaled to its mean radius (Esteban Zimanyi)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/851">GT-851</ulink>, <ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/1078">GT-1078</ulink>, Match geometry_columns and geography_columns metadata by type OID (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/799">GT-799</ulink>, [srs] Allow custom WKT2 definitions longer than 2048 characters in spatial_ref_sys (Darafei Praliaskouski)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/3318">3318</ulink>, <ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/596">GT-596</ulink>, <ulink url="https://github.com/postgis/postgis/pull/941">GH-941</ulink>, [raster] Fix ST_MapAlgebra mask radius (reported by Regina Obe; fixed by Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/994">GT-994</ulink>, [raster] Resolve spatial reference lookups in install schema (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/992">GT-992</ulink>, [raster] Reject oversized raster neighborhood requests (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/1003">GT-1003</ulink>, [mvt] Skip empty line and ring point arrays during MVT encoding (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/991">GT-991</ulink>, ST_AsFlatGeobuf preserves property positions and rejects unsupported types (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/890">GT-890</ulink>, Preserve input geometry and box values in ST_Scroll and ST_ClipByBox2D (reported by Aleksander Alekseev / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/880">GT-880</ulink>, [raster] Free coverage value counts with the PostgreSQL allocator (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/884">GT-884</ulink>, [raster] Check reclassification bounds before combining range delimiters (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/854">GT-854</ulink>, [raster] Keep sampled summary-statistics values within the allocated array (reported by Dawid Żak, Software Mansion; fixed by Darafei Praliaskouski)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/6146">6146</ulink>, <ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/807">GT-807</ulink>, Fix crash in ST_CombineBBox(box3d, geometry) with a NULL box (Alexander Lakhin)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/6147">6147</ulink>, <ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/808">GT-808</ulink>, Fix crash in ST_AsFlatGeobuf() with a NULL row (Alexander Lakhin)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/6148">6148</ulink>, <ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/809">GT-809</ulink>, Fix crash in ST_AsMVT() with a NULL row (Alexander Lakhin)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/813">GT-813</ulink>, Fix ST_LocateBetween error on an empty multilinestring with equal measures; ST_LocateAlong now returns an empty multipoint for it (Andrew Kroh / ClickHouse)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/836">GT-836</ulink>, Keep accumulated rows when ST_AsGeobuf() meets a NULL row (Darafei Praliaskouski)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/6158">6158</ulink>, <ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/843">GT-843</ulink>, <ulink url="https://github.com/postgis/postgis/pull/1194">GH-1194</ulink>, [raster] Accept ST_Reskew geotransforms with small nonzero determinants (Waniya Badar)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/6156">6156</ulink>, <ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/843">GT-843</ulink>, <ulink url="https://github.com/postgis/postgis/pull/1192">GH-1192</ulink>, Faster ST_AsMVT tile packing without protobuf-c's generic packer (John Carmack)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/812">GT-812</ulink>, <ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/850">GT-850</ulink>, Check named geometry column types in row encoders (Andrew Kroh / ClickHouse)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/814">GT-814</ulink>, <ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/850">GT-850</ulink>, [raster] Respect enabled GDAL drivers when opening datasets (Andrew Kroh / ClickHouse)</para>
+        <para><ulink url="https://github.com/postgis/postgis/pull/1183">GH-1183</ulink>, <ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/850">GT-850</ulink>, Handle allocation failures during shapefile export (Maksim Korotkov / Postgres Professional, Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/815">GT-815</ulink>, <ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/850">GT-850</ulink>, Check postgis.enable_outdb_rasters when creating out-db bands (Andrew Kroh / ClickHouse)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/2800">2800</ulink>, <ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/595">GT-595</ulink>, <ulink url="https://github.com/postgis/postgis/pull/1021">GH-1021</ulink>, [raster] Preserve ST_Rescale extent (reported by Sandro Santilli; fixed by Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/595">GT-595</ulink>, [raster] Honor ST_CreateOverview resampling algorithm (Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/595">GT-595</ulink>, [raster] Preserve small nonzero warp scales (Darafei Praliaskouski)</para>
+        <para>Qualify the TIGER rate_attributes helper (Darafei Praliaskouski)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5493">5493</ulink>, Preserve retired functions used by views during core and raster upgrades (Sandro Santilli)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5033">5033</ulink>, Use SQL wrappers for retained deprecated C functions (Sandro Santilli)</para>
+        <para>Check that upgrades restore ST_EstimatedExtent caller privileges (Sandro Santilli)</para>
+        <para>Run ST_EstimatedExtent with caller privileges (Sandro Santilli)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5088">5088</ulink>, Size vector tile feature tags for each row and JSON property (Victor "multun" Collod)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5790">5790</ulink>, Resolve extension objects in their installed schema (Regina Obe)</para>
+        <para>Use size_t for geometry and raster serialization size arithmetic (Even Rouault)</para>
+        <para>Stop regression setup when a required SQL load fails (Sandro Santilli)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5422">5422</ulink>, Build EPUB documentation with its images and stylesheet (Sandro Santilli)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5431">5431</ulink>, Clean generated localized documentation files (Sandro Santilli)</para>
+        <para>Preserve topology functions used by dependent objects during upgrades (Sandro Santilli)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5442">5442</ulink>, Preserve the database search path when adding a topology schema (Jelte Fennema)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5299">5299</ulink>, Recognize PIECE and POINT in US street names and suffixes (Regina Obe)</para>
+        <para>Clean generated raster Makefiles when raster is disabled (Sandro Santilli)</para>
+        <para>Update TIGER geocoder installation instructions and the GEOS link (Regina Obe)</para>
+        <para>Release temporary allocations in the shapefile loader and dumper (Laurențiu Nicola)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5605">5605</ulink>, Normalize buffer regression output across GEOS versions (Regina Obe)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5278">5278</ulink>, Free address standardizer rules once after allocation failure (Regina Obe)</para>
+        <para>Skip comments on the retired two-argument cluster function (Sandro Santilli)</para>
+        <para>Skip obsolete installed function signatures when restoring older dumps (Sandro Santilli)</para>
+        <para>Stop generating SQL when the preprocessor fails (Sandro Santilli)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5251">5251</ulink>, Remove the GEOS-dependent polygon case from the LineMerge regression (Regina Obe)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5260">5260</ulink>, Keep the GEOS validity regression stable across diagnostic precision changes (Regina Obe)</para>
+        <para>Correct additional topology debug formats for 64-bit values (Sandro Santilli)</para>
+        <para>Fix topology debug formatting for 64-bit counts and IDs (Sandro Santilli)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5332">5332</ulink>, Send PROJ diagnostics to the PostgreSQL debug log (Paul Ramsey)</para>
+        <para>Initialize regression counters before preparing the database (Sandro Santilli)</para>
+        <para>Exercise mixed empty members in multipolygon garden tests (Regina Obe)</para>
+        <para>Generate aggregate support XML without reading its previous output (Sandro Santilli)</para>
+        <para>Ship the DE-9IM figures as PNG for PDF builds (Sandro Santilli)</para>
+        <para>Find PDF figures in the build and source directories (Sandro Santilli)</para>
+        <para>Find the PDF stylesheet from an out-of-tree build (Sandro Santilli)</para>
+        <para>Use the XeTeX backend for PDF documentation (Sandro Santilli)</para>
+        <para>Correct the default SRID in the SQL/MM documentation (Regina Obe)</para>
+        <para>Compare regression paths consistently when the directory has a trailing slash (Paul Ramsey)</para>
+        <para>Document the convex hull bound of ST_DelaunayTriangles (Martin Davis)</para>
+        <para>Correct spelling in the English function reference (Mike Taves)</para>
+        <para>Document the GTK version required by the shapefile loader GUI (Sandro Santilli)</para>
+        <para>Report the invalid values supplied to clustering functions (Sandro Santilli)</para>
+        <para>Remove the obsolete bounding-box KNN operator from the manual (Regina Obe)</para>
+        <para>Correct street type and unit terminology in the Address Standardizer manual (Mike Taves)</para>
+        <para>Keep the segmentize regression running until it can be interrupted (Sandro Santilli)</para>
+        <para>Check source whitespace from out-of-tree builds (Sandro Santilli)</para>
+        <para>Allow 300 milliseconds for the buffer interruption test (Regina Obe)</para>
+        <para>Generate the garden tests from an out-of-tree build (Sandro Santilli)</para>
+        <para>Keep non-ASCII names and messages intact in ChangeLog (Sandro Santilli)</para>
+        <para>Run the protobuf compiler once per input during parallel builds (Sandro Santilli)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5394">5394</ulink>, Preserve distinct vertices in topology edge direction calculations (Sandro Santilli)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5782">5782</ulink>, Improve the precision of point-to-line distance comparisons (Sandro Santilli)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5118">5118</ulink>, Clean up the topology relation when a layer sequence is missing (Sandro Santilli)</para>
+        <para>Repopulate topology layers when standard_conforming_strings is off (Sandro Santilli)</para>
+        <para>Clarify when ST_Split requires snapping the input (Martin Davis)</para>
+        <para>Document the ST_NumGeometries result for empty geometries (Martin Davis)</para>
+        <para>Correct the PAGC regression result for a directional street name (wangdapeng)</para>
+        <para>Improve compatibility of the cluster upgrade test script (Sandro Santilli)</para>
+        <para>Read regression directives correctly with or without a final newline (Sandro Santilli)</para>
+        <para>Initialize the complete GiST key header without an out-of-bounds access (Sandro Santilli)</para>
+        <para>Correct the topology manual typo (Sandro Santilli)</para>
+        <para>Use the ST_ShiftLongitude identifier consistently in the manual (Regina Obe)</para>
+        <para>Correct the spelling of topology in the topology manual (Martin Davis)</para>
+        <para>Avoid a duplicate rule warning when building SFCGAL (Sandro Santilli)</para>
+        <para>Add text alternatives to the icons in the function support matrix (Sandro Santilli)</para>
+        <para>Fail documentation image generation when the rendering command fails (Sandro Santilli)</para>
+        <para>Read tagged dollar quotes when generating function upgrades (Sandro Santilli)</para>
+        <para>Count only TopoGeometries belonging to the requested topology (Sandro Santilli)</para>
+        <para>Place the test utility interpreter directive on the first line (Jan Tojnar)</para>
+        <para>Use the SQL argument name k in the ST_ClusterKMeans synopsis (Dan Levy)</para>
+        <para>Fix the link to the geography performance article (Laurențiu Nicola)</para>
+        <para>Correct the topology geometry shrinking examples (Sandro Santilli)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5758">5758</ulink>, Match the tile bounding box SRID in the ST_AsMVTGeom example (Regina Obe)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5350">5350</ulink>, Skip empty members when serializing SVG geometry collections (Regina Obe)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5527">5527</ulink>, Report invalid composite arguments in ST_FromFlatGeobuf (Paul Ramsey)</para>
+        <para>Preserve views depending on ST_Slope across raster upgrades (Sandro Santilli)</para>
+        <para>Preserve views depending on ST_Intersects across raster upgrades (Sandro Santilli)</para>
+        <para>Preserve views depending on ST_Clip across raster upgrades (Sandro Santilli)</para>
+        <para>Preserve views depending on ST_Value across raster upgrades (Sandro Santilli)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5841">5841</ulink>, Allow cancellation during raster grid interpolation (Paul Ramsey)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5785">5785</ulink>, Reject second-raster expressions in single-raster ST_MapAlgebra (Regina Obe)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5829">5829</ulink>, Handle nonstandard spatial checks in geometry_columns (Paul Ramsey)</para>
+        <para>Terminate documentation generator strings without truncation (Sandro Santilli)</para>
+        <para>Fix signed comparisons in the documentation image generator (Sandro Santilli)</para>
+        <para>Correct the definition of ST_Touches in the manual (Martin Davis)</para>
+        <para>Report missing TopoGeometries with an incorrect layer ID (Sandro Santilli)</para>
+        <para>Honor regression flags when running installcheck (Sandro Santilli)</para>
+        <para>Correct the ST_PointM signature in the manual (Martin Davis)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5136">5136</ulink>, Stabilize raster polygonization tests on GDAL 3.2 (Regina Obe)</para>
+        <para>Correct the documented parameters of topology functions (Regina Obe)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5157">5157</ulink>, Allow for i386 rounding in the minimum bounding circle test (Regina Obe)</para>
+        <para>Fail documentation validation if xmllint is unavailable (Sandro Santilli)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5632">5632</ulink>, Handle empty geometries correctly in the 2D GiST index (Paul Ramsey)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5649">5649</ulink>, Return NULL with a notice when a raster band cannot be read (Paul Ramsey)</para>
+        <para>Fix a format truncation warning in the shapefile loader (Sandro Santilli)</para>
+        <para>Use the correct argument widths in raster WKB diagnostics (Sandro Santilli)</para>
+        <para>Set GEOS and PROJ loader search paths on macOS (Paul Ramsey)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5749">5749</ulink>, Clarify the ST_IsSimple documentation (Regina Obe)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5740">5740</ulink>, Avoid reusing a planar bounding box in ST_DistanceSpheroid (Paul Ramsey)</para>
+        <para>[tiger_geocoder] Treat address fragments literally during normalization (Darafei Praliaskouski)</para>
+        <para>Apply the WKB recursion limit to curve polygon rings (Even Rouault)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5685">5685</ulink>, Preserve noding results for lines with one distinct vertex (Sandro Santilli)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5597">5597</ulink>, Return a JSON null geometry for records with no geometry value (Paul Ramsey)</para>
+        <para>Write angular unit conversions back to the point array (Robert Coup)</para>
+        <para>Check the projection returned by PROJ (Even Rouault)</para>
+        <para>Correct the documented default band for raster summary statistics (Martin Davis)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5558">5558</ulink>, Initialize the MVT clipping box flags (Sandro Santilli)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5571">5571</ulink>, Avoid excessive ST_GeneratePoints allocation for narrow polygons (Paul Ramsey)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5148">5148</ulink>, [raster] Align the clipping mask to the source raster (sergei sh)</para>
+        <para>Honor --without-gui when configuring the shapefile loader (Chris Mayo)</para>
+        <para>[topology] Check deletion results when healing edges (Paul Ramsey and Maksim Korotkov)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5728">5728</ulink>, Use portable formats for geometry and topology diagnostics (Sandro Santilli)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5850">5850</ulink>, [topology] Fix closed-line processing in debug builds (Sandro Santilli)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5500">5500</ulink>, [raster] Preserve views using ST_MapAlgebraFCT during upgrade (Sandro Santilli)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5491">5491</ulink>, [raster] Preserve views using ST_Aspect during upgrade (Sandro Santilli)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/2850">2850</ulink>, <ulink url="https://github.com/postgis/postgis/pull/1020">GH-1020</ulink>, Preserve fixed numeric DBF widths and scale in pgsql2shp (Darafei Praliaskouski)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/6012">6012</ulink>, Free circular string constructor storage and preserve mixed Z/M coordinates (Paul Ramsey)</para>
+        <para>Return zero azimuth for a due-north geometry segment (Sandro Santilli)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/778">GT-778</ulink>, [raster] Reject malformed and oversized raster bands before allocation or serialization can wrap (Paul Wouters)</para>
+        <para><ulink url="https://github.com/postgis/postgis/pull/1173">GH-1173</ulink>, <ulink url="https://github.com/postgis/postgis/pull/1174">GH-1174</ulink>, guard raster OOM cleanup paths against NULL dereferences (Maksim Korotkov, Postgres Pro)</para>
+        <para>Fix geometry input parsing to stop malformed SRID prefixes before the end of the input string (Dennis Tighe, Google)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/6118">6118</ulink>, <ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/769">GT-769</ulink>, Reject empty geometry type modifiers before they can read past the input buffer (Egor Ivkov)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/771">GT-771</ulink>, <ulink url="https://github.com/postgis/postgis/pull/1175">GH-1175</ulink>, Guard missing operands before reading node tags in spatial selectivity estimation (Maksim Korotkov)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/770">GT-770</ulink>, [topology] Report the actual face-update count when edge removal fails (Egor Ivkov)</para>
+        <para><ulink url="https://github.com/postgis/postgis/pull/1160">GH-1160</ulink>, [topology] Preserve overlay junctions when noding lines with GEOS 3.15 and later (Darafei Praliaskouski)</para>
+        <para>[tiger_geocoder] Resolve the fuzzy location helper in the tiger schema (Regina Obe)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/6160">6160</ulink>, Clarify the vector tile format schema license (Bas Couwenberg)</para>
+        <para><ulink url="https://github.com/postgis/postgis/pull/836">GH-836</ulink>, Correct the ST_Boundary multiline example (Peter Nguyen)</para>
+        <para>Handle allocation failure when creating a geometry string buffer (Maksim Korotkov)</para>
+        <para>Free temporary shapefile codepage strings (Maksim Korotkov)</para>
+        <para>Support GEOS 3.15 overlay output in regressions (Paul Ramsey)</para>
+        <para>[address_standardizer] Reject out-of-range rule weights (reported by Harsh Raj Singhania; fixed by Darafei Praliaskouski)</para>
+        <para>[tiger_geocoder] Skip soundex matching for numeric street names (Tag Spilman)</para>
+        <para>[tiger_geocoder] Resolve the PAGC lookup tables in the tiger schema (Regina Obe)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/2832">2832</ulink>, <ulink url="https://github.com/postgis/postgis/pull/995">GH-995</ulink>, [raster] Keep single-tile overviews unpadded (Darafei Praliaskouski)</para>
+        <para>Remove process addresses from public errors and notices (Andrew Kroh)</para>
+        <para>[topology] Correct the CreateTopoGeom INSERT example (Darafei Praliaskouski)</para>
+        <para>[raster] Correct the documented ST_BandIsNoData forceChecking default (Darafei Praliaskouski)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5357">5357</ulink>, Preserve close points in ST_LineFromEncodedPolyline (Paul Ramsey)</para>
+        <para>Resolve the ST_GeomFromGeoHash cast in the PostGIS schema (Paul Ramsey)</para>
+        <para>Release temporary GeoJSON input after parsing (Paul Ramsey)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/6076">6076</ulink>, Measure only matching components of geography collections (Paul Ramsey)</para>
+        <para><ulink url="https://github.com/postgis/postgis/pull/831">GH-831</ulink>, Document why ST_Subdivide can change geography boundaries (Nikolai Berkoff)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/2951">2951</ulink>, Check geography input before deserializing ST_Centroid (Maksim Korotkov)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/6020">6020</ulink>, Resolve ST_MPointFromText in the PostGIS schema (Paul Ramsey)</para>
+        <para><ulink url="https://github.com/postgis/postgis/pull/1187">GH-1187</ulink>, [raster] Handle failed raster-to-geometry conversions (Maksim Korotkov)</para>
+        <para>Handle a failed point clone during ST_WrapX (Maksim Korotkov)</para>
+        <para><ulink url="https://github.com/postgis/postgis/pull/1169">GH-1169</ulink>, Handle connection-string allocation failure in the shapefile loader (Svyatoslav Bogdanov)</para>
+        <para>Initialize output column metadata in pgsql2shp (Maksim Korotkov)</para>
+        <para>Clear the shapefile loader GUI progress path after freeing it (Maksim Korotkov)</para>
+        <para>Avoid a use-after-free in the shapefile loader GUI (Maksim Korotkov)</para>
+        <para>Avoid overlapping memory copies in ST_Simplify (Maksim Korotkov)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/6141">6141</ulink>, [raster] Initialize the out-of-db flag when loading the raster library (Regina Obe)</para>
+        <para><ulink url="https://github.com/postgis/postgis/pull/1168">GH-1168</ulink>, Handle an empty MVT aggregate context during serialization (Svyatoslav Bogdanov)</para>
+        <para><ulink url="https://github.com/postgis/postgis/pull/1181">GH-1181</ulink>, Avoid undefined signed left shifts in MVT coordinate encoding (John Carmack)</para>
+        <para><ulink url="https://github.com/postgis/postgis/pull/1178">GH-1178</ulink>, Handle allocation failures and partial cleanup in loader column maps (Maksim Korotkov)</para>
+        <para><ulink url="https://github.com/postgis/postgis/pull/1184">GH-1184</ulink>, [raster] Check deserialization before reading the band count (Maksim Korotkov)</para>
+        <para>[raster] Handle allocation failure when copying raster strings (Maksim Korotkov)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/6159">6159</ulink>, Avoid negative geography areas when subtracting polygon holes (Sandro Santilli)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/3776">3776</ulink>, [raster] Preserve distinct integer pixels in ST_DumpAsPolygons (Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/564">GT-564</ulink>, Avoid ST_MakePolygon failures with NULL hole array entries (Darafei Praliaskouski)</para>
+        <para>[raster] Fix ST_AsRaster builds with GDAL headers that omit MIN (Paul Ramsey)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/675">GT-675</ulink>, Preserve TRIANGLE children while normalizing malformed TINs (Darafei Praliaskouski)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/6038">6038</ulink>, Avoid stale geometry_columns relation lookups after relations are dropped or SELECT privilege is revoked (Darafei Praliaskouski)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/6109">6109</ulink>, Avoid out-of-bounds reads in BOX2D_out and BOX2D_expand (Dennis Tighe, Google)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/669">GT-669</ulink>, Validate FlatGeobuf size-prefixed buffers and variable-length property values before decoding (reported by Mehmet Ince, Sarath Kumar / IITM Pravartak Security Team; fixed by Darafei Praliaskouski)</para>
+        <para>Stop the extension upgrade script running ANALYZE inside its transaction, where it can deadlock with autovacuum (Darafei Praliaskouski)</para>
+        <para>OSSFuzz 5877056525893632, reject truncated encoded polyline input (Darafei Praliaskouski)</para>
+        <para>Fix temporary geometry leaks in ST_DWithin (Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/569">GT-569</ulink>, Initialize GSERIALIZED peek test fixtures so check-unit stays clean under Valgrind (Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/575">GT-575</ulink>, Scope interrupt regression timeouts to the statements being canceled (Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/522">GT-522</ulink>, Reject malformed GSERIALIZED payload counts before deserializing geometry data (Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/523">GT-523</ulink>, [raster] Fix invalid reads in geotransform property access (Darafei Praliaskouski)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/6094">6094</ulink>, [upgrade] Avoid legacy string literal warnings in downgrade checks with standard_conforming_strings off (Darafei Praliaskouski)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5916">5916</ulink>, Fix ST_Split recursion with GEOS 3.15 (Paul Ramsey)</para>
+        <para>[upgrade] Fix ST_TileEnvelope upgrade marker syntax (Darafei Praliaskouski)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5899">5899</ulink>, pg_upgrade issue for non-standard geography SRID (Paul Ramsey)</para>
+        <para>Flatgeobuf schema mismatch vulnerability (NeuroWinter)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5989">5989</ulink>, CurvePolygon distance corner case (Paul Ramsey)</para>
+        <para>OSSFuzz 525554772, avoid signed integer overflow (Even Rouault)</para>
+        <para>OSSFuzz 525548201, avoid overly nested inputs (Darafei Praliaskouski)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/5916">5916</ulink>, ST_Split hang with very large ordinates (Paul Ramsey)</para>
+        <para>Avoid Inf loop in Geohash calculation (Paul Ramsey)</para>
+        <para>[address_standardizer] Avoid NULL dereferences, and guard scanner tokens, rule parsing, and cleanup paths against oversized input, invalid rule types, and partial allocation failures (Maksim Korotkov, Paul Ramsey, Darafei Praliaskouski)</para>
+        <para>[tiger_geocoder] Qualify PostGIS and fuzzystrmatch calls, generated table DDL, PAGC tables, loader scripts, topology loader, and dynamic SQL against unsafe search paths (Regina Obe, Paul Ramsey)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/713">GT-713</ulink>, [tiger_geocoder] Strip the PostgreSQL 16-only @extschema:&lt;name&gt;@ qualification from the generated install script on PostgreSQL &lt; 16, fixing CREATE EXTENSION postgis_tiger_geocoder CASCADE failing with a syntax error while keeping the qualification on PostgreSQL 16 and above (Darafei Praliaskouski)</para>
+        <para><ulink url="https://trac.osgeo.org/postgis/ticket/6044">6044</ulink>, Skip doc XML validation without DocBook XSL stylesheets (Regina Obe)</para>
+        <para><ulink url="https://github.com/postgis/postgis/pull/894">GH-894</ulink>, [raster] Fix Float16 import, mixed nodata warping, band replacement cleanup, GDAL credential redaction, and Python GDAL compatibility (Darafei Praliaskouski)</para>
+        <para><ulink url="https://github.com/postgis/postgis/pull/895">GH-895</ulink>, Qualify pg_class lookup during SRID/PROJ validation (Darafei Praliaskouski)</para>
+        <para>Fix PostgreSQL 19 SFCGAL builds (Paul Ramsey)</para>
+        <para><ulink url="https://github.com/postgis/postgis/pull/897">GH-897</ulink>, [topology] Harden topology helper functions and maintenance SQL against identifier, tolerance, bigint, and cleanup regressions (Darafei Praliaskouski)</para>
+        <para><ulink url="https://github.com/postgis/postgis/pull/898">GH-898</ulink>, Fix ST_DFullyWithin indexed plans and large-coordinate ring-orientation precision regressions (Darafei Praliaskouski)</para>
+        <para>Add missing upgrade targets from 2.5 (Regina Obe)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/1112">GT-1112</ulink>, Initialize ST_ClusterKMeans cluster assignments before iteration (Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/941">GT-941</ulink>, ST_AsGeobuf encodes properties of domain types by their base type (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/951">GT-951</ulink>, Use unsigned indexes in rectangle trees (Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/1108">GT-1108</ulink>, [flatgeobuf] ST_FromFlatGeobuf converts DateTime values to date, time and timestamp according to the target column type (Darafei Praliaskouski)</para>
+        <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/1108">GT-1108</ulink>, Legacy Estimated_Extent calls enforce table privileges after upgrade (Darafei Praliaskouski)</para>
+      </simplesect>
+    </sect1>
+
 
     <sect1>
         <title>PostGIS 3.2.10</title>
