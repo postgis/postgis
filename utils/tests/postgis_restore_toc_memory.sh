@@ -23,6 +23,63 @@ exit 0
 MOCK
 chmod +x "$tmp/bin/pg_dump" "$tmp/bin/pg_restore"
 
+# Native Windows Perl cannot execute extensionless #!/bin/sh scripts and would
+# fall through PATH to the real pg_restore.exe; provide .exe/.cmd mocks too.
+case "$(uname -s 2>/dev/null || true)" in
+    MINGW*|MSYS*|CYGWIN*)
+        is_windows=1 ;;
+    *)
+        is_windows=${OS:-}
+        [ "$is_windows" = "Windows_NT" ] && is_windows=1 || is_windows=0 ;;
+esac
+
+if [ "$is_windows" = 1 ]; then
+    cat > "$tmp/bin/pg_dump.cmd" <<'MOCK'
+@echo off
+if "%~1"=="--version" (
+    echo pg_dump (PostgreSQL) 19.0
+    exit /b 0
+)
+exit /b 1
+MOCK
+    cat > "$tmp/bin/pg_restore.cmd" <<'MOCK'
+@echo off
+if "%~1"=="--version" echo pg_restore (PostgreSQL) 19.0
+exit /b 0
+MOCK
+    cc_bin=
+    for candidate in "${CC:-}" cc gcc clang; do
+        if [ -n "$candidate" ] && command -v "$candidate" >/dev/null 2>&1; then
+            cc_bin=$candidate
+            break
+        fi
+    done
+    if [ -n "$cc_bin" ]; then
+        cat > "$tmp/pg_dump.c" <<'EOF'
+#include <stdio.h>
+#include <string.h>
+int main(int argc, char **argv) {
+    if (argc > 1 && strcmp(argv[1], "--version") == 0) {
+        puts("pg_dump (PostgreSQL) 19.0");
+        return 0;
+    }
+    return 1;
+}
+EOF
+        cat > "$tmp/pg_restore.c" <<'EOF'
+#include <stdio.h>
+#include <string.h>
+int main(int argc, char **argv) {
+    if (argc > 1 && strcmp(argv[1], "--version") == 0)
+        puts("pg_restore (PostgreSQL) 19.0");
+    return 0;
+}
+EOF
+        "$cc_bin" -O0 "$tmp/pg_dump.c" -o "$tmp/bin/pg_dump.exe" 2>/dev/null || true
+        "$cc_bin" -O0 "$tmp/pg_restore.c" -o "$tmp/bin/pg_restore.exe" 2>/dev/null || true
+    fi
+fi
+
 touch "$tmp/dump"
 perl -e 'print ";", ("x" x 1022), "\n" for 1..80000' > "$tmp/toc"
 

@@ -13,7 +13,8 @@ concurrency:
 jobs:
   analyze:
     name: "Static Analysis (${{ matrix.tool }})"
-    runs-on: ubuntu-latest
+    # Keep the runner aligned with the PostgreSQL package major below.
+    runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
@@ -36,11 +37,15 @@ jobs:
 
     - name: 'Install dependencies'
       run: |
+        # Match the PGDG PostgreSQL packages preinstalled on GitHub runners.
+        if [ -x /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh ]; then
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+        fi
         sudo apt-get update
         sudo apt-get install -y --no-install-recommends \
           autoconf automake libtool pkg-config make gcc g++ flex bison \
           gettext libgeos-dev libproj-dev libgdal-dev libjson-c-dev \
-          libsfcgal-dev libxml2-dev postgresql-server-dev-all libpq-dev \
+          libsfcgal-dev libxml2-dev postgresql-server-dev-18 postgresql-client-18 libpq-dev \
           libprotobuf-c-dev libprotoc-dev protobuf-c-compiler \
           ${{ matrix.extra_packages }}
 

@@ -108,7 +108,7 @@ steps:
         -o "-F -h '' -k $${PGHOST} -c synchronous_commit=off -c full_page_writes=off"
         -w start
       - trap 'runuser -u postgres -- pg_ctl -D "$${PGDATA}" -m fast -w stop || true' EXIT
-      - make -C build-docs/regress visual-examples EXAMPLETEST_USE_EXISTING=yes
+      - POSTGIS_EXAMPLETEST_SUBPROCESS_TIMEOUT=180s make -C build-docs/regress visual-examples EXAMPLETEST_USE_EXISTING=yes
 
   check-xml:
     image: *test_image
