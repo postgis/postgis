@@ -119,6 +119,18 @@ and reformatted code, including code produced by formatting tools or AI
 assistants. Both forms remain acceptable in contributions; review does not
 ask contributors to rewrite one into the other.
 
+Math constants, interrupts, and C file organization:
+
+- Use standard `<math.h>` constants (`M_PI`, `M_PI_2`, `M_PI_4`, `M_SQRT1_2`)
+  and `deg2rad`/`rad2deg` (`lwgeodetic.h`); do not add local `#ifndef M_PI*`
+  fallbacks or hardcoded decimal literals, and prefer `!isfinite(x)` over
+  `isnan(x) || isinf(x)`.
+- Call `LW_ON_INTERRUPT(...)` inside loops whose runtime can scale with large
+  geometries or rasters.
+- Place new self-contained engines or algorithms in dedicated `.c` files rather
+  than appending unrelated subsystems to large multi-purpose files, and keep
+  file-move refactors separate from feature changes.
+
 Macros should be ALL_UPPERCASE.
 Enumerations should be ALL_UPPERCASE.
 

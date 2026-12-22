@@ -12,8 +12,8 @@ For build, test, and contributor workflow instructions, use
 * [`doc/development/style.md`](doc/development/style.md) covers source formatting,
   comments, Doxygen comments, and naming conventions.
 * [`doc/development/internals/_index.md`](doc/development/internals/_index.md) covers allocator
-  boundaries, PostgreSQL C API macros, detoasting, and geometry serialization
-  structures.
+  boundaries, PostgreSQL C API macros, detoasting, geometry serialization
+  structures, and in-memory spatial indexes.
 * [`doc/development/website.md`](doc/development/website.md) covers the `postgis.net`
   Hugo repository, website release pointers, and website validation.
 * [`doc/development/maintenance/_index.md`](doc/development/maintenance/_index.md) covers pull

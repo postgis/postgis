@@ -30,9 +30,9 @@ Modules:
   entry points.
 * [PostGIS internals](internals/_index.md) covers allocator boundaries, PostgreSQL
   function macros, detoasting, geometry serialization structures, empty
-  geometry semantics, spatial collections, raster affine georeferencing,
-  raster physical georeferencing parameters, raster storage/WKB, and
-  raster/GDAL driver boundaries.
+  geometry semantics, spatial collections, in-memory spatial indexes, raster
+  affine georeferencing, raster physical georeferencing parameters, raster
+  storage/WKB, and raster/GDAL driver boundaries.
 * [Release and upgrade rules](release/_index.md) indexes SQL/C API compatibility,
   upgrade scripting, dependency guards, regression roles, and support-window
   changes.

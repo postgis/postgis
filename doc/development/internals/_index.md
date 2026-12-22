@@ -27,6 +27,9 @@ PostGIS rather than only using the SQL API.
 * [2D and 3D distance internals](distance.md) covers how geometry distance
   functions dispatch 2D and 3D candidate checks, including segment-segment and
   surface cases.
+* [Rect-tree spatial index](rect-tree.md) covers `RECT_NODE` (`lwtree.h`),
+  tree construction, point-in-area containment, tree intersection, distance
+  pruning, and PostgreSQL call-cache reuse.
 * [Precision and tolerance internals](precision-tolerance.md) maps the current
   GEOS grid-size, snap-tolerance, topology-precision, and MVT quantization
   surfaces.
