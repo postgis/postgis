@@ -229,16 +229,15 @@ PostGIS 3.4.7
            (Darafei Praliaskouski)
   - GH-890, Avoid GIDX BRIN summary merges across mismatched
     dimensions (Darafei Praliaskouski)
-  - GH-894, [raster] Fix Float16 import, mixed nodata warping,
-    band replacement cleanup, GDAL credential redaction, and Python
-    GDAL compatibility (Darafei Praliaskouski)
+  - GH-894, [raster] Fix mixed nodata warping and Python GDAL compatibility
+    (Darafei Praliaskouski)
   - GH-895, Qualify pg_class lookup during SRID/PROJ validation
     (Darafei Praliaskouski)
   - GH-897, [topology] Harden topology helper functions and
     maintenance SQL against identifier, tolerance, bigint, and cleanup
     regressions (Darafei Praliaskouski)
-  - GH-898, Fix ST_DFullyWithin indexed plans and large-coordinate
-    ring-orientation precision regressions (Darafei Praliaskouski)
+  - GH-898, Fix large-coordinate ring-orientation precision regressions
+    (Darafei Praliaskouski)
   - GH-1146, Reset interrupt callbacks when PostgreSQL clears
     cancellation state (Darafei Praliaskouski)
 

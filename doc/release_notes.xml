@@ -147,10 +147,10 @@
                 <para><ulink url="https://gitea.osgeo.org/postgis/postgis/pulls/711">GT-711</ulink>, [tiger_geocoder] Strip the PostgreSQL 16-only @extschema:&lt;name&gt;@ qualification from the generated install script at build time on older servers, fixing CREATE EXTENSION postgis_tiger_geocoder CASCADE failing with a syntax error on PostgreSQL &lt; 16 (Darafei Praliaskouski)</para>
                 <para><ulink url="https://trac.osgeo.org/postgis/ticket/6046">6046</ulink>, Prefer GraphicsMagick for documentation image generation (Darafei Praliaskouski)</para>
                 <para><ulink url="https://github.com/postgis/postgis/pull/890">GH-890</ulink>, Avoid GIDX BRIN summary merges across mismatched dimensions (Darafei Praliaskouski)</para>
-                <para><ulink url="https://github.com/postgis/postgis/pull/894">GH-894</ulink>, [raster] Fix Float16 import, mixed nodata warping, band replacement cleanup, GDAL credential redaction, and Python GDAL compatibility (Darafei Praliaskouski)</para>
+                <para><ulink url="https://github.com/postgis/postgis/pull/894">GH-894</ulink>, [raster] Fix mixed nodata warping and Python GDAL compatibility (Darafei Praliaskouski)</para>
                 <para><ulink url="https://github.com/postgis/postgis/pull/895">GH-895</ulink>, Qualify pg_class lookup during SRID/PROJ validation (Darafei Praliaskouski)</para>
                 <para><ulink url="https://github.com/postgis/postgis/pull/897">GH-897</ulink>, [topology] Harden topology helper functions and maintenance SQL against identifier, tolerance, bigint, and cleanup regressions (Darafei Praliaskouski)</para>
-                <para><ulink url="https://github.com/postgis/postgis/pull/898">GH-898</ulink>, Fix ST_DFullyWithin indexed plans and large-coordinate ring-orientation precision regressions (Darafei Praliaskouski)</para>
+                <para><ulink url="https://github.com/postgis/postgis/pull/898">GH-898</ulink>, Fix large-coordinate ring-orientation precision regressions (Darafei Praliaskouski)</para>
                 <para><ulink url="https://github.com/postgis/postgis/pull/1146">GH-1146</ulink>, Reset interrupt callbacks when PostgreSQL clears cancellation state (Darafei Praliaskouski)</para>
             </simplesect>
         </sect1>
