@@ -2956,15 +2956,47 @@ _rt_convolve_1d(const double *in_val,
 	return true;
 }
 
+static inline void
+_rt_band_accum_sample(double v,
+		      bool missing,
+		      double *val_out,
+		      uint8_t *valid_out,
+		      bool *any_missing,
+		      bool *any_valid,
+		      bool *all_finite,
+		      double *bmin,
+		      double *bmax)
+{
+	if (missing)
+	{
+		*val_out = 0.0;
+		*valid_out = 0;
+		*any_missing = true;
+		return;
+	}
+	*val_out = v;
+	*valid_out = 1;
+	*any_valid = true;
+	if (!isfinite(v))
+		*all_finite = false;
+	else
+	{
+		if (v < *bmin)
+			*bmin = v;
+		if (v > *bmax)
+			*bmax = v;
+	}
+}
+
 bool
 rt_band_read_samples(rt_band src,
-		      double **vals_out,
-		      uint8_t **valid_out,
-		      bool *any_missing_out,
-		      bool *all_nodata_out,
-		      bool *all_finite_out,
-		      double *bmin_out,
-		      double *bmax_out)
+		     double **vals_out,
+		     uint8_t **valid_out,
+		     bool *any_missing_out,
+		     bool *all_nodata_out,
+		     bool *all_finite_out,
+		     double *bmin_out,
+		     double *bmax_out)
 {
 	uint16_t width = rt_band_get_width(src);
 	uint16_t height = rt_band_get_height(src);
@@ -2999,35 +3031,74 @@ rt_band_read_samples(rt_band src,
 		return false;
 	}
 
-	for (uint16_t y = 0; y < height; y++)
+	if (!rt_band_is_offline(src) && rt_band_get_data(src) != NULL &&
+	    (rt_band_get_pixtype(src) == PT_8BUI || rt_band_get_pixtype(src) == PT_16BSI ||
+	     rt_band_get_pixtype(src) == PT_16BUI || rt_band_get_pixtype(src) == PT_32BSI ||
+	     rt_band_get_pixtype(src) == PT_32BF || rt_band_get_pixtype(src) == PT_64BF))
 	{
-		LW_ON_INTERRUPT(rtdealloc(vals); rtdealloc(valid); return false);
-		for (uint16_t x = 0; x < width; x++)
+		rt_pixtype pt = rt_band_get_pixtype(src);
+		const uint8_t *data = rt_band_get_data(src);
+		bool hasnodata = rt_band_get_hasnodata_flag(src) != 0;
+		double nd = 0.0;
+
+		if (hasnodata)
+			rt_band_get_nodata(src, &nd);
+
+		for (size_t idx = 0; idx < ncells; idx++)
 		{
 			double v = 0.0;
-			bool missing = false;
-			size_t idx = (size_t)y * width + x;
+			bool missing;
 
-			if (!rt_band_get_pixel(src, x, y, &v, &missing))
+			if ((idx & 65535U) == 0)
+				LW_ON_INTERRUPT(rtdealloc(vals); rtdealloc(valid); return false);
+
+			switch (pt)
 			{
-				rtdealloc(vals);
-				rtdealloc(valid);
-				return false;
+			case PT_8BUI:
+				v = data[idx];
+				break;
+			case PT_16BSI:
+				v = ((const int16_t *)data)[idx];
+				break;
+			case PT_16BUI:
+				v = ((const uint16_t *)data)[idx];
+				break;
+			case PT_32BSI:
+				v = ((const int32_t *)data)[idx];
+				break;
+			case PT_32BF:
+				v = ((const float *)data)[idx];
+				break;
+			case PT_64BF:
+				v = ((const double *)data)[idx];
+				break;
+			default:
+				break;
 			}
-			vals[idx] = missing ? 0.0 : v;
-			valid[idx] = missing ? 0 : 1;
-			if (missing)
+			missing = hasnodata && (isnan(nd) ? isnan(v) : (v == nd));
+			_rt_band_accum_sample(
+			    v, missing, &vals[idx], &valid[idx], &any_missing, &any_valid, &all_finite, &bmin, &bmax);
+		}
+	}
+	else
+	{
+		for (uint16_t y = 0; y < height; y++)
+		{
+			LW_ON_INTERRUPT(rtdealloc(vals); rtdealloc(valid); return false);
+			for (uint16_t x = 0; x < width; x++)
 			{
-				any_missing = true;
-				continue;
-			}
-			any_valid = true;
-			if (!isfinite(v))
-				all_finite = false;
-			else
-			{
-				bmin = v < bmin ? v : bmin;
-				bmax = v > bmax ? v : bmax;
+				double v = 0.0;
+				bool missing = false;
+				size_t idx = (size_t)y * width + x;
+
+				if (!rt_band_get_pixel(src, x, y, &v, &missing))
+				{
+					rtdealloc(vals);
+					rtdealloc(valid);
+					return false;
+				}
+				_rt_band_accum_sample(
+				    v, missing, &vals[idx], &valid[idx], &any_missing, &any_valid, &all_finite, &bmin, &bmax);
 			}
 		}
 	}
@@ -3180,6 +3251,20 @@ rt_band_write_masked(rt_band dst,
 			return false;
 		rt_band_init_value(dst, marker);
 		rt_band_set_isnodata_flag(dst, 1);
+		return true;
+	}
+
+	if (!any_missing && dst_data && (dst_pt == PT_32BF || dst_pt == PT_64BF))
+	{
+		if (dst_pt == PT_64BF)
+			memcpy(dst_data, vals, ncells * sizeof(double));
+		else
+		{
+			float *fp = (float *)dst_data;
+			for (size_t i = 0; i < ncells; i++)
+				fp[i] = (float)vals[i];
+		}
+		rt_band_set_isnodata_flag(dst, 0);
 		return true;
 	}
 

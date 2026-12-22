@@ -52,6 +52,7 @@ OBJS = \
 	rtpg_clip.o \
 	rtpg_reclass.o \
 	rtpg_elevation.o \
+	rtpg_horizon.o \
 	rtpg_utility.o \
 	rtpg_inout.o \
 	rtpg_wkb.o \

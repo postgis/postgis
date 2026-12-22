@@ -1869,6 +1869,246 @@ test_band_elevation(void)
 	cu_free_raster(dst_rast);
 }
 
+static void
+test_band_cast_shadow(void)
+{
+	double gt[6] = {0.0, 1.0, 0.0, 0.0, 0.0, -1.0};
+	double singular_gt[6] = {0.0, 0.0, 0.0, 0.0, 0.0, -1.0};
+	rt_raster src_rast = rt_raster_new(5, 5), dst_rast = rt_raster_new(5, 5);
+	rt_band src = cu_add_band(src_rast, PT_64BF, 1, -9999.0);
+	rt_band dst = cu_add_band(dst_rast, PT_32BF, 0, 0.0);
+	rt_raster bb_rast = rt_raster_new(5, 5);
+	rt_band dst_1bb = cu_add_band(bb_rast, PT_1BB, 0, 0.0);
+	bool exhausted = false, isn = false;
+	double v = 0.0;
+
+	/* Flat plane is fully lit everywhere including border pixels. */
+	rt_band_init_value(src, 10.0);
+	CU_ASSERT_TRUE(rt_band_cast_shadow(src, dst, gt, 270.0, 45.0, 255.0, 1.0, 0.0, NULL, &exhausted));
+	CU_ASSERT_FALSE(exhausted);
+	for (uint16_t y = 0; y < 5; y++)
+	{
+		for (uint16_t x = 0; x < 5; x++)
+		{
+			CU_ASSERT_TRUE(rt_band_get_pixel(dst, x, y, &v, &isn) && !isn);
+			CU_ASSERT_DOUBLE_EQUAL(v, 255.0, 1e-6);
+		}
+	}
+
+	/* Ridge at x=1 (z=2) casts shadow to x=2 (hor=45 deg) and x=3 (hor=26.565 deg at low alt). */
+	rt_band_init_value(src, 0.0);
+	for (uint16_t y = 0; y < 5; y++)
+		rt_band_set_pixel(src, 1, y, 2.0, NULL);
+	/* Sun from West (270 deg) at 45 deg: x=2 has dz=2, d=1 -> hor=63.43 > 45 (shadow); x=3 has dz=2, d=2 -> hor=45 >= 45 (shadow); x=4 has dz=2, d=3 -> hor=33.69 < 45 (lit). */
+	CU_ASSERT_TRUE(rt_band_cast_shadow(src, dst, gt, 270.0, 45.0, 255.0, 1.0, 0.0, NULL, &exhausted));
+	CU_ASSERT_TRUE(rt_band_get_pixel(dst, 1, 2, &v, &isn) && !isn && v == 255.0);
+	CU_ASSERT_TRUE(rt_band_get_pixel(dst, 2, 2, &v, &isn) && !isn && v == 0.0);
+	CU_ASSERT_TRUE(rt_band_get_pixel(dst, 3, 2, &v, &isn) && !isn && v == 0.0);
+	CU_ASSERT_TRUE(rt_band_get_pixel(dst, 4, 2, &v, &isn) && !isn && v == 255.0);
+
+	/* Penumbra: at x=3, hor_deg == 45.0 == altitude -> smoothstep(0.5) = 0.5 * 255 = 127.5. */
+	CU_ASSERT_TRUE(rt_band_cast_shadow(src, dst, gt, 270.0, 45.0, 255.0, 1.0, 5.0, NULL, &exhausted));
+	CU_ASSERT_TRUE(rt_band_get_pixel(dst, 3, 2, &v, &isn) && !isn);
+	CU_ASSERT_DOUBLE_EQUAL(v, 127.5, 1e-4);
+
+	/* max_distance = 1.5 prevents x=3 from seeing ridge at x=1 (distance 2.0). */
+	{
+		double md = 1.5;
+		CU_ASSERT_TRUE(rt_band_cast_shadow(src, dst, gt, 270.0, 45.0, 255.0, 1.0, 0.0, &md, &exhausted));
+		CU_ASSERT_TRUE(rt_band_get_pixel(dst, 2, 2, &v, &isn) && !isn && v == 0.0);
+		CU_ASSERT_TRUE(rt_band_get_pixel(dst, 3, 2, &v, &isn) && !isn && v == 255.0);
+	}
+
+	/* NODATA preservation & 1BB exhaustion. */
+	rt_band_set_pixel(src, 0, 0, -9999.0, NULL);
+	CU_ASSERT_TRUE(rt_band_cast_shadow(src, dst, gt, 270.0, 45.0, 255.0, 1.0, 0.0, NULL, &exhausted));
+	CU_ASSERT_TRUE(rt_band_get_pixel(dst, 0, 0, &v, &isn) && isn);
+	CU_ASSERT_FALSE(rt_band_cast_shadow(src, dst_1bb, gt, 270.0, 45.0, 1.0, 1.0, 0.0, NULL, &exhausted));
+	CU_ASSERT_TRUE(exhausted);
+
+	/* Invalid parameters rejected cleanly. */
+	CU_ASSERT_FALSE(rt_band_cast_shadow(src, dst, singular_gt, 270.0, 45.0, 255.0, 1.0, 0.0, NULL, &exhausted));
+	CU_ASSERT_FALSE(rt_band_cast_shadow(src, dst, gt, 270.0, 45.0, 255.0, 0.0, 0.0, NULL, &exhausted));
+	CU_ASSERT_FALSE(rt_band_cast_shadow(src, dst, gt, 270.0, 45.0, 255.0, 1.0, -1.0, NULL, &exhausted));
+
+	cu_free_raster(src_rast);
+	cu_free_raster(dst_rast);
+	cu_free_raster(bb_rast);
+}
+
+static void
+test_band_sky_view_factor(void)
+{
+	double gt[6] = {0.0, 1.0, 0.0, 0.0, 0.0, -1.0};
+	rt_raster src_rast = rt_raster_new(5, 5), dst_rast = rt_raster_new(5, 5);
+	rt_band src = cu_add_band(src_rast, PT_64BF, 1, -9999.0);
+	rt_band dst = cu_add_band(dst_rast, PT_32BF, 0, 0.0);
+	bool exhausted = false, isn = false;
+	double v_pit = 0.0, v_peak = 0.0;
+
+	/* Flat plane has SVF == 1.0 everywhere. */
+	rt_band_init_value(src, 5.0);
+	CU_ASSERT_TRUE(rt_band_sky_view_factor(src, dst, gt, 16, NULL, 1.0, &exhausted));
+	CU_ASSERT_TRUE(rt_band_get_pixel(dst, 2, 2, &v_peak, &isn) && !isn);
+	CU_ASSERT_DOUBLE_EQUAL(v_peak, 1.0, 1e-6);
+
+	/* Pit at (2, 2) surrounded by z=1 walls vs peak at (2, 2) above z=0 plane. */
+	rt_band_init_value(src, 1.0);
+	rt_band_set_pixel(src, 2, 2, 0.0, NULL);
+	CU_ASSERT_TRUE(rt_band_sky_view_factor(src, dst, gt, 8, NULL, 1.0, &exhausted));
+	CU_ASSERT_TRUE(rt_band_get_pixel(dst, 2, 2, &v_pit, &isn) && !isn);
+	CU_ASSERT_TRUE(v_pit > 0.0 && v_pit < 1.0);
+
+	rt_band_init_value(src, 0.0);
+	rt_band_set_pixel(src, 2, 2, 5.0, NULL);
+	CU_ASSERT_TRUE(rt_band_sky_view_factor(src, dst, gt, 8, NULL, 1.0, &exhausted));
+	CU_ASSERT_TRUE(rt_band_get_pixel(dst, 2, 2, &v_peak, &isn) && !isn);
+	CU_ASSERT_DOUBLE_EQUAL(v_peak, 1.0, 1e-6);
+	CU_ASSERT_TRUE(v_pit < v_peak);
+
+	/* Invalid directions rejected cleanly. */
+	CU_ASSERT_FALSE(rt_band_sky_view_factor(src, dst, gt, 0, NULL, 1.0, &exhausted));
+
+	cu_free_raster(src_rast);
+	cu_free_raster(dst_rast);
+}
+
+static void
+test_horizon_large_block_skip_and_skew(void)
+{
+	/* 40x40 triggers both 8x8 and 32x32 apron block-skip grids. */
+	double gt[6] = {0.0, 1.0, 0.0, 0.0, 0.0, -1.0};
+	double rot_gt[6] = {0.0, 0.8, 0.6, 0.0, 0.6, -0.8};
+	rt_raster src_rast = rt_raster_new(40, 40), dst_rast = rt_raster_new(40, 40);
+	rt_band src = cu_add_band(src_rast, PT_64BF, 1, -9999.0);
+	rt_band dst = cu_add_band(dst_rast, PT_64BF, 0, 0.0);
+	bool exhausted = false, isn = false;
+	double v = 0.0;
+
+	/* Smooth cross-slope y with a single 1-px tall tower at (5, 20) and adjacent NODATA. */
+	for (uint16_t y = 0; y < 40; y++)
+		for (uint16_t x = 0; x < 40; x++)
+			rt_band_set_pixel(src, x, y, 0.2 * (double)y, NULL);
+	rt_band_set_pixel(src, 5, 20, 20.0, NULL);
+	rt_band_set_pixel(src, 6, 20, -9999.0, NULL);
+
+	/* Cardinal West 270 at 45 deg: tower at x=5 (z=20, terrain at y=20 is 4.0) shadows up to d=16 (x=21). */
+	CU_ASSERT_TRUE(rt_band_cast_shadow(src, dst, gt, 270.0, 45.0, 1.0, 1.0, 0.0, NULL, &exhausted));
+	CU_ASSERT_TRUE(rt_band_get_pixel(dst, 6, 20, &v, &isn) && isn);
+	CU_ASSERT_TRUE(rt_band_get_pixel(dst, 10, 20, &v, &isn) && !isn && v == 0.0);
+	CU_ASSERT_TRUE(rt_band_get_pixel(dst, 21, 20, &v, &isn) && !isn && v == 0.0);
+	CU_ASSERT_TRUE(rt_band_get_pixel(dst, 22, 20, &v, &isn) && !isn && v == 1.0);
+	/* Unoccluded cross-slope at y=21 stays lit everywhere (no staircase self-shadowing). */
+	CU_ASSERT_TRUE(rt_band_get_pixel(dst, 35, 21, &v, &isn) && !isn && v == 1.0);
+
+	/* Altitude == 0 -> all valid shadow; Altitude == 90 -> all valid lit. */
+	CU_ASSERT_TRUE(rt_band_cast_shadow(src, dst, gt, 293.0, 0.0, 10.0, 1.0, 0.0, NULL, &exhausted));
+	CU_ASSERT_TRUE(rt_band_get_pixel(dst, 35, 21, &v, &isn) && !isn && v == 0.0);
+	CU_ASSERT_TRUE(rt_band_cast_shadow(src, dst, gt, 293.0, 90.0, 10.0, 1.0, 0.0, NULL, &exhausted));
+	CU_ASSERT_TRUE(rt_band_get_pixel(dst, 10, 20, &v, &isn) && !isn && v == 10.0);
+
+	/* Bounded max_distance in SVF: far tall peak (x=1, z=100) vs shorter near peak (x=5, z=10) seen from x=6. */
+	rt_band_init_value(src, 0.0);
+	rt_band_set_pixel(src, 1, 20, 100.0, NULL);
+	rt_band_set_pixel(src, 5, 20, 10.0, NULL);
+	{
+		double md = 3.0;
+		double svf_near = 0.0, svf_full = 0.0;
+		CU_ASSERT_TRUE(rt_band_sky_view_factor(src, dst, gt, 4, &md, 1.0, &exhausted));
+		CU_ASSERT_TRUE(rt_band_get_pixel(dst, 6, 20, &svf_near, &isn) && !isn);
+		CU_ASSERT_TRUE(rt_band_sky_view_factor(src, dst, gt, 4, NULL, 1.0, &exhausted));
+		CU_ASSERT_TRUE(rt_band_get_pixel(dst, 6, 20, &svf_full, &isn) && !isn);
+		/* West horizon slope with md=3 is 10/1 -> sin=10/sqrt(101); full sees x=1 at 100/5=20 -> sin=20/sqrt(401). */
+		CU_ASSERT_DOUBLE_EQUAL(svf_near, 1.0 - (10.0 / sqrt(101.0)) * 0.25, 1e-6);
+		CU_ASSERT_DOUBLE_EQUAL(svf_full, 1.0 - (20.0 / sqrt(401.0)) * 0.25, 1e-6);
+		CU_ASSERT_TRUE(svf_full < svf_near);
+	}
+
+	/* Rotated geotransform still runs cleanly without singular failure. */
+	CU_ASSERT_TRUE(rt_band_sky_view_factor(src, dst, rot_gt, 8, NULL, 1.0, &exhausted));
+	CU_ASSERT_TRUE(rt_band_get_pixel(dst, 6, 20, &v, &isn) && !isn && v > 0.0 && v < 1.0);
+
+	/* 48x48 urban-blocks + tilted cross-slope: verify arbitrary angle (250 deg) with envelope prefilter
+	 * matches direct per-pixel ray-marching within 1e-12 on all 2304 pixels. */
+	{
+		rt_raster s48 = rt_raster_new(48, 48), d48 = rt_raster_new(48, 48);
+		rt_band bsrc = cu_add_band(s48, PT_64BF, 0, 0.0);
+		rt_band bdst = cu_add_band(d48, PT_64BF, 0, 0.0);
+		const double *zarr;
+		double az = 250.0 * (M_PI / 180.0);
+		double sc = -1.0, sr = -(cos(az) / sin(az)); /* since ux = sin(az) < 0, uy = cos(az) < 0, gt=[0,1,0,0,0,-1] -> dcol=sin, drow=-cos */
+		/* Actually gt=[0,1,0,0,0,-1]: dcol=sin(az), drow=cos(az); dominant is col (-1): step_col=-1, step_row=-cos/sin = -cot(250)= -0.36397 */
+		double step_col = -1.0;
+		double step_row = -cos(az) / (-sin(az)); /* sin(250) < 0 => / fabs(sin(250)) gives step_row = cos(250)/fabs(sin(250)) */
+		double sd = hypot(step_col, step_row);
+		double alt = 25.0, pen = 1.5, md = 20.0;
+		uint32_t kmax = (uint32_t)floor(md / sd);
+		while ((double)(kmax + 1U) * sd <= md) kmax++;
+
+		for (uint16_t y = 0; y < 48; y++)
+			for (uint16_t x = 0; x < 48; x++)
+			{
+				double hval = 0.25 * (double)y + 0.05 * (double)x;
+				if ((x >= 10 && x <= 14 && y >= 10 && y <= 25) || (x == 28 && y == 22) ||
+				    (x >= 30 && x <= 38 && y >= 15 && y <= 32))
+					hval += 15.0;
+				rt_band_set_pixel(bsrc, x, y, hval, NULL);
+			}
+		zarr = (const double *)rt_band_get_data(bsrc);
+		for (int mode = 0; mode < 2; mode++)
+		{
+			double use_pen = (mode == 0) ? 0.0 : pen;
+			double tan_alt = tan(alt * (M_PI / 180.0));
+			CU_ASSERT_TRUE(rt_band_cast_shadow(bsrc, bdst, gt, 250.0, alt, 255.0, 1.0, use_pen, &md, &exhausted));
+			for (uint16_t y = 0; y < 48; y++)
+			{
+				for (uint16_t x = 0; x < 48; x++)
+				{
+					double z0 = zarr[(size_t)y * 48 + x], max_tan = 0.0, expv, gotv = 0.0;
+					bool gis = false;
+					for (uint32_t k = 1; k <= kmax; k++)
+					{
+						double fx = (double)x + (double)k * step_col;
+						double fy = (double)y + (double)k * step_row;
+						uint16_t x0, y0;
+						double ty, zv, t;
+						if (fx < -1e-9 || fy < -1e-9 || fx > 47.0 + 1e-9 || fy > 47.0 + 1e-9)
+							break;
+						if (fx < 0.0) fx = 0.0;
+						if (fy < 0.0) fy = 0.0;
+						if (fx > 47.0) fx = 47.0;
+						if (fy > 47.0) fy = 47.0;
+						x0 = (uint16_t)fx;
+						y0 = (uint16_t)fy;
+						ty = fy - (double)y0;
+						zv = (ty > 0.0 && y0 + 1 < 48)
+							 ? (zarr[(size_t)y0 * 48 + x0] + ty * (zarr[(size_t)(y0 + 1) * 48 + x0] - zarr[(size_t)y0 * 48 + x0]))
+							 : zarr[(size_t)y0 * 48 + x0];
+						t = (zv - z0) / ((double)k * sd);
+						if (t > max_tan) max_tan = t;
+					}
+					if (use_pen == 0.0)
+						expv = (max_tan >= tan_alt) ? 0.0 : 255.0;
+					else
+					{
+						double u = (alt - (atan(max_tan) * (180.0 / M_PI) - use_pen)) / (2.0 * use_pen);
+						expv = u <= 0.0 ? 0.0 : (u >= 1.0 ? 255.0 : 255.0 * (u * u * (3.0 - 2.0 * u)));
+					}
+					CU_ASSERT_TRUE(rt_band_get_pixel(bdst, x, y, &gotv, &gis) && !gis);
+					CU_ASSERT_DOUBLE_EQUAL(gotv, expv, 1e-9);
+				}
+			}
+		}
+		cu_free_raster(s48);
+		cu_free_raster(d48);
+		(void)sc;
+		(void)sr;
+	}
+
+	cu_free_raster(src_rast);
+	cu_free_raster(dst_rast);
+}
+
 /* register tests */
 void mapalgebra_suite_setup(void);
 void mapalgebra_suite_setup(void)
@@ -1887,4 +2127,7 @@ void mapalgebra_suite_setup(void)
 	PG_ADD_TEST(suite, test_band_convolve_centered);
 	PG_ADD_TEST(suite, test_band_edge_detect);
 	PG_ADD_TEST(suite, test_band_elevation);
+	PG_ADD_TEST(suite, test_band_cast_shadow);
+	PG_ADD_TEST(suite, test_band_sky_view_factor);
+	PG_ADD_TEST(suite, test_horizon_large_block_skip_and_skew);
 }

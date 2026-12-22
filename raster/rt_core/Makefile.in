@@ -42,6 +42,7 @@ RT_OBJS = \
 	rt_spatial_relationship.o \
 	rt_mapalgebra.o \
 	rt_elevation.o \
+	rt_horizon.o \
 	rt_geometry.o \
 	rt_statistics.o \
 	rt_pixel.o \
