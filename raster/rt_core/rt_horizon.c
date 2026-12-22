@@ -881,6 +881,200 @@ _rt_cs_envelope_prefilter(const struct _rt_horizon_ctx *ctx,
 	return ok;
 }
 
+static bool
+_rt_cs_run_crisp_int(struct _rt_horizon_ctx *ctx,
+		     const struct _rt_horizon_ray *ray,
+		     double z_factor,
+		     double tan_alt,
+		     double max_bright,
+		     bool *ran_out)
+{
+	size_t max_len = (size_t)ctx->width + (size_t)ctx->height;
+	uint32_t *dq_k = rtalloc(max_len * sizeof(*dq_k));
+	double *dq_z = rtalloc(max_len * sizeof(*dq_z));
+	bool walked = true;
+
+	*ran_out = false;
+	if (dq_k && dq_z)
+	{
+		struct _rt_cs_line_arg arg = {
+		    ctx, z_factor, tan_alt, max_bright, ray->step_dist, ray->k_max, ctx->out_vals, dq_k, dq_z};
+		walked = _rt_horizon_walk_int_lines(ctx->width, ctx->height, ray, _rt_cs_int_line_crisp, &arg);
+		*ran_out = true;
+	}
+	if (dq_k)
+		rtdealloc(dq_k);
+	if (dq_z)
+		rtdealloc(dq_z);
+	return walked;
+}
+
+static bool
+_rt_cs_run_raymarch(struct _rt_horizon_ctx *ctx,
+		    const struct _rt_horizon_ray *ray,
+		    double z_factor,
+		    double tan_alt,
+		    double stop_tan,
+		    double lower_target_tan,
+		    double max_bright,
+		    double penumbra,
+		    double altitude)
+{
+	uint8_t *resolved = NULL;
+
+	if (!ray->is_int && !ctx->any_missing && ctx->all_finite && isfinite(z_factor) && ray->k_max > 8U &&
+	    ctx->width >= 16U && ctx->height >= 16U && fabs(ctx->bmax) * z_factor < 1e100 &&
+	    (fabs(ray->step_col) == 1.0 || fabs(ray->step_row) == 1.0) &&
+	    (!isfinite(stop_tan) || ray->step_dist * stop_tan < 1e100))
+	{
+		size_t ncells = (size_t)ctx->width * ctx->height;
+		resolved = rtalloc(ncells);
+		if (resolved)
+		{
+			memset(resolved, 0, ncells);
+			if (!_rt_cs_envelope_prefilter(ctx,
+						       ray,
+						       z_factor,
+						       lower_target_tan,
+						       stop_tan,
+						       max_bright,
+						       penumbra,
+						       altitude,
+						       ctx->out_vals,
+						       resolved))
+			{
+				rtdealloc(resolved);
+				return false;
+			}
+		}
+	}
+
+	_rt_horizon_build_blocks(ctx);
+
+	for (uint16_t y = 0; y < ctx->height; y++)
+	{
+		LW_ON_INTERRUPT(if (resolved) rtdealloc(resolved); return false);
+		for (uint16_t x = 0; x < ctx->width; x++)
+		{
+			size_t idx = (size_t)y * ctx->width + x;
+			double z0 = ctx->vals[idx];
+			double max_tan;
+
+			if (resolved && resolved[idx])
+				continue;
+			if (!ctx->valid[idx] || !isfinite(z0))
+			{
+				ctx->out_vals[idx] = 0.0;
+				continue;
+			}
+			max_tan = _rt_horizon_march_ray(ctx, x, y, z0, z_factor, ray, stop_tan, lower_target_tan);
+			if (penumbra == 0.0)
+			{
+				ctx->out_vals[idx] = (max_tan >= tan_alt) ? 0.0 : max_bright;
+			}
+			else if (max_tan >= stop_tan)
+			{
+				ctx->out_vals[idx] = 0.0;
+			}
+			else if (lower_target_tan > 0.0 && max_tan <= lower_target_tan && altitude >= penumbra)
+			{
+				ctx->out_vals[idx] = max_bright;
+			}
+			else
+			{
+				double hor_deg = atan(max_tan) * (180.0 / M_PI);
+				double u = (altitude - (hor_deg - penumbra)) / (2.0 * penumbra);
+
+				if (u <= 0.0)
+					ctx->out_vals[idx] = 0.0;
+				else if (u >= 1.0)
+					ctx->out_vals[idx] = max_bright;
+				else
+					ctx->out_vals[idx] = max_bright * (u * u * (3.0 - 2.0 * u));
+			}
+		}
+	}
+
+	if (resolved)
+		rtdealloc(resolved);
+	return true;
+}
+
+static bool
+_rt_svf_run_int_hull(struct _rt_horizon_ctx *ctx,
+		     const struct _rt_horizon_ray *rays,
+		     int32_t directions,
+		     double z_factor,
+		     double inv_dirs,
+		     bool *ran_out)
+{
+	size_t max_len = (size_t)ctx->width + (size_t)ctx->height;
+	double *hs = rtalloc(max_len * sizeof(*hs));
+	double *hz = rtalloc(max_len * sizeof(*hz));
+	bool ok = true;
+
+	*ran_out = false;
+	if (hs && hz)
+	{
+		*ran_out = true;
+		for (int32_t i = 0; i < directions; i++)
+		{
+			struct _rt_svf_line_arg arg = {
+			    ctx, z_factor, rays[i].step_dist, inv_dirs, ctx->out_vals, hs, hz};
+			if (!rays[i].is_int)
+				continue;
+			if (!_rt_horizon_walk_int_lines(ctx->width, ctx->height, &rays[i], _rt_svf_int_line, &arg))
+			{
+				ok = false;
+				break;
+			}
+		}
+	}
+	if (hz)
+		rtdealloc(hz);
+	if (hs)
+		rtdealloc(hs);
+	return ok;
+}
+
+static bool
+_rt_svf_run_raymarch(struct _rt_horizon_ctx *ctx,
+		     const struct _rt_horizon_ray *rays,
+		     int32_t directions,
+		     double z_factor,
+		     double inv_dirs,
+		     bool skip_int)
+{
+	_rt_horizon_build_blocks(ctx);
+	for (uint16_t y = 0; y < ctx->height; y++)
+	{
+		LW_ON_INTERRUPT(return false);
+		for (uint16_t x = 0; x < ctx->width; x++)
+		{
+			size_t idx = (size_t)y * ctx->width + x;
+			double z0 = ctx->vals[idx];
+
+			if (!ctx->valid[idx] || !isfinite(z0))
+				continue;
+
+			for (int32_t i = 0; i < directions; i++)
+			{
+				double max_tan;
+
+				if (skip_int && rays[i].is_int)
+					continue;
+				if ((i & 63) == 0)
+					LW_ON_INTERRUPT(return false);
+				max_tan = _rt_horizon_march_ray(ctx, x, y, z0, z_factor, &rays[i], INFINITY, 0.0);
+				if (max_tan > 0.0)
+					ctx->out_vals[idx] +=
+					    (isfinite(max_tan) ? (max_tan / hypot(1.0, max_tan)) : 1.0) * inv_dirs;
+			}
+		}
+	}
+	return true;
+}
+
 bool
 rt_band_cast_shadow(rt_band src,
 		    rt_band dst,
@@ -894,10 +1088,9 @@ rt_band_cast_shadow(rt_band src,
 		    bool *nodata_exhausted)
 {
 	struct _rt_horizon_ctx ctx;
-	bool done_early = false, ok = false;
-	double z_factor, tan_alt, stop_tan, lower_target_tan;
 	struct _rt_horizon_ray ray;
-	uint8_t *resolved = NULL;
+	bool done_early = false, ok = false, crisp_ran = false;
+	double z_factor, tan_alt, stop_tan, lower_target_tan;
 
 	if (!isfinite(azimuth) || !isfinite(altitude) || !isfinite(max_bright) || max_bright < 0.0 ||
 	    !isfinite(penumbra) || penumbra < 0.0)
@@ -905,7 +1098,6 @@ rt_band_cast_shadow(rt_band src,
 		rterror("Invalid ST_CastShadow numeric parameter");
 		return false;
 	}
-
 	if (!_rt_horizon_prepare(src, dst, gt, max_distance, scale, nodata_exhausted, &ctx, &done_early))
 		return false;
 	if (done_early)
@@ -934,27 +1126,15 @@ rt_band_cast_shadow(rt_band src,
 	if (penumbra == 0.0 && ray.is_int && ctx.all_finite && isfinite(z_factor) && ray.k_max > 0U &&
 	    ray.step_dist * tan_alt < 1e100 && fabs(ctx.bmax) * z_factor < 1e100)
 	{
-		size_t max_len = (size_t)ctx.width + (size_t)ctx.height;
-		uint32_t *dq_k = rtalloc(max_len * sizeof(*dq_k));
-		double *dq_z = rtalloc(max_len * sizeof(*dq_z));
-		struct _rt_cs_line_arg arg = {
-		    &ctx, z_factor, tan_alt, max_bright, ray.step_dist, ray.k_max, ctx.out_vals, dq_k, dq_z};
-
-		if (dq_k && dq_z)
+		ok = _rt_cs_run_crisp_int(&ctx, &ray, z_factor, tan_alt, max_bright, &crisp_ran);
+		if (!ok || crisp_ran)
 		{
-			bool walked = _rt_horizon_walk_int_lines(ctx.width, ctx.height, &ray, _rt_cs_int_line_crisp, &arg);
-			rtdealloc(dq_z);
-			rtdealloc(dq_k);
-			if (!walked)
-				goto cleanup;
-			ok = rt_band_write_masked(
-			    dst, ctx.out_vals, ctx.valid, ctx.any_missing, false, nodata_exhausted);
-			goto cleanup;
+			if (ok)
+				ok = rt_band_write_masked(
+				    dst, ctx.out_vals, ctx.valid, ctx.any_missing, false, nodata_exhausted);
+			_rt_horizon_ctx_free(&ctx);
+			return ok;
 		}
-		if (dq_k)
-			rtdealloc(dq_k);
-		if (dq_z)
-			rtdealloc(dq_z);
 	}
 
 	if (penumbra > 0.0)
@@ -971,81 +1151,10 @@ rt_band_cast_shadow(rt_band src,
 		lower_target_tan = tan_alt;
 	}
 
-	if (!ray.is_int && !ctx.any_missing && ctx.all_finite && isfinite(z_factor) && ray.k_max > 8U &&
-	    ctx.width >= 16U && ctx.height >= 16U && fabs(ctx.bmax) * z_factor < 1e100 &&
-	    (fabs(ray.step_col) == 1.0 || fabs(ray.step_row) == 1.0) &&
-	    (!isfinite(stop_tan) || ray.step_dist * stop_tan < 1e100))
-	{
-		size_t ncells = (size_t)ctx.width * ctx.height;
-		resolved = rtalloc(ncells);
-		if (resolved)
-		{
-			memset(resolved, 0, ncells);
-			if (!_rt_cs_envelope_prefilter(&ctx,
-						       &ray,
-						       z_factor,
-						       lower_target_tan,
-						       stop_tan,
-						       max_bright,
-						       penumbra,
-						       altitude,
-						       ctx.out_vals,
-						       resolved))
-				goto cleanup;
-		}
-	}
-
-	_rt_horizon_build_blocks(&ctx);
-
-	for (uint16_t y = 0; y < ctx.height; y++)
-	{
-		LW_ON_INTERRUPT(goto cleanup);
-		for (uint16_t x = 0; x < ctx.width; x++)
-		{
-			size_t idx = (size_t)y * ctx.width + x;
-			double z0 = ctx.vals[idx];
-			double max_tan;
-
-			if (resolved && resolved[idx])
-				continue;
-			if (!ctx.valid[idx] || !isfinite(z0))
-			{
-				ctx.out_vals[idx] = 0.0;
-				continue;
-			}
-			max_tan = _rt_horizon_march_ray(&ctx, x, y, z0, z_factor, &ray, stop_tan, lower_target_tan);
-			if (penumbra == 0.0)
-			{
-				ctx.out_vals[idx] = (max_tan >= tan_alt) ? 0.0 : max_bright;
-			}
-			else if (max_tan >= stop_tan)
-			{
-				ctx.out_vals[idx] = 0.0;
-			}
-			else if (lower_target_tan > 0.0 && max_tan <= lower_target_tan && altitude >= penumbra)
-			{
-				ctx.out_vals[idx] = max_bright;
-			}
-			else
-			{
-				double hor_deg = atan(max_tan) * (180.0 / M_PI);
-				double u = (altitude - (hor_deg - penumbra)) / (2.0 * penumbra);
-
-				if (u <= 0.0)
-					ctx.out_vals[idx] = 0.0;
-				else if (u >= 1.0)
-					ctx.out_vals[idx] = max_bright;
-				else
-					ctx.out_vals[idx] = max_bright * (u * u * (3.0 - 2.0 * u));
-			}
-		}
-	}
-
-	ok = rt_band_write_masked(dst, ctx.out_vals, ctx.valid, ctx.any_missing, false, nodata_exhausted);
-
-cleanup:
-	if (resolved)
-		rtdealloc(resolved);
+	ok = _rt_cs_run_raymarch(
+	    &ctx, &ray, z_factor, tan_alt, stop_tan, lower_target_tan, max_bright, penumbra, altitude);
+	if (ok)
+		ok = rt_band_write_masked(dst, ctx.out_vals, ctx.valid, ctx.any_missing, false, nodata_exhausted);
 	_rt_horizon_ctx_free(&ctx);
 	return ok;
 }
@@ -1060,10 +1169,9 @@ rt_band_sky_view_factor(rt_band src,
 			bool *nodata_exhausted)
 {
 	struct _rt_horizon_ctx ctx;
-	bool done_early = false, ok = false, any_non_int = false;
+	bool done_early = false, ok = true, any_non_int = false, hull_ran = false;
 	double z_factor, inv_dirs;
-	struct _rt_horizon_ray *rays = NULL;
-	double *hs = NULL, *hz = NULL;
+	struct _rt_horizon_ray *rays;
 	size_t ncells;
 
 	if (directions < 1)
@@ -1081,7 +1189,8 @@ rt_band_sky_view_factor(rt_band src,
 	if (!rays)
 	{
 		rterror("Out of memory allocating SVF ray descriptors");
-		goto cleanup;
+		_rt_horizon_ctx_free(&ctx);
+		return false;
 	}
 
 	for (int32_t i = 0; i < directions; i++)
@@ -1100,76 +1209,30 @@ rt_band_sky_view_factor(rt_band src,
 	/* O(W*H log |H|) exact upper convex hull pass for unbounded integer rays. */
 	if (!max_distance)
 	{
-		size_t max_len = (size_t)ctx.width + (size_t)ctx.height;
-		hs = rtalloc(max_len * sizeof(*hs));
-		hz = rtalloc(max_len * sizeof(*hz));
-		if (hs && hz)
-		{
-			for (int32_t i = 0; i < directions; i++)
-			{
-				struct _rt_svf_line_arg arg = {
-				    &ctx, z_factor, rays[i].step_dist, inv_dirs, ctx.out_vals, hs, hz};
-				if (!rays[i].is_int)
-					continue;
-				if (!_rt_horizon_walk_int_lines(ctx.width, ctx.height, &rays[i], _rt_svf_int_line, &arg))
-					goto cleanup;
-			}
-		}
-		else
+		ok = _rt_svf_run_int_hull(&ctx, rays, directions, z_factor, inv_dirs, &hull_ran);
+		if (ok && !hull_ran)
 			any_non_int = true;
 	}
 
-	if (any_non_int)
+	if (ok && any_non_int)
+		ok = _rt_svf_run_raymarch(&ctx, rays, directions, z_factor, inv_dirs, !max_distance && hull_ran);
+
+	if (ok)
 	{
-		_rt_horizon_build_blocks(&ctx);
-		for (uint16_t y = 0; y < ctx.height; y++)
+		for (size_t idx = 0; idx < ncells; idx++)
 		{
-			LW_ON_INTERRUPT(goto cleanup);
-			for (uint16_t x = 0; x < ctx.width; x++)
+			if (!ctx.valid[idx] || !isfinite(ctx.vals[idx]))
+				ctx.out_vals[idx] = 0.0;
+			else
 			{
-				size_t idx = (size_t)y * ctx.width + x;
-				double z0 = ctx.vals[idx];
-
-				if (!ctx.valid[idx] || !isfinite(z0))
-					continue;
-
-				for (int32_t i = 0; i < directions; i++)
-				{
-					double max_tan;
-
-					if (!max_distance && hs && hz && rays[i].is_int)
-						continue;
-					if ((i & 63) == 0)
-						LW_ON_INTERRUPT(goto cleanup);
-					max_tan = _rt_horizon_march_ray(&ctx, x, y, z0, z_factor, &rays[i], INFINITY, 0.0);
-					if (max_tan > 0.0)
-						ctx.out_vals[idx] +=
-						    (isfinite(max_tan) ? (max_tan / hypot(1.0, max_tan)) : 1.0) * inv_dirs;
-				}
+				double svf = 1.0 - ctx.out_vals[idx];
+				ctx.out_vals[idx] = svf < 0.0 ? 0.0 : (svf > 1.0 ? 1.0 : svf);
 			}
 		}
+		ok = rt_band_write_masked(dst, ctx.out_vals, ctx.valid, ctx.any_missing, false, nodata_exhausted);
 	}
 
-	for (size_t idx = 0; idx < ncells; idx++)
-	{
-		if (!ctx.valid[idx] || !isfinite(ctx.vals[idx]))
-			ctx.out_vals[idx] = 0.0;
-		else
-		{
-			double svf = 1.0 - ctx.out_vals[idx];
-			ctx.out_vals[idx] = svf < 0.0 ? 0.0 : (svf > 1.0 ? 1.0 : svf);
-		}
-	}
-
-	ok = rt_band_write_masked(dst, ctx.out_vals, ctx.valid, ctx.any_missing, false, nodata_exhausted);
-
-cleanup:
-	if (hz)
-		rtdealloc(hz);
-	if (hs)
-		rtdealloc(hs);
-	if (rays)
-		rtdealloc(rays);
+	rtdealloc(rays);
 	_rt_horizon_ctx_free(&ctx);
 	return ok;
 }
