@@ -25,6 +25,7 @@ SRID_MAXIMUM = @SRID_MAX@
 SRID_USER_MAXIMUM = @SRID_USR_MAX@
 PERL = @PERL@
 PYTHON3 = @PYTHON3@
+CC = @CC@
 
 VPATH := @srcdir@
 
@@ -131,13 +132,13 @@ create_upgrade_replaced_function_errors_check:
 check-unit: postgis_restore-check create_upgrade_replaced_function_errors_check postgis_restore_toc_memory_check postgis_restore_procedures_check postgis_restore_cli_check python_unit_check
 
 postgis_restore_toc_memory_check: postgis_restore.pl
-	$(SHELL) $(srcdir)/tests/postgis_restore_toc_memory.sh $(CURDIR)/postgis_restore.pl
+	CC="$(CC)" $(SHELL) $(srcdir)/tests/postgis_restore_toc_memory.sh $(CURDIR)/postgis_restore.pl
 
 postgis_restore_procedures_check: postgis_restore.pl
-	$(SHELL) $(srcdir)/tests/postgis_restore_procedures.sh $(CURDIR)/postgis_restore.pl
+	CC="$(CC)" $(SHELL) $(srcdir)/tests/postgis_restore_procedures.sh $(CURDIR)/postgis_restore.pl
 
 postgis_restore_cli_check: postgis_restore.pl
-	$(PERL) $(srcdir)/tests/postgis_restore_cli.pl $(CURDIR)/postgis_restore.pl
+	CC="$(CC)" $(PERL) $(srcdir)/tests/postgis_restore_cli.pl $(CURDIR)/postgis_restore.pl
 
 python_unit_check:
 	@if test -n "$(PYTHON3)"; then \
