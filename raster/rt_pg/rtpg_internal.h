@@ -72,6 +72,26 @@ void rtpg_assert_neighborhood_size(const char *caller, int32_t distancex, int32_
 LWGEOM *rtpg_clip_intersection(rt_raster raster, const GSERIALIZED *gser);
 rt_raster rtpg_clip_mask(rt_raster raster, const LWGEOM *geom, bool touched);
 
+enum
+{
+	RTPG_BAND_FAIL_NONE = 0,
+	RTPG_BAND_FAIL_NODATA_EXHAUSTED = 1U << 0,
+	RTPG_BAND_FAIL_NODATA_1BB = 1U << 1,
+	RTPG_BAND_FAIL_OVERFLOW = 1U << 2,
+	RTPG_BAND_FAIL_DIV_ZERO = 1U << 3
+};
+
+void rtpg_parse_nband_pixtype(FunctionCallInfo fcinfo,
+			      const char *caller,
+			      int band_arg,
+			      int pt_arg,
+			      bool warn_null_band,
+			      bool upper_pixtype,
+			      int32_t *nband_out,
+			      rt_pixtype *pixtype_out);
+
+void rtpg_clamp_notice(double *val, double lo, double hi, const char *name);
+
 Datum rtpg_finish_raster(FunctionCallInfo fcinfo, rt_raster out_rast);
 bool rtpg_prepare_band_filter(FunctionCallInfo fcinfo,
 			      const char *caller,
@@ -84,5 +104,15 @@ bool rtpg_prepare_band_filter(FunctionCallInfo fcinfo,
 			      rt_band *src_band_out,
 			      rt_band *dst_band_out,
 			      Datum *early_return_out);
+Datum rtpg_finish_band_filter(FunctionCallInfo fcinfo,
+			      const char *caller,
+			      rt_pgraster *pgraster,
+			      rt_raster src_rast,
+			      rt_raster out_rast,
+			      rt_pixtype pixtype,
+			      bool ok,
+			      unsigned fail_flags,
+			      const char *nodata_1bb_msg,
+			      const char *fail_msg);
 
 #endif /* RTPG_INTERNAL_H_INCLUDED */

@@ -1,0 +1,13 @@
+flat_count|t|flat_min|255|flat_max|255
+west_45|(1,"{{255,255,0,0,255,255}}")|west_20|(1,"{{255,255,0,0,0,0}}")|east_45|(1,"{{0,255,255,255,255,255}}")|scale_2|(1,"{{255,255,0,255,255,255}}")|max_dist_1_5|(1,"{{255,255,0,255,255,255}}")
+north_shadow|0|north_lit|255|south_shadow|0|nw_shadow|0|nw_lit|255
+penumbra_5|0.0000|50.0000|100.0000|95.8333
+nd_8bui|(1,"{{NULL,255,0,0}}")|nd_nullpix|32BF|nd_align|t|all_nd|t|null_rast|t|empty_rast|t|missing_band|t
+ERROR:  No NODATA value is available in output pixel type 1BB
+ERROR:  ST_CastShadow: Band number must be greater than zero (1-based)
+ERROR:  ST_CastShadow: Invalid pixel type
+ERROR:  ST_CastShadow: scale must be finite and greater than zero
+ERROR:  ST_CastShadow: penumbra must be finite and non-negative
+ERROR:  ST_CastShadow: max_distance must be finite and greater than zero
+ERROR:  ST_CastShadow: max_bright must be finite and non-negative
+ERROR:  _rt_horizon_prepare: Raster geotransform is singular or has zero pixel size

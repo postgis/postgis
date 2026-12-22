@@ -1,0 +1,12 @@
+flat_count|t|flat_min|1|flat_max|1
+svf_flat|1|svf_peak|1|svf_pit_8|0.3578|svf_pit_4|0.2929|svf_pit_lt_flat|t|svf_scale_2|0.6097
+md_1_5|0.3578|md_full|0.1445|md_reduces|t
+nd_preserved|t|nd_center_4|0.5528|align_preserved|t|all_nd|t|null_rast|t|empty_rast|t|missing_band|t
+ERROR:  No NODATA value is available in output pixel type 1BB
+ERROR:  ST_SkyViewFactor: Band number must be greater than zero (1-based)
+ERROR:  ST_SkyViewFactor: Invalid pixel type
+ERROR:  ST_SkyViewFactor: directions must be at least 1
+ERROR:  ST_SkyViewFactor: directions must be at least 1
+ERROR:  ST_SkyViewFactor: max_distance must be finite and greater than zero
+ERROR:  ST_SkyViewFactor: scale must be finite and greater than zero
+ERROR:  _rt_horizon_prepare: Raster geotransform is singular or has zero pixel size

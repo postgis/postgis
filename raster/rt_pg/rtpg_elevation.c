@@ -54,21 +54,6 @@ rtpg_parse_elev_units(const char *s, bool allow_percent)
 	return RT_ELEV_UNITS_DEGREES;
 }
 
-static void
-rtpg_clamp_notice(double *val, double lo, double hi, const char *name)
-{
-	if (*val < lo)
-	{
-		elog(NOTICE, "Clamping provided %s value %g to %g", name, *val, lo);
-		*val = lo;
-	}
-	else if (*val > hi)
-	{
-		elog(NOTICE, "Clamping provided %s value %g to %g", name, *val, hi);
-		*val = hi;
-	}
-}
-
 static Datum
 rtpg_elevation_run(FunctionCallInfo fcinfo,
 		   const char *caller,
@@ -76,37 +61,19 @@ rtpg_elevation_run(FunctionCallInfo fcinfo,
 		   int pixtype_arg,
 		   rt_elevation_params *params)
 {
-	int32_t nband = 1;
-	rt_pixtype pixtype = PT_END;
+	int32_t nband;
+	rt_pixtype pixtype;
 	rt_pgraster *pgraster;
 	rt_raster raster, out_rast;
 	rt_band src_band, dst_band;
 	Datum early;
 	double gt[6];
-	bool div_zero = false, nodata_1bb = false;
+	bool ok, div_zero = false, nodata_1bb = false;
 
 	if (PG_ARGISNULL(0))
 		PG_RETURN_NULL();
 
-	if (PG_ARGISNULL(nband_arg))
-	{
-		elog(NOTICE, "Band number is NULL. Assuming nband = 1");
-		nband = 1;
-	}
-	else
-		nband = PG_GETARG_INT32(nband_arg);
-	if (nband < 1)
-		elog(ERROR, "%s: Band number must be greater than zero (1-based)", caller);
-
-	if (!PG_ARGISNULL(pixtype_arg))
-	{
-		char *pixtypename = text_to_cstring(PG_GETARG_TEXT_P(pixtype_arg));
-
-		pixtype = rt_pixtype_index_from_name(pixtypename);
-		pfree(pixtypename);
-		if (pixtype == PT_END)
-			elog(ERROR, "%s: Invalid pixel type", caller);
-	}
+	rtpg_parse_nband_pixtype(fcinfo, caller, nband_arg, pixtype_arg, true, false, &nband, &pixtype);
 
 	if (!rtpg_prepare_band_filter(fcinfo,
 				      caller,
@@ -136,22 +103,18 @@ rtpg_elevation_run(FunctionCallInfo fcinfo,
 	}
 
 	rt_raster_get_geotransform_matrix(raster, gt);
-	if (!rt_band_elevation(src_band, dst_band, gt, params, &div_zero, &nodata_1bb))
-	{
-		rt_raster_destroy_with_bands(out_rast);
-		rt_raster_destroy_with_bands(raster);
-		PG_FREE_IF_COPY(pgraster, 0);
-		if (nodata_1bb)
-			elog(ERROR, "%s cannot preserve NODATA pixels with pixeltype 1BB; use 2BUI or wider", caller);
-		if (div_zero)
-			ereport(ERROR, (errcode(ERRCODE_DIVISION_BY_ZERO), errmsg("division by zero")));
-		CHECK_FOR_INTERRUPTS();
-		elog(ERROR, "%s: Could not compute elevation derivative", caller);
-	}
-
-	rt_raster_destroy_with_bands(raster);
-	PG_FREE_IF_COPY(pgraster, 0);
-	return rtpg_finish_raster(fcinfo, out_rast);
+	ok = rt_band_elevation(src_band, dst_band, gt, params, &div_zero, &nodata_1bb);
+	return rtpg_finish_band_filter(fcinfo,
+				       caller,
+				       pgraster,
+				       raster,
+				       out_rast,
+				       pixtype,
+				       ok,
+				       (nodata_1bb ? RTPG_BAND_FAIL_NODATA_1BB : 0U) |
+					   (div_zero ? RTPG_BAND_FAIL_DIV_ZERO : 0U),
+				       NULL,
+				       "Could not compute elevation derivative");
 }
 
 PG_FUNCTION_INFO_V1(RASTER_slope);

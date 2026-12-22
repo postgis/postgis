@@ -4378,6 +4378,65 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 	PG_RETURN_POINTER(pgrtn);
 }
 
+void
+rtpg_parse_nband_pixtype(FunctionCallInfo fcinfo,
+			 const char *caller,
+			 int band_arg,
+			 int pt_arg,
+			 bool warn_null_band,
+			 bool upper_pixtype,
+			 int32_t *nband_out,
+			 rt_pixtype *pixtype_out)
+{
+	int32_t nband;
+	rt_pixtype pixtype = PT_END;
+
+	if (PG_ARGISNULL(band_arg))
+	{
+		if (warn_null_band)
+			elog(NOTICE, "Band number is NULL. Assuming nband = 1");
+		nband = 1;
+	}
+	else
+		nband = PG_GETARG_INT32(band_arg);
+
+	if (nband < 1)
+		ereport(ERROR,
+			(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+			 errmsg("%s: Band number must be greater than zero (1-based)", caller)));
+
+	if (!PG_ARGISNULL(pt_arg))
+	{
+		char *ptname = text_to_cstring(PG_GETARG_TEXT_P(pt_arg));
+
+		if (upper_pixtype)
+			ptname = rtpg_strtoupper(ptname);
+		pixtype = rt_pixtype_index_from_name(ptname);
+		pfree(ptname);
+		if (pixtype == PT_END)
+			ereport(ERROR,
+				(errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("%s: Invalid pixel type", caller)));
+	}
+
+	*nband_out = nband;
+	*pixtype_out = pixtype;
+}
+
+void
+rtpg_clamp_notice(double *val, double lo, double hi, const char *name)
+{
+	if (*val < lo)
+	{
+		elog(NOTICE, "Clamping provided %s value %g to %g", name, *val, lo);
+		*val = lo;
+	}
+	else if (*val > hi)
+	{
+		elog(NOTICE, "Clamping provided %s value %g to %g", name, *val, hi);
+		*val = hi;
+	}
+}
+
 Datum
 rtpg_finish_raster(FunctionCallInfo fcinfo, rt_raster out_rast)
 {
@@ -4483,6 +4542,46 @@ rtpg_prepare_band_filter(FunctionCallInfo fcinfo,
 	return true;
 }
 
+/* Release band-filter inputs and either serialize out_rast or report the failure. */
+Datum
+rtpg_finish_band_filter(FunctionCallInfo fcinfo,
+			const char *caller,
+			rt_pgraster *pgraster,
+			rt_raster src_rast,
+			rt_raster out_rast,
+			rt_pixtype pixtype,
+			bool ok,
+			unsigned fail_flags,
+			const char *nodata_1bb_msg,
+			const char *fail_msg)
+{
+	rt_raster_destroy_with_bands(src_rast);
+	PG_FREE_IF_COPY(pgraster, 0);
+	if (!ok)
+	{
+		rt_raster_destroy_with_bands(out_rast);
+		if (fail_flags & RTPG_BAND_FAIL_NODATA_1BB)
+		{
+			if (nodata_1bb_msg)
+				elog(ERROR, "%s", nodata_1bb_msg);
+			elog(ERROR, "%s cannot preserve NODATA pixels with pixeltype 1BB; use 2BUI or wider", caller);
+		}
+		if (fail_flags & RTPG_BAND_FAIL_DIV_ZERO)
+			ereport(ERROR, (errcode(ERRCODE_DIVISION_BY_ZERO), errmsg("division by zero")));
+		if (fail_flags & RTPG_BAND_FAIL_OVERFLOW)
+			float_overflow_error();
+		if (fail_flags & RTPG_BAND_FAIL_NODATA_EXHAUSTED)
+			ereport(
+			    ERROR,
+			    (errcode(ERRCODE_NUMERIC_VALUE_OUT_OF_RANGE),
+			     errmsg("No NODATA value is available in output pixel type %s", rt_pixtype_name(pixtype)),
+			     errhint("Use a wider output pixel type.")));
+		CHECK_FOR_INTERRUPTS();
+		elog(ERROR, "%s: %s", caller, fail_msg);
+	}
+	return rtpg_finish_raster(fcinfo, out_rast);
+}
+
 PG_FUNCTION_INFO_V1(RASTER_convolution);
 Datum
 RASTER_convolution(PG_FUNCTION_ARGS)
@@ -4492,12 +4591,13 @@ RASTER_convolution(PG_FUNCTION_ARGS)
 	double *kvals = NULL;
 	bool *knulls = NULL;
 	int32_t nband;
-	rt_pixtype pixtype = PT_END;
+	rt_pixtype pixtype;
 	bool normalize = PG_NARGS() > 4 && !PG_ARGISNULL(4) && PG_GETARG_BOOL(4);
 	rt_pgraster *pgraster;
 	rt_raster raster, out_rast;
 	rt_band src_band, dst_band;
 	Datum early;
+	bool ok;
 
 	if (PG_ARGISNULL(0) || PG_ARGISNULL(2))
 		PG_RETURN_NULL();
@@ -4506,25 +4606,7 @@ RASTER_convolution(PG_FUNCTION_ARGS)
 	rtpg_parse_mask_array(matrix, "ST_Convolution", true, true, &kwidth, &kheight, &kvals, &knulls);
 	PG_FREE_IF_COPY(matrix, 2);
 
-	if (PG_ARGISNULL(1))
-	{
-		elog(NOTICE, "Band number is NULL. Assuming nband = 1");
-		nband = 1;
-	}
-	else
-		nband = PG_GETARG_INT32(1);
-	if (nband < 1)
-		elog(ERROR, "ST_Convolution: Band number must be greater than zero (1-based)");
-
-	if (!PG_ARGISNULL(3))
-	{
-		char *pixtypename = text_to_cstring(PG_GETARG_TEXT_P(3));
-
-		pixtype = rt_pixtype_index_from_name(pixtypename);
-		pfree(pixtypename);
-		if (pixtype == PT_END)
-			elog(ERROR, "ST_Convolution: Invalid pixel type");
-	}
+	rtpg_parse_nband_pixtype(fcinfo, "ST_Convolution", 1, 3, true, false, &nband, &pixtype);
 
 	if (!rtpg_prepare_band_filter(fcinfo,
 				      "ST_Convolution",
@@ -4543,22 +4625,19 @@ RASTER_convolution(PG_FUNCTION_ARGS)
 		return early;
 	}
 
-	if (!rt_band_convolve(src_band, dst_band, kvals, NULL, knulls, kwidth, kheight, false, normalize))
-	{
-		rt_raster_destroy_with_bands(out_rast);
-		rt_raster_destroy_with_bands(raster);
-		PG_FREE_IF_COPY(pgraster, 0);
-		pfree(kvals);
-		pfree(knulls);
-		CHECK_FOR_INTERRUPTS();
-		elog(ERROR, "ST_Convolution: Could not convolve raster band");
-	}
-
+	ok = rt_band_convolve(src_band, dst_band, kvals, NULL, knulls, kwidth, kheight, false, normalize);
 	pfree(kvals);
 	pfree(knulls);
-	rt_raster_destroy_with_bands(raster);
-	PG_FREE_IF_COPY(pgraster, 0);
-	return rtpg_finish_raster(fcinfo, out_rast);
+	return rtpg_finish_band_filter(fcinfo,
+				       "ST_Convolution",
+				       pgraster,
+				       raster,
+				       out_rast,
+				       pixtype,
+				       ok,
+				       RTPG_BAND_FAIL_NONE,
+				       NULL,
+				       "Could not convolve raster band");
 }
 
 PG_FUNCTION_INFO_V1(RASTER_blur);
@@ -4665,31 +4744,19 @@ RASTER_sharpen(PG_FUNCTION_ARGS)
 	    0, 1, 2, 1, 0, 1, 0, -2, 0, 1, 2, -2, 0, -2, 2, 1, 0, -2, 0, 1, 0, 1, 2, 1, 0,
 	};
 	int32_t nband;
-	rt_pixtype pixtype = PT_END;
+	rt_pixtype pixtype;
 	bool log_method = false;
 	double amount = 1.0;
 	rt_pgraster *pgraster;
 	rt_raster raster, out_rast;
 	rt_band src_band, dst_band;
 	Datum early;
-	bool overflowed = false, nodata_exhausted = false;
+	bool ok, overflowed = false, nodata_exhausted = false;
 
 	if (PG_ARGISNULL(0))
 		PG_RETURN_NULL();
 
-	nband = PG_ARGISNULL(1) ? 1 : PG_GETARG_INT32(1);
-	if (nband < 1)
-		elog(ERROR, "ST_Sharpen: Band number must be greater than zero (1-based)");
-
-	if (!PG_ARGISNULL(2))
-	{
-		char *ptname = rtpg_strtoupper(text_to_cstring(PG_GETARG_TEXT_P(2)));
-
-		pixtype = rt_pixtype_index_from_name(ptname);
-		pfree(ptname);
-		if (pixtype == PT_END)
-			elog(ERROR, "ST_Sharpen: Invalid pixel type");
-	}
+	rtpg_parse_nband_pixtype(fcinfo, "ST_Sharpen", 1, 2, false, true, &nband, &pixtype);
 
 	if (!PG_ARGISNULL(3))
 	{
@@ -4749,7 +4816,7 @@ RASTER_sharpen(PG_FUNCTION_ARGS)
 				      &early))
 		return early;
 
-	if (!rt_band_convolve_centered(src_band,
+	ok = rt_band_convolve_centered(src_band,
 				       dst_band,
 				       log_method ? log_kernel : umm_kernel,
 				       log_method ? 5 : 3,
@@ -4757,25 +4824,18 @@ RASTER_sharpen(PG_FUNCTION_ARGS)
 				       log_method ? (-amount / 16.0) : (-amount / 9.0),
 				       true,
 				       &overflowed,
-				       &nodata_exhausted))
-	{
-		rt_raster_destroy_with_bands(out_rast);
-		rt_raster_destroy_with_bands(raster);
-		PG_FREE_IF_COPY(pgraster, 0);
-		if (overflowed)
-			float_overflow_error();
-		if (nodata_exhausted)
-			ereport(ERROR,
-				(errcode(ERRCODE_NUMERIC_VALUE_OUT_OF_RANGE),
-				 errmsg("No NODATA value is available in output pixel type %s", rt_pixtype_name(pixtype)),
-				 errhint("Use a wider output pixel type.")));
-		CHECK_FOR_INTERRUPTS();
-		elog(ERROR, "ST_Sharpen: Could not sharpen raster band");
-	}
-
-	rt_raster_destroy_with_bands(raster);
-	PG_FREE_IF_COPY(pgraster, 0);
-	return rtpg_finish_raster(fcinfo, out_rast);
+				       &nodata_exhausted);
+	return rtpg_finish_band_filter(fcinfo,
+				       "ST_Sharpen",
+				       pgraster,
+				       raster,
+				       out_rast,
+				       pixtype,
+				       ok,
+				       (overflowed ? RTPG_BAND_FAIL_OVERFLOW : 0U) |
+					   (nodata_exhausted ? RTPG_BAND_FAIL_NODATA_EXHAUSTED : 0U),
+				       NULL,
+				       "Could not sharpen raster band");
 }
 
 PG_FUNCTION_INFO_V1(RASTER_edgeDetect);
@@ -4792,7 +4852,7 @@ RASTER_edgeDetect(PG_FUNCTION_ARGS)
 	rt_raster raster, out_rast;
 	rt_band src_band, dst_band;
 	Datum early;
-	bool overflowed = false, nodata_1bb = false;
+	bool ok, overflowed = false, nodata_1bb = false;
 
 	if (PG_ARGISNULL(0))
 		PG_RETURN_NULL();
@@ -4887,22 +4947,16 @@ RASTER_edgeDetect(PG_FUNCTION_ARGS)
 				      &early))
 		return early;
 
-	if (!rt_band_edge_detect(src_band, dst_band, canny, low_threshold, high_threshold, &overflowed, &nodata_1bb))
-	{
-		rt_raster_destroy_with_bands(out_rast);
-		rt_raster_destroy_with_bands(raster);
-		PG_FREE_IF_COPY(pgraster, 0);
-		if (nodata_1bb)
-			elog(
-			    ERROR,
-			    "ST_EdgeDetect cannot preserve NODATA pixels with pixeltype 1BB; use 2BUI or wider, or omit NODATA pixels");
-		if (overflowed)
-			float_overflow_error();
-		CHECK_FOR_INTERRUPTS();
-		elog(ERROR, "ST_EdgeDetect: Could not detect edges on raster band");
-	}
-
-	rt_raster_destroy_with_bands(raster);
-	PG_FREE_IF_COPY(pgraster, 0);
-	return rtpg_finish_raster(fcinfo, out_rast);
+	ok = rt_band_edge_detect(src_band, dst_band, canny, low_threshold, high_threshold, &overflowed, &nodata_1bb);
+	return rtpg_finish_band_filter(
+	    fcinfo,
+	    "ST_EdgeDetect",
+	    pgraster,
+	    raster,
+	    out_rast,
+	    pixtype,
+	    ok,
+	    (nodata_1bb ? RTPG_BAND_FAIL_NODATA_1BB : 0U) | (overflowed ? RTPG_BAND_FAIL_OVERFLOW : 0U),
+	    "ST_EdgeDetect cannot preserve NODATA pixels with pixeltype 1BB; use 2BUI or wider, or omit NODATA pixels",
+	    "Could not detect edges on raster band");
 }

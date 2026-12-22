@@ -4970,6 +4970,43 @@ CREATE OR REPLACE FUNCTION st_moonposition(
 	$$ LANGUAGE 'plpgsql' IMMUTABLE STRICT PARALLEL SAFE;
 
 -----------------------------------------------------------------------
+-- ST_CastShadow
+-----------------------------------------------------------------------
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION st_castshadow(
+	rast raster,
+	band integer DEFAULT 1,
+	pixeltype text DEFAULT '32BF',
+	azimuth double precision DEFAULT 315.0,
+	altitude double precision DEFAULT 45.0,
+	max_bright double precision DEFAULT 255.0,
+	scale double precision DEFAULT 1.0,
+	penumbra double precision DEFAULT 0.0,
+	max_distance double precision DEFAULT NULL
+)
+	RETURNS raster
+	AS 'MODULE_PATHNAME', 'RASTER_castShadow'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE _COST_HIGH;
+
+-----------------------------------------------------------------------
+-- ST_SkyViewFactor
+-----------------------------------------------------------------------
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION st_skyviewfactor(
+	rast raster,
+	band integer DEFAULT 1,
+	pixeltype text DEFAULT '32BF',
+	directions integer DEFAULT 16,
+	max_distance double precision DEFAULT NULL,
+	scale double precision DEFAULT 1.0
+)
+	RETURNS raster
+	AS 'MODULE_PATHNAME', 'RASTER_skyViewFactor'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE _COST_HIGH;
+
+-----------------------------------------------------------------------
 -- ST_TPI
 -----------------------------------------------------------------------
 

@@ -2528,6 +2528,58 @@ bool rt_band_elevation(rt_band src,
 		       bool *div_zero,
 		       bool *nodata_1bb);
 
+/**
+ * Compute directional cast-shadow illumination on an elevation band by marching
+ * rays along azimuth (degrees clockwise from North) up to max_distance (NULL
+ * for full raster diagonal). Output values are in [0, max_bright], with
+ * smoothstep transition over [horizon_deg - penumbra, horizon_deg + penumbra]
+ * when penumbra > 0.
+ *
+ * @param src : source elevation band
+ * @param dst : destination output band (same dimensions as src)
+ * @param gt : 6-element geotransform matrix of src/dst raster
+ * @param azimuth : sun azimuth in degrees clockwise from North
+ * @param altitude : sun elevation angle in degrees [0, 90]
+ * @param max_bright : illuminated output value (>= 0)
+ * @param scale : horizontal-to-vertical unit scale (> 0)
+ * @param penumbra : half-width of angular penumbra transition in degrees (>= 0)
+ * @param max_distance : optional search distance in map units (NULL for full raster diagonal)
+ * @param nodata_exhausted : optional output set true if dst pixel type lacks unused NODATA
+ * @return true on success, false on invalid arguments, NODATA exhaustion, error, or interrupt
+ */
+bool rt_band_cast_shadow(rt_band src,
+			 rt_band dst,
+			 const double gt[6],
+			 double azimuth,
+			 double altitude,
+			 double max_bright,
+			 double scale,
+			 double penumbra,
+			 const double *max_distance,
+			 bool *nodata_exhausted);
+
+/**
+ * Compute multi-direction Sky-View Factor (Zaksek et al. 2011:
+ * 1 - mean(sin(horizon))) in [0, 1] on an elevation band by marching rays
+ * across `directions` evenly spaced azimuths.
+ *
+ * @param src : source elevation band
+ * @param dst : destination output band (same dimensions as src)
+ * @param gt : 6-element geotransform matrix of src/dst raster
+ * @param directions : number of azimuthal directions (>= 1)
+ * @param max_distance : optional search distance in map units (NULL for full raster diagonal)
+ * @param scale : horizontal-to-vertical unit scale (> 0)
+ * @param nodata_exhausted : optional output set true if dst pixel type lacks unused NODATA
+ * @return true on success, false on invalid arguments, NODATA exhaustion, error, or interrupt
+ */
+bool rt_band_sky_view_factor(rt_band src,
+			     rt_band dst,
+			     const double gt[6],
+			     int32_t directions,
+			     const double *max_distance,
+			     double scale,
+			     bool *nodata_exhausted);
+
 #if POSTGIS_GEOS_VERSION >= 31400
 /**
  * Calculates the fraction of each raster cell that is covered by a given geometry.
