@@ -5,40 +5,7 @@
   <para><varname>raster</varname> is a PostGIS type for storing and analyzing raster data. </para>
   <para>For loading rasters from raster files please refer to <xref linkend="RT_Loading_Rasters"/></para>
 
-    <para>Some examples in this reference use a raster table of dummy data,
-    created with the following code:</para>
-<programlisting language="sql">CREATE TABLE dummy_rast(rid integer, rast raster);
-INSERT INTO dummy_rast(rid, rast)
-VALUES (1,
-('01' -- little endian (uint8 ndr)
-||
-'0000' -- version (uint16 0)
-||
-'0000' -- nBands (uint16 0)
-||
-'0000000000000040' -- scaleX (float64 2)
-||
-'0000000000000840' -- scaleY (float64 3)
-||
-'000000000000E03F' -- ipX (float64 0.5)
-||
-'000000000000E03F' -- ipY (float64 0.5)
-||
-'0000000000000000' -- skewX (float64 0)
-||
-'0000000000000000' -- skewY (float64 0)
-||
-'00000000' -- SRID (int32 0)
-||
-'0A00' -- width (uint16 10)
-||
-'1400' -- height (uint16 20)
-)::raster
-),
--- Raster: 5 x 5 pixels, 3 bands, PT_8BUI pixel type, NODATA = 0
-(2, ('01000003009A9999999999A93F9A9999999999A9BF000000E02B274A' ||
-'41000000007719564100000000000000000000000000000000FFFFFFFF050005000400FDFEFDFEFEFDFEFEFDF9FAFEF' ||
-'EFCF9FBFDFEFEFDFCFAFEFEFE04004E627AADD16076B4F9FE6370A9F5FE59637AB0E54F58617087040046566487A1506CA2E3FA5A6CAFFBFE4D566DA4CB3E454C5665')::raster);</programlisting>
+  <para>Some examples in this reference use a sample <varname>dummy_rast</varname> table; see <xref linkend="RT_Dummy_Raster"/> for its definition.</para>
 
   <para>The functions below are ones which a user of PostGIS Raster is likely to need.
   There are other raster support functions which are not of interest to a general
@@ -15023,13 +14990,72 @@ SELECT ST_Value(
 ) AS interpolated_value
 FROM foo;</programlisting>
 <screen role="text-primary">15</screen>
+                <para>Fill the 5,577 m² interior NODATA hole in the 6 m Keda UAV DSM (<xref linkend="RT_ST_Clip"/>; calibrated UAV DSM by Darafei Praliaskouski, CC0 / Public Domain) from its 17×17 neighborhood using <function>ST_InvDistWeight4ma</function> with <xref linkend="RT_ST_MapAlgebra"/>, then compare the before and after <xref linkend="RT_ST_HillShade"/> surfaces (NODATA highlighted in crimson).</para>
+                <programlisting language="sql"><![CDATA[WITH dsm AS MATERIALIZED (
+    -- Load the 6 m Keda UAV DSM containing a real 167-pixel interior NODATA gap.
+    SELECT :visual_fixture_keda_drone_dsm AS rast
+), hole_crop AS MATERIALIZED (
+    -- Crop a 140x105 pixel window centered on the 5,577 m2 interior hole.
+    SELECT ST_Clip(rast, ST_MakeEnvelope(
+        ST_UpperLeftX(rast) + 995 * ST_PixelWidth(rast),
+        ST_UpperLeftY(rast) - 590 * ST_PixelHeight(rast),
+        ST_UpperLeftX(rast) + 1135 * ST_PixelWidth(rast),
+        ST_UpperLeftY(rast) - 485 * ST_PixelHeight(rast),
+        ST_SRID(rast)
+    ), true) AS rast
+    FROM dsm
+), filled AS (
+    -- Interpolate missing cells from surrounding valid elevations (distance 8 = 17x17 window).
+    SELECT ST_MapAlgebra(
+        rast, 1,
+        'ST_InvDistWeight4ma(double precision[][][],integer[][],text[])'::regprocedure,
+        '32BF', 'FIRST', NULL, 8, 8
+    ) AS rast
+    FROM hole_crop
+), inner_box AS (
+    -- Trim the 2-pixel hillshade kernel border so only the interior hole shows as NODATA.
+    SELECT ST_MakeEnvelope(
+        ST_UpperLeftX(rast) + 2 * ST_PixelWidth(rast),
+        ST_UpperLeftY(rast) - (ST_Height(rast) - 2) * ST_PixelHeight(rast),
+        ST_UpperLeftX(rast) + (ST_Width(rast) - 2) * ST_PixelWidth(rast),
+        ST_UpperLeftY(rast) - 2 * ST_PixelHeight(rast),
+        ST_SRID(rast)
+    ) AS geom
+    FROM hole_crop
+), panels AS (
+    -- Shade before and after surfaces and mark NODATA pixels in bright crimson.
+    SELECT v.ord, v.title,
+        ST_Resize(ST_ColorMap(
+            ST_MapAlgebra(
+                ST_Clip(ST_HillShade(v.r, 1, '32BF', 315, 45, 255, 1.0), b.geom, true),
+                1, '32BF', '[rast]', -999
+            ),
+            1, E'255 255 255 255 255\n0 16 16 16 255\n-1 16 16 16 255\n-500 220 40 90 255\n-1000 220 40 90 255'
+        ), 408, 303, 'NearestNeighbor') AS img
+    FROM inner_box b,
+        (VALUES
+            (1, 'before (NODATA hole)', (SELECT rast FROM hole_crop)),
+            (2, 'filled (ST_InvDistWeight4ma)', (SELECT rast FROM filled))
+        ) AS v(ord, title, r)
+)
+-- Render the paired before/after PNG panels.
+SELECT title, ST_AsPNG(img) AS image
+FROM panels
+ORDER BY ord;]]></programlisting>
+                <screen xml:id="RT_ST_InvDistWeight4ma_keda_hole" role="visual-primary"> title                        | image
+------------------------------+-----------------------------
+ before (NODATA hole)         | PNG image, 408 x 303 pixels
+ filled (ST_InvDistWeight4ma) | PNG image, 408 x 303 pixels
+(2 rows)</screen>
             </refsection>
 
             <refsection>
                 <title>See Also</title>
                 <para>
                     <xref linkend="RT_ST_MapAlgebra"/>,
-                    <xref linkend="RT_ST_MinDist4ma"/>
+                    <xref linkend="RT_ST_MinDist4ma"/>,
+                    <xref linkend="RT_ST_InterpolateRaster"/>,
+                    <xref linkend="RT_ST_HillShade"/>
                 </para>
             </refsection>
         </refentry>
@@ -15681,6 +15707,26 @@ SELECT ST_AsPNG(rast, 1) AS "source band",
                            1, '0:0,1:255', '8BUI')) AS "Canny (50, 100)"
 FROM source;</programlisting>
                     <screen xml:id="ST_EdgeDetect_compare" role="visual-primary">PNG image, 199 x 140 pixels | PNG image, 199 x 140 pixels | PNG image, 199 x 140 pixels | PNG image, 199 x 140 pixels</screen>
+                    <para>Highlight steep gorge cliffs and ridge breaks across the Keda vineyard UAV DSM (Darafei Praliaskouski, CC0 / Public Domain) by running Sobel <function>ST_EdgeDetect</function> over <xref linkend="RT_ST_HillShade"/> and styling gradient magnitudes with <xref linkend="RT_ST_ColorMap"/>.</para>
+                    <programlisting language="sql"><![CDATA[WITH dsm AS (
+    -- Downsample the 6 m UAV DSM to 667x502 to suppress micro-canopy noise.
+    SELECT ST_Resize(:visual_fixture_keda_drone_dsm, 667, 502, 'Average') AS rast
+), edges AS (
+    -- Compute Sobel gradient magnitude on the NW-illuminated hillshade.
+    SELECT ST_EdgeDetect(ST_HillShade(rast, 1, '32BF', 315, 45, 255, 1.0), 'Sobel') AS rast
+    FROM dsm
+), colored AS (
+    -- Map low gradients to deep navy and steep cliff edges to teal, amber, and bright gold.
+    SELECT ST_ColorMap(
+        rast, 1,
+        E'100% 255 255 255 255\n220 255 248 214 255\n130 242 182 52 255\n65 42 148 164 255\n25 22 58 92 255\n0 12 20 36 255\n-1 12 20 36 255'
+    ) AS rast
+    FROM edges
+)
+-- Render the colored edge-magnitude map as a PNG.
+SELECT ST_AsPNG(rast) AS "Sobel cliff edges"
+FROM colored;]]></programlisting>
+                    <screen xml:id="RT_ST_EdgeDetect_keda_dsm" role="visual-primary">PNG image, 667 x 502 pixels</screen>
                 </refsection>
 
                 <refsection>
@@ -15688,7 +15734,8 @@ FROM source;</programlisting>
                     <para>
                         <xref linkend="RT_ST_MapAlgebra"/>,
                         <xref linkend="RT_ST_HillShade"/>,
-                        <xref linkend="RT_ST_Slope"/>
+                        <xref linkend="RT_ST_Slope"/>,
+                        <xref linkend="RT_ST_ColorMap"/>
                     </para>
                 </refsection>
             </refentry>
@@ -15828,6 +15875,26 @@ CROSS JOIN foo t2
 WHERE ST_Intersects(t1.rast, t2.rast)
 GROUP BY t1.rast;
                     </programlisting>
+                    <para>Compute compass slope aspect across the Keda vineyard UAV DSM (Darafei Praliaskouski, CC0 / Public Domain) and render it with a cyclical <xref linkend="RT_ST_ColorMap"/> wrapping North (<literal>0°</literal>/<literal>360°</literal>, blue) through East (green), South (coral), and West (violet), with flat pixels (<literal>-1</literal>) in neutral gray.</para>
+                    <programlisting language="sql"><![CDATA[WITH dsm AS (
+    -- Resize the 6 m UAV DSM to 800x601 while preserving irregular NODATA borders.
+    SELECT ST_Resize(:visual_fixture_keda_drone_dsm, 800, 601, 'Bilinear') AS rast
+), aspect AS (
+    -- Compute compass aspect in degrees clockwise from North (-1 where flat).
+    SELECT ST_Aspect(rast, 1, '32BF', 'DEGREES') AS rast
+    FROM dsm
+), colored AS (
+    -- Apply a cyclical N/E/S/W palette where 0 and 360 share the same North blue.
+    SELECT ST_ColorMap(
+        rast, 1,
+        E'360 40 130 220 255\n315 55 110 220 255\n270 115 80 205 255\n225 195 65 155 255\n180 235 80 55 255\n135 245 190 45 255\n90 170 215 60 255\n45 40 190 150 255\n0 40 130 220 255\n-0.01 40 130 220 255\n-0.5 128 128 128 255\n-2 128 128 128 255'
+    ) AS rast
+    FROM aspect
+)
+-- Render the RGBA aspect raster as a PNG.
+SELECT ST_AsPNG(rast) AS "Keda aspect"
+FROM colored;]]></programlisting>
+                    <screen xml:id="RT_ST_Aspect_keda_dsm" role="visual-primary">PNG image, 800 x 601 pixels</screen>
                 </refsection>
 
                 <refsection>
@@ -15838,7 +15905,8 @@ GROUP BY t1.rast;
                         <xref linkend="RT_ST_TPI"/>,
                         <xref linkend="RT_ST_Roughness"/>,
                         <xref linkend="RT_ST_HillShade"/>,
-                        <xref linkend="RT_ST_Slope"/>
+                        <xref linkend="RT_ST_Slope"/>,
+                        <xref linkend="RT_ST_ColorMap"/>
                     </para>
                 </refsection>
             </refentry>
@@ -15969,6 +16037,59 @@ CROSS JOIN foo t2
 WHERE ST_Intersects(t1.rast, t2.rast)
 GROUP BY t1.rast;
                     </programlisting>
+                    <para>Fuse the high-resolution Keda vineyard UAV DSM (Darafei Praliaskouski, CC0 / Public Domain) over resampled 30 m SRTM Adjara gorge elevations (NASA SRTM, Public Domain) using <xref linkend="RT_ST_Resample"/> and <xref linkend="RT_ST_Union"/>, then compare classic grayscale <function>ST_HillShade</function> with an elevation-tinted relief via <xref linkend="RT_ST_ColorMap"/> and <xref linkend="RT_ST_MapAlgebra"/>.</para>
+                    <programlisting language="sql"><![CDATA[WITH srtm AS MATERIALIZED (
+    -- Resample the 30 m SRTM gorge DEM to 800x600 as the surrounding terrain base.
+    SELECT ST_Resample(:visual_fixture_keda_srtm_dem, 800, 600, NULL, NULL, 0, 0, 'Bilinear') AS rast
+), fused AS MATERIALIZED (
+    -- Mosaic the UAV DSM first on top of SRTM so interior gaps and ridges fill seamlessly.
+    SELECT ST_Union(rast, 'FIRST' ORDER BY z) AS rast
+    FROM (
+        SELECT 1 AS z, ST_Resample(:visual_fixture_keda_drone_dsm, srtm.rast, 'Bilinear') AS rast
+        FROM srtm
+        UNION ALL
+        SELECT 2 AS z, srtm.rast
+        FROM srtm
+    ) AS layers
+), relief AS (
+    -- Compute normalized 0..1 hillshade, 0..255 grayscale hillshade, and hypsometric color ramp.
+    SELECT ST_HillShade(rast, 1, '32BF', 315, 42, 1.0, 1.0) AS hs,
+           ST_HillShade(rast, 1, '32BF', 315, 42, 255.0, 1.0) AS hs_gray,
+           ST_ColorMap(
+               rast, 1,
+               E'100% 245 245 248 255\n1250 164 134 122 255\n900 192 142 90 255\n550 206 198 118 255\n250 118 158 76 255\n0% 58 108 62 255\n-1 58 108 62 255'
+           ) AS hypso
+    FROM fused
+), shaded AS (
+    -- Modulate the hypsometric RGB bands with the normalized hillshade illumination.
+    SELECT ST_AddBand(NULL::raster, ARRAY(
+        SELECT ST_SetBandNoDataValue(ST_MapAlgebra(
+            ARRAY[ROW(hypso, ch.b), ROW(hs, 1)]::rastbandarg[],
+            '8BUI',
+            'GREATEST(0, LEAST(255, round([rast1] * (0.28 + 0.90 * COALESCE([rast2], 0.7)))))'
+        ), NULL)
+        FROM (VALUES (1), (2), (3)) AS ch(b)
+        ORDER BY ch.b
+    ), 1) AS rast
+    FROM relief
+), panels AS (
+    -- Pair the grayscale hillshade and hypsometric shaded relief panels.
+    SELECT 1 AS ord, 'grayscale hillshade' AS title,
+           ST_ColorMap(hs_gray, 1, E'255 255 255 255 255\n0 0 0 0 255\n-1 0 0 0 255') AS img
+    FROM relief
+    UNION ALL
+    SELECT 2, 'hypsometric shaded relief', rast
+    FROM shaded
+)
+-- Render both panels as PNGs.
+SELECT title, ST_AsPNG(img) AS image
+FROM panels
+ORDER BY ord;]]></programlisting>
+                    <screen xml:id="RT_ST_HillShade_keda_fused" role="visual-primary"> title                     | image
+---------------------------+-----------------------------
+ grayscale hillshade       | PNG image, 800 x 600 pixels
+ hypsometric shaded relief | PNG image, 800 x 600 pixels
+(2 rows)</screen>
                 </refsection>
 
                 <refsection>
@@ -15979,7 +16100,10 @@ GROUP BY t1.rast;
                         <xref linkend="RT_ST_TPI"/>,
                         <xref linkend="RT_ST_Roughness"/>,
                         <xref linkend="RT_ST_Aspect"/>,
-                        <xref linkend="RT_ST_Slope"/>
+                        <xref linkend="RT_ST_Slope"/>,
+                        <xref linkend="RT_ST_ColorMap"/>,
+                        <xref linkend="RT_ST_Resample"/>,
+                        <xref linkend="RT_ST_Union"/>
                     </para>
                 </refsection>
             </refentry>
@@ -16070,6 +16194,64 @@ FROM image;</programlisting>
 ----------+-----
  6.777778 |   6
 (1 row)</screen>
+                    <para>Compare unsharp-mask (<literal>UMM</literal>) and Laplacian-of-Gaussian (<literal>LoG</literal>) <function>ST_Sharpen</function> filters on a 400×320 crop of the Keda UAV DSM <xref linkend="RT_ST_HillShade"/> (Darafei Praliaskouski, CC0 / Public Domain), trimming 3 border pixels after filtering to remove kernel edge effects.</para>
+                    <programlisting language="sql"><![CDATA[WITH dsm AS MATERIALIZED (
+    -- Load the 6 m Keda UAV DSM.
+    SELECT :visual_fixture_keda_drone_dsm AS rast
+), crop AS (
+    -- Extract a 400x320 interior window covering steep vineyard terraces and gullies.
+    SELECT ST_Clip(rast, ST_MakeEnvelope(
+        ST_UpperLeftX(rast) + 460 * ST_PixelWidth(rast),
+        ST_UpperLeftY(rast) - 660 * ST_PixelHeight(rast),
+        ST_UpperLeftX(rast) + 860 * ST_PixelWidth(rast),
+        ST_UpperLeftY(rast) - 340 * ST_PixelHeight(rast),
+        ST_SRID(rast)
+    ), true) AS rast
+    FROM dsm
+), hs AS (
+    -- Compute 32-bit float hillshade so sharpening overshoots stay unclipped.
+    SELECT ST_HillShade(rast, 1, '32BF', 315, 45, 255, 1.0) AS rast
+    FROM crop
+), variants AS (
+    -- Apply UMM and LoG sharpening filters with amount=2.5.
+    SELECT rast AS orig,
+           ST_Sharpen(rast, 'UMM', ARRAY['amount=2.5']) AS umm,
+           ST_Sharpen(rast, 'LoG', ARRAY['amount=2.5']) AS log_r
+    FROM hs
+), inner_box AS (
+    -- Trim the 3-pixel border affected by the hillshade and 5x5 LoG kernels.
+    SELECT ST_MakeEnvelope(
+        ST_UpperLeftX(rast) + 3 * ST_PixelWidth(rast),
+        ST_UpperLeftY(rast) - (ST_Height(rast) - 3) * ST_PixelHeight(rast),
+        ST_UpperLeftX(rast) + (ST_Width(rast) - 3) * ST_PixelWidth(rast),
+        ST_UpperLeftY(rast) - 3 * ST_PixelHeight(rast),
+        ST_SRID(rast)
+    ) AS geom
+    FROM hs
+), panels AS (
+    -- Clamp sharpened floats to 0..255 grayscale and stack all three variants.
+    SELECT v.ord, v.title,
+           ST_ColorMap(
+               ST_Clip(v.r, b.geom, true), 1,
+               E'1000 255 255 255 255\n255 255 255 255 255\n0 0 0 0 255\n-1000 0 0 0 255'
+           ) AS img
+    FROM inner_box b, variants,
+         LATERAL (VALUES
+             (1, 'original hillshade', orig),
+             (2, 'UMM (amount=2.5)', umm),
+             (3, 'LoG (amount=2.5)', log_r)
+         ) AS v(ord, title, r)
+)
+-- Render the original and sharpened hillshade panels.
+SELECT title, ST_AsPNG(img) AS image
+FROM panels
+ORDER BY ord;]]></programlisting>
+                    <screen xml:id="RT_ST_Sharpen_keda_dsm" role="visual-primary"> title              | image
+--------------------+-----------------------------
+ original hillshade | PNG image, 394 x 314 pixels
+ UMM (amount=2.5)   | PNG image, 394 x 314 pixels
+ LoG (amount=2.5)   | PNG image, 394 x 314 pixels
+(3 rows)</screen>
                 </refsection>
 
                 <refsection>
@@ -16077,6 +16259,7 @@ FROM image;</programlisting>
                     <para>
                         <xref linkend="RT_ST_MapAlgebra"/>,
                         <xref linkend="RT_ST_InvDistWeight4ma"/>,
+                        <xref linkend="RT_ST_HillShade"/>,
                         <xref linkend="RT_ST_Slope"/>
                     </para>
                 </refsection>
@@ -16123,6 +16306,26 @@ FROM image;</programlisting>
 SELECT ST_Value(ST_Roughness(rast, 1, '32BF'), 3, 3) AS roughness
 FROM foo;</programlisting>
 <screen role="text-primary">13</screen>
+                    <para>Visualize local elevation range (<function>ST_Roughness</function>) across the Keda vineyard UAV DSM (Darafei Praliaskouski, CC0 / Public Domain) using <xref linkend="RT_ST_ColorMap"/> from smooth river terraces (cream) through moderate slopes (amber/red) to steep cliff bands (dark plum).</para>
+                    <programlisting language="sql"><![CDATA[WITH dsm AS (
+    -- Resize the 6 m UAV DSM to 800x601 while preserving NODATA boundaries.
+    SELECT ST_Resize(:visual_fixture_keda_drone_dsm, 800, 601, 'Bilinear') AS rast
+), rough AS (
+    -- Compute 3x3 elevation range (max - min) in meters.
+    SELECT ST_Roughness(rast, 1, '32BF') AS rast
+    FROM dsm
+), colored AS (
+    -- Map roughness values across a warm cream-to-plum ramp.
+    SELECT ST_ColorMap(
+        rast, 1,
+        E'100% 42 12 52 255\n30 42 12 52 255\n20 128 24 68 255\n13 196 68 42 255\n8 226 140 62 255\n4 235 204 132 255\n0 247 244 224 255\n-1 247 244 224 255'
+    ) AS rast
+    FROM rough
+)
+-- Render the colored roughness raster as a PNG.
+SELECT ST_AsPNG(rast) AS "Keda roughness"
+FROM colored;]]></programlisting>
+                    <screen xml:id="RT_ST_Roughness_keda_dsm" role="visual-primary">PNG image, 800 x 601 pixels</screen>
               </refsection>
 
               <refsection>
@@ -16133,7 +16336,8 @@ FROM foo;</programlisting>
                         <xref linkend="RT_ST_TPI"/>,
                         <xref linkend="RT_ST_Slope"/>,
                         <xref linkend="RT_ST_HillShade"/>,
-                        <xref linkend="RT_ST_Aspect"/>
+                        <xref linkend="RT_ST_Aspect"/>,
+                        <xref linkend="RT_ST_ColorMap"/>
                     </para>
                 </refsection>
             </refentry>
@@ -16254,6 +16458,26 @@ CROSS JOIN foo t2
 WHERE ST_Intersects(t1.rast, t2.rast)
 GROUP BY t1.rast;
                     </programlisting>
+                    <para>Compute terrain slope in degrees across the Keda vineyard UAV DSM (Darafei Praliaskouski, CC0 / Public Domain) and style it with <xref linkend="RT_ST_ColorMap"/> from flat valley floors (dark green, <literal>0°</literal>) through moderate hillsides (gold/orange) to steep gorge walls (crimson/plum, <literal>44°+</literal>).</para>
+                    <programlisting language="sql"><![CDATA[WITH dsm AS (
+    -- Resize the 6 m UAV DSM to 800x601 while preserving irregular NODATA margins.
+    SELECT ST_Resize(:visual_fixture_keda_drone_dsm, 800, 601, 'Bilinear') AS rast
+), slope AS (
+    -- Compute slope in degrees.
+    SELECT ST_Slope(rast, 1, '32BF', 'DEGREES') AS rast
+    FROM dsm
+), colored AS (
+    -- Apply a terrain-slope palette from valley floor green to cliff crimson.
+    SELECT ST_ColorMap(
+        rast, 1,
+        E'100% 74 12 42 255\n55 74 12 42 255\n44 179 27 44 255\n34 232 106 36 255\n24 242 198 59 255\n12 126 184 56 255\n0 26 110 56 255\n-1 26 110 56 255'
+    ) AS rast
+    FROM slope
+)
+-- Render the colored slope map as a PNG.
+SELECT ST_AsPNG(rast) AS "Keda slope"
+FROM colored;]]></programlisting>
+                    <screen xml:id="RT_ST_Slope_keda_dsm" role="visual-primary">PNG image, 800 x 601 pixels</screen>
                 </refsection>
 
                 <refsection>
@@ -16264,7 +16488,8 @@ GROUP BY t1.rast;
                         <xref linkend="RT_ST_TPI"/>,
                         <xref linkend="RT_ST_Roughness"/>,
                         <xref linkend="RT_ST_HillShade"/>,
-                        <xref linkend="RT_ST_Aspect"/>
+                        <xref linkend="RT_ST_Aspect"/>,
+                        <xref linkend="RT_ST_ColorMap"/>
                     </para>
                 </refsection>
             </refentry>
@@ -16315,6 +16540,26 @@ GROUP BY t1.rast;
 SELECT ST_Value(ST_TPI(rast, 1, '32BF'), 3, 3) AS tpi
 FROM foo;</programlisting>
 <screen role="text-primary">3.75</screen>
+                    <para>Compute the Topographic Position Index (<function>ST_TPI</function>) on an area-averaged Keda UAV DSM grid (Darafei Praliaskouski, CC0 / Public Domain) and render it with a diverging <xref linkend="RT_ST_ColorMap"/> highlighting incised gorge channels (blue) and ridge crests (crimson).</para>
+                    <programlisting language="sql"><![CDATA[WITH dsm AS (
+    -- Average to ~30 m resolution so 3x3 TPI captures macro-ridges and stream gullies.
+    SELECT ST_Resize(:visual_fixture_keda_drone_dsm, 267, 201, 'Average') AS rast
+), tpi AS (
+    -- Compute TPI (center elevation minus 8-neighbor focal mean).
+    SELECT ST_TPI(rast, 1, '32BF') AS rast
+    FROM dsm
+), colored AS (
+    -- Apply a diverging blue-to-cream-to-crimson colormap centered at 0.
+    SELECT ST_ColorMap(
+        rast, 1,
+        E'100 140 12 28 255\n6.0 164 20 34 255\n2.5 232 120 42 255\n0.6 248 218 182 255\n0 246 245 238 255\n-0.6 222 236 244 255\n-2.5 82 168 228 255\n-6.0 22 72 178 255\n-100 18 54 150 255'
+    ) AS rast
+    FROM tpi
+)
+-- Upsample for crisp display and render as a PNG.
+SELECT ST_AsPNG(ST_Resize(rast, 800, 601, 'Bilinear')) AS "Keda TPI"
+FROM colored;]]></programlisting>
+                    <screen xml:id="RT_ST_TPI_keda_dsm" role="visual-primary">PNG image, 800 x 601 pixels</screen>
               </refsection>
 
               <refsection>
@@ -16325,7 +16570,8 @@ FROM foo;</programlisting>
                         <xref linkend="RT_ST_Roughness"/>,
                         <xref linkend="RT_ST_Slope"/>,
                         <xref linkend="RT_ST_HillShade"/>,
-                        <xref linkend="RT_ST_Aspect"/>
+                        <xref linkend="RT_ST_Aspect"/>,
+                        <xref linkend="RT_ST_ColorMap"/>
                     </para>
                 </refsection>
             </refentry>
@@ -16379,6 +16625,26 @@ FROM foo;</programlisting>
 SELECT ST_Value(ST_TRI(rast, 1, '32BF'), 3, 3) AS tri
 FROM foo;</programlisting>
 <screen role="text-primary">5</screen>
+                    <para>Compute the Terrain Ruggedness Index (<function>ST_TRI</function>) across the Keda vineyard UAV DSM (Darafei Praliaskouski, CC0 / Public Domain) and style it with <xref linkend="RT_ST_ColorMap"/> from flat valley terraces (pale green) to rugged cliff faces (deep indigo).</para>
+                    <programlisting language="sql"><![CDATA[WITH dsm AS (
+    -- Resize the 6 m UAV DSM to 800x601 while preserving NODATA boundaries.
+    SELECT ST_Resize(:visual_fixture_keda_drone_dsm, 800, 601, 'Bilinear') AS rast
+), tri AS (
+    -- Compute mean absolute elevation difference between each cell and its 8 neighbors.
+    SELECT ST_TRI(rast, 1, '32BF') AS rast
+    FROM dsm
+), colored AS (
+    -- Map TRI values across a pale-green to teal to deep-indigo ramp.
+    SELECT ST_ColorMap(
+        rast, 1,
+        E'100% 46 16 68 255\n10.0 46 16 68 255\n7.0 84 48 122 255\n5.0 42 106 146 255\n3.2 65 164 152 255\n1.6 165 212 148 255\n0 244 246 226 255\n-1 244 246 226 255'
+    ) AS rast
+    FROM tri
+)
+-- Render the colored TRI raster as a PNG.
+SELECT ST_AsPNG(rast) AS "Keda TRI"
+FROM colored;]]></programlisting>
+                    <screen xml:id="RT_ST_TRI_keda_dsm" role="visual-primary">PNG image, 800 x 601 pixels</screen>
               </refsection>
 
                 <refsection>
@@ -16389,7 +16655,8 @@ FROM foo;</programlisting>
                             <xref linkend="RT_ST_TPI"/>,
                             <xref linkend="RT_ST_Slope"/>,
                             <xref linkend="RT_ST_HillShade"/>,
-                            <xref linkend="RT_ST_Aspect"/>
+                            <xref linkend="RT_ST_Aspect"/>,
+                            <xref linkend="RT_ST_ColorMap"/>
                         </para>
                 </refsection>
             </refentry>
@@ -16467,19 +16734,91 @@ FROM foo;</programlisting>
       </refsection>
 
       <refsection>
-        <title>Example</title>
+        <title>Examples</title>
 
 <programlisting language="sql">SELECT ST_InterpolateRaster('MULTIPOINT(10.5 9.5 1000,11.5 8.5 1000,10.5 8.5 500,11.5 9.5 500)'::geometry,
     'invdist:smoothing:2.0',
     ST_AddBand(ST_MakeEmptyRaster(200, 400, 10, 10, 0.01, -0.005, 0, 0), '16BSI')
 )</programlisting>
 
+        <para>Sample valid elevation points around the 5,577 m² interior NODATA hole of the Keda UAV DSM (Darafei Praliaskouski, CC0 / Public Domain) and reconstruct the missing canyon slope with <function>ST_InterpolateRaster</function> (<literal>invdistnn</literal>), comparing before and after <xref linkend="RT_ST_HillShade"/> surfaces (NODATA highlighted in crimson).</para>
+        <programlisting language="sql"><![CDATA[WITH dsm AS MATERIALIZED (
+    -- Load the 6 m Keda UAV DSM containing the interior NODATA hole.
+    SELECT :visual_fixture_keda_drone_dsm AS rast
+), hole_crop AS MATERIALIZED (
+    -- Crop a 140x105 pixel window centered on the 5,577 m2 interior hole.
+    SELECT ST_Clip(rast, ST_MakeEnvelope(
+        ST_UpperLeftX(rast) + 995 * ST_PixelWidth(rast),
+        ST_UpperLeftY(rast) - 590 * ST_PixelHeight(rast),
+        ST_UpperLeftX(rast) + 1135 * ST_PixelWidth(rast),
+        ST_UpperLeftY(rast) - 485 * ST_PixelHeight(rast),
+        ST_SRID(rast)
+    ), true) AS rast
+    FROM dsm
+), samples AS (
+    -- Collect 3D POINT Z samples from every 2nd valid cell around the gap.
+    SELECT ST_Collect(ST_SetSRID(ST_MakePoint(
+        ST_RasterToWorldCoordX(rast, gx, gy),
+        ST_RasterToWorldCoordY(rast, gx, gy),
+        v.val
+    ), ST_SRID(rast))) AS pts
+    FROM hole_crop,
+         generate_series(1, ST_Width(rast), 2) AS gx,
+         generate_series(1, ST_Height(rast), 2) AS gy,
+         LATERAL (SELECT ST_Value(rast, 1, gx, gy) AS val) AS v
+    WHERE v.val IS NOT NULL
+), interp AS (
+    -- Reconstruct the continuous DEM surface using GDAL inverse-distance nearest-neighbor.
+    SELECT ST_InterpolateRaster(
+        samples.pts,
+        'invdistnn:power=2.0:radius=150:max_points=12:min_points=3:nodata=-32768',
+        ST_AddBand(ST_MakeEmptyRaster(hole_crop.rast), '32BF'::text, -32768, -32768)
+    ) AS rast
+    FROM hole_crop, samples
+), inner_box AS (
+    -- Trim the 2-pixel hillshade border so only the interior hole shows as NODATA.
+    SELECT ST_MakeEnvelope(
+        ST_UpperLeftX(rast) + 2 * ST_PixelWidth(rast),
+        ST_UpperLeftY(rast) - (ST_Height(rast) - 2) * ST_PixelHeight(rast),
+        ST_UpperLeftX(rast) + (ST_Width(rast) - 2) * ST_PixelWidth(rast),
+        ST_UpperLeftY(rast) - 2 * ST_PixelHeight(rast),
+        ST_SRID(rast)
+    ) AS geom
+    FROM hole_crop
+), panels AS (
+    -- Shade original and interpolated surfaces and mark NODATA pixels in crimson.
+    SELECT v.ord, v.title,
+        ST_Resize(ST_ColorMap(
+            ST_MapAlgebra(
+                ST_Clip(ST_HillShade(v.r, 1, '32BF', 315, 45, 255, 1.0), b.geom, true),
+                1, '32BF', '[rast]', -999
+            ),
+            1, E'255 255 255 255 255\n0 16 16 16 255\n-1 16 16 16 255\n-500 220 40 90 255\n-1000 220 40 90 255'
+        ), 408, 303, 'NearestNeighbor') AS img
+    FROM inner_box b,
+        (VALUES
+            (1, 'before (NODATA hole)', (SELECT rast FROM hole_crop)),
+            (2, 'reconstructed (ST_InterpolateRaster)', (SELECT rast FROM interp))
+        ) AS v(ord, title, r)
+)
+-- Render the paired before/after PNG panels.
+SELECT title, ST_AsPNG(img) AS image
+FROM panels
+ORDER BY ord;]]></programlisting>
+        <screen xml:id="RT_ST_InterpolateRaster_keda_hole" role="visual-primary"> title                                  | image
+----------------------------------------+-----------------------------
+ before (NODATA hole)                   | PNG image, 408 x 303 pixels
+ reconstructed (ST_InterpolateRaster)   | PNG image, 408 x 303 pixels
+(2 rows)</screen>
+
         </refsection>
 
         <refsection>
             <title>See Also</title>
             <para>
-            <xref linkend="RT_ST_Contour"/>
+            <xref linkend="RT_ST_Contour"/>,
+            <xref linkend="RT_ST_InvDistWeight4ma"/>,
+            <xref linkend="RT_ST_HillShade"/>
             </para>
         </refsection>
 
@@ -16563,7 +16902,7 @@ FROM foo;</programlisting>
       </refsection>
 
       <refsection>
-        <title>Example</title>
+        <title>Examples</title>
 
         <programlisting language="sql">WITH c AS (
 SELECT (ST_Contour(rast, 1, fixed_levels =&gt; ARRAY[100.0, 200.0, 300.0])).*
@@ -16572,12 +16911,58 @@ FROM dem_grid WHERE rid = 1
 SELECT geom, id, value
 FROM c;</programlisting>
 
+        <para>Fuse the Keda vineyard UAV DSM (Darafei Praliaskouski, CC0 / Public Domain) over resampled 30 m SRTM Adjara gorge elevations (NASA SRTM, Public Domain) via <xref linkend="RT_ST_Resample"/> and <xref linkend="RT_ST_Union"/>, extract 50 m minor and 200 m major <function>ST_Contour</function> lines, and burn them in order over warm <xref linkend="RT_ST_HillShade"/> relief with <xref linkend="RT_ST_Draw"/>.</para>
+        <programlisting language="sql"><![CDATA[WITH srtm AS MATERIALIZED (
+    -- Resample the 30 m SRTM gorge DEM to 800x600 as the surrounding base grid.
+    SELECT ST_Resample(:visual_fixture_keda_srtm_dem, 800, 600, NULL, NULL, 0, 0, 'Bilinear') AS rast
+), fused AS MATERIALIZED (
+    -- Mosaic the high-resolution UAV DSM on top of SRTM to eliminate interior gaps.
+    SELECT ST_Union(rast, 'FIRST' ORDER BY z) AS rast
+    FROM (
+        SELECT 1 AS z, ST_Resample(:visual_fixture_keda_drone_dsm, srtm.rast, 'Bilinear') AS rast
+        FROM srtm
+        UNION ALL
+        SELECT 2 AS z, srtm.rast
+        FROM srtm
+    ) AS layers
+), canvas AS (
+    -- Build a warm parchment-shaded hillshade canvas for cartographic contour overlay.
+    SELECT ST_ColorMap(
+        ST_MapAlgebra(ST_HillShade(rast, 1, '32BF', 315, 45, 255, 1.0), 1, '32BF', '[rast]', 200),
+        1,
+        E'255 252 248 236 255\n0 156 148 134 255\n-1 156 148 134 255'
+    ) AS rast
+    FROM fused
+), contours AS (
+    -- Extract 50 m contours from a smoothed 400x300 grid and group minor vs 200 m major lines.
+    SELECT (round(c.value)::int % 200 = 0) AS is_major,
+           ST_Collect(c.geom) AS geom
+    FROM (SELECT ST_Resize(fused.rast, 400, 300, 'Average') AS smooth FROM fused) AS s,
+         LATERAL ST_Contour(s.smooth, 1, 50.0, 0.0) AS c
+    GROUP BY 1
+), styled AS (
+    -- Widen major index contours and assign painter's-order z and RGBA strokes.
+    SELECT CASE WHEN is_major THEN 2 ELSE 1 END AS draw_ord,
+           CASE WHEN is_major THEN ST_Buffer(geom, 0.6 * ST_PixelWidth(fused.rast)) ELSE geom END AS geom,
+           CASE WHEN is_major THEN ARRAY[118, 38, 16, 255]::double precision[]
+                ELSE ARRAY[172, 132, 92, 255]::double precision[] END AS rgba
+    FROM contours, fused
+)
+-- Draw minor contours first and major 200 m index contours on top using ST_Draw with ORDER BY.
+SELECT ST_AsPNG(ST_Draw(c.rast, s.geom, s.rgba, true, true ORDER BY s.draw_ord)) AS "Keda contours"
+FROM canvas c, styled s;]]></programlisting>
+        <screen xml:id="RT_ST_Contour_keda_draw" role="visual-primary">PNG image, 800 x 600 pixels</screen>
+
     </refsection>
     <refsection>
         <title>See Also</title>
         <para>
         <xref linkend="ST_Contour"/>,
-        <xref linkend="RT_ST_InterpolateRaster"/>
+        <xref linkend="RT_ST_InterpolateRaster"/>,
+        <xref linkend="RT_ST_Draw"/>,
+        <xref linkend="RT_ST_HillShade"/>,
+        <xref linkend="RT_ST_Resample"/>,
+        <xref linkend="RT_ST_Union"/>
         </para>
     </refsection>
 
@@ -18804,223 +19189,6 @@ SELECT
             </para>
         </refsection>
     </refentry>
-
-    </section>
-
-  <section xml:id="Raster_Tips">
-        <title>Raster Tips</title><info>
-            <abstract>
-                <para>This section documents various gotchas and tips related to PostGIS Raster.</para>
-            </abstract>
-        </info>
-
-
-        <section xml:id="outdb">
-            <title>Out-DB Rasters</title>
-
-            <section xml:id="gdal_readdir">
-                <title>Directory containing many files</title>
-                <para>
-                    When GDAL opens a file, GDAL eagerly scans the directory of that file to build a catalog of other files. If this directory contains many files (e.g. thousands, millions), opening that file becomes extremely slow (especially if that file happens to be on a network drive such as NFS).
-                </para>
-                <para>
-                    To control this behavior, GDAL provides the following environment variable: <link xlink:href="https://gdal.org/user/configoptions.html#config-GDAL_DISABLE_READDIR_ON_OPEN">GDAL_DISABLE_READDIR_ON_OPEN</link>.  Set <varname>GDAL_DISABLE_READDIR_ON_OPEN</varname> to <varname>TRUE</varname> to disable directory scanning.
-                </para>
-
-                <para>
-                    In Ubuntu (and assuming you are using PostgreSQL's packages for Ubuntu), <varname>GDAL_DISABLE_READDIR_ON_OPEN</varname> can be set in <emphasis>/etc/postgresql/POSTGRESQL_VERSION/CLUSTER_NAME/environment</emphasis> (where POSTGRESQL_VERSION is the version of PostgreSQL, e.g. 9.6 and CLUSTER_NAME is the name of the cluster, e.g. maindb). You can also set PostGIS environment variables here as well.
-
-                    <programlisting language="bash" role="text-primary">
-# environment variables for postmaster process
-# This file has the same syntax as postgresql.conf:
-#  VARIABLE = simple_value
-#  VARIABLE2 = 'any value!'
-# I. e. you need to enclose any value which does not only consist of letters,
-# numbers, and '-', '_', '.' in single quotes. Shell commands are not
-# evaluated.
-POSTGIS_GDAL_ENABLED_DRIVERS = 'ENABLE_ALL'
-
-POSTGIS_ENABLE_OUTDB_RASTERS = 1
-
-<emphasis role="strong">GDAL_DISABLE_READDIR_ON_OPEN = 'TRUE'</emphasis>
-                    </programlisting>
-                </para>
-
-            </section>
-
-            <section xml:id="max_open_files">
-                <title>Maximum Number of Open Files</title>
-
-                <para>
-                    The maximum number of open files permitted by Linux and PostgreSQL are typically conservative (typically 1024 open files per process) given the assumption that the system is consumed by human users. For Out-DB Rasters, a single valid query can easily exceed this limit (e.g. a dataset of 10 year's worth of rasters with one raster for each day containing minimum and maximum temperatures and we want to know the absolute min and max value for a pixel in that dataset).
-                </para>
-
-                <para>
-                    The easiest change to make is the following PostgreSQL setting: <link xlink:href="https://www.postgresql.org/docs/current/static/runtime-config-resource.html#GUC-MAX-FILES-PER-PROCESS">max_files_per_process</link>. The default is set to 1000, which is far too low for Out-DB Rasters. A safe starting value could be 65536 but this really depends on your datasets and the queries run against those datasets. This setting can only be made on server start and probably only in the PostgreSQL configuration file (e.g. <emphasis>/etc/postgresql/POSTGRESQL_VERSION/CLUSTER_NAME/postgresql.conf</emphasis> in Ubuntu environments).
-
-                    <programlisting language="bash" role="text-primary">
-...
-# - Kernel Resource Usage -
-
-<emphasis role="strong">max_files_per_process = 65536</emphasis>           # min 25
-                                        # (change requires restart)
-...
-                    </programlisting>
-                </para>
-
-                <para>
-                    The major change to make is the Linux kernel's open files limits. There are two parts to this:
-                    <itemizedlist>
-                        <listitem>
-                            <para>Maximum number of open files for the entire system</para>
-                        </listitem>
-                        <listitem>
-                            <para>Maximum number of open files per process</para>
-                        </listitem>
-                    </itemizedlist>
-                </para>
-
-                <section xml:id="max_open_files_per_system">
-                    <title>Maximum number of open files for the entire system</title>
-
-                    <para>
-                        You can inspect the current maximum number of open files for the entire system with the following example:
-                    </para>
-
-                    <programlisting language="bash" role="text-primary">
-$ sysctl -a | grep fs.file-max
-fs.file-max = 131072
-                    </programlisting>
-
-                    <para>
-                        If the value returned is not large enough, add a file to <emphasis>/etc/sysctl.d/</emphasis> as per the following example:
-                    </para>
-
-                    <programlisting language="bash" role="text-primary">
-$ echo "fs.file-max = 6145324" &gt;&gt; /etc/sysctl.d/fs.conf
-
-$ cat /etc/sysctl.d/fs.conf
-fs.file-max = 6145324
-
-$ sysctl -p --system
-* Applying /etc/sysctl.d/fs.conf ...
-fs.file-max = 2097152
-* Applying /etc/sysctl.conf ...
-
-$ sysctl -a | grep fs.file-max
-fs.file-max = 6145324
-                    </programlisting>
-
-                </section>
-                <section xml:id="max_open_files_per_process">
-                    <title>Maximum number of open files per process</title>
-
-                    <para>
-                        We need to increase the maximum number of open files per process for the PostgreSQL server processes.
-                    </para>
-
-                    <para>
-                        To see what the current PostgreSQL service processes are using for maximum number of open files, do as per the following example (make sure to have PostgreSQL running):
-                    </para>
-
-                    <programlisting language="bash">$ ps aux | grep postgres</programlisting>
-                    <screen role="text-primary">
-postgres 31713  0.0  0.4 179012 17564 pts/0    S    Dec26   0:03 /home/dustymugs/devel/postgresql/sandbox/10/usr/local/bin/postgres -D /home/dustymugs/devel/postgresql/sandbox/10/pgdata
-postgres 31716  0.0  0.8 179776 33632 ?        Ss   Dec26   0:01 postgres: checkpointer process
-postgres 31717  0.0  0.2 179144  9416 ?        Ss   Dec26   0:05 postgres: writer process
-postgres 31718  0.0  0.2 179012  8708 ?        Ss   Dec26   0:06 postgres: wal writer process
-postgres 31719  0.0  0.1 179568  7252 ?        Ss   Dec26   0:03 postgres: autovacuum launcher process
-postgres 31720  0.0  0.1  34228  4124 ?        Ss   Dec26   0:09 postgres: stats collector process
-postgres 31721  0.0  0.1 179308  6052 ?        Ss   Dec26   0:00 postgres: bgworker: logical replication launcher</screen>
-                    <programlisting language="bash">$ cat /proc/31718/limits</programlisting>
-                    <screen role="text-primary">
-Limit                     Soft Limit           Hard Limit           Units
-Max cpu time              unlimited            unlimited            seconds
-Max file size             unlimited            unlimited            bytes
-Max data size             unlimited            unlimited            bytes
-Max stack size            8388608              unlimited            bytes
-Max core file size        0                    unlimited            bytes
-Max resident set          unlimited            unlimited            bytes
-Max processes             15738                15738                processes
-<emphasis role="strong">Max open files            1024                 4096                 files</emphasis>
-Max locked memory         65536                65536                bytes
-Max address space         unlimited            unlimited            bytes
-Max file locks            unlimited            unlimited            locks
-Max pending signals       15738                15738                signals
-Max msgqueue size         819200               819200               bytes
-Max nice priority         0                    0
-Max realtime priority     0                    0
-Max realtime timeout      unlimited            unlimited            us
-                    </screen>
-
-                    <para>
-                        In the example above, we inspected the open files limit for Process 31718. It doesn't matter which PostgreSQL process, any of them will do. The response we are interested in is <emphasis>Max open files</emphasis>.
-                    </para>
-
-                    <para>
-                        We want to increase <emphasis>Soft Limit</emphasis> and <emphasis>Hard Limit</emphasis> of <emphasis>Max open files</emphasis> to be greater than the value we specified for the PostgreSQL setting <varname>max_files_per_process</varname>.  In our example, we set <varname>max_files_per_process</varname> to 65536.
-                    </para>
-
-                    <para>
-                        In Ubuntu (and assuming you are using PostgreSQL's packages for Ubuntu), the easiest way to change the <emphasis>Soft Limit</emphasis> and <emphasis>Hard Limit</emphasis> is to edit <emphasis role="strong">/etc/init.d/postgresql</emphasis> (SysV) or <emphasis role="strong">/lib/systemd/system/postgresql*.service</emphasis> (systemd).
-                    </para>
-
-                    <para>
-                        Let's first address the SysV Ubuntu case where we add <emphasis role="strong">ulimit -H -n 262144</emphasis> and <emphasis role="strong">ulimit -n 131072</emphasis> to <emphasis role="strong">/etc/init.d/postgresql</emphasis>.
-                    </para>
-
-                    <programlisting language="bash" role="text-primary">
-...
-case "$1" in
-    start|stop|restart|reload)
-        if [ "$1" = "start" ]; then
-            create_socket_directory
-        fi
-    if [ -z "`pg_lsclusters -h`" ]; then
-        log_warning_msg 'No PostgreSQL clusters exist; see "man pg_createcluster"'
-        exit 0
-    fi
-<emphasis role="strong">
-    ulimit -H -n 262144
-    ulimit -n 131072
-</emphasis>
-    for v in $versions; do
-        $1 $v || EXIT=$?
-    done
-    exit ${EXIT:-0}
-        ;;
-    status)
-...
-</programlisting>
-
-                    <para>
-                        Now to address the systemd Ubuntu case. We will add <emphasis role="strong">LimitNOFILE=131072</emphasis> to every <emphasis role="strong">/lib/systemd/system/postgresql*.service</emphasis> file in the <emphasis role="strong">[Service]</emphasis> section.
-                    </para>
-
-                    <programlisting language="bash" role="text-primary">
-...
-[Service]
-<emphasis role="strong">
-LimitNOFILE=131072
-</emphasis>
-...
-
-[Install]
-WantedBy=multi-user.target
-...
-</programlisting>
-
-                    <para>
-                        After making the necessary systemd changes, make sure to reload the daemon
-                    </para>
-
-                    <programlisting language="bash" role="text-primary">systemctl daemon-reload</programlisting>
-
-                </section>
-
-            </section>
-
-        </section>
 
     </section>
 </chapter>
