@@ -4838,5 +4838,129 @@ class VisualExampleTest(unittest.TestCase):
             self.assertIn('height="402"', manifest_xml)
 
 
+class ScalarPsqlSessionTest(unittest.TestCase):
+    def setUp(self):
+        self.tester = ExampleTester.__new__(ExampleTester)
+
+    def _mock_popen(self, behavior):
+        """Return a Popen factory running `behavior(payload_line, proc)` in-process."""
+        import io
+        import threading
+
+        created = []
+
+        class FakeProc:
+            def __init__(self, cmd, **kwargs):
+                self.cmd = cmd
+                self.returncode = None
+                self._closed = False
+                self._lock = threading.Lock()
+                r_out, w_out = os.pipe()
+                r_err, w_err = os.pipe()
+                self.stdout = os.fdopen(r_out, "r", encoding="utf-8")
+                self.stderr = os.fdopen(r_err, "r", encoding="utf-8")
+                self._w_out = os.fdopen(w_out, "w", encoding="utf-8")
+                self._w_err = os.fdopen(w_err, "w", encoding="utf-8")
+                self.stdin = io.StringIO()
+                orig_flush = self.stdin.flush
+
+                def flush():
+                    orig_flush()
+                    data = self.stdin.getvalue()
+                    self.stdin.seek(0)
+                    self.stdin.truncate(0)
+                    if data:
+                        behavior(data, self)
+
+                self.stdin.flush = flush
+                created.append(self)
+
+            def emit_out(self, text):
+                self._w_out.write(text)
+                self._w_out.flush()
+
+            def emit_err(self, text):
+                self._w_err.write(text)
+                self._w_err.flush()
+
+            def finish(self, code=0):
+                with self._lock:
+                    if self._closed:
+                        return
+                    self._closed = True
+                    self.returncode = code
+                    for f in (self._w_out, self._w_err):
+                        try:
+                            f.close()
+                        except OSError:
+                            pass
+
+            def poll(self):
+                return self.returncode
+
+            def wait(self, timeout=None):
+                self.finish(0 if self.returncode is None else self.returncode)
+                return self.returncode
+
+            def terminate(self):
+                self.finish(-15)
+
+            def kill(self):
+                self.finish(-9)
+
+        def factory(cmd, **kwargs):
+            return FakeProc(cmd, **kwargs)
+
+        return factory, created
+
+    def test_scalar_scope_reuses_one_psql_process_and_closes_on_exit(self):
+        def behavior(data, proc):
+            for line in data.splitlines():
+                if line.startswith("\\echo "):
+                    proc.emit_out(line.split(" ", 1)[1] + "\n")
+                elif line.startswith("SELECT "):
+                    proc.emit_out(line[len("SELECT "):].strip() + "\n")
+
+        factory, procs = self._mock_popen(behavior)
+        with mock.patch("postgis_exampletest.subprocess.Popen", side_effect=factory):
+            with self.tester._scalar_psql_scope():
+                self.assertEqual("1", self.tester.run_psql_scalar("visdb", "SELECT 1"))
+                self.assertEqual("2", self.tester.run_psql_scalar("visdb", "SELECT 2"))
+                self.assertEqual(1, len(procs))
+            self.assertEqual(0, procs[0].poll())
+
+    def test_scalar_scope_recovers_after_sql_error(self):
+        def behavior(data, proc):
+            if "BAD" in data:
+                proc.emit_err("ERROR: syntax error\n")
+                proc.finish(3)
+                return
+            for line in data.splitlines():
+                if line.startswith("\\echo "):
+                    proc.emit_out(line.split(" ", 1)[1] + "\n")
+                elif line.startswith("SELECT "):
+                    proc.emit_out("ok\n")
+
+        factory, procs = self._mock_popen(behavior)
+        with mock.patch("postgis_exampletest.subprocess.Popen", side_effect=factory):
+            with self.tester._scalar_psql_scope():
+                with self.assertRaisesRegex(RuntimeError, "ERROR: syntax error"):
+                    self.tester.run_psql_scalar("visdb", "SELECT BAD")
+                self.assertEqual("ok", self.tester.run_psql_scalar("visdb", "SELECT 1"))
+                self.assertEqual(2, len(procs))
+
+    def test_scalar_scope_times_out_and_kills_stuck_session(self):
+        def behavior(data, proc):
+            pass
+
+        factory, procs = self._mock_popen(behavior)
+        with mock.patch("postgis_exampletest.subprocess.Popen", side_effect=factory):
+            with mock.patch.dict(os.environ, {"POSTGIS_EXAMPLETEST_SUBPROCESS_TIMEOUT": "0.05s"}):
+                with self.tester._scalar_psql_scope():
+                    with self.assertRaisesRegex(RuntimeError, "psql timed out after 0.05s while rendering a visual example"):
+                        self.tester.run_psql_scalar("visdb", "SELECT pg_sleep(1)")
+                    self.assertEqual(-9, procs[0].poll())
+
+
 if __name__ == "__main__":
     unittest.main()

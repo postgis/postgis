@@ -3,17 +3,22 @@
 import argparse
 import base64
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import contextmanager
 import hashlib
 import html
 import json
 import math
 import os
 from pathlib import Path
+import queue
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
+import time
+import uuid
 import xml.etree.ElementTree as ET
 
 from xml_tree import parse as parse_xml
@@ -239,6 +244,127 @@ class QueryRows(list):
         self.types = types or []
         self.visuals = visuals or []
         self.psql_output = psql_output
+
+
+class _ScalarPsqlSession:
+    """Reusable psql session for internal scalar queries within one worker thread."""
+
+    def __init__(self, database, env):
+        self.database = database
+        self.pgoptions = env.get("PGOPTIONS", "")
+        self.closed = False
+        self._seq = 0
+        self._stdout_queue = queue.Queue()
+        self._stderr_lock = threading.Lock()
+        self._stderr_lines = []
+        self._proc = subprocess.Popen(
+            ["psql", "-X", "-A", "-t", "-q", "-v", "ON_ERROR_STOP=1", "-d", database],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            bufsize=1,
+            env=env,
+        )
+        self._stdout_thread = threading.Thread(target=self._drain_stdout, daemon=True)
+        self._stderr_thread = threading.Thread(target=self._drain_stderr, daemon=True)
+        self._stdout_thread.start()
+        self._stderr_thread.start()
+
+    def _drain_stdout(self):
+        try:
+            for line in self._proc.stdout:
+                self._stdout_queue.put(line)
+        finally:
+            self._stdout_queue.put(None)
+
+    def _drain_stderr(self):
+        for line in self._proc.stderr:
+            with self._stderr_lock:
+                self._stderr_lines.append(line)
+
+    def _consume_stderr(self):
+        with self._stderr_lock:
+            text = "".join(self._stderr_lines)
+            self._stderr_lines.clear()
+            return text
+
+    def run(self, query, timeout=None):
+        if self.closed or self._proc.poll() is not None:
+            raise RuntimeError("psql scalar session is already closed")
+        self._seq += 1
+        sentinel = f"__POSTGIS_EXAMPLETEST_END_{self._seq}_{uuid.uuid4().hex}__"
+        sql = query.rstrip()
+        payload = f"{sql}\n\\echo {sentinel}\n" if sql.endswith(";") else f"{sql}\n;\n\\echo {sentinel}\n"
+        with self._stderr_lock:
+            self._stderr_lines.clear()
+        try:
+            self._proc.stdin.write(payload)
+            self._proc.stdin.flush()
+        except OSError as exc:
+            self.close()
+            raise RuntimeError(
+                f"psql failed while rendering a visual example:\n{self._consume_stderr()}"
+            ) from exc
+
+        lines = []
+        deadline = None if timeout is None else (time.monotonic() + timeout)
+        while True:
+            remaining = None if deadline is None else max(0.0, deadline - time.monotonic())
+            try:
+                line = self._stdout_queue.get(timeout=remaining)
+            except queue.Empty as exc:
+                self.close(force=True)
+                raise RuntimeError(
+                    f"psql timed out after {timeout:g}s while rendering a visual example"
+                ) from exc
+            if line is None:
+                self._proc.wait()
+                self._stderr_thread.join(timeout=1.0)
+                stderr_text = self._consume_stderr()
+                self.close()
+                raise RuntimeError(
+                    f"psql failed while rendering a visual example:\n{''.join(lines)}{stderr_text}"
+                )
+            if line.rstrip("\r\n") == sentinel:
+                return "".join(lines).strip()
+            lines.append(line)
+
+    def close(self, force=False):
+        if self.closed:
+            return
+        self.closed = True
+        try:
+            if self._proc.stdin and not self._proc.stdin.closed:
+                self._proc.stdin.close()
+        except OSError:
+            pass
+        if force and self._proc.poll() is None:
+            try:
+                self._proc.kill()
+            except OSError:
+                pass
+        elif self._proc.poll() is None:
+            try:
+                self._proc.wait(timeout=2.0)
+            except subprocess.TimeoutExpired:
+                self._proc.terminate()
+                try:
+                    self._proc.wait(timeout=2.0)
+                except subprocess.TimeoutExpired:
+                    self._proc.kill()
+                    self._proc.wait()
+        else:
+            self._proc.wait()
+        for pipe in (self._proc.stdout, self._proc.stderr):
+            try:
+                if pipe and not pipe.closed:
+                    pipe.close()
+            except OSError:
+                pass
+        self._stdout_thread.join(timeout=0.5)
+        self._stderr_thread.join(timeout=0.5)
 WKT_TYPES = (
     "POINT|LINESTRING|POLYGON|MULTIPOINT|MULTILINESTRING|MULTIPOLYGON|"
     "GEOMETRYCOLLECTION|CIRCULARSTRING|COMPOUNDCURVE|CURVEPOLYGON|"
@@ -355,6 +481,9 @@ class ExampleTester:
     # Class-level default so helpers keep working on instances built with
     # __new__ (the parser-only callers in the unit tests).
     disabled_capabilities = frozenset()
+    _scalar_thread_local = None
+    _scalar_sessions = None
+    _scalar_sessions_lock = None
 
     def __init__(self, xml_file, disabled_capabilities=()):
         self.xml_file = xml_file
@@ -2113,7 +2242,41 @@ class ExampleTester:
                     return False
         return True
 
+    @contextmanager
+    def _scalar_psql_scope(self):
+        # Reuse one psql connection per worker thread across the run so rendering
+        # hundreds of visual examples does not fork thousands of backends.
+        prev_local = self._scalar_thread_local
+        prev_sessions = self._scalar_sessions
+        prev_lock = self._scalar_sessions_lock
+        sessions = []
+        lock = threading.Lock()
+        self._scalar_thread_local = threading.local()
+        self._scalar_sessions = sessions
+        self._scalar_sessions_lock = lock
+        try:
+            yield
+        finally:
+            with lock:
+                for session in sessions:
+                    session.close()
+                sessions.clear()
+            self._scalar_thread_local = prev_local
+            self._scalar_sessions = prev_sessions
+            self._scalar_sessions_lock = prev_lock
+
     def run_examples(self, database, keep_going=False, render_dir=None, visual_only=False, jobs=1, visual_config=""):
+        with self._scalar_psql_scope():
+            self._run_examples_in_scope(
+                database,
+                keep_going=keep_going,
+                render_dir=render_dir,
+                visual_only=visual_only,
+                jobs=jobs,
+                visual_config=visual_config,
+            )
+
+    def _run_examples_in_scope(self, database, keep_going=False, render_dir=None, visual_only=False, jobs=1, visual_config=""):
         input_digest = visual_inputs_digest(self.xml_file, visual_config) if render_dir else None
         all_examples = self.examples()
         self.validate_visual_fixtures(database)
@@ -2362,6 +2525,29 @@ class ExampleTester:
         return actual
 
     def run_psql_scalar(self, database, query):
+        thread_local = getattr(self, "_scalar_thread_local", None)
+        if thread_local is not None:
+            env = self.psql_environment()
+            pgoptions = env.get("PGOPTIONS", "")
+            session = getattr(thread_local, "session", None)
+            if (
+                session is None
+                or session.closed
+                or session.database != database
+                or session.pgoptions != pgoptions
+            ):
+                if session is not None:
+                    session.close()
+                session = _ScalarPsqlSession(database, env)
+                thread_local.session = session
+                with self._scalar_sessions_lock:
+                    self._scalar_sessions.append(session)
+            try:
+                return session.run(query, timeout=self.psql_subprocess_timeout())
+            except RuntimeError:
+                if session.closed:
+                    thread_local.session = None
+                raise
         cmd = ["psql", "-X", "-A", "-t", "-v", "ON_ERROR_STOP=1", "-d", database]
         try:
             result = subprocess.run(
