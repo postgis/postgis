@@ -104,7 +104,9 @@ pixels are embedded in the generated SVG container rather than checked in as a
 manual screenshot.
 
 For a large visual input, put its SQL expression or raster file in
-`utils/docs/visual_example_fixtures/<name>.sql`, `<name>.png`, or `<name>.tif`, then reference
+`utils/docs/visual_example_fixtures/<name>.sql`, `<name>.png`, or `<name>.tif`
+(and document raster provenance/license in
+`utils/docs/visual_example_fixtures/SOURCES.md`), then reference
 it as `:visual_fixture_<name>`. The renderer expands the token only when it
 executes or inspects the query. PNG and GeoTIFF fixtures become
 `ST_FromGDALRaster(decode(...))` expressions. Check in real geographic raster

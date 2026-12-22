@@ -13,6 +13,24 @@ SELECT CASE
 		THEN 1
 	ELSE 0
 END;
+
+-- #2136. Read back a time series supplied in reverse chronological order.
+WITH slices(acquired, rast) AS (
+	SELECT day, ST_SetValue(ST_AddBand(
+		ST_MakeEmptyRaster(2, 2, 10, 20, 1, -1, 0, 0, 4326),
+		'16BSI'::text, val, -9999), 1, 2, 2, -9999)
+	FROM (VALUES (DATE '2020-02-01', 22), (DATE '2020-01-01', 11)) AS obs(day, val)
+), stacked AS (
+	SELECT ST_AddBand(NULL::raster, array_agg(rast ORDER BY acquired), 1) AS rast
+	FROM slices
+), roundtrip AS (
+	SELECT ST_FromGDALRaster(ST_AsGDALRaster(rast, 'GTiff')) AS rast FROM stacked
+)
+SELECT 'time slices', (ST_MetaData(rast)).*, ST_Value(rast, 1, 1, 1), ST_Value(rast, 2, 1, 1),
+	ST_Value(rast, 1, 2, 2) IS NULL, ST_Value(rast, 2, 2, 2) IS NULL,
+	ST_BandNoDataValue(rast, 1), ST_BandNoDataValue(rast, 2)
+FROM roundtrip;
+
 SELECT CASE
 	WHEN length(
 		ST_AsGDALRaster(

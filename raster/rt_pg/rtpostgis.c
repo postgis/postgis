@@ -225,6 +225,20 @@ rt_pg_free(void *ptr)
 	pfree(ptr);
 }
 
+static void *
+rt_pg_register_cleanup(const void *state, size_t size, void (*cleanup)(void *))
+{
+	/* Use context reset callbacks, including on Winnie where PG_TRY is unsafe. */
+	MemoryContextCallback *callback = palloc(MAXALIGN(sizeof(*callback)) + size);
+	void *owned = (char *)callback + MAXALIGN(sizeof(*callback));
+
+	memcpy(owned, state, size);
+	callback->func = cleanup;
+	callback->arg = owned;
+	MemoryContextRegisterResetCallback(CurrentMemoryContext, callback);
+	return owned;
+}
+
 static void rt_pg_error(const char *fmt, va_list ap) __attribute__((format(printf, 1, 0)));
 
 static void
@@ -807,6 +821,7 @@ _PG_init(void)
 	/* Install rtcore handlers */
 	rt_set_handlers_options(
 	    rt_pg_alloc, rt_pg_realloc, rt_pg_free, rt_pg_error, rt_pg_debug, rt_pg_notice, rt_pg_options);
+	rt_set_cleanup_registrar(rt_pg_register_cleanup);
 
 	/* Define custom GUC variables. */
 	if (postgis_guc_find_option("postgis.gdal_datapath"))
