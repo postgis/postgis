@@ -602,7 +602,7 @@ rtpg_assignHookGDALEnabledDrivers(const char *enabled_drivers, void *extra)
 
 	/* destroy the driver manager */
 	/* this is the only way to ensure GDAL_SKIP is recognized */
-	GDALDestroyDriverManager();
+	rt_util_gdal_destroy_driver_manager();
 	CPLSetConfigOption("GDAL_SKIP", NULL);
 
 	/* force wrapper function to call GDALAllRegister() */
@@ -735,7 +735,7 @@ rtpg_assignHookGDALEnabledDrivers(const char *enabled_drivers, void *extra)
 
 	/* destroy the driver manager */
 	/* this is the only way to ensure GDAL_SKIP is recognized */
-	GDALDestroyDriverManager();
+	rt_util_gdal_destroy_driver_manager();
 
 	/* set GDAL_SKIP */
 	POSTGIS_RT_DEBUGF(4, "gdal_skip = %s", gdal_skip);

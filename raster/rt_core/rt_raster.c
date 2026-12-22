@@ -1923,6 +1923,143 @@ rt_gdal_block_buffer_size(const char *caller, int width, int height, size_t pixe
 	return 1;
 }
 
+#if POSTGIS_GDAL_VERSION < 31100
+/*
+ * Older GDAL lacks native types for some PostGIS bands (8BSI before 3.7, 16BF before 3.11);
+ * populate a widened GDAL MEM band block-by-block instead of aliasing raw band memory.
+ */
+static bool
+_rti_gdal_mem_write_converted_band(rt_band rtband,
+				   GDALRasterBandH band,
+				   rt_pixtype pt,
+				   GDALDataType gdal_pt,
+				   uint32_t width,
+				   uint32_t height)
+{
+	uint32_t nXBlocks, nYBlocks;
+	int nXBlockSize, nYBlockSize;
+	uint32_t iXBlock, iYBlock;
+	size_t elem_size = (gdal_pt == GDT_Float32) ? sizeof(float) : sizeof(int16_t);
+	size_t valueslen = 0;
+	void *values = NULL;
+	double value = 0.;
+
+	GDALGetBlockSize(band, &nXBlockSize, &nYBlockSize);
+	if (!rt_gdal_block_buffer_size(__func__, nXBlockSize, nYBlockSize, elem_size, &valueslen))
+		return false;
+
+	nXBlocks = (width + (uint32_t)nXBlockSize - 1U) / (uint32_t)nXBlockSize;
+	nYBlocks = (height + (uint32_t)nYBlockSize - 1U) / (uint32_t)nYBlockSize;
+	RASTER_DEBUGF(4, "(nXBlockSize, nYBlockSize) = (%d, %d)", nXBlockSize, nYBlockSize);
+	RASTER_DEBUGF(4, "(nXBlocks, nYBlocks) = (%u, %u)", nXBlocks, nYBlocks);
+
+	values = rtalloc(valueslen);
+	if (NULL == values)
+	{
+		rterror("Could not allocate memory for GDAL band pixel values");
+		return false;
+	}
+
+	for (iYBlock = 0; iYBlock < nYBlocks; iYBlock++)
+	{
+		for (iXBlock = 0; iXBlock < nXBlocks; iXBlock++)
+		{
+			uint32_t x = iXBlock * (uint32_t)nXBlockSize;
+			uint32_t y = iYBlock * (uint32_t)nYBlockSize;
+			uint32_t nXValid = (x + (uint32_t)nXBlockSize > width) ? (width - x) : (uint32_t)nXBlockSize;
+			uint32_t nYValid = (y + (uint32_t)nYBlockSize > height) ? (height - y) : (uint32_t)nYBlockSize;
+			size_t z = 0;
+
+			memset(values, 0, valueslen);
+			for (uint32_t iY = y; iY < y + nYValid; iY++)
+			{
+				for (uint32_t iX = x; iX < x + nXValid; iX++)
+				{
+					if (!rt_band_get_pixel(rtband, (int)iX, (int)iY, &value, NULL))
+					{
+						rterror("Could not get pixel value to convert %s", rt_pixtype_name(pt));
+						rtdealloc(values);
+						return false;
+					}
+					if (gdal_pt == GDT_Float32)
+						((float *)values)[z++] = (float)value;
+					else
+						((int16_t *)values)[z++] = rt_util_clamp_to_16BSI(value);
+				}
+			}
+
+			if (GDALRasterIO(band,
+					 GF_Write,
+					 (int)x,
+					 (int)y,
+					 (int)nXValid,
+					 (int)nYValid,
+					 values,
+					 (int)nXValid,
+					 (int)nYValid,
+					 gdal_pt,
+					 0,
+					 0) != CE_None)
+			{
+				rterror("Could not write converted %s values to GDAL band", rt_pixtype_name(pt));
+				rtdealloc(values);
+				return false;
+			}
+		}
+	}
+
+	rtdealloc(values);
+	return true;
+}
+#endif
+
+struct _rti_gdal_mem_cleanup_state {
+	GDALDatasetH ds;
+	GDALDriverH drv;
+	int destroy_drv;
+	rt_gdal_cleanup_node gdal_node;
+};
+
+static void
+_rti_gdal_mem_cleanup(void *arg)
+{
+	struct _rti_gdal_mem_cleanup_state *state = arg;
+
+	if (!state)
+		return;
+	rt_util_gdal_unregister_open_cleanup(&state->gdal_node);
+	if (state->ds)
+	{
+		GDALClose(state->ds);
+		state->ds = NULL;
+	}
+	if (state->destroy_drv && state->drv)
+	{
+		GDALDestroyDriver(state->drv);
+		state->drv = NULL;
+		state->destroy_drv = 0;
+	}
+}
+
+static GDALDatasetH
+_rti_gdal_mem_fail(struct _rti_gdal_mem_cleanup_state *state,
+		   GDALDriverH *rtn_drv,
+		   int *destroy_rtn_drv,
+		   uint32_t *bandNums,
+		   int allocBandNums,
+		   int *excludeNodataValues,
+		   int allocNodataValues)
+{
+	if (allocBandNums)
+		rtdealloc(bandNums);
+	if (allocNodataValues)
+		rtdealloc(excludeNodataValues);
+	_rti_gdal_mem_cleanup(state);
+	*rtn_drv = NULL;
+	*destroy_rtn_drv = 0;
+	return NULL;
+}
+
 /**
  * Return GDAL dataset using GDAL MEM driver from raster.
  *
@@ -1960,6 +2097,7 @@ rt_raster_to_gdal_mem(rt_raster raster,
 	double nodata = 0.0;
 	int allocBandNums = 0;
 	int allocNodataValues = 0;
+	int destroy_drv = 0;
 
 	int i;
 	uint32_t numBands;
@@ -1967,11 +2105,14 @@ rt_raster_to_gdal_mem(rt_raster raster,
 	uint32_t height = 0;
 	rt_band rtband = NULL;
 	rt_pixtype pt = PT_END;
+	struct _rti_gdal_mem_cleanup_state cleanup_local = {0};
+	struct _rti_gdal_mem_cleanup_state *cleanup_state = NULL;
 
 	assert(NULL != raster);
 	assert(NULL != rtn_drv);
 	assert(NULL != destroy_rtn_drv);
 
+	*rtn_drv = NULL;
 	*destroy_rtn_drv = 0;
 
 	/* store raster in GDAL MEM raster */
@@ -1979,7 +2120,7 @@ rt_raster_to_gdal_mem(rt_raster raster,
 	{
 		RASTER_DEBUG(4, "Registering MEM driver");
 		GDALRegister_MEM();
-		*destroy_rtn_drv = 1;
+		destroy_drv = 1;
 	}
 	drv = GDALGetDriverByName("MEM");
 	if (NULL == drv)
@@ -1987,14 +2128,20 @@ rt_raster_to_gdal_mem(rt_raster raster,
 		rterror("Could not load the MEM GDAL driver");
 		return 0;
 	}
-	*rtn_drv = drv;
 
 	/* unload driver from GDAL driver manager */
-	if (*destroy_rtn_drv)
+	if (destroy_drv)
 	{
 		RASTER_DEBUG(4, "Deregistering MEM driver");
 		GDALDeregisterDriver(drv);
 	}
+
+	/* Register before GDALCreate and band pixel reads so rterror() longjmp closes ds/drv. */
+	cleanup_local.drv = drv;
+	cleanup_local.destroy_drv = destroy_drv;
+	cleanup_state = (struct _rti_gdal_mem_cleanup_state *)rt_register_cleanup(
+	    &cleanup_local, sizeof(cleanup_local), _rti_gdal_mem_cleanup);
+	rt_util_gdal_register_open_cleanup(&cleanup_state->gdal_node, _rti_gdal_mem_cleanup, cleanup_state);
 
 	width = rt_raster_get_width(raster);
 	height = rt_raster_get_height(raster);
@@ -2002,8 +2149,9 @@ rt_raster_to_gdal_mem(rt_raster raster,
 	if (NULL == ds)
 	{
 		rterror("Could not create a GDALDataset to convert into");
-		return 0;
+		return _rti_gdal_mem_fail(cleanup_state, rtn_drv, destroy_rtn_drv, NULL, 0, NULL, 0);
 	}
+	cleanup_state->ds = ds;
 
 	/* add geotransform */
 	rt_raster_get_geotransform_matrix(raster, gt);
@@ -2011,8 +2159,7 @@ rt_raster_to_gdal_mem(rt_raster raster,
 	if (cplerr != CE_None)
 	{
 		rterror("Could not set geotransformation");
-		GDALClose(ds);
-		return 0;
+		return _rti_gdal_mem_fail(cleanup_state, rtn_drv, destroy_rtn_drv, NULL, 0, NULL, 0);
 	}
 
 	/* set spatial reference */
@@ -2022,8 +2169,7 @@ rt_raster_to_gdal_mem(rt_raster raster,
 		if (_srs == NULL)
 		{
 			rterror("Could not convert srs to GDAL accepted format");
-			GDALClose(ds);
-			return 0;
+			return _rti_gdal_mem_fail(cleanup_state, rtn_drv, destroy_rtn_drv, NULL, 0, NULL, 0);
 		}
 
 		cplerr = GDALSetProjection(ds, _srs);
@@ -2031,8 +2177,7 @@ rt_raster_to_gdal_mem(rt_raster raster,
 		if (cplerr != CE_None)
 		{
 			rterror("Could not set projection");
-			GDALClose(ds);
-			return 0;
+			return _rti_gdal_mem_fail(cleanup_state, rtn_drv, destroy_rtn_drv, NULL, 0, NULL, 0);
 		}
 		RASTER_DEBUGF(3, "Projection set to: %s", GDALGetProjectionRef(ds));
 	}
@@ -2046,8 +2191,7 @@ rt_raster_to_gdal_mem(rt_raster raster,
 			if (bandNums[i] >= numBands)
 			{
 				rterror("The band index %d is invalid", bandNums[i]);
-				GDALClose(ds);
-				return 0;
+				return _rti_gdal_mem_fail(cleanup_state, rtn_drv, destroy_rtn_drv, NULL, 0, NULL, 0);
 			}
 		}
 	}
@@ -2058,8 +2202,7 @@ rt_raster_to_gdal_mem(rt_raster raster,
 		if (NULL == bandNums)
 		{
 			rterror("Could not allocate memory for band indices");
-			GDALClose(ds);
-			return 0;
+			return _rti_gdal_mem_fail(cleanup_state, rtn_drv, destroy_rtn_drv, NULL, 0, NULL, 0);
 		}
 		allocBandNums = 1;
 		for (i = 0; i < count; i++)
@@ -2073,8 +2216,8 @@ rt_raster_to_gdal_mem(rt_raster raster,
 		if (NULL == excludeNodataValues)
 		{
 			rterror("Could not allocate memory for NODATA flags");
-			GDALClose(ds);
-			return 0;
+			return _rti_gdal_mem_fail(
+			    cleanup_state, rtn_drv, destroy_rtn_drv, bandNums, allocBandNums, NULL, 0);
 		}
 		allocNodataValues = 1;
 		for (i = 0; i < count; i++)
@@ -2088,27 +2231,47 @@ rt_raster_to_gdal_mem(rt_raster raster,
 		if (NULL == rtband)
 		{
 			rterror("Could not get requested band index %d", bandNums[i]);
-			if (allocBandNums)
-				rtdealloc(bandNums);
-			if (allocNodataValues)
-				rtdealloc(excludeNodataValues);
-			GDALClose(ds);
-			return 0;
+			return _rti_gdal_mem_fail(cleanup_state,
+						  rtn_drv,
+						  destroy_rtn_drv,
+						  bandNums,
+						  allocBandNums,
+						  excludeNodataValues,
+						  allocNodataValues);
 		}
+
+		bool convert_band = false;
 
 		pt = rt_band_get_pixtype(rtband);
 		gdal_pt = rt_util_pixtype_to_gdal_datatype(pt);
+#if POSTGIS_GDAL_VERSION < 30700
+		if (pt == PT_8BSI)
+			convert_band = true;
+#endif
+#if POSTGIS_GDAL_VERSION < 31100
+		if (pt == PT_16BF)
+		{
+			gdal_pt = GDT_Float32;
+			convert_band = true;
+		}
+#endif
 		if (gdal_pt == GDT_Unknown)
 			rtwarn("rt_raster_to_gdal_mem: Unknown pixel type for band");
 
-		/*
-			For all pixel types other than PT_8BSI, set pointer to start of data
-		*/
-#if POSTGIS_GDAL_VERSION < 30700
-		if (pt != PT_8BSI)
+		if (!convert_band)
 		{
-#endif
 			pVoid = rt_band_get_data(rtband);
+			if (NULL == pVoid)
+			{
+				rterror("Could not retrieve band data");
+				return _rti_gdal_mem_fail(cleanup_state,
+							  rtn_drv,
+							  destroy_rtn_drv,
+							  bandNums,
+							  allocBandNums,
+							  excludeNodataValues,
+							  allocNodataValues);
+			}
 			RASTER_DEBUGF(4, "Band data is at pos %p", pVoid);
 
 			pszDataPointer = (char *)rtalloc(20 * sizeof(char));
@@ -2134,16 +2297,14 @@ rt_raster_to_gdal_mem(rt_raster raster,
 			if (GDALAddBand(ds, gdal_pt, apszOptions) == CE_Failure)
 			{
 				rterror("Could not add GDAL raster band");
-				if (allocBandNums)
-					rtdealloc(bandNums);
-				GDALClose(ds);
-				return 0;
+				return _rti_gdal_mem_fail(cleanup_state,
+							  rtn_drv,
+							  destroy_rtn_drv,
+							  bandNums,
+							  allocBandNums,
+							  excludeNodataValues,
+							  allocNodataValues);
 			}
-#if POSTGIS_GDAL_VERSION < 30700
-			/*
-				PT_8BSI is special as GDAL (prior to 3.7) has no equivalent pixel type.
-				Must convert 8BSI to 16BSI so create basic band
-			*/
 		}
 		else
 		{
@@ -2151,26 +2312,27 @@ rt_raster_to_gdal_mem(rt_raster raster,
 			if (GDALAddBand(ds, gdal_pt, NULL) == CE_Failure)
 			{
 				rterror("Could not add GDAL raster band");
-				if (allocBandNums)
-					rtdealloc(bandNums);
-				if (allocNodataValues)
-					rtdealloc(excludeNodataValues);
-				GDALClose(ds);
-				return 0;
+				return _rti_gdal_mem_fail(cleanup_state,
+							  rtn_drv,
+							  destroy_rtn_drv,
+							  bandNums,
+							  allocBandNums,
+							  excludeNodataValues,
+							  allocNodataValues);
 			}
 		}
-#endif
 
 		/* check band count */
 		if (GDALGetRasterCount(ds) != i + 1)
 		{
 			rterror("Error creating GDAL MEM raster band");
-			if (allocBandNums)
-				rtdealloc(bandNums);
-			if (allocNodataValues)
-				rtdealloc(excludeNodataValues);
-			GDALClose(ds);
-			return 0;
+			return _rti_gdal_mem_fail(cleanup_state,
+						  rtn_drv,
+						  destroy_rtn_drv,
+						  bandNums,
+						  allocBandNums,
+						  excludeNodataValues,
+						  allocNodataValues);
 		}
 
 		/* get new band */
@@ -2179,137 +2341,25 @@ rt_raster_to_gdal_mem(rt_raster raster,
 		if (NULL == band)
 		{
 			rterror("Could not get GDAL band for additional processing");
-			if (allocBandNums)
-				rtdealloc(bandNums);
-			if (allocNodataValues)
-				rtdealloc(excludeNodataValues);
-			GDALClose(ds);
-			return 0;
+			return _rti_gdal_mem_fail(cleanup_state,
+						  rtn_drv,
+						  destroy_rtn_drv,
+						  bandNums,
+						  allocBandNums,
+						  excludeNodataValues,
+						  allocNodataValues);
 		}
 
-#if POSTGIS_GDAL_VERSION < 30700
-
-		/* PT_8BSI requires manual setting of pixels */
-		if (pt == PT_8BSI)
+#if POSTGIS_GDAL_VERSION < 31100
+		if (convert_band && !_rti_gdal_mem_write_converted_band(rtband, band, pt, gdal_pt, width, height))
 		{
-			uint32_t nXBlocks, nYBlocks;
-			int nXBlockSize, nYBlockSize;
-			uint32_t iXBlock, iYBlock;
-			int nXValid, nYValid;
-			int iX, iY;
-			int iXMax, iYMax;
-
-			int x, y, z;
-			size_t valueslen = 0;
-			int16_t *values = NULL;
-			double value = 0.;
-
-			/* this makes use of GDAL's "natural" blocks */
-			GDALGetBlockSize(band, &nXBlockSize, &nYBlockSize);
-			if (!rt_gdal_block_buffer_size(__func__, nXBlockSize, nYBlockSize, sizeof(*values), &valueslen))
-			{
-				if (allocBandNums)
-					rtdealloc(bandNums);
-				if (allocNodataValues)
-					rtdealloc(excludeNodataValues);
-				GDALClose(ds);
-				return 0;
-			}
-			nXBlocks = (width + nXBlockSize - 1) / nXBlockSize;
-			nYBlocks = (height + nYBlockSize - 1) / nYBlockSize;
-			RASTER_DEBUGF(4, "(nXBlockSize, nYBlockSize) = (%d, %d)", nXBlockSize, nYBlockSize);
-			RASTER_DEBUGF(4, "(nXBlocks, nYBlocks) = (%d, %d)", nXBlocks, nYBlocks);
-
-			/* length is for the desired pixel type */
-			values = rtalloc(valueslen);
-			if (NULL == values)
-			{
-				rterror("Could not allocate memory for GDAL band pixel values");
-				if (allocBandNums)
-					rtdealloc(bandNums);
-				if (allocNodataValues)
-					rtdealloc(excludeNodataValues);
-				GDALClose(ds);
-				return 0;
-			}
-
-			for (iYBlock = 0; iYBlock < nYBlocks; iYBlock++)
-			{
-				for (iXBlock = 0; iXBlock < nXBlocks; iXBlock++)
-				{
-					memset(values, 0, valueslen);
-
-					x = iXBlock * nXBlockSize;
-					y = iYBlock * nYBlockSize;
-					RASTER_DEBUGF(4, "(iXBlock, iYBlock) = (%d, %d)", iXBlock, iYBlock);
-					RASTER_DEBUGF(4, "(x, y) = (%d, %d)", x, y);
-
-					/* valid block width */
-					if ((iXBlock + 1) * nXBlockSize > width)
-						nXValid = width - (iXBlock * nXBlockSize);
-					else
-						nXValid = nXBlockSize;
-
-					/* valid block height */
-					if ((iYBlock + 1) * nYBlockSize > height)
-						nYValid = height - (iYBlock * nYBlockSize);
-					else
-						nYValid = nYBlockSize;
-
-					RASTER_DEBUGF(4, "(nXValid, nYValid) = (%d, %d)", nXValid, nYValid);
-
-					/* convert 8BSI values to 16BSI */
-					z = 0;
-					iYMax = y + nYValid;
-					iXMax = x + nXValid;
-					for (iY = y; iY < iYMax; iY++)
-					{
-						for (iX = x; iX < iXMax; iX++)
-						{
-							if (!rt_band_get_pixel(rtband, iX, iY, &value, NULL))
-							{
-								rterror(
-								    "Could not get pixel value to convert from 8BSI to 16BSI");
-								rtdealloc(values);
-								if (allocBandNums)
-									rtdealloc(bandNums);
-								if (allocNodataValues)
-									rtdealloc(excludeNodataValues);
-								GDALClose(ds);
-								return 0;
-							}
-
-							values[z++] = rt_util_clamp_to_16BSI(value);
-						}
-					}
-
-					/* burn values */
-					if (GDALRasterIO(band,
-							 GF_Write,
-							 x,
-							 y,
-							 nXValid,
-							 nYValid,
-							 values,
-							 nXValid,
-							 nYValid,
-							 gdal_pt,
-							 0,
-							 0) != CE_None)
-					{
-						rterror("Could not write converted 8BSI to 16BSI values to GDAL band");
-						rtdealloc(values);
-						if (allocBandNums)
-							rtdealloc(bandNums);
-						if (allocNodataValues)
-							rtdealloc(excludeNodataValues);
-						GDALClose(ds);
-						return 0;
-					}
-				}
-			}
-
-			rtdealloc(values);
+			return _rti_gdal_mem_fail(cleanup_state,
+						  rtn_drv,
+						  destroy_rtn_drv,
+						  bandNums,
+						  allocBandNums,
+						  excludeNodataValues,
+						  allocNodataValues);
 		}
 #endif
 
@@ -2344,6 +2394,14 @@ rt_raster_to_gdal_mem(rt_raster raster,
 		rtdealloc(bandNums);
 	if (allocNodataValues)
 		rtdealloc(excludeNodataValues);
+
+	rt_util_gdal_unregister_open_cleanup(&cleanup_state->gdal_node);
+	cleanup_state->ds = NULL;
+	cleanup_state->drv = NULL;
+	cleanup_state->destroy_drv = 0;
+
+	*rtn_drv = drv;
+	*destroy_rtn_drv = destroy_drv;
 
 	return ds;
 }
@@ -2523,8 +2581,8 @@ rt_raster_from_gdal_dataset(GDALDatasetH ds)
 		RASTER_DEBUGF(3, "(hasnodata, nodataval) = (%d, %f)", hasnodata, nodataval);
 
 		/* create band object */
-		idx = rt_raster_generate_new_band(
-		    rast, pt, (hasnodata ? nodataval : 0), hasnodata, nodataval, rt_raster_get_num_bands(rast));
+		idx = hasnodata ? rt_raster_generate_nodata_band(rast, pt, nodataval, rt_raster_get_num_bands(rast))
+				: rt_raster_generate_new_band(rast, pt, 0, 0, 0, rt_raster_get_num_bands(rast));
 		if (idx < 0)
 		{
 			rterror("Could not allocate memory for raster band");

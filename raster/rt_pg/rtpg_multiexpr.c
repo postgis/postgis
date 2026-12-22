@@ -2432,17 +2432,20 @@ rtpg_pixeltable_expand_rasters(ArrayType *array, rt_extenttype extenttype, rt_ra
 
 	for (uint32_t i = 0; i < ra.num_rasts; i++)
 	{
+		uint32_t nb;
+
 		if (ra.isempty[i])
 			continue;
-		if (total_bands > UINT16_MAX - ra.nbands[i])
+		nb = (uint32_t)ra.nbands[i];
+		if (total_bands > (uint32_t)UINT16_MAX - nb)
 		{
-			uint32_t over = total_bands + ra.nbands[i];
+			uint32_t over = total_bands + nb;
 			rtpg_raster_array_destroy(&ra);
 			ereport(ERROR,
 				(errcode(ERRCODE_PROGRAM_LIMIT_EXCEEDED),
 				 errmsg("RASTER_pixelTableRasters: Too many bands (%u > %u)", over, UINT16_MAX)));
 		}
-		total_bands += ra.nbands[i];
+		total_bands += nb;
 	}
 
 	if (total_bands == 0 ||

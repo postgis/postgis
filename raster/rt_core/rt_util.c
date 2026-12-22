@@ -581,6 +581,56 @@ rt_util_gdal_configured(void)
 /*
 	register all GDAL drivers
 */
+static rt_gdal_cleanup_node *gdal_open_cleanups = NULL;
+
+void
+rt_util_gdal_register_open_cleanup(rt_gdal_cleanup_node *node, void (*cleanup)(void *), void *arg)
+{
+	if (!node || node->registered)
+		return;
+	node->cleanup = cleanup;
+	node->arg = arg;
+	node->prev = NULL;
+	node->next = gdal_open_cleanups;
+	if (gdal_open_cleanups)
+		gdal_open_cleanups->prev = node;
+	gdal_open_cleanups = node;
+	node->registered = true;
+}
+
+void
+rt_util_gdal_unregister_open_cleanup(rt_gdal_cleanup_node *node)
+{
+	if (!node || !node->registered)
+		return;
+	if (node->prev)
+		node->prev->next = node->next;
+	else
+		gdal_open_cleanups = node->next;
+	if (node->next)
+		node->next->prev = node->prev;
+	node->prev = NULL;
+	node->next = NULL;
+	node->registered = false;
+}
+
+void
+rt_util_gdal_destroy_driver_manager(void)
+{
+	/* Close tracked VRT/MEM handles before GDALDestroyDriverManager() tears down their sources. */
+	while (gdal_open_cleanups)
+	{
+		rt_gdal_cleanup_node *node = gdal_open_cleanups;
+		void (*cleanup)(void *) = node->cleanup;
+		void *arg = node->arg;
+
+		rt_util_gdal_unregister_open_cleanup(node);
+		if (cleanup)
+			cleanup(arg);
+	}
+	GDALDestroyDriverManager();
+}
+
 int
 rt_util_gdal_register_all(int force_register_all)
 {

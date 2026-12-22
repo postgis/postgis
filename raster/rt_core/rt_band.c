@@ -473,8 +473,8 @@ rt_band_duplicate(rt_band band)
 		rtn = rt_band_new_offline(band->width,
 					  band->height,
 					  band->pixtype,
-					  band->hasnodata,
-					  band->nodataval,
+					  0,
+					  0.0,
 					  band->data.offline.bandNum,
 					  (const char *)band->data.offline.path);
 	}
@@ -494,12 +494,19 @@ rt_band_duplicate(rt_band band)
 		}
 		memcpy(data, band->data.mem, datasize);
 
-		rtn = rt_band_new_inline(
-		    band->width, band->height, band->pixtype, band->hasnodata, band->nodataval, data);
+		rtn = rt_band_new_inline(band->width, band->height, band->pixtype, 0, 0.0, data);
 		if (rtn)
 			rt_band_set_ownsdata_flag(rtn, 1);
 		else
 			rtdealloc(data);
+	}
+
+	/* Preserve exact floating NoData markers (+/-INF, subnormals, -0.0) already validated on band. */
+	if (rtn && band->hasnodata)
+	{
+		rtn->hasnodata = 1;
+		rtn->nodataval = band->nodataval;
+		rtn->isnodata = band->isnodata;
 	}
 
 	if (!rtn)
@@ -607,6 +614,7 @@ rt_band_get_data(rt_band band)
 typedef struct rt_offline_datasets {
 	GDALDatasetH source;
 	VRTDatasetH view;
+	rt_gdal_cleanup_node gdal_node;
 } rt_offline_datasets;
 
 static void
@@ -614,6 +622,7 @@ rt_close_offline_datasets(void *arg)
 {
 	rt_offline_datasets *datasets = arg;
 
+	rt_util_gdal_unregister_open_cleanup(&datasets->gdal_node);
 	if (!datasets->view && !datasets->source)
 		return;
 
@@ -702,12 +711,14 @@ rt_band_load_offline_data(rt_band band)
 		return false;
 	}
 
-	/* Register before opening either dataset so PostgreSQL ERROR can release both. */
+	/* Register before opening either dataset so PostgreSQL ERROR or GUC reset can release both. */
 	datasets = rt_register_cleanup(&local, sizeof(local), rt_close_offline_datasets);
+	rt_util_gdal_register_open_cleanup(&datasets->gdal_node, rt_close_offline_datasets, datasets);
 	rt_util_gdal_register_all(0);
 	datasets->source = rt_util_gdal_open_outdb(band->data.offline.path, GA_ReadOnly, 1);
 	if (datasets->source == NULL)
 	{
+		rt_close_offline_datasets(datasets);
 		rterror("Cannot open offline raster: %s", band->data.offline.path);
 		return false;
 	}

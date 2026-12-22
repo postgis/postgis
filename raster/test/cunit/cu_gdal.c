@@ -1467,6 +1467,181 @@ test_gdal_warp_rasterio_fastpath(void)
 		cu_free_raster(src);
 	}
 
+	/* PT_16BF border pixel copied manually when grid starts just before source extent */
+	{
+		rt_raster src = rt_raster_new(3, 3);
+		rt_raster grid = rt_raster_new(3, 3);
+		rt_band b;
+		rt_raster out;
+		double v = 0.0;
+		bool nd = false;
+
+		CU_ASSERT_FATAL(src != NULL && grid != NULL);
+		rt_raster_set_offsets(src, 0.0, 3.0);
+		rt_raster_set_scale(src, 1.0, -1.0);
+		b = cu_add_band(src, PT_16BF, 1, -99.0);
+		CU_ASSERT_FATAL(b != NULL);
+		for (int y = 0; y < 3; y++)
+			for (int x = 0; x < 3; x++)
+				CU_ASSERT_TRUE(rt_band_set_pixel(b, x, y, 1.5 + x + y * 3, NULL));
+
+		rt_raster_set_offsets(grid, -0.3, 3.0);
+		rt_raster_set_scale(grid, 1.0, -1.0);
+
+		out = rt_raster_gdal_warp_to_grid(src, grid, NULL, NULL, GRA_NearestNeighbour, 0.125);
+		CU_ASSERT_FATAL(out != NULL);
+		CU_ASSERT_TRUE(rt_band_get_pixel(rt_raster_get_band(out, 0), 0, 0, &v, &nd));
+		CU_ASSERT_FALSE(nd);
+		CU_ASSERT_DOUBLE_EQUAL(v, 1.5, 1e-3);
+		CU_ASSERT_TRUE(rt_band_get_pixel(rt_raster_get_band(out, 0), 2, 2, &v, &nd));
+		CU_ASSERT_FALSE(nd);
+		CU_ASSERT_DOUBLE_EQUAL(v, 9.5, 1e-3);
+
+		cu_free_raster(out);
+		rt_raster_destroy(grid);
+		cu_free_raster(src);
+	}
+
+	/*
+	 * PT_16BF extreme nodata markers (+INF, -INF, subnormal 2^-24) must stay exact
+	 * across RasterIO fastpath (!full_cover) and skewed WarpedVRT readback on
+	 * single-band and mixed-band (with no-nodata band) rasters.
+	 */
+	{
+		const double markers[] = {INFINITY, -INFINITY, pow(2.0, -24)};
+		rt_raster fast_grid = rt_raster_new(5, 5);
+		rt_raster vrt_grid = rt_raster_new(5, 5);
+		CU_ASSERT_FATAL(fast_grid != NULL && vrt_grid != NULL);
+		rt_raster_set_offsets(fast_grid, -1.0, 4.0);
+		rt_raster_set_scale(fast_grid, 1.0, -1.0);
+		rt_raster_set_offsets(vrt_grid, -1.0, 4.0);
+		rt_raster_set_scale(vrt_grid, 1.0, -1.0);
+		rt_raster_set_skews(vrt_grid, 0.01, 0.0); /* skew forces WarpedVRT instead of RasterIO */
+
+		for (int mixed = 0; mixed < 2; mixed++)
+		{
+			for (size_t m = 0; m < sizeof(markers) / sizeof(markers[0]); m++)
+			{
+				double nodata = markers[m];
+				rt_raster src = rt_raster_new(3, 3);
+				int bidx;
+				rt_band sb;
+
+				CU_ASSERT_FATAL(src != NULL);
+				rt_raster_set_offsets(src, 0.0, 3.0);
+				rt_raster_set_scale(src, 1.0, -1.0);
+				bidx = rt_raster_generate_nodata_band(src, PT_16BF, nodata, 0);
+				CU_ASSERT_FATAL(bidx == 0);
+				sb = rt_raster_get_band(src, 0);
+				CU_ASSERT_FATAL(sb != NULL);
+				CU_ASSERT_TRUE(rt_band_set_pixel(sb, 1, 1, 1.5, NULL));
+
+				if (mixed)
+				{
+					rt_band sb1 = cu_add_band(src, PT_16BF, 0, 0.0);
+					CU_ASSERT_FATAL(sb1 != NULL);
+					CU_ASSERT_TRUE(rt_band_set_pixel(sb1, 1, 1, 2.5, NULL));
+				}
+
+				for (int use_vrt = 0; use_vrt < 2; use_vrt++)
+				{
+					rt_raster grid = use_vrt ? vrt_grid : fast_grid;
+					rt_raster out = rt_raster_gdal_warp_to_grid(
+					    src, grid, NULL, NULL, GRA_NearestNeighbour, 0.125);
+					rt_band ob;
+					double got_nd = 0.0, v = 0.0;
+					bool isnd = false;
+					GDALDriverH drv = NULL;
+					int destroy_drv = 0;
+					GDALDatasetH ds;
+					GDALRasterBandH gb, mb;
+					uint8_t mask[25] = {0};
+
+					CU_ASSERT_FATAL(out != NULL);
+					ob = rt_raster_get_band(out, 0);
+					CU_ASSERT_FATAL(ob != NULL);
+					CU_ASSERT_TRUE(rt_band_get_hasnodata_flag(ob) != FALSE);
+					CU_ASSERT_TRUE(rt_band_get_nodata(ob, &got_nd));
+					if (isinf(nodata))
+					{
+						CU_ASSERT_TRUE(isinf(got_nd));
+						CU_ASSERT_EQUAL(signbit(got_nd) ? 1 : 0, signbit(nodata) ? 1 : 0);
+					}
+					else
+					{
+						CU_ASSERT_DOUBLE_EQUAL(got_nd, nodata, 0.0);
+					}
+
+					CU_ASSERT_TRUE(rt_band_get_pixel(ob, 0, 0, &v, &isnd));
+					CU_ASSERT_TRUE(isnd);
+					CU_ASSERT_TRUE(rt_band_get_pixel(ob, 1, 1, &v, &isnd));
+					CU_ASSERT_TRUE(isnd);
+					CU_ASSERT_TRUE(rt_band_get_pixel(ob, 2, 2, &v, &isnd));
+					CU_ASSERT_FALSE(isnd);
+					CU_ASSERT_DOUBLE_EQUAL(v, 1.5, 1e-3);
+
+					ds = rt_raster_to_gdal_mem(out, NULL, NULL, NULL, 0, &drv, &destroy_drv);
+					CU_ASSERT_FATAL(ds != NULL);
+					gb = GDALGetRasterBand(ds, 1);
+					CU_ASSERT_FATAL(gb != NULL);
+					mb = GDALGetMaskBand(gb);
+					CU_ASSERT_FATAL(mb != NULL);
+					CU_ASSERT_EQUAL(
+					    GDALRasterIO(mb, GF_Read, 0, 0, 5, 5, mask, 5, 5, GDT_Byte, 0, 0), CE_None);
+					CU_ASSERT_EQUAL(mask[0 * 5 + 0], 0);
+					CU_ASSERT_EQUAL(mask[1 * 5 + 1], 0);
+					CU_ASSERT_EQUAL(mask[2 * 5 + 2], 255);
+
+					if (mixed)
+					{
+						rt_band ob1 = rt_raster_get_band(out, 1);
+						CU_ASSERT_FATAL(ob1 != NULL);
+						CU_ASSERT_FALSE(rt_band_get_hasnodata_flag(ob1) != FALSE);
+						CU_ASSERT_TRUE(rt_band_get_pixel(ob1, 0, 0, &v, &isnd));
+						CU_ASSERT_FALSE(isnd);
+						CU_ASSERT_DOUBLE_EQUAL(v, 0.0, 1e-6);
+						CU_ASSERT_TRUE(rt_band_get_pixel(ob1, 2, 2, &v, &isnd));
+						CU_ASSERT_FALSE(isnd);
+						CU_ASSERT_DOUBLE_EQUAL(v, 2.5, 1e-3);
+					}
+
+					GDALClose(ds);
+					if (destroy_drv && drv)
+						GDALDestroyDriver(drv);
+					cu_free_raster(out);
+				}
+
+				cu_free_raster(src);
+			}
+		}
+
+		rt_raster_destroy(fast_grid);
+		rt_raster_destroy(vrt_grid);
+	}
+
+	/* Failing offline band reads inside rt_raster_to_gdal_mem must not publish MEM driver ownership. */
+	{
+		static const rt_pixtype off_pts[] = {PT_8BUI, PT_16BF};
+		for (size_t i = 0; i < sizeof(off_pts) / sizeof(off_pts[0]); i++)
+		{
+			rt_raster r = rt_raster_new(2, 2);
+			rt_band b = rt_band_new_offline(2, 2, off_pts[i], 0, 0.0, 0, "/nonexistent_cu_offline.tif");
+			GDALDriverH drv = (GDALDriverH)(uintptr_t)0x1;
+			int destroy_drv = 99;
+			GDALDatasetH ds;
+
+			CU_ASSERT_FATAL(r != NULL && b != NULL);
+			CU_ASSERT_EQUAL(rt_raster_add_band(r, b, 0), 0);
+
+			ds = rt_raster_to_gdal_mem(r, NULL, NULL, NULL, 0, &drv, &destroy_drv);
+			CU_ASSERT_PTR_NULL(ds);
+			CU_ASSERT_PTR_NULL(drv);
+			CU_ASSERT_EQUAL(destroy_drv, 0);
+
+			cu_free_raster(r);
+		}
+	}
+
 	/* 64BF Average (and RMS on GDAL >= 3.3) with nodata and NaN */
 	{
 		rt_raster src = rt_raster_new(4, 4);
