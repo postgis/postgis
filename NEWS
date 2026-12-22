@@ -1153,7 +1153,7 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           Tiger Data, Darafei Praliaskouski)
  - GT-1044, ST_AsGeobuf handles empty polygon rings (Aleksander Alekseev /
           Tiger Data, Darafei Praliaskouski)
- - GT-848, [geography] Skip empty members in ST_Centroid, ST_DWithin,
+ - GT-848, [geography] Skip empty members in ST_DWithin,
           ST_Intersects, ST_DistanceSpheroid and ST_DistanceSphere with a radius
           (reported by Sven Klemm / Tiger Data; fixed by Darafei Praliaskouski)
  - GT-1022, [geography] Skip empty members when computing ST_Centroid
