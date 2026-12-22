@@ -954,10 +954,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           sequences (reported by Arunachalam TKS / Microsoft, Sven Klemm /
           Tiger Data; fixed by Aleksander Alekseev / Tiger Data,
           Darafei Praliaskouski)
- - GT-1045, [topology] ValidateTopology, ValidateTopologyRelation and AsTopoJSON
-          refuse a topology schema that roles outside the caller's membership
-          can write to (reported by Arunachalam TKS / Microsoft, Sven Klemm /
-          Tiger Data; fixed by Darafei Praliaskouski)
+ - GT-1045, [topology] ValidateTopology, ValidateTopologyRelation and
+          AsTopoJSON keep topology schemas out of function search_path
+          (reported by Arunachalam TKS / Microsoft, Sven Klemm / Tiger Data;
+          fixed by Darafei Praliaskouski)
  - GT-983, [srs] ST_GeomFromGML resolves spatial references from the PostGIS
           schema, independent of the caller's search_path (Aleksander Alekseev /
           Tiger Data, Darafei Praliaskouski)
@@ -1159,7 +1159,7 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           Tiger Data, Darafei Praliaskouski)
  - GT-1044, ST_AsGeobuf handles empty polygon rings (Aleksander Alekseev /
           Tiger Data, Darafei Praliaskouski)
- - GT-848, [geography] Skip empty members in ST_Centroid, ST_DWithin,
+ - GT-848, [geography] Skip empty members in ST_DWithin,
           ST_Intersects, ST_DistanceSpheroid and ST_DistanceSphere with a radius
           (reported by Sven Klemm / Tiger Data; fixed by Darafei Praliaskouski)
  - GT-1022, [geography] Skip empty members when computing ST_Centroid
