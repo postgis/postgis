@@ -762,7 +762,7 @@ lwlatlon_precise_seconds(double fraction, double *degrees, double *minutes, int 
 	unsigned shift = DBL_MANT_DIG - exponent - 4;
 	unsigned whole = shift < 64 ? numerator >> shift : 0;
 	unsigned seconds = whole % 60;
-	char digits[WORK_SIZE];
+	char digits[WORK_SIZE] = {0};
 	const char *point = localeconv()->decimal_point;
 	size_t point_length = strlen(point);
 	int length;
@@ -798,7 +798,7 @@ lwlatlon_precise_seconds(double fraction, double *degrees, double *minutes, int 
 
 		for (unsigned j = 0; j + 1 < limbs && !tail; j++)
 			tail = rem[j];
-		if (tail || ((digits[i] - '0') & 1))
+		if (tail || (i >= 0 ? ((digits[i] - '0') & 1) : (seconds & 1)))
 		{
 			for (; i >= 0 && digits[i] == '9'; i--)
 				digits[i] = '0';
@@ -809,7 +809,8 @@ lwlatlon_precise_seconds(double fraction, double *degrees, double *minutes, int 
 		}
 	}
 
-	*minutes = whole / 60;
+	unsigned mins = whole / 60;
+	*minutes = mins;
 	if (seconds == 60)
 	{
 		seconds = 0;
@@ -828,7 +829,8 @@ lwlatlon_precise_seconds(double fraction, double *degrees, double *minutes, int 
 		lwerror("Bad format, seconds (SS.SSS) number of digits was greater than our working limit.");
 		return;
 	}
-	memcpy(output + length, digits, precision);
+	if (precision > 0)
+		memcpy(output + length, digits, precision);
 	output[length + precision] = '\0';
 }
 
@@ -1344,7 +1346,7 @@ lwlatlon_template_match(LATLON_TEMPLATE *state, const char *format, const char *
 			{
 				const char *decimal = localeconv()->decimal_point;
 				size_t decimal_len = strlen(decimal);
-				if (!decimal_len || strncmp(end, decimal, decimal_len))
+				if (!decimal_len || strncmp(end, decimal, decimal_len) != 0)
 					continue;
 				end += decimal_len;
 				bool valid = true;
@@ -1497,10 +1499,12 @@ lwpoint_to_latlon(const LWPOINT *pt, const char *format)
 	if (NULL == pt)
 	{
 		lwerror("Cannot convert a null point into formatted text.");
+		return NULL;
 	}
 	if (lwgeom_is_empty((LWGEOM *)pt))
 	{
 		lwerror("Cannot convert an empty point into formatted text.");
+		return NULL;
 	}
 	p = getPoint2d_cp(pt->point, 0);
 	return lwdoubles_to_latlon(p->y, p->x, format);

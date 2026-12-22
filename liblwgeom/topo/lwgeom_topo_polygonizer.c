@@ -31,14 +31,14 @@
 /*#define POSTGIS_DEBUG_LEVEL 1*/
 #include "lwgeom_log.h"
 
+#include <float.h>
+#include <gmp.h>
+#include <math.h>
+
 #include "liblwgeom_internal.h"
 #include "liblwgeom_topo_internal.h"
 
 #include "lwgeom_geos.h"
-
-#include <float.h>
-#include <gmp.h>
-#include <math.h>
 
 /* An array of pointers to EDGERING structures */
 typedef struct LWT_ISO_EDGE_TABLE_T {
@@ -62,13 +62,11 @@ compare_iso_edges_by_id(const void *si1, const void *si2)
 static LWT_ISO_EDGE *
 _lwt_getIsoEdgeById(LWT_ISO_EDGE_TABLE *tab, LWT_ELEMID id)
 {
-  LWT_ISO_EDGE key;
-  key.edge_id = id;
+	LWT_ISO_EDGE key = {0};
+	key.edge_id = id;
 
-  void *match = bsearch( &key, tab->edges, tab->size,
-                     sizeof(LWT_ISO_EDGE),
-                     compare_iso_edges_by_id);
-  return match;
+	void *match = bsearch(&key, tab->edges, tab->size, sizeof(LWT_ISO_EDGE), compare_iso_edges_by_id);
+	return match;
 }
 
 typedef struct LWT_EDGERING_ELEM_T {
@@ -849,11 +847,11 @@ _lwt_EdgeRingCrossingCount(const POINT2D *p, LWT_EDGERING_POINT_ITERATOR *it)
 	LWDEBUGF(3, "_lwt_EdgeRingCrossingCount returning %d", cn);
 
 #ifndef RELAX
-  if ( memcmp(&v1, &v0, sizeof(POINT2D)) )
-  {
-	  lwerror("V[n] != V[0] (%g %g != %g %g)", v1.x, v1.y, v0.x, v0.y);
-	  return -1;
-  }
+	if (memcmp(&v1, &v0, sizeof(POINT2D)) != 0)
+	{
+		lwerror("V[n] != V[0] (%g %g != %g %g)", v1.x, v1.y, v0.x, v0.y);
+		return -1;
+	}
 #endif
 
   return cn;

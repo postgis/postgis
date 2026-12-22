@@ -42,11 +42,11 @@ test_band_metadata(void)
 
 	/* inline band */
 	data = rtalloc(sizeof(uint8_t) * width * height);
-	CU_ASSERT(data != NULL);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(data);
 	memset(data, 0, sizeof(uint8_t) * width * height);
 
 	band = rt_band_new_inline(width, height, PT_8BUI, 0, 0, data);
-	CU_ASSERT(band != NULL);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(band);
 
 	/* isoffline */
 	CU_ASSERT(!rt_band_is_offline(band));
@@ -100,7 +100,7 @@ test_band_metadata(void)
 	width = 10;
 	height = 10;
 	band = rt_band_new_offline(width, height, PT_8BUI, 0, 0, 2, path);
-	CU_ASSERT(band != NULL);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(band);
 
 	rast = rt_raster_new(width, height);
 	CU_ASSERT(rast != NULL);
@@ -269,11 +269,11 @@ test_band_pixtype_1BB(void)
 
 	/* inline band */
 	data = rtalloc(rt_pixtype_size(pixtype) * width * height);
-	CU_ASSERT(data != NULL);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(data);
 	memset(data, 0, rt_pixtype_size(pixtype) * width * height);
 
 	band = rt_band_new_inline(width, height, pixtype, 0, 0, data);
-	CU_ASSERT(band != NULL);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(band);
 	rt_band_set_ownsdata_flag(band, 1);
 	CU_ASSERT(rt_band_get_ownsdata_flag(band));
 
@@ -342,11 +342,11 @@ test_band_pixtype_2BUI(void)
 
 	/* inline band */
 	data = rtalloc(rt_pixtype_size(pixtype) * width * height);
-	CU_ASSERT(data != NULL);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(data);
 	memset(data, 0, rt_pixtype_size(pixtype) * width * height);
 
 	band = rt_band_new_inline(width, height, pixtype, 0, 0, data);
-	CU_ASSERT(band != NULL);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(band);
 	rt_band_set_ownsdata_flag(band, 1);
 	CU_ASSERT(rt_band_get_ownsdata_flag(band));
 
@@ -433,11 +433,11 @@ test_band_pixtype_4BUI(void)
 
 	/* inline band */
 	data = rtalloc(rt_pixtype_size(pixtype) * width * height);
-	CU_ASSERT(data != NULL);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(data);
 	memset(data, 0, rt_pixtype_size(pixtype) * width * height);
 
 	band = rt_band_new_inline(width, height, pixtype, 0, 0, data);
-	CU_ASSERT(band != NULL);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(band);
 	rt_band_set_ownsdata_flag(band, 1);
 	CU_ASSERT(rt_band_get_ownsdata_flag(band));
 
@@ -538,11 +538,11 @@ test_band_pixtype_8BUI(void)
 
 	/* inline band */
 	data = rtalloc(rt_pixtype_size(pixtype) * width * height);
-	CU_ASSERT(data != NULL);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(data);
 	memset(data, 0, rt_pixtype_size(pixtype) * width * height);
 
 	band = rt_band_new_inline(width, height, pixtype, 0, 0, data);
-	CU_ASSERT(band != NULL);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(band);
 	rt_band_set_ownsdata_flag(band, 1);
 	CU_ASSERT(rt_band_get_ownsdata_flag(band));
 
@@ -645,11 +645,11 @@ test_band_pixtype_8BSI(void)
 
 	/* inline band */
 	data = rtalloc(rt_pixtype_size(pixtype) * width * height);
-	CU_ASSERT(data != NULL);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(data);
 	memset(data, 0, rt_pixtype_size(pixtype) * width * height);
 
 	band = rt_band_new_inline(width, height, pixtype, 0, 0, data);
-	CU_ASSERT(band != NULL);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(band);
 	rt_band_set_ownsdata_flag(band, 1);
 	CU_ASSERT(rt_band_get_ownsdata_flag(band));
 
@@ -776,11 +776,11 @@ test_band_pixtype_16BUI(void)
 
 	/* inline band */
 	data = rtalloc(rt_pixtype_size(pixtype) * width * height);
-	CU_ASSERT(data != NULL);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(data);
 	memset(data, 0, rt_pixtype_size(pixtype) * width * height);
 
 	band = rt_band_new_inline(width, height, pixtype, 0, 0, data);
-	CU_ASSERT(band != NULL);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(band);
 	rt_band_set_ownsdata_flag(band, 1);
 	CU_ASSERT(rt_band_get_ownsdata_flag(band));
 
@@ -864,11 +864,11 @@ test_band_pixtype_16BSI(void)
 
 	/* inline band */
 	data = rtalloc(rt_pixtype_size(pixtype) * width * height);
-	CU_ASSERT(data != NULL);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(data);
 	memset(data, 0, rt_pixtype_size(pixtype) * width * height);
 
 	band = rt_band_new_inline(width, height, pixtype, 0, 0, data);
-	CU_ASSERT(band != NULL);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(band);
 	rt_band_set_ownsdata_flag(band, 1);
 	CU_ASSERT(rt_band_get_ownsdata_flag(band));
 
@@ -975,11 +975,11 @@ test_band_pixtype_32BUI(void)
 
 	/* inline band */
 	data = rtalloc(rt_pixtype_size(pixtype) * width * height);
-	CU_ASSERT(data != NULL);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(data);
 	memset(data, 0, rt_pixtype_size(pixtype) * width * height);
 
 	band = rt_band_new_inline(width, height, pixtype, 0, 0, data);
-	CU_ASSERT(band != NULL);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(band);
 	rt_band_set_ownsdata_flag(band, 1);
 	CU_ASSERT(rt_band_get_ownsdata_flag(band));
 
@@ -1070,11 +1070,11 @@ test_band_pixtype_32BSI(void)
 
 	/* inline band */
 	data = rtalloc(rt_pixtype_size(pixtype) * width * height);
-	CU_ASSERT(data != NULL);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(data);
 	memset(data, 0, rt_pixtype_size(pixtype) * width * height);
 
 	band = rt_band_new_inline(width, height, pixtype, 0, 0, data);
-	CU_ASSERT(band != NULL);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(band);
 	rt_band_set_ownsdata_flag(band, 1);
 	CU_ASSERT(rt_band_get_ownsdata_flag(band));
 
@@ -1166,11 +1166,11 @@ test_band_pixtype_32BF(void)
 
 	/* inline band */
 	data = rtalloc(rt_pixtype_size(pixtype) * width * height);
-	CU_ASSERT(data != NULL);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(data);
 	memset(data, 0, rt_pixtype_size(pixtype) * width * height);
 
 	band = rt_band_new_inline(width, height, pixtype, 0, 0, data);
-	CU_ASSERT(band != NULL);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(band);
 	rt_band_set_ownsdata_flag(band, 1);
 	CU_ASSERT(rt_band_get_ownsdata_flag(band));
 
@@ -1247,11 +1247,11 @@ test_band_pixtype_64BF(void)
 
 	/* inline band */
 	data = rtalloc(rt_pixtype_size(pixtype) * width * height);
-	CU_ASSERT(data != NULL);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(data);
 	memset(data, 0, rt_pixtype_size(pixtype) * width * height);
 
 	band = rt_band_new_inline(width, height, pixtype, 0, 0, data);
-	CU_ASSERT(band != NULL);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(band);
 	rt_band_set_ownsdata_flag(band, 1);
 	CU_ASSERT(rt_band_get_ownsdata_flag(band));
 
@@ -1331,7 +1331,7 @@ test_band_get_pixel_line(void)
 	rt_raster_set_scale(rast, 1, -1);
 
 	band = cu_add_band(rast, PT_8BSI, 0, 0);
-	CU_ASSERT(band != NULL);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(band);
 
 	for (y = 0; y < maxY; y++)
 	{
@@ -1368,7 +1368,7 @@ test_band_new_offline_from_path(void)
 
 	/* offline band */
 	band = rt_band_new_offline_from_path(width, height, 0, 0, 2, path, FALSE);
-	CU_ASSERT(band != NULL);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(band);
 
 	/* isoffline */
 	CU_ASSERT(rt_band_is_offline(band));
@@ -1469,7 +1469,7 @@ test_offline_band_index_limits(void)
 
 	/* Zero-based 255 is the last source band representable in storage. */
 	band = rt_band_new_offline(width, height, PT_8BUI, 0, 0, 255, small_path);
-	CU_ASSERT(band != NULL);
+	CU_ASSERT_PTR_NOT_NULL(band);
 	if (band)
 	{
 		CU_ASSERT_TRUE(rt_band_get_ext_band_num(band, &extband));
@@ -1483,7 +1483,7 @@ test_offline_band_index_limits(void)
 
 	/* One-based 256 remains valid as the last representable external band. */
 	band = rt_band_new_offline_from_path(width, height, 0, 0, 256, path, FALSE);
-	CU_ASSERT(band != NULL);
+	CU_ASSERT_PTR_NOT_NULL(band);
 	if (band)
 	{
 		CU_ASSERT_TRUE(rt_band_get_ext_band_num(band, &extband));

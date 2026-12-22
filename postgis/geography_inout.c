@@ -207,9 +207,8 @@ geography_as_gml(PG_FUNCTION_ARGS)
 	int precision = -1;
 	int option = 0;
 	int lwopts = LW_GML_IS_DIMS;
-	static const char *default_prefix = "gml:";
-	const char *prefix = default_prefix;
-	char *prefix_buf = "";
+	const char *prefix;
+	char *prefix_buf;
 	text *prefix_text, *id_text = NULL;
 	const char *id = NULL;
 
@@ -308,9 +307,8 @@ geography_as_kml(PG_FUNCTION_ARGS)
 {
 
 	lwvarlena_t *kml;
-	static const char *default_prefix = "";
 	char *prefixbuf;
-	const char *prefix = default_prefix;
+	const char *prefix;
 	GSERIALIZED *g = PG_GETARG_GSERIALIZED_P(0);
 	int precision = PG_GETARG_INT32(1);
 	text *prefix_text = PG_GETARG_TEXT_P(2);

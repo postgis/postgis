@@ -1036,7 +1036,7 @@ rt_raster_composite(rt_raster dst, rt_raster src, rt_blend_mode mode, double opa
 			return false;
 		}
 
-		if (feather > 0.0 && (!broadcast || b == 0))
+		if (cur_mask && prev_mask && (!broadcast || b == 0))
 		{
 			size_t mask_bytes = (size_t)src_w * src_h;
 			rt_composite_build_validity_mask(

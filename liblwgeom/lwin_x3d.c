@@ -393,7 +393,7 @@ lw_x3d_check_attributes(x3d_reader *reader, const xmlNode *node, const x3d_geome
 			continue;
 		if (!strcmp(name, "containerField"))
 		{
-			if (strcmp(lw_x3d_attribute(reader, node, name), spec ? "geometry" : "coord"))
+			if (strcmp(lw_x3d_attribute(reader, node, name), spec ? "geometry" : "coord") != 0)
 				return lw_x3d_error_false(
 				    reader, "Unexpected container field for X3D geometry or coordinates.");
 			continue;
@@ -458,7 +458,7 @@ lw_x3d_triangles(x3d_reader *reader,
 	if (cursor)
 		cursor = lw_x3d_skip_space(cursor);
 
-	while (ok && (!cursor || *cursor))
+	while (ok && (cursor ? *cursor != '\0' : !spec->indexed))
 	{
 		POINT4D first = {0}, previous = {0};
 		uint32_t count = 0;

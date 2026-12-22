@@ -283,7 +283,11 @@ test_collada_in_errors(void)
 	for (size_t i = 0; i < sizeof(errs) / sizeof(errs[0]) + 2; i++)
 	{
 		const char *s = i == 0 ? NULL : (i == 1 ? "<COLLADA/>" : errs[i - 2]);
-		size_t sz = i == 0 ? 0 : (i == 1 ? (size_t)INT_MAX + 1 : strlen(s));
+		size_t sz = 0;
+		if (i == 1)
+			sz = (size_t)INT_MAX + 1;
+		else if (s)
+			sz = strlen(s);
 		cu_error_msg_reset();
 		CU_ASSERT_PTR_NULL(lwgeom_from_collada(s, sz, 0));
 		CU_ASSERT_TRUE(strncmp(cu_error_msg, "lw_collada_fail: invalid COLLADA document:", 42) == 0);

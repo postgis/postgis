@@ -1073,8 +1073,8 @@ RASTER_summaryStats_deserialfn(PG_FUNCTION_ARGS)
 	if (size < SUMMARY_HEADER_SIZE)
 		elog(ERROR, "RASTER_summaryStats_deserialfn: Invalid serialized state size");
 	memcpy(&header, VARDATA(serialized_bytea), SUMMARY_HEADER_SIZE);
-	if (header.low + header.sum_digits > lengthof(((rt_coverage_moments *)0)->sum.digits) ||
-	    header.square_digits > lengthof(((rt_coverage_moments *)0)->squares) ||
+	if (header.low + header.sum_digits > lengthof(((rt_coverage_moments){0}).sum.digits) ||
+	    header.square_digits > lengthof(((rt_coverage_moments){0}).squares) ||
 	    size != SUMMARY_SIZE(header.sum_digits + header.square_digits))
 		elog(ERROR, "RASTER_summaryStats_deserialfn: Invalid serialized digit span");
 	state = palloc(size);

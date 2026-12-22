@@ -245,6 +245,7 @@ postgis/uninstall_sfcgal.sql
 *.epub
 .idea/*
 .syntastic_c_config
+compile_commands.json
 .vs/*
 .vscode/*
 

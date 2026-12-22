@@ -254,7 +254,7 @@ Datum polygon_to_geometry(PG_FUNCTION_ARGS)
 		PG_RETURN_NULL();
 
 	/* Are first and last points different? If so we need to close this ring */
-	if ( memcmp( polygon->p, polygon->p + polygon->npts - 1, sizeof(Point) ) )
+	if (memcmp(polygon->p, polygon->p + polygon->npts - 1, sizeof(Point)) != 0)
 	{
 		unclosed = 1;
 	}

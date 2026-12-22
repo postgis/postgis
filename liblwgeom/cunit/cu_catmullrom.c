@@ -26,7 +26,7 @@ do_test_catmull_rom(char *geom_txt, char *expected, int n_segments)
 	geom_in = lwgeom_from_wkt(geom_txt, LW_PARSER_CHECK_NONE);
 	geom_out = lwgeom_catmull_rom(geom_in, n_segments);
 	out_txt = lwgeom_to_wkt(geom_out, WKT_EXTENDED, 6, NULL);
-	if (strcmp(expected, out_txt))
+	if (strcmp(expected, out_txt) != 0)
 		printf("\nExpected: %s\n     Got: %s\n", expected, out_txt);
 	ASSERT_STRING_EQUAL(expected, out_txt);
 	lwfree(out_txt);

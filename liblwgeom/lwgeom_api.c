@@ -438,7 +438,7 @@ void printBOX3D(BOX3D *box)
 void printPA(POINTARRAY *pa)
 {
 	uint32_t t;
-	POINT4D pt;
+	POINT4D pt = {0};
 	char *mflag;
 
 	if (!pa)
@@ -714,7 +714,7 @@ lwgeom_drape(const LWGEOM *geom,
 	{
 	case POINTTYPE: {
 		const LWPOINT *pt = (const LWPOINT *)geom;
-		POINT4D p;
+		POINT4D p = {0};
 		if (lwpoint_is_empty(pt))
 			return (LWGEOM *)lwpoint_construct_empty(geom->srid, out_has_z, out_has_m);
 		getPoint4d_p(pt->point, 0, &p);

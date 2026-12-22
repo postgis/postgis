@@ -154,9 +154,7 @@ c_int(enum mvt_cmd_id id, uint32_t count)
  */
 static inline uint32_t
 p_int(int32_t value)
-{
-	return ((uint32_t)value << 1) ^ (uint32_t)(value >> 31);
-}
+{ return ((uint32_t)value << 1) ^ (value < 0 ? UINT32_MAX : 0U); }
 
 /* Encodes a point array into buffer as MVT commands and zigzag deltas from
  * the cursor at px, py, and leaves the cursor at the last point encoded.
@@ -507,8 +505,8 @@ encode_values(mvt_agg_context *ctx)
 		{ \
 			struct mvt_kv_value *kv; \
 			unsigned hashv; \
-			HASH_VALUE(&newvalue, size, hashv); \
-			HASH_FIND_BYHASHVALUE(hh, ctx->hash, &newvalue, size, hashv, kv); \
+			HASH_VALUE(&(newvalue), size, hashv); \
+			HASH_FIND_BYHASHVALUE(hh, ctx->hash, &(newvalue), size, hashv, kv); \
 			if (!kv) \
 			{ \
 				POSTGIS_DEBUG(4, "MVT_PARSE_VALUE value not found"); \
@@ -516,7 +514,7 @@ encode_values(mvt_agg_context *ctx)
 				POSTGIS_DEBUGF(4, "MVT_PARSE_VALUE new hash key: %d", ctx->values_hash_i); \
 				kv->id = ctx->values_hash_i++; \
 				vector_tile__tile__value__init(kv->value); \
-				kv->value->pfvaluefield = newvalue; \
+				kv->value->pfvaluefield = (newvalue); \
 				kv->value->test_oneof_case = pftype; \
 				HASH_ADD_KEYPTR_BYHASHVALUE(hh, ctx->hash, &kv->value->pfvaluefield, size, hashv, kv); \
 			} \
@@ -526,7 +524,7 @@ encode_values(mvt_agg_context *ctx)
 
 #define MVT_PARSE_INT_VALUE(value) \
 	{ \
-		if (value >= 0) \
+		if ((value) >= 0) \
 		{ \
 			uint64_t cvalue = value; \
 			MVT_PARSE_VALUE(uint_values_hash, \
@@ -641,7 +639,7 @@ parse_jsonb(mvt_agg_context *ctx, struct feature_builder *feature, Jsonb *jb)
 				k = add_key(ctx, key);
 			}
 
-			r = JsonbIteratorNext(&it, &v, skipNested);
+			(void)JsonbIteratorNext(&it, &v, skipNested);
 
 			if (v.type == jbvString)
 			{

@@ -411,6 +411,8 @@ rect_tree_area_contains_point(const RECT_NODE *node, const POINT2D *pt)
 static int
 rect_node_bounds_point(const RECT_NODE *node, const POINT2D *pt)
 {
+	if (!node || !pt)
+		return LW_FALSE;
 	if (pt->y < node->ymin || pt->y > node->ymax || pt->x < node->xmin || pt->x > node->xmax)
 		return LW_FALSE;
 	else

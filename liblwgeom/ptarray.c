@@ -703,7 +703,7 @@ ptarray_same(const POINTARRAY *pa1, const POINTARRAY *pa2)
 
 	for (i = 0; i < pa1->npoints; i++)
 	{
-		if (memcmp(getPoint_internal(pa1, i), getPoint_internal(pa2, i), ptsize))
+		if (memcmp(getPoint_internal(pa1, i), getPoint_internal(pa2, i), ptsize) != 0)
 			return LW_FALSE;
 		LWDEBUGF(5, "point #%d is the same", i);
 	}
@@ -726,7 +726,7 @@ ptarray_same2d(const POINTARRAY *pa1, const POINTARRAY *pa2)
 
 	for (i = 0; i < pa1->npoints; i++)
 	{
-		if (memcmp(getPoint_internal(pa1, i), getPoint_internal(pa2, i), sizeof(POINT2D)))
+		if (memcmp(getPoint_internal(pa1, i), getPoint_internal(pa2, i), sizeof(POINT2D)) != 0)
 			return LW_FALSE;
 		LWDEBUGF(5, "point #%d is the same", i);
 	}
@@ -896,7 +896,7 @@ ptarray_ends_coincide(const POINTARRAY *in, uint32_t ndims)
 
 	for (uint32_t i = 0; i < ndims; i++)
 	{
-		if (first[i] != last[i] && memcmp(&first[i], &last[i], sizeof(double)))
+		if (first[i] != last[i] && memcmp(&first[i], &last[i], sizeof(double)) != 0)
 			return LW_FALSE;
 	}
 	return LW_TRUE;
@@ -1186,12 +1186,18 @@ ptarray_contains_point_partial(const POINTARRAY *pa, const POINT2D *pt, int chec
 	double ymin, ymax;
 
 	if (!pa || !pa->npoints)
+	{
 		lwerror("Empty point array");
+		return LW_OUTSIDE;
+	}
 
 	seg1 = getPoint2d_cp(pa, 0);
 	seg2 = getPoint2d_cp(pa, pa->npoints - 1);
 	if (check_closed && !p2d_same(seg1, seg2))
+	{
 		lwerror("Unclosed ring");
+		return LW_OUTSIDE;
+	}
 
 	for (i = 1; i < pa->npoints; i++)
 	{
@@ -1566,6 +1572,7 @@ ptarray_substring(POINTARRAY *ipa, double from, double to, double tolerance)
 	for (i = 0; i < nsegs; i++)
 	{
 		double dseg;
+		bool check_end = (state == 1);
 
 		getPoint4d_p(ipa, i + 1, &p2);
 
@@ -1593,7 +1600,6 @@ ptarray_substring(POINTARRAY *ipa, double from, double to, double tolerance)
 				 */
 				ptarray_append_point(dpa, &p2, LW_FALSE);
 				state = 1; /* we're inside now */
-				goto END;
 			}
 
 			else if (fabs(from - tlength) <= tolerance)
@@ -1611,6 +1617,7 @@ ptarray_substring(POINTARRAY *ipa, double from, double to, double tolerance)
 				 * 'to' point as well
 				 */
 				state = 1;
+				check_end = true;
 			}
 
 			/*
@@ -1618,7 +1625,9 @@ ptarray_substring(POINTARRAY *ipa, double from, double to, double tolerance)
 			 * nothing to do
 			 */
 			else if (from > tlength + slength)
-				goto END;
+			{
+				/* Advance to next segment. */
+			}
 
 			else /* tlength < from < tlength+slength */
 			{
@@ -1640,10 +1649,11 @@ ptarray_substring(POINTARRAY *ipa, double from, double to, double tolerance)
 				 * 'to' point as well
 				 */
 				state = 1;
+				check_end = true;
 			}
 		}
 
-		if (state == 1) /* inside */
+		if (check_end) /* inside */
 		{
 
 			LWDEBUG(3, " Inside");
@@ -1681,7 +1691,6 @@ ptarray_substring(POINTARRAY *ipa, double from, double to, double tolerance)
 			else if (to > tlength + slength)
 			{
 				ptarray_append_point(dpa, &p2, LW_FALSE);
-				goto END;
 			}
 
 			/*
@@ -1706,8 +1715,6 @@ ptarray_substring(POINTARRAY *ipa, double from, double to, double tolerance)
 				LWDEBUG(3, "Unhandled case");
 			}
 		}
-
-	END:
 
 		tlength += slength;
 		memcpy(&p1, &p2, sizeof(POINT4D));
@@ -2071,7 +2078,7 @@ ptarray_remove_repeated_points_in_place(POINTARRAY *pa, double tolerance, uint32
 		}
 
 		/* Compact all remaining values to front of array */
-		memcpy(p_to, pt, pt_size);
+		memmove(p_to, pt, pt_size);
 		n_points_out++;
 		p_to = (char *)p_to + pt_size;
 		last = pt;

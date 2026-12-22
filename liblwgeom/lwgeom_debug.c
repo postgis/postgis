@@ -77,10 +77,14 @@ lwline_summary(LWLINE *line, int offset)
 
 	result = (char *)lwalloc(sz);
 
-	snprintf(result, sz, "%*.s%s[%s] with %d points",
-	        offset, pad, lwtype_name(line->type),
-	        zmflags,
-	        line->points->npoints);
+	snprintf(result,
+		 sz,
+		 "%*.s%s[%s] with %u points",
+		 offset,
+		 pad,
+		 lwtype_name(line->type),
+		 zmflags,
+		 line->points->npoints);
 	return result;
 }
 
@@ -100,13 +104,15 @@ lwcollection_summary(LWCOLLECTION *col, int offset)
 
 	result = (char *)lwalloc(size);
 
-	snprintf(result, size, "%*.s%s[%s] with %d element%s",
-	        offset, pad, lwtype_name(col->type),
-	        zmflags,
-	        col->ngeoms,
-					col->ngeoms ?
-						( col->ngeoms > 1 ? "s:\n" : ":\n")
-						: "s");
+	snprintf(result,
+		 size,
+		 "%*.s%s[%s] with %u element%s",
+		 offset,
+		 pad,
+		 lwtype_name(col->type),
+		 zmflags,
+		 col->ngeoms,
+		 col->ngeoms ? (col->ngeoms > 1 ? "s:\n" : ":\n") : "s");
 
 	for (i=0; i<col->ngeoms; i++)
 	{
@@ -141,18 +147,19 @@ lwpoly_summary(LWPOLY *poly, int offset)
 
 	result = (char *)lwalloc(size);
 
-	snprintf(result, size, "%*.s%s[%s] with %i ring%s",
-	        offset, pad, lwtype_name(poly->type),
-	        zmflags,
-	        poly->nrings,
-					poly->nrings ?
-						( poly->nrings > 1 ? "s:\n" : ":\n")
-						: "s");
+	snprintf(result,
+		 size,
+		 "%*.s%s[%s] with %u ring%s",
+		 offset,
+		 pad,
+		 lwtype_name(poly->type),
+		 zmflags,
+		 poly->nrings,
+		 poly->nrings ? (poly->nrings > 1 ? "s:\n" : ":\n") : "s");
 
 	for (i=0; i<poly->nrings; i++)
 	{
-		snprintf(tmp, sizeof(tmp), "%s   ring %i has %i points",
-		        pad, i, poly->rings[i]->npoints);
+		snprintf(tmp, sizeof(tmp), "%s   ring %u has %u points", pad, i, poly->rings[i]->npoints);
 		if ( i > 0 ) strcat(result,nl);
 		strcat(result,tmp);
 	}

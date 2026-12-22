@@ -1429,12 +1429,24 @@ gserialized_gist_picksplit_fallback(GistEntryVector *entryvec, GIST_SPLITVEC *v)
 	}
 
 	if (v->spl_ldatum_exists)
-		gidx_merge(&unionL, (GIDX *)PG_DETOAST_DATUM(v->spl_ldatum));
+	{
+		GIDX *ldatum = (GIDX *)PG_DETOAST_DATUM(v->spl_ldatum);
+		if (!unionL)
+			unionL = gidx_copy(ldatum);
+		else
+			gidx_merge(&unionL, ldatum);
+	}
 
 	v->spl_ldatum = PointerGetDatum(unionL);
 
 	if (v->spl_rdatum_exists)
-		gidx_merge(&unionR, (GIDX *)PG_DETOAST_DATUM(v->spl_rdatum));
+	{
+		GIDX *rdatum = (GIDX *)PG_DETOAST_DATUM(v->spl_rdatum);
+		if (!unionR)
+			unionR = gidx_copy(rdatum);
+		else
+			gidx_merge(&unionR, rdatum);
+	}
 
 	v->spl_rdatum = PointerGetDatum(unionR);
 	v->spl_ldatum_exists = v->spl_rdatum_exists = false;

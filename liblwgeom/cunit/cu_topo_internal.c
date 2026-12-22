@@ -513,7 +513,7 @@ test_robust_point_in_ring(void)
 	POINT2D sq_close_bnd = {0.0, 1.0};
 	POINT2D sq_out = {3.0, 1.0};
 
-	CU_ASSERT_PTR_NOT_NULL(ring);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(ring);
 	CU_ASSERT_EQUAL(_lwt_ptarray_contains_point_robust(ring->points, &inside, false), LW_INSIDE);
 	CU_ASSERT_EQUAL(_lwt_ptarray_contains_point_robust(ring->points, &boundary, false), LW_BOUNDARY);
 	CU_ASSERT_EQUAL(_lwt_ptarray_contains_point_robust(ring->points, &outside, false), LW_OUTSIDE);
@@ -551,7 +551,7 @@ test_orient_lines_from_reference(void)
 	LWGEOM *noded = _lwt_NodeLineForLoading(folded_tail);
 	LWCOLLECTION *col = lwgeom_as_lwcollection(noded);
 
-	CU_ASSERT_PTR_NOT_NULL(col);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(col);
 	CU_ASSERT_EQUAL(col->ngeoms, 2);
 	CU_ASSERT_TRUE(collection_has_line_wkt(col, "LINESTRING(0 0,1 0)"));
 	CU_ASSERT_TRUE(collection_has_line_wkt(col, "LINESTRING(0 0,0 1)"));
@@ -559,7 +559,7 @@ test_orient_lines_from_reference(void)
 	LWCOLLECTION *pieces = NULL;
 	int self_ret = _lwt_SelfNodeLineComponent(lwgeom_as_lwline(folded_tail), &pieces);
 	CU_ASSERT_EQUAL(self_ret, 2);
-	CU_ASSERT_PTR_NOT_NULL(pieces);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(pieces);
 	CU_ASSERT_EQUAL(pieces->ngeoms, 2);
 	CU_ASSERT_TRUE(collection_has_line_wkt(pieces, "LINESTRING(0 0,1 0)"));
 	CU_ASSERT_TRUE(collection_has_line_wkt(pieces, "LINESTRING(0 0,0 1)"));

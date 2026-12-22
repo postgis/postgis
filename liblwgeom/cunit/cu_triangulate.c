@@ -37,7 +37,7 @@ test_lwgeom_delaunay_triangulation(void)
 	lwgeom_free(out);
 
 	exp_wkt = "GEOMETRYCOLLECTION(POLYGON((5 5,20 0,10 0,5 5)))";
-	if (strcmp(wkt, exp_wkt))
+	if (strcmp(wkt, exp_wkt) != 0)
 		fprintf(stderr, "\nExp:  %s\nObt:  %s\n", exp_wkt, wkt);
 
 	ASSERT_STRING_EQUAL(wkt, exp_wkt);

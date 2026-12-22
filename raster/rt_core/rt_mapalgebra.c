@@ -2473,7 +2473,6 @@ _rti_colormap_arg_destroy(_rti_colormap_arg arg)
 		rtdealloc(arg->pos);
 
 	rtdealloc(arg);
-	arg = NULL;
 }
 
 /**
@@ -3359,68 +3358,58 @@ rt_band_write_masked(rt_band dst,
 	return true;
 }
 
-bool
-rt_band_convolve(rt_band src,
-		 rt_band dst,
-		 const double *kx,
-		 const double *ky,
-		 const bool *knull,
-		 uint16_t kwidth,
-		 uint16_t kheight,
-		 bool separable,
-		 bool normalize)
+struct rt_convolve_bufs {
+	double *vals;
+	double *weights;
+	double *tmp_val;
+	double *tmp_w;
+	uint8_t *valid;
+};
+
+static void
+rt_convolve_bufs_free(struct rt_convolve_bufs *b)
 {
-	uint16_t width, height;
-	size_t dbytes;
-	double *vals = NULL, *weights = NULL, *tmp_val = NULL, *tmp_w = NULL;
-	uint8_t *valid = NULL;
+	if (b->valid)
+		rtdealloc(b->valid);
+	if (b->tmp_w)
+		rtdealloc(b->tmp_w);
+	if (b->tmp_val)
+		rtdealloc(b->tmp_val);
+	if (b->weights)
+		rtdealloc(b->weights);
+	if (b->vals)
+		rtdealloc(b->vals);
+}
+
+static bool
+_rt_band_convolve_work(struct rt_convolve_bufs *b,
+		       rt_band src,
+		       rt_band dst,
+		       const double *kx,
+		       const double *ky,
+		       const bool *knull,
+		       uint16_t kwidth,
+		       uint16_t kheight,
+		       uint16_t width,
+		       uint16_t height,
+		       bool separable,
+		       bool normalize)
+{
+	size_t dbytes = (size_t)width * height * sizeof(double);
+	int dst_hasnodata = rt_band_get_hasnodata_flag(dst);
+	double dst_nodata = dst_hasnodata ? 0.0 : rt_band_get_min_value(dst);
 	double bmin = INFINITY, bmax = -INFINITY;
-	int dst_hasnodata;
-	double dst_nodata;
-	bool any_missing = false, all_nodata = false, all_finite = true, clamp_minmax = false, all_missing = true,
-	     ok = false;
-	bool run_x, run_y;
+	bool any_missing = false, all_nodata = false, all_finite = true;
+	bool clamp_minmax = false, all_missing = true;
+	bool run_x = separable && (kwidth > 1 || kx[0] != 1.0);
+	bool run_y = separable && (kheight > 1 || ky[0] != 1.0);
+	double *vals, *weights, *tmp_val = NULL, *tmp_w = NULL;
 
-	if (!src || !dst || !kx || (separable && !ky) || rt_band_get_width(src) != rt_band_get_width(dst) ||
-	    rt_band_get_height(src) != rt_band_get_height(dst) || kwidth == 0 || (kwidth & 1U) == 0 || kheight == 0 ||
-	    (kheight & 1U) == 0)
-	{
-		rterror("Invalid band or kernel dimensions");
+	if (!rt_band_read_samples(src, &b->vals, &b->valid, &any_missing, &all_nodata, &all_finite, &bmin, &bmax))
 		return false;
-	}
 
-	width = rt_band_get_width(src);
-	height = rt_band_get_height(src);
-	if (width == 0 || height == 0)
-		return true;
-
-	run_x = separable && (kwidth > 1 || kx[0] != 1.0);
-	run_y = separable && (kheight > 1 || ky[0] != 1.0);
-
-	dst_hasnodata = rt_band_get_hasnodata_flag(dst);
-	dst_nodata = dst_hasnodata ? 0.0 : rt_band_get_min_value(dst);
 	if (dst_hasnodata)
 		rt_band_get_nodata(dst, &dst_nodata);
-
-	if (!rt_band_read_samples(src, &vals, &valid, &any_missing, &all_nodata, &all_finite, &bmin, &bmax))
-		return false;
-	dbytes = (size_t)width * height * sizeof(double);
-	if (valid)
-	{
-		if (normalize)
-		{
-			weights = rtalloc(dbytes);
-			if (!weights)
-			{
-				rterror("Out of memory reading band samples");
-				goto cleanup;
-			}
-			for (size_t i = 0, n = (size_t)width * height; i < n; i++)
-				weights[i] = valid[i] ? 1.0 : 0.0;
-		}
-		rtdealloc(valid);
-		valid = NULL;
-	}
 
 	if (all_nodata)
 	{
@@ -3429,36 +3418,51 @@ rt_band_convolve(rt_band src,
 			if (!dst_hasnodata)
 			{
 				rterror_func("RASTER_nMapAlgebra", "Callback returned NULL but output raster has no NODATA value");
-				goto cleanup;
+				return false;
 			}
 			rt_band_init_value(dst, dst_nodata);
 			rt_band_set_isnodata_flag(dst, 1);
+			return true;
 		}
-		else
+		for (uint16_t y = 0; y < height; y++)
 		{
-			for (uint16_t y = 0; y < height; y++)
-			{
-				LW_ON_INTERRUPT(goto cleanup);
-				for (uint16_t x = 0; x < width; x++)
-					if (!rt_band_set_pixel(dst, x, y, 0.0, NULL))
-						goto cleanup;
-			}
+			LW_ON_INTERRUPT(return false);
+			for (uint16_t x = 0; x < width; x++)
+				if (!rt_band_set_pixel(dst, x, y, 0.0, NULL))
+					return false;
 		}
-		ok = true;
-		goto cleanup;
+		return true;
 	}
+
+	if (normalize)
+	{
+		b->weights = rtalloc(dbytes);
+		if (!b->weights)
+		{
+			rterror_func("rt_band_convolve", "Out of memory reading band samples");
+			return false;
+		}
+		for (size_t i = 0, n = (size_t)width * height; i < n; i++)
+			b->weights[i] = b->valid[i] ? 1.0 : 0.0;
+	}
+	rtdealloc(b->valid);
+	b->valid = NULL;
 
 	if (!separable || run_x || run_y)
 	{
-		tmp_val = rtalloc(dbytes);
+		b->tmp_val = rtalloc(dbytes);
 		if (normalize)
-			tmp_w = rtalloc(dbytes);
-		if (!tmp_val || (normalize && !tmp_w))
+			b->tmp_w = rtalloc(dbytes);
+		if (!b->tmp_val || (normalize && !b->tmp_w))
 		{
-			rterror("Out of memory allocating convolution buffer");
-			goto cleanup;
+			rterror_func("rt_band_convolve", "Out of memory allocating convolution buffer");
+			return false;
 		}
+		tmp_val = b->tmp_val;
+		tmp_w = b->tmp_w;
 	}
+	vals = b->vals;
+	weights = b->weights;
 
 	if (separable)
 	{
@@ -3467,7 +3471,7 @@ rt_band_convolve(rt_band src,
 		if (run_x)
 		{
 			if (!_rt_convolve_1d(vals, weights, tmp_val, tmp_w, width, height, kx, kwidth, true))
-				goto cleanup;
+				return false;
 			sw = vals;
 			vals = tmp_val;
 			tmp_val = sw;
@@ -3478,7 +3482,7 @@ rt_band_convolve(rt_band src,
 		if (run_y)
 		{
 			if (!_rt_convolve_1d(vals, weights, tmp_val, tmp_w, width, height, ky, kheight, false))
-				goto cleanup;
+				return false;
 			sw = vals;
 			vals = tmp_val;
 			tmp_val = sw;
@@ -3498,7 +3502,7 @@ rt_band_convolve(rt_band src,
 			int32_t sy0 = (int32_t)y > ry ? (int32_t)y - ry : 0;
 			int32_t sy1 = (int32_t)y + ry < height ? (int32_t)y + ry : (int32_t)height - 1;
 
-			LW_ON_INTERRUPT(goto cleanup);
+			LW_ON_INTERRUPT(return false);
 			for (uint16_t x = 0; x < width; x++)
 			{
 				int32_t sx0 = (int32_t)x > rx ? (int32_t)x - rx : 0;
@@ -3506,7 +3510,7 @@ rt_band_convolve(rt_band src,
 				double vsum = 0.0, wsum = 0.0;
 
 				if ((x & 1023U) == 0)
-					LW_ON_INTERRUPT(goto cleanup);
+					LW_ON_INTERRUPT(return false);
 				for (int32_t sy = sy0; sy <= sy1; sy++)
 				{
 					size_t krow = (size_t)(sy - (int32_t)y + ry) * kwidth;
@@ -3535,6 +3539,10 @@ rt_band_convolve(rt_band src,
 		weights = tmp_w;
 		tmp_w = sw;
 	}
+	b->vals = vals;
+	b->tmp_val = tmp_val;
+	b->weights = weights;
+	b->tmp_w = tmp_w;
 
 	if (normalize && all_finite)
 	{
@@ -3551,7 +3559,7 @@ rt_band_convolve(rt_band src,
 		rt_band_init_value(dst, dst_nodata);
 	for (uint16_t y = 0; y < height; y++)
 	{
-		LW_ON_INTERRUPT(goto cleanup);
+		LW_ON_INTERRUPT(return false);
 		for (uint16_t x = 0; x < width; x++)
 		{
 			size_t idx = (size_t)y * width + x;
@@ -3560,7 +3568,7 @@ rt_band_convolve(rt_band src,
 			if (!normalize)
 			{
 				if (!rt_band_set_pixel(dst, x, y, _rt_convolve_zero(vals[idx]), NULL))
-					goto cleanup;
+					return false;
 				continue;
 			}
 			if (!(weights[idx] > 0.0))
@@ -3568,7 +3576,7 @@ rt_band_convolve(rt_band src,
 				if (!dst_hasnodata)
 				{
 					rterror_func("RASTER_nMapAlgebra", "Callback returned NULL but output raster has no NODATA value");
-					goto cleanup;
+					return false;
 				}
 				continue;
 			}
@@ -3578,25 +3586,46 @@ rt_band_convolve(rt_band src,
 			if (clamp_minmax && !isnan(out))
 				out = out < bmin ? bmin : (out > bmax ? bmax : out);
 			if (!rt_band_set_pixel(dst, x, y, _rt_convolve_zero(out), NULL))
-				goto cleanup;
+				return false;
 			all_missing = false;
 		}
 	}
 	if (normalize && all_missing && dst_hasnodata)
 		rt_band_set_isnodata_flag(dst, 1);
-	ok = true;
+	return true;
+}
 
-cleanup:
-	if (valid)
-		rtdealloc(valid);
-	if (tmp_w)
-		rtdealloc(tmp_w);
-	if (tmp_val)
-		rtdealloc(tmp_val);
-	if (weights)
-		rtdealloc(weights);
-	if (vals)
-		rtdealloc(vals);
+bool
+rt_band_convolve(rt_band src,
+		 rt_band dst,
+		 const double *kx,
+		 const double *ky,
+		 const bool *knull,
+		 uint16_t kwidth,
+		 uint16_t kheight,
+		 bool separable,
+		 bool normalize)
+{
+	struct rt_convolve_bufs bufs = {0};
+	uint16_t width, height;
+	bool ok;
+
+	if (!src || !dst || !kx || (separable && !ky) || rt_band_get_width(src) != rt_band_get_width(dst) ||
+	    rt_band_get_height(src) != rt_band_get_height(dst) || kwidth == 0 || (kwidth & 1U) == 0 || kheight == 0 ||
+	    (kheight & 1U) == 0)
+	{
+		rterror("Invalid band or kernel dimensions");
+		return false;
+	}
+
+	width = rt_band_get_width(src);
+	height = rt_band_get_height(src);
+	if (width == 0 || height == 0)
+		return true;
+
+	ok = _rt_band_convolve_work(
+	    &bufs, src, dst, kx, ky, knull, kwidth, kheight, width, height, separable, normalize);
+	rt_convolve_bufs_free(&bufs);
 	return ok;
 }
 
@@ -3737,46 +3766,66 @@ _rt_canny_hysteresis(uint8_t *cls, uint16_t width, uint16_t height)
 	return true;
 }
 
-bool
-rt_band_edge_detect(rt_band src,
-		    rt_band dst,
-		    bool canny,
-		    double low_threshold,
-		    double high_threshold,
-		    bool *overflowed,
-		    bool *nodata_1bb)
+struct rt_edge_detect_bufs {
+	double *vals;
+	double *smoothed;
+	double *gx;
+	double *gy;
+	double *mag;
+	uint8_t *valid;
+	uint8_t *dir;
+	uint8_t *cls;
+};
+
+static void
+rt_edge_detect_bufs_free(struct rt_edge_detect_bufs *b)
+{
+	if (b->cls)
+		rtdealloc(b->cls);
+	if (b->dir)
+		rtdealloc(b->dir);
+	if (b->mag)
+		rtdealloc(b->mag);
+	if (b->smoothed)
+		rtdealloc(b->smoothed);
+	if (b->gy)
+		rtdealloc(b->gy);
+	if (b->gx)
+		rtdealloc(b->gx);
+	if (b->vals)
+		rtdealloc(b->vals);
+	if (b->valid)
+		rtdealloc(b->valid);
+}
+
+static bool
+_rt_band_edge_detect_work(struct rt_edge_detect_bufs *b,
+			  rt_band src,
+			  rt_band dst,
+			  uint16_t width,
+			  uint16_t height,
+			  bool canny,
+			  double low_threshold,
+			  double high_threshold,
+			  bool *overflowed,
+			  bool *nodata_1bb)
 {
 	static const double gauss_diff[9] = {1, 2, 1, 2, 0, 2, 1, 2, 1};
 	static const double sobel_x[9] = {-1, 0, 1, -2, 0, 2, -1, 0, 1};
 	static const double sobel_y[9] = {-1, -2, -1, 0, 0, 0, 1, 2, 1};
 	static const int8_t dir_dx[4] = {1, 1, 0, -1};
 	static const int8_t dir_dy[4] = {0, 1, 1, 1};
-	uint16_t width, height;
-	size_t ncells;
-	double *vals = NULL, *smoothed = NULL, *gx = NULL, *gy = NULL, *mag = NULL;
+	size_t ncells = (size_t)width * height;
+	double *vals, *gx, *gy, *smoothed = NULL, *mag = NULL;
+	uint8_t *valid, *dir = NULL, *cls = NULL;
 	const double *grad_src;
-	uint8_t *valid = NULL, *dir = NULL, *cls = NULL;
-	bool any_missing = false, all_nodata = false, ok = false;
 	double mag_limit = INFINITY;
+	bool any_missing = false, all_nodata = false;
 
-	if (overflowed)
-		*overflowed = false;
-	if (nodata_1bb)
-		*nodata_1bb = false;
-	if (!src || !dst || rt_band_get_width(src) != rt_band_get_width(dst) ||
-	    rt_band_get_height(src) != rt_band_get_height(dst))
-	{
-		rterror("Invalid band dimensions");
+	if (!rt_band_read_samples(src, &b->vals, &b->valid, &any_missing, &all_nodata, NULL, NULL, NULL))
 		return false;
-	}
-
-	width = rt_band_get_width(src);
-	height = rt_band_get_height(src);
-	ncells = (size_t)width * height;
-	if (ncells == 0)
-		return true;
-	if (!rt_band_read_samples(src, &vals, &valid, &any_missing, &all_nodata, NULL, NULL, NULL))
-		return false;
+	vals = b->vals;
+	valid = b->valid;
 
 	if (any_missing)
 	{
@@ -3787,11 +3836,11 @@ rt_band_edge_detect(rt_band src,
 		{
 			if (nodata_1bb)
 				*nodata_1bb = true;
-			goto cleanup;
+			return false;
 		}
 		nodata = _rt_edge_nodata_for_pixtype(pixtype);
 		if (!rt_band_set_nodata(dst, nodata, NULL))
-			goto cleanup;
+			return false;
 		rt_band_init_value(dst, nodata);
 		if (!canny && nodata > 0.0)
 			mag_limit = nodata - 1.0;
@@ -3800,38 +3849,44 @@ rt_band_edge_detect(rt_band src,
 	if (all_nodata)
 	{
 		rt_band_set_isnodata_flag(dst, 1);
-		ok = true;
-		goto cleanup;
+		return true;
 	}
 
-	gx = rtalloc(ncells * sizeof(*gx));
-	gy = rtalloc(ncells * sizeof(*gy));
+	b->gx = rtalloc(ncells * sizeof(*b->gx));
+	b->gy = rtalloc(ncells * sizeof(*b->gy));
 	if (canny)
 	{
-		smoothed = rtalloc(ncells * sizeof(*smoothed));
-		mag = rtalloc(ncells * sizeof(*mag));
-		dir = rtalloc(ncells * sizeof(*dir));
-		cls = rtalloc(ncells * sizeof(*cls));
+		b->smoothed = rtalloc(ncells * sizeof(*b->smoothed));
+		b->mag = rtalloc(ncells * sizeof(*b->mag));
+		b->dir = rtalloc(ncells * sizeof(*b->dir));
+		b->cls = rtalloc(ncells * sizeof(*b->cls));
 	}
-	if (!gx || !gy || (canny && (!smoothed || !mag || !dir || !cls)))
+	if (!b->gx || !b->gy || (canny && (!b->smoothed || !b->mag || !b->dir || !b->cls)))
 	{
-		rterror("Out of memory allocating edge detection buffers");
-		goto cleanup;
+		rterror_func("rt_band_edge_detect", "Out of memory allocating edge detection buffers");
+		return false;
 	}
+	gx = b->gx;
+	gy = b->gy;
+	smoothed = b->smoothed;
+	mag = b->mag;
+	dir = b->dir;
+	cls = b->cls;
+
 	if (canny &&
 	    !_rt_convolve_2d_centered(vals, valid, width, height, gauss_diff, 3, 3, 1.0 / 16.0, true, true, smoothed, NULL))
-		goto cleanup;
+		return false;
 
 	grad_src = canny ? smoothed : vals;
 	if (!_rt_convolve_2d_centered(grad_src, valid, width, height, sobel_x, 3, 3, 1.0, false, true, gx, overflowed) ||
 	    !_rt_convolve_2d_centered(grad_src, valid, width, height, sobel_y, 3, 3, 1.0, false, true, gy, overflowed))
-		goto cleanup;
+		return false;
 
 	if (!canny)
 	{
 		for (uint16_t y = 0; y < height; y++)
 		{
-			LW_ON_INTERRUPT(goto cleanup);
+			LW_ON_INTERRUPT(return false);
 			for (uint16_t x = 0; x < width; x++)
 			{
 				size_t idx = (size_t)y * width + x;
@@ -3844,16 +3899,15 @@ rt_band_edge_detect(rt_band src,
 				{
 					if (overflowed)
 						*overflowed = true;
-					goto cleanup;
+					return false;
 				}
 				if (gmag > mag_limit)
 					gmag = mag_limit;
 				if (!rt_band_set_pixel(dst, x, y, gmag, NULL))
-					goto cleanup;
+					return false;
 			}
 		}
-		ok = true;
-		goto cleanup;
+		return true;
 	}
 
 	memset(cls, 0, ncells * sizeof(*cls));
@@ -3866,7 +3920,7 @@ rt_band_edge_detect(rt_band src,
 		{
 			if (overflowed)
 				*overflowed = true;
-			goto cleanup;
+			return false;
 		}
 		mag[i] = m;
 		angle = atan2(gy[i], gx[i]) * (180.0 / M_PI);
@@ -3884,7 +3938,7 @@ rt_band_edge_detect(rt_band src,
 
 	for (uint16_t y = 0; y < height; y++)
 	{
-		LW_ON_INTERRUPT(goto cleanup);
+		LW_ON_INTERRUPT(return false);
 		for (uint16_t x = 0; x < width; x++)
 		{
 			size_t idx = (size_t)y * width + x;
@@ -3912,37 +3966,53 @@ rt_band_edge_detect(rt_band src,
 	}
 
 	if (!_rt_canny_hysteresis(cls, width, height))
-		goto cleanup;
+		return false;
 
 	for (uint16_t y = 0; y < height; y++)
 	{
-		LW_ON_INTERRUPT(goto cleanup);
+		LW_ON_INTERRUPT(return false);
 		for (uint16_t x = 0; x < width; x++)
 		{
 			size_t idx = (size_t)y * width + x;
 
 			if (valid[idx] && !rt_band_set_pixel(dst, x, y, cls[idx] == 3 ? 1.0 : 0.0, NULL))
-				goto cleanup;
+				return false;
 		}
 	}
-	ok = true;
+	return true;
+}
 
-cleanup:
-	if (cls)
-		rtdealloc(cls);
-	if (dir)
-		rtdealloc(dir);
-	if (mag)
-		rtdealloc(mag);
-	if (smoothed)
-		rtdealloc(smoothed);
-	if (gy)
-		rtdealloc(gy);
-	if (gx)
-		rtdealloc(gx);
-	if (vals)
-		rtdealloc(vals);
-	if (valid)
-		rtdealloc(valid);
+bool
+rt_band_edge_detect(rt_band src,
+		    rt_band dst,
+		    bool canny,
+		    double low_threshold,
+		    double high_threshold,
+		    bool *overflowed,
+		    bool *nodata_1bb)
+{
+	struct rt_edge_detect_bufs bufs = {0};
+	uint16_t width, height;
+	bool ok;
+
+	if (overflowed)
+		*overflowed = false;
+	if (nodata_1bb)
+		*nodata_1bb = false;
+	if (!src || !dst || rt_band_get_width(src) != rt_band_get_width(dst) ||
+	    rt_band_get_height(src) != rt_band_get_height(dst))
+	{
+		rterror("Invalid band dimensions");
+		return false;
+	}
+
+	width = rt_band_get_width(src);
+	height = rt_band_get_height(src);
+	if (width == 0 || height == 0)
+		return true;
+
+	ok = _rt_band_edge_detect_work(
+	    &bufs, src, dst, width, height, canny, low_threshold, high_threshold, overflowed, nodata_1bb);
+	rt_edge_detect_bufs_free(&bufs);
 	return ok;
 }

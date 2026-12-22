@@ -262,6 +262,9 @@ colmap_read(const char *filename, colmap *map, char *errbuf, size_t errbuflen)
   char *tmpstr;
   int curmapsize, fieldnamesize;
 
+  if (!map)
+	  return 0;
+
   /* Read column map file and load the colmap_dbffieldnames
    * and colmap_pgfieldnames arrays */
   fptr = fopen(filename, "r");

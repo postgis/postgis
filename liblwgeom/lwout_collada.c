@@ -306,70 +306,36 @@ collada_reverse_nodes(EarNode *nodes, uint32_t len)
 	}
 }
 
+typedef struct {
+	EarNode *nodes;
+	HoleSpan *holes;
+	uint32_t *ring_order;
+} ColladaEarState;
+
+static void
+collada_ear_state_free(ColladaEarState *state)
+{
+	lwfree(state->nodes);
+	lwfree(state->holes);
+	lwfree(state->ring_order);
+}
+
 static bool
-collada_triangulate_poly_with_holes(ColladaMesh *mesh, const LWPOLY *poly, bool hasz)
+collada_triangulate_poly_with_holes_work(ColladaMesh *mesh,
+					 const LWPOLY *poly,
+					 bool hasz,
+					 uint32_t outer_len,
+					 ColladaEarState *state)
 {
 	uint32_t nrings = poly->nrings;
-	uint32_t valid_holes = 0;
-	uint32_t total_pts = 0;
-	uint32_t outer_len;
-	const POINTARRAY *outer_pa;
+	const POINTARRAY *outer_pa = poly->rings[0];
 	double ox = 0.0, oy = 0.0, oz = 0.0;
 	double nx = 0.0, ny = 0.0, nz = 0.0, nlen;
 	double ux, uy, uz, vx, vy, vz;
-	EarNode *nodes = NULL;
-	HoleSpan *holes = NULL;
-	uint32_t *ring_order = NULL;
+	EarNode *nodes = state->nodes;
+	HoleSpan *holes = state->holes;
+	uint32_t *ring_order = state->ring_order;
 	uint32_t n_nodes = 0;
-	uint32_t cap_nodes = 0;
-	bool ok = true;
-
-	outer_pa = poly->rings[0];
-	if (!outer_pa || outer_pa->npoints < 4)
-		return true;
-	outer_len = outer_pa->npoints - 1;
-
-	for (uint32_t r = 1; r < nrings; r++)
-	{
-		if (poly->rings[r] && poly->rings[r]->npoints >= 4)
-			valid_holes++;
-	}
-
-	/* Single valid ring requires no triangulation. */
-	if (valid_holes == 0)
-	{
-		for (uint32_t i = 0; i < outer_len; i++)
-		{
-			uint32_t idx;
-			if (!collada_mesh_push_pt(mesh, outer_pa, i, hasz, &idx) ||
-			    !collada_mesh_push_index(mesh, idx))
-				return false;
-		}
-		if (!collada_mesh_push_vcount(mesh, outer_len))
-			return false;
-		mesh->prim_count++;
-		return true;
-	}
-
-	total_pts = outer_len;
-	for (uint32_t r = 1; r < nrings; r++)
-	{
-		if (poly->rings[r] && poly->rings[r]->npoints >= 4)
-		{
-			uint32_t hl = poly->rings[r]->npoints - 1;
-			if (hl > UINT32_MAX - total_pts)
-				return false;
-			total_pts += hl;
-		}
-	}
-
-	/* Worst-case bridge adds 2 duplicated nodes per hole. */
-	if (valid_holes > (UINT32_MAX - total_pts) / 2)
-		return false;
-	cap_nodes = total_pts + 2 * valid_holes;
-	nodes = lwalloc(sizeof(EarNode) * cap_nodes);
-	holes = lwalloc(sizeof(HoleSpan) * valid_holes);
-	ring_order = lwalloc(sizeof(uint32_t) * cap_nodes);
 
 	/* Emit outer vertices first and compute Newell normal in local coordinates. */
 	uint32_t outer_base = mesh->nverts;
@@ -377,10 +343,7 @@ collada_triangulate_poly_with_holes(ColladaMesh *mesh, const LWPOLY *poly, bool 
 	{
 		uint32_t idx;
 		if (!collada_mesh_push_pt(mesh, outer_pa, i, hasz, &idx))
-		{
-			ok = false;
-			goto cleanup;
-		}
+			return false;
 	}
 	ox = mesh->coords[(size_t)outer_base * 3];
 	oy = mesh->coords[(size_t)outer_base * 3 + 1];
@@ -469,10 +432,7 @@ collada_triangulate_poly_with_holes(ColladaMesh *mesh, const LWPOLY *poly, bool 
 		{
 			uint32_t idx;
 			if (!collada_mesh_push_pt(mesh, hpa, i, hasz, &idx))
-			{
-				ok = false;
-				goto cleanup;
-			}
+				return false;
 		}
 
 		EarNode *hnodes = &nodes[n_nodes];
@@ -520,10 +480,7 @@ collada_triangulate_poly_with_holes(ColladaMesh *mesh, const LWPOLY *poly, bool 
 		uint32_t best_edge_b = UINT32_MAX;
 		bool exact_vertex = false;
 
-		LW_ON_INTERRUPT({
-			ok = false;
-			goto cleanup;
-		});
+		LW_ON_INTERRUPT(return false);
 
 		for (uint32_t i = 0; i < ring_len; i++)
 		{
@@ -677,10 +634,7 @@ collada_triangulate_poly_with_holes(ColladaMesh *mesh, const LWPOLY *poly, bool 
 
 	while (remaining > 3)
 	{
-		LW_ON_INTERRUPT({
-			ok = false;
-			goto cleanup;
-		});
+		LW_ON_INTERRUPT(return false);
 
 		uint32_t a = nodes[cur].prev;
 		uint32_t c = nodes[cur].next;
@@ -712,10 +666,7 @@ collada_triangulate_poly_with_holes(ColladaMesh *mesh, const LWPOLY *poly, bool 
 			if (area2 > 0.0)
 			{
 				if (!collada_mesh_push_triangle(mesh, nodes[a].vidx, nodes[cur].vidx, nodes[c].vidx))
-				{
-					ok = false;
-					goto cleanup;
-				}
+					return false;
 			}
 			nodes[a].next = c;
 			nodes[c].prev = a;
@@ -742,12 +693,10 @@ collada_triangulate_poly_with_holes(ColladaMesh *mesh, const LWPOLY *poly, bool 
 		uint32_t a = nodes[cur].prev;
 		uint32_t c = nodes[cur].next;
 		if (collada_orient2d(&nodes[a], &nodes[cur], &nodes[c]) > 0.0)
-		{
-			if (!collada_mesh_push_triangle(mesh, nodes[a].vidx, nodes[cur].vidx, nodes[c].vidx))
-				ok = false;
-		}
+			return collada_mesh_push_triangle(mesh, nodes[a].vidx, nodes[cur].vidx, nodes[c].vidx);
+		return true;
 	}
-	else if (remaining > 3)
+	if (remaining > 3)
 	{
 		/* Degenerate self-intersecting fallback: emit remaining cycle as a polylist face. */
 		uint32_t p = cur;
@@ -755,23 +704,77 @@ collada_triangulate_poly_with_holes(ColladaMesh *mesh, const LWPOLY *poly, bool 
 		do
 		{
 			if (!collada_mesh_push_index(mesh, nodes[p].vidx))
-			{
-				ok = false;
-				goto cleanup;
-			}
+				return false;
 			count++;
 			p = nodes[p].next;
 		} while (p != cur && count < remaining);
 		if (!collada_mesh_push_vcount(mesh, count))
-			ok = false;
-		else
-			mesh->prim_count++;
+			return false;
+		mesh->prim_count++;
+	}
+	return true;
+}
+
+static bool
+collada_triangulate_poly_with_holes(ColladaMesh *mesh, const LWPOLY *poly, bool hasz)
+{
+	uint32_t nrings = poly->nrings;
+	uint32_t valid_holes = 0;
+	uint32_t total_pts = 0;
+	uint32_t outer_len;
+	const POINTARRAY *outer_pa;
+	uint32_t cap_nodes = 0;
+	ColladaEarState state = {0};
+	bool ok;
+
+	outer_pa = poly->rings[0];
+	if (!outer_pa || outer_pa->npoints < 4)
+		return true;
+	outer_len = outer_pa->npoints - 1;
+
+	for (uint32_t r = 1; r < nrings; r++)
+	{
+		if (poly->rings[r] && poly->rings[r]->npoints >= 4)
+			valid_holes++;
 	}
 
-cleanup:
-	lwfree(nodes);
-	lwfree(holes);
-	lwfree(ring_order);
+	/* Single valid ring requires no triangulation. */
+	if (valid_holes == 0)
+	{
+		for (uint32_t i = 0; i < outer_len; i++)
+		{
+			uint32_t idx;
+			if (!collada_mesh_push_pt(mesh, outer_pa, i, hasz, &idx) || !collada_mesh_push_index(mesh, idx))
+				return false;
+		}
+		if (!collada_mesh_push_vcount(mesh, outer_len))
+			return false;
+		mesh->prim_count++;
+		return true;
+	}
+
+	total_pts = outer_len;
+	for (uint32_t r = 1; r < nrings; r++)
+	{
+		if (poly->rings[r] && poly->rings[r]->npoints >= 4)
+		{
+			uint32_t hl = poly->rings[r]->npoints - 1;
+			if (hl > UINT32_MAX - total_pts)
+				return false;
+			total_pts += hl;
+		}
+	}
+
+	/* Worst-case bridge adds 2 duplicated nodes per hole. */
+	if (valid_holes > (UINT32_MAX - total_pts) / 2)
+		return false;
+	cap_nodes = total_pts + 2 * valid_holes;
+	state.nodes = lwalloc(sizeof(EarNode) * cap_nodes);
+	state.holes = lwalloc(sizeof(HoleSpan) * valid_holes);
+	state.ring_order = lwalloc(sizeof(uint32_t) * cap_nodes);
+
+	ok = collada_triangulate_poly_with_holes_work(mesh, poly, hasz, outer_len, &state);
+	collada_ear_state_free(&state);
 	return ok;
 }
 
@@ -1089,32 +1092,35 @@ collada_write_mesh_sb(stringbuffer_t *sb, uint32_t geom_id, const ColladaMesh *m
 	return sb->success;
 }
 
-lwvarlena_t *
-lwgeom_to_collada(const LWGEOM *geom, int precision)
+typedef struct {
+	ColladaGeomList list;
+	ColladaMesh *meshes;
+	uint32_t nmeshes;
+	stringbuffer_t *sb;
+} ColladaExportState;
+
+static lwvarlena_t *
+lwgeom_to_collada_work(const LWGEOM *geom, int precision, ColladaExportState *state)
 {
-	ColladaGeomList list = {0};
 	ColladaMesh *meshes = NULL;
 	uint32_t nmeshes = 0;
 	stringbuffer_t *sb = NULL;
-	lwvarlena_t *result = NULL;
 
-	if (!geom)
+	if (!collada_collect_geoms(geom, &state->list))
 		return NULL;
 
-	if (!collada_collect_geoms(geom, &list))
-		goto cleanup;
-
-	if (list.count > 0)
+	if (state->list.count > 0)
 	{
-		meshes = lwalloc(sizeof(ColladaMesh) * list.count);
-		memset(meshes, 0, sizeof(ColladaMesh) * list.count);
-		for (uint32_t i = 0; i < list.count; i++)
+		meshes = lwalloc(sizeof(ColladaMesh) * state->list.count);
+		state->meshes = meshes;
+		memset(meshes, 0, sizeof(ColladaMesh) * state->list.count);
+		for (uint32_t i = 0; i < state->list.count; i++)
 		{
 			ColladaMesh tmp = {0};
-			if (!collada_build_mesh(list.geoms[i], &tmp))
+			if (!collada_build_mesh(state->list.geoms[i], &tmp))
 			{
 				collada_mesh_free(&tmp);
-				goto cleanup;
+				return NULL;
 			}
 			if (tmp.nverts == 0 || (tmp.kind != COLLADA_PRIM_POINTS && tmp.prim_count == 0))
 			{
@@ -1122,12 +1128,14 @@ lwgeom_to_collada(const LWGEOM *geom, int precision)
 				continue;
 			}
 			meshes[nmeshes++] = tmp;
+			state->nmeshes = nmeshes;
 		}
 	}
 
 	sb = stringbuffer_create();
+	state->sb = sb;
 	if (!sb)
-		goto cleanup;
+		return NULL;
 
 	stringbuffer_append(
 	    sb,
@@ -1145,7 +1153,7 @@ lwgeom_to_collada(const LWGEOM *geom, int precision)
 		for (uint32_t i = 0; i < nmeshes && sb->success; i++)
 		{
 			if (!collada_write_mesh_sb(sb, i, &meshes[i], precision))
-				goto cleanup;
+				return NULL;
 		}
 		stringbuffer_append(sb, "</library_geometries>");
 
@@ -1169,25 +1177,34 @@ lwgeom_to_collada(const LWGEOM *geom, int precision)
 	}
 
 	stringbuffer_append(sb, "</COLLADA>");
-	if (sb->success)
-		result = stringbuffer_getvarlenacopy(sb);
+	return sb->success ? stringbuffer_getvarlenacopy(sb) : NULL;
+}
 
-cleanup:
-	if (sb)
-		stringbuffer_destroy(sb);
-	if (meshes)
+lwvarlena_t *
+lwgeom_to_collada(const LWGEOM *geom, int precision)
+{
+	ColladaExportState state = {0};
+	lwvarlena_t *result;
+
+	if (!geom)
+		return NULL;
+
+	result = lwgeom_to_collada_work(geom, precision, &state);
+	if (state.sb)
+		stringbuffer_destroy(state.sb);
+	if (state.meshes)
 	{
-		for (uint32_t i = 0; i < nmeshes; i++)
-			collada_mesh_free(&meshes[i]);
-		lwfree(meshes);
+		for (uint32_t i = 0; i < state.nmeshes; i++)
+			collada_mesh_free(&state.meshes[i]);
+		lwfree(state.meshes);
 	}
-	if (list.owned)
+	if (state.list.owned)
 	{
-		for (uint32_t i = 0; i < list.nowned; i++)
-			lwgeom_free(list.owned[i]);
-		lwfree(list.owned);
+		for (uint32_t i = 0; i < state.list.nowned; i++)
+			lwgeom_free(state.list.owned[i]);
+		lwfree(state.list.owned);
 	}
-	if (list.geoms)
-		lwfree(list.geoms);
+	if (state.list.geoms)
+		lwfree(state.list.geoms);
 	return result;
 }

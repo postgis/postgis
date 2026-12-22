@@ -221,12 +221,12 @@ extern int lwgeom_depth_exceeds(const LWGEOM *geom, uint32_t max_depth);
 
 /* 17 digits are sufficient for round-tripping
  * Then we might add up to 8 (from OUT_MIN_DOUBLE) max leading zeroes (or 2 digits for "e+") */
-#define OUT_MAX_DIGITS 17 + 8
+#define OUT_MAX_DIGITS (17 + 8)
 
 /* Limit for the max amount of characters that a double can use, including dot and sign */
 /* */
 #define OUT_MAX_BYTES_DOUBLE (1 /* Sign */ + 2 /* 0.x */ + OUT_MAX_DIGITS)
-#define OUT_DOUBLE_BUFFER_SIZE OUT_MAX_BYTES_DOUBLE + 1 /* +1 including NULL */
+#define OUT_DOUBLE_BUFFER_SIZE (OUT_MAX_BYTES_DOUBLE + 1) /* +1 including NULL */
 
 /**
  * Constants for point-in-polygon return values
@@ -240,7 +240,7 @@ extern int lwgeom_depth_exceeds(const LWGEOM *geom, uint32_t max_depth);
  */
 #define LW_CLOCKWISE 1
 #define LW_NONE 0
-#define LW_COUNTERCLOCKWISE -1
+#define LW_COUNTERCLOCKWISE (-1)
 
 /*
  * Internal prototypes

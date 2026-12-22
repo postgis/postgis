@@ -567,6 +567,9 @@ option_matches(const char *arg, const char *shortopt, const char *longopt)
 {
 	size_t longopt_len;
 
+	if (!arg || !longopt)
+		return 0;
+
 	if ((shortopt && CSEQUAL(arg, shortopt)) || CSEQUAL(arg, longopt))
 		return 1;
 
@@ -1787,7 +1790,11 @@ append_band_records(const RTLOADERCFG *config, const STRINGBUFFER *tileset, STRI
 		char *sql = rtloader_alloc_sprintf("DO %s\n%s\n%s;", tag, body, tag);
 		rtdealloc(body);
 		if (!sql || !append_sql_to_buffer(buffer, sql))
+		{
+			if (sql)
+				rtdealloc(sql);
 			return 0;
+		}
 	}
 	return 1;
 }
@@ -3512,8 +3519,10 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 
 	if (config->transaction)
 	{
-		if (!append_sql_to_buffer(buffer, strdup("BEGIN;")))
+		char *sql = strdup("BEGIN;");
+		if (!sql || !append_sql_to_buffer(buffer, sql))
 		{
+			free(sql);
 			rterror(_("Could not add BEGIN statement to string buffer"));
 			return 0;
 		}
@@ -3526,10 +3535,18 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 						   config->schema ? config->schema : "",
 						   config->table);
 		if (!sql || !append_sql_to_buffer(buffer, sql))
+		{
+			if (sql)
+				rtdealloc(sql);
 			return 0;
+		}
 		/* Row security must not silently hide a potential match. */
-		if (!append_sql_to_buffer(buffer, strdup("SET LOCAL row_security = off;")))
+		sql = strdup("SET LOCAL row_security = off;");
+		if (!sql || !append_sql_to_buffer(buffer, sql))
+		{
+			free(sql);
 			return 0;
+		}
 	}
 
 	/* drop table */
@@ -3608,7 +3625,7 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 			STRINGBUFFER tileset;
 			bool align_to_ref = false;
 
-			fprintf(stderr, _("Processing %d/%d: %s\n"), i + 1, config->rt_file_count, config->rt_file[i]);
+			fprintf(stderr, _("Processing %u/%u: %s\n"), i + 1, config->rt_file_count, config->rt_file[i]);
 
 			init_rastinfo(&rastinfo);
 			init_stringbuffer(&tileset);
@@ -3825,8 +3842,10 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 
 	if (config->transaction)
 	{
-		if (!append_sql_to_buffer(buffer, strdup("END;")))
+		char *sql = strdup("END;");
+		if (!sql || !append_sql_to_buffer(buffer, sql))
 		{
+			free(sql);
 			rterror(_("Could not add END statement to string buffer"));
 			return 0;
 		}
@@ -3923,6 +3942,8 @@ main(int argc, char **argv)
 	for (argit = 1; argit < argc; argit++)
 	{
 		char *optarg;
+		if (!argv[argit])
+			continue;
 		/* srid */
 
 		if (option_matches(argv[argit], "-s", "--srid") &&
@@ -4511,7 +4532,7 @@ main(int argc, char **argv)
 			rtdealloc_config(config);
 			exit(0);
 		}
-		else
+		else if (argv[argit])
 		{
 			size_t len;
 			config->rt_file_count++;

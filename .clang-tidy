@@ -1,0 +1,36 @@
+---
+Checks: >
+  -*,
+  clang-analyzer-core.*,
+  clang-analyzer-unix.*,
+  clang-analyzer-deadcode.DeadStores,
+  -clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling,
+  -clang-analyzer-optin.*,
+  -clang-analyzer-osx.*,
+  -clang-analyzer-fuchsia.*,
+  -clang-analyzer-webkit.*,
+  bugprone-assert-side-effect,
+  bugprone-infinite-loop,
+  bugprone-integer-division,
+  bugprone-macro-parentheses,
+  bugprone-misplaced-widening-cast,
+  bugprone-not-null-terminated-result,
+  bugprone-sizeof-expression,
+  bugprone-suspicious-enum-usage,
+  bugprone-suspicious-memset-usage,
+  bugprone-suspicious-missing-comma,
+  bugprone-suspicious-semicolon,
+  bugprone-suspicious-string-compare,
+  bugprone-swapped-arguments,
+  bugprone-terminating-continue,
+  bugprone-too-small-loop-variable,
+  bugprone-unused-return-value,
+  -bugprone-signed-bitwise,
+  -bugprone-reserved-identifier,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-branch-clone,
+  -bugprone-narrowing-conversions,
+  -bugprone-implicit-widening-of-multiplication-result
+WarningsAsErrors: '*'
+HeaderFilterRegex: '^(\./)?(topo/)?([^p]|p[^o]|po[^s]|pos[^t]|post[^g]|postg[^i]|postgi[^s]|postgis[^_]|postgis_[^cr])[^/]*\.h$|^((.*/)?(liblwgeom|libpgcommon|postgis|raster|topology|sfcgal|loader)/([A-Za-z0-9_][^/]*/)*[A-Za-z0-9_][^/]*\.h)$'
+...

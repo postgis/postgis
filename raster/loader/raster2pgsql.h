@@ -46,7 +46,11 @@
 #include "../raster_config.h"
 #include "../../loader/loader_actions.h"
 
-#define CSEQUAL(a, b) (strcmp(a, b) == 0)
+static inline int
+csequal(const char *a, const char *b)
+{ return a != NULL && b != NULL && strcmp(a, b) == 0; }
+
+#define CSEQUAL(a, b) csequal((a), (b))
 
 /*
 	max length of of "name" data type in PostgreSQL as

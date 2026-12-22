@@ -810,7 +810,7 @@ rtpg_resolve_param_datum(rtpg_expr_param_spec spec,
 	switch (spec.kind)
 	{
 	case RTPG_EXPR_PARAM_VAL:
-		if (src_nodata[spec.raster_idx])
+		if (!src_nodata || !src_vals || src_nodata[spec.raster_idx])
 		{
 			*isnull = true;
 			return (Datum)0;

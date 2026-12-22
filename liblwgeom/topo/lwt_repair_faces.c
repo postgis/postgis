@@ -337,6 +337,8 @@ _lwt_repair_cell_key(const LWT_REPAIR_STATE *s, uint32_t cell)
 {
 	const LWT_REPAIR_CELL *cells = s->cells.items;
 	const LWT_REPAIR_RING *rings = s->rings.items;
+	if (!cells || !rings)
+		return 0;
 	return _lwt_repair_key(rings[cells[cell].shell].canon);
 }
 

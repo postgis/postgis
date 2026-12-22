@@ -525,7 +525,10 @@ tolerance_shape(enum shape shape, uint32_t n, bool split, bool move)
 			if (i < n / 2)
 				p.x = i;
 			else
-				p.y = i - n / 2 + 1;
+			{
+				size_t off = i - n / 2 + 1;
+				p.y = (double)off;
+			}
 			break;
 		case TURN:
 			if (i < n / 2)
@@ -536,18 +539,23 @@ tolerance_shape(enum shape shape, uint32_t n, bool split, bool move)
 				p.y = n - 1 - i;
 			}
 			break;
-		case COMB:
-			p.x = i / 3;
+		case COMB: {
+			size_t q = i / 3;
+			p.x = (double)q;
 			p.y = i % 3 == 1;
 			break;
+		}
 		case ZIGZAG:
 			p.x = 1202 * (i % 2);
 			p.y = 2 * i;
 			break;
-		case STAIR:
-			p.x = (i + 1) / 2;
-			p.y = i / 2;
+		case STAIR: {
+			size_t qx = (i + 1) / 2;
+			size_t qy = i / 2;
+			p.x = (double)qx;
+			p.y = (double)qy;
 			break;
+		}
 		case CIRCLE:
 			p.x = n * cos(angle);
 			p.y = i + 1 == n ? 0 : n * sin(angle);

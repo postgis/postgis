@@ -577,7 +577,7 @@ gserialized_datum_get_box2df_p(Datum gsdatum, BOX2DF *box2df)
 static int
 gserialized_datum_predicate_2d(Datum gs1, Datum gs2, box2df_predicate predicate)
 {
-	BOX2DF b1, b2, *br1=NULL, *br2=NULL;
+	BOX2DF b1 = {0}, b2 = {0}, *br1 = NULL, *br2 = NULL;
 	POSTGIS_DEBUG(3, "entered function");
 
 	if (gserialized_datum_get_box2df_p(gs1, &b1) == LW_SUCCESS) br1 = &b1;
@@ -594,7 +594,7 @@ gserialized_datum_predicate_2d(Datum gs1, Datum gs2, box2df_predicate predicate)
 static int
 gserialized_datum_predicate_box2df_geom_2d(const BOX2DF *br1, Datum gs2, box2df_predicate predicate)
 {
-	BOX2DF b2, *br2=NULL;
+	BOX2DF b2 = {0}, *br2 = NULL;
 	POSTGIS_DEBUG(3, "entered function");
 
 	if (gserialized_datum_get_box2df_p(gs2, &b2) == LW_SUCCESS) br2 = &b2;
@@ -675,7 +675,7 @@ Datum gserialized_overlaps_box2df_box2df_2d(PG_FUNCTION_ARGS)
 PG_FUNCTION_INFO_V1(gserialized_distance_centroid_2d);
 Datum gserialized_distance_centroid_2d(PG_FUNCTION_ARGS)
 {
-	BOX2DF b1, b2;
+	BOX2DF b1 = {0}, b2 = {0};
 	Datum gs1 = PG_GETARG_DATUM(0);
 	Datum gs2 = PG_GETARG_DATUM(1);
 
@@ -695,7 +695,7 @@ Datum gserialized_distance_centroid_2d(PG_FUNCTION_ARGS)
 PG_FUNCTION_INFO_V1(gserialized_distance_box_2d);
 Datum gserialized_distance_box_2d(PG_FUNCTION_ARGS)
 {
-	BOX2DF b1, b2;
+	BOX2DF b1 = {0}, b2 = {0};
 	Datum gs1 = PG_GETARG_DATUM(0);
 	Datum gs2 = PG_GETARG_DATUM(1);
 
@@ -838,7 +838,7 @@ Datum gserialized_gist_compress_2d(PG_FUNCTION_ARGS)
 {
 	GISTENTRY *entry_in = (GISTENTRY*)PG_GETARG_POINTER(0);
 	GISTENTRY *entry_out = NULL;
-	BOX2DF bbox_out;
+	BOX2DF bbox_out = {0};
 	int result = LW_SUCCESS;
 
 	POSTGIS_DEBUG(4, "[GIST] 'compress' function called");
@@ -1071,10 +1071,10 @@ Datum gserialized_gist_consistent_2d(PG_FUNCTION_ARGS)
 	GISTENTRY *entry = (GISTENTRY*) PG_GETARG_POINTER(0);
 	StrategyNumber strategy = (StrategyNumber) PG_GETARG_UINT16(2);
 	bool result;
-	BOX2DF query_gbox_index;
+	BOX2DF query_gbox_index = {0};
 
-        /* PostgreSQL requires the RECHECK flag to be set here,
-           rather than being supplied as part of the operator class definition */
+	/* PostgreSQL requires the RECHECK flag to be set here,
+	   rather than being supplied as part of the operator class definition */
 	bool *recheck = (bool *) PG_GETARG_POINTER(4);
 
 	/* We set recheck to false to avoid repeatedly pulling every "possibly matched" geometry
@@ -1172,7 +1172,7 @@ PG_FUNCTION_INFO_V1(gserialized_gist_distance_2d);
 Datum gserialized_gist_distance_2d(PG_FUNCTION_ARGS)
 {
 	GISTENTRY *entry = (GISTENTRY*) PG_GETARG_POINTER(0);
-	BOX2DF query_box;
+	BOX2DF query_box = {0};
 	BOX2DF *entry_box;
 	StrategyNumber strategy = (StrategyNumber) PG_GETARG_UINT16(2);
 	double distance;

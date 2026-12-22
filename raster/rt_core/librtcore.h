@@ -2778,15 +2778,15 @@ bool rt_util_hsv_to_rgb(double hsv[3], double rgb[3]);
 	helper macros for consistent floating point equality checks.
 	NaN equals NaN for NODATA support.
 */
-#define FLT_NEQ(x, y) ((x != y) && !(isnan(x) && isnan(y)) && (fabs(x - y) > FLT_EPSILON))
-#define FLT_EQ(x, y) ((x == y) || (isnan(x) && isnan(y)) || (fabs(x - y) <= FLT_EPSILON))
-#define DBL_NEQ(x, y) ((x != y) && !(isnan(x) && isnan(y)) && (fabs(x - y) > DBL_EPSILON))
-#define DBL_EQ(x, y) ((x == y) || (isnan(x) && isnan(y)) || (fabs(x - y) <= DBL_EPSILON))
+#define FLT_NEQ(x, y) (((x) != (y)) && !(isnan(x) && isnan(y)) && (fabs((x) - (y)) > FLT_EPSILON))
+#define FLT_EQ(x, y) (((x) == (y)) || (isnan(x) && isnan(y)) || (fabs((x) - (y)) <= FLT_EPSILON))
+#define DBL_NEQ(x, y) (((x) != (y)) && !(isnan(x) && isnan(y)) && (fabs((x) - (y)) > DBL_EPSILON))
+#define DBL_EQ(x, y) (((x) == (y)) || (isnan(x) && isnan(y)) || (fabs((x) - (y)) <= DBL_EPSILON))
 
 /*
 	helper macro for symmetrical rounding
 */
-#define ROUND(x, y) (((x > 0.0) ? floor((x * pow(10, y) + 0.5)) : ceil((x * pow(10, y) - 0.5))) / pow(10, y))
+#define ROUND(x, y) ((((x) > 0.0) ? floor(((x) * pow(10, y) + 0.5)) : ceil(((x) * pow(10, y) - 0.5))) / pow(10, y))
 
 /**
  * Struct definitions

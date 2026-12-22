@@ -667,7 +667,7 @@ RASTER_asGDALRaster(PG_FUNCTION_ARGS)
 					break;
 				}
 
-				if (strlen(option))
+				if (option && strlen(option))
 				{
 					options[j] = (char *)palloc(sizeof(char) * (strlen(option) + 1));
 					strcpy(options[j], option);

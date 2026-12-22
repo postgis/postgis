@@ -286,7 +286,7 @@ Datum LWGEOM_dump_rings(PG_FUNCTION_ARGS)
 		               &ring);
 
 		/* Write path as ``{ <ringnum> }'' */
-		sprintf(address, "{%d}", state->ringnum);
+		sprintf(address, "{%u}", state->ringnum);
 
 		values[0] = address;
 		values[1] = lwgeom_to_hexwkb_buffer(ringgeom, WKB_EXTENDED);

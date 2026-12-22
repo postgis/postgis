@@ -212,6 +212,12 @@ int main(int argc, char *argv[])
 	if (argc <= 1)
 	{
 		errCode = CU_basic_run_tests();
+		if (errCode != CUE_SUCCESS)
+		{
+			printf("    Error attempting to run tests: %d.  See CUError.h for error code list.\n", errCode);
+			CU_cleanup_registry();
+			return errCode;
+		}
 	}
 	else
 	{

@@ -430,7 +430,7 @@ Datum postgis_typmod_type(PG_FUNCTION_ARGS)
 
 	/* Has M? */
 	if ( typmod >= 0 && TYPMOD_GET_M(typmod) )
-		ptr += sprintf(ptr, "%s", "M");
+		sprintf(ptr, "%s", "M");
 
 	stext = cstring_to_text(s);
 	pfree(s);

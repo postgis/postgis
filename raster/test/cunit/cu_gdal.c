@@ -39,7 +39,7 @@ test_gdal_drivers(void)
 	rt_gdaldriver drv = NULL;
 
 	drv = (rt_gdaldriver)rt_raster_gdal_drivers(&size, 1);
-	CU_ASSERT(drv != NULL);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(drv);
 
 	for (i = 0; i < size; i++)
 	{
@@ -78,7 +78,7 @@ test_gdal_rasterize(void)
 	wkb = (unsigned char *)rtalloc(sizeof(unsigned char) * wkb_len);
 	for (i = 0; i < wkb_len; i++)
 	{
-		int b = 0;
+		unsigned int b = 0;
 		sscanf(pos, "%2x", &b);
 		wkb[i] = (unsigned char)b;
 		pos += 2;
@@ -307,6 +307,25 @@ test_gdal_polygonize(void)
 	CU_ASSERT_DOUBLE_EQUAL(total_val, 1.8 + 0.0 + 2.8 + 0.0, FLT_EPSILON);
 	CU_ASSERT_DOUBLE_EQUAL(total_area, 81, FLT_EPSILON);
 	rtdealloc(gv);
+	cu_free_raster(rt);
+
+	/* All-NODATA pixels with cached isnodata flag unset must return empty non-NULL set (nPols == 0). */
+	rt = rt_raster_new(2, 2);
+	rt_raster_set_scale(rt, 1, -1);
+	{
+		rt_band band = cu_add_band(rt, PT_8BUI, 1, 0.0);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(band);
+		for (int x = 0; x < 2; x++)
+			for (int y = 0; y < 2; y++)
+				rt_band_set_pixel(band, x, y, 0.0, NULL);
+		rt_band_set_isnodata_flag(band, 0);
+	}
+	nPols = -1;
+	gv = rt_raster_gdal_polygonize(rt, 0, TRUE, &nPols);
+	CU_ASSERT_PTR_NOT_NULL(gv);
+	CU_ASSERT_EQUAL(nPols, 0);
+	if (gv)
+		rtdealloc(gv);
 	cu_free_raster(rt);
 }
 

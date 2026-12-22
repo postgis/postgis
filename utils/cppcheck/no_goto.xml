@@ -1,0 +1,9 @@
+<rule version="1">
+  <tokenlist>normal</tokenlist>
+  <pattern>\bgoto [A-Za-z_][A-Za-z0-9_]* ;</pattern>
+  <message>
+    <id>noGoto</id>
+    <severity>error</severity>
+    <summary>Avoid goto statements; use structured control flow or helper functions instead.</summary>
+  </message>
+</rule>

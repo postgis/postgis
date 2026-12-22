@@ -514,12 +514,12 @@ test_lwline_interpolate_points(void)
 
 	/* Empty line gives empty point */
 	rpa = lwline_interpolate_points(empty_line, 0.5, LW_TRUE);
-	ASSERT_INT_EQUAL(rpa->npoints, 0);
+	ASSERT_UINT_EQUAL(rpa->npoints, 0);
 	ptarray_free(rpa);
 
 	/* Get first endpoint when fraction = 0 */
 	rpa = lwline_interpolate_points(line, 0, LW_TRUE);
-	ASSERT_INT_EQUAL(rpa->npoints, 1);
+	ASSERT_UINT_EQUAL(rpa->npoints, 1);
 	pta = getPoint4d(line->points, 0);
 	ptb = getPoint4d(rpa, 0);
 	ASSERT_POINT4D_EQUAL(pta, ptb, eps);
@@ -527,7 +527,7 @@ test_lwline_interpolate_points(void)
 
 	/* Get last endpoint when fraction = 0 */
 	rpa = lwline_interpolate_points(line, 1, LW_TRUE);
-	ASSERT_INT_EQUAL(rpa->npoints, 1);
+	ASSERT_UINT_EQUAL(rpa->npoints, 1);
 	pta = getPoint4d(line->points, line->points->npoints - 1);
 	ptb = getPoint4d(rpa, 0);
 	ASSERT_POINT4D_EQUAL(pta, ptb, eps);
@@ -536,7 +536,7 @@ test_lwline_interpolate_points(void)
 	/* Interpolate a single point */
 	/* First vertex is at 10% */
 	rpa = lwline_interpolate_points(line, 0.1, LW_FALSE);
-	ASSERT_INT_EQUAL(rpa->npoints, 1);
+	ASSERT_UINT_EQUAL(rpa->npoints, 1);
 	pta = getPoint4d(line->points, 1);
 	ptb = getPoint4d(rpa, 0);
 	ASSERT_POINT4D_EQUAL(pta, ptb, eps);
@@ -544,7 +544,7 @@ test_lwline_interpolate_points(void)
 
 	/* 5% is halfway to first vertex */
 	rpa = lwline_interpolate_points(line, 0.05, LW_FALSE);
-	ASSERT_INT_EQUAL(rpa->npoints, 1);
+	ASSERT_UINT_EQUAL(rpa->npoints, 1);
 	pta.x = 0.5;
 	pta.y = 0.5;
 	pta.m = 1.5;
@@ -555,7 +555,7 @@ test_lwline_interpolate_points(void)
 
 	/* Now repeat points */
 	rpa = lwline_interpolate_points(line, 0.4, LW_TRUE);
-	ASSERT_INT_EQUAL(rpa->npoints, 2);
+	ASSERT_UINT_EQUAL(rpa->npoints, 2);
 	pta.x = 4;
 	pta.y = 4;
 	ptb = getPoint4d(rpa, 0);
@@ -569,7 +569,7 @@ test_lwline_interpolate_points(void)
 
 	/* Make sure it works on 2D lines */
 	rpa = lwline_interpolate_points(line2d, 0.4, LW_TRUE);
-	ASSERT_INT_EQUAL(rpa->npoints, 2);
+	ASSERT_UINT_EQUAL(rpa->npoints, 2);
 	CU_ASSERT_FALSE(ptarray_has_z(rpa));
 	CU_ASSERT_FALSE(ptarray_has_m(rpa));
 	ptarray_free(rpa);
@@ -1326,7 +1326,7 @@ test_lwgeom_remove_repeated_points(void)
 		g = lwgeom_from_wkt(multipoints[i].wkt, LW_PARSER_CHECK_NONE);
 		modified = lwgeom_remove_repeated_points_in_place(g, 0);
 		ASSERT_INT_EQUAL(modified, multipoints[i].modified);
-		ASSERT_INT_EQUAL(lwgeom_count_vertices(g), multipoints[i].vertices);
+		ASSERT_UINT_EQUAL(lwgeom_count_vertices(g), multipoints[i].vertices);
 		lwgeom_free(g);
 	}
 
@@ -1582,8 +1582,8 @@ do_median_test(char *input, char *expected, int fail_if_not_converged, int iter_
 	cu_error_msg_reset();
 	LWGEOM *g = lwgeom_from_wkt(input, LW_PARSER_CHECK_NONE);
 	LWPOINT *expected_result = NULL;
-	POINT4D actual_pt;
-	POINT4D expected_pt;
+	POINT4D actual_pt = {0};
+	POINT4D expected_pt = {0};
 	const double tolerance = FP_TOLERANCE / 10.0;
 
 	LWPOINT *result = lwgeom_median(g, tolerance, iter_count, fail_if_not_converged);
@@ -1925,7 +1925,7 @@ test_lwpoly_construct_circle(void)
 	/* With normal arguments you should get something circle-y */
 	p = lwpoly_construct_circle(srid, x, y, r, segments_per_quad, LW_TRUE);
 
-	ASSERT_INT_EQUAL(lwgeom_count_vertices(lwpoly_as_lwgeom(p)), segments_per_quad * 4 + 1);
+	ASSERT_UINT_EQUAL(lwgeom_count_vertices(lwpoly_as_lwgeom(p)), segments_per_quad * 4 + 1);
 	ASSERT_INT_EQUAL(lwgeom_get_srid(lwpoly_as_lwgeom(p)), srid)
 	CU_ASSERT_TRUE(ptarray_is_closed_2d(p->rings[0]));
 

@@ -105,7 +105,33 @@ _rti_contour_arg_destroy(_rti_contour_arg* arg)
 	return FALSE;
 }
 
+struct rt_contour_wkb {
+	int id;
+	double elevation;
+	unsigned char *wkb;
+	size_t sz;
+};
 
+struct rt_contour_wkb_state {
+	struct rt_contour_wkb *items;
+	int count;
+};
+
+static void
+_rti_contour_wkb_cleanup(void *ptr)
+{
+	struct rt_contour_wkb_state *st = (struct rt_contour_wkb_state *)ptr;
+	if (!st || !st->items)
+		return;
+	for (int k = 0; k < st->count; k++)
+	{
+		free(st->items[k].wkb);
+		st->items[k].wkb = NULL;
+	}
+	free(st->items);
+	st->items = NULL;
+	st->count = 0;
+}
 
 /**
  * Return palloc'ed list of contours.
@@ -137,13 +163,16 @@ int rt_raster_gdal_contour(
 	CPLErr cplerr;
 	OGRErr ogrerr;
 	GDALRasterBandH hBand;
-	int nfeatures = 0, i = 0;
+	int nfeatures = 0;
 	OGRFeatureH hFeat;
 
 	/* For building out options list */
 	stringbuffer_t sb;
 	char **papszOptList = NULL;
 	const char* elev_field = polygonize ? "ELEV_FIELD_MIN" : "ELEV_FIELD";
+	struct rt_contour_wkb_state wkb_local = {0};
+	struct rt_contour_wkb_state *wkb_state =
+	    (struct rt_contour_wkb_state *)rt_register_cleanup(&wkb_local, sizeof(wkb_local), _rti_contour_wkb_cleanup);
 
 	_rti_contour_arg arg;
 	_rti_contour_arg_init(&arg);
@@ -177,13 +206,19 @@ int rt_raster_gdal_contour(
 
 	/* ID field */
 	OGRFieldDefnH hFldId = OGR_Fld_Create("id", OFTInteger);
+	if (!hFldId)
+		return _rti_contour_arg_destroy(&arg);
 	ogrerr = OGR_L_CreateField(arg.dst.lyr, hFldId, TRUE);
+	OGR_Fld_Destroy(hFldId);
 	if (ogrerr != OGRERR_NONE)
 		return _rti_contour_arg_destroy(&arg);
 
 	/* ELEVATION field */
 	OGRFieldDefnH hFldElevation = OGR_Fld_Create("elevation", OFTReal);
+	if (!hFldElevation)
+		return _rti_contour_arg_destroy(&arg);
 	ogrerr = OGR_L_CreateField(arg.dst.lyr, hFldElevation, TRUE);
+	OGR_Fld_Destroy(hFldElevation);
 	if (ogrerr != OGRERR_NONE)
 		return _rti_contour_arg_destroy(&arg);
 
@@ -247,6 +282,7 @@ int rt_raster_gdal_contour(
 		rt_util_gdal_progress_func,  // GDALProgressFunc pfnProgress
 		(void*)"GDALContourGenerateEx" // void *pProgressArg
 		);
+	CSLDestroy(papszOptList);
 
 	// /* Run the contouring routine, filling up the OGR layer */
 	// cplerr = GDALContourGenerate(
@@ -260,53 +296,128 @@ int rt_raster_gdal_contour(
 	// 	);
 
 	if (cplerr >= CE_Failure) {
+		stringbuffer_release(&sb);
 		return _rti_contour_arg_destroy(&arg); // FALSE
 	}
 
-	/* Convert the OGR layer into PostGIS geometries */
+	/* Phase 1: export OGR features to WKB, then close all GDAL/OGR handles before lwgeom_from_wkb. */
+	int dst_srid = arg.dst.srid;
+
+	*ncontours = 0;
+	*contours = NULL;
 	nfeatures = OGR_L_GetFeatureCount(arg.dst.lyr, TRUE);
 	if (nfeatures < 0)
+	{
+		stringbuffer_release(&sb);
 		return _rti_contour_arg_destroy(&arg);
+	}
 
-	*contours = rtalloc(sizeof(struct rt_contour_t) * nfeatures);
+	if (nfeatures > 0)
+	{
+		size_t wkbs_bytes = 0;
+		if (!rt_util_size_mul((size_t)nfeatures, sizeof(*wkb_state->items), &wkbs_bytes))
+		{
+			stringbuffer_release(&sb);
+			return _rti_contour_arg_destroy(&arg);
+		}
+		wkb_state->items = calloc(1, wkbs_bytes);
+		if (!wkb_state->items)
+		{
+			stringbuffer_release(&sb);
+			return _rti_contour_arg_destroy(&arg);
+		}
+	}
+
 	OGR_L_ResetReading(arg.dst.lyr);
 	while ((hFeat = OGR_L_GetNextFeature(arg.dst.lyr))) {
 		size_t szWkb;
 		unsigned char *bufWkb;
-		struct rt_contour_t contour;
 		OGRGeometryH hGeom;
-		LWGEOM *geom;
 
-		/* Somehow we're still iterating, should not happen. */
-		if(i >= nfeatures) break;
+		if (wkb_state->count >= nfeatures)
+		{
+			OGR_F_Destroy(hFeat);
+			break;
+		}
 
-		/* Store elevation/id */
-		contour.id = OGR_F_GetFieldAsInteger(hFeat, 0);
-		contour.elevation = OGR_F_GetFieldAsDouble(hFeat, 1);
-		/* Convert OGR geometry to LWGEOM via WKB */
-		if (!(hGeom = OGR_F_GetGeometryRef(hFeat))) continue;
-		szWkb = OGR_G_WkbSize(hGeom);
-		bufWkb = rtalloc(szWkb);
-		if (OGR_G_ExportToWkb(hGeom, wkbNDR, bufWkb) != OGRERR_NONE) continue;
-		/* Reclaim feature and associated geometry memory */
+		if (!(hGeom = OGR_F_GetGeometryRef(hFeat)))
+		{
+			OGR_F_Destroy(hFeat);
+			continue;
+		}
+		szWkb = (size_t)OGR_G_WkbSize(hGeom);
+		bufWkb = malloc(szWkb ? szWkb : 1U);
+		if (!bufWkb)
+		{
+			OGR_F_Destroy(hFeat);
+			_rti_contour_wkb_cleanup(wkb_state);
+			stringbuffer_release(&sb);
+			_rti_contour_arg_destroy(&arg);
+			rterror("Out of memory allocating contour WKB buffer");
+			return FALSE;
+		}
+		{
+			int idx = wkb_state->count;
+			wkb_state->items[idx].id = OGR_F_GetFieldAsInteger(hFeat, 0);
+			wkb_state->items[idx].elevation = OGR_F_GetFieldAsDouble(hFeat, 1);
+			wkb_state->items[idx].wkb = bufWkb;
+			wkb_state->items[idx].sz = szWkb;
+			wkb_state->count = idx + 1;
+		}
+		if (OGR_G_ExportToWkb(hGeom, wkbNDR, bufWkb) != OGRERR_NONE)
+		{
+			OGR_F_Destroy(hFeat);
+			_rti_contour_wkb_cleanup(wkb_state);
+			stringbuffer_release(&sb);
+			_rti_contour_arg_destroy(&arg);
+			rterror("Could not export contour geometry to WKB");
+			return FALSE;
+		}
 		OGR_F_Destroy(hFeat);
-		geom = lwgeom_from_wkb(bufWkb, szWkb, LW_PARSER_CHECK_NONE);
-		if (!geom)
-			rterror("invalid wkb");
-		lwgeom_set_srid(geom, arg.dst.srid);
-		contour.geom = gserialized_from_lwgeom(geom, NULL);
-		lwgeom_free(geom);
-		rtdealloc(bufWkb);
-		(*contours)[i++] = contour;
 	}
 
-	/* Return total number of contours saved */
-	*ncontours = i;
-
-	/* Free all the non-database allocated structures */
 	_rti_contour_arg_destroy(&arg);
 	stringbuffer_release(&sb);
 
-	/* Done */
+	if (wkb_state->count == 0)
+	{
+		_rti_contour_wkb_cleanup(wkb_state);
+		return TRUE;
+	}
+
+	/* Phase 2: decode WKB into PostGIS geometries with zero live GDAL/OGR handles. */
+	int nout = wkb_state->count;
+	*contours = rtalloc((size_t)nout * sizeof(struct rt_contour_t));
+	if (!*contours)
+	{
+		_rti_contour_wkb_cleanup(wkb_state);
+		return FALSE;
+	}
+
+	for (int k = 0; k < nout; k++)
+	{
+		LWGEOM *geom = lwgeom_from_wkb(wkb_state->items[k].wkb, wkb_state->items[k].sz, LW_PARSER_CHECK_NONE);
+		if (!geom)
+		{
+			_rti_contour_wkb_cleanup(wkb_state);
+			for (int m = 0; m < k; m++)
+				lwfree((*contours)[m].geom);
+			rtdealloc(*contours);
+			*contours = NULL;
+			*ncontours = 0;
+			rterror("invalid wkb");
+			return FALSE;
+		}
+		free(wkb_state->items[k].wkb);
+		wkb_state->items[k].wkb = NULL;
+		lwgeom_set_srid(geom, dst_srid);
+		(*contours)[k].id = wkb_state->items[k].id;
+		(*contours)[k].elevation = wkb_state->items[k].elevation;
+		(*contours)[k].geom = gserialized_from_lwgeom(geom, NULL);
+		lwgeom_free(geom);
+	}
+	_rti_contour_wkb_cleanup(wkb_state);
+
+	*ncontours = (size_t)nout;
 	return TRUE;
 }

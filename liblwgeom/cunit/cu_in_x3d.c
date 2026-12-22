@@ -145,7 +145,11 @@ test_x3d_in(void)
 	for (uint32_t i = 0; i < sizeof(errs) / sizeof(errs[0]) + 2; i++)
 	{
 		const char *s = i == 0 ? NULL : (i == 1 ? "<PointSet/>" : errs[i - 2]);
-		size_t sz = i == 0 ? 0 : (i == 1 ? (size_t)INT_MAX + 1 : strlen(s));
+		size_t sz = 0;
+		if (i == 1)
+			sz = (size_t)INT_MAX + 1;
+		else if (s)
+			sz = strlen(s);
 		cu_error_msg_reset();
 		CU_ASSERT_PTR_NULL(lwgeom_from_x3d(s, sz, 0));
 		CU_ASSERT_TRUE(strncmp(cu_error_msg, "lw_x3d_fail: invalid X3D geometry fragment:", 43) == 0);

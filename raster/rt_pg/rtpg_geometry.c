@@ -1173,7 +1173,8 @@ Datum RASTER_asRaster(PG_FUNCTION_ARGS)
 						break;
 				}
 
-				if (strlen(pixeltype)) {
+				if (pixeltype && strlen(pixeltype))
+				{
 					pixtype = rt_pixtype_index_from_name(pixeltype);
 					if (pixtype == PT_END) {
 

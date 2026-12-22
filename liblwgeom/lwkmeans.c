@@ -11,7 +11,7 @@
  * When clustering lists with NULL or EMPTY elements, they will get this as
  * their cluster number. (All the other clusters will be non-negative)
  */
-#define KMEANS_NULL_CLUSTER -1
+#define KMEANS_NULL_CLUSTER (-1)
 
 /*
  * If the algorithm doesn't converge within this number of iterations,

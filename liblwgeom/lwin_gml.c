@@ -518,6 +518,9 @@ parse_gml_srs(GMLParser *p, xmlNodePtr xnode, gmlSrs *srs)
 	const char *cursor;
 	int64_t val = 0;
 
+	srs->srid = SRID_UNKNOWN;
+	srs->reverse_axis = false;
+
 	for (xmlNodePtr node = xnode; node && node->type == XML_ELEMENT_NODE; node = node->parent)
 	{
 		srsname = gmlGetProp(node, "srsName");
@@ -1343,7 +1346,7 @@ gml_curve_segments_to_lwgeom(GMLParser *p, LWCOLLECTION *segments)
 			LWLINE *next = (LWLINE *)segments->geoms[i];
 			if (memcmp(getPoint_internal(pa, pa->npoints - 1),
 				   getPoint_internal(next->points, 0),
-				   point_size) ||
+				   point_size) != 0 ||
 			    ptarray_append_ptarray(pa, next->points, 0.0) == LW_FAILURE)
 			{
 				ptarray_free(pa);

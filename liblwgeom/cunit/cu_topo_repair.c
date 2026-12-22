@@ -130,6 +130,8 @@ repair_error(const LWT_BE_DATA *be)
 static bool
 repair_listed(LWT_ELEMID id, const LWT_ELEMID *ids, uint64_t n)
 {
+	if (!ids)
+		return false;
 	for (uint64_t i = 0; i < n; i++)
 		if (ids[i] == id)
 			return true;

@@ -252,7 +252,7 @@ circ_node_internal_new(CIRC_NODE **c, uint32_t num_nodes)
 	LWDEBUGF(3, "called with %d nodes --", num_nodes);
 
 	/* Can't do anything w/ empty input */
-	if (num_nodes < 1)
+	if (num_nodes < 1 || !c)
 		return node;
 
 	/* Initialize calculation with values of the first circle */
@@ -431,11 +431,7 @@ circ_nodes_sort(CIRC_NODE **nodes, int num_nodes)
 static CIRC_NODE *
 circ_nodes_merge(CIRC_NODE **nodes, int num_nodes)
 {
-	CIRC_NODE **inodes = NULL;
 	int num_children = num_nodes;
-	int inode_num = 0;
-	int num_parents = 0;
-	int j;
 
 	/* TODO, roll geom_type *up* as tree is built, changing to collection types as simple types are merged
 	 * TODO, change the distance algorithm to drive down to simple types first, test pip on poly/other cases, then
@@ -444,33 +440,25 @@ circ_nodes_merge(CIRC_NODE **nodes, int num_nodes)
 
 	while (num_children > 1)
 	{
-		for (j = 0; j < num_children; j++)
+		int num_parents = 0;
+		for (int start = 0; start < num_children; start += CIRC_NODE_SIZE)
 		{
-			inode_num = (j % CIRC_NODE_SIZE);
-			if (inode_num == 0)
-				inodes = lwalloc(sizeof(CIRC_NODE *) * CIRC_NODE_SIZE);
-
-			inodes[inode_num] = nodes[j];
-
-			if (inode_num == CIRC_NODE_SIZE - 1)
-				nodes[num_parents++] = circ_node_internal_new(inodes, CIRC_NODE_SIZE);
+			int count = num_children - start;
+			if (count > CIRC_NODE_SIZE)
+				count = CIRC_NODE_SIZE;
+			if (count == 1)
+			{
+				nodes[num_parents++] = nodes[start];
+			}
+			else
+			{
+				CIRC_NODE **inodes = lwalloc(sizeof(CIRC_NODE *) * CIRC_NODE_SIZE);
+				for (int k = 0; k < count; k++)
+					inodes[k] = nodes[start + k];
+				nodes[num_parents++] = circ_node_internal_new(inodes, count);
+			}
 		}
-
-		/* Clean up any remaining nodes... */
-		if (inode_num == 0)
-		{
-			/* Promote solo nodes without merging */
-			nodes[num_parents++] = inodes[0];
-			lwfree(inodes);
-		}
-		else if (inode_num < CIRC_NODE_SIZE - 1)
-		{
-			/* Merge spare nodes */
-			nodes[num_parents++] = circ_node_internal_new(inodes, inode_num + 1);
-		}
-
 		num_children = num_parents;
-		num_parents = 0;
 	}
 
 	/* Return a reference to the head of the tree */
@@ -686,7 +674,7 @@ circ_tree_distance_tree(const CIRC_NODE *n1, const CIRC_NODE *n2, const SPHEROID
 {
 	double min_dist = FLT_MAX;
 	double max_dist = FLT_MAX;
-	GEOGRAPHIC_POINT closest1, closest2;
+	GEOGRAPHIC_POINT closest1 = {0}, closest2 = {0};
 	/* Quietly decrease the threshold just a little to avoid cases where */
 	/* the actual spheroid distance is larger than the sphere distance */
 	/* causing the return value to be larger than the threshold value */
@@ -731,7 +719,10 @@ static void
 circ_internal_nodes_sort(CIRC_NODE **nodes, uint32_t num_nodes, const CIRC_NODE *target_node)
 {
 	uint32_t i;
-	struct sort_node sort_nodes[CIRC_NODE_SIZE];
+	struct sort_node sort_nodes[CIRC_NODE_SIZE] = {0};
+
+	if (num_nodes < 2 || num_nodes > CIRC_NODE_SIZE)
+		return;
 
 	/* Copy incoming nodes into sorting array and calculate */
 	/* distance to the target node */
@@ -1193,7 +1184,7 @@ geography_tree_closestpoint(const LWGEOM *lwgeom1, const LWGEOM *lwgeom2, double
 	CIRC_NODE *circ_tree2 = NULL;
 	double min_dist = FLT_MAX;
 	double max_dist = FLT_MAX;
-	GEOGRAPHIC_POINT closest1, closest2;
+	GEOGRAPHIC_POINT closest1 = {0}, closest2 = {0};
 	LWGEOM *result;
 	POINT4D p;
 
@@ -1225,7 +1216,7 @@ geography_tree_shortestline(const LWGEOM *lwgeom1, const LWGEOM *lwgeom2, double
 	CIRC_NODE *circ_tree2 = NULL;
 	double min_dist = FLT_MAX;
 	double max_dist = FLT_MAX;
-	GEOGRAPHIC_POINT closest1, closest2;
+	GEOGRAPHIC_POINT closest1 = {0}, closest2 = {0};
 	LWGEOM *geoms[2];
 	LWGEOM *result;
 	POINT4D p1, p2;

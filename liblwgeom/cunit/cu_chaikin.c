@@ -25,7 +25,7 @@ static void do_test_chaikin(char *geom_txt,char *expected, int n_iterations, int
 	geom_in = lwgeom_from_wkt(geom_txt, LW_PARSER_CHECK_NONE);
 	geom_out = lwgeom_chaikin(geom_in, n_iterations, preserve_end_points);
 	out_txt = lwgeom_to_wkt(geom_out, WKT_EXTENDED, 3, NULL);
-	if(strcmp(expected, out_txt))
+	if (strcmp(expected, out_txt) != 0)
 		printf("%s is not equal to %s\n", expected, out_txt);
 	ASSERT_STRING_EQUAL(expected, out_txt);
 	lwfree(out_txt);

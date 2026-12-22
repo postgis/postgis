@@ -863,8 +863,11 @@ lwgeom_as_curve(const LWGEOM *lwgeom)
 void
 lwgeom_release(LWGEOM *lwgeom)
 {
-	if ( ! lwgeom )
+	if (!lwgeom)
+	{
 		lwerror("someone called on 0x0");
+		return;
+	}
 
 	LWDEBUGF(3, "releasing type %s", lwtype_name(lwgeom->type));
 

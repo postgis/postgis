@@ -364,3 +364,24 @@ ifneq (@CODESPELL@,)
 else
 	@echo "SKIP: spell checking disabled"
 endif
+
+.PHONY: check-cppcheck check-clang-tidy check-static-analysis
+check-cppcheck: postgis_revision.h
+	@if command -v cppcheck >/dev/null 2>&1; then \
+		$(MAKE) -C liblwgeom lwin_wkt_parse.h lwin_wkt_lex.c && \
+		$(MAKE) -C postgis vector_tile.pb-c.h geobuf.pb-c.h && \
+		$(top_srcdir)/utils/check_cppcheck.sh --repo $(top_srcdir); \
+	else \
+		echo "SKIP: cppcheck is not installed"; \
+	fi
+
+check-clang-tidy:
+	@if command -v run-clang-tidy >/dev/null 2>&1 && command -v intercept-build >/dev/null 2>&1; then \
+		$(top_srcdir)/utils/check_clang_tidy.sh --repo $(top_srcdir); \
+	else \
+		echo "SKIP: clang-tidy / intercept-build is not installed"; \
+	fi
+
+check-static-analysis:
+	$(MAKE) check-cppcheck
+	$(MAKE) check-clang-tidy

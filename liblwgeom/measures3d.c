@@ -65,7 +65,10 @@ project_point_on_plane(const POINT3DZ *p, PLANE3D *pl, POINT3DZ *p0)
 	double f;
 
 	if (!get_3dvector_from_points(&(pl->pop), p, &v1))
+	{
+		*p0 = *p;
 		return 0.0;
+	}
 
 	f = DOT(pl->pv, v1);
 	if (FP_IS_ZERO(f))
@@ -133,7 +136,7 @@ lw_dist3d_distanceline(const LWGEOM *lw1, const LWGEOM *lw2, int32_t srid, int m
 	LWDEBUG(2, "lw_dist3d_distanceline is called");
 	double x1, x2, y1, y2, z1, z2, x, y;
 	double initdistance = (mode == DIST_MIN ? DBL_MAX : -1.0);
-	DISTPTS3D thedl;
+	DISTPTS3D thedl = {0};
 	LWPOINT *lwpoints[2];
 	LWGEOM *result;
 
@@ -157,7 +160,7 @@ lw_dist3d_distanceline(const LWGEOM *lw1, const LWGEOM *lw2, int32_t srid, int m
 		if (!lwgeom_has_z(lw1) && !lwgeom_has_z(lw2))
 			return lw_dist2d_distanceline(lw1, lw2, srid, mode);
 
-		DISTPTS thedl2d;
+		DISTPTS thedl2d = {0};
 		thedl2d.mode = mode;
 		thedl2d.distance = initdistance;
 		thedl2d.tolerance = 0.0;
@@ -165,7 +168,7 @@ lw_dist3d_distanceline(const LWGEOM *lw1, const LWGEOM *lw2, int32_t srid, int m
 		{
 			/* should never get here. all cases ought to be error handled earlier */
 			lwerror("Some unspecified error.");
-			result = (LWGEOM *)lwcollection_construct_empty(COLLECTIONTYPE, srid, 0, 0);
+			return (LWGEOM *)lwcollection_construct_empty(COLLECTIONTYPE, srid, 0, 0);
 		}
 		LWGEOM *vertical_line;
 		if (!lwgeom_has_z(lw1))
@@ -179,7 +182,7 @@ lw_dist3d_distanceline(const LWGEOM *lw1, const LWGEOM *lw2, int32_t srid, int m
 				/* should never get here. all cases ought to be error handled earlier */
 				lwfree(vertical_line);
 				lwerror("Some unspecified error.");
-				result = (LWGEOM *)lwcollection_construct_empty(COLLECTIONTYPE, srid, 0, 0);
+				return (LWGEOM *)lwcollection_construct_empty(COLLECTIONTYPE, srid, 0, 0);
 			}
 			lwfree(vertical_line);
 		}
@@ -205,7 +208,7 @@ lw_dist3d_distanceline(const LWGEOM *lw1, const LWGEOM *lw2, int32_t srid, int m
 		{
 			/* should never get here. all cases ought to be error handled earlier */
 			lwerror("Some unspecified error.");
-			result = (LWGEOM *)lwcollection_construct_empty(COLLECTIONTYPE, srid, 0, 0);
+			return (LWGEOM *)lwcollection_construct_empty(COLLECTIONTYPE, srid, 0, 0);
 		}
 	}
 	/*if thedl.distance is unchanged there where only empty geometries input*/
@@ -242,7 +245,7 @@ lw_dist3d_distancepoint(const LWGEOM *lw1, const LWGEOM *lw2, int32_t srid, int 
 {
 
 	double x, y, z;
-	DISTPTS3D thedl;
+	DISTPTS3D thedl = {0};
 	double initdistance = DBL_MAX;
 	LWGEOM *result;
 
@@ -268,7 +271,7 @@ lw_dist3d_distancepoint(const LWGEOM *lw1, const LWGEOM *lw2, int32_t srid, int 
 		if (!lwgeom_has_z(lw1) && !lwgeom_has_z(lw2))
 			return lw_dist2d_distancepoint(lw1, lw2, srid, mode);
 
-		DISTPTS thedl2d;
+		DISTPTS thedl2d = {0};
 		thedl2d.mode = mode;
 		thedl2d.distance = initdistance;
 		thedl2d.tolerance = 0.0;
@@ -307,7 +310,7 @@ lw_dist3d_distancepoint(const LWGEOM *lw1, const LWGEOM *lw2, int32_t srid, int 
 				/* should never get here. all cases ought to be error handled earlier */
 				lwfree(vertical_line);
 				lwerror("Some unspecified error.");
-				result = (LWGEOM *)lwcollection_construct_empty(COLLECTIONTYPE, srid, 0, 0);
+				return (LWGEOM *)lwcollection_construct_empty(COLLECTIONTYPE, srid, 0, 0);
 			}
 			lwfree(vertical_line);
 		}
@@ -318,7 +321,7 @@ lw_dist3d_distancepoint(const LWGEOM *lw1, const LWGEOM *lw2, int32_t srid, int 
 		{
 			/* should never get here. all cases ought to be error handled earlier */
 			lwerror("Some unspecified error.");
-			result = (LWGEOM *)lwcollection_construct_empty(COLLECTIONTYPE, srid, 0, 0);
+			return (LWGEOM *)lwcollection_construct_empty(COLLECTIONTYPE, srid, 0, 0);
 		}
 	}
 	if (thedl.distance == initdistance)
@@ -776,8 +779,8 @@ for max distance it is always point against boundary
 int
 lw_dist3d_point_poly(const LWPOINT *point, const LWPOLY *poly, DISTPTS3D *dl)
 {
-	POINT3DZ p, projp; /*projp is "point projected on plane"*/
-	PLANE3D plane;
+	POINT3DZ p = {0}, projp = {0}; /*projp is "point projected on plane"*/
+	PLANE3D plane = {0};
 	LWDEBUG(2, "lw_dist3d_point_poly is called");
 	getPoint3dz_p(point->point, 0, &p);
 
@@ -802,8 +805,8 @@ lw_dist3d_point_poly(const LWPOINT *point, const LWPOLY *poly, DISTPTS3D *dl)
 int
 lw_dist3d_point_tri(const LWPOINT *point, const LWTRIANGLE *tri, DISTPTS3D *dl)
 {
-	POINT3DZ p, projp; /*projp is "point projected on plane"*/
-	PLANE3D plane;
+	POINT3DZ p = {0}, projp = {0}; /*projp is "point projected on plane"*/
+	PLANE3D plane = {0};
 	getPoint3dz_p(point->point, 0, &p);
 
 	/* If we are looking for max distance, longestline or dfullywithin */
@@ -909,7 +912,7 @@ lw_dist3d_poly_poly(const LWPOLY *poly1, const LWPOLY *poly2, DISTPTS3D *dl)
 int
 lw_dist3d_poly_tri(const LWPOLY *poly, const LWTRIANGLE *tri, DISTPTS3D *dl)
 {
-	PLANE3D plane1, plane2;
+	PLANE3D plane1 = {0}, plane2 = {0};
 	int planedef1, planedef2;
 
 	if (dl->mode == DIST_MAX)
@@ -950,7 +953,7 @@ lw_dist3d_poly_tri(const LWPOLY *poly, const LWTRIANGLE *tri, DISTPTS3D *dl)
 int
 lw_dist3d_tri_tri(const LWTRIANGLE *tri1, const LWTRIANGLE *tri2, DISTPTS3D *dl)
 {
-	PLANE3D plane1, plane2;
+	PLANE3D plane1 = {0}, plane2 = {0};
 	int planedef1, planedef2;
 
 	if (dl->mode == DIST_MAX)
@@ -1491,10 +1494,9 @@ define_plane(const POINTARRAY *pa, PLANE3D *pl)
 {
 	const uint32_t POL_BREAKS = 3;
 
-	assert(pa);
-	assert(pa->npoints > 3);
 	if (!pa)
 		return LW_FALSE;
+	assert(pa->npoints > 3);
 
 	uint32_t unique_points = pa->npoints - 1;
 	uint32_t i;
@@ -1574,16 +1576,19 @@ pt_in_ring_3d(const POINT3DZ *p, const POINTARRAY *ring, PLANE3D *plane)
 
 	uint32_t cn = 0; /* the crossing number counter */
 	uint32_t i;
-	POINT3DZ v1, v2;
+	POINT3DZ v1 = {0}, v2 = {0};
 
-	POINT3DZ first, last;
+	POINT3DZ first = {0}, last = {0};
 
-	if ( !ring || ring->npoints == 0 )
+	if (!ring || ring->npoints == 0)
+	{
 		lwerror("Empty point array");
+		return LW_FALSE;
+	}
 
 	getPoint3dz_p(ring, 0, &first);
 	getPoint3dz_p(ring, ring->npoints - 1, &last);
-	if (memcmp(&first, &last, sizeof(POINT3DZ)))
+	if (memcmp(&first, &last, sizeof(POINT3DZ)) != 0)
 	{
 		lwerror("V[n] != V[0] (%g %g %g!= %g %g %g)", first.x, first.y, first.z, last.x, last.y, last.z);
 		return LW_FALSE;

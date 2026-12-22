@@ -52,7 +52,7 @@ extern void stringbuffer_init_varlena(stringbuffer_t *s);
 extern void stringbuffer_release(stringbuffer_t *s);
 extern void stringbuffer_destroy(stringbuffer_t *sb);
 extern void stringbuffer_clear(stringbuffer_t *sb);
-void stringbuffer_set(stringbuffer_t *sb, const char *s);
+void stringbuffer_set(stringbuffer_t *s, const char *str);
 void stringbuffer_copy(stringbuffer_t *sb, stringbuffer_t *src);
 extern int stringbuffer_aprintf(stringbuffer_t *sb, const char *fmt, ...) __attribute__ ((format (printf, 2, 3)));
 extern const char *stringbuffer_getstring(stringbuffer_t *sb);

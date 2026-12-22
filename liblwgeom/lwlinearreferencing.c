@@ -200,6 +200,180 @@ calibration_locate(const POINTARRAY *line,
 	return !s.ambiguous && !s.lost_precision && isfinite(s.best_offset);
 }
 
+typedef struct {
+	double *distances;
+	LWLINE_CALIBRATION_POINT *anchors;
+	LWLINE_CALIBRATION_INPUT *inputs;
+	RECT_NODE *tree;
+} CalibrateLineState;
+
+static POINTARRAY *
+lwline_calibrate_work(const LWLINE *line,
+		      const LWGEOM *points,
+		      double tolerance,
+		      const double *start_measure,
+		      const double *end_measure,
+		      CalibrateLineState *state,
+		      const char **err_msg)
+{
+	const POINTARRAY *input = line->points;
+	const uint32_t nvertices = input->npoints;
+	const LWCOLLECTION *collection = lwgeom_as_lwcollection(points);
+	const uint32_t npoints = collection ? collection->ngeoms : 1;
+	const bool has_z = FLAGS_GET_Z(input->flags);
+	POINTARRAY *output = NULL;
+	POINT4D first, last;
+	uint32_t nanchors = 0, unique = 0, previous = 0, valid_points = npoints, ngroups = 0;
+	const char *validation_err = NULL;
+	bool m_conflict = false;
+
+	getPoint4d_p(input, 0, &first);
+	last = first;
+	state->distances[0] = 0;
+	for (uint32_t i = 0; i < nvertices; i++)
+	{
+		POINT4D vertex;
+		getPoint4d_p(input, i, &vertex);
+		if (!isfinite(vertex.x) || !isfinite(vertex.y) || (has_z && !isfinite(vertex.z)))
+		{
+			*err_msg = "Calibration line coordinates must be finite";
+			return NULL;
+		}
+		if (i > 0)
+		{
+			double length = hypot(vertex.x - last.x, vertex.y - last.y);
+			state->distances[i] = state->distances[i - 1] + length;
+			if (!isfinite(state->distances[i]) ||
+			    (length > 0 && state->distances[i] == state->distances[i - 1]))
+			{
+				*err_msg = "Calibration line distances exceed floating-point range or precision";
+				return NULL;
+			}
+		}
+		last = vertex;
+	}
+	if (state->distances[nvertices - 1] == 0)
+	{
+		*err_msg = "Calibration requires a non-empty LINESTRING with positive 2D length";
+		return NULL;
+	}
+
+	/* Validate up to the first bad point, deduplicate valid XY groups, then restore
+	 * input order so any locate error preserves the original precedence. */
+	for (uint32_t i = 0; i < npoints; i++)
+	{
+		const LWGEOM *geometry = collection ? collection->geoms[i] : points;
+		const LWPOINT *measured = lwgeom_as_lwpoint(geometry);
+		POINT4D point;
+		LW_ON_INTERRUPT(return NULL);
+		if (!measured || !lwgeom_has_m(geometry) || lwpoint_is_empty(measured))
+		{
+			validation_err = "Calibration anchors must be non-empty points with an M ordinate";
+			valid_points = i;
+			break;
+		}
+		getPoint4d_p(measured->point, 0, &point);
+		if (!isfinite(point.x) || !isfinite(point.y) || !isfinite(point.m))
+		{
+			validation_err = "Calibration point XY coordinates and measures must be finite";
+			valid_points = i;
+			break;
+		}
+		state->inputs[i] = (LWLINE_CALIBRATION_INPUT){point, i};
+	}
+	if (valid_points > 0)
+	{
+		qsort(state->inputs, valid_points, sizeof(*state->inputs), calibration_input_compare);
+		for (uint32_t i = 0; i < valid_points; i++)
+		{
+			if (ngroups == 0 || state->inputs[i].point.x != state->inputs[ngroups - 1].point.x ||
+			    state->inputs[i].point.y != state->inputs[ngroups - 1].point.y)
+				state->inputs[ngroups++] = state->inputs[i];
+			else if (state->inputs[i].point.m != state->inputs[ngroups - 1].point.m)
+				m_conflict = true;
+		}
+		qsort(state->inputs, ngroups, sizeof(*state->inputs), calibration_group_order);
+		/* Build a tree only when multiple points amortize setup, within a ~140 MB node budget. */
+		if (ngroups > 4 && nvertices > 16 && nvertices <= 1000000)
+			state->tree = rect_tree_from_ptarray(input, LINETYPE);
+		for (uint32_t i = 0; i < ngroups; i++)
+		{
+			LW_ON_INTERRUPT(return NULL);
+			if (!calibration_locate(input,
+						state->distances,
+						state->tree,
+						&state->inputs[i].point,
+						tolerance,
+						&state->anchors[nanchors]))
+				return NULL;
+			nanchors++;
+		}
+	}
+	if (validation_err)
+	{
+		*err_msg = validation_err;
+		return NULL;
+	}
+	if (m_conflict)
+	{
+		*err_msg = "Calibration anchors at the same location have different measures";
+		return NULL;
+	}
+	if (start_measure)
+	{
+		first.m = *start_measure;
+		state->anchors[nanchors++] = (LWLINE_CALIBRATION_POINT){0, first};
+	}
+	if (end_measure)
+	{
+		last.m = *end_measure;
+		state->anchors[nanchors++] = (LWLINE_CALIBRATION_POINT){state->distances[nvertices - 1], last};
+	}
+	qsort(state->anchors, nanchors, sizeof(*state->anchors), calibration_point_compare);
+	for (uint32_t i = 0; i < nanchors; i++)
+	{
+		if (unique == 0 || state->anchors[i].distance != state->anchors[unique - 1].distance)
+			state->anchors[unique++] = state->anchors[i];
+		else if (state->anchors[i].point.m != state->anchors[unique - 1].point.m)
+		{
+			*err_msg = "Calibration anchors at the same location have different measures";
+			return NULL;
+		}
+	}
+	if (unique < 2 || state->anchors[0].distance != 0 ||
+	    state->anchors[unique - 1].distance != state->distances[nvertices - 1])
+	{
+		*err_msg = "Calibration requires measures at both line endpoints";
+		return NULL;
+	}
+
+	output = ptarray_construct_empty(has_z, true, nvertices);
+	for (uint32_t i = 0; i < nvertices; i++)
+	{
+		POINT4D vertex;
+		double distance = state->distances[i];
+		getPoint4d_p(input, i, &vertex);
+		while (previous + 1 < unique && state->anchors[previous + 1].distance <= distance)
+		{
+			previous++;
+			if (state->anchors[previous].distance < distance)
+				ptarray_append_point(output, &state->anchors[previous].point, LW_TRUE);
+		}
+		vertex.m = state->anchors[previous].point.m;
+		if (state->anchors[previous].distance < distance)
+		{
+			const LWLINE_CALIBRATION_POINT *a = &state->anchors[previous];
+			const LWLINE_CALIBRATION_POINT *b = &state->anchors[previous + 1];
+			double fraction = (distance - a->distance) / (b->distance - a->distance);
+			double delta = b->point.m - a->point.m;
+			vertex.m = isfinite(delta) ? a->point.m + fraction * delta
+						   : (1 - fraction) * a->point.m + fraction * b->point.m;
+		}
+		ptarray_append_point(output, &vertex, LW_TRUE);
+	}
+	return output;
+}
+
 /** Calibrate M by 2D distance, preserving the route and inserting interior anchors. */
 LWLINE *
 lwline_calibrate(const LWLINE *line,
@@ -213,16 +387,9 @@ lwline_calibrate(const LWLINE *line,
 	const LWCOLLECTION *collection = lwgeom_as_lwcollection(points);
 	const uint32_t npoints = collection ? collection->ngeoms : 1;
 	const size_t nanchors_max = (size_t)npoints + (start_measure ? 1 : 0) + (end_measure ? 1 : 0);
-	const bool has_z = FLAGS_GET_Z(input->flags);
-	LWLINE_CALIBRATION_POINT *anchors;
-	LWLINE_CALIBRATION_INPUT *inputs = NULL;
-	RECT_NODE *tree = NULL;
-	double *distances;
+	CalibrateLineState state = {0};
 	POINTARRAY *output = NULL;
-	POINT4D first, last;
-	uint32_t nanchors = 0, unique = 0, previous = 0, valid_points = npoints, ngroups = 0;
-	const char *validation_err = NULL;
-	bool m_conflict = false;
+	const char *err_msg = NULL;
 
 	if (!isfinite(tolerance) || tolerance < 0)
 	{
@@ -244,161 +411,27 @@ lwline_calibrate(const LWLINE *line,
 		lwerror("Calibration requires a point or a collection of points");
 		return NULL;
 	}
-	if (nanchors_max > UINT32_MAX - nvertices || nanchors_max > SIZE_MAX / sizeof(*anchors) ||
+	if (nanchors_max > UINT32_MAX - nvertices || nanchors_max > SIZE_MAX / sizeof(*state.anchors) ||
 	    nanchors_max + nvertices > SIZE_MAX / sizeof(POINT4D))
 	{
 		lwerror("Too many vertices or calibration points");
 		return NULL;
 	}
 
-	distances = lwalloc(nvertices * sizeof(*distances));
-	anchors = lwalloc(nanchors_max * sizeof(*anchors));
-	inputs = lwalloc(npoints * sizeof(*inputs));
-	getPoint4d_p(input, 0, &first);
-	last = first;
-	distances[0] = 0;
-	for (uint32_t i = 0; i < nvertices; i++)
+	state.distances = lwalloc(nvertices * sizeof(*state.distances));
+	state.anchors = lwalloc(nanchors_max * sizeof(*state.anchors));
+	state.inputs = lwalloc(npoints * sizeof(*state.inputs));
+	output = lwline_calibrate_work(line, points, tolerance, start_measure, end_measure, &state, &err_msg);
+	if (state.tree)
+		rect_tree_free(state.tree);
+	lwfree(state.inputs);
+	lwfree(state.anchors);
+	lwfree(state.distances);
+	if (err_msg)
 	{
-		POINT4D vertex;
-		getPoint4d_p(input, i, &vertex);
-		if (!isfinite(vertex.x) || !isfinite(vertex.y) || (has_z && !isfinite(vertex.z)))
-		{
-			lwerror("Calibration line coordinates must be finite");
-			goto cleanup;
-		}
-		if (i > 0)
-		{
-			double length = hypot(vertex.x - last.x, vertex.y - last.y);
-			distances[i] = distances[i - 1] + length;
-			if (!isfinite(distances[i]) || (length > 0 && distances[i] == distances[i - 1]))
-			{
-				lwerror("Calibration line distances exceed floating-point range or precision");
-				goto cleanup;
-			}
-		}
-		last = vertex;
+		lwerror("%s", err_msg);
+		return NULL;
 	}
-	if (distances[nvertices - 1] == 0)
-	{
-		lwerror("Calibration requires a non-empty LINESTRING with positive 2D length");
-		goto cleanup;
-	}
-
-	/* Validate up to the first bad point, deduplicate valid XY groups, then restore
-	 * input order so any locate error preserves the original precedence. */
-	for (uint32_t i = 0; i < npoints; i++)
-	{
-		const LWGEOM *geometry = collection ? collection->geoms[i] : points;
-		const LWPOINT *measured = lwgeom_as_lwpoint(geometry);
-		POINT4D point;
-		LW_ON_INTERRUPT(goto cleanup);
-		if (!measured || !lwgeom_has_m(geometry) || lwpoint_is_empty(measured))
-		{
-			validation_err = "Calibration anchors must be non-empty points with an M ordinate";
-			valid_points = i;
-			break;
-		}
-		getPoint4d_p(measured->point, 0, &point);
-		if (!isfinite(point.x) || !isfinite(point.y) || !isfinite(point.m))
-		{
-			validation_err = "Calibration point XY coordinates and measures must be finite";
-			valid_points = i;
-			break;
-		}
-		inputs[i] = (LWLINE_CALIBRATION_INPUT){point, i};
-	}
-	if (valid_points > 0)
-	{
-		qsort(inputs, valid_points, sizeof(*inputs), calibration_input_compare);
-		for (uint32_t i = 0; i < valid_points; i++)
-		{
-			if (ngroups == 0 || inputs[i].point.x != inputs[ngroups - 1].point.x ||
-			    inputs[i].point.y != inputs[ngroups - 1].point.y)
-				inputs[ngroups++] = inputs[i];
-			else if (inputs[i].point.m != inputs[ngroups - 1].point.m)
-				m_conflict = true;
-		}
-		qsort(inputs, ngroups, sizeof(*inputs), calibration_group_order);
-		/* Build a tree only when multiple points amortize setup, within a ~140 MB node budget. */
-		if (ngroups > 4 && nvertices > 16 && nvertices <= 1000000)
-			tree = rect_tree_from_ptarray(input, LINETYPE);
-		for (uint32_t i = 0; i < ngroups; i++)
-		{
-			LW_ON_INTERRUPT(goto cleanup);
-			if (!calibration_locate(
-				input, distances, tree, &inputs[i].point, tolerance, &anchors[nanchors]))
-				goto cleanup;
-			nanchors++;
-		}
-	}
-	if (validation_err)
-	{
-		lwerror("%s", validation_err);
-		goto cleanup;
-	}
-	if (m_conflict)
-	{
-		lwerror("Calibration anchors at the same location have different measures");
-		goto cleanup;
-	}
-	if (start_measure)
-	{
-		first.m = *start_measure;
-		anchors[nanchors++] = (LWLINE_CALIBRATION_POINT){0, first};
-	}
-	if (end_measure)
-	{
-		last.m = *end_measure;
-		anchors[nanchors++] = (LWLINE_CALIBRATION_POINT){distances[nvertices - 1], last};
-	}
-	qsort(anchors, nanchors, sizeof(*anchors), calibration_point_compare);
-	for (uint32_t i = 0; i < nanchors; i++)
-	{
-		if (unique == 0 || anchors[i].distance != anchors[unique - 1].distance)
-			anchors[unique++] = anchors[i];
-		else if (anchors[i].point.m != anchors[unique - 1].point.m)
-		{
-			lwerror("Calibration anchors at the same location have different measures");
-			goto cleanup;
-		}
-	}
-	if (unique < 2 || anchors[0].distance != 0 || anchors[unique - 1].distance != distances[nvertices - 1])
-	{
-		lwerror("Calibration requires measures at both line endpoints");
-		goto cleanup;
-	}
-
-	output = ptarray_construct_empty(has_z, true, nvertices);
-	for (uint32_t i = 0; i < nvertices; i++)
-	{
-		POINT4D vertex;
-		double distance = distances[i];
-		getPoint4d_p(input, i, &vertex);
-		while (previous + 1 < unique && anchors[previous + 1].distance <= distance)
-		{
-			previous++;
-			if (anchors[previous].distance < distance)
-				ptarray_append_point(output, &anchors[previous].point, LW_TRUE);
-		}
-		vertex.m = anchors[previous].point.m;
-		if (anchors[previous].distance < distance)
-		{
-			const LWLINE_CALIBRATION_POINT *a = &anchors[previous];
-			const LWLINE_CALIBRATION_POINT *b = &anchors[previous + 1];
-			double fraction = (distance - a->distance) / (b->distance - a->distance);
-			double delta = b->point.m - a->point.m;
-			vertex.m = isfinite(delta) ? a->point.m + fraction * delta
-						   : (1 - fraction) * a->point.m + fraction * b->point.m;
-		}
-		ptarray_append_point(output, &vertex, LW_TRUE);
-	}
-
-cleanup:
-	if (tree)
-		rect_tree_free(tree);
-	lwfree(inputs);
-	lwfree(anchors);
-	lwfree(distances);
 	return output ? lwline_construct(line->srid, NULL, output) : NULL;
 }
 
@@ -1209,7 +1242,10 @@ lwgeom_clip_to_ordinate_range(const LWGEOM *lwin, char ordinate, double from, do
 	}
 
 	if (!lwin)
+	{
 		lwerror("null input geometry!");
+		return NULL;
+	}
 
 	switch (lwin->type)
 	{
@@ -1242,7 +1278,10 @@ lwgeom_clip_to_ordinate_range(const LWGEOM *lwin, char ordinate, double from, do
 
 	/* Stop if result is NULL */
 	if (!out_col)
+	{
 		lwerror("Clipping routine returned NULL");
+		return NULL;
+	}
 
 	/* Return if we aren't going to offset the result */
 	if (FP_IS_ZERO(offset) || lwgeom_is_empty(lwcollection_as_lwgeom(out_col)))
@@ -1267,16 +1306,23 @@ lwgeom_clip_to_ordinate_range(const LWGEOM *lwin, char ordinate, double from, do
 			LWGEOM *lwoff = lwgeom_offsetcurve(out_col->geoms[i], offset, 8, 1, 5.0);
 			if (!lwoff)
 			{
+				lwcollection_free(out_offset);
+				lwcollection_free(out_col);
 				lwerror("lwgeom_offsetcurve returned null");
+				return NULL;
 			}
 			lwcollection_add_lwgeom(out_offset, lwoff);
 		}
 		else
 		{
+			lwcollection_free(out_offset);
+			lwcollection_free(out_col);
 			lwerror("Unexpected type (%s) in the offset routine", lwtype_name(type));
+			return NULL;
 		}
 	}
 
+	lwcollection_free(out_col);
 	return out_offset;
 }
 
@@ -1284,7 +1330,10 @@ LWCOLLECTION *
 lwgeom_locate_between(const LWGEOM *lwin, double from, double to, double offset)
 {
 	if (!lwgeom_has_m(lwin))
+	{
 		lwerror("Input geometry does not have a measure dimension");
+		return NULL;
+	}
 
 	return lwgeom_clip_to_ordinate_range(lwin, 'M', from, to, offset);
 }
@@ -1292,17 +1341,25 @@ lwgeom_locate_between(const LWGEOM *lwin, double from, double to, double offset)
 double
 lwgeom_interpolate_point(const LWGEOM *lwin, const LWPOINT *lwpt)
 {
-	POINT4D p, p_proj;
-	double ret = 0.0;
+	POINT4D p, p_proj = {0};
 
 	if (!lwin)
+	{
 		lwerror("null input geometry!");
+		return 0.0;
+	}
 
 	if (!lwgeom_has_m(lwin))
+	{
 		lwerror("Input geometry does not have a measure dimension");
+		return 0.0;
+	}
 
 	if (lwgeom_is_empty(lwin) || lwpoint_is_empty(lwpt))
+	{
 		lwerror("Input geometry is empty");
+		return 0.0;
+	}
 
 	switch (lwin->type)
 	{
@@ -1310,14 +1367,13 @@ lwgeom_interpolate_point(const LWGEOM *lwin, const LWPOINT *lwpt)
 	{
 		LWLINE *lwline = lwgeom_as_lwline(lwin);
 		lwpoint_getPoint4d_p(lwpt, &p);
-		ret = ptarray_locate_point(lwline->points, &p, NULL, &p_proj);
-		ret = p_proj.m;
-		break;
+		ptarray_locate_point(lwline->points, &p, NULL, &p_proj);
+		return p_proj.m;
 	}
 	default:
 		lwerror("This function does not accept %s geometries.", lwtype_name(lwin->type));
+		return 0.0;
 	}
-	return ret;
 }
 
 double
@@ -1329,16 +1385,28 @@ lwgeom_interpolate_point_3d(const LWGEOM *lwin, const LWPOINT *lwpt)
 	uint32_t i;
 
 	if (!lwin)
+	{
 		lwerror("null input geometry!");
+		return 0.0;
+	}
 
 	if (!lwgeom_has_m(lwin))
+	{
 		lwerror("Input geometry does not have a measure dimension");
+		return 0.0;
+	}
 
 	if (!lwgeom_has_z(lwin))
+	{
 		lwerror("Input geometry does not have a Z dimension");
+		return 0.0;
+	}
 
 	if (lwgeom_is_empty(lwin) || lwpoint_is_empty(lwpt))
+	{
 		lwerror("Input geometry is empty");
+		return 0.0;
+	}
 
 	switch (lwin->type)
 	{

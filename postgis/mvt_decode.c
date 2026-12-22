@@ -57,6 +57,102 @@ mvt_advance(MVTCursor *cursor, const char **err)
 	return true;
 }
 
+static bool
+mvt_decode_linear_parts(MVTCursor cursor,
+			size_t max_points,
+			mvt_interrupt_cb check_interrupt,
+			bool polygon,
+			LWCOLLECTION *parts,
+			const char **err)
+{
+	LWPOLY *poly = NULL;
+
+	while (cursor.left)
+	{
+		POINT4D start;
+		POINTARRAY *points;
+		uint32_t move_count, count;
+		double area;
+
+		if (check_interrupt)
+			check_interrupt();
+		if (!mvt_command(&cursor, 1, &move_count, err))
+			return false;
+		if (move_count != 1)
+		{
+			*err = "expected a single MoveTo";
+			return false;
+		}
+		if (!mvt_advance(&cursor, err))
+			return false;
+		start = cursor.point;
+		if (!mvt_command(&cursor, 2, &count, err))
+			return false;
+		if (max_points < 2 || (size_t)count + 2 > max_points)
+		{
+			*err = "too many points in one part";
+			return false;
+		}
+		points = ptarray_construct_empty(0, 0, count + 1 + polygon);
+		ptarray_append_point(points, &start, LW_TRUE);
+		for (uint32_t i = 0; i < count; i++)
+		{
+			if ((i & 4095) == 0 && check_interrupt)
+				check_interrupt();
+			if (!mvt_advance(&cursor, err))
+			{
+				ptarray_free(points);
+				return false;
+			}
+			ptarray_append_point(points, &cursor.point, LW_TRUE);
+		}
+		if (!polygon)
+		{
+			LWLINE *line = lwline_construct(SRID_UNKNOWN, NULL, points);
+			lwcollection_add_lwgeom(parts, lwline_as_lwgeom(line));
+			continue;
+		}
+
+		/* ClosePath appends the first vertex without moving the cursor. */
+		if (count < 2 || !cursor.left || *cursor.words != 15)
+		{
+			*err = "expected a polygon ring ending in ClosePath";
+			ptarray_free(points);
+			return false;
+		}
+		cursor.words++;
+		cursor.left--;
+		ptarray_append_point(points, &start, LW_TRUE);
+		/* Tile Y increases downwards. PostGIS signed area is negative for shells. */
+		area = ptarray_signed_area(points);
+		if (area == 0)
+		{
+			*err = "zero-area polygon ring";
+			ptarray_free(points);
+			return false;
+		}
+		if (area < 0)
+		{
+			poly = lwpoly_construct_empty(SRID_UNKNOWN, 0, 0);
+			lwcollection_add_lwgeom(parts, lwpoly_as_lwgeom(poly));
+		}
+		if (!poly)
+		{
+			*err = "interior ring before exterior ring";
+			ptarray_free(points);
+			return false;
+		}
+		if (lwpoly_add_ring(poly, points) == LW_FAILURE)
+		{
+			*err = "too many rings in polygon";
+			ptarray_free(points);
+			return false;
+		}
+	}
+
+	return true;
+}
+
 LWGEOM *
 mvt_decode_geometry(const VectorTile__Tile__Feature *feature,
 		    size_t max_points,
@@ -66,7 +162,6 @@ mvt_decode_geometry(const VectorTile__Tile__Feature *feature,
 	MVTCursor cursor;
 	uint32_t type;
 	LWCOLLECTION *parts;
-	LWPOLY *poly = NULL;
 
 	if (!feature || !feature->n_geometry || !feature->geometry)
 	{
@@ -124,87 +219,10 @@ mvt_decode_geometry(const VectorTile__Tile__Feature *feature,
 		}
 
 		parts = lwcollection_construct_empty(polygon ? MULTIPOLYGONTYPE : MULTILINETYPE, SRID_UNKNOWN, 0, 0);
-		while (cursor.left)
+		if (!mvt_decode_linear_parts(cursor, max_points, check_interrupt, polygon, parts, err))
 		{
-			POINT4D start;
-			POINTARRAY *points;
-			uint32_t move_count, count;
-			double area;
-
-			if (check_interrupt)
-				check_interrupt();
-			if (!mvt_command(&cursor, 1, &move_count, err))
-				goto fail;
-			if (move_count != 1)
-			{
-				*err = "expected a single MoveTo";
-				goto fail;
-			}
-			if (!mvt_advance(&cursor, err))
-				goto fail;
-			start = cursor.point;
-			if (!mvt_command(&cursor, 2, &count, err))
-				goto fail;
-			if (max_points < 2 || (size_t)count + 2 > max_points)
-			{
-				*err = "too many points in one part";
-				goto fail;
-			}
-			points = ptarray_construct_empty(0, 0, count + 1 + polygon);
-			ptarray_append_point(points, &start, LW_TRUE);
-			for (uint32_t i = 0; i < count; i++)
-			{
-				if ((i & 4095) == 0 && check_interrupt)
-					check_interrupt();
-				if (!mvt_advance(&cursor, err))
-				{
-					ptarray_free(points);
-					goto fail;
-				}
-				ptarray_append_point(points, &cursor.point, LW_TRUE);
-			}
-			if (!polygon)
-			{
-				LWLINE *line = lwline_construct(SRID_UNKNOWN, NULL, points);
-				lwcollection_add_lwgeom(parts, lwline_as_lwgeom(line));
-				continue;
-			}
-
-			/* ClosePath appends the first vertex without moving the cursor. */
-			if (count < 2 || !cursor.left || *cursor.words != 15)
-			{
-				*err = "expected a polygon ring ending in ClosePath";
-				ptarray_free(points);
-				goto fail;
-			}
-			cursor.words++;
-			cursor.left--;
-			ptarray_append_point(points, &start, LW_TRUE);
-			/* Tile Y increases downwards. PostGIS signed area is negative for shells. */
-			area = ptarray_signed_area(points);
-			if (area == 0)
-			{
-				*err = "zero-area polygon ring";
-				ptarray_free(points);
-				goto fail;
-			}
-			if (area < 0)
-			{
-				poly = lwpoly_construct_empty(SRID_UNKNOWN, 0, 0);
-				lwcollection_add_lwgeom(parts, lwpoly_as_lwgeom(poly));
-			}
-			if (!poly)
-			{
-				*err = "interior ring before exterior ring";
-				ptarray_free(points);
-				goto fail;
-			}
-			if (lwpoly_add_ring(poly, points) == LW_FAILURE)
-			{
-				*err = "too many rings in polygon";
-				ptarray_free(points);
-				goto fail;
-			}
+			lwcollection_free(parts);
+			return NULL;
 		}
 	}
 
@@ -216,10 +234,6 @@ mvt_decode_geometry(const VectorTile__Tile__Feature *feature,
 		return single;
 	}
 	return lwcollection_as_lwgeom(parts);
-
-fail:
-	lwcollection_free(parts);
-	return NULL;
 }
 
 bool

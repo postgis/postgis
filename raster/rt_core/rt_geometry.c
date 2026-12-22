@@ -451,6 +451,11 @@ rt_raster_surface(rt_raster raster, int nband, LWMPOLY **surface)
 		if (gv != NULL) rtdealloc(gv);
 		return true;
 	}
+	if (gv == NULL)
+	{
+		rterror("Could not polygonize raster band");
+		return false;
+	}
 	/* more than 1 polygon */
 	else if (gvcount > 1) {
 		/* convert LWPOLY to GEOSGeometry */
@@ -1309,6 +1314,33 @@ rt_raster_extent_to_geom(const rt_raster_extent_state *state, LWGEOM **geom)
 * rt_raster_gdal_polygonize()
 ******************************************************************************/
 
+struct rt_poly_wkb {
+	double val;
+	unsigned char *wkb;
+	int sz;
+};
+
+struct rt_poly_wkb_state {
+	struct rt_poly_wkb *items;
+	int count;
+};
+
+static void
+_rti_poly_wkb_cleanup(void *ptr)
+{
+	struct rt_poly_wkb_state *st = (struct rt_poly_wkb_state *)ptr;
+	if (!st || !st->items)
+		return;
+	for (int k = 0; k < st->count; k++)
+	{
+		free(st->items[k].wkb);
+		st->items[k].wkb = NULL;
+	}
+	free(st->items);
+	st->items = NULL;
+	st->count = 0;
+}
+
 /**
  * Returns a set of "geomval" value, one for each group of pixel
  * sharing the same value for the provided band.
@@ -1357,7 +1389,6 @@ rt_raster_gdal_polygonize(
 	rt_pixtype pixtype = PT_END;
 
 	uint32_t bandNums[1] = {nband};
-	int excludeNodataValues[1] = {exclude_nodata_value};
 
 	/* checks */
 	assert(NULL != raster);
@@ -1393,9 +1424,14 @@ rt_raster_gdal_polygonize(
 			exclude_nodata_value = FALSE;
 	}
 
+	struct rt_poly_wkb_state wkb_local = {0};
+	struct rt_poly_wkb_state *wkb_state =
+	    (struct rt_poly_wkb_state *)rt_register_cleanup(&wkb_local, sizeof(wkb_local), _rti_poly_wkb_cleanup);
+
 	/*****************************************************
 	 * Convert raster to GDAL MEM dataset
 	 *****************************************************/
+	int excludeNodataValues[1] = {exclude_nodata_value};
 	memdataset = rt_raster_to_gdal_mem(raster, NULL, bandNums, excludeNodataValues, 1, &gdal_drv, &destroy_gdal_drv);
 	if (NULL == memdataset) {
 		rterror("Couldn't convert raster to GDAL MEM dataset");
@@ -1481,14 +1517,12 @@ rt_raster_gdal_polygonize(
 	/* Get GDAL raster band */
 	gdal_band = GDALGetRasterBand(memdataset, 1);
 	if (NULL == gdal_band) {
-		rterror("Couldn't get GDAL band to polygonize");
-
 		GDALClose(memdataset);
 		if (destroy_gdal_drv) GDALDestroyDriver(gdal_drv);
 		OGR_Fld_Destroy(hFldDfn);
 		OGR_DS_DeleteLayer(memdatasource, 0);
 		OGRReleaseDataSource(memdatasource);
-
+		rterror("Couldn't get GDAL band to polygonize");
 		return NULL;
 	}
 
@@ -1515,77 +1549,123 @@ rt_raster_gdal_polygonize(
 	}
 
 	if (cplerr != CE_None) {
-		rterror("Could not polygonize GDAL band");
-
 		GDALClose(memdataset);
 		if (destroy_gdal_drv) GDALDestroyDriver(gdal_drv);
 		OGR_Fld_Destroy(hFldDfn);
 		OGR_DS_DeleteLayer(memdatasource, 0);
 		OGRReleaseDataSource(memdatasource);
-
+		rterror("Could not polygonize GDAL band");
 		return NULL;
 	}
 
 	/*********************************************************************
-	 * Transform OGR layers to WKB polygons
-	 * XXX jorgearevalo: GDALPolygonize does not set the coordinate system
-	 * on the output layer. Application code should do this when the layer
-	 * is created, presumably matching the raster coordinate system.
+	 * Phase 1: Transform OGR layers to WKB buffers, then release all
+	 * GDAL/OGR handles before lwgeom_from_wkb (which can longjmp).
 	 *********************************************************************/
 	nFeatureCount = OGR_L_GetFeatureCount(hLayer, TRUE);
+	int srid = rt_raster_get_srid(raster);
 
-	/* Allocate memory for pols */
-	pols = (rt_geomval) rtalloc(nFeatureCount * sizeof(struct rt_geomval_t));
-
-	if (NULL == pols) {
-		rterror("Could not allocate memory for geomval set");
-
+	if (nFeatureCount < 0)
+	{
 		GDALClose(memdataset);
-		if (destroy_gdal_drv) GDALDestroyDriver(gdal_drv);
+		if (destroy_gdal_drv)
+			GDALDestroyDriver(gdal_drv);
 		OGR_Fld_Destroy(hFldDfn);
 		OGR_DS_DeleteLayer(memdatasource, 0);
 		OGRReleaseDataSource(memdatasource);
-
+		rterror("Could not count polygonized features");
 		return NULL;
 	}
 
-	/* initialize GEOS */
-	lwgeom_geos_init(rtinfo);
-
-	RASTER_DEBUGF(3, "storing polygons (%d)", nFeatureCount);
-
-	/* Reset feature reading to start in the first feature */
-	OGR_L_ResetReading(hLayer);
-
-	for (j = 0; j < nFeatureCount; j++) {
-		hFeature = OGR_L_GetNextFeature(hLayer);
-		dValue = OGR_F_GetFieldAsDouble(hFeature, iPixVal);
-
-		hGeom = OGR_F_GetGeometryRef(hFeature);
-		wkbsize = OGR_G_WkbSize(hGeom);
-
-		/* allocate wkb buffer */
-		wkb = rtalloc(sizeof(unsigned char) * wkbsize);
-		if (wkb == NULL) {
-			rterror("Could not allocate memory for WKB buffer");
-
-			OGR_F_Destroy(hFeature);
+	if (nFeatureCount > 0)
+	{
+		size_t wkbs_bytes = 0;
+		if (!rt_util_size_mul((size_t)nFeatureCount, sizeof(*wkb_state->items), &wkbs_bytes))
+		{
 			GDALClose(memdataset);
-			if (destroy_gdal_drv) GDALDestroyDriver(gdal_drv);
+			if (destroy_gdal_drv)
+				GDALDestroyDriver(gdal_drv);
 			OGR_Fld_Destroy(hFldDfn);
 			OGR_DS_DeleteLayer(memdatasource, 0);
 			OGRReleaseDataSource(memdatasource);
+			rterror("Could not allocate memory for geomval set");
+			return NULL;
+		}
+		wkb_state->items = calloc(1, wkbs_bytes);
+		if (!wkb_state->items)
+		{
+			GDALClose(memdataset);
+			if (destroy_gdal_drv)
+				GDALDestroyDriver(gdal_drv);
+			OGR_Fld_Destroy(hFldDfn);
+			OGR_DS_DeleteLayer(memdatasource, 0);
+			OGRReleaseDataSource(memdatasource);
+			rterror("Could not allocate memory for geomval set");
+			return NULL;
+		}
+	}
 
+	RASTER_DEBUGF(3, "storing polygons (%d)", nFeatureCount);
+
+	OGR_L_ResetReading(hLayer);
+	for (j = 0; j < nFeatureCount; j++)
+	{
+		hFeature = OGR_L_GetNextFeature(hLayer);
+		if (!hFeature)
+			break;
+
+		dValue = OGR_F_GetFieldAsDouble(hFeature, iPixVal);
+		hGeom = OGR_F_GetGeometryRef(hFeature);
+		if (!hGeom)
+		{
+			OGR_F_Destroy(hFeature);
+			_rti_poly_wkb_cleanup(wkb_state);
+			GDALClose(memdataset);
+			if (destroy_gdal_drv)
+				GDALDestroyDriver(gdal_drv);
+			OGR_Fld_Destroy(hFldDfn);
+			OGR_DS_DeleteLayer(memdatasource, 0);
+			OGRReleaseDataSource(memdatasource);
+			rterror("Could not extract geometry from OGR feature");
 			return NULL;
 		}
 
-		/* export WKB with LSB byte order */
-		OGR_G_ExportToWkb(hGeom, wkbNDR, wkb);
+		wkbsize = OGR_G_WkbSize(hGeom);
+		wkb = malloc((size_t)(wkbsize > 0 ? wkbsize : 1));
+		if (wkb == NULL)
+		{
+			OGR_F_Destroy(hFeature);
+			_rti_poly_wkb_cleanup(wkb_state);
+			GDALClose(memdataset);
+			if (destroy_gdal_drv)
+				GDALDestroyDriver(gdal_drv);
+			OGR_Fld_Destroy(hFldDfn);
+			OGR_DS_DeleteLayer(memdatasource, 0);
+			OGRReleaseDataSource(memdatasource);
+			rterror("Could not allocate memory for WKB buffer");
+			return NULL;
+		}
+		{
+			int idx = wkb_state->count;
+			wkb_state->items[idx].val = dValue;
+			wkb_state->items[idx].wkb = wkb;
+			wkb_state->items[idx].sz = wkbsize;
+			wkb_state->count = idx + 1;
+		}
 
-		/* convert WKB to LWGEOM */
-		lwgeom = lwgeom_from_wkb(wkb, wkbsize, LW_PARSER_CHECK_NONE);
-		if (!lwgeom)
-			rterror("invalid wkb");
+		if (OGR_G_ExportToWkb(hGeom, wkbNDR, wkb) != OGRERR_NONE)
+		{
+			OGR_F_Destroy(hFeature);
+			_rti_poly_wkb_cleanup(wkb_state);
+			GDALClose(memdataset);
+			if (destroy_gdal_drv)
+				GDALDestroyDriver(gdal_drv);
+			OGR_Fld_Destroy(hFldDfn);
+			OGR_DS_DeleteLayer(memdatasource, 0);
+			OGRReleaseDataSource(memdatasource);
+			rterror("Could not export OGR geometry to WKB");
+			return NULL;
+		}
 
 #if POSTGIS_DEBUG_LEVEL > 3
 		{
@@ -1598,18 +1678,58 @@ rt_raster_gdal_polygonize(
 		}
 #endif
 
-		/* cleanup unnecessary stuff */
-		rtdealloc(wkb);
-		wkb = NULL;
-		wkbsize = 0;
-
 		OGR_F_Destroy(hFeature);
+	}
 
-		/* specify SRID */
-		lwgeom_set_srid(lwgeom, rt_raster_get_srid(raster));
+	RASTER_DEBUG(3, "destroying GDAL MEM raster");
+	GDALClose(memdataset);
+	if (destroy_gdal_drv)
+		GDALDestroyDriver(gdal_drv);
 
-		/* save lwgeom */
-		pols[j].geom = lwgeom_as_lwpoly(lwgeom);
+	RASTER_DEBUG(3, "destroying OGR MEM vector");
+	OGR_Fld_Destroy(hFldDfn);
+	OGR_DS_DeleteLayer(memdatasource, 0);
+	OGRReleaseDataSource(memdatasource);
+
+	if (wkb_state->count == 0)
+	{
+		_rti_poly_wkb_cleanup(wkb_state);
+		*pnElements = 0;
+		pols = (rt_geomval)rtalloc(sizeof(struct rt_geomval_t));
+		if (NULL == pols)
+			rterror("Could not allocate memory for geomval set");
+		return pols;
+	}
+
+	/* Phase 2: convert WKB buffers to LWPOLY with zero live GDAL/OGR handles. */
+	lwgeom_geos_init(rtinfo);
+
+	int nout = wkb_state->count;
+	pols = (rt_geomval)rtalloc((size_t)nout * sizeof(struct rt_geomval_t));
+	if (NULL == pols)
+	{
+		_rti_poly_wkb_cleanup(wkb_state);
+		rterror("Could not allocate memory for geomval set");
+		return NULL;
+	}
+
+	for (int k = 0; k < nout; k++)
+	{
+		lwgeom = lwgeom_from_wkb(wkb_state->items[k].wkb, (size_t)wkb_state->items[k].sz, LW_PARSER_CHECK_NONE);
+		if (!lwgeom)
+		{
+			_rti_poly_wkb_cleanup(wkb_state);
+			for (int m = 0; m < k; m++)
+				lwpoly_free(pols[m].geom);
+			rtdealloc(pols);
+			rterror("invalid wkb");
+			return NULL;
+		}
+		free(wkb_state->items[k].wkb);
+		wkb_state->items[k].wkb = NULL;
+
+		lwgeom_set_srid(lwgeom, srid);
+		pols[k].geom = lwgeom_as_lwpoly(lwgeom);
 
 #if POSTGIS_DEBUG_LEVEL > 3
 		{
@@ -1619,28 +1739,19 @@ rt_raster_gdal_polygonize(
 
 			lwvarlena_t *lwwkb = lwgeom_to_wkb_varlena(lwgeom, WKB_ISO | WKB_NDR);
 			size_t lwwkbsize = LWSIZE_GET(lwwkb->size) - LWVARHDRSZ;
-			if (lwwkbsize) {
+			if (lwwkbsize)
+			{
 				d_print_binary_hex("LWGEOM wkb", (const uint8_t *)lwwkb->data, lwwkbsize);
 				rtdealloc(lwwkb);
 			}
 		}
 #endif
 
-		/* set pixel value */
-		pols[j].val = dValue;
+		pols[k].val = wkb_state->items[k].val;
 	}
+	_rti_poly_wkb_cleanup(wkb_state);
 
-	*pnElements = nFeatureCount;
-
-	RASTER_DEBUG(3, "destroying GDAL MEM raster");
-	GDALClose(memdataset);
-	if (destroy_gdal_drv) GDALDestroyDriver(gdal_drv);
-
-	RASTER_DEBUG(3, "destroying OGR MEM vector");
-	OGR_Fld_Destroy(hFldDfn);
-	OGR_DS_DeleteLayer(memdatasource, 0);
-	OGRReleaseDataSource(memdatasource);
-
+	*pnElements = nout;
 	return pols;
 }
 

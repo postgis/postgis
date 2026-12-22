@@ -144,10 +144,10 @@ substring_route_init(SubstringRoute *route, const LWLINE *const *lines, uint32_t
 	{
 		const POINTARRAY *points = lines[i]->points;
 		route->member_ends[i] = route->segments;
-		if (points->npoints < 2)
+		if (!route->cumlen || points->npoints < 2)
 			continue;
 		bool z = ptarray_has_z(points);
-		POINT4D a, b;
+		POINT4D a = {0}, b = {0};
 		getPoint4d_p(points, 0, &a);
 		for (uint32_t j = 1; j < points->npoints; j++, a = b)
 		{
@@ -235,7 +235,7 @@ substring_cut_points(const SubstringRoute *route, const LWLINE *const *lines, Su
 			vertex = 1;
 		}
 		const POINTARRAY *points = lines[member]->points;
-		POINT4D a, b;
+		POINT4D a = {0}, b = {0};
 		getPoint4d_p(points, vertex - 1, &a);
 		for (; vertex < points->npoints; vertex++, a = b)
 		{

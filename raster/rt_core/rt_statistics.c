@@ -191,7 +191,6 @@ rt_band_summary_stats_impl(rt_band band,
 
 	/* sample all pixels */
 	if (!do_sample) {
-		sample_size = (uint32_t)band->width * band->height;
 		sample_per = band->height;
 	}
 	/*
@@ -201,15 +200,18 @@ rt_band_summary_stats_impl(rt_band band,
 	*/
 	else {
 		sample_size = round(((uint32_t)band->width * band->height) * sample);
-		sample_per = round(sample_size / band->width);
+		sample_per = sample_size / band->width;
 		if (sample_per < 1)
 			sample_per = 1;
-		sample_int = round(band->height / sample_per);
+		sample_int = band->height / sample_per;
 		srand(time(NULL));
 	}
 
-	RASTER_DEBUGF(3, "sampling %d of %d available pixels w/ %d per set"
-		, sample_size, (band->width * band->height), sample_per);
+	RASTER_DEBUGF(3,
+		      "sampling %d of %d available pixels w/ %d per set",
+		      do_sample ? sample_size : (uint32_t)band->width * band->height,
+		      (band->width * band->height),
+		      sample_per);
 	if (mask)
 		rt_stats_bounds(band, mask, &xmin, &xmax, &ymin, &sample_per);
 
@@ -1505,7 +1507,7 @@ int quantile_llist_destroy(struct quantile_llist **list, uint32_t list_count) {
 }
 
 static void quantile_llist_index_update(struct quantile_llist *qll, struct quantile_llist_element *qle, uint32_t idx) {
-	uint32_t anchor = (uint32_t) floor(idx / 100);
+	uint32_t anchor = idx / 100U;
 
 	if (qll->tail == qle) return;
 
@@ -1759,7 +1761,6 @@ rt_band_get_quantiles_stream(
 
 	/* sample all pixels */
 	if (!do_sample) {
-		sample_size = band->width * band->height;
 		sample_per = band->height;
 	}
 	/*
@@ -1769,14 +1770,18 @@ rt_band_get_quantiles_stream(
 	*/
 	else {
 		sample_size = round((band->width * band->height) * sample);
-		sample_per = round(sample_size / band->width);
-		sample_int = round(band->height / sample_per);
+		sample_per = sample_size / band->width;
+		sample_int = band->height / sample_per;
 		srand(time(NULL));
 	}
-	RASTER_DEBUGF(3, "sampling %d of %d available pixels w/ %d per set"
-		, sample_size, (band->width * band->height), sample_per);
+	RASTER_DEBUGF(3,
+		      "sampling %d of %d available pixels w/ %d per set",
+		      do_sample ? sample_size : (uint32_t)band->width * band->height,
+		      (band->width * band->height),
+		      sample_per);
 
-	for (x = 0, j = 0, k = 0; x < band->width; x++) {
+	for (x = 0, j = 0; x < band->width; x++)
+	{
 		y = -1;
 		diff = 0;
 
@@ -2284,7 +2289,6 @@ rt_band_get_masked_value_count(rt_band band,
 
 	/* process roundto */
 	if (roundto < 0 || FLT_EQ(roundto, 0.0)) {
-		roundto = 0;
 		scale = 0;
 	}
 	/* tenths, hundredths, thousandths, etc */
@@ -2300,7 +2304,6 @@ rt_band_get_masked_value_count(rt_band band,
 			case PT_16BUI:
 			case PT_32BSI:
 			case PT_32BUI:
-				roundto = 0;
 				break;
 			/* floating points, check the rounding */
 			case PT_16BF:

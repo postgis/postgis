@@ -898,8 +898,7 @@ test_ptarrayarc_contains_point(void)
 	lwcirc = lwgeom_as_lwcircstring(lwgeom_from_text("CIRCULARSTRING(-1 0, 1 0)"));
 	pa = lwcirc->points;
 	cu_error_msg_reset();
-	rv = ptarrayarc_contains_point(pa, &pt);
-	// printf("%s\n", cu_error_msg);
+	(void)ptarrayarc_contains_point(pa, &pt);
 	ASSERT_STRING_EQUAL(cu_error_msg, "ptarrayarc_raycast_intersections: Even number of points");
 
 	/*** Unclosed ring ***/
@@ -907,7 +906,7 @@ test_ptarrayarc_contains_point(void)
 	lwcirc = lwgeom_as_lwcircstring(lwgeom_from_text("CIRCULARSTRING(-1 0, 1 0, 2 0)"));
 	pa = lwcirc->points;
 	cu_error_msg_reset();
-	rv = ptarrayarc_contains_point(pa, &pt);
+	(void)ptarrayarc_contains_point(pa, &pt);
 	ASSERT_STRING_EQUAL(cu_error_msg, "ptarrayarc_contains_point: Unclosed ring");
 
 	lwcircstring_free(lwcirc);

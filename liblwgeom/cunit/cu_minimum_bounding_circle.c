@@ -16,7 +16,7 @@
 static void mbc_test(LWGEOM* g)
 {
 	LWBOUNDINGCIRCLE* result = lwgeom_calculate_mbc(g);
-	CU_ASSERT_TRUE(result != NULL);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(result);
 
 	LWPOINTITERATOR* it = lwpointiterator_create(g);
 

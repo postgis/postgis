@@ -55,7 +55,7 @@
 #define __attribute__ (x)
 #endif
 
-#define ABS(x) (x < 0 ? -x : x)
+#define ABS(x) ((x) < 0 ? -(x) : (x))
 
 #ifdef WIN32
 #define LWTFMT_ELEMID "lld"
@@ -1235,7 +1235,6 @@ addFaceFields(StringInfo str, int fields)
 	if (fields & LWT_COL_FACE_MBR)
 	{
 		appendStringInfo(str, "%smbr", sep);
-		sep = ",";
 	}
 }
 
@@ -1885,6 +1884,156 @@ cb_getFacesById(const LWT_BE_TOPOLOGY *topo, const LWT_ELEMID *ids, uint64_t *nu
  * each step. Reuse a prepared lookup per hop so the edge ID reaches
  * the primary key indexes on both arms of the UNION ALL.
  */
+typedef struct {
+	HTAB *seen;
+	LWT_ELEMID *ring;
+	LWT_ELEMID seed;
+	LWT_ELEMID next;
+	LWT_ELEMID my_end;
+	LWT_ELEMID opp_end;
+} OverlayRingSide;
+
+typedef struct {
+	OverlayRingSide side[2];
+	int sides;
+	size_t capacity;
+	LWT_ELEMID edge;
+	bool pre_insert;
+	int limit;
+	bool shorter;
+} OverlayRingState;
+
+/* Traverse both candidate sides in lockstep; the first side that closes wins. */
+static LWT_ELEMID *
+get_overlay_ring_edges_loop(const LWT_BE_TOPOLOGY *topo,
+			    MemoryContext context,
+			    SPIPlanPtr plan,
+			    OverlayRingState *st,
+			    uint64_t *numelems,
+			    LWT_ELEMID *out_sedge,
+			    LWT_ELEMID **out_other_edges)
+{
+	bool closed[2] = {false, false};
+	char idbuf[LWT_BE_INT64_BUFSIZE];
+
+	for (size_t n = st->pre_insert ? 1 : 0;; n++)
+	{
+		if (st->limit > 0 && n == (size_t)st->limit)
+		{
+			cberror(topo->be_data, "Max traversing limit hit: %d", st->limit);
+			return NULL;
+		}
+		if (n == st->capacity)
+		{
+			if (st->capacity > MaxAllocSize / sizeof(LWT_ELEMID) / 2)
+				lwpgerror("Too many edges in topology ring");
+			st->capacity = st->capacity ? st->capacity * 2 : 16;
+			for (int i = 0; i < st->sides; i++)
+				st->side[i].ring = st->side[i].ring
+						       ? repalloc(st->side[i].ring, st->capacity * sizeof(LWT_ELEMID))
+						       : palloc(st->capacity * sizeof(LWT_ELEMID));
+		}
+		for (int i = 0; i < st->sides; i++)
+		{
+			OverlayRingSide *s = &st->side[i];
+			LWT_ELEMID h = s->next;
+			int col = h > 0 ? 1 : 2;
+			bool found, isnull;
+			Datum key, dat;
+			int status;
+
+			CHECK_FOR_INTERRUPTS();
+			hash_search(s->seen, &h, HASH_ENTER, &found);
+			if (found || !h || h == INT64_MIN || (!topo->usesLargeIDs && ABS(h) > INT32_MAX))
+			{
+				cberror(topo->be_data,
+					"Corrupted topology: ring of edge %s is topologically non-closed",
+					lwt_be_int64_to_str(st->edge, idbuf));
+				return NULL;
+			}
+
+			key = topo->usesLargeIDs ? Int64GetDatum(ABS(h)) : Int32GetDatum((int32_t)ABS(h));
+			status = SPI_execute_plan(plan, &key, NULL, !topo->be_data->data_changed, 1);
+			MemoryContextSwitchTo(context);
+			if (status != SPI_OK_SELECT)
+			{
+				cberror(topo->be_data, "unexpected return (%d) from ring lookup", status);
+				return NULL;
+			}
+			if (!SPI_processed)
+			{
+				if (SPI_tuptable)
+					SPI_freetuptable(SPI_tuptable);
+				if (n > (st->pre_insert ? 1u : 0u))
+				{
+					cberror(topo->be_data,
+						"Corrupted topology: ring of edge %s is topologically non-closed",
+						lwt_be_int64_to_str(st->edge, idbuf));
+					return NULL;
+				}
+				cberror(topo->be_data,
+					"No edge with id %s in Topology \"%s\"",
+					lwt_be_int64_to_str(ABS(h), idbuf),
+					topo->name);
+				if (!st->shorter && !st->pre_insert)
+					*numelems = 0;
+				return NULL;
+			}
+			dat = SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, col, &isnull);
+			if (isnull)
+			{
+				SPI_freetuptable(SPI_tuptable);
+				cberror(topo->be_data,
+					"Edge %s has NULL next_%s_edge",
+					lwt_be_int64_to_str(h, idbuf),
+					h > 0 ? "left" : "right");
+				return NULL;
+			}
+			s->ring[n] = h;
+			s->next = tuple_get_int64(SPI_tuptable->tupdesc, col, dat);
+			SPI_freetuptable(SPI_tuptable);
+
+			if (st->pre_insert)
+			{
+				if (s->opp_end && h == s->opp_end)
+				{
+					*numelems = 0;
+					return NULL;
+				}
+				if (h == s->my_end)
+					closed[i] = true;
+			}
+			else
+			{
+				if (st->shorter && s->next == s->opp_end)
+				{
+					*numelems = 0;
+					return NULL;
+				}
+				if (s->next == s->my_end)
+					closed[i] = true;
+			}
+		}
+
+		if (closed[0] || (st->sides > 1 && closed[1]))
+		{
+			int winner = closed[0] ? 0 : 1;
+			LWT_ELEMID *result = st->side[winner].ring;
+
+			*numelems = n + 1;
+			st->side[winner].ring = NULL;
+			if (out_sedge)
+				*out_sedge = result[0];
+			if (st->shorter && st->sides > 1 && out_other_edges && !winner && closed[1])
+			{
+				*out_other_edges = st->side[1].ring;
+				st->side[1].ring = NULL;
+			}
+			return result;
+		}
+	}
+}
+
 static LWT_ELEMID *
 get_overlay_ring_edges_impl(const LWT_BE_TOPOLOGY *topo,
 			    LWT_ELEMID edge,
@@ -1905,17 +2054,8 @@ get_overlay_ring_edges_impl(const LWT_BE_TOPOLOGY *topo,
 			     topo->table_prefix);
 	SPIPlanPtr plan = SPI_prepare(sql, 1, &idtype);
 	HASHCTL ctl = {0};
-	HTAB *seen[2] = {NULL, NULL};
-	LWT_ELEMID *rings[2] = {NULL, NULL};
-	LWT_ELEMID *result = NULL;
-	LWT_ELEMID seed[2] = {0, 0};
-	LWT_ELEMID next[2] = {0, 0};
-	LWT_ELEMID my_end[2] = {0, 0};
-	LWT_ELEMID opp_end[2] = {0, 0};
-	bool closed[2] = {false, false};
-	int sides;
-	size_t capacity = 0;
-	char idbuf[LWT_BE_INT64_BUFSIZE];
+	OverlayRingState st = {.edge = edge, .pre_insert = pre_insert, .limit = limit, .shorter = shorter};
+	LWT_ELEMID *result;
 
 	*numelems = UINT64_MAX;
 	if (!plan)
@@ -1930,173 +2070,55 @@ get_overlay_ring_edges_impl(const LWT_BE_TOPOLOGY *topo,
 	{
 		if (pos_start && neg_start)
 		{
-			sides = 2;
-			seed[0] = edge;
-			next[0] = pos_start;
-			my_end[0] = pos_end;
-			opp_end[0] = neg_end;
-			seed[1] = -edge;
-			next[1] = neg_start;
-			my_end[1] = neg_end;
-			opp_end[1] = pos_end;
+			st.sides = 2;
+			st.side[0] =
+			    (OverlayRingSide){.seed = edge, .next = pos_start, .my_end = pos_end, .opp_end = neg_end};
+			st.side[1] =
+			    (OverlayRingSide){.seed = -edge, .next = neg_start, .my_end = neg_end, .opp_end = pos_end};
 		}
 		else
 		{
-			sides = 1;
-			seed[0] = pos_start ? edge : -edge;
-			next[0] = pos_start ? pos_start : neg_start;
-			my_end[0] = pos_start ? pos_end : neg_end;
-			opp_end[0] = pos_start ? neg_end : pos_end;
+			st.sides = 1;
+			st.side[0] = (OverlayRingSide){
+			    .seed = pos_start ? edge : -edge,
+			    .next = pos_start ? pos_start : neg_start,
+			    .my_end = pos_start ? pos_end : neg_end,
+			    .opp_end = pos_start ? neg_end : pos_end,
+			};
 		}
 	}
 	else
 	{
-		sides = shorter ? 2 : 1;
-		seed[0] = edge;
-		next[0] = edge;
-		my_end[0] = edge;
-		opp_end[0] = -edge;
+		st.sides = shorter ? 2 : 1;
+		st.side[0] = (OverlayRingSide){.seed = edge, .next = edge, .my_end = edge, .opp_end = -edge};
 		if (shorter)
-		{
-			seed[1] = -edge;
-			next[1] = -edge;
-			my_end[1] = -edge;
-			opp_end[1] = edge;
-		}
+			st.side[1] = (OverlayRingSide){.seed = -edge, .next = -edge, .my_end = -edge, .opp_end = edge};
 	}
 
 	ctl.keysize = ctl.entrysize = sizeof(LWT_ELEMID);
 	ctl.hcxt = context;
-	for (int i = 0; i < sides; i++)
-		seen[i] = hash_create("Topology ring edges", 16, &ctl, HASH_ELEM | HASH_BLOBS | HASH_CONTEXT);
+	for (int i = 0; i < st.sides; i++)
+		st.side[i].seen = hash_create("Topology ring edges", 16, &ctl, HASH_ELEM | HASH_BLOBS | HASH_CONTEXT);
 
 	if (pre_insert)
 	{
-		capacity = 16;
-		for (int i = 0; i < sides; i++)
+		st.capacity = 16;
+		for (int i = 0; i < st.sides; i++)
 		{
-			rings[i] = palloc(capacity * sizeof(LWT_ELEMID));
-			rings[i][0] = seed[i];
+			st.side[i].ring = palloc(st.capacity * sizeof(LWT_ELEMID));
+			st.side[i].ring[0] = st.side[i].seed;
 		}
 	}
 
-	for (size_t n = pre_insert ? 1 : 0;; n++)
-	{
-		if (limit > 0 && n == (size_t)limit)
-		{
-			cberror(topo->be_data, "Max traversing limit hit: %d", limit);
-			goto done;
-		}
-		if (n == capacity)
-		{
-			if (capacity > MaxAllocSize / sizeof(LWT_ELEMID) / 2)
-				lwpgerror("Too many edges in topology ring");
-			capacity = capacity ? capacity * 2 : 16;
-			for (int i = 0; i < sides; i++)
-				rings[i] = rings[i] ? repalloc(rings[i], capacity * sizeof(LWT_ELEMID))
-						    : palloc(capacity * sizeof(LWT_ELEMID));
-		}
-		for (int i = 0; i < sides; i++)
-		{
-			LWT_ELEMID h = next[i];
-			int col = h > 0 ? 1 : 2;
-			bool found, isnull;
-			Datum key, dat;
-			int status;
+	result = get_overlay_ring_edges_loop(topo, context, plan, &st, numelems, out_sedge, out_other_edges);
 
-			CHECK_FOR_INTERRUPTS();
-			hash_search(seen[i], &h, HASH_ENTER, &found);
-			if (found || !h || h == INT64_MIN || (!topo->usesLargeIDs && ABS(h) > INT32_MAX))
-				goto nonclosed;
-
-			key = topo->usesLargeIDs ? Int64GetDatum(ABS(h)) : Int32GetDatum((int32_t)ABS(h));
-			status = SPI_execute_plan(plan, &key, NULL, !topo->be_data->data_changed, 1);
-			MemoryContextSwitchTo(context);
-			if (status != SPI_OK_SELECT)
-			{
-				cberror(topo->be_data, "unexpected return (%d) from ring lookup", status);
-				goto done;
-			}
-			if (!SPI_processed)
-			{
-				if (SPI_tuptable)
-					SPI_freetuptable(SPI_tuptable);
-				if (n > (pre_insert ? 1u : 0u))
-					goto nonclosed;
-				cberror(topo->be_data,
-					"No edge with id %s in Topology \"%s\"",
-					lwt_be_int64_to_str(ABS(h), idbuf),
-					topo->name);
-				if (!shorter && !pre_insert)
-					*numelems = 0;
-				goto done;
-			}
-			dat = SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, col, &isnull);
-			if (isnull)
-			{
-				SPI_freetuptable(SPI_tuptable);
-				cberror(topo->be_data,
-					"Edge %s has NULL next_%s_edge",
-					lwt_be_int64_to_str(h, idbuf),
-					h > 0 ? "left" : "right");
-				goto done;
-			}
-			rings[i][n] = h;
-			next[i] = tuple_get_int64(SPI_tuptable->tupdesc, col, dat);
-			SPI_freetuptable(SPI_tuptable);
-
-			if (pre_insert)
-			{
-				if (opp_end[i] && h == opp_end[i])
-				{
-					*numelems = 0;
-					goto done;
-				}
-				if (h == my_end[i])
-					closed[i] = true;
-			}
-			else
-			{
-				if (shorter && next[i] == opp_end[i])
-				{
-					*numelems = 0;
-					goto done;
-				}
-				if (next[i] == my_end[i])
-					closed[i] = true;
-			}
-		}
-
-		if (closed[0] || (sides > 1 && closed[1]))
-		{
-			int winner = closed[0] ? 0 : 1;
-
-			*numelems = n + 1;
-			result = rings[winner];
-			rings[winner] = NULL;
-			if (out_sedge)
-				*out_sedge = result[0];
-			if (shorter && sides > 1 && out_other_edges && !winner && closed[1])
-			{
-				*out_other_edges = rings[1];
-				rings[1] = NULL;
-			}
-			goto done;
-		}
-	}
-
-nonclosed:
-	cberror(topo->be_data,
-		"Corrupted topology: ring of edge %s is topologically non-closed",
-		lwt_be_int64_to_str(edge, idbuf));
-done:
 	SPI_freeplan(plan);
-	for (int i = 0; i < sides; i++)
+	for (int i = 0; i < st.sides; i++)
 	{
-		if (seen[i])
-			hash_destroy(seen[i]);
-		if (rings[i])
-			pfree(rings[i]);
+		if (st.side[i].seen)
+			hash_destroy(st.side[i].seen);
+		if (st.side[i].ring)
+			pfree(st.side[i].ring);
 	}
 	return result;
 }
@@ -2733,7 +2755,7 @@ cb_getShorterSplitRingEdges(const LWT_BE_TOPOLOGY *topo,
 			}
 			seid = tuple_get_int64(rowdesc, 1, dat);
 
-			dat = SPI_getbinval(row, rowdesc, 2, &isnull);
+			(void)SPI_getbinval(row, rowdesc, 2, &isnull);
 			if (isnull)
 			{
 				char edge_id_buf[LWT_BE_INT64_BUFSIZE];
@@ -8881,15 +8903,91 @@ _EdgeEndAzimuth(PG_FUNCTION_ARGS)
  */
 Datum _CheckNodeEdgeLinking(PG_FUNCTION_ARGS);
 PG_FUNCTION_INFO_V1(_CheckNodeEdgeLinking);
+static ArrayType *
+check_node_edge_linking_work(const Datum *ids, const Datum *nexts, const bool *next_nulls, int nids, ArrayType *ageoms)
+{
+	int16 typlen;
+	bool typbyval;
+	char typalign;
+	Datum *geoms = NULL;
+	bool *geom_nulls = NULL;
+	int ngeoms = 0;
+	TopoEdgeEndSortItem *items;
+	Datum *err_datums;
+	int nerr = 0;
+	ArrayType *result = NULL;
+
+	if (nids == 0)
+		return NULL;
+
+	if (nids == 1)
+	{
+		int64 id0 = DatumGetInt64(ids[0]);
+		if (!next_nulls[0] && DatumGetInt64(nexts[0]) != id0)
+		{
+			Datum err[2] = {ids[0], ids[0]};
+			return construct_array(err, 2, INT8OID, 8, FLOAT8PASSBYVAL, 'd');
+		}
+		return NULL;
+	}
+
+	if (nids == 2)
+	{
+		int64 id0 = DatumGetInt64(ids[0]);
+		int64 id1 = DatumGetInt64(ids[1]);
+		if ((next_nulls[0] || DatumGetInt64(nexts[0]) == id1) &&
+		    (next_nulls[1] || DatumGetInt64(nexts[1]) == id0))
+			return NULL;
+	}
+
+	get_typlenbyvalalign(ARR_ELEMTYPE(ageoms), &typlen, &typbyval, &typalign);
+	deconstruct_array(ageoms, ARR_ELEMTYPE(ageoms), typlen, typbyval, typalign, &geoms, &geom_nulls, &ngeoms);
+
+	items = palloc(sizeof(TopoEdgeEndSortItem) * nids);
+	for (int i = 0; i < nids; ++i)
+	{
+		CHECK_FOR_INTERRUPTS();
+		items[i].id = DatumGetInt64(ids[i]);
+		items[i].next_is_null = next_nulls[i];
+		items[i].next = next_nulls[i] ? 0 : DatumGetInt64(nexts[i]);
+		items[i].dir = geom_nulls[i]
+				   ? 0
+				   : topo_edge_end_extract(
+					 geoms[i], items[i].id, &items[i].e, &items[i].f, "_CheckNodeEdgeLinking");
+	}
+
+	pg_qsort(items, nids, sizeof(TopoEdgeEndSortItem), topo_edge_end_sort_cmp);
+
+	err_datums = palloc(sizeof(Datum) * 2 * nids);
+	for (int i = 0; i < nids; ++i)
+	{
+		int64 next_id = items[(i + 1) % nids].id;
+		if (!items[i].next_is_null && items[i].next != next_id)
+		{
+			err_datums[nerr++] = Int64GetDatum(items[i].id);
+			err_datums[nerr++] = Int64GetDatum(next_id);
+		}
+	}
+
+	if (nerr > 0)
+		result = construct_array(err_datums, nerr, INT8OID, 8, FLOAT8PASSBYVAL, 'd');
+
+	pfree(err_datums);
+	pfree(items);
+	pfree(geoms);
+	pfree(geom_nulls);
+	return result;
+}
+
 Datum
 _CheckNodeEdgeLinking(PG_FUNCTION_ARGS)
 {
 	ArrayType *aids = PG_GETARG_ARRAYTYPE_P(0);
 	ArrayType *anexts = PG_GETARG_ARRAYTYPE_P(1);
 	ArrayType *ageoms = PG_GETARG_ARRAYTYPE_P(2);
-	Datum *ids = NULL, *nexts = NULL, *geoms = NULL;
-	bool *id_nulls = NULL, *next_nulls = NULL, *geom_nulls = NULL;
-	int nids = 0, nnexts = 0, ngeoms = 0;
+	Datum *ids = NULL, *nexts = NULL;
+	bool *id_nulls = NULL, *next_nulls = NULL;
+	int nids = 0, nnexts = 0;
 	int geom_items;
 	ArrayType *result = NULL;
 
@@ -8907,7 +9005,6 @@ _CheckNodeEdgeLinking(PG_FUNCTION_ARGS)
 		PG_FREE_IF_COPY(anexts, 1);
 		PG_FREE_IF_COPY(ageoms, 2);
 		lwpgerror("_CheckNodeEdgeLinking needs matching ids, nexts, and geometries");
-		PG_RETURN_NULL();
 	}
 
 	for (int i = 0; i < nids; ++i)
@@ -8922,82 +9019,11 @@ _CheckNodeEdgeLinking(PG_FUNCTION_ARGS)
 			PG_FREE_IF_COPY(anexts, 1);
 			PG_FREE_IF_COPY(ageoms, 2);
 			lwpgerror("_CheckNodeEdgeLinking got a NULL id");
-			PG_RETURN_NULL();
 		}
 	}
 
-	if (nids == 0)
-		goto cleanup;
+	result = check_node_edge_linking_work(ids, nexts, next_nulls, nids, ageoms);
 
-	if (nids == 1)
-	{
-		int64 id0 = DatumGetInt64(ids[0]);
-		if (!next_nulls[0] && DatumGetInt64(nexts[0]) != id0)
-		{
-			Datum err[2] = {ids[0], ids[0]};
-			result = construct_array(err, 2, INT8OID, 8, FLOAT8PASSBYVAL, 'd');
-		}
-		goto cleanup;
-	}
-
-	if (nids == 2)
-	{
-		int64 id0 = DatumGetInt64(ids[0]);
-		int64 id1 = DatumGetInt64(ids[1]);
-		if ((next_nulls[0] || DatumGetInt64(nexts[0]) == id1) &&
-		    (next_nulls[1] || DatumGetInt64(nexts[1]) == id0))
-			goto cleanup;
-	}
-
-	{
-		int16 typlen;
-		bool typbyval;
-		char typalign;
-		TopoEdgeEndSortItem *items;
-		Datum *err_datums;
-		int nerr = 0;
-
-		get_typlenbyvalalign(ARR_ELEMTYPE(ageoms), &typlen, &typbyval, &typalign);
-		deconstruct_array(
-		    ageoms, ARR_ELEMTYPE(ageoms), typlen, typbyval, typalign, &geoms, &geom_nulls, &ngeoms);
-
-		items = palloc(sizeof(TopoEdgeEndSortItem) * nids);
-		for (int i = 0; i < nids; ++i)
-		{
-			CHECK_FOR_INTERRUPTS();
-			items[i].id = DatumGetInt64(ids[i]);
-			items[i].next_is_null = next_nulls[i];
-			items[i].next = next_nulls[i] ? 0 : DatumGetInt64(nexts[i]);
-			items[i].dir =
-			    geom_nulls[i]
-				? 0
-				: topo_edge_end_extract(
-				      geoms[i], items[i].id, &items[i].e, &items[i].f, "_CheckNodeEdgeLinking");
-		}
-
-		pg_qsort(items, nids, sizeof(TopoEdgeEndSortItem), topo_edge_end_sort_cmp);
-
-		err_datums = palloc(sizeof(Datum) * 2 * nids);
-		for (int i = 0; i < nids; ++i)
-		{
-			int64 next_id = items[(i + 1) % nids].id;
-			if (!items[i].next_is_null && items[i].next != next_id)
-			{
-				err_datums[nerr++] = Int64GetDatum(items[i].id);
-				err_datums[nerr++] = Int64GetDatum(next_id);
-			}
-		}
-
-		if (nerr > 0)
-			result = construct_array(err_datums, nerr, INT8OID, 8, FLOAT8PASSBYVAL, 'd');
-
-		pfree(err_datums);
-		pfree(items);
-		pfree(geoms);
-		pfree(geom_nulls);
-	}
-
-cleanup:
 	pfree(ids);
 	pfree(id_nulls);
 	pfree(nexts);

@@ -104,9 +104,7 @@ core_asprintf(const char *format, ...)
 
 static int
 numeric_typmod_precision(int typmod)
-{
-	return ((typmod - 4) >> 16) & 0xffff;
-}
+{ return (int)(((uint32_t)(typmod - 4) >> 16) & 0xffff); }
 
 static int
 numeric_typmod_scale(int typmod)
@@ -633,8 +631,14 @@ static int
 is_clockwise(int num_points, double *x, double *y, double *z)
 {
 	int i;
-	double x0 = x[0], y0 = y[0];
+	double x0, y0;
 	double area = 0.0;
+
+	if (num_points < 3 || !x || !y)
+		return 1;
+
+	x0 = x[0];
+	y0 = y[0];
 
 	for (i = 0; i < num_points - 1; i++)
 	{
@@ -902,7 +906,7 @@ dbf_names_equal(const char *left, const char *right, int encoding)
 			if (lw_ascii_toupper(*left) != lw_ascii_toupper(*right))
 				return false;
 		}
-		else if (strncmp(left, right, width))
+		else if (strncmp(left, right, width) != 0)
 			return false;
 		left += width;
 		right += width;
@@ -1063,13 +1067,22 @@ projFileCreate(SHPDUMPERSTATE *state)
 				/*	on the passed in filename we will strip it off.			*/
 				/* -------------------------------------------------------------------- */
 				pszBasename = (char *)malloc(strlen(pszFilename) + 5);
+				if (!pszBasename)
+				{
+					snprintf(state->message,
+						 SHPDUMPERMSGLEN,
+						 _("Out of memory allocating filename buffer"));
+					PQclear(res);
+					free(query);
+					return SHPDUMPERERR;
+				}
 				strcpy(pszBasename, pszFilename);
-				for (i = strlen(pszBasename) - 1;
+				for (i = (int)strlen(pszBasename) - 1;
 				     i > 0 && pszBasename[i] != '.' && pszBasename[i] != '/' && pszBasename[i] != '\\';
 				     i--)
 				{}
 
-				if (pszBasename[i] == '.')
+				if (i >= 0 && pszBasename[i] == '.')
 					pszBasename[i] = '\0';
 
 				pszFullname = core_asprintf("%s.prj", pszBasename);

@@ -2477,9 +2477,9 @@ envelope_cache_get(EnvelopeCache *cache, const double *floats, const int32_t *in
 	uint32_t bounds_size = bounds ? VARSIZE(bounds) : 0;
 	GSERIALIZED *copy;
 
-	if (!cache->result || memcmp(cache->floats, floats, sizeof(cache->floats)) ||
-	    memcmp(cache->ints, ints, sizeof(cache->ints)) || cache->bounds_size != bounds_size ||
-	    (bounds_size && memcmp(cache->bounds, bounds, bounds_size)))
+	if (!cache->result || memcmp(cache->floats, floats, sizeof(cache->floats)) != 0 ||
+	    memcmp(cache->ints, ints, sizeof(cache->ints)) != 0 || cache->bounds_size != bounds_size ||
+	    (bounds_size && memcmp(cache->bounds, bounds, bounds_size) != 0))
 		return NULL;
 	cache->hit = true;
 	copy = palloc(VARSIZE(cache->result));

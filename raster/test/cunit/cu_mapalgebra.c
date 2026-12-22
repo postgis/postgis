@@ -94,10 +94,10 @@ iterator_nodata_callback(rt_iterator_arg arg, void *userarg, double *value, int 
 {
 	iterator_nodata_observations *observations = userarg;
 
-	CU_ASSERT_PTR_NOT_NULL(arg);
-	CU_ASSERT_PTR_NOT_NULL(observations);
-	CU_ASSERT_PTR_NOT_NULL(value);
-	CU_ASSERT_PTR_NOT_NULL(nodata);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(arg);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(observations);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(value);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(nodata);
 	if (observations->count >= sizeof(observations->values) / sizeof(observations->values[0]))
 	{
 		CU_FAIL("iterator callback exceeded observation capacity");

@@ -805,6 +805,76 @@ cluster_within_distance(LWGEOM **geoms,
  * distances. An ellipsoid's smallest metric factor is b²/a for an oblate
  * spheroid (a²/b for a prolate one), and a unit chord is no longer than its
  * central angle. This gives a conservative expansion for meter distances. */
+static int
+union_geography_pairs_work(LWGEOM **geoms,
+			   uint32_t count,
+			   UNIONFIND *uf,
+			   const SPHEROID *s,
+			   double tolerance,
+			   double expansion,
+			   struct STRTree *tree,
+			   struct QueryContext *query,
+			   GBOX *boxes)
+{
+	tree->tree = GEOSSTRtree_create_r(lwgeom_geos_context(), STRTREE_NODE_CAPACITY);
+	if (!tree->tree)
+		return LW_FAILURE;
+
+	tree->envelopes = lwalloc0(count * sizeof(*tree->envelopes));
+	tree->geom_ids = lwalloc(count * sizeof(*tree->geom_ids));
+	tree->num_geoms = count;
+	for (uint32_t i = 0; i < count; i++)
+	{
+		const GBOX *box;
+		LW_ON_INTERRUPT(return LW_FAILURE);
+		if (lwgeom_is_empty(geoms[i]))
+			continue;
+		box = lwgeom_get_bbox(geoms[i]);
+		if (!box)
+			return LW_FAILURE;
+		boxes[i] = *box;
+		tree->geom_ids[i] = i;
+		tree->envelopes[i] = make_geos_segment(box->xmin, box->ymin, box->xmax, box->ymax);
+		if (!tree->envelopes[i])
+			return LW_FAILURE;
+		GEOSSTRtree_insert_r(lwgeom_geos_context(), tree->tree, tree->envelopes[i], &tree->geom_ids[i]);
+	}
+
+	for (uint32_t i = 0; i < count && uf->num_clusters > 1; i++)
+	{
+		GEOSGeometry *envelope;
+		GBOX box;
+		LW_ON_INTERRUPT(return LW_FAILURE);
+		if (!tree->envelopes[i])
+			continue;
+
+		box = boxes[i];
+		gbox_expand(&box, fmin(2.0, expansion));
+		envelope = make_geos_segment(box.xmin, box.ymin, box.xmax, box.ymax);
+		if (!envelope)
+			return LW_FAILURE;
+		query->num_items_found = 0;
+		GEOSSTRtree_query_r(lwgeom_geos_context(), tree->tree, envelope, query_accumulate, query);
+		GEOSGeom_destroy_r(lwgeom_geos_context(), envelope);
+		for (uint32_t j = 0; j < query->num_items_found; j++)
+		{
+			uint32_t other = *(uint32_t *)query->items_found[j];
+			double distance;
+			LW_ON_INTERRUPT(return LW_FAILURE);
+			if (other <= i || UF_find(uf, i) == UF_find(uf, other) || boxes[other].zmin > box.zmax ||
+			    boxes[other].zmax < box.zmin)
+				continue;
+
+			distance = lwgeom_distance_spheroid(geoms[i], geoms[other], s, tolerance);
+			if (distance < 0.0)
+				return LW_FAILURE;
+			if (distance <= tolerance)
+				UF_union(uf, i, other);
+		}
+	}
+	return LW_SUCCESS;
+}
+
 int
 union_geography_pairs(LWGEOM **geoms, uint32_t count, UNIONFIND *uf, const SPHEROID *s, double tolerance)
 {
@@ -814,67 +884,8 @@ union_geography_pairs(LWGEOM **geoms, uint32_t count, UNIONFIND *uf, const SPHER
 	double min_axis = fmin(s->a, s->b);
 	double max_axis = fmax(s->a, s->b);
 	double expansion = tolerance / (min_axis * (min_axis / max_axis)) + FP_TOLERANCE;
-	int result = LW_FAILURE;
+	int result = union_geography_pairs_work(geoms, count, uf, s, tolerance, expansion, &tree, &query, boxes);
 
-	tree.tree = GEOSSTRtree_create_r(lwgeom_geos_context(), STRTREE_NODE_CAPACITY);
-	if (!tree.tree)
-		goto cleanup;
-
-	tree.envelopes = lwalloc0(count * sizeof(*tree.envelopes));
-	tree.geom_ids = lwalloc(count * sizeof(*tree.geom_ids));
-	tree.num_geoms = count;
-	for (uint32_t i = 0; i < count; i++)
-	{
-		const GBOX *box;
-		LW_ON_INTERRUPT(goto cleanup);
-		if (lwgeom_is_empty(geoms[i]))
-			continue;
-		box = lwgeom_get_bbox(geoms[i]);
-		if (!box)
-			goto cleanup;
-		boxes[i] = *box;
-		tree.geom_ids[i] = i;
-		tree.envelopes[i] = make_geos_segment(box->xmin, box->ymin, box->xmax, box->ymax);
-		if (!tree.envelopes[i])
-			goto cleanup;
-		GEOSSTRtree_insert_r(lwgeom_geos_context(), tree.tree, tree.envelopes[i], &tree.geom_ids[i]);
-	}
-
-	for (uint32_t i = 0; i < count && uf->num_clusters > 1; i++)
-	{
-		GEOSGeometry *envelope;
-		GBOX box;
-		LW_ON_INTERRUPT(goto cleanup);
-		if (!tree.envelopes[i])
-			continue;
-
-		box = boxes[i];
-		gbox_expand(&box, fmin(2.0, expansion));
-		envelope = make_geos_segment(box.xmin, box.ymin, box.xmax, box.ymax);
-		if (!envelope)
-			goto cleanup;
-		query.num_items_found = 0;
-		GEOSSTRtree_query_r(lwgeom_geos_context(), tree.tree, envelope, query_accumulate, &query);
-		GEOSGeom_destroy_r(lwgeom_geos_context(), envelope);
-		for (uint32_t j = 0; j < query.num_items_found; j++)
-		{
-			uint32_t other = *(uint32_t *)query.items_found[j];
-			double distance;
-			LW_ON_INTERRUPT(goto cleanup);
-			if (other <= i || UF_find(uf, i) == UF_find(uf, other) || boxes[other].zmin > box.zmax ||
-			    boxes[other].zmax < box.zmin)
-				continue;
-
-			distance = lwgeom_distance_spheroid(geoms[i], geoms[other], s, tolerance);
-			if (distance < 0.0)
-				goto cleanup;
-			if (distance <= tolerance)
-				UF_union(uf, i, other);
-		}
-	}
-	result = LW_SUCCESS;
-
-cleanup:
 	if (tree.tree)
 		destroy_strtree(&tree);
 	if (query.items_found)

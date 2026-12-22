@@ -731,7 +731,7 @@ voronoi_read_sites(WindowObject win, int rows, VoronoiSite *sites, int32_t *srid
 		CHECK_FOR_INTERRUPTS();
 		if (row > 0)
 		{
-			GBOX extent;
+			GBOX extent = {0};
 			bool has_extent = voronoi_read_window_args(win, row, &extent);
 			if (has_extent != *has_box || (has_extent && !voronoi_extent_equals(box, &extent)))
 				lwpgerror("ST_VoronoiCell requires the same extent throughout a partition");

@@ -35,6 +35,10 @@
 
 #include "librtcore.h"
 
+#ifndef RT_MAX_ALLOC_SIZE
+#define RT_MAX_ALLOC_SIZE 0x3fffffffUL
+#endif
+
 bool rt_band_read_samples(rt_band src,
 			  double **vals_out,
 			  uint8_t **valid_out,
@@ -52,5 +56,14 @@ bool rt_band_write_masked(rt_band dst,
 			  bool *nodata_exhausted);
 
 void *rt_register_cleanup(void *state, size_t size, void (*cleanup)(void *));
+
+/* Returns 1 on success, 0 on invalid/degenerate grid, -1 on interrupt. */
+int rt_raster_compute_skewed_grid(rt_envelope extent,
+				  double skew[2],
+				  double scale[2],
+				  double *ulx_out,
+				  double *uly_out,
+				  int *width_out,
+				  int *height_out);
 
 #endif /* LIBRTCORE_INTERNAL_H_INCLUDED */

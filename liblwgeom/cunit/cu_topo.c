@@ -1855,7 +1855,7 @@ test_lwt_NodedEndpoints_hash_cache(void)
 	for (uint32_t i = 0; i < 400; ++i)
 	{
 		POINT2D pt = {(double)(i + 1) * 1.25, (double)((i % 13) + 1) * 0.5};
-		_lwt_NodedEndpointsAdd(&seen, &pt, (LWT_ELEMID)(i + 100));
+		_lwt_NodedEndpointsAdd(&seen, &pt, (LWT_ELEMID)i + 100);
 	}
 	CU_ASSERT_EQUAL(seen.count, 401);
 	CU_ASSERT_TRUE(seen.capacity >= 1024);
@@ -2303,16 +2303,17 @@ test_lwt_GetFaceContainingPoint_robust(void)
 		me_setup_legacy_topo(&backend, &ctx, &topo);
 		for (uint32_t k = 0; k < 20; k++)
 		{
+			uint32_t row = k / 5;
 			double x0 = (double)(k % 5) * 2.0;
-			double y0 = (double)(k / 5) * 2.0;
+			double y0 = (double)row * 2.0;
 			char wkt[128];
 
 			snprintf(wkt, sizeof(wkt), "LINESTRING(%.1f %.1f, %.1f %.1f)", x0, y0, x0 + 0.5, y0);
-			ctx.edges[k].edge_id = (LWT_ELEMID)(k + 1);
-			ctx.edges[k].start_node = (LWT_ELEMID)(k * 2 + 1);
-			ctx.edges[k].end_node = (LWT_ELEMID)(k * 2 + 2);
-			ctx.edges[k].next_left = -(LWT_ELEMID)(k + 1);
-			ctx.edges[k].next_right = (LWT_ELEMID)(k + 1);
+			ctx.edges[k].edge_id = (LWT_ELEMID)k + 1;
+			ctx.edges[k].start_node = (LWT_ELEMID)k * 2 + 1;
+			ctx.edges[k].end_node = (LWT_ELEMID)k * 2 + 2;
+			ctx.edges[k].next_left = -((LWT_ELEMID)k + 1);
+			ctx.edges[k].next_right = (LWT_ELEMID)k + 1;
 			ctx.edges[k].face_left = 0;
 			ctx.edges[k].face_right = 0;
 			ctx.edges[k].geom = (LWLINE *)lwgeom_from_text(wkt);
@@ -2537,6 +2538,8 @@ test_lwt_Cosnap_refused_reuse(void)
 			    lwt_AddEdgeModFace(
 				&topo, reverse ? tip_id : start_id, reverse ? start_id : tip_id, edge, 1),
 			    2);
+			CU_ASSERT_EQUAL_FATAL(ctx.nedges, 2);
+			CU_ASSERT_PTR_NOT_NULL_FATAL(ctx.edges);
 			const LWT_ISO_EDGE saved[] = {ctx.edges[0], ctx.edges[1]};
 			const LWT_ELEMID next_edge = ctx.next_edge_id;
 			const LWT_ELEMID next_node = ctx.next_node_id;
@@ -3141,7 +3144,8 @@ test_lwt_AddEdge_preinsert_split_and_cw_island(void)
 	outer_line = (LWLINE *)lwgeom_from_text("LINESTRING(0 0, 10 0, 10 10, 0 10, 0 0)");
 	ids = lwt_AddLine(&topo, outer_line, 0.0, &nedges, -1);
 	CU_ASSERT_PTR_NOT_NULL_FATAL(ids);
-	CU_ASSERT_EQUAL(nedges, 1);
+	CU_ASSERT_EQUAL_FATAL(nedges, 1);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(ctx.edges);
 	CU_ASSERT_EQUAL(ctx.edge_updates, 0);
 	CU_ASSERT_EQUAL(ctx.node_updates, 1);
 	CU_ASSERT_EQUAL(ctx.nfaces, 2);
@@ -3279,6 +3283,8 @@ test_lwt_sqlmm_precision_endpoint_snap(void)
 	line = (LWLINE *)lwgeom_from_text("LINESTRING(0.1 -0.1, 0 0, 9.8 0.2)");
 	e1 = lwt_AddIsoEdge(&topo, n1, n2, line);
 	CU_ASSERT_TRUE_FATAL(e1 > 0);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(ctx.edges);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(ctx.edges[e1 - 1].geom);
 	sp = getPoint2d_cp(line->points, 0);
 	ep = getPoint2d_cp(line->points, line->points->npoints - 1);
 	CU_ASSERT_DOUBLE_EQUAL(sp->x, 0.1, 1e-12);

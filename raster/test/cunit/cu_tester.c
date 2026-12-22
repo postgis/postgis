@@ -108,6 +108,12 @@ int main(int argc, char *argv[])
 	if (argc <= 1)
 	{
 		errCode = CU_basic_run_tests();
+		if (errCode != CUE_SUCCESS)
+		{
+			printf("    Error attempting to run tests: %d.  See CUError.h for error code list.\n", errCode);
+			CU_cleanup_registry();
+			return errCode;
+		}
 	}
 	else
 	{
@@ -223,7 +229,6 @@ void cu_free_raster(rt_raster raster) {
 	}
 
 	rt_raster_destroy(raster);
-	raster = NULL;
 }
 
 rt_band cu_add_band(rt_raster raster, rt_pixtype pixtype, int hasnodata, double nodataval) {
@@ -242,12 +247,12 @@ rt_band cu_add_band(rt_raster raster, rt_pixtype pixtype, int hasnodata, double 
 	CU_ASSERT_TRUE_FATAL(pixsize > 0);
 	datasize = (size_t)pixsize * width * height;
 	mem = rtalloc(datasize);
-	CU_ASSERT(mem != NULL);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(mem);
 
 	memset(mem, 0, datasize);
 
 	band = rt_band_new_inline(width, height, pixtype, hasnodata, nodataval, mem);
-	CU_ASSERT(band != NULL);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(band);
 	rt_band_set_ownsdata_flag(band, 1);
 	if (hasnodata)
 		rt_band_init_value(band, nodataval);

@@ -1421,7 +1421,7 @@ ST_OffsetCurve(PG_FUNCTION_ARGS)
 				{
 					joinStyle = JOIN_ROUND;
 				}
-				else if (!(strcmp(val, "mitre") && strcmp(val, "miter")))
+				else if (!(strcmp(val, "mitre") != 0 && strcmp(val, "miter") != 0))
 				{
 					joinStyle = JOIN_MITRE;
 				}
@@ -2196,6 +2196,8 @@ polygonize_garray(PG_FUNCTION_ARGS)
 	lwgeom_geos_init(lwpgnotice);
 
 	vgeoms = (const GEOSGeometry **)ARRAY2GEOS(array, nelems, &is3d, &srid);
+	if (!vgeoms)
+		PG_RETURN_NULL();
 
 	POSTGIS_DEBUG(3, "polygonize_garray: invoking GEOSpolygonize");
 
@@ -2421,6 +2423,8 @@ cluster_geography_garray(PG_FUNCTION_ARGS)
 		PG_RETURN_NULL();
 
 	inputs = ARRAY2LWGEOM(array, count, &has_z, &srid);
+	if (!inputs)
+		PG_RETURN_NULL();
 	for (uint32_t i = 1; i < count; i++)
 	{
 		if (FLAGS_GET_ZM(inputs[i]->flags) != FLAGS_GET_ZM(inputs[0]->flags))

@@ -503,6 +503,229 @@ RASTER_getBandFileTimestamp(PG_FUNCTION_ARGS)
 
 #define VALUES_LENGTH 8
 
+struct bandmetadata {
+	uint32_t bandnum;
+	char *pixeltype;
+	bool hasnodata;
+	double nodataval;
+	bool isoutdb;
+	char *bandpath;
+	uint32_t extbandnum;
+	uint64_t filesize;
+	uint64_t timestamp;
+	bool isnullband;
+};
+
+static void
+rtpg_band_metadata_set_null(FuncCallContext *funcctx, MemoryContext oldcontext)
+{
+	struct bandmetadata *bmd = (struct bandmetadata *)palloc(sizeof(struct bandmetadata));
+	bmd->isnullband = TRUE;
+	funcctx->user_fctx = bmd;
+	funcctx->max_calls = 1;
+	MemoryContextSwitchTo(oldcontext);
+}
+
+static void
+rtpg_band_metadata_init_srf(FunctionCallInfo fcinfo, FuncCallContext *funcctx)
+{
+	MemoryContext oldcontext = MemoryContextSwitchTo(funcctx->multi_call_memory_ctx);
+	TupleDesc tupdesc;
+	rt_pgraster *pgraster = NULL;
+	rt_raster raster = NULL;
+	ArrayType *array;
+	Oid etype;
+	Datum *e;
+	bool *nulls;
+	int16 typlen;
+	bool typbyval;
+	char typalign;
+	int i = 0;
+	int j = 0;
+	int n = 0;
+	uint32_t numBands;
+	uint32_t idx = 1;
+	uint32_t *bandNums = NULL;
+	struct bandmetadata *bmd = NULL;
+
+	POSTGIS_RT_DEBUG(3, "RASTER_bandmetadata: Starting");
+
+	/* Build a tuple descriptor for our result type */
+	if (get_call_result_type(fcinfo, NULL, &tupdesc) != TYPEFUNC_COMPOSITE)
+	{
+		MemoryContextSwitchTo(oldcontext);
+		ereport(ERROR,
+			(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
+			 errmsg("function returning record called in context "
+				"that cannot accept type record")));
+	}
+
+	BlessTupleDesc(tupdesc);
+	funcctx->tuple_desc = tupdesc;
+
+	/* pgraster is null, return null */
+	if (PG_ARGISNULL(0))
+	{
+		rtpg_band_metadata_set_null(funcctx, oldcontext);
+		return;
+	}
+	pgraster = (rt_pgraster *)PG_DETOAST_DATUM(PG_GETARG_DATUM(0));
+
+	/* raster */
+	raster = rt_raster_deserialize(pgraster, FALSE);
+	if (!raster)
+	{
+		PG_FREE_IF_COPY(pgraster, 0);
+		MemoryContextSwitchTo(oldcontext);
+		elog(ERROR, "RASTER_bandmetadata: Could not deserialize raster");
+	}
+
+	/* numbands */
+	numBands = rt_raster_get_num_bands(raster);
+	if (numBands < 1)
+	{
+		elog(NOTICE, "Raster provided has no bands");
+		rt_raster_destroy(raster);
+		PG_FREE_IF_COPY(pgraster, 0);
+		rtpg_band_metadata_set_null(funcctx, oldcontext);
+		return;
+	}
+
+	/* band index */
+	array = PG_GETARG_ARRAYTYPE_P(1);
+	etype = ARR_ELEMTYPE(array);
+	get_typlenbyvalalign(etype, &typlen, &typbyval, &typalign);
+
+	if (etype != INT2OID && etype != INT4OID)
+	{
+		rt_raster_destroy(raster);
+		PG_FREE_IF_COPY(pgraster, 0);
+		MemoryContextSwitchTo(oldcontext);
+		elog(ERROR, "RASTER_bandmetadata: Invalid data type for band number(s)");
+	}
+
+	deconstruct_array(array, etype, typlen, typbyval, typalign, &e, &nulls, &n);
+
+	bandNums = palloc(sizeof(uint32_t) * n);
+	for (i = 0, j = 0; i < n; i++)
+	{
+		if (nulls[i])
+			continue;
+
+		idx = (etype == INT2OID) ? (uint32_t)DatumGetInt16(e[i]) : (uint32_t)DatumGetInt32(e[i]);
+
+		POSTGIS_RT_DEBUGF(3, "band idx (before): %d", idx);
+		if (idx > numBands || idx < 1)
+		{
+			elog(NOTICE, "Invalid band index: %d. Indices must be 1-based. Returning NULL", idx);
+			pfree(bandNums);
+			rt_raster_destroy(raster);
+			PG_FREE_IF_COPY(pgraster, 0);
+			rtpg_band_metadata_set_null(funcctx, oldcontext);
+			return;
+		}
+
+		bandNums[j] = idx;
+		POSTGIS_RT_DEBUGF(3, "bandNums[%d] = %d", j, bandNums[j]);
+		j++;
+	}
+
+	if (j < 1)
+	{
+		j = numBands;
+		bandNums = repalloc(bandNums, sizeof(uint32_t) * j);
+		for (i = 0; i < j; i++)
+			bandNums[i] = i + 1;
+	}
+	else if (j < n)
+		bandNums = repalloc(bandNums, sizeof(uint32_t) * j);
+
+	bmd = (struct bandmetadata *)palloc0(sizeof(struct bandmetadata) * j);
+
+	for (i = 0; i < j; i++)
+	{
+		rt_band band = rt_raster_get_band(raster, bandNums[i] - 1);
+		const char *chartmp = NULL;
+		size_t charlen;
+		uint8_t extbandnum;
+
+		if (NULL == band)
+		{
+			elog(NOTICE, "Could not get raster band at index %d", bandNums[i]);
+			rt_raster_destroy(raster);
+			PG_FREE_IF_COPY(pgraster, 0);
+			bmd[0].isnullband = TRUE;
+			funcctx->user_fctx = bmd;
+			funcctx->max_calls = 1;
+			MemoryContextSwitchTo(oldcontext);
+			return;
+		}
+
+		/* bandnum */
+		bmd[i].bandnum = bandNums[i];
+
+		/* pixeltype */
+		chartmp = rt_pixtype_name(rt_band_get_pixtype(band));
+		charlen = strlen(chartmp) + 1;
+		bmd[i].pixeltype = palloc(sizeof(char) * charlen);
+		strncpy(bmd[i].pixeltype, chartmp, charlen);
+
+		/* hasnodatavalue */
+		bmd[i].hasnodata = rt_band_get_hasnodata_flag(band) ? TRUE : FALSE;
+
+		/* nodatavalue */
+		bmd[i].nodataval = 0;
+		if (bmd[i].hasnodata)
+			rt_band_get_nodata(band, &(bmd[i].nodataval));
+
+		/* out-db path */
+		chartmp = rt_band_get_ext_path(band);
+		if (chartmp)
+		{
+			charlen = strlen(chartmp) + 1;
+			bmd[i].bandpath = palloc(sizeof(char) * charlen);
+			strncpy(bmd[i].bandpath, chartmp, charlen);
+		}
+		else
+			bmd[i].bandpath = NULL;
+
+		/* isoutdb */
+		bmd[i].isoutdb = bmd[i].bandpath ? TRUE : FALSE;
+
+		/* out-db bandnum */
+		if (rt_band_get_ext_band_num(band, &extbandnum))
+			bmd[i].extbandnum = extbandnum + 1;
+		else
+			bmd[i].extbandnum = 0;
+
+		bmd[i].filesize = 0;
+		bmd[i].timestamp = 0;
+		/* a stat must not reach where an open would not be allowed to */
+		if (bmd[i].bandpath && enable_outdb_rasters && rt_util_gdal_vsi_allowed(bmd[i].bandpath))
+		{
+			VSIStatBufL sStat;
+			if (VSIStatL(bmd[i].bandpath, &sStat) == 0)
+			{
+				bmd[i].filesize = sStat.st_size;
+				bmd[i].timestamp = sStat.st_mtime;
+			}
+		}
+
+		rt_band_destroy(band);
+	}
+
+	rt_raster_destroy(raster);
+	PG_FREE_IF_COPY(pgraster, 0);
+
+	/* Store needed information */
+	funcctx->user_fctx = bmd;
+
+	/* total number of tuples to be returned */
+	funcctx->max_calls = j;
+
+	MemoryContextSwitchTo(oldcontext);
+}
+
 /**
  * Get raster bands' meta data
  */
@@ -515,19 +738,6 @@ RASTER_bandmetadata(PG_FUNCTION_ARGS)
 	int call_cntr;
 	int max_calls;
 
-	struct bandmetadata {
-		uint32_t bandnum;
-		char *pixeltype;
-		bool hasnodata;
-		double nodataval;
-		bool isoutdb;
-		char *bandpath;
-		uint32_t extbandnum;
-		uint64_t filesize;
-		uint64_t timestamp;
-		bool isnullband;
-	};
-	struct bandmetadata *bmd = NULL;
 	struct bandmetadata *bmd2 = NULL;
 
 	HeapTuple tuple;
@@ -535,242 +745,9 @@ RASTER_bandmetadata(PG_FUNCTION_ARGS)
 
 	if (SRF_IS_FIRSTCALL())
 	{
-		MemoryContext oldcontext;
-
-		rt_pgraster *pgraster = NULL;
-		rt_raster raster = NULL;
-		rt_band band = NULL;
-
-		ArrayType *array;
-		Oid etype;
-		Datum *e;
-		bool *nulls;
-		int16 typlen;
-		bool typbyval;
-		char typalign;
-		int i = 0;
-		int j = 0;
-		int n = 0;
-
-		uint32_t numBands;
-		uint32_t idx = 1;
-		uint32_t *bandNums = NULL;
-		const char *chartmp = NULL;
-		size_t charlen;
-		uint8_t extbandnum;
-
-		POSTGIS_RT_DEBUG(3, "RASTER_bandmetadata: Starting");
-
-		/* create a function context for cross-call persistence */
 		funcctx = SRF_FIRSTCALL_INIT();
-
-		/* switch to memory context appropriate for multiple function calls */
-		oldcontext = MemoryContextSwitchTo(funcctx->multi_call_memory_ctx);
-
-		/* Build a tuple descriptor for our result type */
-		if (get_call_result_type(fcinfo, NULL, &tupdesc) != TYPEFUNC_COMPOSITE)
-		{
-			MemoryContextSwitchTo(oldcontext);
-			ereport(ERROR,
-				(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
-				 errmsg("function returning record called in context "
-					"that cannot accept type record")));
-		}
-
-		BlessTupleDesc(tupdesc);
-		funcctx->tuple_desc = tupdesc;
-
-		/* pgraster is null, return null */
-		if (PG_ARGISNULL(0))
-		{
-			bmd = (struct bandmetadata *)palloc(sizeof(struct bandmetadata));
-			bmd->isnullband = TRUE;
-			funcctx->user_fctx = bmd;
-			funcctx->max_calls = 1;
-			MemoryContextSwitchTo(oldcontext);
-			goto PER_CALL;
-		}
-		pgraster = (rt_pgraster *)PG_DETOAST_DATUM(PG_GETARG_DATUM(0));
-
-		/* raster */
-		raster = rt_raster_deserialize(pgraster, FALSE);
-		if (!raster)
-		{
-			PG_FREE_IF_COPY(pgraster, 0);
-			MemoryContextSwitchTo(oldcontext);
-			elog(ERROR, "RASTER_bandmetadata: Could not deserialize raster");
-			SRF_RETURN_DONE(funcctx);
-		}
-
-		/* numbands */
-		numBands = rt_raster_get_num_bands(raster);
-		if (numBands < 1)
-		{
-			elog(NOTICE, "Raster provided has no bands");
-			rt_raster_destroy(raster);
-			PG_FREE_IF_COPY(pgraster, 0);
-			bmd = (struct bandmetadata *)palloc(sizeof(struct bandmetadata));
-			bmd->isnullband = TRUE;
-			funcctx->user_fctx = bmd;
-			funcctx->max_calls = 1;
-			MemoryContextSwitchTo(oldcontext);
-			goto PER_CALL;
-		}
-
-		/* band index */
-		array = PG_GETARG_ARRAYTYPE_P(1);
-		etype = ARR_ELEMTYPE(array);
-		get_typlenbyvalalign(etype, &typlen, &typbyval, &typalign);
-
-		switch (etype)
-		{
-		case INT2OID:
-		case INT4OID:
-			break;
-		default:
-			rt_raster_destroy(raster);
-			PG_FREE_IF_COPY(pgraster, 0);
-			MemoryContextSwitchTo(oldcontext);
-			elog(ERROR, "RASTER_bandmetadata: Invalid data type for band number(s)");
-			SRF_RETURN_DONE(funcctx);
-			break;
-		}
-
-		deconstruct_array(array, etype, typlen, typbyval, typalign, &e, &nulls, &n);
-
-		bandNums = palloc(sizeof(uint32_t) * n);
-		for (i = 0, j = 0; i < n; i++)
-		{
-			if (nulls[i])
-				continue;
-
-			switch (etype)
-			{
-			case INT2OID:
-				idx = (uint32_t)DatumGetInt16(e[i]);
-				break;
-			case INT4OID:
-				idx = (uint32_t)DatumGetInt32(e[i]);
-				break;
-			}
-
-			POSTGIS_RT_DEBUGF(3, "band idx (before): %d", idx);
-			if (idx > numBands || idx < 1)
-			{
-				elog(NOTICE, "Invalid band index: %d. Indices must be 1-based. Returning NULL", idx);
-				pfree(bandNums);
-				rt_raster_destroy(raster);
-				PG_FREE_IF_COPY(pgraster, 0);
-				bmd = (struct bandmetadata *)palloc(sizeof(struct bandmetadata));
-				bmd->isnullband = TRUE;
-				funcctx->user_fctx = bmd;
-				funcctx->max_calls = 1;
-				MemoryContextSwitchTo(oldcontext);
-				goto PER_CALL;
-			}
-
-			bandNums[j] = idx;
-			POSTGIS_RT_DEBUGF(3, "bandNums[%d] = %d", j, bandNums[j]);
-			j++;
-		}
-
-		if (j < 1)
-		{
-			j = numBands;
-			bandNums = repalloc(bandNums, sizeof(uint32_t) * j);
-			for (i = 0; i < j; i++)
-				bandNums[i] = i + 1;
-		}
-		else if (j < n)
-			bandNums = repalloc(bandNums, sizeof(uint32_t) * j);
-
-		bmd = (struct bandmetadata *)palloc0(sizeof(struct bandmetadata) * j);
-
-		for (i = 0; i < j; i++)
-		{
-			band = rt_raster_get_band(raster, bandNums[i] - 1);
-			if (NULL == band)
-			{
-				elog(NOTICE, "Could not get raster band at index %d", bandNums[i]);
-				rt_raster_destroy(raster);
-				PG_FREE_IF_COPY(pgraster, 0);
-				bmd[0].isnullband = TRUE;
-				funcctx->user_fctx = bmd;
-				funcctx->max_calls = 1;
-				MemoryContextSwitchTo(oldcontext);
-				goto PER_CALL;
-			}
-
-			/* bandnum */
-			bmd[i].bandnum = bandNums[i];
-
-			/* pixeltype */
-			chartmp = rt_pixtype_name(rt_band_get_pixtype(band));
-			charlen = strlen(chartmp) + 1;
-			bmd[i].pixeltype = palloc(sizeof(char) * charlen);
-			strncpy(bmd[i].pixeltype, chartmp, charlen);
-
-			/* hasnodatavalue */
-			if (rt_band_get_hasnodata_flag(band))
-				bmd[i].hasnodata = TRUE;
-			else
-				bmd[i].hasnodata = FALSE;
-
-			/* nodatavalue */
-			if (bmd[i].hasnodata)
-				rt_band_get_nodata(band, &(bmd[i].nodataval));
-			else
-				bmd[i].nodataval = 0;
-
-			/* out-db path */
-			chartmp = rt_band_get_ext_path(band);
-			if (chartmp)
-			{
-				charlen = strlen(chartmp) + 1;
-				bmd[i].bandpath = palloc(sizeof(char) * charlen);
-				strncpy(bmd[i].bandpath, chartmp, charlen);
-			}
-			else
-				bmd[i].bandpath = NULL;
-
-			/* isoutdb */
-			bmd[i].isoutdb = bmd[i].bandpath ? TRUE : FALSE;
-
-			/* out-db bandnum */
-			if (rt_band_get_ext_band_num(band, &extbandnum))
-				bmd[i].extbandnum = extbandnum + 1;
-			else
-				bmd[i].extbandnum = 0;
-
-			bmd[i].filesize = 0;
-			bmd[i].timestamp = 0;
-			/* a stat must not reach where an open would not be allowed to */
-			if (bmd[i].bandpath && enable_outdb_rasters && rt_util_gdal_vsi_allowed(bmd[i].bandpath))
-			{
-				VSIStatBufL sStat;
-				if (VSIStatL(bmd[i].bandpath, &sStat) == 0)
-				{
-					bmd[i].filesize = sStat.st_size;
-					bmd[i].timestamp = sStat.st_mtime;
-				}
-			}
-
-			rt_band_destroy(band);
-		}
-
-		rt_raster_destroy(raster);
-		PG_FREE_IF_COPY(pgraster, 0);
-
-		/* Store needed information */
-		funcctx->user_fctx = bmd;
-
-		/* total number of tuples to be returned */
-		funcctx->max_calls = j;
-
-		MemoryContextSwitchTo(oldcontext);
+		rtpg_band_metadata_init_srf(fcinfo, funcctx);
 	}
-
-PER_CALL:
 
 	/* stuff done on every call of the function */
 	funcctx = SRF_PERCALL_SETUP();
