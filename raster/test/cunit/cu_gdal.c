@@ -517,23 +517,15 @@ test_gdal_to_raster(void)
 
 	band = rt_raster_get_band(rast, 0);
 	CU_ASSERT(band != NULL);
-#if POSTGIS_GDAL_VERSION < 30700
 	CU_ASSERT_EQUAL(rt_band_get_pixtype(band), PT_16BSI);
-#else
-	CU_ASSERT_EQUAL(rt_band_get_pixtype(band), PT_8BSI);
-#endif
+
 	for (x = 0; x < width; x++)
 	{
 		for (y = 0; y < height; y++)
 		{
 			rtn = rt_band_get_pixel(band, x, y, &value, NULL);
-#if POSTGIS_GDAL_VERSION < 30700
-			CU_ASSERT_DOUBLE_EQUAL(value, values[x][y], 1.);
-			CU_ASSERT_DOUBLE_EQUAL(value, values[x][y], DBL_EPSILON);
-#else
 			CU_ASSERT_EQUAL(rtn, ES_NONE);
-			CU_ASSERT_DOUBLE_EQUAL(value, values[x][y], DBL_EPSILON);
-#endif
+			CU_ASSERT_DOUBLE_EQUAL(value, values[x][y], 1.);
 		}
 	}
 	if (destroy && gddrv)

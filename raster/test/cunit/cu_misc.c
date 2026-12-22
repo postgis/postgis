@@ -132,7 +132,7 @@ test_util_gdal_open(void)
 	rt_util_gdal_set_vsi_enabled(false);
 	cu_error_msg_reset();
 	ds = rt_util_gdal_open(path, GA_ReadOnly, 0);
-#if POSTGIS_GDAL_VERSION >= 306
+#if GDAL_VERSION_NUM >= 3060000
 	CU_ASSERT_PTR_NOT_NULL(ds);
 #else
 	CU_ASSERT_PTR_NULL(ds);
@@ -173,7 +173,7 @@ test_util_gdal_path_policy(void)
 	CU_ASSERT_FALSE(rt_util_gdal_vsi_allowed(NULL));
 	for (uint32_t i = 0; i < 3; i++)
 		CU_ASSERT_FALSE(rt_util_gdal_vsi_allowed(nested_handlers[i]));
-#if POSTGIS_GDAL_VERSION >= 306
+#if GDAL_VERSION_NUM >= 3060000
 	CU_ASSERT_TRUE(rt_util_gdal_vsi_allowed(local_zip));
 #else
 	/* Older GDAL cannot distinguish a local archive from a remote VSI path. */
