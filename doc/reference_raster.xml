@@ -2211,6 +2211,19 @@ FROM (SELECT :visual_fixture_apple AS rast) AS source;</programlisting>
                     <paramdef><type>float8  </type> <parameter>upperlefty</parameter></paramdef>
                     <paramdef><type>float8  </type> <parameter>pixelsize</parameter></paramdef>
                   </funcprototype>
+
+                  <funcprototype>
+                    <funcdef>raster <function>ST_MakeEmptyRaster</function></funcdef>
+                    <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                    <paramdef><type>geometry </type> <parameter>geom</parameter></paramdef>
+                  </funcprototype>
+
+                  <funcprototype>
+                    <funcdef>raster <function>ST_MakeEmptyRaster</function></funcdef>
+                    <paramdef><type>geometry </type> <parameter>geom</parameter></paramdef>
+                    <paramdef><type>double precision </type> <parameter>scalex</parameter></paramdef>
+                    <paramdef choice="opt"><type>double precision </type> <parameter>scaley=abs(scalex)</parameter></paramdef>
+                  </funcprototype>
                 </funcsynopsis>
             </refsynopsisdiv>
             <refsection>
@@ -2223,6 +2236,12 @@ FROM (SELECT :visual_fixture_apple AS rast) AS source;</programlisting>
                 <para>If an existing raster is passed in, it returns a new raster with the same meta data settings (without the bands). </para>
 
                 <para>If no srid is specified it defaults to 0. After you create an empty raster you probably want to add bands to it and maybe edit it. Refer to <xref linkend="RT_ST_AddBand"/> to define bands and <xref linkend="RT_ST_SetValue"/> to set initial pixel values.</para>
+
+                <para>The geometry overloads create an empty raster aligned to the oriented bounding rectangle of <varname>geom</varname> (using the edges of a 4-vertex orthogonal polygon directly and falling back to <xref linkend="ST_OrientedEnvelope"/> otherwise). The column axis follows the longer edge in the right half-plane so the resulting image stays upright, and the downward row axis maintains negative determinant handedness matching north-up rasters. Pixel dimensions are floored and centered symmetrically inside the rectangle so corner pixel centers stay inside <varname>geom</varname>. Empty, degenerate, or sub-pixel geometries return a <literal>0x0</literal> raster.</para>
+
+                <para>The <literal>(geom, scalex, scaley)</literal> overload uses <literal>abs(scalex)</literal> and <literal>abs(scaley)</literal> (defaulting <varname>scaley</varname> to <literal>abs(scalex)</literal>) and raises an error for zero or non-finite pixel sizes. The <literal>(rast, geom)</literal> overload copies pixel spacing and SRID from <varname>rast</varname> and raises an error if <varname>rast</varname> and <varname>geom</varname> have different SRIDs.</para>
+
+                <para role="availability" conformance="3.8.0">Availability: 3.8.0 - Added geometry and (raster, geometry) overloads.</para>
 
                 </refsection>
 

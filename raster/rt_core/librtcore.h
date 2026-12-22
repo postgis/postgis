@@ -1109,6 +1109,26 @@ rt_band rt_band_reclass_exact(rt_band srcband, rt_reclassmap map, uint32_t hasno
 rt_raster rt_raster_new(uint32_t width, uint32_t height);
 
 /**
+ * Construct an empty (0-band) raster aligned to the oriented bounding rectangle
+ * of a 2D geometry at the given positive pixel sizes.
+ *
+ * Uses the edges of a 4-vertex orthogonal polygon directly and falls back to
+ * GEOSMinimumRotatedRectangle for general geometries. The column axis points
+ * along the longer edge with right-side-up handedness (ux > 0, or ux == 0 and
+ * uy >= 0), and the row axis is (uy, -ux). Dimensions are floored to stay inside
+ * the oriented rectangle and centered symmetrically. Returns a 0x0 raster for
+ * empty, degenerate, or sub-pixel geometries.
+ *
+ * @param geom : input geometry (2D coordinates are used)
+ * @param px : positive finite column pixel size
+ * @param py : positive finite row pixel size
+ * @param srid : SRID for the returned raster
+ *
+ * @return an rt_raster or NULL on error
+ */
+rt_raster rt_raster_new_from_geom(const LWGEOM *geom, double px, double py, int32_t srid);
+
+/**
  * Construct an rt_raster from a binary WKB representation
  *
  * @param wkb : an octet stream

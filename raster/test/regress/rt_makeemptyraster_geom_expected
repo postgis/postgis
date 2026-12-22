@@ -1,0 +1,16 @@
+axis_square|5|3|10.000000|23.000000|1.000000|-1.000000|0.000000|0.000000|4326|0
+axis_aniso|5|2|10.000000|26.000000|2.000000|-3.000000|0.000000|0.000000|4326
+scaley_null|2|2|2.000000|-2.000000
+null_args|t|t|t|t
+template_rotated|12|4|0|32637|t|t|t|t|t|t
+general_poly|20|7|t|t|t
+resample_inscribed|32637|t|t
+empty|0|0|t|4326
+line|0|0|t
+subpixel|0|0|t
+ERROR:  ST_MakeEmptyRaster: Pixel size must be finite and non-zero
+ERROR:  ST_MakeEmptyRaster: Pixel size must be finite and non-zero
+ERROR:  ST_MakeEmptyRaster: Pixel size must be finite and non-zero
+ERROR:  ST_MakeEmptyRaster: Raster SRID (4326) and geometry SRID (3857) do not match
+ERROR:  ST_MakeEmptyRaster: Template raster pixel size must be finite and positive
+ERROR:  rt_raster_new_from_geom: Dimensions requested exceed the maximum (65535 x 65535) permitted for a raster
