@@ -91,7 +91,7 @@ PostGIS 3.5.8dev
     (Darafei Praliaskouski)
   - #6158, GT-843, GH-1194, [raster] Accept valid small determinants in ST_Reskew
     (Waniya Badar, Darafei Praliaskouski)
-  - #5854, References #5918, [raster] Compute ST_Reskew dimensions
+  - #5854, #5918, [raster] Compute ST_Reskew dimensions
     deterministically (Paul Ramsey)
   - #5914, GT-718, GH-905, [raster] Interrupt skewed raster resampling
     (Darafei Praliaskouski)
@@ -296,9 +296,6 @@ PostGIS 3.5.8dev
     Tiger Data, Darafei Praliaskouski)
   - GT-1108, Legacy Estimated_Extent calls enforce table privileges after upgrade
     (Darafei Praliaskouski)
-  - #3676, GT-1027, Use default selectivity for non-leakproof spatial
-    operators under row-level security or security-barrier views
-    (requested by Sandro Santilli; implemented by Darafei Praliaskouski)
   - GT-1058, [raster] Keep malformed CHECKs from breaking raster_columns and
     raster_overviews views (reported by Sven Klemm / Tiger Data; fixed by
     Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
@@ -454,8 +451,10 @@ PostGIS 3.5.8dev
     (reported by Lars Aksel Opsahl / Norwegian Institute of Bioeconomy
     Research; fixed by Darafei Praliaskouski)
   - GT-1005, ST_EstimatedExtent respects table privileges when reading spatial
-    statistics (reported by Sven Klemm / Tiger Data; fixed by Aleksander
-    Alekseev / Tiger Data, Darafei Praliaskouski)
+    statistics, and non-leakproof spatial operators use default selectivity
+    under row-level security or security-barrier views
+    (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
+    Tiger Data, Darafei Praliaskouski)
   - #5905, GT-954, [geometry] Bound ST_Dump and ST_DumpSegments nesting
     and keep complete ST_Dump paths
     (reported by dmyzl; fixed by Aleksander Alekseev / Tiger Data,
@@ -492,9 +491,34 @@ PostGIS 3.5.8dev
   - GT-1033, [raster] Fix a NULL-band dereference in ST_Union
     (reported by Sven Klemm / Tiger Data; fixed by
     Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
-  - GT-848, [geography] Skip empty members in ST_Centroid, ST_DWithin,
+  - GT-848, [geography] Skip empty members in ST_DWithin,
     ST_Intersects, ST_DistanceSpheroid and ST_DistanceSphere with a radius
     (reported by Sven Klemm / Tiger Data; fixed by Darafei Praliaskouski)
+  - OSSFuzz 525554772, avoid signed integer overflow (Even Rouault)
+  - OSSFuzz 525548201, avoid overly nested inputs (Darafei Praliaskouski)
+  - Avoid Inf loop in Geohash calculation (Paul Ramsey)
+  - #6081, Fix SFCGAL 2.3 regression tests (Darafei Praliaskouski)
+  - GH-888, [sfcgal] Avoid stale detoasted geometry access in
+    CG_Visibility empty-input handling for SFCGAL < 2.2
+    (Darafei Praliaskouski)
+  - GH-889, ST_Relate pattern inversion avoids out-of-bounds access
+    on short DE-9IM patterns (Darafei Praliaskouski)
+  - GH-890, Avoid GIDX BRIN summary merges across mismatched
+    dimensions (Darafei Praliaskouski)
+  - GH-894, [raster] Fix mixed nodata warping and Python GDAL compatibility
+    (Darafei Praliaskouski)
+  - GH-895, Qualify pg_class lookup during SRID/PROJ validation
+    (Darafei Praliaskouski)
+  - GT-874, [raster] Bound histogram bin initialization for repeating widths
+    (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
+    Tiger Data, Darafei Praliaskouski)
+  - GT-885, Keep ST_ClusterKMeans radius splitting safe when squared distances
+    overflow (reported by Sven Klemm / Tiger Data;
+    fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+  - GT-813, Fix ST_LocateBetween error on an empty multilinestring with equal
+    measures; ST_LocateAlong now returns an empty multipoint for it
+    (Andrew Kroh)
+
 PostGIS 3.5.7
 2026/06/10
 
@@ -505,26 +529,6 @@ PostGIS 3.5.7
   - #5916, ST_Split hang with very large ordinates (Paul Ramsey)
   - #5989, CurvePolygon distance corner case (Paul Ramsey)
   - #5357, ST_LineFromEncodedPolyline dropping close points (Paul Ramsey)
-  - OSSFuzz 525554772, avoid signed integer overflow (Even Rouault)
-  - OSSFuzz 525548201, avoid overly nested inputs (Darafei Praliaskouski)
-  - Avoid Inf loop in Geohash calculation (Paul Ramsey)
-  - [address_standardizer] Avoid unsafe table-name handling and out-of-bounds
-    rule parsing (Paul Ramsey)
-  - [tiger_geocoder] Harden schema qualification and dynamic table names
-    (Paul Ramsey)
-  - #6081, Fix SFCGAL 2.3 regression tests (Darafei Praliaskouski)
-  - GH-888, [sfcgal] Avoid stale detoasted geometry access in
-    CG_Visibility empty-input handling for SFCGAL < 2.2
-    (Darafei Praliaskouski)
-  - GH-889, ST_Relate pattern inversion avoids out-of-bounds access
-    on short DE-9IM patterns (Darafei Praliaskouski)
-  - GH-890, Avoid GIDX BRIN summary merges across mismatched
-    dimensions (Darafei Praliaskouski)
-  - GH-894, [raster] Fix Float16 import, mixed nodata warping,
-    band replacement cleanup, GDAL credential redaction, and Python
-    GDAL compatibility (Darafei Praliaskouski)
-  - GH-895, Qualify pg_class lookup during SRID/PROJ validation
-    (Darafei Praliaskouski)
 
 PostGIS 3.5.6
 2026/04/14
