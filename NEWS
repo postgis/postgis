@@ -137,8 +137,8 @@ PostGIS 3.6.5dev
 - GT-677, Fix temporary geometry leaks in ST_DWithin (Darafei Praliaskouski)
 - GT-674, Validate size-prefixed buffers and variable-length property
   values before decoding
-  (reported by Mehmet Ince;
-  reported by Sarath Kumar, IITM Pravartak Security Team;
+  (reported by Mehmet Ince,
+  Sarath Kumar / IITM Pravartak Security Team;
   fixed by Darafei Praliaskouski)
 - GT-619, Make interrupt regression tests compare timeout latency to
   same-machine uninterrupted runtime, avoiding false failures under
@@ -177,9 +177,29 @@ PostGIS 3.6.5dev
   short DE-9IM patterns (Darafei Praliaskouski)
 - GH-890, Avoid GIDX BRIN summary merges across mismatched dimensions
   (Darafei Praliaskouski)
-- GH-894, [raster] Fix Float16 import, mixed nodata warping,
+- GH-894, [raster] Fix mixed nodata warping,
   band replacement cleanup, GDAL credential redaction, and Python
   GDAL compatibility (Darafei Praliaskouski)
+- GT-874, [raster] Bound histogram bin initialization for repeating widths
+  (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
+  Tiger Data, Darafei Praliaskouski)
+- GT-885, Keep ST_ClusterKMeans radius splitting safe when squared distances
+  overflow (reported by Sven Klemm / Tiger Data;
+  fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+- #6146, GT-807, Fix crash in ST_CombineBBox(box3d, geometry) with a NULL box
+  (Alexander Lakhin)
+- #6147, GT-808, Fix crash in ST_AsFlatGeobuf() with a NULL row
+  (Alexander Lakhin)
+- #6148, GT-809, Fix crash in ST_AsMVT() with a NULL row (Alexander Lakhin)
+- GT-813, Fix ST_LocateBetween error on an empty multilinestring with equal
+  measures; ST_LocateAlong now returns an empty multipoint for it
+  (Andrew Kroh)
+- #6158, GH-1194, [raster] Accept ST_Reskew geotransforms with small nonzero
+  determinants (Waniya Badar)
+- #5854, #5918, [raster] Compute ST_Reskew dimensions deterministically
+  (Paul Ramsey)
+- #6141, [raster] Initialize postgis.enable_outdb_rasters to its boot value
+  to avoid crash on install (Regina Obe)
 - GH-895, Qualify pg_class lookup during SRID/PROJ validation
   (Darafei Praliaskouski)
 - GH-897, [topology] Harden topology helper functions and
@@ -280,9 +300,6 @@ PostGIS 3.6.5dev
   Tiger Data, Darafei Praliaskouski)
 - GT-1108, Legacy Estimated_Extent calls enforce table privileges after upgrade
   (Darafei Praliaskouski)
-- #3676, GT-1027, Use default selectivity for non-leakproof spatial
-  operators under row-level security or security-barrier views
-  (requested by Sandro Santilli; implemented by Darafei Praliaskouski)
 - GT-1058, [raster] Keep malformed CHECKs from breaking raster_columns and
   raster_overviews views (reported by Sven Klemm / Tiger Data; fixed by
   Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
@@ -438,8 +455,10 @@ PostGIS 3.6.5dev
   (reported by Lars Aksel Opsahl / Norwegian Institute of Bioeconomy
   Research; fixed by Darafei Praliaskouski)
 - GT-1005, ST_EstimatedExtent respects table privileges when reading spatial
-  statistics (reported by Sven Klemm / Tiger Data; fixed by Aleksander
-  Alekseev / Tiger Data, Darafei Praliaskouski)
+  statistics, and non-leakproof spatial operators use default selectivity
+  under row-level security or security-barrier views
+  (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
+  Tiger Data, Darafei Praliaskouski)
 - #5905, GT-954, [geometry] Bound ST_Dump and ST_DumpSegments nesting
   and keep complete ST_Dump paths
   (reported by dmyzl; fixed by Aleksander Alekseev / Tiger Data,
@@ -480,7 +499,7 @@ PostGIS 3.6.5dev
 - GT-1033, [raster] Fix a NULL-band dereference in ST_Union
   (reported by Sven Klemm / Tiger Data; fixed by
   Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
-- GT-848, [geography] Skip empty members in ST_Centroid, ST_DWithin,
+- GT-848, [geography] Skip empty members in ST_DWithin,
   ST_Intersects, ST_DistanceSpheroid and ST_DistanceSphere with a radius
   (reported by Sven Klemm / Tiger Data; fixed by Darafei Praliaskouski)
 
