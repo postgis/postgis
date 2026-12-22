@@ -88,6 +88,23 @@ FROM (SELECT ST_MakeEmptyRaster(ST_GeomFromText('LINESTRING(0 0, 10 10)'), 1.0) 
 SELECT 'subpixel', ST_Width(r), ST_Height(r), ST_IsEmpty(r)
 FROM (SELECT ST_MakeEmptyRaster(ST_MakeEnvelope(0, 0, 0.5, 5, 0), 1.0) AS r) t;
 
+-- Materialized/short-varlena geometries must stay valid across detoast
+WITH src AS MATERIALIZED (
+	SELECT ST_MakeEmptyRaster(10, 10, 0, 0, 1, -1, 0, 0, 4326) AS rast
+), geoms AS MATERIALIZED (
+	SELECT 1 AS id, ST_MakeEnvelope(0, 0, 6, 4, 4326) AS geom
+	UNION ALL
+	SELECT 2 AS id, ST_Rotate(ST_MakeEnvelope(0, 0, 8, 4, 4326), pi() / 4.0) AS geom
+)
+SELECT 'materialized_short_varlena',
+	id,
+	ST_Width(ST_MakeEmptyRaster(geom, 1.0)),
+	ST_Height(ST_MakeEmptyRaster(geom, 1.0)),
+	ST_Width(ST_MakeEmptyRaster(src.rast, geom)),
+	ST_Height(ST_MakeEmptyRaster(src.rast, geom))
+FROM src, geoms
+ORDER BY id;
+
 -- Error cases
 SELECT ST_MakeEmptyRaster(ST_MakeEnvelope(0, 0, 4, 4, 0), 0.0);
 SELECT ST_MakeEmptyRaster(ST_MakeEnvelope(0, 0, 4, 4, 0), 'NaN'::float8);

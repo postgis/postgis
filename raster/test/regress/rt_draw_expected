@@ -21,3 +21,4 @@ hud_letters_aa|t|t|t|t
 err_opacity_neg|ST_Draw: opacity must be between 0 and 1
 err_opacity_gt1|ST_Draw: opacity must be between 0 and 1
 err_opacity_nan|ST_Draw: opacity must be between 0 and 1
+materialized_short_varlena|{{10,1,20},{10,1,20},{10,1,20}}

@@ -2827,7 +2827,6 @@ typedef struct rtpg_draw_agg_state_t {
 static bool
 rtpg_draw_burn(rt_raster rast, FunctionCallInfo fcinfo, bool keep_nodata, bool touched, double opacity, bool antialias)
 {
-	Datum geom_datum;
 	Datum values_datum;
 	Oid valtype;
 	GSERIALIZED *gser = NULL;
@@ -2855,14 +2854,12 @@ rtpg_draw_burn(rt_raster rast, FunctionCallInfo fcinfo, bool keep_nodata, bool t
 	if (valtype == FLOAT8ARRAYOID && PG_ARGISNULL(3))
 		return false;
 
-	geom_datum = PG_GETARG_DATUM(2);
-	gser = (GSERIALIZED *)PG_DETOAST_DATUM(geom_datum);
+	gser = PG_GETARG_GSERIALIZED_P(2);
 	rast_srid = clamp_srid(rt_raster_get_srid(rast));
 	geom_srid = clamp_srid(gserialized_get_srid(gser));
 	if (geom_srid != rast_srid)
 	{
-		if ((Pointer)gser != DatumGetPointer(geom_datum))
-			pfree(gser);
+		PG_FREE_IF_COPY(gser, 2);
 		elog(ERROR, "ST_Draw: Raster and geometry do not have the same SRID (%d vs %d)", rast_srid, geom_srid);
 	}
 
@@ -2871,8 +2868,7 @@ rtpg_draw_burn(rt_raster rast, FunctionCallInfo fcinfo, bool keep_nodata, bool t
 	{
 		if (num_bands < 1)
 		{
-			if ((Pointer)gser != DatumGetPointer(geom_datum))
-				pfree(gser);
+			PG_FREE_IF_COPY(gser, 2);
 			elog(ERROR, "ST_Draw: Number of band values (1) exceeds raster band count (%u)", num_bands);
 		}
 		scalar_null = PG_ARGISNULL(3);
@@ -2894,8 +2890,7 @@ rtpg_draw_burn(rt_raster rast, FunctionCallInfo fcinfo, bool keep_nodata, bool t
 		array = DatumGetArrayTypeP(values_datum);
 		if (ARR_NDIM(array) > 1)
 		{
-			if ((Pointer)gser != DatumGetPointer(geom_datum))
-				pfree(gser);
+			PG_FREE_IF_COPY(gser, 2);
 			if ((Pointer)array != DatumGetPointer(values_datum))
 				pfree(array);
 			elog(ERROR, "ST_Draw: band_values must be a one-dimensional array");
@@ -2904,8 +2899,7 @@ rtpg_draw_burn(rt_raster rast, FunctionCallInfo fcinfo, bool keep_nodata, bool t
 		nitems = ArrayGetNItems(ARR_NDIM(array), ARR_DIMS(array));
 		if (nitems == 0)
 		{
-			if ((Pointer)gser != DatumGetPointer(geom_datum))
-				pfree(gser);
+			PG_FREE_IF_COPY(gser, 2);
 			if ((Pointer)array != DatumGetPointer(values_datum))
 				pfree(array);
 			return false;
@@ -2913,8 +2907,7 @@ rtpg_draw_burn(rt_raster rast, FunctionCallInfo fcinfo, bool keep_nodata, bool t
 
 		if ((uint32_t)nitems > num_bands)
 		{
-			if ((Pointer)gser != DatumGetPointer(geom_datum))
-				pfree(gser);
+			PG_FREE_IF_COPY(gser, 2);
 			if ((Pointer)array != DatumGetPointer(values_datum))
 				pfree(array);
 			elog(ERROR,
@@ -2926,8 +2919,7 @@ rtpg_draw_burn(rt_raster rast, FunctionCallInfo fcinfo, bool keep_nodata, bool t
 		etype = ARR_ELEMTYPE(array);
 		if (etype != FLOAT8OID)
 		{
-			if ((Pointer)gser != DatumGetPointer(geom_datum))
-				pfree(gser);
+			PG_FREE_IF_COPY(gser, 2);
 			if ((Pointer)array != DatumGetPointer(values_datum))
 				pfree(array);
 			elog(ERROR, "ST_Draw: band_values must be double precision[]");
@@ -2940,8 +2932,7 @@ rtpg_draw_burn(rt_raster rast, FunctionCallInfo fcinfo, bool keep_nodata, bool t
 
 		if (n <= 0)
 		{
-			if ((Pointer)gser != DatumGetPointer(geom_datum))
-				pfree(gser);
+			PG_FREE_IF_COPY(gser, 2);
 			if (elems)
 				pfree(elems);
 			if (nulls)
@@ -2958,8 +2949,7 @@ rtpg_draw_burn(rt_raster rast, FunctionCallInfo fcinfo, bool keep_nodata, bool t
 
 	if (gserialized_is_empty(gser))
 	{
-		if ((Pointer)gser != DatumGetPointer(geom_datum))
-			pfree(gser);
+		PG_FREE_IF_COPY(gser, 2);
 		if (heap_vals)
 		{
 			pfree(vals);
@@ -2968,11 +2958,11 @@ rtpg_draw_burn(rt_raster rast, FunctionCallInfo fcinfo, bool keep_nodata, bool t
 		return false;
 	}
 
+	/* lwgeom_from_gserialized borrows coordinate storage from gser; keep gser alive until lwgeom_free. */
 	geom = lwgeom_from_gserialized(gser);
-	if ((Pointer)gser != DatumGetPointer(geom_datum))
-		pfree(gser);
 	if (!geom)
 	{
+		PG_FREE_IF_COPY(gser, 2);
 		if (heap_vals)
 		{
 			pfree(vals);
@@ -2981,34 +2971,29 @@ rtpg_draw_burn(rt_raster rast, FunctionCallInfo fcinfo, bool keep_nodata, bool t
 		elog(ERROR, "ST_Draw: Could not deserialize geometry");
 	}
 
-	if (lwgeom_is_empty(geom))
+	bool is_empty = lwgeom_is_empty(geom);
+	if (!is_empty)
 	{
-		lwgeom_free(geom);
-		if (heap_vals)
+		if (lwgeom_ndims(geom) > 2)
 		{
-			pfree(vals);
-			pfree(nulls);
+			LWGEOM *geom2d = lwgeom_force_2d(geom);
+			lwgeom_free(geom);
+			geom = geom2d;
 		}
-		return false;
+		wkb = lwgeom_to_wkb_varlena(geom, WKB_SFSQL);
 	}
-
-	if (lwgeom_ndims(geom) > 2)
-	{
-		LWGEOM *geom2d = lwgeom_force_2d(geom);
-		lwgeom_free(geom);
-		geom = geom2d;
-	}
-
-	wkb = lwgeom_to_wkb_varlena(geom, WKB_SFSQL);
 	lwgeom_free(geom);
-	if (!wkb)
+	PG_FREE_IF_COPY(gser, 2);
+	if (is_empty || !wkb)
 	{
 		if (heap_vals)
 		{
 			pfree(vals);
 			pfree(nulls);
 		}
-		elog(ERROR, "ST_Draw: Could not convert geometry to WKB");
+		if (!is_empty)
+			elog(ERROR, "ST_Draw: Could not convert geometry to WKB");
+		return false;
 	}
 
 	ok = rt_raster_burn_geom_blend(rast,
