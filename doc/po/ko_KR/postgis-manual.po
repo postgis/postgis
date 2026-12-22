@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: postgis 3.5\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
-"POT-Creation-Date: 2025-05-17 23:10+0000\n"
+"POT-Creation-Date: 2026-12-22 05:18+0000\n"
 "PO-Revision-Date: 2023-10-14 20:23+0000\n"
 "Last-Translator: Anonymous <noreply@weblate.org>\n"
 "Language-Team: Korean <https://weblate.osgeo.org/projects/postgis/postgis-"
@@ -16,6 +16,530 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 "X-Generator: Weblate 5.0\n"
+
+#. Tag: chapter
+#, no-c-format
+msgid "&database_tuning;"
+msgstr ""
+
+#. Tag: title
+#, no-c-format
+msgid "PostGIS Administration"
+msgstr ""
+
+#. Tag: title
+#, no-c-format
+msgid "Configuring raster support"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"If you enabled raster support you may want to read below how to properly "
+"configure it."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"As of PostGIS 2.1.3, out-of-db rasters and all raster drivers are disabled "
+"by default. In order to re-enable these, you need to set the following "
+"environment variables <varname>POSTGIS_GDAL_ENABLED_DRIVERS</varname> and "
+"<varname>POSTGIS_ENABLE_OUTDB_RASTERS</varname> in the server environment. "
+"For PostGIS 2.2, you can use the more cross-platform approach of setting the "
+"corresponding <xref linkend=\"PostGIS_GUC\"/>."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "If you want to enable offline raster:"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "Any other setting or no setting at all will disable out of db rasters."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"In order to enable all GDAL drivers available in your GDAL install, set this "
+"environment variable as follows"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"If you want to only enable specific drivers, set your environment variable "
+"as follows:"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "If you are on windows, do not quote the driver list"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"Setting environment variables varies depending on OS. For PostgreSQL "
+"installed on Ubuntu or Debian via apt-postgresql, the preferred way is to "
+"edit <filename>/etc/postgresql/<replaceable>10</replaceable>/"
+"<replaceable>main</replaceable>/environment</filename> where 10 refers to "
+"version of PostgreSQL and main refers to the cluster."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"On windows, if you are running as a service, you can set via System "
+"variables which for Windows 7 you can get to by right-clicking on Computer-"
+"&gt;Properties Advanced System Settings or in explorer navigating to "
+"<varname>Control Panel\\All Control Panel Items\\System</varname>. Then "
+"clicking <emphasis>Advanced System Settings -&gt;Advanced-&gt;Environment "
+"Variables</emphasis> and adding new system variables."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"After you set the environment variables, you'll need to restart your "
+"PostgreSQL service for the changes to take effect."
+msgstr ""
+
+#. Tag: title
+#, no-c-format
+msgid "Creating spatial databases"
+msgstr ""
+
+#. Tag: title
+#, no-c-format
+msgid "Spatially enable database using EXTENSION"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"If you are using PostgreSQL 9.1+ and have compiled and installed the "
+"extensions/postgis modules, you can turn a database into a spatial one using "
+"the EXTENSION mechanism."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"Core postgis extension includes geometry, geography, spatial_ref_sys and all "
+"the functions and comments. Raster and topology are packaged as a separate "
+"extension."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"Run the following SQL snippet in the database you want to enable spatially:"
+msgstr ""
+
+#. Tag: title
+#, no-c-format
+msgid "Spatially enable database without using EXTENSION (discouraged)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"This is generally only needed if you cannot or don't want to get PostGIS "
+"installed in the PostgreSQL extension directory (for example during testing, "
+"development or in a restricted environment)."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"Adding PostGIS objects and function definitions into your database is done "
+"by loading the various sql files located in <filename>[prefix]/share/"
+"contrib</filename> as specified during the build phase."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"The core PostGIS objects (geometry and geography types, and their support "
+"functions) are in the <filename>postgis.sql</filename> script. Raster "
+"objects are in the <filename>rtpostgis.sql</filename> script. Topology "
+"objects are in the <filename>topology.sql</filename> script."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"For a complete set of EPSG coordinate system definition identifiers, you can "
+"also load the <filename>spatial_ref_sys.sql</filename> definitions file and "
+"populate the <varname>spatial_ref_sys</varname> table. This will permit you "
+"to perform ST_Transform() operations on geometries."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"If you wish to add comments to the PostGIS functions, you can find them in "
+"the <filename>postgis_comments.sql</filename> script. Comments can be viewed "
+"by simply typing <command>\\dd [function_name]</command> from a "
+"<command>psql</command> terminal window."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "Run the following Shell commands in your terminal:"
+msgstr ""
+
+#. Tag: title
+#, no-c-format
+msgid "Upgrading spatial databases"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"Upgrading existing spatial databases can be tricky as it requires "
+"replacement or introduction of new PostGIS object definitions."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"Unfortunately not all definitions can be easily replaced in a live database, "
+"so sometimes your best bet is a dump/reload process."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"PostGIS provides a SOFT UPGRADE procedure for minor or bugfix releases, and "
+"a HARD UPGRADE procedure for major releases."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"Before attempting to upgrade PostGIS, it is always worth to backup your "
+"data. If you use the -Fc flag to pg_dump you will always be able to restore "
+"the dump with a HARD UPGRADE."
+msgstr ""
+
+#. Tag: title
+#, no-c-format
+msgid "Soft upgrade"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"If you installed your database using extensions, you'll need to upgrade "
+"using the extension model as well. If you installed using the old sql script "
+"way, you are advised to switch your install to extensions because the script "
+"way is no longer supported."
+msgstr ""
+
+#. Tag: title
+#, no-c-format
+msgid "Soft Upgrade 9.1+ using extensions"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"If you originally installed PostGIS with extensions, then you need to "
+"upgrade using extensions as well. Doing a minor upgrade with extensions, is "
+"fairly painless."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"If you are running PostGIS 3 or above, then you should use the <xref "
+"linkend=\"PostGIS_Extensions_Upgrade\"/> function to upgrade to the latest "
+"version you have installed."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "If you are running PostGIS 2.5 or lower, then do the following:"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"If you have multiple versions of PostGIS installed, and you don't want to "
+"upgrade to the latest, you can explicitly specify the version as follows:"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "If you get an error notice something like:"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"Then you'll need to backup your database, create a fresh one as described in "
+"<xref linkend=\"create_new_db_extensions\"/> and then restore your backup on "
+"top of this new database."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "If you get a notice message like:"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"Then everything is already up to date and you can safely ignore it. "
+"<emphasis role=\"bold\">UNLESS</emphasis> you're attempting to upgrade from "
+"an development version to the next (which doesn't get a new version number); "
+"in that case you can append \"next\" to the version string, and next time "
+"you'll need to drop the \"next\" suffix again:"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"If you installed PostGIS originally without a version specified, you can "
+"often skip the reinstallation of postgis extension before restoring since "
+"the backup just has <code>CREATE EXTENSION postgis</code> and thus picks up "
+"the newest latest version during restore."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"If you are upgrading PostGIS extension from a version prior to 3.0.0, you "
+"will have a new extension <emphasis>postgis_raster</emphasis> which you can "
+"safely drop, if you don't need raster support. You can drop as follows:"
+msgstr ""
+
+#. Tag: title
+#, no-c-format
+msgid "Soft Upgrade Pre 9.1+ or without extensions"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"This section applies only to those who installed PostGIS not using "
+"extensions. If you have extensions and try to upgrade with this approach "
+"you'll get messages like:"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"NOTE: if you are moving from PostGIS 1.* to PostGIS 2.* or from PostGIS 2.* "
+"prior to r7409, you cannot use this procedure but would rather need to do a "
+"<link linkend=\"hard_upgrade\">HARD UPGRADE</link>."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"After compiling and installing (make install) you should find a set of "
+"<filename>*_upgrade.sql</filename> files in the installation folders. You "
+"can list them all with:"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"Load them all in turn, starting from <filename>postgis_upgrade.sql</"
+"filename>."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"The same procedure applies to raster, topology and sfcgal extensions, with "
+"upgrade files named <filename>rtpostgis_upgrade.sql</filename>, "
+"<filename>topology_upgrade.sql</filename> and <filename>sfcgal_upgrade.sql</"
+"filename> respectively. If you need them:"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "You are advised to switch to an extension based install by running"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"If you can't find the <filename>postgis_upgrade.sql</filename> specific for "
+"upgrading your version you are using a version too early for a soft upgrade "
+"and need to do a <link linkend=\"hard_upgrade\">HARD UPGRADE</link>."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"The <xref linkend=\"PostGIS_Full_Version\"/> function should inform you "
+"about the need to run this kind of upgrade using a \"procs need upgrade\" "
+"message."
+msgstr ""
+
+#. Tag: title
+#, no-c-format
+msgid "Hard upgrade"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"By HARD UPGRADE we mean full dump/reload of postgis-enabled databases. You "
+"need a HARD UPGRADE when PostGIS objects' internal storage changes or when "
+"SOFT UPGRADE is not possible. The <link linkend=\"release_notes\">Release "
+"Notes</link> appendix reports for each version whether you need a dump/"
+"reload (HARD UPGRADE) to upgrade."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"The dump/reload process is assisted by the postgis_restore script which "
+"takes care of skipping from the dump all definitions which belong to PostGIS "
+"(including old ones), allowing you to restore your schemas and data into a "
+"database with PostGIS installed without getting duplicate symbol errors or "
+"bringing forward deprecated objects."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"Supplementary instructions for windows users are available at <link xlink:"
+"href=\"http://trac.osgeo.org/postgis/wiki/UsersWikiWinUpgrade\">Windows Hard "
+"upgrade</link>."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "The Procedure is as follows:"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"Create a \"custom-format\" dump of the database you want to upgrade (let's "
+"call it <varname>olddb</varname>) include binary blobs (-b) and verbose (-v) "
+"output. The user can be the owner of the db, need not be postgres super "
+"account."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"Do a fresh install of PostGIS in a new database -- we'll refer to this "
+"database as <varname>newdb</varname>. Please refer to <xref "
+"linkend=\"create_new_db\"/> and <xref linkend=\"create_new_db_extensions\"/> "
+"for instructions on how to do this."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"The spatial_ref_sys entries found in your dump will be restored, but they "
+"will not override existing ones in spatial_ref_sys. This is to ensure that "
+"fixes in the official set will be properly propagated to restored databases. "
+"If for any reason you really want your own overrides of standard entries "
+"just don't load the spatial_ref_sys.sql file when creating the new db."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"If your database is really old or you know you've been using long deprecated "
+"functions in your views and functions, you might need to load "
+"<filename>legacy.sql</filename> for all your functions and views etc. to "
+"properly come back. Only do this if _really_ needed. Consider upgrading your "
+"views and functions before dumping instead, if possible. The deprecated "
+"functions can be later removed by loading <filename>uninstall_legacy.sql</"
+"filename>."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"Restore your backup into your fresh <varname>newdb</varname> database using "
+"postgis_restore. Unexpected errors, if any, will be printed to the standard "
+"error stream by psql. Keep a log of those."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "Errors may arise in the following cases:"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"Some of your views or functions make use of deprecated PostGIS objects. In "
+"order to fix this you may try loading <filename>legacy.sql</filename> script "
+"prior to restore or you'll have to restore to a version of PostGIS which "
+"still contains those objects and try a migration again after porting your "
+"code. If the <filename>legacy.sql</filename> way works for you, don't forget "
+"to fix your code to stop using deprecated functions and drop them loading "
+"<filename>uninstall_legacy.sql</filename>."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"Some custom records of spatial_ref_sys in dump file have an invalid SRID "
+"value. Valid SRID values are bigger than 0 and smaller than 999000. Values "
+"in the 999000.999999 range are reserved for internal use while values &gt; "
+"999999 can't be used at all. All your custom records with invalid SRIDs will "
+"be retained, with those &gt; 999999 moved into the reserved range, but the "
+"spatial_ref_sys table would lose a check constraint guarding for that "
+"invariant to hold and possibly also its primary key ( when multiple invalid "
+"SRIDS get converted to the same reserved SRID value )."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"In order to fix this you should copy your custom SRS to a SRID with a valid "
+"value (maybe in the 910000..910999 range), convert all your tables to the "
+"new srid (see <xref linkend=\"UpdateGeometrySRID\"/>), delete the invalid "
+"entry from spatial_ref_sys and re-construct the check(s) with:"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"If you are upgrading an old database containing french <link xlink:"
+"href=\"https://en.wikipedia.org/wiki/Institut_g%C3%A9ographique_national\"> "
+"IGN </link> cartography, you will have probably SRIDs out of range and you "
+"will see, when importing your database, issues like this :"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"In this case, you can try following steps : first throw out completely the "
+"IGN from the sql which is resulting from postgis_restore. So, after having "
+"run :"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "run this command :"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"Create then your newdb, activate the required Postgis extensions, and insert "
+"properly the french system IGN with : <link xlink:href=\"https://raw."
+"githubusercontent.com/Remi-C/IGN_spatial_ref_for_PostGIS/master/"
+"Put_IGN_SRS_into_Postgis.sql\"> this script </link> After these operations, "
+"import your data :"
+msgstr ""
 
 #. Tag: title
 #, no-c-format
@@ -803,20 +1327,16 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid ""
-"(2). Words and abbreviation used to denote street typess. For example: "
+"(2). Words and abbreviations used to denote street types. For example: "
 "<emphasis>ST</emphasis> or <emphasis>AVE</emphasis>."
 msgstr ""
-"(2). 도로 유형을 표시하는 데 쓰이는 단어 및 약어입니다. 예: <emphasis>ST</"
-"emphasis> 또는 <emphasis>AVE</emphasis>"
 
 #. Tag: para
 #, no-c-format
 msgid ""
-"(16). Words and abbreviation used to denote internal subaddresses. For "
+"(16). Words and abbreviations used to denote internal subaddresses. For "
 "example, <emphasis>APT</emphasis> or <emphasis>UNIT</emphasis>."
 msgstr ""
-"(16). 내부 하위주소를 표시하는 데 쓰이는 단어 및 약어입니다. 예: "
-"<emphasis>APT</emphasis> 또는 <emphasis>UNIT</emphasis>"
 
 #. Tag: emphasis
 #, no-c-format
@@ -4931,10 +5451,9 @@ msgstr ""
 #, no-c-format
 msgid ""
 "If moving the edge from old to new position would hit an obstacle then an "
-"error is thrown."
+"error is thrown. An isolated edge in the universal face may sweep over "
+"isolated nodes in that face. The new curve must still avoid those nodes."
 msgstr ""
-"예전 위치에서 새 위치로 경계선을 이동시킬 때 장애물에 부딪히는 경우 오류가 발"
-"생합니다."
 
 #. Tag: para
 #, no-c-format
@@ -7056,13 +7575,14 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid ""
-"ImageMagick (<filename>convert</filename>) is required to generate the "
-"images used in the documentation. ImageMagick is available from <link xlink:"
+"GraphicsMagick (<filename>gm convert</filename>) is preferred to generate "
+"the images used in the documentation. If GraphicsMagick is unavailable, "
+"ImageMagick (<filename>convert</filename> or <filename>magick convert</"
+"filename>) provides the same command-line syntax. GraphicsMagick is "
+"available from <link xlink:href=\"http://www.graphicsmagick.org/\"> http://"
+"www.graphicsmagick.org/ </link> and ImageMagick from <link xlink:"
 "href=\"http://www.imagemagick.org/\"> http://www.imagemagick.org/ </link> ."
 msgstr ""
-"ImageMagick(<filename>convert</filename>)은 문서에 사용되는 이미지를 생성하"
-"는 데 필요합니다. ImageMagick은 <link xlink:href=\"http://www.imagemagick."
-"org/\"> http://www.imagemagick.org/ </link>에서 다운로드할 수 있습니다."
 
 #. Tag: title
 #, fuzzy, no-c-format
@@ -9093,6 +9613,11 @@ msgstr ""
 
 #. Tag: member
 #, no-c-format
+msgid "Laurențiu Nicola"
+msgstr ""
+
+#. Tag: member
+#, no-c-format
 msgid "Laurenz Albe"
 msgstr ""
 
@@ -9174,6 +9699,11 @@ msgstr ""
 #. Tag: member
 #, no-c-format
 msgid "Maxime Schoemans"
+msgstr ""
+
+#. Tag: member
+#, no-c-format
+msgid "Megan Ma"
 msgstr ""
 
 #. Tag: member
@@ -9349,6 +9879,11 @@ msgstr ""
 #. Tag: member
 #, no-c-format
 msgid "Volf Tomáš"
+msgstr ""
+
+#. Tag: member
+#, no-c-format
+msgid "Wim Nederend"
 msgstr ""
 
 #. Tag: member
@@ -9585,6 +10120,11 @@ msgstr ""
 #. Tag: link
 #, no-c-format
 msgid "Université Laval"
+msgstr ""
+
+#. Tag: link
+#, no-c-format
+msgid "Université libre de Bruxelles"
 msgstr ""
 
 #. Tag: link
@@ -12745,7 +13285,7 @@ msgstr ""
 msgid ""
 "Note that border geometries may be within <varname>eps</varname> distance of "
 "core geometries in more than one cluster. Either assignment would be "
-"correct, so the border geometry will be arbitrarily asssigned to one of the "
+"correct, so the border geometry will be arbitrarily assigned to one of the "
 "available clusters. In this situation it is possible for a correct cluster "
 "to be generated with fewer than <varname>minpoints</varname> geometries. To "
 "ensure deterministic assignment of border geometries (so that repeated calls "
@@ -14473,7 +15013,7 @@ msgstr ""
 
 #. Tag: para
 #, no-c-format
-msgid "1: Symmetric (orientation idependent) output."
+msgid "1: Symmetric (orientation independent) output."
 msgstr ""
 
 #. Tag: para
@@ -15134,7 +15674,7 @@ msgstr ""
 #. Tag: refpurpose
 #, no-c-format
 msgid ""
-"Removes points that are irrelevant for rendering a specific rectangluar view "
+"Removes points that are irrelevant for rendering a specific rectangular view "
 "of a geometry."
 msgstr ""
 
@@ -15142,7 +15682,7 @@ msgstr ""
 #, no-c-format
 msgid ""
 "Returns a <xref linkend=\"geometry\"/> without points being irrelevant for "
-"rendering the geometry within a given rectangluar view."
+"rendering the geometry within a given rectangular view."
 msgstr ""
 
 #. Tag: para
@@ -16037,11 +16577,28 @@ msgstr "<varname>ENABLE_ALL</varname> 은 모든 GDAL 드라이버를 활성화�
 #. Tag: para
 #, no-c-format
 msgid ""
-"<varname>VSICURL</varname> enables GDAL's <varname>/vsicurl/</varname> "
-"virtual file system."
+"<varname>VSICURL</varname> permits network access through GDAL: <varname>/"
+"vsicurl/</varname>, the cloud storage and other network virtual file "
+"systems, and plain URLs."
 msgstr ""
-"<varname>VSICURL</varname> 은 GDAL의 <varname>/vsicurl/</varname> 가상 파일 "
-"시스템을 활성화시킵니다."
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"Without <varname>VSICURL</varname> or <varname>ENABLE_ALL</varname> an out-"
+"db raster path that needs the network is neither opened nor inspected: "
+"<function>ST_BandFileSize</function>, <function>ST_BandFileTimestamp</"
+"function> and <function>ST_BandMetaData</function> do not contact it. A path "
+"that chains virtual file systems, such as <varname>/vsizip//vsicurl/...</"
+"varname>, or that names a URL counts as network access. Opening a raster "
+"through any <varname>/vsi</varname> path other than <varname>/vsimem/</"
+"varname> needs <varname>VSICURL</varname>, as before. The three metadata "
+"functions still read a local archive such as <varname>/vsizip//data/tiles."
+"zip/1.tif</varname> without it when GDAL is 3.6 or later. Older GDAL cannot "
+"tell local from network virtual file systems, so there they need "
+"<varname>VSICURL</varname> for every <varname>/vsi</varname> path other than "
+"<varname>/vsimem/</varname>."
+msgstr ""
 
 #. Tag: para
 #, no-c-format
@@ -16054,6 +16611,20 @@ msgstr ""
 "우, DB 외부 래스터, ST_FromGDALRaster(), ST_AsGDALRaster(), ST_AsTIFF(), "
 "ST_AsJPEG() 그리고 ST_AsPNG()를 사용하려 한다면 모두 오류 메시지를 보게 될 것"
 "입니다."
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"When these drivers are enabled for out-db rasters, any role that can run SQL "
+"can make the server, as the PostgreSQL operating-system user, open any path "
+"it names through GDAL. Readable files can be returned as pixel values. A "
+"GDAL or format-library bug triggered by a crafted file can crash the backend "
+"and restart all sessions. With <varname>VSICURL</varname> or "
+"<varname>ENABLE_ALL</varname>, the server can also make requests to URLs "
+"chosen by that role. Enable only the drivers you need, such as "
+"<literal>GTiff COG</literal>, and do not enable out-db rasters in databases "
+"with untrusted users."
+msgstr ""
 
 #. Tag: para
 #, no-c-format
@@ -16145,6 +16716,20 @@ msgstr ""
 "<varname>postgis.enable_outdb_rasters</varname> 가 참이라 할지라도, GUC "
 "<varname>postgis.enable_outdb_rasters</varname> 가 접근 가능한 래스터 형식을 "
 "결정합니다."
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"When out-db rasters are enabled, any role that can run SQL can make the "
+"server, as the PostgreSQL operating-system user, open any path it names "
+"through GDAL. Readable files can be returned as pixel values. A GDAL or "
+"format-library bug triggered by a crafted file can crash the backend and "
+"restart all sessions. With <varname>VSICURL</varname> or "
+"<varname>ENABLE_ALL</varname>, the server can also make requests to URLs "
+"chosen by that role. Enable only the drivers you need, such as "
+"<literal>GTiff COG</literal>, and do not enable out-db rasters in databases "
+"with untrusted users."
+msgstr ""
 
 #. Tag: para
 #, no-c-format
@@ -18832,13 +19417,10 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid ""
-"Enhanced: 2.1.0 improved speed for geography. See <link xlink:href=\"http://"
-"boundlessgeo.com/2012/07/making-geography-faster/\">Making Geography faster</"
-"link> for details."
+"Enhanced: 2.1.0 improved speed for geography. See <link xlink:href=\"https://"
+"web.archive.org/web/20160827203903/http://boundlessgeo.com/2012/07/making-"
+"geography-faster/\">Making Geography faster</link> for details."
 msgstr ""
-"개선 사항: 2.1.0 버전부터 지리형에 대한 속도가 향상됐습니다. 자세한 내용은 "
-"<link xlink:href=\"http://boundlessgeo.com/2012/07/making-geography-faster/"
-"\">Making Geography faster</link> 를 참조하십시오."
 
 #. Tag: para
 #, no-c-format
@@ -21069,8 +21651,9 @@ msgid ""
 "Returns the OGC/ISO <link linkend=\"OpenGISWKBWKT\">Well-Known Binary</link> "
 "(WKB) representation of the geometry. The first function variant defaults to "
 "encoding using server machine endian. The second function variant takes a "
-"text argument specifying the endian encoding, either little-endian ('NDR') "
-"or big-endian ('XDR')."
+"text argument specifying the endian encoding: either 'NDR' for little-"
+"endian; or 'XDR' for big-endian. Supplying unknown arguments will result in "
+"little-endian output."
 msgstr ""
 
 #. Tag: para
@@ -21165,8 +21748,9 @@ msgid ""
 "Returns the <link linkend=\"EWKB_EWKT\">Extended Well-Known Binary</link> "
 "(EWKB) representation of the geometry with SRID metadata. The first function "
 "variant defaults to encoding using server machine endian. The second "
-"function variant takes a text argument specifying the endian encoding, "
-"either little-endian ('NDR') or big-endian ('XDR')."
+"function variant takes a text argument specifying the endian encoding: "
+"either 'NDR' for little-endian; or 'XDR' for big-endian. Supplying unknown "
+"arguments will result in little-endian output."
 msgstr ""
 
 #. Tag: para
@@ -21258,7 +21842,10 @@ msgstr ""
 msgid ""
 "Return a FlatGeobuf representation (<link xlink:href=\"http://flatgeobuf."
 "org\">http://flatgeobuf.org</link>) of a set of rows corresponding to a "
-"FeatureCollection. NOTE: PostgreSQL bytea cannot exceed 1GB."
+"FeatureCollection. Property values support boolean, integer, floating-point, "
+"text, varchar, and finite timestamp with time zone columns. Other property "
+"types, including date, time, timestamp without time zone, jsonb, and bytea, "
+"are rejected. NOTE: PostgreSQL bytea cannot exceed 1GB."
 msgstr ""
 
 #. Tag: para
@@ -23001,6 +23588,18 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid ""
+"When casting a subdivided geometry to geography, the resulting geography may "
+"differ from the original. Subdivision adds vertices in planar (geometry) "
+"space. If vertices are inserted along the boundary, they will alter the "
+"geographical representation, where edges are interpreted as geodesic "
+"segments. To minimize distortion, first densify the geography using <xref "
+"linkend=\"ST_Segmentize\"/> to add geodesic vertices, then cast to geometry "
+"before subdivision."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
 "This is a <link xlink:href=\"https://www.postgresql.org/docs/current/queries-"
 "table-expressions.html#QUERIES-TABLEFUNCTIONS\">set-returning function</"
 "link> (SRF) that return a set of rows containing single geometry values. It "
@@ -23032,7 +23631,9 @@ msgstr ""
 msgid ""
 "<emphasis role=\"bold\">Example:</emphasis> Densify a long geography line "
 "using ST_Segmentize(geography, distance), and use ST_Subdivide to split the "
-"resulting line into sublines of 8 vertices."
+"resulting line into sublines of 8 vertices. Densification minimizes the "
+"impact of changes to the geography representation of a geometry when "
+"subdividing."
 msgstr ""
 
 #. Tag: para
@@ -23321,7 +23922,7 @@ msgstr ""
 #, no-c-format
 msgid ""
 "'quad_segs=#' : number of line segments used to approximate a quarter circle "
-"(default is 8)."
+"(default is 8; must be positive)."
 msgstr ""
 
 #. Tag: para
@@ -24251,6 +24852,13 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid ""
+"If a boundary is supplied it must be a valid polygonal geometry with "
+"positive area."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
 "The circle center is determined to a given accuracy specified by a distance "
 "tolerance, using an iterative algorithm. If the accuracy distance is not "
 "specified a reasonable default is used."
@@ -24458,10 +25066,8 @@ msgstr ""
 #, no-c-format
 msgid ""
 "'quad_segs=#' : number of segments used to approximate a quarter circle "
-"(defaults to 8)."
+"(defaults to 8; must be positive)."
 msgstr ""
-"'quad_segs=#' : 사분원(quarter circle)의 근사치를 계산하는 데 쓰이는 선분의 "
-"개수(기본값은 8)"
 
 #. Tag: para
 #, no-c-format
@@ -24909,7 +25515,7 @@ msgstr ""
 #. Tag: refpurpose
 #, no-c-format
 msgid ""
-"Computes a simplifed topology-preserving outer or inner hull of a polygonal "
+"Computes a simplified topology-preserving outer or inner hull of a polygonal "
 "geometry."
 msgstr ""
 
@@ -26778,6 +27384,15 @@ msgid ""
 msgstr ""
 "지원 GDAL 래스터 파일로부터 래스터를 반환합니다. <varname>gdaldata</varname> "
 "는 bytea 유형으로 GDAL 래스터 파일의 내용을 담고 있어야 합니다."
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"When <varname>postgis.enable_outdb_rasters</varname> is disabled, the "
+"function only accepts self-contained raster files. The setting "
+"<varname>postgis.gdal_enabled_drivers</varname> can also disallow a driver, "
+"including for a self-contained file."
+msgstr ""
 
 #. Tag: para
 #, no-c-format
@@ -29557,12 +30172,9 @@ msgstr ""
 #, no-c-format
 msgid ""
 "Returns summarystats consisting of count, sum, mean, stddev, min, max for a "
-"given raster band of a raster or raster coverage. Band 1 is assumed is no "
+"given raster band of a raster or raster coverage. Band 1 is assumed if no "
 "band is specified."
 msgstr ""
-"입력한 래스터 밴드 또는 래스터 또는 래스터 커버리지의 count, sum, mean, "
-"stddev, min, max로 이루어진 통계 요약을 반환합니다. 밴드를 따로 설정하지 않"
-"을 경우 밴드 1로 가정합니다."
 
 #. Tag: para
 #, no-c-format
@@ -29644,12 +30256,9 @@ msgstr ""
 #, no-c-format
 msgid ""
 "Aggregate. Returns summarystats consisting of count, sum, mean, stddev, min, "
-"max for a given raster band of a set of raster. Band 1 is assumed is no band "
+"max for a given raster band of a set of raster. Band 1 is assumed if no band "
 "is specified."
 msgstr ""
-"종합 함수입니다. 래스터 집합의 입력 래스터 밴드의 count, sum, mean, stddev, "
-"min, max로 이루어진 통계 요약을 반환합니다. 밴드를 따로 설정하지 않을 경우 밴"
-"드 1로 가정합니다."
 
 #. Tag: para
 #, no-c-format
@@ -31559,12 +32168,9 @@ msgstr ""
 #, no-c-format
 msgid ""
 "1 band version - Creates a new one band raster formed by applying a valid "
-"PostgreSQL function on the input raster band and of pixeltype prodived. Band "
+"PostgreSQL function on the input raster band and of pixeltype provided. Band "
 "1 is assumed if no band is specified."
 msgstr ""
-"래스터 밴드 1개 버전: 입력 래스터에 대해 유효한 PostgreSQL 대수 연산을 적용해"
-"서 형성되고, 설정한 픽셀 유형을 가진, 밴드 1개를 가진 새 래스터를 생성합니"
-"다. 따로 밴드를 설정하지 않을 경우, 밴드 1로 가정합니다."
 
 #. Tag: para
 #, no-c-format
@@ -31671,14 +32277,10 @@ msgstr ""
 #, no-c-format
 msgid ""
 "2 band version - Creates a new one band raster formed by applying a valid "
-"PostgreSQL function on the 2 input raster bands and of pixeltype prodived. "
+"PostgreSQL function on the 2 input raster bands and of pixeltype provided. "
 "Band 1 is assumed if no band is specified. Extent type defaults to "
 "INTERSECTION if not specified."
 msgstr ""
-"래스터 밴드 2개 버전: 입력 래스터 2개에 대해 유효한 PostgreSQL 함수를 적용해"
-"서 형성되고, 설정한 픽셀 유형을 가진, 밴드 1개를 가진 새 래스터를 생성합니"
-"다. 따로 밴드를 설정하지 않을 경우, 밴드 1로 가정합니다. 범위 유형을 따로 설"
-"정하지 않을 경우 기본값은 INTERSECTION입니다."
 
 #. Tag: para
 #, no-c-format
@@ -33575,8 +34177,8 @@ msgstr ""
 
 #. Tag: para
 #, no-c-format
-msgid "Enhanced: 2.1.0 addition of Aggegrate variant"
-msgstr "개선 사항: 2.1.0 버전에서 종합 함수 변종이 추가됐습니다."
+msgid "Enhanced: 2.1.0 addition of Aggregate variant"
+msgstr ""
 
 #. Tag: title
 #, no-c-format
@@ -35364,14 +35966,6 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid "Availability: 1.5.0 support for geography was introduced"
-msgstr ""
-
-#. Tag: para
-#, no-c-format
-msgid ""
-"Enhanced: 2.1.0 improved speed for geography. See <link xlink:href=\"http://"
-"blog.opengeo.org/2012/07/12/making-geography-faster/\">Making Geography "
-"faster</link> for details."
 msgstr ""
 
 #. Tag: para
@@ -38431,12 +39025,2158 @@ msgstr ""
 
 #. Tag: title
 #, no-c-format
-msgid "PostGIS 3.5.3"
+msgid "PostGIS 3.5.8"
 msgstr ""
 
 #. Tag: para
 #, no-c-format
-msgid "2025/05/17"
+msgid "2026/12/21"
+msgstr ""
+
+#. Tag: title
+#, no-c-format
+msgid "Bug Fixes"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6174\">#6174</"
+"link>, Fix geography ST_Intersects, ST_DWithin and ST_Distance for points on "
+"meridian edges near the poles, including repeated (cached) calls (reported "
+"by Youssef Harby; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6173\">#6173</"
+"link>, Fix geography &amp;&amp;, ST_Covers, and GiST/SP-GiST/BRIN index "
+"scans missing matches at ±180 degrees and the poles by eliminating trig "
+"roundoff at ±180 and ±90 degrees and rounding 2D geodetic bounding boxes "
+"outward in float. REINDEX affected geography indexes, and for existing "
+"stored non-point geometries with ±180 or polar vertices run UPDATE t SET g = "
+"g::geometry::geography before REINDEX (reported by Youssef Harby; fixed by "
+"Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6172\">#6172</"
+"link>, Upgrades by non-superusers on managed PostgreSQL no longer fail on "
+"the BRIN or geometry operator catalog fixups; when superuser privileges are "
+"missing, a warning reports affected BRIN indexes and how a superuser can "
+"finish the fix (reported by maf99; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6130\">#6130</"
+"link>, <link xlink:href=\"https://trac.osgeo.org/postgis/"
+"ticket/6128\">#6128</link>, <link xlink:href=\"https://gitea.osgeo.org/"
+"postgis/postgis/pulls/1004\">GT-1004</link>, <link xlink:href=\"https://"
+"gitea.osgeo.org/postgis/postgis/pulls/1476\">GT-1476</link>, [geography] Fix "
+"false intersections and distances at antipodal endpoints and small gaps "
+"between arcs. This affects ST_Distance, ST_DWithin, ST_Intersects, "
+"ST_Covers, ST_CoveredBy, ST_ShortestLine, ST_ClosestPoint, "
+"ST_LineLocatePoint, geography &lt;-&gt;, ST_DistanceSphere and "
+"ST_DistanceSpheroid. After upgrading, REINDEX affected expression and "
+"partial indexes before using them for repairs. Recompute stored generated "
+"values and rebuild indexes on those values, then refresh dependent "
+"materialized views in dependency order. Ordinary geography GiST indexes do "
+"not need a rebuild (Esteban Zimányi / Université libre de Bruxelles, Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1145\">GT-1145</link>, OSSFuzz testcases 6225511880392704 and "
+"6343047384989696, [raster] ST_AsBinary and ST_AsHexWKB with outasin no "
+"longer crash when out-db raster data cannot be read (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1423\">GT-1423</link>, <link xlink:href=\"https://gitea.osgeo.org/"
+"postgis/postgis/pulls/716\">GT-716</link>, Point deprecated-function cleanup "
+"warnings to dependent objects listed in PostgreSQL DETAIL (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1060\">GT-1060</link>, [raster] Guard out-db metadata with the GDAL "
+"network policy (reported by Sven Klemm / Tiger Data; fixed by Aleksander "
+"Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6150\">#6150</"
+"link>, Build with -Werror no longer fails in mvt.c on PostgreSQL 19 "
+"(reported by Regina Obe; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5310\">#5310</"
+"link>, TopoGeo_AddPolygon accepts valid polygons near existing edges "
+"(reported by Björn Harrtell; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5722\">#5722</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/431\">GT-431</link>, [topology] Rejoin displaced TopoGeo_AddLineString "
+"nodes (reported by Sandro Santilli; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/4851\">#4851</"
+"link>, [topology] Reject incompatible hierarchical TopoGeometry additions "
+"(Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1120\">GT-1120</link>, [raster] Accept AWS_PROFILE in postgis."
+"gdal_vsi_options on GDAL versions whose option list omits it (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1224\">GT-1224</link>, OSSFuzz 5464970094247936, [raster] Refuse "
+"missing local out-db files before opening them with GDAL (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1229\">GT-1229</link>, [topology] Preserve the geometry type when "
+"adding elements to a hierarchical TopoGeometry (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/2038\">#2038</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/434\">GT-434</link>, [topology] Node lines against edges moved by "
+"start snaps (reported by Wim Nederend; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5786\">#5786</"
+"link>, <link xlink:href=\"https://trac.osgeo.org/postgis/"
+"ticket/6122\">#6122</link>, <link xlink:href=\"https://gitea.osgeo.org/"
+"postgis/postgis/pulls/1107\">GT-1107</link>, [topology] Split nearby edges "
+"at input vertices in TopoGeo_AddLineString (reported by Lars Aksel Opsahl / "
+"Norwegian Institute of Bioeconomy Research (NIBIO), Sandro Santilli; fixed "
+"by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6019\">#6019</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/860\">GT-860</link>, Remove generated CUnit files in distclean (Bas "
+"Couwenberg, Regina Obe)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "Qualify the TIGER rate_attributes helper (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "Use current SFCGAL function names in regression tests (Loïc Bartoletti)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "Correct spelling in the English function reference (Mike Taves)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "Avoid an implicit dependency on Abseil in FlatGeobuf (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"Correct street type and unit terminology in the Address Standardizer manual "
+"(Mike Taves)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "Use the SQL argument name k in the ST_ClusterKMeans synopsis (Dan Levy)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5527\">#5527</"
+"link>, Report invalid composite arguments in ST_FromFlatGeobuf (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5041\">#5041</"
+"link>, Generate valid SQL for the TIGER 2020 tract loader (Regina Obe)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5841\">#5841</"
+"link>, Allow cancellation during raster grid interpolation (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"Read tagged dollar quotes when generating function upgrades (Sandro Santilli)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "Fix the link to the geography performance article (Laurențiu Nicola)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "Correct the topology geometry shrinking examples (Sandro Santilli)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"Report the failing topology row in line and point insertion tests (Sandro "
+"Santilli)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"[tiger_geocoder] Correct the PAGC regression fixture for directions and ZIP "
+"codes (Dapeng Wang)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"[address_standardizer] Accept rules containing exactly 128 terms (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"Correct the documented default band for raster summary statistics (Martin "
+"Davis)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"[tiger_geocoder] Treat address fragments literally during normalization "
+"(Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/2850\">#2850</"
+"link>, <link xlink:href=\"https://github.com/postgis/postgis/"
+"pull/1020\">GH-1020</link>, Preserve fixed numeric DBF widths and scale in "
+"pgsql2shp (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6012\">#6012</"
+"link>, Free circular string constructor storage and preserve mixed Z/M "
+"coordinates (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "Return zero azimuth for a due-north geometry segment (Sandro Santilli)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://github.com/postgis/postgis/pull/1173\">GH-1173</"
+"link>, <link xlink:href=\"https://github.com/postgis/postgis/"
+"pull/1174\">GH-1174</link>, guard raster OOM cleanup paths against NULL "
+"dereferences (Maksim Korotkov, Postgres Pro)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/778\">GT-778</link>, [raster] Reject malformed and oversized raster "
+"bands before allocation or serialization can wrap (Paul Wouters)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"[raster] Reject truncated serialized band payloads before reading band data "
+"(Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6158\">#6158</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/843\">GT-843</link>, <link xlink:href=\"https://github.com/postgis/"
+"postgis/pull/1194\">GH-1194</link>, [raster] Accept valid small determinants "
+"in ST_Reskew (Waniya Badar, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5854\">#5854</"
+"link>, <link xlink:href=\"https://trac.osgeo.org/postgis/"
+"ticket/5918\">#5918</link>, [raster] Compute ST_Reskew dimensions "
+"deterministically (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5914\">#5914</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/718\">GT-718</link>, <link xlink:href=\"https://github.com/postgis/"
+"postgis/pull/905\">GH-905</link>, [raster] Interrupt skewed raster "
+"resampling (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"Fix geometry input parsing to stop malformed SRID prefixes before the end of "
+"the input string (Dennis Tighe, Google)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6118\">#6118</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/769\">GT-769</link>, Reject empty geometry type modifiers before they "
+"can read past the input buffer (Egor Ivkov)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/771\">GT-771</link>, <link xlink:href=\"https://github.com/postgis/"
+"postgis/pull/1175\">GH-1175</link>, Guard missing operands before reading "
+"node tags in spatial selectivity estimation (Maksim Korotkov)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/770\">GT-770</link>, [topology] Report the actual face-update count "
+"when edge removal fails (Egor Ivkov)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"[address_standardizer] Load lexicon rows by documented tuple order so copied "
+"or upgraded lexicon tables do not change parser priority (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"[tiger_geocoder] Resolve the fuzzy location helper in the tiger schema "
+"(Regina Obe)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://github.com/postgis/postgis/pull/836\">GH-836</"
+"link>, Correct the ST_Boundary multiline example (Peter Nguyen)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"Handle allocation failure when creating a geometry string buffer (Maksim "
+"Korotkov)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "Free temporary shapefile codepage strings (Maksim Korotkov)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"[address_standardizer] Reject out-of-range rule weights (reported by Harsh "
+"Raj Singhania; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"[tiger_geocoder] Skip soundex matching for numeric street names (Tag Spilman)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"[tiger_geocoder] Resolve the PAGC lookup tables in the tiger schema (Regina "
+"Obe)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/2832\">#2832</"
+"link>, <link xlink:href=\"https://github.com/postgis/postgis/"
+"pull/995\">GH-995</link>, [raster] Keep single-tile overviews unpadded "
+"(Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "Remove process addresses from public errors and notices (Andrew Kroh)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"[topology] Correct the CreateTopoGeom INSERT example (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"[raster] Correct the documented ST_BandIsNoData forceChecking default "
+"(Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"[raster] Allocate the right size for GDAL option strings (Maksim Korotkov)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"[topology] Initialize the edge linkage when snapping an edge to a node "
+"(Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://github.com/postgis/postgis/pull/831\">GH-831</"
+"link>, Document why ST_Subdivide can change geography boundaries (Nikolai "
+"Berkoff)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "Resolve the ST_GeomFromGeoHash cast in the PostGIS schema (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "Release temporary GeoJSON input after parsing (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6076\">#6076</"
+"link>, Measure only matching components of geography collections (Paul "
+"Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"Drop the obsolete ST_TileEnvelope signature on upgrade (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://github.com/postgis/postgis/pull/1187\">GH-1187</"
+"link>, [raster] Handle failed raster-to-geometry conversions (Maksim "
+"Korotkov)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6048\">#6048</"
+"link>, [raster] Preserve requested band order in ST_Clip (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "Handle a failed point clone during ST_WrapX (Maksim Korotkov)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://github.com/postgis/postgis/pull/1169\">GH-1169</"
+"link>, Handle connection-string allocation failure in the shapefile loader "
+"(Svyatoslav Bogdanov)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "Initialize output column metadata in pgsql2shp (Maksim Korotkov)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"Clear the shapefile loader GUI progress path after freeing it (Maksim "
+"Korotkov)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "Avoid a use-after-free in the shapefile loader GUI (Maksim Korotkov)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "Avoid overlapping memory copies in ST_Simplify (Maksim Korotkov)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6141\">#6141</"
+"link>, [raster] Initialize the out-of-db flag when loading the raster "
+"library (Regina Obe)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://github.com/postgis/postgis/pull/1168\">GH-1168</"
+"link>, Handle an empty MVT aggregate context during serialization "
+"(Svyatoslav Bogdanov)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6146\">#6146</"
+"link>, Prevent a crash when combining a NULL BOX3D (Alexander Lakhin, "
+"Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6147\">#6147</"
+"link>, Ignore NULL rows in ST_AsFlatGeobuf aggregates (Alexander Lakhin, "
+"Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6148\">#6148</"
+"link>, Ignore NULL rows in ST_AsMVT aggregates (Alexander Lakhin, Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://github.com/postgis/postgis/pull/1181\">GH-1181</"
+"link>, Avoid undefined signed left shifts in MVT coordinate encoding (John "
+"Carmack)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6160\">#6160</"
+"link>, Clarify the vector tile format schema license (Bas Couwenberg)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://github.com/postgis/postgis/pull/1191\">GH-1191</"
+"link>, [topology] Return SQL NULL for a NULL topology name in "
+"_RegisterMissingFaces (Bilal Kahraman)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://github.com/postgis/postgis/pull/1178\">GH-1178</"
+"link>, Handle allocation failures and partial cleanup in loader column maps "
+"(Maksim Korotkov)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://github.com/postgis/postgis/pull/1184\">GH-1184</"
+"link>, [raster] Check deserialization before reading the band count (Maksim "
+"Korotkov)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"[raster] Handle allocation failure when copying raster strings (Maksim "
+"Korotkov)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6159\">#6159</"
+"link>, Avoid negative geography areas when subtracting polygon holes (Sandro "
+"Santilli)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/3776\">#3776</"
+"link>, [raster] Preserve distinct integer pixels in ST_DumpAsPolygons "
+"(Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/779\">GT-779</link>, [raster] Make postgis.enable_outdb_rasters=off "
+"enforce offline-band metadata and pixel-read restrictions after upgrade "
+"(reported by Sarath Kumar, IITM Pravartak Security Team; fixed by Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6120\">#6120</"
+"link>, Improve topology robustness by restoring edge collapse handling "
+"during building (Sandro Santilli)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/675\">GT-675</link>, Preserve TRIANGLE children while normalizing "
+"malformed TINs (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6038\">#6038</"
+"link>, Avoid stale geometry_columns relation lookups after relations are "
+"dropped or SELECT privilege is revoked (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6109\">#6109</"
+"link>, Avoid out-of-bounds reads in BOX2D_out and BOX2D_expand (Dennis "
+"Tighe, Google)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/669\">GT-669</link>, Validate FlatGeobuf size-prefixed buffers and "
+"variable-length property values before decoding (reported by Mehmet Ince, "
+"Sarath Kumar / IITM Pravartak Security Team; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"Stop the extension upgrade script running ANALYZE inside its transaction, "
+"where it can deadlock with autovacuum (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/710\">GT-710</link>, [tiger_geocoder] Strip @extschema:&lt;name&gt;@ "
+"schema qualification from the generated install SQL at build time on "
+"PostgreSQL &lt; 16, fixing CREATE EXTENSION postgis_tiger_geocoder CASCADE "
+"syntax errors on those versions while keeping the qualification on "
+"PostgreSQL 16 and newer (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"OSSFuzz 5877056525893632, reject truncated encoded polyline input (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/677\">GT-677</link>, Fix temporary geometry leaks in ST_DWithin "
+"(Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/619\">GT-619</link>, Make interrupt regression tests compare timeout "
+"latency to same-machine uninterrupted runtime, avoiding false failures under "
+"slow CI load (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/569\">GT-569</link>, Initialize GSERIALIZED peek test fixtures so "
+"check-unit stays clean under Valgrind (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/582\">GT-582</link>, Make the computed-columns regression test assert "
+"the query plan instead of racing two stopwatches, so it no longer fails at "
+"random under CI load (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/575\">GT-575</link>, Scope interrupt regression timeouts to the "
+"statements being canceled (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/522\">GT-522</link>, Reject malformed GSERIALIZED payload counts "
+"before deserializing geometry data (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/523\">GT-523</link>, [raster] Fix invalid reads in geotransform "
+"property access (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/519\">GT-519</link>, Reject invalid ST_LargestEmptyCircle boundaries "
+"before GEOS can spend unbounded time on them (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6046\">#6046</"
+"link>, Prefer GraphicsMagick for documentation image generation (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"[address_standardizer] Guard scanner tokens, rule parsing, and cleanup paths "
+"against oversized input, invalid rule types, and partial allocation failures "
+"(Paul Ramsey, Darafei Praliaskouski, Maksim Korotkov)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"[tiger_geocoder] Qualify PostGIS and fuzzystrmatch calls, generated table "
+"DDL, PAGC tables, loader scripts, topology loader, and dynamic SQL against "
+"unsafe search paths (Regina Obe, Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6094\">#6094</"
+"link>, [upgrade] Avoid legacy string literal warnings in downgrade checks "
+"with standard_conforming_strings off (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://github.com/postgis/postgis/pull/897\">GH-897</"
+"link>, [topology] Harden topology helper functions and maintenance SQL "
+"against identifier, tolerance, bigint, and cleanup regressions (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://github.com/postgis/postgis/pull/898\">GH-898</"
+"link>, Fix ST_DFullyWithin indexed plans and large-coordinate ring-"
+"orientation precision regressions (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://github.com/postgis/postgis/pull/1146\">GH-1146</"
+"link>, Reset interrupt callbacks when PostgreSQL clears cancellation state "
+"(Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://github.com/postgis/postgis/pull/1160\">GH-1160</"
+"link>, [topology] Preserve overlay intersection boundaries when noding lines "
+"with GEOS main (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/564\">GT-564</link>, Avoid ST_MakePolygon crashes with NULL hole array "
+"entries (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/851\">GT-851</link>, Match geometry metadata columns by type OID "
+"rather than name (reported by Sven Klemm / Tiger Data; fixed by Aleksander "
+"Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1030\">GT-1030</link>, Let ST_RemEdgeModFace and ST_RemEdgeNewFace "
+"handle many incident edges (Aleksander Alekseev / Tiger Data, Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6163\">#6163</"
+"link>, Make ST_Area(geography) on the sphere compute on the sphere rather "
+"than on a spheroid scaled to its mean radius (Esteban Zimanyi)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/973\">GT-973</link>, [loader] Reject partless lines in shp2pgsql "
+"simple mode (reported by Sven Klemm / Tiger Data; fixed by Aleksander "
+"Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"Avoid invalid access for polygons with one-point inner rings (Aleksander "
+"Alekseev / Tiger Data)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/3701\">#3701</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1029\">GT-1029</link>, [loader] Quote identifiers in pgsql2shp queries "
+"(Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/854\">GT-854</link>, [raster] Keep sampled summary-statistics values "
+"within the allocated array (reported by Dawid Żak, Software Mansion; fixed "
+"by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/1764\">#1764</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/893\">GT-893</link>, <link xlink:href=\"https://github.com/postgis/"
+"postgis/pull/1059\">GH-1059</link>, Keep raster2pgsql overviews aligned, "
+"including skew (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/985\">GT-985</link>, [raster] Reject NaN quantile inputs (Aleksander "
+"Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5176\">#5176</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1052\">GT-1052</link>, [raster] Decode each wide TIFF strip once when "
+"raster2pgsql loads tiled rasters (reported by Regina Obe; fixed by Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/886\">GT-886</link>, Include indentation when sizing polygon summary "
+"buffers (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / "
+"Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1012\">GT-1012</link>, Reject dimension mismatches in nested WKT "
+"collections (reported by Sven Klemm / Tiger Data; fixed by Aleksander "
+"Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/996\">GT-996</link>, Release XML after ST_GeomFromGML and ST_GMLToSQL "
+"errors (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1047\">GT-1047</link>, Reject circular-arc linearizations above the "
+"supported segment count (Aleksander Alekseev / Tiger Data, Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/922\">GT-922</link>, <link xlink:href=\"https://github.com/postgis/"
+"postgis/pull/1196\">GH-1196</link>, Keep EMPTY rows in GiST @ scans; REINDEX "
+"to apply (reported by Bilal Kahraman; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/974\">GT-974</link>, [geometry] Stop spheroid text output at the "
+"stored name (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6073\">#6073</"
+"link>, <link xlink:href=\"https://trac.osgeo.org/postgis/"
+"ticket/6074\">#6074</link>, Stabilize geography LRS interpolation and pole-"
+"centroid regressions on 32-bit systems (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6153\">#6153</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1020\">GT-1020</link>, Fold ASCII syntax and loader names "
+"independently of locale (reported by Greg Troxel, Regina Obe; fixed by "
+"Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1095\">GT-1095</link>, Keep GEOS simplicity errors distinct from false "
+"topology results (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1095\">GT-1095</link>, Preserve point-in-curve errors instead of "
+"reporting boundary (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1095\">GT-1095</link>, [raster] Check pixel-search and band-operation "
+"results (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1095\">GT-1095</link>, Reject geometry and raster sizes above "
+"supported limits (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6062\">#6062</"
+"link>, [topology] Stop using recursive snapping for improved robustness "
+"(Sandro Santilli)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/2821\">#2821</"
+"link>, [raster] Avoid raster_columns ACL dependency in overview constraints "
+"(Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"[raster] Remove an unused pg_type join that duplicated raster_columns rows "
+"(Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1108\">GT-1108</link>, ST_GeomFromGML now raises an error for "
+"documents with XLinks that expand more than 10000 times instead of "
+"exhausting memory (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"Fix a memory leak when unstroking an empty polygon ring (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/837\">GT-837</link>, <link xlink:href=\"https://github.com/postgis/"
+"postgis/pull/1195\">GH-1195</link>, <link xlink:href=\"https://github.com/"
+"postgis/postgis/pull/1197\">GH-1197</link>, <link xlink:href=\"https://"
+"github.com/postgis/postgis/pull/1198\">GH-1198</link>, Fix SP-GiST index "
+"correctness (Bilal Kahraman, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1009\">GT-1009</link>, [geography] Reject truncated ST_GeogFromWKB "
+"payloads (Aleksander Alekseev / Tiger Data)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/966\">GT-966</link>, [geometry] Fix uninitialised results in "
+"ST_ClosestPointOfApproach, ST_LineInterpolatePoints and ST_InteriorRingN "
+"bounding boxes (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/999\">GT-999</link>, Reject empty GML curve segments and bound "
+"recursive parsing (reported by Sven Klemm / Tiger Data; fixed by Aleksander "
+"Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1108\">GT-1108</link>, Legacy Estimated_Extent calls enforce table "
+"privileges after upgrade (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1058\">GT-1058</link>, [raster] Keep malformed CHECKs from breaking "
+"raster_columns and raster_overviews views (reported by Sven Klemm / Tiger "
+"Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1003\">GT-1003</link>, [mvt] Skip empty line and ring point arrays "
+"during MVT encoding (reported by Sven Klemm / Tiger Data; fixed by "
+"Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/940\">GT-940</link>, Handle empty rings and patches in X3D output, "
+"polyhedral surface closedness, curve unstroking and compound curve first "
+"points (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / "
+"Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/873\">GT-873</link>, Reject excessively nested collections before "
+"recursive geometry output (reported by Sven Klemm / Tiger Data; fixed by "
+"Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1011\">GT-1011</link>, Reject unsafe XML names in ST_AsGML, ST_AsKML "
+"and ST_AsX3D (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"Avoid selectivity crashes for NaN query geometries (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1071\">GT-1071</link>, <link xlink:href=\"https://gitea.osgeo.org/"
+"postgis/postgis/pulls/1069\">GT-1069</link>, <link xlink:href=\"https://"
+"gitea.osgeo.org/postgis/postgis/pulls/1043\">GT-1043</link>, Handle empty "
+"points in ST_RemoveRepeatedPoints (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6135\">#6135</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1035\">GT-1035</link>, Fix ST_GeneratePoints counts for multipolygons "
+"(reported by Henni; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1023\">GT-1023</link>, Fix unpackaged schema lookup for ST_Transform "
+"and ST_AsGeoJSON(record) (reported by Sven Klemm / Tiger Data; fixed by "
+"Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1036\">GT-1036</link>, Avoid crashes in geography ST_Covers and "
+"ST_CoveredBy with empty collection members (reported by Sven Klemm / Tiger "
+"Data; fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/595\">GT-595</link>, [raster] Honor ST_CreateOverview resampling "
+"algorithm (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6063\">#6063</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1002\">GT-1002</link>, [upgrade] Keep app tables layer or topology in "
+"PostGIS schema (reported by Robert Aussem; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1043\">GT-1043</link>, Speed up ST_RemoveRepeatedPoints for zero-"
+"tolerance multipoints (reported by Evgenios Gkritsis / Athena Research "
+"Center and University of Piraeus, Constantinos Patsakis / Athena Research "
+"Center and University of Piraeus, George C. Stergiopoulos / AUEB (Athens "
+"University of Economics and Business); fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"Preserve input geometry and box values in ST_Scroll and ST_ClipByBox2D "
+"(reported by Aleksander Alekseev / Tiger Data; fixed by Aleksander "
+"Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1024\">GT-1024</link>, Resolve helper calls in "
+"Populate_Geometry_Columns, AddGeometryColumn and UpdateGeometrySRID "
+"(reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger "
+"Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1024\">GT-1024</link>, Read TopoGeometry fields directly in "
+"TopologySummary and related functions (reported by Sven Klemm / Tiger Data; "
+"fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6031\">#6031</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/585\">GT-585</link>, [sfcgal] Fix CG_Extrude on multipolygons with "
+"empty members (reported by Regina Obe; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/3318\">#3318</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/596\">GT-596</link>, <link xlink:href=\"https://github.com/postgis/"
+"postgis/pull/941\">GH-941</link>, [raster] Fix ST_MapAlgebra mask radius "
+"(reported by Regina Obe; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1038\">GT-1038</link>, [upgrade] Scope postgis_extensions_upgrade() "
+"cleanup by target (reported by Sven Klemm / Tiger Data, Aleksander "
+"Alekseev / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/944\">GT-944</link>, Validate point counts in arc distance inputs "
+"(reported by Aleksander Alekseev / Tiger Data; fixed by Aleksander "
+"Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/990\">GT-990</link>, [raster] Respect the out-db setting in "
+"ST_FromGDALRaster input (Aleksander Alekseev / Tiger Data, Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1037\">GT-1037</link>, [input] Bound ST_GeomFromMARC21 coordinate "
+"separator reads (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/852\">GT-852</link>, Preserve caller-owned geometry during typmod "
+"enforcement (reported by Dawid Żak / Software Mansion; fixed by Aleksander "
+"Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1001\">GT-1001</link>, [upgrade] Fix spaces in postgis_restore paths "
+"(Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/859\">GT-859</link>, Validate fixed fid and geometry types when "
+"reading FlatGeobuf (reported by Sven Klemm / Tiger Data; fixed by Aleksander "
+"Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/2800\">#2800</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/595\">GT-595</link>, <link xlink:href=\"https://github.com/postgis/"
+"postgis/pull/1021\">GH-1021</link>, [raster] Preserve ST_Rescale extent "
+"(reported by Sandro Santilli; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/4122\">#4122</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/997\">GT-997</link>, <link xlink:href=\"https://github.com/postgis/"
+"postgis/pull/1086\">GH-1086</link>, [geography] Keep _ST_Expand bounds "
+"through I/O (reported by Pavan Deolasee; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/595\">GT-595</link>, [raster] Preserve small nonzero warp scales "
+"(Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/3508\">#3508</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/388\">GT-388</link>, [topology] Allow isolated edge motion in the "
+"universal face (reported by Sandro Santilli; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1006\">GT-1006</link>, [geometry] Ignore uncoded MARC21 subfields in "
+"ST_GeomFromMARC21 (reported by Sven Klemm / Tiger Data; fixed by Aleksander "
+"Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/879\">GT-879</link>, [raster] Select a pixel type from an available "
+"input band in two-raster map algebra (reported by Sven Klemm / Tiger Data; "
+"fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/884\">GT-884</link>, [raster] Check reclassification bounds before "
+"combining range delimiters (reported by Sven Klemm, Tiger Data; fixed by "
+"Aleksander Alekseev, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/4502\">#4502</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/892\">GT-892</link>, <link xlink:href=\"https://github.com/postgis/"
+"postgis/pull/1045\">GH-1045</link>, Make ST_SameAlignment symmetric (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1015\">GT-1015</link>, [topology] ST_NewEdgesSplit preserves lineal "
+"TopoGeometry relations (Aleksander Alekseev / Tiger Data, Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/951\">GT-951</link>, Use unsigned indexes in rectangle trees (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1044\">GT-1044</link>, ST_AsGeobuf handles empty polygon rings "
+"(Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/983\">GT-983</link>, [srs] Resolve GML spatial references from the "
+"PostGIS schema (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/992\">GT-992</link>, [raster] Reject oversized raster neighborhood "
+"requests (reported by Sven Klemm / Tiger Data; fixed by Aleksander "
+"Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5284\">#5284</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/417\">GT-417</link>, [topology] Import manually renamed TopoGeometry "
+"columns (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6157\">#6157</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1025\">GT-1025</link>, [geometry] ST_Split returns non-simple lines "
+"unchanged for disjoint blades (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5994\">#5994</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/964\">GT-964</link>, [geometry] Fix legacy ST_AsGeoJSON row calls "
+"after upgrade (reported by Paul Ramsey; fixed by Aleksander Alekseev / Tiger "
+"Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/945\">GT-945</link>, Print ST_AsGeoJSON bounding boxes with the "
+"coordinate formatter (reported by Aleksander Alekseev / Tiger Data; fixed by "
+"Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/857\">GT-857</link>, [raster] Validate map-algebra callback signatures "
+"and privileges (reported by Sven Klemm / Tiger Data; fixed by Aleksander "
+"Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6063\">#6063</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/986\">GT-986</link>, [upgrade] Keep application tables in other "
+"schemas when postgis_restore skips same-named PostGIS objects (reported by "
+"Robert Aussem; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5895\">#5895</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/905\">GT-905</link>, <link xlink:href=\"https://github.com/postgis/"
+"postgis/pull/908\">GH-908</link>, [geography] Fix false zero distance from "
+"polygons to far points (reported by Giovanni Cimolin da Silva; fixed by "
+"Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5937\">#5937</"
+"link>, [topology] Fix spurious RemoveUnusedPrimitives warnings on rings "
+"(reported by Sandro Santilli; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/968\">GT-968</link>, Ignore included columns when reading spatial "
+"index extents (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5797\">#5797</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/405\">GT-405</link>, <link xlink:href=\"https://github.com/postgis/"
+"postgis/pull/969\">GH-969</link>, [topology] Preserve TopoGeo_addPoint edge "
+"endpoints (reported by Sandro Santilli; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/989\">GT-989</link>, [raster] Preserve source nodata in ST_Clip with "
+"an empty nodata array (Aleksander Alekseev / Tiger Data, Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6133\">#6133</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1028\">GT-1028</link>, Fix geography interpolation on meridians and "
+"preserve Z/M in ST_LineInterpolatePoint, ST_LineInterpolatePoints, and "
+"ST_LineSubstring (Esteban Zimányi, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5772\">#5772</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/891\">GT-891</link>, <link xlink:href=\"https://github.com/postgis/"
+"postgis/pull/904\">GH-904</link>, [geometry] Order crossings along the "
+"second line in ST_LineCrossingDirection (reported by fkcheng; fixed by "
+"Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1016\">GT-1016</link>, [topology] Preserve ValidateTopology "
+"search_path and resolve IDs (reported by Arunachalam TKS / Microsoft, Sven "
+"Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger Data, Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/888\">GT-888</link>, Quote identifiers in ST_FindExtent dynamic "
+"queries (reported by Aleksander Alekseev / Tiger Data; fixed by Aleksander "
+"Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1022\">GT-1022</link>, [geography] Skip empty members when computing "
+"ST_Centroid (reported by Sven Klemm / Tiger Data; fixed by Aleksander "
+"Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6164\">#6164</"
+"link>, ST_LineLocatePoint of a geography on the sphere initializes the "
+"spheroid before making it a sphere (Esteban Zimanyi)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/837\">GT-837</link>, Keep ND traversal boxes safe across dimensions "
+"(reported by Sven Klemm, Aleksander Alekseev, Tiger Data; fixed by "
+"Aleksander Alekseev, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/2536\">#2536</"
+"link>, [topology] Mark editable catalog rows in unpackaged upgrade scripts "
+"(Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1048\">GT-1048</link>, [raster] Keep ST_NearestValue, ST_Neighborhood "
+"and callback-based ST_MapAlgebra nearest-pixel scans interruptible "
+"(Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1010\">GT-1010</link>, [topology] Preserve 64-bit edge identifiers "
+"when splitting faces (reported by Sven Klemm / Tiger Data; fixed by "
+"Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/988\">GT-988</link>, [topology] Quote TopoGeometry constraint "
+"identifiers (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1108\">GT-1108</link>, ST_GeomFromMARC21 rejects coordinate literals "
+"with misplaced separators (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/881\">GT-881</link>, Reject non-geometry columns in the cache_bbox "
+"trigger (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / "
+"Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1057\">GT-1057</link>, Interrupt Wagyu/raster/median loops; prevent "
+"geohash and buffer overflow (reported by Sven Klemm / Tiger Data; fixed by "
+"Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5864\">#5864</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/403\">GT-403</link>, <link xlink:href=\"https://github.com/postgis/"
+"postgis/pull/918\">GH-918</link>, [topology] Preserve face 0 in "
+"TopoGeo_AddLinestring (reported by Lars Aksel Opsahl / Norwegian Institute "
+"of Bioeconomy Research; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1005\">GT-1005</link>, ST_EstimatedExtent respects table privileges "
+"when reading spatial statistics, and non-leakproof spatial operators use "
+"default selectivity under row-level security or security-barrier views "
+"(reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev / Tiger "
+"Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5905\">#5905</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/954\">GT-954</link>, [geometry] Bound ST_Dump and ST_DumpSegments "
+"nesting and keep complete ST_Dump paths (reported by dmyzl; fixed by "
+"Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/858\">GT-858</link>, Reject mismatched row layouts in ST_AsMVT, "
+"ST_AsGeobuf, and ST_AsFlatGeobuf (reported by Dawid Żak / Software Mansion; "
+"fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/943\">GT-943</link>, Make legacy Estimated_Extent use caller "
+"privileges (reported by Aleksander Alekseev / Tiger Data; fixed by "
+"Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1108\">GT-1108</link>, [flatgeobuf] ST_FromFlatGeobuf converts "
+"DateTime values to date, time and timestamp according to the target column "
+"type (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6162\">#6162</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/957\">GT-957</link>, <link xlink:href=\"https://github.com/postgis/"
+"postgis/pull/1199\">GH-1199</link>, Cache repeated envelopes and box2d casts "
+"(John Carmack, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/994\">GT-994</link>, [raster] Resolve spatial reference lookups in "
+"install schema (reported by Sven Klemm / Tiger Data; fixed by Aleksander "
+"Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/872\">GT-872</link>, Reject bounds without a bounding box in "
+"postgis_srs_search (reported by Sven Klemm / Tiger Data; fixed by Aleksander "
+"Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/991\">GT-991</link>, ST_AsFlatGeobuf preserves property positions and "
+"rejects unsupported types (reported by Sven Klemm / Tiger Data; fixed by "
+"Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/993\">GT-993</link>, [raster] Reject out-of-range ST_MakeEmptyRaster "
+"dimensions (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6144\">#6144</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1026\">GT-1026</link>, ST_CreateOverview rejects missing tile-height "
+"constraints (reported by amorevosgeo; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/877\">GT-877</link>, Reject malformed and infinite FlatGeobuf "
+"datetimes (reported by Sven Klemm / Tiger Data; fixed by Aleksander "
+"Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6152\">#6152</"
+"link>, <link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1019\">GT-1019</link>, Fix ST_ShortestLine and ST_Distance for "
+"segments and arcs (reported by Dan Baston; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/1033\">GT-1033</link>, [raster] Fix a NULL-band dereference in "
+"ST_Union (reported by Sven Klemm / Tiger Data; fixed by Aleksander "
+"Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/848\">GT-848</link>, [geography] Skip empty members in ST_DWithin, "
+"ST_Intersects, ST_DistanceSpheroid and ST_DistanceSphere with a radius "
+"(reported by Sven Klemm / Tiger Data; fixed by Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "OSSFuzz 525554772, avoid signed integer overflow (Even Rouault)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "OSSFuzz 525548201, avoid overly nested inputs (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "Avoid Inf loop in Geohash calculation (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6081\">#6081</"
+"link>, Fix SFCGAL 2.3 regression tests (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://github.com/postgis/postgis/pull/888\">GH-888</"
+"link>, [sfcgal] Avoid stale detoasted geometry access in CG_Visibility empty-"
+"input handling for SFCGAL &lt; 2.2 (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://github.com/postgis/postgis/pull/889\">GH-889</"
+"link>, ST_Relate pattern inversion avoids out-of-bounds access on short "
+"DE-9IM patterns (Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://github.com/postgis/postgis/pull/890\">GH-890</"
+"link>, Avoid GIDX BRIN summary merges across mismatched dimensions (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://github.com/postgis/postgis/pull/894\">GH-894</"
+"link>, [raster] Fix mixed nodata warping and Python GDAL compatibility "
+"(Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://github.com/postgis/postgis/pull/895\">GH-895</"
+"link>, Qualify pg_class lookup during SRID/PROJ validation (Darafei "
+"Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/874\">GT-874</link>, [raster] Bound histogram bin initialization for "
+"repeating widths (reported by Sven Klemm / Tiger Data; fixed by Aleksander "
+"Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/885\">GT-885</link>, Keep ST_ClusterKMeans radius splitting safe when "
+"squared distances overflow (reported by Sven Klemm / Tiger Data; fixed by "
+"Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://gitea.osgeo.org/postgis/postgis/"
+"pulls/813\">GT-813</link>, Fix ST_LocateBetween error on an empty "
+"multilinestring with equal measures; ST_LocateAlong now returns an empty "
+"multipoint for it (Andrew Kroh)"
+msgstr ""
+
+#. Tag: title
+#, no-c-format
+msgid "PostGIS 3.5.7"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "2026/06/10"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5899\">5899</link>, "
+"pg_upgrade issue for non-standard geography SRID (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "Flatgeobuf schema mismatch vulnerability (NeuroWinter)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5916\">5916</link>, "
+"ST_Split hang with very large ordinates (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5989\">5989</link>, "
+"CurvePolygon distance corner case (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5357\">5357</link>, "
+"ST_LineFromEncodedPolyline dropping close points (Paul Ramsey)"
+msgstr ""
+
+#. Tag: title
+#, no-c-format
+msgid "PostGIS 3.5.6"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "2026/04/14"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6055\">6055</link>, "
+"Remove rare extension priv escalation case. Reported by Sven Klemm (Tiger "
+"Data), Allistair Ishmael Hakim (allistair.sh) and Daniel Bakker"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://github.com/postgis/postgis/pull/850\">GH-850</"
+"link>, Use quote_identifier to build tables in pgis_tablefromflatgeobuf "
+"(Ariel Mashraki)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6058\">6058</link>, "
+"Use Pg composite_to_json() function in 19+ (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6060\">6060</link>, "
+"fully quality calls to helper functions (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6026\">6026</link>, "
+"KNN failure in rare IEEE double rounding case (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6061\">6061</link>, "
+"WKT parser produces incorrect error locations (Paul Ramsey)"
+msgstr ""
+
+#. Tag: title
+#, no-c-format
+msgid "PostGIS 3.5.5"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "2026/02/09"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"This version requires PostgreSQL 12-18, GEOS 3.8 or higher, and Proj 6.1+. "
+"To take advantage of all features, GEOS 3.12+ is needed. To take advantage "
+"of all SFCGAL features, SFCGAL 1.5.0+ is needed."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5959\">5959</link>, "
+"#5984, Prevent histogram target overflow when analysing massive tables "
+"(Darafei Praliaskouski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6020\">6020</link>, "
+"schema qualify call in ST_MPointFromText (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6023\">6023</link>, "
+"Fix robustness issue in ptarray_contains_point (Sandro Santilli)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6027\">6027</link>, "
+"Fix RemoveUnusedPrimitives without topology in search_path (Sandro Santilli)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6028\">6028</link>, "
+"crash indexing malformed empty polygon (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://github.com/postgis/postgis/pull/841\">GH-841</"
+"link>, small memory leak in address_standardizer (Maxim Korotkov)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5998\">5998</link>, "
+"[tiger_geocoder] [security] CVE-2022-2625, make sure tables requires by "
+"extension are owned by extension"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5853\">5853</link>, "
+"Issue with topology and tiger geocoder upgrade scripts (Regina Obe, Spencer "
+"Bryson)"
+msgstr ""
+
+#. Tag: title
+#, no-c-format
+msgid "PostGIS 3.5.4"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "2025/10/16"
 msgstr ""
 
 #. Tag: para
@@ -38447,9 +41187,213 @@ msgid ""
 "advantage of all SFCGAL features, SFCGAL 1.5.0+ is needed."
 msgstr ""
 
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5977\">5977</link>, "
+"Fix downgrade protection with standard conforming strings off (Sandro "
+"Santilli)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5951\">5951</link>, "
+"Fix crash in ST_GetFaceEdges with corrupted topology (Sandro Santilli)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5947\">5947</link>, "
+"[topology] Fix crash in ST_ModEdgeHeal (Sandro Santilli)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5925\">5925</link>, "
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5946\">5946</link>, "
+"[topology] Have GetFaceContainingPoint survive EMPTY edges (Sandro Santilli)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5936\">5936</link>, "
+"[topology] Do script-based upgrade in a single transaction (Sandro Santilli)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5908\">5908</link>, "
+"[topology] Fix crash in GetFaceContainingPoint (Sandro Santilli)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5907\">5907</link>, "
+"[topology] Fix crash in TopoGeo_AddPolygon with EMPTY input (Sandro Santilli)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5922\">5922</link>, "
+"[topology] Fix crash in TopoGeo_AddLinestring with EMPTY input (Sandro "
+"Santilli)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5921\">5921</link>, "
+"Crash freeing uninitialized pointer (Arsenii Mukhin)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5912\">5912</link>, "
+"Crash on GML with xlink and no prefix (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5905\">5905</link>, "
+"Crash on deeply nested geometries (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5909\">5909</link>, "
+"ST_ValueCount crashes on empty table (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5917\">5917</link>, "
+"ST_Relate becomes unresponsive (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5923\">5923</link>, "
+"CG_ExtrudeStraightSkeleton crashes on empty polygon (LoÃ¯c Bartoletti)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5935\">5935</link>, "
+"Require GDAL 2.4 for postgis_raster and switch to GDALGetDataTypeSizeBytes "
+"(LaurenÈ›iu Nicola)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"GT-257, fix issue with xsltproc with path has spaces (LaurenÈ›iu Nicola)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5938\">5938</link>, "
+"incorrect parameter order in ST_Relate caching (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5927\">5927</link>, "
+"ST_IsCollection throwing exception (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5902\">5902</link>, "
+"ST_PointFromText cannot create geometries with M (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5943\">5943</link>, "
+"Memory leak in handling GEOS GeometryFactory (Megan Ma)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5407\">5407</link>, "
+"Use memset in place of bzero (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5082\">5082</link>, "
+"LRS proportions clamped to [0,1] (Pawel Ostrowski)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5985\">5985</link>, "
+"Fix configure issue with Debian 12 and 13 (Regina Obe, Sandro Santilli)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5991\">5991</link>, "
+"CircularString distance error (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5994\">5994</link>, "
+"Null pointer in ST_AsGeoJsonRow (Alexander Kukushkin)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5989\">5989</link>, "
+"ST_Distance error on CurvePolygon (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5962\">5962</link>, "
+"Consistent clipping of MULTI/POINT (Paul Ramsey)"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5754\">5754</link>, "
+"ST_ForcePolygonCCW reverses lines (Paul Ramsey)"
+msgstr ""
+
 #. Tag: title
 #, no-c-format
-msgid "Bug Fixes"
+msgid "PostGIS 3.5.3"
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid "2025/05/17"
 msgstr ""
 
 #. Tag: para
@@ -38520,7 +41464,7 @@ msgstr ""
 msgid ""
 "<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5818\">5818</link>, "
 "<link xlink:href=\"https://git.osgeo.org/gitea/postgis/postgis/"
-"pulls/244\">GT-244</link> Fix CG_IsSolid function (Loïc Bartoletti)"
+"pulls/244\">GT-244</link> Fix CG_IsSolid function (LoÃ¯c Bartoletti)"
 msgstr ""
 
 #. Tag: para
@@ -38602,7 +41546,7 @@ msgstr ""
 #, no-c-format
 msgid ""
 "<link xlink:href=\"https://trac.osgeo.org/postgis/ticket/5795\">#5795</"
-"link>, [topology] Fix ST_NewEdgesSplit can cause invalid topology (Björn "
+"link>, [topology] Fix ST_NewEdgesSplit can cause invalid topology (BjÃ¶rn "
 "Harrtell)"
 msgstr ""
 
@@ -38689,7 +41633,7 @@ msgstr ""
 #, no-c-format
 msgid ""
 "[topology] Speedup topology building when closing large rings with many "
-"holes (Björn Harrtell)"
+"holes (BjÃ¶rn Harrtell)"
 msgstr ""
 
 #. Tag: para
@@ -38858,7 +41802,7 @@ msgstr ""
 #, no-c-format
 msgid ""
 "<link xlink:href=\"https://github.com/postgis/postgis/pull/761\">GH-761</"
-"link>, ST_StraightSkeleton => CG_StraightSkeleton (Loïc Bartoletti)"
+"link>, ST_StraightSkeleton => CG_StraightSkeleton (LoÃ¯c Bartoletti)"
 msgstr ""
 
 #. Tag: para
@@ -38866,7 +41810,7 @@ msgstr ""
 msgid ""
 "<link xlink:href=\"https://git.osgeo.org/gitea/postgis/postgis/"
 "pulls/189\">GH-189</link>, All SFCGAL functions now use the prefix CG_, with "
-"the old ones using ST_ being deprecated. (Loïc Bartoletti)"
+"the old ones using ST_ being deprecated. (LoÃ¯c Bartoletti)"
 msgstr ""
 
 #. Tag: title
@@ -38916,7 +41860,7 @@ msgstr ""
 
 #. Tag: para
 #, no-c-format
-msgid "Add ST_HasZ/ST_HasM (Loïc Bartoletti)"
+msgid "Add ST_HasZ/ST_HasM (LoÃ¯c Bartoletti)"
 msgstr ""
 
 #. Tag: para
@@ -38925,14 +41869,14 @@ msgid ""
 "<link xlink:href=\"https://git.osgeo.org/gitea/postgis/postgis/"
 "pulls/123\">GT-123</link>, postgis_sfcgal: CG_YMonotonePartition, "
 "CG_ApproxConvexPartition, CG_GreeneApproxConvexPartition and "
-"CG_OptimalConvexPartition (Loïc Bartoletti)"
+"CG_OptimalConvexPartition (LoÃ¯c Bartoletti)"
 msgstr ""
 
 #. Tag: para
 #, no-c-format
 msgid ""
 "<link xlink:href=\"https://git.osgeo.org/gitea/postgis/postgis/"
-"pulls/156\">GT-156</link>, postgis_sfcgal: CG_Visibility (Loïc Bartoletti)"
+"pulls/156\">GT-156</link>, postgis_sfcgal: CG_Visibility (LoÃ¯c Bartoletti)"
 msgstr ""
 
 #. Tag: para
@@ -38940,7 +41884,7 @@ msgstr ""
 msgid ""
 "<link xlink:href=\"https://git.osgeo.org/gitea/postgis/postgis/"
 "pulls/157\">GT-157</link>, postgis_sfcgal: Add ST_ExtrudeStraightSkeleton "
-"(Loïc Bartoletti)"
+"(LoÃ¯c Bartoletti)"
 msgstr ""
 
 #. Tag: para
@@ -38956,7 +41900,7 @@ msgid ""
 "<link xlink:href=\"https://github.com/postgis/postgis/pull/760\">GH-760</"
 "link>, postgis_sfcgal: CG_Intersection, CG_3DIntersects, CG_Intersects, "
 "CG_Difference, CG_Union (and aggregate), CG_Triangulate, CG_Area, "
-"CG_3DDistance, CG_Distance (Loïc Bartoletti)"
+"CG_3DDistance, CG_Distance (LoÃ¯c Bartoletti)"
 msgstr ""
 
 #. Tag: para
@@ -39059,8 +42003,8 @@ msgstr ""
 msgid ""
 "<link xlink:href=\"https://github.com/postgis/postgis/pull/761\">GH-761</"
 "link>, postgis_sfcgal: Add an optional parameter to CG_StraightSkeleton (was "
-"ST_StraightSkeleton) to use m as a distance in result (Hannes Janetzek, Loïc "
-"Bartoletti)"
+"ST_StraightSkeleton) to use m as a distance in result (Hannes Janetzek, "
+"LoÃ¯c Bartoletti)"
 msgstr ""
 
 #. Tag: title
@@ -41547,11 +44491,10 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid ""
-"Keep identifiers' case (column, schema and attributes). Note that attributes "
-"in Shapefile are all UPPERCASE."
+"Preserve the case of table, schema and column names. By default, "
+"<command>shp2pgsql</command> lowercases ASCII letters in these names. UTF-8 "
+"characters outside ASCII retain their original spelling."
 msgstr ""
-"식별자의 대소문자(열, 스키마 및 속성)를 유지합니다. shapefile 안의 속성은 모"
-"두 대문자라는 점을 주의하십시오."
 
 #. Tag: para
 #, no-c-format
@@ -41921,14 +44864,18 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid ""
-"Remap identifiers to ten character names. The content of the file is lines "
-"of two symbols separated by a single white space and no trailing or leading "
-"space: VERYLONGSYMBOL SHORTONE ANOTHERVERYLONGSYMBOL SHORTER etc."
+"Remap identifiers to names of at most ten bytes. DBF field names are clipped "
+"at a character boundary. By default, <command>pgsql2shp</command> uppercases "
+"ASCII letters and preserves other characters."
 msgstr ""
-"식별자를 10문자 명칭으로 다시 매핑(remap)합니다. 해당 파일의 내용은 공백으로 "
-"구분된 두 심볼로 이루어진 복수의 행으로, 행 맨 앞과 맨 뒤에는 공백이 없어야 "
-"합니다. VERYLONGSYMBOL SHORTONE ANOTHERVERYLONGSYMBOL SHORTER 등과 같은 예가 "
-"있습니다."
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"The content of the file is lines of two symbols separated by a single white "
+"space and no trailing or leading space: VERYLONGSYMBOL SHORTONE "
+"ANOTHERVERYLONGSYMBOL SHORTER etc."
+msgstr ""
 
 #. Tag: title
 #, fuzzy, no-c-format
@@ -43437,8 +46384,11 @@ msgstr "파일명 열의 명칭을 설정합니다. -F 플래그와 함께 써�
 
 #. Tag: para
 #, no-c-format
-msgid "Wrap PostgreSQL identifiers in quotes."
-msgstr "PostgreSQL 식별자를 따옴표로 감쌉니다."
+msgid ""
+"Preserve the spelling of PostgreSQL identifiers. By default, ASCII letters "
+"in identifiers are converted to lowercase and UTF-8 characters outside ASCII "
+"retain their original spelling."
+msgstr ""
 
 #. Tag: para
 #, no-c-format
@@ -43658,6 +46608,19 @@ msgstr ""
 msgid ""
 "To make the changes sticky, set them directly on your database. You will "
 "need to re-connect to experience the new settings."
+msgstr ""
+
+#. Tag: para
+#, no-c-format
+msgid ""
+"When out-db rasters are enabled, any role that can run SQL can make the "
+"server, as the PostgreSQL operating-system user, open any path it names "
+"through GDAL. Readable files can be returned as pixel values. A GDAL or "
+"format-library bug in a crafted file can crash the backend and restart all "
+"sessions. With VSICURL or ENABLE_ALL, the server can make requests to URLs "
+"chosen by that role. Enable only the drivers you need, such as "
+"<literal>GTiff COG</literal>, and do not enable out-db rasters in databases "
+"with untrusted users."
 msgstr ""
 
 #. Tag: para
