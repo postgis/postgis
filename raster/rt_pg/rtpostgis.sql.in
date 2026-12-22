@@ -398,6 +398,18 @@ CREATE OR REPLACE FUNCTION st_makeemptyraster(rast raster)
 		END;
     $$ LANGUAGE 'plpgsql' IMMUTABLE STRICT PARALLEL SAFE;
 
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION st_makeemptyraster(geom geometry, scalex double precision, scaley double precision DEFAULT NULL)
+	RETURNS raster
+	AS 'MODULE_PATHNAME', 'RASTER_makeEmptyFromGeom'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION st_makeemptyraster(rast raster, geom geometry)
+	RETURNS raster
+	AS 'MODULE_PATHNAME', 'RASTER_makeEmptyFromRasterGeom'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE;
+
 -----------------------------------------------------------------------
 -- Constructor ST_AddBand
 -----------------------------------------------------------------------

@@ -36,11 +36,14 @@
 #include "catalog/pg_type.h" /* for INT2OID, INT4OID, FLOAT4OID, FLOAT8OID and TEXTOID */
 
 #include "rtpostgis.h"
+#include "lwgeom_pg.h"
 
 extern bool enable_outdb_rasters;
 
 /* Raster and band creation */
 Datum RASTER_makeEmpty(PG_FUNCTION_ARGS);
+Datum RASTER_makeEmptyFromGeom(PG_FUNCTION_ARGS);
+Datum RASTER_makeEmptyFromRasterGeom(PG_FUNCTION_ARGS);
 Datum RASTER_addBand(PG_FUNCTION_ARGS);
 Datum RASTER_addBandRasterArray(PG_FUNCTION_ARGS);
 Datum RASTER_addBandOutDB(PG_FUNCTION_ARGS);
@@ -126,6 +129,131 @@ RASTER_makeEmpty(PG_FUNCTION_ARGS)
 
 	SET_VARSIZE(pgraster, pgraster->size);
 	PG_RETURN_POINTER(pgraster);
+}
+
+/**
+ * Make a new empty raster aligned to the oriented envelope of a geometry
+ * at the requested pixel sizes (abs(scalex), abs(scaley) or abs(scalex)).
+ */
+PG_FUNCTION_INFO_V1(RASTER_makeEmptyFromGeom);
+Datum
+RASTER_makeEmptyFromGeom(PG_FUNCTION_ARGS)
+{
+	GSERIALIZED *gser;
+	LWGEOM *lwgeom;
+	double scalex, scaley, px, py;
+	int32_t srid;
+	rt_raster raster;
+	rt_pgraster *pgraster;
+
+	if (PG_ARGISNULL(0) || PG_ARGISNULL(1))
+		PG_RETURN_NULL();
+
+	scalex = PG_GETARG_FLOAT8(1);
+	if (!isfinite(scalex) || scalex == 0.0)
+		elog(ERROR, "ST_MakeEmptyRaster: Pixel size must be finite and non-zero");
+	px = fabs(scalex);
+
+	if (PG_NARGS() >= 3 && !PG_ARGISNULL(2))
+	{
+		scaley = PG_GETARG_FLOAT8(2);
+		if (!isfinite(scaley) || scaley == 0.0)
+			elog(ERROR, "ST_MakeEmptyRaster: Pixel size must be finite and non-zero");
+		py = fabs(scaley);
+	}
+	else
+	{
+		py = px;
+	}
+
+	gser = PG_GETARG_GSERIALIZED_P(0);
+	srid = clamp_srid(gserialized_get_srid(gser));
+	lwgeom = lwgeom_from_gserialized(gser);
+	PG_FREE_IF_COPY(gser, 0);
+	if (!lwgeom)
+		elog(ERROR, "ST_MakeEmptyRaster: Could not deserialize geometry");
+
+	raster = rt_raster_new_from_geom(lwgeom, px, py, srid);
+	lwgeom_free(lwgeom);
+	if (!raster)
+		PG_RETURN_NULL();
+
+	pgraster = rt_raster_serialize(raster);
+	rt_raster_destroy(raster);
+	if (!pgraster)
+		PG_RETURN_NULL();
+
+	SET_VARSIZE(pgraster, pgraster->size);
+	PG_RETURN_POINTER(pgraster);
+}
+
+/**
+ * Make a new empty raster aligned to the oriented envelope of a geometry
+ * using the pixel spacing and SRID of an existing template raster.
+ */
+PG_FUNCTION_INFO_V1(RASTER_makeEmptyFromRasterGeom);
+Datum
+RASTER_makeEmptyFromRasterGeom(PG_FUNCTION_ARGS)
+{
+	rt_pgraster *pgraster;
+	rt_raster template_rast;
+	GSERIALIZED *gser;
+	LWGEOM *lwgeom;
+	int32_t rast_srid, geom_srid;
+	double px, py;
+	rt_raster raster;
+	rt_pgraster *pgrtn;
+
+	pgraster = (rt_pgraster *)PG_DETOAST_DATUM_SLICE(PG_GETARG_DATUM(0), 0, sizeof(struct rt_raster_serialized_t));
+	template_rast = rt_raster_deserialize(pgraster, TRUE);
+	if (!template_rast)
+	{
+		PG_FREE_IF_COPY(pgraster, 0);
+		elog(ERROR, "ST_MakeEmptyRaster: Could not deserialize template raster");
+	}
+
+	gser = PG_GETARG_GSERIALIZED_P(1);
+	rast_srid = clamp_srid(rt_raster_get_srid(template_rast));
+	geom_srid = clamp_srid(gserialized_get_srid(gser));
+	if (rast_srid != geom_srid)
+	{
+		rt_raster_destroy(template_rast);
+		PG_FREE_IF_COPY(pgraster, 0);
+		PG_FREE_IF_COPY(gser, 1);
+		elog(ERROR,
+		     "ST_MakeEmptyRaster: Raster SRID (%d) and geometry SRID (%d) do not match",
+		     rast_srid,
+		     geom_srid);
+	}
+
+	px = hypot(rt_raster_get_x_scale(template_rast), rt_raster_get_y_skew(template_rast));
+	py = hypot(rt_raster_get_x_skew(template_rast), rt_raster_get_y_scale(template_rast));
+	rt_raster_destroy(template_rast);
+	PG_FREE_IF_COPY(pgraster, 0);
+
+	if (!isfinite(px) || !isfinite(py) || px <= 0.0 || py <= 0.0)
+	{
+		PG_FREE_IF_COPY(gser, 1);
+		elog(ERROR, "ST_MakeEmptyRaster: Template raster pixel size must be finite and positive");
+	}
+
+	lwgeom = lwgeom_from_gserialized(gser);
+	PG_FREE_IF_COPY(gser, 1);
+	if (!lwgeom)
+		elog(ERROR, "ST_MakeEmptyRaster: Could not deserialize geometry");
+
+	raster = rt_raster_new_from_geom(lwgeom, px, py, rast_srid);
+	lwgeom_free(lwgeom);
+	if (!raster)
+		PG_RETURN_NULL();
+
+	pgrtn = rt_raster_serialize(raster);
+	rt_raster_destroy(raster);
+	if (!pgrtn)
+		PG_RETURN_NULL();
+
+	SET_VARSIZE(pgrtn, pgrtn->size);
+	PG_RETURN_POINTER(pgrtn);
 }
 
 /**

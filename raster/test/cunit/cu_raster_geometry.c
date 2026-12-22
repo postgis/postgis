@@ -813,6 +813,90 @@ test_raster_extent_bounds_limit(void)
 	cu_free_raster(rast);
 }
 
+static void
+test_raster_new_from_geom(void)
+{
+	LWGEOM *geom;
+	rt_raster rast;
+	double px, py;
+
+	/* Axis-aligned 10x4 rectangle at 2x1 pixel spacing */
+	geom = lwgeom_from_wkt("POLYGON((10 20, 20 20, 20 24, 10 24, 10 20))", LW_PARSER_CHECK_NONE);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(geom);
+	rast = rt_raster_new_from_geom(geom, 2.0, 1.0, 4326);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(rast);
+	CU_ASSERT_EQUAL(rt_raster_get_width(rast), 5);
+	CU_ASSERT_EQUAL(rt_raster_get_height(rast), 4);
+	CU_ASSERT_EQUAL(rt_raster_get_srid(rast), 4326);
+	CU_ASSERT_DOUBLE_EQUAL(rt_raster_get_x_offset(rast), 10.0, 1e-12);
+	CU_ASSERT_DOUBLE_EQUAL(rt_raster_get_y_offset(rast), 24.0, 1e-12);
+	CU_ASSERT_DOUBLE_EQUAL(rt_raster_get_x_scale(rast), 2.0, 1e-12);
+	CU_ASSERT_DOUBLE_EQUAL(rt_raster_get_y_scale(rast), -1.0, 1e-12);
+	CU_ASSERT_DOUBLE_EQUAL(rt_raster_get_x_skew(rast), 0.0, 1e-12);
+	CU_ASSERT_DOUBLE_EQUAL(rt_raster_get_y_skew(rast), 0.0, 1e-12);
+	cu_free_raster(rast);
+	lwgeom_free(geom);
+
+	/* 30-degree rotated 20x10 rectangle in large UTM coordinates */
+	{
+		double c = cos(M_PI / 6.0), s = sin(M_PI / 6.0);
+		double ox = 735000.0, oy = 4605000.0;
+		char wkt[256];
+		snprintf(wkt,
+			 sizeof(wkt),
+			 "POLYGON((%.9f %.9f, %.9f %.9f, %.9f %.9f, %.9f %.9f, %.9f %.9f))",
+			 ox,
+			 oy,
+			 ox + 20.0 * c,
+			 oy + 20.0 * s,
+			 ox + 20.0 * c - 10.0 * s,
+			 oy + 20.0 * s + 10.0 * c,
+			 ox - 10.0 * s,
+			 oy + 10.0 * c,
+			 ox,
+			 oy);
+		geom = lwgeom_from_wkt(wkt, LW_PARSER_CHECK_NONE);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(geom);
+		rast = rt_raster_new_from_geom(geom, 1.5, 2.0, 32637);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(rast);
+		CU_ASSERT_EQUAL(rt_raster_get_width(rast), 13);
+		CU_ASSERT_EQUAL(rt_raster_get_height(rast), 5);
+		px = hypot(rt_raster_get_x_scale(rast), rt_raster_get_y_skew(rast));
+		py = hypot(rt_raster_get_x_skew(rast), rt_raster_get_y_scale(rast));
+		CU_ASSERT_DOUBLE_EQUAL(px, 1.5, 1e-9);
+		CU_ASSERT_DOUBLE_EQUAL(py, 2.0, 1e-9);
+		CU_ASSERT_TRUE(rt_raster_get_x_scale(rast) > 0.0);
+		CU_ASSERT_TRUE(rt_raster_get_y_scale(rast) < 0.0);
+		cu_free_raster(rast);
+		lwgeom_free(geom);
+	}
+
+	/* Empty, degenerate, and sub-pixel geometries return 0x0 */
+	geom = lwgeom_from_wkt("POLYGON EMPTY", LW_PARSER_CHECK_NONE);
+	rast = rt_raster_new_from_geom(geom, 1.0, 1.0, 0);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(rast);
+	CU_ASSERT_EQUAL(rt_raster_get_width(rast), 0);
+	CU_ASSERT_EQUAL(rt_raster_get_height(rast), 0);
+	cu_free_raster(rast);
+	lwgeom_free(geom);
+
+	geom = lwgeom_from_wkt("LINESTRING(0 0, 10 10)", LW_PARSER_CHECK_NONE);
+	rast = rt_raster_new_from_geom(geom, 1.0, 1.0, 0);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(rast);
+	CU_ASSERT_EQUAL(rt_raster_get_width(rast), 0);
+	CU_ASSERT_EQUAL(rt_raster_get_height(rast), 0);
+	cu_free_raster(rast);
+	lwgeom_free(geom);
+
+	geom = lwgeom_from_wkt("POLYGON((0 0, 0.5 0, 0.5 5, 0 5, 0 0))", LW_PARSER_CHECK_NONE);
+	rast = rt_raster_new_from_geom(geom, 1.0, 1.0, 0);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(rast);
+	CU_ASSERT_EQUAL(rt_raster_get_width(rast), 0);
+	CU_ASSERT_EQUAL(rt_raster_get_height(rast), 0);
+	cu_free_raster(rast);
+	lwgeom_free(geom);
+}
+
 /* register tests */
 void raster_geometry_suite_setup(void);
 void raster_geometry_suite_setup(void)
@@ -828,5 +912,6 @@ void raster_geometry_suite_setup(void)
 	PG_ADD_TEST(suite, test_raster_perimeter);
 	PG_ADD_TEST(suite, test_raster_pixel_as_polygon);
 	PG_ADD_TEST(suite, test_raster_get_pixel_bilinear);
+	PG_ADD_TEST(suite, test_raster_new_from_geom);
 }
 

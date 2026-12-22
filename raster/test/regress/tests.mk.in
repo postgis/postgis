@@ -116,6 +116,7 @@ RASTER_TEST_UTILITY = \
 	$(top_srcdir)/raster/test/regress/rt_asrasteragg \
 	$(top_srcdir)/raster/test/regress/rt_dumpvalues \
 	$(top_srcdir)/raster/test/regress/rt_makeemptycoverage \
+	$(top_srcdir)/raster/test/regress/rt_makeemptyraster_geom \
 	$(top_srcdir)/raster/test/regress/rt_createoverview
 
 RASTER_TEST_MAPALGEBRA = \

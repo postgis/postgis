@@ -1643,3 +1643,290 @@ rt_raster_gdal_polygonize(
 
 	return pols;
 }
+
+/******************************************************************************
+ * rt_raster_new_from_geom()
+ ******************************************************************************/
+
+static bool
+_rti_extract_ortho_rect(const LWGEOM *geom, POINT2D p[4])
+{
+	const LWPOLY *poly;
+	const POINTARRAY *ring;
+	POINT2D p4;
+	double dx[4], dy[4], len[4];
+	double max_len = 0.0;
+
+	if (geom->type != POLYGONTYPE)
+		return false;
+
+	poly = lwgeom_as_lwpoly(geom);
+	if (!poly || poly->nrings != 1 || !poly->rings[0] || poly->rings[0]->npoints != 5)
+		return false;
+
+	ring = poly->rings[0];
+	for (int i = 0; i < 4; i++)
+	{
+		getPoint2d_p(ring, i, &p[i]);
+		if (!isfinite(p[i].x) || !isfinite(p[i].y))
+			return false;
+	}
+	getPoint2d_p(ring, 4, &p4);
+	if (!isfinite(p4.x) || !isfinite(p4.y))
+		return false;
+
+	for (int i = 0; i < 4; i++)
+	{
+		int next = (i + 1) % 4;
+		dx[i] = p[next].x - p[i].x;
+		dy[i] = p[next].y - p[i].y;
+		len[i] = hypot(dx[i], dy[i]);
+		if (!isfinite(len[i]) || len[i] <= 0.0)
+			return false;
+		if (len[i] > max_len)
+			max_len = len[i];
+	}
+
+	if (hypot(p4.x - p[0].x, p4.y - p[0].y) > 1e-9 * max_len)
+		return false;
+	if (fabs(len[0] - len[2]) > 1e-7 * max_len || fabs(len[1] - len[3]) > 1e-7 * max_len)
+		return false;
+	/* Three right angles with equal opposite sides guarantee a rectangle. */
+	for (int i = 0; i < 3; i++)
+	{
+		int next = (i + 1) % 4;
+		if (fabs(dx[i] * dx[next] + dy[i] * dy[next]) > 1e-7 * len[i] * len[next])
+			return false;
+	}
+
+	return true;
+}
+
+static int
+_rti_oriented_rect_corners(const LWGEOM *geom, POINT2D p[4])
+{
+	GEOSContextHandle_t ctx;
+	GEOSGeometry *g_in;
+	GEOSGeometry *g_rect;
+	int g_type;
+	LWGEOM *rect_geom;
+	const LWPOLY *poly;
+	const POINTARRAY *ring;
+
+	if (_rti_extract_ortho_rect(geom, p))
+		return 1;
+
+	lwgeom_geos_init(rtinfo);
+	ctx = lwgeom_geos_context();
+	g_in = LWGEOM2GEOS(geom, 0);
+	if (!g_in)
+	{
+		rterror("rt_raster_new_from_geom: Could not convert geometry to GEOS");
+		return -1;
+	}
+
+	g_rect = GEOSMinimumRotatedRectangle_r(ctx, g_in);
+	GEOSGeom_destroy_r(ctx, g_in);
+	if (!g_rect)
+	{
+		rterror("rt_raster_new_from_geom: Could not compute oriented envelope");
+		return -1;
+	}
+
+	g_type = GEOSGeomTypeId_r(ctx, g_rect);
+	if (g_type != GEOS_POLYGON)
+	{
+		GEOSGeom_destroy_r(ctx, g_rect);
+		return 0;
+	}
+
+	rect_geom = GEOS2LWGEOM(g_rect, 0);
+	GEOSGeom_destroy_r(ctx, g_rect);
+	if (!rect_geom)
+	{
+		rterror("rt_raster_new_from_geom: Could not convert oriented envelope from GEOS");
+		return -1;
+	}
+
+	poly = lwgeom_as_lwpoly(rect_geom);
+	if (!poly || poly->nrings < 1 || !poly->rings[0] || poly->rings[0]->npoints != 5)
+	{
+		lwgeom_free(rect_geom);
+		return 0;
+	}
+
+	ring = poly->rings[0];
+	for (int i = 0; i < 4; i++)
+	{
+		getPoint2d_p(ring, i, &p[i]);
+		if (!isfinite(p[i].x) || !isfinite(p[i].y))
+		{
+			lwgeom_free(rect_geom);
+			rterror("rt_raster_new_from_geom: Non-finite coordinate in oriented envelope");
+			return -1;
+		}
+	}
+	lwgeom_free(rect_geom);
+	return 1;
+}
+
+static rt_raster
+_rti_empty_raster_with_transform(double ipx,
+				 double ipy,
+				 double scalex,
+				 double scaley,
+				 double skewx,
+				 double skewy,
+				 int32_t srid)
+{
+	rt_raster raster = rt_raster_new(0, 0);
+	if (!raster)
+		return NULL;
+	rt_raster_set_scale(raster, scalex == 0.0 ? 0.0 : scalex, scaley == 0.0 ? 0.0 : scaley);
+	rt_raster_set_skews(raster, skewx == 0.0 ? 0.0 : skewx, skewy == 0.0 ? 0.0 : skewy);
+	rt_raster_set_offsets(raster, ipx == 0.0 ? 0.0 : ipx, ipy == 0.0 ? 0.0 : ipy);
+	rt_raster_set_srid(raster, srid);
+	return raster;
+}
+
+rt_raster
+rt_raster_new_from_geom(const LWGEOM *geom, double px, double py, int32_t srid)
+{
+	POINT2D p[4];
+	int rc;
+	double dx0, dy0, l0, dx1, dy1, l1;
+	double ux, uy, vx, vy;
+	double ox, oy, min_u = 0.0, max_u = 0.0, min_v = 0.0, max_v = 0.0;
+	double len_u, len_v, raw_w, raw_h;
+	double scalex, scaley, skewx, skewy, ipx, ipy;
+	uint32_t width, height;
+	rt_raster raster;
+
+	if (!geom)
+	{
+		rterror("rt_raster_new_from_geom: Geometry must not be NULL");
+		return NULL;
+	}
+	if (!isfinite(px) || !isfinite(py) || px <= 0.0 || py <= 0.0)
+	{
+		rterror("rt_raster_new_from_geom: Pixel sizes must be finite and positive");
+		return NULL;
+	}
+
+	if (lwgeom_is_empty(geom))
+		return _rti_empty_raster_with_transform(0.0, 0.0, px, -py, 0.0, 0.0, srid);
+
+	rc = _rti_oriented_rect_corners(geom, p);
+	if (rc < 0)
+		return NULL;
+	if (rc == 0)
+		return _rti_empty_raster_with_transform(0.0, 0.0, px, -py, 0.0, 0.0, srid);
+
+	dx0 = p[1].x - p[0].x;
+	dy0 = p[1].y - p[0].y;
+	l0 = hypot(dx0, dy0);
+	dx1 = p[2].x - p[1].x;
+	dy1 = p[2].y - p[1].y;
+	l1 = hypot(dx1, dy1);
+	if (!isfinite(l0) || !isfinite(l1) || l0 <= 0.0 || l1 <= 0.0)
+		return _rti_empty_raster_with_transform(0.0, 0.0, px, -py, 0.0, 0.0, srid);
+
+	/* Prefer the longer edge; for near-squares prefer the edge closer to +X. */
+	if (fabs(l0 - l1) <= 1e-9 * fmax(l0, l1))
+	{
+		if (fabs(dx1) / l1 > fabs(dx0) / l0)
+		{
+			ux = dx1 / l1;
+			uy = dy1 / l1;
+		}
+		else
+		{
+			ux = dx0 / l0;
+			uy = dy0 / l0;
+		}
+	}
+	else if (l1 > l0)
+	{
+		ux = dx1 / l1;
+		uy = dy1 / l1;
+	}
+	else
+	{
+		ux = dx0 / l0;
+		uy = dy0 / l0;
+	}
+
+	/* Keep image right-side up: column axis points into the right half-plane. */
+	if (ux < -1e-12 || (fabs(ux) <= 1e-12 && uy < 0.0))
+	{
+		ux = -ux;
+		uy = -uy;
+	}
+	if (fabs(ux) <= 1e-15)
+		ux = 0.0;
+	if (fabs(uy) <= 1e-15)
+		uy = 0.0;
+
+	/* Downward image axis gives determinant ux*vy - uy*vx = -1 (matches north-up). */
+	vx = uy;
+	vy = -ux;
+
+	/* Subtract p[0] before projecting to avoid cancellation in large CRS coordinates. */
+	ox = p[0].x;
+	oy = p[0].y;
+	for (int i = 1; i < 4; i++)
+	{
+		double dx = p[i].x - ox;
+		double dy = p[i].y - oy;
+		double cu = dx * ux + dy * uy;
+		double cv = dx * vx + dy * vy;
+		if (cu < min_u)
+			min_u = cu;
+		if (cu > max_u)
+			max_u = cu;
+		if (cv < min_v)
+			min_v = cv;
+		if (cv > max_v)
+			max_v = cv;
+	}
+
+	len_u = max_u - min_u;
+	len_v = max_v - min_v;
+	raw_w = floor(len_u / px);
+	raw_h = floor(len_v / py);
+	if (!isfinite(raw_w) || !isfinite(raw_h) || raw_w > 65535.0 || raw_h > 65535.0)
+	{
+		rterror("Dimensions requested exceed the maximum (65535 x 65535) permitted for a raster");
+		return NULL;
+	}
+
+	scalex = px * ux;
+	skewy = px * uy;
+	skewx = py * vx;
+	scaley = py * vy;
+
+	if (raw_w < 1.0 || raw_h < 1.0)
+	{
+		ipx = ox + min_u * ux + min_v * vx;
+		ipy = oy + min_u * uy + min_v * vy;
+		return _rti_empty_raster_with_transform(ipx, ipy, scalex, scaley, skewx, skewy, srid);
+	}
+
+	width = (uint32_t)raw_w;
+	height = (uint32_t)raw_h;
+	/* Center the floored pixel grid symmetrically inside [min_u, max_u] x [min_v, max_v]. */
+	double u0 = min_u + 0.5 * (len_u - (double)width * px);
+	double v0 = min_v + 0.5 * (len_v - (double)height * py);
+	ipx = ox + u0 * ux + v0 * vx;
+	ipy = oy + u0 * uy + v0 * vy;
+
+	raster = rt_raster_new(width, height);
+	if (!raster)
+		return NULL;
+
+	rt_raster_set_scale(raster, scalex == 0.0 ? 0.0 : scalex, scaley == 0.0 ? 0.0 : scaley);
+	rt_raster_set_skews(raster, skewx == 0.0 ? 0.0 : skewx, skewy == 0.0 ? 0.0 : skewy);
+	rt_raster_set_offsets(raster, ipx == 0.0 ? 0.0 : ipx, ipy == 0.0 ? 0.0 : ipy);
+	rt_raster_set_srid(raster, srid);
+	return raster;
+}
