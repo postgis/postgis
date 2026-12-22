@@ -3819,3 +3819,249 @@ rt_raster_from_two_rasters(rt_raster rast1,
 	*rtnraster = raster;
 	return true;
 }
+
+typedef struct rt_burn_band_t {
+	rt_band band;
+	double nodataval;
+	bool hasnodata;
+} rt_burn_band;
+
+static bool
+rt_raster_burn_pixel_bands(const rt_burn_band *targets,
+			   uint32_t nvals,
+			   int rx,
+			   int ry,
+			   const double *vals,
+			   const bool *val_is_null,
+			   bool keep_nodata)
+{
+	for (uint32_t b = 0; b < nvals; b++)
+	{
+		if (keep_nodata && targets[b].hasnodata)
+		{
+			double cur = 0.0;
+			bool cur_nodata = false;
+			if (!rt_band_get_pixel(targets[b].band, rx, ry, &cur, &cur_nodata))
+				return false;
+			if (cur_nodata)
+				continue;
+		}
+
+		if (val_is_null[b])
+		{
+			if (targets[b].hasnodata &&
+			    !rt_band_set_pixel(targets[b].band, rx, ry, targets[b].nodataval, NULL))
+				return false;
+			continue;
+		}
+
+		if (!rt_band_set_pixel(targets[b].band, rx, ry, vals[b], NULL))
+			return false;
+	}
+	return true;
+}
+
+static bool
+rt_raster_apply_burn_mask(rt_raster rast,
+			  rt_raster mask,
+			  int ox,
+			  int oy,
+			  int x0,
+			  int y0,
+			  int x1,
+			  int y1,
+			  uint32_t nvals,
+			  const double *vals,
+			  const bool *val_is_null,
+			  bool keep_nodata)
+{
+	rt_band maskband = rt_raster_get_band(mask, 0);
+	uint16_t mw = rt_raster_get_width(mask);
+	const uint8_t *maskdata = NULL;
+	rt_burn_band *targets = NULL;
+
+	if (!maskband)
+	{
+		rterror("rt_raster_burn_geom: Could not get mask band");
+		return false;
+	}
+
+	if (rt_band_get_isnodata_flag(maskband))
+		return true;
+
+	targets = rtalloc(sizeof(rt_burn_band) * nvals);
+	if (!targets)
+	{
+		rterror("rt_raster_burn_geom: Out of memory");
+		return false;
+	}
+
+	for (uint32_t b = 0; b < nvals; b++)
+	{
+		targets[b].band = rt_raster_get_band(rast, (int)b);
+		if (!targets[b].band)
+		{
+			rtdealloc(targets);
+			rterror("rt_raster_burn_geom: Could not get band %u", b);
+			return false;
+		}
+		targets[b].hasnodata = rt_band_get_hasnodata_flag(targets[b].band) != 0;
+		targets[b].nodataval = 0.0;
+		if (targets[b].hasnodata)
+			rt_band_get_nodata(targets[b].band, &targets[b].nodataval);
+	}
+
+	if (rt_band_get_pixtype(maskband) == PT_8BUI && !rt_band_is_offline(maskband))
+		maskdata = (const uint8_t *)rt_band_get_data(maskband);
+
+	for (int my = y0; my < y1; my++)
+	{
+		int ry = my + oy;
+		LW_ON_INTERRUPT({
+			rtdealloc(targets);
+			return false;
+		});
+
+		for (int mx = x0; mx < x1; mx++)
+		{
+			bool burn = false;
+			if (maskdata)
+				burn = maskdata[(size_t)my * mw + (size_t)mx] != 0;
+			else
+			{
+				double mval = 0.0;
+				bool mnodata = false;
+				if (!rt_band_get_pixel(maskband, mx, my, &mval, &mnodata))
+				{
+					rtdealloc(targets);
+					return false;
+				}
+				burn = !mnodata && mval != 0.0;
+			}
+
+			if (burn &&
+			    !rt_raster_burn_pixel_bands(targets, nvals, mx + ox, ry, vals, val_is_null, keep_nodata))
+			{
+				rtdealloc(targets);
+				return false;
+			}
+		}
+	}
+
+	rtdealloc(targets);
+	return true;
+}
+
+bool
+rt_raster_burn_geom(rt_raster rast,
+		    const unsigned char *wkb,
+		    uint32_t wkb_len,
+		    uint32_t nvals,
+		    const double *vals,
+		    const bool *val_is_null,
+		    bool keep_nodata,
+		    bool touched)
+{
+	uint16_t num_bands;
+	uint16_t rw;
+	uint16_t rh;
+	double gt[6] = {0};
+	double igt[6] = {0};
+	char *opts[] = {"ALL_TOUCHED=TRUE", NULL};
+	rt_raster mask = NULL;
+	uint16_t mw;
+	uint16_t mh;
+	double fx = 0.0;
+	double fy = 0.0;
+	int ox;
+	int oy;
+	int x0;
+	int y0;
+	int x1;
+	int y1;
+	bool ok;
+
+	if (!rast || !wkb || wkb_len == 0 || nvals == 0 || !vals || !val_is_null)
+	{
+		rterror("rt_raster_burn_geom: Invalid arguments");
+		return false;
+	}
+
+	num_bands = rt_raster_get_num_bands(rast);
+	if (nvals > num_bands)
+	{
+		rterror("rt_raster_burn_geom: Number of values (%u) exceeds raster band count (%u)", nvals, num_bands);
+		return false;
+	}
+
+	rw = rt_raster_get_width(rast);
+	rh = rt_raster_get_height(rast);
+	if (rw == 0 || rh == 0)
+		return true;
+
+	rt_raster_get_geotransform_matrix(rast, gt);
+	if (!rt_raster_get_inverse_geotransform_matrix(NULL, gt, igt))
+		return false;
+
+	mask = rt_raster_gdal_rasterize(wkb,
+					wkb_len,
+					NULL,
+					0,
+					NULL,
+					NULL,
+					NULL,
+					NULL,
+					NULL,
+					NULL,
+					NULL,
+					&gt[1],
+					&gt[5],
+					NULL,
+					NULL,
+					&gt[0],
+					&gt[3],
+					&gt[2],
+					&gt[4],
+					touched ? opts : NULL);
+	if (!mask)
+		return false;
+
+	if (rt_raster_is_empty(mask))
+	{
+		rt_raster_destroy_with_bands(mask);
+		return true;
+	}
+
+	mw = rt_raster_get_width(mask);
+	mh = rt_raster_get_height(mask);
+
+	if (!rt_raster_geopoint_to_cell(rast, mask->ipX, mask->ipY, &fx, &fy, igt))
+	{
+		rt_raster_destroy_with_bands(mask);
+		return false;
+	}
+
+	/* Avoid signed overflow in llround/int when geometry lies far outside rast. */
+	if (!isfinite(fx) || !isfinite(fy) || fx < -((double)mw + 1.0) || fx > (double)rw + 1.0 ||
+	    fy < -((double)mh + 1.0) || fy > (double)rh + 1.0)
+	{
+		rt_raster_destroy_with_bands(mask);
+		return true;
+	}
+
+	ox = (int)llround(fx);
+	oy = (int)llround(fy);
+	x0 = ox < 0 ? -ox : 0;
+	y0 = oy < 0 ? -oy : 0;
+	x1 = (ox + (int)mw > (int)rw) ? (int)rw - ox : (int)mw;
+	y1 = (oy + (int)mh > (int)rh) ? (int)rh - oy : (int)mh;
+	if (x0 >= x1 || y0 >= y1)
+	{
+		rt_raster_destroy_with_bands(mask);
+		return true;
+	}
+
+	ok = rt_raster_apply_burn_mask(rast, mask, ox, oy, x0, y0, x1, y1, nvals, vals, val_is_null, keep_nodata);
+	rt_raster_destroy_with_bands(mask);
+	return ok;
+}

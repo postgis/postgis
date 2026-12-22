@@ -189,3 +189,9 @@ For ./postgis:
   the SQL ST_Distance(geometry) maps to the C function
   ST_Distance(PG_FUNCTION_ARG)
 - C utility functions should be prefixed with pgis_ (lower case)
+
+For SQL functions and aggregates:
+
+- Follow the aggregate-first naming rules in
+  [API Compatibility](release/api.md#sql-aggregates-and-naming); avoid `*Agg`
+  suffixes for new SQL functions.

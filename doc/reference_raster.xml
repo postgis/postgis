@@ -1943,7 +1943,7 @@ FROM ST_AsRaster(
             <!-- Optionally add a "See Also" section -->
             <refsection>
                 <title>See Also</title>
-                <para><xref linkend="RT_ST_BandPixelType"/>, <xref linkend="ST_Buffer"/>, <xref linkend="RT_ST_GDALDrivers"/>, <xref linkend="RT_ST_AsGDALRaster"/>, <xref linkend="RT_ST_AsPNG"/>, <xref linkend="RT_ST_AsJPEG"/>, <xref linkend="RT_ST_SRID"/>, <xref linkend="RT_ST_Union"/></para>
+                <para><xref linkend="RT_ST_BandPixelType"/>, <xref linkend="ST_Buffer"/>, <xref linkend="RT_ST_GDALDrivers"/>, <xref linkend="RT_ST_AsGDALRaster"/>, <xref linkend="RT_ST_AsPNG"/>, <xref linkend="RT_ST_AsJPEG"/>, <xref linkend="RT_ST_SRID"/>, <xref linkend="RT_ST_Union"/>, <xref linkend="RT_ST_Draw"/></para>
             </refsection>
         </refentry>
 
@@ -6507,7 +6507,177 @@ FROM aligned;</programlisting>
                 <para>
                     <xref linkend="RT_ST_Value"/>,
                     <xref linkend="RT_ST_SetValue"/>,
+                    <xref linkend="RT_ST_Draw"/>,
                     <xref linkend="RT_ST_PixelAsPolygons"/>
+                </para>
+            </refsection>
+        </refentry>
+
+        <refentry xml:id="RT_ST_Draw">
+            <refnamediv>
+                <refname>ST_Draw</refname>
+                <refpurpose>Aggregate. Burns a sequence of geometries onto a raster in order.</refpurpose>
+            </refnamediv>
+
+            <refsynopsisdiv>
+                <funcsynopsis>
+                    <funcprototype>
+                        <funcdef>raster <function>ST_Draw</function></funcdef>
+                        <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                        <paramdef><type>geometry </type> <parameter>geom</parameter></paramdef>
+                        <paramdef><type>double precision[] </type> <parameter>band_values</parameter></paramdef>
+                    </funcprototype>
+
+                    <funcprototype>
+                        <funcdef>raster <function>ST_Draw</function></funcdef>
+                        <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                        <paramdef><type>geometry </type> <parameter>geom</parameter></paramdef>
+                        <paramdef><type>double precision[] </type> <parameter>band_values</parameter></paramdef>
+                        <paramdef><type>boolean </type> <parameter>keep_nodata</parameter></paramdef>
+                    </funcprototype>
+
+                    <funcprototype>
+                        <funcdef>raster <function>ST_Draw</function></funcdef>
+                        <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                        <paramdef><type>geometry </type> <parameter>geom</parameter></paramdef>
+                        <paramdef><type>double precision[] </type> <parameter>band_values</parameter></paramdef>
+                        <paramdef><type>boolean </type> <parameter>keep_nodata</parameter></paramdef>
+                        <paramdef><type>boolean </type> <parameter>touched</parameter></paramdef>
+                    </funcprototype>
+
+                    <funcprototype>
+                        <funcdef>raster <function>ST_Draw</function></funcdef>
+                        <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                        <paramdef><type>geometry </type> <parameter>geom</parameter></paramdef>
+                        <paramdef><type>double precision </type> <parameter>value</parameter></paramdef>
+                    </funcprototype>
+
+                    <funcprototype>
+                        <funcdef>raster <function>ST_Draw</function></funcdef>
+                        <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                        <paramdef><type>geometry </type> <parameter>geom</parameter></paramdef>
+                        <paramdef><type>double precision </type> <parameter>value</parameter></paramdef>
+                        <paramdef><type>boolean </type> <parameter>keep_nodata</parameter></paramdef>
+                    </funcprototype>
+
+                    <funcprototype>
+                        <funcdef>raster <function>ST_Draw</function></funcdef>
+                        <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                        <paramdef><type>geometry </type> <parameter>geom</parameter></paramdef>
+                        <paramdef><type>double precision </type> <parameter>value</parameter></paramdef>
+                        <paramdef><type>boolean </type> <parameter>keep_nodata</parameter></paramdef>
+                        <paramdef><type>boolean </type> <parameter>touched</parameter></paramdef>
+                    </funcprototype>
+                </funcsynopsis>
+            </refsynopsisdiv>
+
+            <refsection>
+                <title>Description</title>
+                <para>
+                    Aggregate that initializes a mutable canvas from the first non-NULL
+                    <varname>rast</varname> and burns each row's <varname>geom</varname> onto it
+                    in input order (painter's algorithm). Use an <literal>ORDER BY</literal> clause
+                    inside the aggregate call to control draw order when geometries overlap, or
+                    <literal>GROUP BY</literal> to render independent canvases per group.
+                </para>
+                <para>
+                    The scalar <varname>value</varname> overloads write band 1 (a
+                    <literal>NULL</literal> <varname>value</varname> writes band 1's NODATA value).
+                    The array <varname>band_values</varname> overloads burn the first
+                    <literal>array_length(band_values, 1)</literal> bands in one pass; each
+                    <literal>NULL</literal> element writes that band's NODATA value (or skips the
+                    band when no NODATA value is defined). Pixels outside <varname>rast</varname>
+                    are clipped automatically.
+                </para>
+                <para>
+                    If <varname>keep_nodata</varname> is TRUE (default FALSE), existing NODATA
+                    pixels in a band are left unchanged. If <varname>touched</varname> is TRUE
+                    (default FALSE), every pixel touched by <varname>geom</varname> is burned
+                    (<literal>ALL_TOUCHED=TRUE</literal>). Both <varname>rast</varname> and
+                    <varname>geom</varname> must share the same SRID. Rows with a
+                    <literal>NULL</literal> <varname>rast</varname> before state initialization are
+                    ignored; rows with <literal>NULL</literal> or empty <varname>geom</varname> or
+                    <literal>NULL</literal>/empty <varname>band_values</varname> are skipped.
+                    Returns <literal>NULL</literal> if no non-NULL <varname>rast</varname> is seen.
+                </para>
+
+                <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+            </refsection>
+
+            <refsection>
+                <title>Examples</title>
+                <para>Draw a single polygon onto band 1 of a raster.</para>
+                <programlisting language="sql">WITH canvas AS (
+    SELECT ST_AddBand(
+        ST_MakeEmptyRaster(4, 4, 0, 0, 1, -1, 0, 0, 0),
+        1, '8BUI', 0, 0
+    ) AS rast
+)
+SELECT ST_DumpValues(
+    ST_Draw(rast, ST_MakeEnvelope(1, -3, 3, -1, 0), 99),
+    1, false
+)
+FROM canvas;</programlisting>
+<screen role="text-primary">               st_dumpvalues
+-------------------------------------------
+ {{0,0,0,0},{0,99,99,0},{0,99,99,0},{0,0,0,0}}</screen>
+
+                <para>Paint overlapping features onto a 3-band canvas in <literal>z</literal> order so later layers overwrite earlier ones.</para>
+                <programlisting language="sql">WITH canvas AS (
+    SELECT ST_AddBand(
+        ST_MakeEmptyRaster(4, 4, 0, 0, 1, -1, 0, 0, 0),
+        ARRAY[
+            ROW(1, '8BUI', 0, 0),
+            ROW(2, '8BUI', 0, 0),
+            ROW(3, '8BUI', 0, 0)
+        ]::addbandarg[]
+    ) AS rast
+), layers(z, geom, rgb) AS (
+    VALUES
+        (1, ST_MakeEnvelope(0, -4, 4, 0, 0), ARRAY[10, 20, 30]::double precision[]),
+        (2, ST_MakeEnvelope(1, -3, 3, -1, 0), ARRAY[200, 100, 50]::double precision[])
+)
+SELECT
+    ST_Value(r, 1, 1, 1) AS bg_r,
+    ST_Value(r, 1, 2, 2) AS fg_r,
+    ST_Value(r, 2, 2, 2) AS fg_g,
+    ST_Value(r, 3, 2, 2) AS fg_b
+FROM (
+    SELECT ST_Draw(c.rast, l.geom, l.rgb ORDER BY l.z) AS r
+    FROM canvas c, layers l
+) foo;</programlisting>
+<screen role="text-primary"> bg_r | fg_r | fg_g | fg_b
+------+------+------+------
+   10 |  200 |  100 |   50</screen>
+
+                <para>Render separate rasters per group with <literal>GROUP BY</literal>.</para>
+                <programlisting language="sql">WITH canvas AS (
+    SELECT ST_AddBand(
+        ST_MakeEmptyRaster(3, 3, 0, 0, 1, -1, 0, 0, 0),
+        1, '8BUI', 1, 0
+    ) AS rast
+), shapes(grp, geom, val) AS (
+    VALUES
+        ('left',  ST_MakeEnvelope(0, -3, 1, 0, 0), 10),
+        ('right', ST_MakeEnvelope(2, -3, 3, 0, 0), 20)
+)
+SELECT grp, ST_DumpValues(ST_Draw(c.rast, s.geom, s.val), 1, false)
+FROM canvas c, shapes s
+GROUP BY grp
+ORDER BY grp;</programlisting>
+<screen role="text-primary">  grp  |         st_dumpvalues
+-------+--------------------------------
+ left  | {{10,1,1},{10,1,1},{10,1,1}}
+ right | {{1,1,20},{1,1,20},{1,1,20}}</screen>
+            </refsection>
+
+            <refsection>
+                <title>See Also</title>
+                <para>
+                    <xref linkend="RT_ST_SetValues"/>,
+                    <xref linkend="RT_ST_AsRaster"/>,
+                    <xref linkend="RT_ST_AsRasterAgg"/>,
+                    <xref linkend="RT_ST_Clip"/>
                 </para>
             </refsection>
         </refentry>
@@ -11006,14 +11176,10 @@ END;</programlisting>
 <para>Crop, single-band clipping, and all-band clipping.</para>
 <para>The figures above are generated from this section's example query.</para>
 
-<para>Crop a georeferenced 1334x1003 drone orthophoto mosaic (EPSG:32637; Keda vineyard flight by Darafei Praliaskouski, CC0) with irregular NODATA borders and two small interior NODATA holes (5,577 m² and 72 m²) to its largest interior rectangles using <xref linkend="ST_Polygon"/>, <xref linkend="ST_RemoveHoles"/>, <xref linkend="ST_MaximumInscribedRectangle"/>, <xref linkend="RT_ST_MakeEmptyRaster"/>, <xref linkend="RT_ST_ResampleToGrid"/>, and <function>ST_Clip</function>. The first panel overlays the strict zero-NODATA rectangles—axis-aligned (orange), freely oriented (cyan), and A4 <literal>sqrt(2):1</literal> landscape (magenta)—plus the larger freely oriented rectangle obtained after ignoring holes under 10,000 m² (yellow). Panels 2–4 show the zero-NODATA crops; panels 5–6 show the larger hole-ignoring crops, leaving only the small interior gaps transparent.</para>
+<para>Crop a georeferenced 1334x1003 drone orthophoto mosaic (EPSG:32637; Keda vineyard flight by Darafei Praliaskouski, CC0) with irregular NODATA borders and two small interior NODATA holes (5,577 m² and 72 m²) to its largest interior rectangles using <xref linkend="ST_Polygon"/>, <xref linkend="ST_RemoveHoles"/>, <xref linkend="ST_MaximumInscribedRectangle"/>, <xref linkend="RT_ST_MakeEmptyRaster"/>, <xref linkend="RT_ST_ResampleToGrid"/>, <xref linkend="RT_ST_Draw"/>, and <function>ST_Clip</function>. The first panel overlays the strict zero-NODATA rectangles—axis-aligned (orange), freely oriented (cyan), and A4 <literal>sqrt(2):1</literal> landscape (magenta)—plus the larger freely oriented rectangle obtained after ignoring holes under 10,000 m² (yellow). Panels 2–4 show the zero-NODATA crops; panels 5–6 show the larger hole-ignoring crops, leaving only the small interior gaps transparent.</para>
 <programlisting language="sql"><![CDATA[WITH source AS MATERIALIZED (
   -- Load the RGBA GeoTIFF and treat transparent alpha pixels (band 4 = 0) as NODATA.
   SELECT ST_SetBandNoDataValue(:visual_fixture_keda_drone_ortho, 4, 0) AS rast
-), base AS MATERIALIZED (
-  -- Mark 0 as NODATA on all four bands so overlay compositing preserves transparency.
-  SELECT ST_SetBandNoDataValue(rast, ARRAY[1,2,3,4], ARRAY[0,0,0,0]) AS rast
-  FROM source
 ), footprint AS MATERIALIZED (
   -- Vectorize the valid area and also build a copy without holes smaller than 10,000 m2.
   SELECT ST_Polygon(rast, 4) AS geom,
@@ -11024,36 +11190,27 @@ END;</programlisting>
   SELECT v.*
   FROM footprint,
     LATERAL (VALUES
-      (1,    'free-angle',             ST_MaximumInscribedRectangle(geom),                 ARRAY[20,225,240,255]),
-      (2,    'A4 (1.414:1)',           ST_MaximumInscribedRectangle(geom, sqrt(2)),        ARRAY[255,60,210,255]),
-      (3,    'axis-aligned',           ST_MaximumInscribedRectangle(geom, NULL, 0),        ARRAY[255,90,30,255]),
-      (4,    'free-angle (no holes)',  ST_MaximumInscribedRectangle(filled_geom),          ARRAY[255,220,40,255]),
-      (NULL, 'A4 (no holes)',          ST_MaximumInscribedRectangle(filled_geom, sqrt(2)), NULL::int[])
+      (1,    'free-angle',             ST_MaximumInscribedRectangle(geom),                 ARRAY[20,225,240,255]::double precision[]),
+      (2,    'A4 (1.414:1)',           ST_MaximumInscribedRectangle(geom, sqrt(2)),        ARRAY[255,60,210,255]::double precision[]),
+      (3,    'axis-aligned',           ST_MaximumInscribedRectangle(geom, NULL, 0),        ARRAY[255,90,30,255]::double precision[]),
+      (4,    'free-angle (no holes)',  ST_MaximumInscribedRectangle(filled_geom),          ARRAY[255,220,40,255]::double precision[]),
+      (NULL, 'A4 (no holes)',          ST_MaximumInscribedRectangle(filled_geom, sqrt(2)), NULL::double precision[])
     ) AS v(draw_ord, kind, geom, color)
 ), stats AS (
   -- Count valid source pixels once to calculate each crop's coverage percentage.
   SELECT ST_Count(rast, 4, true) AS total_valid
   FROM source
-), overlay_layers AS (
-  -- Rasterize the selected rectangle outlines clipped to the valid footprint over the photo.
-  SELECT 0 AS ord, base.rast FROM base
-  UNION ALL
-  SELECT r.draw_ord,
-    ST_AsRaster(
-      ST_Intersection(ST_Buffer(ST_Boundary(r.geom), 2 * ST_PixelWidth(source.rast)), footprint.geom),
-      base.rast, ARRAY['8BUI','8BUI','8BUI','8BUI'],
-      r.color, ARRAY[0,0,0,0]
-    )
-  FROM rects r, footprint, base, source
-  WHERE r.draw_ord IS NOT NULL
 ), overlay AS (
-  -- Stack the outline layers on top of the source image and clip to its envelope.
-  SELECT ST_Clip(
-    (SELECT ST_Union(rast, 'LAST' ORDER BY ord) FROM overlay_layers),
-    ST_Envelope(source.rast),
+  -- Draw the selected rectangle outlines directly onto the source image, preserving transparent pixels.
+  SELECT ST_Draw(
+    source.rast,
+    ST_Buffer(ST_Boundary(r.geom), 2 * ST_PixelWidth(source.rast)),
+    r.color,
     true
+    ORDER BY r.draw_ord
   ) AS rast
-  FROM source
+  FROM source, rects r
+  WHERE r.draw_ord IS NOT NULL
 ), rotated_crops AS (
   -- Build an upright oriented grid for each rotated rectangle and resample onto it.
   SELECT r.kind,
@@ -11100,6 +11257,7 @@ ORDER BY v.ord;]]></programlisting>
                     <para>
                         <xref linkend="RT_ST_AddBand"/>,
                         <xref linkend="RT_ST_Count"/>,
+                        <xref linkend="RT_ST_Draw"/>,
                         <xref linkend="RT_ST_MapAlgebra"/>,
                         <xref linkend="RT_ST_Intersection"/>,
                         <xref linkend="RT_ST_MakeEmptyRaster"/>,
