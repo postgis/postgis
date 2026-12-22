@@ -53,7 +53,7 @@ VISUAL_MANIFEST_VERSION = "2"
 
 def visual_fixture_paths():
     fixture_dir = Path(__file__).with_name("visual_example_fixtures")
-    return sorted(path for path in fixture_dir.iterdir() if path.suffix in {".sql", ".png"})
+    return sorted(path for path in fixture_dir.iterdir() if path.suffix in {".sql", ".png", ".tif"})
 
 
 def visual_inputs_digest(xml_file, visual_config=""):
@@ -150,7 +150,7 @@ def load_visual_fixtures():
     for path in visual_fixture_paths():
         if path.suffix == ".sql":
             fixtures[path.stem] = path.read_text(encoding="utf-8").strip()
-        elif path.suffix == ".png":
+        elif path.suffix in {".png", ".tif"}:
             image = base64.b64encode(path.read_bytes()).decode("ascii")
             fixtures[path.stem] = f"ST_FromGDALRaster(decode('{image}', 'base64'))"
     return fixtures
@@ -1800,10 +1800,17 @@ class ExampleTester:
             print(f"{key}={stats[key]}")
 
     def run_psql_query(self, database, query):
-        cmd = ["psql", "-X", "-v", "ON_ERROR_STOP=1", "-P", "null=null", "-d", database, "-c", query]
+        cmd = ["psql", "-X", "-v", "ON_ERROR_STOP=1", "-P", "null=null", "-d", database]
+        # Pass large queries (e.g. inline base64 raster fixtures) on stdin to avoid E2BIG.
+        if len(query.encode("utf-8")) > 65536:
+            cmd.append("-q")
+            psql_input = f"{query}\n" if query.rstrip().endswith(";") else f"{query}\n;\n"
+        else:
+            cmd.extend(["-c", query])
+            psql_input = None
         try:
             result = subprocess.run(
-                cmd, capture_output=True, text=True, encoding="utf-8",
+                cmd, input=psql_input, capture_output=True, text=True, encoding="utf-8",
                 env=self.psql_environment(), timeout=self.psql_subprocess_timeout(),
             )
         except subprocess.TimeoutExpired as exc:
@@ -1824,7 +1831,7 @@ class ExampleTester:
         options = env.get("PGOPTIONS", "").strip()
         settings = []
         if "postgis.gdal_enabled_drivers" not in options:
-            settings.extend(["-c", r"postgis.gdal_enabled_drivers=PNG\ WEBP"])
+            settings.extend(["-c", r"postgis.gdal_enabled_drivers=PNG\ WEBP\ GTiff"])
         if "statement_timeout" not in options:
             timeout = env.get("POSTGIS_EXAMPLETEST_STATEMENT_TIMEOUT", "60s")
             settings.extend(["-c", f"statement_timeout={timeout}"])

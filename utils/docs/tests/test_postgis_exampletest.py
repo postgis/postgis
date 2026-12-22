@@ -845,7 +845,7 @@ SELECT 'POINT(1 2)', $$LINESTRING(0 0,1 1)$$,
         tester = ExampleTester.__new__(ExampleTester)
         with mock.patch.dict(os.environ, {}, clear=True):
             env = tester.psql_environment()
-        self.assertIn("postgis.gdal_enabled_drivers=PNG", env["PGOPTIONS"])
+        self.assertIn(r"postgis.gdal_enabled_drivers=PNG\ WEBP\ GTiff", env["PGOPTIONS"])
         self.assertIn("statement_timeout=60s", env["PGOPTIONS"])
 
     def test_psql_environment_allows_timeout_override(self):
@@ -1739,6 +1739,13 @@ class VisualExampleTest(unittest.TestCase):
     def test_png_fixture_expands_to_a_raster_expression(self):
         expanded = self.tester.expand_visual_fixtures(
             "SELECT :visual_fixture_apple AS rast"
+        )
+        self.assertIn("ST_FromGDALRaster(decode('", expanded)
+        self.assertIn("', 'base64'))", expanded)
+
+    def test_tif_fixture_expands_to_a_raster_expression(self):
+        expanded = self.tester.expand_visual_fixtures(
+            "SELECT :visual_fixture_keda_drone_ortho AS rast"
         )
         self.assertIn("ST_FromGDALRaster(decode('", expanded)
         self.assertIn("', 'base64'))", expanded)

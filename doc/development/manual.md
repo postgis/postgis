@@ -103,12 +103,18 @@ Raster-returning SQL examples are also executed at build time; their exact
 pixels are embedded in the generated SVG container rather than checked in as a
 manual screenshot.
 
-For a large visual input, put its SQL expression or source PNG in
-`utils/docs/visual_example_fixtures/<name>.sql` or `<name>.png`, then reference
+For a large visual input, put its SQL expression or raster file in
+`utils/docs/visual_example_fixtures/<name>.sql`, `<name>.png`, or `<name>.tif`, then reference
 it as `:visual_fixture_<name>`. The renderer expands the token only when it
-executes or inspects the query. PNG fixtures become
-`ST_FromGDALRaster(decode(...))` expressions. Add a short sentence beside each
-fixture-backed example to state its provenance and license.
+executes or inspects the query. PNG and GeoTIFF fixtures become
+`ST_FromGDALRaster(decode(...))` expressions. Check in real geographic raster
+fixtures at `1000x1000` pixels or larger whenever the source data allows, so
+600 DPI print PDF builds stay sharp without upscaling; keep repository size
+compact with GeoTIFF compression (`COMPRESS=WEBP` or `COMPRESS=JPEG
+PHOTOMETRIC=YCBCR` for imagery, `COMPRESS=DEFLATE PREDICTOR=2` for elevation or
+categorical bands), and downscale inside the query with `ST_Resize()` only when
+a multi-frame animation or small preview needs faster rendering. Add a short
+sentence beside each fixture-backed example to state its provenance and license.
 
 Write formulas as DocBook MathML inside `equation` or `informalequation`.
 The HTML DocBook XSL transform copies MathML into the page; dblatex converts
@@ -350,3 +356,9 @@ query being run.
 Keep DocBook source readable in diffs by following the local shape of nearby
 XML: wrap long prose and SQL examples sensibly, preserve intentional indentation
 inside listings, and avoid reflowing unrelated entries in the same patch.
+
+For longer multi-CTE SQL examples (such as raster compositing, relighting, or
+multi-panel visual queries), include short `--` inline SQL comments before each
+logical step explaining what that CTE or expression computes. Clear step-by-step
+comments help readers—including newcomers and non-native English speakers—follow
+complex queries without reverse-engineering nested function calls.
