@@ -2299,7 +2299,9 @@ RASTER_union_combinefn(PG_FUNCTION_ARGS)
 	if (state1->numband > state2->numband)
 	{
 		rt_raster src_ext =
-		    (state2->numband > 0 && state2->bandarg[0].numraster > 0) ? state2->bandarg[0].raster[0] : NULL;
+		    (state2->numband > 0 && state2->bandarg[0].numraster > 0 && state2->bandarg[0].raster)
+			? state2->bandarg[0].raster[0]
+			: NULL;
 		if (!rt_raster_is_empty(src_ext))
 		{
 			rt_raster placeholder = rt_raster_clone(src_ext, 0);

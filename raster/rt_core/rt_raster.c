@@ -579,8 +579,8 @@ rt_raster_generate_new_band(rt_raster raster,
 	numbands = rt_raster_get_num_bands(raster);
 	if (numbands == oldnumbands || index == -1)
 	{
-		rterror("Could not add band to raster. Aborting");
 		rt_band_destroy(band);
+		rterror("Could not add band to raster. Aborting");
 		return -1;
 	}
 
@@ -1176,32 +1176,33 @@ rt_raster_get_envelope(rt_raster raster, rt_envelope *env)
  *
  * @return skewed raster whose extent covers unskewed extent, NULL on error
  */
-rt_raster
-rt_raster_compute_skewed_raster(rt_envelope extent, double *skew, double *scale)
+int
+rt_raster_compute_skewed_grid(rt_envelope extent,
+			      double skew[2],
+			      double scale[2],
+			      double *ulx_out,
+			      double *uly_out,
+			      int *width_out,
+			      int *height_out)
 {
 	double sx, syg, kx, ky, det;
 	double col_nums[4], row_nums[4];
 	double col_min, col_max, row_min, row_max;
 	double K1, K2, eps;
-	double ulx, uly;
-	int width, height;
-	rt_raster raster;
+	double ulx, uly, dw, dh;
 	int i;
 
 	/*
 	 * GDAL progress callbacks do not cover this local extent calculation,
 	 * so poll the registered interrupt callback in the PostGIS loop too.
 	 */
-	LW_ON_INTERRUPT(return NULL);
+	LW_ON_INTERRUPT(return -1);
 
-	if (scale == NULL || skew == NULL)
-		return NULL;
+	if (scale == NULL || skew == NULL || !ulx_out || !uly_out || !width_out || !height_out)
+		return 0;
 
 	if ((scale[0] == 0.0 || isnan(scale[0])) || (scale[1] == 0.0 || isnan(scale[1])))
-	{
-		rterror("Scale cannot be zero");
-		return NULL;
-	}
+		return 0;
 
 	sx = fabs(scale[0]);
 	syg = -fabs(scale[1]); /* gt[5]: negative for north-up */
@@ -1210,10 +1211,7 @@ rt_raster_compute_skewed_raster(rt_envelope extent, double *skew, double *scale)
 	det = sx * syg - kx * ky;
 
 	if (!isfinite(det) || fabs(det) <= 4.0 * DBL_EPSILON * (fabs(sx * syg) + fabs(kx * ky)))
-	{
-		rterror("Degenerate or non-finite geotransform determinant");
-		return NULL;
-	}
+		return 0;
 
 	/* col_num(x,y) = syg*x - kx*y,  row_num(x,y) = -ky*x + sx*y */
 	col_nums[0] = syg * extent.MinX - kx * extent.MaxY;
@@ -1229,7 +1227,7 @@ rt_raster_compute_skewed_raster(rt_envelope extent, double *skew, double *scale)
 	row_min = row_max = row_nums[0];
 	for (i = 1; i < 4; i++)
 	{
-		LW_ON_INTERRUPT(return NULL);
+		LW_ON_INTERRUPT(return -1);
 		if (col_nums[i] < col_min)
 			col_min = col_nums[i];
 		if (col_nums[i] > col_max)
@@ -1259,9 +1257,42 @@ rt_raster_compute_skewed_raster(rt_envelope extent, double *skew, double *scale)
 	/* Solve: syg*ulx - kx*uly = K1,  -ky*ulx + sx*uly = K2 */
 	ulx = (sx * K1 + kx * K2) / det;
 	uly = (ky * K1 + syg * K2) / det;
+	if (!isfinite(ulx) || !isfinite(uly))
+		return 0;
 
-	width = (int)floor((col_max - col_min) / fabs(det)) + 1;
-	height = (int)floor((row_max - row_min) / fabs(det)) + 1;
+	dw = floor((col_max - col_min) / fabs(det)) + 1.0;
+	dh = floor((row_max - row_min) / fabs(det)) + 1.0;
+
+	*ulx_out = ulx;
+	*uly_out = uly;
+	*width_out = (!isfinite(dw) || dw > 65535.0) ? 65536 : (dw < 0.0 ? 0 : (int)dw);
+	*height_out = (!isfinite(dh) || dh > 65535.0) ? 65536 : (dh < 0.0 ? 0 : (int)dh);
+	return 1;
+}
+
+rt_raster
+rt_raster_compute_skewed_raster(rt_envelope extent, double *skew, double *scale)
+{
+	double ulx, uly;
+	int width, height, rc;
+	rt_raster raster;
+
+	if (scale == NULL || skew == NULL)
+		return NULL;
+
+	if ((scale[0] == 0.0 || isnan(scale[0])) || (scale[1] == 0.0 || isnan(scale[1])))
+	{
+		rterror("Scale cannot be zero");
+		return NULL;
+	}
+
+	rc = rt_raster_compute_skewed_grid(extent, skew, scale, &ulx, &uly, &width, &height);
+	if (rc <= 0)
+	{
+		if (rc == 0)
+			rterror("Degenerate or non-finite geotransform determinant");
+		return NULL;
+	}
 
 	raster = rt_raster_new(width, height);
 	if (raster == NULL)
@@ -1386,7 +1417,15 @@ rt_raster_copy_band(rt_raster torast, rt_raster fromrast, int fromindex, int toi
 	}
 
 	/* Add band to the second raster */
-	return rt_raster_add_band(torast, dstband, toindex);
+	{
+		int added = rt_raster_add_band(torast, dstband, toindex);
+		if (added < 0)
+		{
+			rt_band_destroy(dstband);
+			return -1;
+		}
+		return added;
+	}
 }
 
 /******************************************************************************
@@ -1442,10 +1481,10 @@ rt_raster_from_band(rt_raster raster, uint32_t *bandNums, int count)
 
 		if (flag < 0)
 		{
-			rterror("Could not copy band");
 			for (j = 0; j < i; j++)
 				rt_band_destroy(rast->bands[j]);
 			rt_raster_destroy(rast);
+			rterror("Could not copy band");
 			return NULL;
 		}
 
@@ -1493,6 +1532,8 @@ rt_raster_replace_band(rt_raster raster, rt_band band, int index)
 	}
 
 	oldband = rt_raster_get_band(raster, index);
+	if (!oldband)
+		return NULL;
 	RASTER_DEBUGF(3, "rt_raster_replace_band: old band at %p", oldband);
 	RASTER_DEBUGF(3, "rt_raster_replace_band: new band at %p", band);
 
@@ -1602,8 +1643,6 @@ rt_raster_copy_to_geometry(rt_raster raster,
 	}
 	else if (dim == 'm')
 	{
-		if (has_m)
-			lwgeom = lwgeom_clone(lwgeom_in);
 		if (has_z)
 			lwgeom = lwgeom_force_4d(lwgeom_in, nodatavalue, nodatavalue);
 		else
@@ -2389,7 +2428,7 @@ rt_raster_from_gdal_dataset(GDALDatasetH ds)
 
 	/* get raster attributes */
 	cplerr = GDALGetGeoTransform(ds, gt);
-	if (GDALGetGeoTransform(ds, gt) != CE_None)
+	if (cplerr != CE_None)
 	{
 		RASTER_DEBUG(4, "Using default geotransform matrix (0, 1, 0, 0, 0, -1)");
 		gt[0] = 0;

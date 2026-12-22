@@ -73,7 +73,7 @@ test_ShpDumperCreate(void)
 	dumper_config = (SHPDUMPERCONFIG *)calloc(1, sizeof(SHPDUMPERCONFIG));
 	set_dumper_config_defaults(dumper_config);
 	dumper_state = ShpDumperCreate(dumper_config);
-	CU_ASSERT_PTR_NOT_NULL(dumper_state);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(dumper_state);
 	CU_ASSERT_EQUAL(dumper_state->config->fetchsize, 100);
 	CU_ASSERT_EQUAL(dumper_state->config->password_prompt, SHPDUMPER_PROMPT_AUTO);
 	CU_ASSERT_PTR_NULL(dumper_state->fetchres);
@@ -98,19 +98,19 @@ test_ShpDumperConnectionStringPasswordEscaping(void)
 	config.conn->database = "postgis";
 
 	connstring = ShpDumperGetConnectionStringFromConn(config.conn);
-	CU_ASSERT_PTR_NOT_NULL(connstring);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(connstring);
 	CU_ASSERT_PTR_NULL(strstr(connstring, "password="));
 	free(connstring);
 
 	config.conn->password = "";
 	connstring = ShpDumperGetConnectionStringFromConn(config.conn);
-	CU_ASSERT_PTR_NOT_NULL(connstring);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(connstring);
 	CU_ASSERT_PTR_NOT_NULL(strstr(connstring, " password=''"));
 	free(connstring);
 
 	config.conn->password = "pa'ss\\word";
 	connstring = ShpDumperGetConnectionStringFromConn(config.conn);
-	CU_ASSERT_PTR_NOT_NULL(connstring);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(connstring);
 	CU_ASSERT_PTR_NOT_NULL(strstr(connstring, " password='pa\\'ss\\\\word'"));
 	free(connstring);
 
@@ -120,7 +120,7 @@ test_ShpDumperConnectionStringPasswordEscaping(void)
 	long_password[sizeof(long_password) - 1] = '\0';
 	config.conn->password = long_password;
 	connstring = ShpDumperGetConnectionStringFromConn(config.conn);
-	CU_ASSERT_PTR_NOT_NULL(connstring);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(connstring);
 	CU_ASSERT_PTR_NOT_NULL(strstr(connstring, " password='\\'"));
 	CU_ASSERT_TRUE(strlen(connstring) > 2050);
 	free(connstring);

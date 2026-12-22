@@ -42,7 +42,7 @@ assert_is_valid_inscribed_rect(const LWGEOM *poly_geom,
 	POINT2D p[5];
 	double dx0, dy0, dx1, dy1, len0, len1, dot, area;
 
-	CU_ASSERT_PTR_NOT_NULL(rect_geom);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(rect_geom);
 	CU_ASSERT_EQUAL(rect_geom->type, POLYGONTYPE);
 	CU_ASSERT_EQUAL(rect_geom->srid, poly_geom->srid);
 	CU_ASSERT_FALSE(lwgeom_is_empty(rect_geom));

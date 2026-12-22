@@ -619,7 +619,6 @@ RASTER_addBandRasterArray(PG_FUNCTION_ARGS)
 
 		if (dstnumbands < 1)
 		{
-			appendband = TRUE;
 			dstnband = 1;
 		}
 		else if (appendband)
@@ -629,7 +628,6 @@ RASTER_addBandRasterArray(PG_FUNCTION_ARGS)
 			elog(
 			    NOTICE,
 			    "Band index provided for destination raster is greater than the number of bands in the raster.  Bands will be appended");
-			appendband = TRUE;
 			dstnband = dstnumbands + 1;
 		}
 	}

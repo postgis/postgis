@@ -970,10 +970,6 @@ estimate_join_selectivity(const ND_STATS *s1, const ND_STATS *s2)
 	POSTGIS_DEBUGF(3, "s1: %s", nd_stats_to_json(s1));
 	POSTGIS_DEBUGF(3, "s2: %s", nd_stats_to_json(s2));
 
-	/* Re-read that info after the swap */
-	ncells1 = (int)roundf(s1->histogram_cells);
-	ncells2 = (int)roundf(s2->histogram_cells);
-
 	/* Q: What's the largest possible join size these relations can create? */
 	/* A: The product of the # of non-null rows in each relation. */
 	ntuples_not_null1 = s1->table_features * ((double)s1->not_null_features / s1->sample_features);
@@ -1850,10 +1846,10 @@ estimate_selectivity(const GBOX *box, const ND_STATS *nd_stats, int mode)
 	float8 selectivity;
 	ND_BOX nd_box;
 	ND_IBOX nd_ibox;
-	int at[ND_DIMS];
-	double cell_size[ND_DIMS];
-	double min[ND_DIMS];
-	double max[ND_DIMS];
+	int at[ND_DIMS] = {0};
+	double cell_size[ND_DIMS] = {0};
+	double min[ND_DIMS] = {0};
+	double max[ND_DIMS] = {0};
 	double total_count = 0.0;
 	int ndims_max;
 
@@ -2078,15 +2074,6 @@ _postgis_gserialized_joinsel(PG_FUNCTION_ARGS)
 
 	if (!nd_stats2)
 		elog(ERROR, "stats for \"%s.%s\" do not exist", get_rel_name(table_oid2), text_to_cstring(att_text2));
-
-	/* Check if we've been asked to not use 2d mode */
-	if (!PG_ARGISNULL(4))
-	{
-		text *modetxt = PG_GETARG_TEXT_P(4);
-		char *modestr = text_to_cstring(modetxt);
-		if (modestr[0] == 'N')
-			mode = 0;
-	}
 
 	/* Do the estimation */
 	selectivity = estimate_join_selectivity(nd_stats1, nd_stats2);

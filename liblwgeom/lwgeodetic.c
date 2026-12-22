@@ -194,15 +194,13 @@ geographic_point_init(double lon, double lat, GEOGRAPHIC_POINT *g)
 double
 gbox_angular_height(const GBOX *gbox)
 {
-	double d[6];
+	double d[6] = {gbox->xmin, gbox->xmax, gbox->ymin, gbox->ymax, gbox->zmin, gbox->zmax};
 	int i;
 	double zmin = FLT_MAX;
 	double zmax = -1 * FLT_MAX;
 	POINT3D pt;
 
-	/* Take a copy of the box corners so we can treat them as a list */
 	/* Elements are xmin, xmax, ymin, ymax, zmin, zmax */
-	memcpy(d, &(gbox->xmin), 6 * sizeof(double));
 
 	/* Generate all 8 corner vectors of the box */
 	for (i = 0; i < 8; i++)
@@ -223,15 +221,13 @@ gbox_angular_height(const GBOX *gbox)
 double
 gbox_angular_width(const GBOX *gbox)
 {
-	double d[6];
+	double d[6] = {gbox->xmin, gbox->xmax, gbox->ymin, gbox->ymax, gbox->zmin, gbox->zmax};
 	int i, j;
 	POINT3D pt[3];
 	double maxangle = 0.0;
 	double magnitude = 0.0;
 
-	/* Take a copy of the box corners so we can treat them as a list */
 	/* Elements are xmin, xmax, ymin, ymax, zmin, zmax */
-	memcpy(d, &(gbox->xmin), 6 * sizeof(double));
 
 	/* Seed with the first non-zero (x, y) box corner */
 	for (i = 0; i < 4; i++)
@@ -290,14 +286,12 @@ gbox_angular_width(const GBOX *gbox)
 int
 gbox_centroid(const GBOX *gbox, POINT2D *out)
 {
-	double d[6];
+	double d[6] = {gbox->xmin, gbox->xmax, gbox->ymin, gbox->ymax, gbox->zmin, gbox->zmax};
 	GEOGRAPHIC_POINT g;
 	POINT3D pt;
 	int i;
 
-	/* Take a copy of the box corners so we can treat them as a list */
 	/* Elements are xmin, xmax, ymin, ymax, zmin, zmax */
-	memcpy(d, &(gbox->xmin), 6 * sizeof(double));
 
 	/* Zero out our return vector */
 	pt.x = pt.y = pt.z = 0.0;
@@ -1807,8 +1801,8 @@ static POINTARRAY *
 ptarray_segmentize_sphere(const POINTARRAY *pa_in, double max_seg_length)
 {
 	POINTARRAY *pa_out;
-	int hasz = ptarray_has_z(pa_in);
-	int hasm = ptarray_has_m(pa_in);
+	int hasz;
+	int hasm;
 	POINT4D p1, p2;
 	POINT3D q1, q2;
 	GEOGRAPHIC_POINT g1, g2;
@@ -1816,9 +1810,18 @@ ptarray_segmentize_sphere(const POINTARRAY *pa_in, double max_seg_length)
 
 	/* Just crap out on crazy input */
 	if (!pa_in)
+	{
 		lwerror("null input pointarray");
+		return NULL;
+	}
 	if (max_seg_length <= 0.0)
+	{
 		lwerror("maximum segment length must be positive");
+		return NULL;
+	}
+
+	hasz = ptarray_has_z(pa_in);
+	hasm = ptarray_has_m(pa_in);
 
 	/* Empty starting array */
 	pa_out = ptarray_construct_empty(hasz, hasm, pa_in->npoints);
@@ -1884,35 +1887,47 @@ lwgeom_segmentize_sphere(const LWGEOM *lwg_in, double max_seg_length)
 	case MULTIPOINTTYPE:
 	case POINTTYPE:
 		return lwgeom_clone_deep(lwg_in);
-		break;
 	case LINETYPE:
 		lwline = lwgeom_as_lwline(lwg_in);
 		pa_out = ptarray_segmentize_sphere(lwline->points, max_seg_length);
+		if (!pa_out)
+			return NULL;
 		return lwline_as_lwgeom(lwline_construct(lwg_in->srid, NULL, pa_out));
-		break;
 	case POLYGONTYPE:
 		lwpoly_in = lwgeom_as_lwpoly(lwg_in);
 		lwpoly_out = lwpoly_construct_empty(lwg_in->srid, lwgeom_has_z(lwg_in), lwgeom_has_m(lwg_in));
+		if (!lwpoly_out)
+			return NULL;
 		for (i = 0; i < lwpoly_in->nrings; i++)
 		{
 			pa_out = ptarray_segmentize_sphere(lwpoly_in->rings[i], max_seg_length);
+			if (!pa_out)
+			{
+				lwpoly_free(lwpoly_out);
+				return NULL;
+			}
 			lwpoly_add_ring(lwpoly_out, pa_out);
 		}
 		return lwpoly_as_lwgeom(lwpoly_out);
-		break;
 	case MULTILINETYPE:
 	case MULTIPOLYGONTYPE:
 	case COLLECTIONTYPE:
 		lwcol_in = lwgeom_as_lwcollection(lwg_in);
 		lwcol_out = lwcollection_construct_empty(
 		    lwg_in->type, lwg_in->srid, lwgeom_has_z(lwg_in), lwgeom_has_m(lwg_in));
+		if (!lwcol_out)
+			return NULL;
 		for (i = 0; i < lwcol_in->ngeoms; i++)
 		{
-			lwcollection_add_lwgeom(lwcol_out,
-						lwgeom_segmentize_sphere(lwcol_in->geoms[i], max_seg_length));
+			LWGEOM *subgeom = lwgeom_segmentize_sphere(lwcol_in->geoms[i], max_seg_length);
+			if (!subgeom)
+			{
+				lwcollection_free(lwcol_out);
+				return NULL;
+			}
+			lwcollection_add_lwgeom(lwcol_out, subgeom);
 		}
 		return lwcollection_as_lwgeom(lwcol_out);
-		break;
 	default:
 		lwerror("unsupported input geometry type: %d - %s", lwg_in->type, lwtype_name(lwg_in->type));
 		break;
@@ -3367,7 +3382,6 @@ ptarray_length_spheroid(const POINTARRAY *pa, const SPHEROID *s)
 	/* Loop and sum the length for each segment */
 	for (i = 1; i < pa->npoints; i++)
 	{
-		seglength = 0.0;
 		getPoint4d_p(pa, i, &p);
 		geographic_point_init(p.x, p.y, &b);
 		geog2cart(&b, &cb);
@@ -3495,7 +3509,10 @@ ptarray_nudge_geodetic(POINTARRAY *pa)
 	static double tolerance = 1e-10;
 
 	if (!pa)
+	{
 		lwerror("Null input");
+		return LW_FALSE;
+	}
 
 	for (i = 0; i < pa->npoints; i++)
 	{

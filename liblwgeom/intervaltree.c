@@ -190,7 +190,10 @@ itree_add_pointarray(IntervalTree *itree, const POINTARRAY *pa)
 
 	/* EMPTY/unusable ring */
 	if (!pa || pa->npoints < 4)
+	{
 		lwerror("Unusable ring");
+		return;
+	}
 
 	/* fill in the leaf nodes */
 	for (uint32_t i = 0; i < pa->npoints-1; i++)
@@ -492,7 +495,8 @@ itree_point_in_multipolygon(const IntervalTree *itree, const LWPOINT *point)
 		/* We are inside an exterior ring! Are we outside all the holes? */
 		if (result == ITREE_INSIDE)
 		{
-			for(uint32_t r = 1; r < itree->ringCounts[p]; r++)
+			bool in_hole = false;
+			for (uint32_t r = 1; r < itree->ringCounts[p]; r++)
 			{
 				result = itree_point_in_ring(itree, i+r, pt);
 
@@ -507,14 +511,17 @@ itree_point_in_multipolygon(const IntervalTree *itree, const LWPOINT *point)
 				 * and check all the exterior rings.
 				 */
 				if (result == ITREE_INSIDE)
-					goto holes_done;
+				{
+					in_hole = true;
+					break;
+				}
 			}
-			return ITREE_INSIDE;
+			if (!in_hole)
+				return ITREE_INSIDE;
 		}
 
-		holes_done:
-			/* Move to first ring of next polygon */
-			i += ringCount;
+		/* Move to first ring of next polygon */
+		i += ringCount;
 	}
 
 	/* Not in any rings */

@@ -282,7 +282,7 @@ static void do_dbscan_test(struct dbscan_test_info test)
 	{
 		ASSERT_INT_EQUAL(in_a_cluster[i], test.expected_in_cluster[i]);
 		if (in_a_cluster[i])
-			ASSERT_INT_EQUAL(ids[i], test.expected_ids[i]);
+			ASSERT_UINT_EQUAL(ids[i], test.expected_ids[i]);
 	}
 
 	UF_destroy(uf);

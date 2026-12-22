@@ -126,6 +126,7 @@ on, and rotates are much kinder to the top and bottom bits, so I used
 rotates.
 -------------------------------------------------------------------------------
 */
+/* NOLINTBEGIN(bugprone-macro-parentheses) */
 #define mix(a,b,c) \
 { \
   a -= c;  a ^= rot(c, 4);  c += b; \
@@ -171,6 +172,7 @@ and these came close:
   b ^= a; b -= rot(a,14); \
   c ^= b; c -= rot(b,24); \
 }
+/* NOLINTEND(bugprone-macro-parentheses) */
 
 #if 0
 /*

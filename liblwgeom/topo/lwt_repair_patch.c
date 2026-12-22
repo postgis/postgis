@@ -241,12 +241,12 @@ prepare_edge(RepairPlan *plan, RepairEdge *e)
 		LWT_ELEMID id = i ? src->end_node : src->start_node;
 		POINT4D pt = getPoint4d(pa, v);
 		LWT_REPAIR_NODE *n = node_at(plan, &pt);
-		if (!n)
+		if (!n && p->nnode_map > 0 && p->node_map)
 			n = bsearch(&id, p->node_map, p->nnode_map, sizeof(*n), _lwt_compare_elemid);
 		if (!n)
 			return refuse(p, LWT_REPAIR_ENDPOINT, e->id, id);
 		LWT_REPAIR_NODE *dst = n;
-		if (n->old_node != n->new_node)
+		if (n->old_node != n->new_node && p->nnode_map > 0 && p->node_map)
 			dst = bsearch(&n->new_node, p->node_map, p->nnode_map, sizeof(*n), _lwt_compare_elemid);
 		if (!dst)
 			return refuse(p, LWT_REPAIR_ENDPOINT, e->id, id);

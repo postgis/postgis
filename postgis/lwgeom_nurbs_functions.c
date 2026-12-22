@@ -599,6 +599,54 @@ Datum ST_NurbsCurveIsRational(PG_FUNCTION_ARGS)
 	PG_RETURN_BOOL(is_rational);
 }
 
+static bool
+nurbs_is_valid(const LWNURBSCURVE *nurbs)
+{
+	uint32_t i, expected_knots;
+
+	/* Validate degree range */
+	if (nurbs->degree < 1 || nurbs->degree > 10)
+		return false;
+
+	/* Detect inconsistent weights state */
+	if ((!nurbs->weights && nurbs->nweights > 0) || (nurbs->weights && nurbs->nweights == 0))
+		return false;
+
+	/* Check basic requirements */
+	if (!nurbs->points || nurbs->points->npoints < nurbs->degree + 1)
+		return false;
+
+	/* Check weights if present */
+	if (nurbs->weights && nurbs->nweights > 0)
+	{
+		if (nurbs->nweights != nurbs->points->npoints)
+			return false;
+		for (i = 0; i < nurbs->nweights; i++)
+		{
+			if (nurbs->weights[i] <= 0.0)
+				return false;
+		}
+	}
+
+	/* Check knot vector if present */
+	if (nurbs->knots && nurbs->nknots > 0)
+	{
+		expected_knots = nurbs->points->npoints + nurbs->degree + 1;
+
+		/* Verify nknots is consistent before checking values */
+		if (nurbs->nknots != expected_knots)
+			return false;
+
+		for (i = 1; i < expected_knots; i++)
+		{
+			if (nurbs->knots[i] < nurbs->knots[i - 1])
+				return false;
+		}
+	}
+
+	return true;
+}
+
 PG_FUNCTION_INFO_V1(ST_NurbsCurveIsValid);
 /**
  * Validate a NURBS curve geometry.
@@ -615,80 +663,19 @@ PG_FUNCTION_INFO_V1(ST_NurbsCurveIsValid);
  * @param nurbscurve GSERIALIZED NURBSCURVE geometry to validate.
  * @return boolean true if the basic validity checks pass, false otherwise; NULL if input is NULL.
  */
-Datum ST_NurbsCurveIsValid(PG_FUNCTION_ARGS)
+Datum
+ST_NurbsCurveIsValid(PG_FUNCTION_ARGS)
 {
 	GSERIALIZED *pnurbs;
 	LWGEOM *geom;
-	LWNURBSCURVE *nurbs;
-	bool is_valid = true;
-	uint32_t i, expected_knots;
+	bool is_valid;
 
-	if (PG_ARGISNULL(0)) {
+	if (PG_ARGISNULL(0))
 		PG_RETURN_NULL();
-	}
 
 	pnurbs = PG_GETARG_GSERIALIZED_P(0);
 	geom = lwgeom_from_gserialized(pnurbs);
-
-	if (!geom || geom->type != NURBSCURVETYPE) {
-		lwgeom_free(geom);
-		PG_RETURN_BOOL(false);
-	}
-
-	nurbs = (LWNURBSCURVE*)geom;
-
-	/* Validate degree range */
-	if (nurbs->degree < 1 || nurbs->degree > 10) {
-		is_valid = false;
-		goto cleanup;
-	}
-
-	/* Detect inconsistent weights state */
-	if ((!nurbs->weights && nurbs->nweights > 0) ||
-	    (nurbs->weights && nurbs->nweights == 0)) {
-		is_valid = false;
-		goto cleanup;
-	}
-
-	/* Check basic requirements */
-	if (!nurbs->points || nurbs->points->npoints < nurbs->degree + 1) {
-		is_valid = false;
-		goto cleanup;
-	}
-
-	/* Check weights if present */
-	if (nurbs->weights && nurbs->nweights > 0) {
-		if (nurbs->nweights != nurbs->points->npoints) {
-			is_valid = false;
-			goto cleanup;
-		}
-		for (i = 0; i < nurbs->nweights; i++) {
-			if (nurbs->weights[i] <= 0.0) {
-				is_valid = false;
-				goto cleanup;
-			}
-		}
-	}
-
-	/* Check knot vector if present */
-	if (nurbs->knots && nurbs->nknots > 0) {
-		expected_knots = nurbs->points->npoints + nurbs->degree + 1;
-
-		/* Verify nknots is consistent before checking values */
-		if (nurbs->nknots != expected_knots) {
-			is_valid = false;
-			goto cleanup;
-		}
-
-		for (i = 1; i < expected_knots; i++) {
-			if (nurbs->knots[i] < nurbs->knots[i-1]) {
-				is_valid = false;
-				goto cleanup;
-			}
-		}
-	}
-
-cleanup:
+	is_valid = geom && geom->type == NURBSCURVETYPE && nurbs_is_valid((const LWNURBSCURVE *)geom);
 	lwgeom_free(geom);
 	PG_RETURN_BOOL(is_valid);
 }

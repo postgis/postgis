@@ -252,15 +252,12 @@ test_band_stats_small_sample_wide_raster(void)
 		rt_band_set_pixel(band, x, 0, x + 1, NULL);
 
 	stats = rt_band_get_summary_stats(band, 0, 0.1, 1, NULL, NULL, NULL);
-	CU_ASSERT(stats != NULL);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(stats);
 	CU_ASSERT_EQUAL(stats->count, 10);
 	CU_ASSERT_EQUAL(stats->values[9], 10);
 
-	if (stats != NULL)
-	{
-		rtdealloc(stats->values);
-		rtdealloc(stats);
-	}
+	rtdealloc(stats->values);
+	rtdealloc(stats);
 	cu_free_raster(raster);
 }
 

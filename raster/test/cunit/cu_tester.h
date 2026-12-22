@@ -42,4 +42,6 @@ rt_band cu_add_band(
 /* Our internal callback to register Suites with the main tester */
 typedef void (*PG_SuiteSetup)(void);
 
+#include "../../../liblwgeom/cunit/cu_analyzer.h"
+
 #endif /* _CU_RASTER_TESTER_H */

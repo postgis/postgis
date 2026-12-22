@@ -952,7 +952,6 @@ rtpg_colormap_arg_destroy(rtpg_colormap_arg arg)
 	}
 
 	pfree(arg);
-	arg = NULL;
 }
 
 PG_FUNCTION_INFO_V1(RASTER_colorMap);

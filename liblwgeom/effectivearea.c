@@ -208,7 +208,7 @@ up(MINHEAP *tree, __attribute__((__unused__)) areanode *e, int c)
 
 	areanode **treearray = tree->key_array;
 
-	int parent = floor((c - 1) / 2);
+	int parent = (c - 1) / 2;
 
 	while (((areanode *)treearray[c])->area < ((areanode *)treearray[parent])->area)
 	{
@@ -221,7 +221,7 @@ up(MINHEAP *tree, __attribute__((__unused__)) areanode *e, int c)
 		/*Update reference*/
 		((areanode *)treearray[c])->treeindex = c;
 		c = parent;
-		parent = floor((c - 1) / 2);
+		parent = (c - 1) / 2;
 	}
 	return;
 }
@@ -253,7 +253,7 @@ static void
 minheap_update(MINHEAP *tree, areanode *arealist, int idx)
 {
 	areanode **treearray = tree->key_array;
-	int parent = floor((idx - 1) / 2);
+	int parent = (idx - 1) / 2;
 
 	if (((areanode *)treearray[idx])->area < ((areanode *)treearray[parent])->area)
 		up(tree, arealist, idx);

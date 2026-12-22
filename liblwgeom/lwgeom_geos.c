@@ -1130,7 +1130,7 @@ lwpoly_inside_rectangle(const LWGEOM *geom, const LWGEOM *rect, const GEOSGeomet
 	double scale = FP_MAX(FP_MAX(fabs(box.xmin), fabs(box.xmax)), FP_MAX(fabs(box.ymin), fabs(box.ymax)));
 	double tolerance = FP_MAX(scale * FP_TOLERANCE, sqrt(DBL_MIN));
 	if (ring->npoints < 4 ||
-	    memcmp(getPoint2d_cp(ring, 0), getPoint2d_cp(ring, ring->npoints - 1), sizeof(POINT2D)) ||
+	    memcmp(getPoint2d_cp(ring, 0), getPoint2d_cp(ring, ring->npoints - 1), sizeof(POINT2D)) != 0 ||
 	    ptarray_has_unstable_edges(ring, tolerance))
 		return false;
 
@@ -1700,7 +1700,7 @@ lwgeom_union_prec(const LWGEOM *geom1, const LWGEOM *geom2, double gridSize)
 }
 
 LWGEOM *
-lwgeom_clip_by_rect(const LWGEOM *geom1, double x1, double y1, double x2, double y2)
+lwgeom_clip_by_rect(const LWGEOM *geom1, double x0, double y0, double x1, double y1)
 {
 	LWGEOM *result;
 	GEOSGeometry *g1, *g3;
@@ -1717,7 +1717,7 @@ lwgeom_clip_by_rect(const LWGEOM *geom1, double x1, double y1, double x2, double
 	if (!(g1 = LWGEOM2GEOS(geom1, AUTOFIX)))
 		GEOS_FAIL_DEBUG();
 
-	if (!(g3 = GEOSClipByRect_r(lwgeom_geos_context(), g1, x1, y1, x2, y2)))
+	if (!(g3 = GEOSClipByRect_r(lwgeom_geos_context(), g1, x0, y0, x1, y1)))
 		GEOS_FREE_AND_FAIL_DEBUG(g1);
 
 	GEOS_FREE(g1);

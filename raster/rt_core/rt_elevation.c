@@ -147,32 +147,50 @@ _rt_elev_eval_3x3(const rt_elevation_params *p,
 	}
 }
 
-bool
-rt_band_elevation(rt_band src,
-		  rt_band dst,
-		  const double gt[6],
-		  const rt_elevation_params *params,
-		  bool *div_zero,
-		  bool *nodata_1bb)
+typedef struct {
+	double *vals;
+	double *interp_vals;
+	double *out_vals;
+	uint8_t *valid;
+	uint8_t *interp_valid;
+	uint8_t *out_valid;
+} rt_elevation_bufs;
+
+static void
+rt_elevation_bufs_free(rt_elevation_bufs *bufs)
+{
+	if (bufs->out_valid)
+		rtdealloc(bufs->out_valid);
+	if (bufs->out_vals)
+		rtdealloc(bufs->out_vals);
+	if (bufs->interp_valid)
+		rtdealloc(bufs->interp_valid);
+	if (bufs->interp_vals)
+		rtdealloc(bufs->interp_vals);
+	if (bufs->valid)
+		rtdealloc(bufs->valid);
+	if (bufs->vals)
+		rtdealloc(bufs->vals);
+}
+
+static bool
+_rt_band_elevation_work(rt_band src,
+			rt_band dst,
+			const double gt[6],
+			const rt_elevation_params *params,
+			bool *div_zero,
+			bool *nodata_1bb,
+			rt_elevation_bufs *bufs)
 {
 	uint16_t width = rt_band_get_width(src);
 	uint16_t height = rt_band_get_height(src);
 	size_t ncells = (size_t)width * height, dbytes = 0;
 	double pixwidth = gt ? hypot(gt[1], gt[4]) : 1.0;
 	double pixheight = gt ? hypot(gt[2], gt[5]) : 1.0;
-	double *vals = NULL, *interp_vals = NULL, *out_vals = NULL;
-	uint8_t *valid = NULL, *interp_valid = NULL, *out_valid = NULL;
 	const double *src_vals;
 	const uint8_t *src_valid;
-	bool any_missing = false, all_nodata = false, ok = false;
+	bool any_missing = false, all_nodata = false;
 	size_t n_valid_out = 0;
-
-	if (div_zero)
-		*div_zero = false;
-	if (nodata_1bb)
-		*nodata_1bb = false;
-	if (!params)
-		return false;
 
 	if ((params->op == RT_ELEV_HILLSHADE &&
 	     (width < 3 || height < 3 || isnan(params->azimuth) || isnan(params->altitude) ||
@@ -188,34 +206,35 @@ rt_band_elevation(rt_band src,
 		return false;
 	}
 
-	if (!rt_band_read_samples(src, &vals, &valid, &any_missing, &all_nodata, NULL, NULL, NULL))
+	if (!rt_band_read_samples(src, &bufs->vals, &bufs->valid, &any_missing, &all_nodata, NULL, NULL, NULL))
 		return false;
 	if (all_nodata)
 		return rt_band_write_masked(dst, NULL, NULL, true, true, nodata_1bb);
 
 	if (params->interpolate_nodata && any_missing)
 	{
-		if (!_rt_idw_interpolate_3x3(vals, valid, width, height, &interp_vals, &interp_valid))
-			goto cleanup;
-		src_vals = interp_vals;
-		src_valid = interp_valid;
+		if (!_rt_idw_interpolate_3x3(
+			bufs->vals, bufs->valid, width, height, &bufs->interp_vals, &bufs->interp_valid))
+			return false;
+		src_vals = bufs->interp_vals;
+		src_valid = bufs->interp_valid;
 	}
 	else
 	{
-		src_vals = vals;
-		src_valid = valid;
+		src_vals = bufs->vals;
+		src_valid = bufs->valid;
 	}
 
 	if (!rt_band_data_size(__func__, width, height, sizeof(double), SIZE_MAX, &dbytes))
-		goto cleanup;
-	out_vals = rtalloc(dbytes);
-	out_valid = rtalloc(ncells ? ncells : 1U);
-	if (!out_vals || !out_valid)
+		return false;
+	bufs->out_vals = rtalloc(dbytes);
+	bufs->out_valid = rtalloc(ncells ? ncells : 1U);
+	if (!bufs->out_vals || !bufs->out_valid)
 	{
-		rterror("Out of memory allocating elevation output buffer");
-		goto cleanup;
+		rterror_func("rt_band_elevation", "Out of memory allocating elevation output buffer");
+		return false;
 	}
-	memset(out_valid, 0, ncells);
+	memset(bufs->out_valid, 0, ncells);
 
 	if (params->op == RT_ELEV_HILLSHADE)
 	{
@@ -243,10 +262,10 @@ rt_band_elevation(rt_band src,
 			const uint8_t *v0 = src_valid + (size_t)(y - 1) * width;
 			const uint8_t *v1 = v0 + width;
 			const uint8_t *v2 = v1 + width;
-			double *dst_row = out_vals + (size_t)y * width;
-			uint8_t *dvalid = out_valid + (size_t)y * width;
+			double *dst_row = bufs->out_vals + (size_t)y * width;
+			uint8_t *dvalid = bufs->out_valid + (size_t)y * width;
 
-			LW_ON_INTERRUPT(goto cleanup);
+			LW_ON_INTERRUPT(return false);
 			for (uint16_t x = 1; x + 1 < width; x++)
 			{
 				double dz_dx, dz_dy, shade;
@@ -274,7 +293,7 @@ rt_band_elevation(rt_band src,
 	{
 		for (uint16_t y = 0; y < height; y++)
 		{
-			LW_ON_INTERRUPT(goto cleanup);
+			LW_ON_INTERRUPT(return false);
 			for (uint16_t x = 0; x < width; x++)
 			{
 				size_t idx = (size_t)y * width + x;
@@ -300,28 +319,36 @@ rt_band_elevation(rt_band src,
 							z[k] = c;
 					}
 				}
-				out_vals[idx] = _rt_elev_eval_3x3(params, z, pixwidth, pixheight);
-				out_valid[idx] = 1;
+				bufs->out_vals[idx] = _rt_elev_eval_3x3(params, z, pixwidth, pixheight);
+				bufs->out_valid[idx] = 1;
 				n_valid_out++;
 			}
 		}
 	}
 
-	ok = rt_band_write_masked(
-	    dst, out_vals, out_valid, n_valid_out < ncells, n_valid_out == 0, nodata_1bb);
+	return rt_band_write_masked(
+	    dst, bufs->out_vals, bufs->out_valid, n_valid_out < ncells, n_valid_out == 0, nodata_1bb);
+}
 
-cleanup:
-	if (out_valid)
-		rtdealloc(out_valid);
-	if (out_vals)
-		rtdealloc(out_vals);
-	if (interp_valid)
-		rtdealloc(interp_valid);
-	if (interp_vals)
-		rtdealloc(interp_vals);
-	if (valid)
-		rtdealloc(valid);
-	if (vals)
-		rtdealloc(vals);
+bool
+rt_band_elevation(rt_band src,
+		  rt_band dst,
+		  const double gt[6],
+		  const rt_elevation_params *params,
+		  bool *div_zero,
+		  bool *nodata_1bb)
+{
+	rt_elevation_bufs bufs = {0};
+	bool ok;
+
+	if (div_zero)
+		*div_zero = false;
+	if (nodata_1bb)
+		*nodata_1bb = false;
+	if (!params)
+		return false;
+
+	ok = _rt_band_elevation_work(src, dst, gt, params, div_zero, nodata_1bb, &bufs);
+	rt_elevation_bufs_free(&bufs);
 	return ok;
 }

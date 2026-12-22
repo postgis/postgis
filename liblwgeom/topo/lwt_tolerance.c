@@ -10,12 +10,12 @@
  *
  **********************************************************************/
 
-#include "lwt_tolerance.h"
-
 #include <gmp.h>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
+
+#include "lwt_tolerance.h"
 
 typedef struct {
 	LWT_SEGMENT_MPQ source, segment;
@@ -702,6 +702,8 @@ _lwt_tolerance_covered(LWT_TOLERANCE_MPQ *q, LWT_TOLERANCE_SEARCH *search, size_
 	LWT_TOLERANCE_WORK *work = search->work;
 	LWT_TOLERANCE_INTERVAL *intervals = search->intervals;
 	size_t candidates = search->count;
+	if (!intervals || count == 0)
+		return false;
 	/* Only a union needs these intervals. Charging provisional ones
 	 * before a later full match can exhaust the shared allowance in
 	 * just one argument order. Charge one build and one sort here. */

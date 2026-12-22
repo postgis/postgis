@@ -701,11 +701,15 @@ lwline_extend(const LWLINE *line, double distance_forward, double distance_backw
 	bool forward = false, backward = false;
 
 	if (distance_forward < 0 || distance_backward < 0)
+	{
 		lwerror("distances must be non-negative");
+		return NULL;
+	}
 
 	if (!line || lwline_is_empty(line) || lwline_count_vertices(line) < 2)
 	{
 		lwerror("line must have at least two points");
+		return NULL;
 	}
 
 	pa = line->points;

@@ -13,9 +13,9 @@
 #ifndef LWT_TOLERANCE_H
 #define LWT_TOLERANCE_H
 
-#include "liblwgeom_internal.h"
 #include <gmp.h>
 #include <string.h>
+#include "liblwgeom_internal.h"
 
 typedef struct {
 	uint64_t pairs, boxes, intervals, refinement, steps;

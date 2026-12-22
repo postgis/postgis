@@ -235,7 +235,7 @@ Datum ST_ShapeGrid(PG_FUNCTION_ARGS)
 	FuncCallContext *funcctx;
 
 	GSERIALIZED *gbounds;
-	GeometryGridState *state;
+	GeometryGridState *state = NULL;
 
 	LWGEOM *lwgeom;
 	bool isnull[3] = {0,0,0}; /* needed to say no value is null */

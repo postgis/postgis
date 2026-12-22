@@ -129,7 +129,7 @@ test_sfcgal_noop(void)
 			continue;
 		}
 		out_ewkt = lwgeom_to_ewkt(geom_out);
-		if (strcmp(expected_ewkt[i], out_ewkt))
+		if (strcmp(expected_ewkt[i], out_ewkt) != 0)
 			fprintf(stderr, "\nTest case %zu failed:\nExp:\t%s\nObt:\t%s\n", i, expected_ewkt[i], out_ewkt);
 		ASSERT_STRING_EQUAL(expected_ewkt[i], out_ewkt);
 		lwfree(out_ewkt);

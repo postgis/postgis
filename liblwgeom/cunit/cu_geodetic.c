@@ -1710,6 +1710,31 @@ test_lwgeom_segmentize_sphere(void)
 	lwgeom_free(lwg2);
 	// lwfree(wkt);
 
+	/* Nonpositive max_seg_length must return NULL cleanly without dereferencing NULL */
+	{
+		static const char *const wkts[] = {
+		    "LINESTRING(0 20, 5 20)",
+		    "POLYGON((0 0, 1 0, 1 1, 0 1, 0 0))",
+		    "MULTILINESTRING((0 0, 1 1), (2 2, 3 3))",
+		    "MULTIPOLYGON(((0 0, 1 0, 1 1, 0 1, 0 0)))",
+		    "GEOMETRYCOLLECTION(POINT(0 0), LINESTRING(0 0, 1 1))",
+		};
+		static const double bad_lengths[] = {0.0, -1.0};
+		for (size_t i = 0; i < sizeof(wkts) / sizeof(wkts[0]); i++)
+		{
+			lwg1 = lwgeom_from_wkt(wkts[i], LW_PARSER_CHECK_NONE);
+			CU_ASSERT_PTR_NOT_NULL_FATAL(lwg1);
+			for (size_t j = 0; j < sizeof(bad_lengths) / sizeof(bad_lengths[0]); j++)
+			{
+				cu_error_msg_reset();
+				lwg2 = lwgeom_segmentize_sphere(lwg1, bad_lengths[j]);
+				CU_ASSERT_PTR_NULL(lwg2);
+				CU_ASSERT_STRING_NOT_EQUAL(cu_error_msg, "");
+			}
+			lwgeom_free(lwg1);
+		}
+	}
+
 	return;
 }
 

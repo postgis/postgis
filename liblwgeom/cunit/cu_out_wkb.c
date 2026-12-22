@@ -69,7 +69,7 @@ static void cu_wkb_empty_point_check(char *hex)
 {
 	LWGEOM *g;
 	g = lwgeom_from_hexwkb(hex, LW_PARSER_CHECK_NONE);
-	CU_ASSERT(g != NULL);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(g);
 	CU_ASSERT(lwgeom_is_empty(g));
 	CU_ASSERT(g->type == POINTTYPE);
 	lwgeom_free(g);

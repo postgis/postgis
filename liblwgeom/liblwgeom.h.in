@@ -205,7 +205,7 @@ typedef enum LWORD_T {
 
 /** Unknown SRID value */
 #define SRID_UNKNOWN 0
-#define SRID_IS_UNKNOWN(x) ((int)x<=0)
+#define SRID_IS_UNKNOWN(x) ((int)(x) <= 0)
 
 /* Invalid SRID value, for internal use */
 #define SRID_INVALID (@SRID_MAX@ + 2)

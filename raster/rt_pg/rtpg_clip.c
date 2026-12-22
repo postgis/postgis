@@ -730,7 +730,7 @@ rtpg_clip_scan_rows(rtpg_clip_scan *scan)
 				inside ^= parity[x];
 				dst[x] |= inside;
 			}
-			memset(parity + min_col, 0, (size_t)(max_col - min_col + 1));
+			memset(parity + min_col, 0, (size_t)max_col - (size_t)min_col + 1);
 		}
 		nactive = remaining;
 	}

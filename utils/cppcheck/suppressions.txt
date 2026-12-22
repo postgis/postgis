@@ -1,0 +1,34 @@
+# ValueFlow normal-level notices and checker summaries are outside error gating.
+# Note: noValidConfiguration is intentionally NOT suppressed so broken TU configs fail CI.
+normalCheckLevelMaxBranches
+checkLevelNormal
+checkersReport
+
+# PostGIS serialized geometry (GSERIALIZED, POINTARRAY::serialized_pointlist) and aligned
+# raster band buffers (rt_band::data) store float/double arrays inside uint8_t buffers.
+invalidPointerCast:liblwgeom/effectivearea.c
+invalidPointerCast:liblwgeom/gserialized1.c
+invalidPointerCast:liblwgeom/gserialized2.c
+invalidPointerCast:liblwgeom/lwgeom_geos.c
+invalidPointerCast:liblwgeom/lwgeom_transform.c
+invalidPointerCast:liblwgeom/lwin_twkb.c
+invalidPointerCast:liblwgeom/lwin_wkb.c
+invalidPointerCast:liblwgeom/lwmval.c
+invalidPointerCast:liblwgeom/lwout_twkb.c
+invalidPointerCast:liblwgeom/lwout_wkb.c
+invalidPointerCast:liblwgeom/lwout_wkt.c
+invalidPointerCast:liblwgeom/lwsmoothing.c
+invalidPointerCast:liblwgeom/ptarray.c
+invalidPointerCast:raster/rt_core/rt_band.c
+invalidPointerCast:raster/rt_core/rt_mapalgebra.c
+
+# Vendored / generated sources
+*:deps/*
+*:*lwin_wkt_lex.c
+*:*lwin_wkt_parse.c
+*:*lwin_wkt_parse.h
+*:*lwin_wkt_parse.y
+*:loader/shpopen.c
+*:loader/dbfopen.c
+*:loader/safileio.c
+*:postgis/*.pb-c.c

@@ -40,7 +40,7 @@
 #include "liblwgeom_internal.h"
 
 /* for the measure functions*/
-#define DIST_MAX		-1
+#define DIST_MAX (-1)
 #define DIST_MIN		1
 
 /**

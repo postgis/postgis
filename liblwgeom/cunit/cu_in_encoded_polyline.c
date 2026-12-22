@@ -28,7 +28,7 @@ static void do_encoded_polyline_test(char * in, int precision, char * out)
 	g = lwgeom_from_encoded_polyline(in, precision);
 	h = lwgeom_to_wkt(g, WKT_EXTENDED, 15, &size);
 
-	if (strcmp(h, out))
+	if (strcmp(h, out) != 0)
 		fprintf(stderr, "\nIn:   %s\nOut:  %s\nTheo: %s\n", in, h, out);
 
 	ASSERT_STRING_EQUAL(h, out);

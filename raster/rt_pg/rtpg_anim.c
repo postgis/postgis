@@ -1351,10 +1351,12 @@ rtpg_apng_assemble(rtpg_anim_state *state)
 				const uint8_t *idat_payload = f->data + parsed[idx].idats[i].offset + 8;
 				uint32_t crc;
 
+				static const uint8_t fdat_tag[4] = {'f', 'd', 'A', 'T'};
+
 				if (seq == UINT32_MAX)
 					elog(ERROR, "ST_AsAPNG sequence number overflow");
 				rtpg_write_be32(dst, idat_len + 4);
-				memcpy(dst + 4, "fdAT", 4);
+				memcpy(dst + 4, fdat_tag, 4);
 				rtpg_write_be32(dst + 8, seq++);
 				memcpy(dst + 12, idat_payload, idat_len);
 				crc = rtpg_png_crc32(dst + 4, (size_t)idat_len + 8);
@@ -1366,8 +1368,7 @@ rtpg_apng_assemble(rtpg_anim_state *state)
 	}
 
 	memcpy(dst, rtpg_png_iend, sizeof(rtpg_png_iend));
-	dst += sizeof(rtpg_png_iend);
-	Assert((size_t)(dst - (uint8_t *)VARDATA(result)) == out_size);
+	Assert((size_t)((dst + sizeof(rtpg_png_iend)) - (uint8_t *)VARDATA(result)) == out_size);
 
 	for (int k = 0; k < nframes; k++)
 	{

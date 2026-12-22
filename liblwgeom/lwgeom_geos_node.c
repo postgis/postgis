@@ -70,10 +70,8 @@ lwgeom_collect_endpoints(const LWGEOM* lwg, LWMPOINT* col)
 			break;
 		case LINETYPE:
 			l = (LWLINE*)lwg;
-			col = lwmpoint_add_lwpoint(col,
-				lwline_get_lwpoint(l, 0));
-			col = lwmpoint_add_lwpoint(col,
-				lwline_get_lwpoint(l, l->points->npoints-1));
+			lwmpoint_add_lwpoint(col, lwline_get_lwpoint(l, 0));
+			lwmpoint_add_lwpoint(col, lwline_get_lwpoint(l, l->points->npoints - 1));
 			break;
 		default:
 			lwerror("invalid type %s", lwtype_name(lwg->type));

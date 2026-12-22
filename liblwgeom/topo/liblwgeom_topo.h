@@ -50,7 +50,7 @@ void lwt_iso_node_release(LWT_ISO_NODE *node);
 #define LWT_COL_NODE_NODE_ID 1 << 0
 #define LWT_COL_NODE_CONTAINING_FACE 1 << 1
 #define LWT_COL_NODE_GEOM 1 << 2
-#define LWT_COL_NODE_ALL (1 << 3) - 1
+#define LWT_COL_NODE_ALL ((1 << 3) - 1)
 
 /** EDGE */
 typedef struct {
@@ -73,7 +73,7 @@ typedef struct {
 #define LWT_COL_EDGE_NEXT_LEFT 1 << 5
 #define LWT_COL_EDGE_NEXT_RIGHT 1 << 6
 #define LWT_COL_EDGE_GEOM 1 << 7
-#define LWT_COL_EDGE_ALL (1 << 8) - 1
+#define LWT_COL_EDGE_ALL ((1 << 8) - 1)
 
 /** FACE */
 typedef struct {
@@ -84,7 +84,7 @@ typedef struct {
 /** Face fields */
 #define LWT_COL_FACE_FACE_ID 1 << 0
 #define LWT_COL_FACE_MBR 1 << 1
-#define LWT_COL_FACE_ALL (1 << 2) - 1
+#define LWT_COL_FACE_ALL ((1 << 2) - 1)
 
 typedef enum LWT_SPATIALTYPE_T
 {

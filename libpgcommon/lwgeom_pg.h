@@ -162,7 +162,7 @@ extern void pg_parser_errhint(LWGEOM_PARSER_RESULT *lwg_parser_result);
 #define PG_PARSER_ERROR(lwg_parser_result) \
 	do \
 	{ \
-		pg_parser_errhint(&lwg_parser_result); \
+		pg_parser_errhint(&(lwg_parser_result)); \
 	} while (0);
 
 /* TODO: only cancel the interrupt if inside an outer call ? */
@@ -276,7 +276,7 @@ Datum LWGEOM_getBBOX(PG_FUNCTION_ARGS);
 Datum LWGEOM_addBBOX(PG_FUNCTION_ARGS);
 Datum LWGEOM_dropBBOX(PG_FUNCTION_ARGS);
 
-void lwpgerror(const char *fmt, ...) __attribute((format(printf, 1, 2)));
+void lwpgerror(const char *fmt, ...) __attribute__((format(printf, 1, 2))) __attribute__((noreturn));
 void lwpgnotice(const char *fmt, ...) __attribute((format(printf, 1, 2)));
 void lwpgwarning(const char *fmt, ...) __attribute((format(printf, 1, 2)));
 

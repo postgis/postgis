@@ -213,23 +213,19 @@ main(void)
 		return CU_get_error();
 
 	suite = CU_add_suite("postgis_helpers", NULL, NULL);
-	if (!suite)
-		goto cleanup;
-
-	if (!CU_add_test(suite, "typmod bitfield roundtrip", typmod_bitfield_roundtrip) ||
-	    !CU_add_test(suite, "histogram budget clamps", histogram_budget_clamps) ||
-	    !CU_add_test(suite, "histogram axis guards", histogram_axis_allocation_guards) ||
-	    !CU_add_test(suite, "nd_stats value index guards", nd_stats_indexing_behaviour) ||
-	    !CU_add_test(suite, "nd_box ratio edge cases", nd_box_ratio_cases))
+	if (suite && CU_add_test(suite, "typmod bitfield roundtrip", typmod_bitfield_roundtrip) &&
+	    CU_add_test(suite, "histogram budget clamps", histogram_budget_clamps) &&
+	    CU_add_test(suite, "histogram axis guards", histogram_axis_allocation_guards) &&
+	    CU_add_test(suite, "nd_stats value index guards", nd_stats_indexing_behaviour) &&
+	    CU_add_test(suite, "nd_box ratio edge cases", nd_box_ratio_cases))
 	{
-		goto cleanup;
+		CU_basic_set_mode(CU_BRM_VERBOSE);
+		CU_basic_run_tests();
+		failures = CU_get_number_of_tests_failed();
 	}
+	else
+		failures = 1;
 
-	CU_basic_set_mode(CU_BRM_VERBOSE);
-	CU_basic_run_tests();
-
-cleanup:
-	failures = CU_get_number_of_tests_failed();
 	CU_cleanup_registry();
 	return failures == 0 ? CUE_SUCCESS : 1;
 }

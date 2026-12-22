@@ -127,6 +127,10 @@ Math constants, interrupts, and C file organization:
   `isnan(x) || isinf(x)`.
 - Call `LW_ON_INTERRUPT(...)` inside loops whose runtime can scale with large
   geometries or rasters.
+- Do not use `goto` (including `goto cleanup`) in PostGIS C code. Split
+  resource-owning scopes into small `static` helpers with explicit structured
+  returns instead; this is enforced in static analysis and CI via
+  `utils/check_cppcheck.sh`.
 - Place new self-contained engines or algorithms in dedicated `.c` files rather
   than appending unrelated subsystems to large multi-purpose files, and keep
   file-move refactors separate from feature changes.

@@ -253,7 +253,7 @@ Datum ST_IntersectsIntervalTree(PG_FUNCTION_ARGS)
 	GSERIALIZED *g1 = PG_GETARG_GSERIALIZED_P(0);
 	GSERIALIZED *g2 = PG_GETARG_GSERIALIZED_P(1);
 	LWGEOM *lwg1, *lwg2;
-	LWPOINT *lwpt;
+	LWPOINT *lwpt = NULL;
 	IntervalTree *itree = NULL;
 	bool isPoly1, isPoly2, isPt1, isPt2;
 

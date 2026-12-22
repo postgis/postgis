@@ -446,8 +446,11 @@ lwpoly_area(const LWPOLY *poly)
 	double poly_area = 0.0;
 	uint32_t i;
 
-	if ( ! poly )
+	if (!poly)
+	{
 		lwerror("Null polygon pointer!");
+		return 0.0;
+	}
 
 	for ( i=0; i < poly->nrings; i++ )
 	{

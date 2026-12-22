@@ -667,7 +667,7 @@ test_ShpLoaderCreate(void)
 	loader_config = (SHPLOADERCONFIG *)calloc(1, sizeof(SHPLOADERCONFIG));
 	set_loader_config_defaults(loader_config);
 	loader_state = ShpLoaderCreate(loader_config);
-	CU_ASSERT_PTR_NOT_NULL(loader_state);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(loader_state);
 	CU_ASSERT_STRING_EQUAL(loader_state->config->encoding, ENCODING_DEFAULT);
 }
 
@@ -704,7 +704,7 @@ test_ShpLoaderGetSQLHeader_drop_prepare(void)
 	loader_state->num_fields = 0;
 
 	CU_ASSERT_EQUAL(ShpLoaderGetSQLHeader(loader_state, &header), SHPLOADEROK);
-	CU_ASSERT_PTR_NOT_NULL(header);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(header);
 
 	drop = strstr(header, "DROP TABLE IF EXISTS \"loadedshp\";");
 	create = strstr(header, "CREATE TABLE \"loadedshp\"");
@@ -739,7 +739,7 @@ test_ShpLoaderGetSQLHeader_if_not_exists_table_modifier(void)
 	loader_state->num_fields = 0;
 
 	CU_ASSERT_EQUAL(ShpLoaderGetSQLHeader(loader_state, &header), SHPLOADEROK);
-	CU_ASSERT_PTR_NOT_NULL(header);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(header);
 	CU_ASSERT_PTR_NOT_NULL(strstr(header,
 				      "CREATE TABLE IF NOT EXISTS \"loadedshp\" "
 				      "(\"gid\" serial PRIMARY KEY,\n"
@@ -767,7 +767,7 @@ test_ShpLoaderGetSQLFooter_if_not_exists_index_modifier(void)
 
 	loader_state = ShpLoaderCreate(loader_config);
 	CU_ASSERT_EQUAL(ShpLoaderGetSQLFooter(loader_state, &footer), SHPLOADEROK);
-	CU_ASSERT_PTR_NOT_NULL(footer);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(footer);
 	CU_ASSERT_PTR_NOT_NULL(strstr(footer, "CREATE INDEX IF NOT EXISTS \"loadedshp_the_geom_gist\""));
 
 	free(footer);
@@ -840,48 +840,48 @@ void
 test_ShpLoaderZipInput(void)
 {
 	int ret;
+	SHPLOADERCONFIG config1, config2;
+	SHPLOADERSTATE *state;
 
-	loader_config = (SHPLOADERCONFIG *)calloc(1, sizeof(SHPLOADERCONFIG));
-	set_loader_config_defaults(loader_config);
+	memset(&config1, 0, sizeof(config1));
+	set_loader_config_defaults(&config1);
 #ifdef HAVE_SHP2PGSQL_ZIP
 	/* Point.shp, .shx and .dbf in a subdirectory, with uppercase extensions. */
-	loader_config->shp_file = "point.ZIP";
-	loader_state = ShpLoaderCreate(loader_config);
-	ret = ShpLoaderOpenShape(loader_state);
+	config1.shp_file = "point.ZIP";
+	state = ShpLoaderCreate(&config1);
+	ret = ShpLoaderOpenShape(state);
 	CU_ASSERT_EQUAL_FATAL(ret, SHPLOADEROK);
-	CU_ASSERT_EQUAL(ShpLoaderGetRecordCount(loader_state), 3);
-	CU_ASSERT_EQUAL(DBFGetRecordCount(loader_state->hDBFHandle), 3);
-	CU_ASSERT_STRING_EQUAL(DBFReadStringAttribute(loader_state->hDBFHandle, 1, 0), "second");
-	CU_ASSERT_EQUAL(loader_state->shpfiletype, SHPT_POINT);
+	CU_ASSERT_EQUAL(ShpLoaderGetRecordCount(state), 3);
+	CU_ASSERT_EQUAL(DBFGetRecordCount(state->hDBFHandle), 3);
+	CU_ASSERT_STRING_EQUAL(DBFReadStringAttribute(state->hDBFHandle, 1, 0), "second");
+	CU_ASSERT_EQUAL(state->shpfiletype, SHPT_POINT);
 	{
-		SHPObject *point = SHPReadObject(loader_state->hSHPHandle, 1);
+		SHPObject *point = SHPReadObject(state->hSHPHandle, 1);
 		CU_ASSERT_PTR_NOT_NULL_FATAL(point);
 		CU_ASSERT_EQUAL(point->padfX[0], 9);
 		CU_ASSERT_EQUAL(point->padfY[0], -1);
 		SHPDestroyObject(point);
 	}
 #else
-	loader_config->shp_file = "fixtures/parcel.ZIP";
-	loader_state = ShpLoaderCreate(loader_config);
-	ret = ShpLoaderOpenShape(loader_state);
+	config1.shp_file = "fixtures/parcel.ZIP";
+	state = ShpLoaderCreate(&config1);
+	ret = ShpLoaderOpenShape(state);
 	CU_ASSERT_EQUAL(ret, SHPLOADERERR);
-	CU_ASSERT_PTR_NOT_NULL(strstr(loader_state->message, "does not read .zip archives"));
+	CU_ASSERT_PTR_NOT_NULL(strstr(state->message, "does not read .zip archives"));
 #endif
-	ShpLoaderDestroy(loader_state);
-	free(loader_config->encoding);
-	free(loader_config);
+	ShpLoaderDestroy(state);
+	free(config1.encoding);
 
-	loader_config = (SHPLOADERCONFIG *)calloc(1, sizeof(SHPLOADERCONFIG));
-	set_loader_config_defaults(loader_config);
-	loader_config->shp_file = "fixtures.zip/parcel";
-	loader_config->readshape = 0;
-	loader_state = ShpLoaderCreate(loader_config);
-	ret = ShpLoaderOpenShape(loader_state);
+	memset(&config2, 0, sizeof(config2));
+	set_loader_config_defaults(&config2);
+	config2.shp_file = "fixtures.zip/parcel";
+	config2.readshape = 0;
+	state = ShpLoaderCreate(&config2);
+	ret = ShpLoaderOpenShape(state);
 	CU_ASSERT_EQUAL(ret, SHPLOADERERR);
-	CU_ASSERT_PTR_NOT_NULL(strstr(loader_state->message, "dbf file (.dbf)"));
-	ShpLoaderDestroy(loader_state);
-	free(loader_config->encoding);
-	free(loader_config);
+	CU_ASSERT_PTR_NOT_NULL(strstr(state->message, "dbf file (.dbf)"));
+	ShpLoaderDestroy(state);
+	free(config2.encoding);
 }
 
 static void

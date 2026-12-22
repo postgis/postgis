@@ -561,6 +561,7 @@ lwpgerror(const char *fmt, ...)
 	pg_error(fmt, ap);
 
 	va_end(ap);
+	pg_unreachable();
 }
 
 /*

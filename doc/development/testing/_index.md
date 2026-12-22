@@ -147,6 +147,16 @@ Other useful targets:
   extension upgrade paths after `sudo make install`.
 * `make installcheck` runs tests against an installed copy after
   `sudo make install`.
+* `make check-cppcheck` runs `utils/check_cppcheck.sh` (`cppcheck` with
+  `utils/cppcheck/postgis.cfg`, `utils/cppcheck/no_goto.xml`, and
+  `utils/cppcheck/suppressions.txt`), skipping cleanly when `cppcheck` is not
+  installed.
+* `make check-clang-tidy` runs `utils/check_clang_tidy.sh` (`run-clang-tidy`
+  against `.clang-tidy`, generating a temporary `compile_commands.json` via
+  `intercept-build` if needed), skipping cleanly when `run-clang-tidy` or
+  `intercept-build` is absent.
+* `make check-static-analysis` runs both `check-cppcheck` and
+  `check-clang-tidy`.
 * `make check-contributor-credits` runs an optional maintainer audit that checks
   that every non-merge Git author, `Co-authored-by` trailer, and contributor
   named in an unreleased `NEWS` section is present in `doc/credits.xml`. It is

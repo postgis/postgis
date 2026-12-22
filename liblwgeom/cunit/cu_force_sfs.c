@@ -25,7 +25,7 @@ static void do_geom_test(char * in, char * out)
 	g = lwgeom_from_wkt(in, LW_PARSER_CHECK_NONE);
 	h = lwgeom_force_sfs(g, 110);
 	tmp = lwgeom_to_ewkt(h);
-	if (strcmp(tmp, out))
+	if (strcmp(tmp, out) != 0)
 		fprintf(stderr, "\nIn:   %s\nOut:  %s\nExp:  %s\n",
 		        in, tmp, out);
 	ASSERT_STRING_EQUAL(tmp, out);

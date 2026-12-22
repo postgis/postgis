@@ -184,3 +184,14 @@ WITH r AS (
 SELECT '#3776.after', count(*), count(DISTINCT val), array_agg(val ORDER BY val)
 FROM r
 CROSS JOIN LATERAL ST_DumpAsPolygons(r.rast) AS gv;
+
+-- All-NODATA band with cached isnodata flag unset returns 0 polygons without error
+WITH r AS (
+	SELECT ST_SetValue(
+		ST_SetValue(
+			ST_AddBand(ST_MakeEmptyRaster(2, 1, 0, 0, 1, -1, 0, 0, 0), 1, '8BUI'::text, 1, 0),
+			1, 1, 1, 0),
+		1, 2, 1, 0) AS rast
+)
+SELECT 'all_nodata_unset_flag', ST_BandIsNoData(rast, 1, false), (SELECT count(*) FROM ST_DumpAsPolygons(r.rast))
+FROM r;

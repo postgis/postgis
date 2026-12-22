@@ -1568,9 +1568,9 @@ geography_geom_add_measure(const LWGEOM *lwgeom, double m_start, double m_end, c
 	uint32_t total_steps = 0;
 	uint32_t step = 0;
 	uint32_t nlines;
-	LWLINE *single_in;
+	LWLINE *single_in[1];
 	LWLINE *const *in_lines;
-	LWGEOM *single_out;
+	LWGEOM *single_out[1] = {NULL};
 	LWGEOM **out_geoms;
 
 	if (lwgeom->type == MULTILINETYPE && lwgeom_is_empty(lwgeom))
@@ -1578,10 +1578,10 @@ geography_geom_add_measure(const LWGEOM *lwgeom, double m_start, double m_end, c
 
 	if (lwgeom->type == LINETYPE)
 	{
-		single_in = lwgeom_as_lwline(lwgeom);
-		in_lines = &single_in;
+		single_in[0] = lwgeom_as_lwline(lwgeom);
+		in_lines = single_in;
 		nlines = 1;
-		out_geoms = &single_out;
+		out_geoms = single_out;
 	}
 	else
 	{
@@ -1601,7 +1601,7 @@ geography_geom_add_measure(const LWGEOM *lwgeom, double m_start, double m_end, c
 		    ((LWLINE *)out_geoms[i])->points, m_start, m_end, total_length, total_steps, &step);
 
 	if (lwgeom->type == LINETYPE)
-		return single_out;
+		return single_out[0];
 
 	return lwcollection_as_lwgeom(lwcollection_construct(MULTILINETYPE, lwgeom->srid, NULL, nlines, out_geoms));
 }

@@ -165,6 +165,7 @@ geography_substring(const LWLINE *lwline, const SPHEROID *s, double from, double
 	for (i = 0; i < nsegs; i++)
 	{
 		double dseg;
+		bool check_end = (state == 1);
 		getPoint4d_p(ipa, (uint32_t)i + 1, &p2);
 		geographic_point_init(p2.x, p2.y, &g2);
 
@@ -184,7 +185,6 @@ geography_substring(const LWLINE *lwline, const SPHEROID *s, double from, double
 				/* Second point is our start */
 				ptarray_append_point(dpa, &p2, LW_FALSE);
 				state = 1; /* we're inside now */
-				goto END;
 			}
 			else if (fabs(from - tlength) <= tolerance)
 			{
@@ -195,6 +195,7 @@ geography_substring(const LWLINE *lwline, const SPHEROID *s, double from, double
 				 * 'to' point as well
 				 */
 				state = 1;
+				check_end = true;
 			}
 			/*
 			 * Didn't reach the 'from' point,
@@ -202,7 +203,7 @@ geography_substring(const LWLINE *lwline, const SPHEROID *s, double from, double
 			 */
 			else if (from > tlength + slength)
 			{
-				goto END;
+				/* Advance to next segment. */
 			}
 			else /* tlength < from < tlength+slength */
 			{
@@ -212,10 +213,11 @@ geography_substring(const LWLINE *lwline, const SPHEROID *s, double from, double
 				ptarray_append_point(dpa, &pt, LW_FALSE);
 				/* We're inside now, but will check 'to' point as well */
 				state = 1;
+				check_end = true;
 			}
 		}
 
-		if (state == 1) /* inside */
+		if (check_end) /* inside */
 		{
 			/*  'to' point is our second point. */
 			if (fabs(to - (tlength + slength)) <= tolerance)
@@ -239,7 +241,6 @@ geography_substring(const LWLINE *lwline, const SPHEROID *s, double from, double
 			else if (to > tlength + slength)
 			{
 				ptarray_append_point(dpa, &p2, LW_FALSE);
-				goto END;
 			}
 			/*
 			 * 'to' point falls on this segment
@@ -254,7 +255,6 @@ geography_substring(const LWLINE *lwline, const SPHEROID *s, double from, double
 			}
 		}
 
-	END:
 		tlength += slength;
 		memcpy(&p1, &p2, sizeof(POINT4D));
 		geographic_point_init(p1.x, p1.y, &g1);

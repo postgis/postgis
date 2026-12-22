@@ -494,6 +494,12 @@ typedef struct {
 LWT_ELEMID *
 _lwt_EdgeHistoryExpandRefs(const LWT_EdgeHistory *h, const LWT_EdgeHistoryRef *refs, uint32_t nrefs, int *out_count)
 {
+	if (nrefs > 0 && (!h || !h->nodes))
+	{
+		if (out_count)
+			*out_count = 0;
+		return NULL;
+	}
 	uint32_t cap = nrefs ? nrefs : 1;
 	uint32_t nout = 0;
 	LWT_ELEMID *out = lwalloc(sizeof(LWT_ELEMID) * cap);
@@ -1735,10 +1741,16 @@ _lwt_ptarray_contains_point_robust(const POINTARRAY *pa, const POINT2D *pt, bool
 	int wn = 0;
 
 	if (!pa || !pa->npoints)
+	{
 		lwerror("called on empty pointarray");
+		return LW_OUTSIDE;
+	}
 
 	if (check_closed && !p2d_same(getPoint2d_cp(pa, 0), getPoint2d_cp(pa, pa->npoints - 1)))
+	{
 		lwerror("called on unclosed ring");
+		return LW_OUTSIDE;
+	}
 
 	if (_lwt_ptarray_winding_robust(pa, pt, &wn))
 		return LW_BOUNDARY;
@@ -2095,7 +2107,7 @@ _lwt_non_boundary_intersection(const LWLINE *line1, const LWLINE *line2, lwt_int
 	if (!pa1 || !pa2 || pa1->npoints < 2 || pa2->npoints < 2)
 		return false;
 
-	GBOX extent;
+	GBOX extent = {0};
 	/* Keep the stored segment outermost for early exit. For many
 	 * disjoint pairs the second line's extent saves a whole inner loop. */
 	bool use_extent = pa1->npoints > 2;
@@ -4697,7 +4709,7 @@ _lwt_BuildRingPointArray(LWT_TOPOLOGY *topo,
 	LWT_ELEMID *edge_ids;
 	uint64_t numedges, i;
 	LWT_ISO_EDGE *ring_edges = NULL;
-	LWT_ISO_EDGE stack_edge;
+	LWT_ISO_EDGE stack_edge[1];
 	bool saw_replaced = false;
 	bool stack_only = false;
 	POINTARRAY *full_ring_pa = NULL;
@@ -4759,10 +4771,10 @@ _lwt_BuildRingPointArray(LWT_TOPOLOGY *topo,
 			lwerror("Unexpected error: empty ring edge list");
 			return NULL;
 		}
-		memset(&stack_edge, 0, sizeof(stack_edge));
-		stack_edge.edge_id = replace_edge_id;
-		stack_edge.geom = replace_edge;
-		ring_edges = &stack_edge;
+		memset(stack_edge, 0, sizeof(stack_edge));
+		stack_edge[0].edge_id = replace_edge_id;
+		stack_edge[0].geom = replace_edge;
+		ring_edges = stack_edge;
 		numedges = 1;
 		stack_only = true;
 	}
@@ -8497,7 +8509,7 @@ _lwt_walk_face_ring(const LWT_ELEMID *ring_ids,
 	}
 
 	/* Same numeric comparison as the joins above, so -0 closes against 0. */
-	return prev_enode == first_snode && P2D_SAME_STRICT(first_pt, prev_end);
+	return first_pt && prev_end && prev_enode == first_snode && P2D_SAME_STRICT(first_pt, prev_end);
 }
 
 /*
@@ -10353,9 +10365,6 @@ _lwt_HealEdges(LWT_TOPOLOGY *topo, LWT_ELEMID eid1, LWT_ELEMID eid2, int modEdge
 		break;
 	default:
 		pa = NULL;
-		e1freenode = 0;
-		e2freenode = 0;
-		e2sign = 0;
 		_lwt_release_edges(edges, nedges);
 		lwerror("Coding error: caseno=%d should never happen", caseno);
 		return -1;
@@ -10650,7 +10659,7 @@ _lwt_minTolerance(const LWGEOM *g)
 	return ret;
 }
 
-#define _LWT_MINTOLERANCE(topo, geom) (topo->precision ? topo->precision : _lwt_minTolerance(geom))
+#define _LWT_MINTOLERANCE(topo, geom) ((topo)->precision ? (topo)->precision : _lwt_minTolerance(geom))
 
 LWT_ELEMID
 lwt_GetNodeByPoint(LWT_TOPOLOGY *topo, LWPOINT *pt, double tol)
@@ -10831,12 +10840,7 @@ lwt_GetFaceByPoint(LWT_TOPOLOGY *topo, const LWPOINT *pt, double tol)
 		if (id && id != eface)
 		{
 			_lwt_release_edges(elem, num);
-			lwerror("Two or more faces found"
-#if 0 /* debugging */
-              " (%" LWTFMT_ELEMID
-              " and %" LWTFMT_ELEMID ")", id, eface
-#endif
-			);
+			lwerror("Two or more faces found");
 			return -1;
 		}
 		else
@@ -14285,15 +14289,17 @@ _lwt_HasSplitCrossingEdge(LWT_TOPOLOGY *topo, const LWLINE *split0, const LWLINE
 	LWT_ISO_EDGE *edges;
 	int hit = 0;
 
-	if (!b0 && !b1)
-		return 0;
 	if (b0 && b1)
 	{
 		ubox = *b0;
 		gbox_merge(b1, &ubox);
 	}
+	else if (b0)
+		ubox = *b0;
+	else if (b1)
+		ubox = *b1;
 	else
-		ubox = b0 ? *b0 : *b1;
+		return 0;
 
 	edges = lwt_be_getEdgeWithinBox2D(topo, &ubox, &ne, LWT_COL_EDGE_EDGE_ID | LWT_COL_EDGE_GEOM, 0);
 	if (ne == UINT64_MAX)
@@ -16101,7 +16107,7 @@ _lwt_DecimateAndCheckEdge(LWT_TOPOLOGY *topo,
 		if (*decimated)
 		{
 			bool certified = false;
-			if (!_lwt_CertifyComponentCleanup(topo, queue, history, tmp2, tol, &certified))
+			if (!topo || !_lwt_CertifyComponentCleanup(topo, queue, history, tmp2, tol, &certified))
 			{
 				lwgeom_free(tmp2);
 				res->edge_id = -1;
@@ -16160,6 +16166,11 @@ _lwt_DecimateAndCheckEdge(LWT_TOPOLOGY *topo,
 		}
 
 		/* check if the so-decimated edge _now_ exists */
+		if (!topo)
+		{
+			res->edge_id = -1;
+			return true;
+		}
 		LWT_ELEMID eq_id = _lwt_GetEqualEdge(topo, edge, &res->forward);
 		LWDEBUGF(1, "_lwt_GetEqualEdge returned %" LWTFMT_ELEMID, eq_id);
 		if (eq_id != 0)

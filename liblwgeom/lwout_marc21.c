@@ -53,7 +53,7 @@ is_format_valid(const char *format)
 
 	if (!dec_part)
 	{
-		if (strcmp(format, "hdddmmss") && strcmp(format, "dddmmss"))
+		if (strcmp(format, "hdddmmss") != 0 && strcmp(format, "dddmmss") != 0)
 			return false;
 	}
 	else
@@ -68,8 +68,9 @@ is_format_valid(const char *format)
 		memcpy(int_part, format, int_part_len);
 		int_part[int_part_len] = '\0';
 
-		if (strcmp(int_part, "hddd") && strcmp(int_part, "ddd") && strcmp(int_part, "hdddmm") &&
-		    strcmp(int_part, "dddmm") && strcmp(int_part, "hdddmmss") && strcmp(int_part, "dddmmss"))
+		if (strcmp(int_part, "hddd") != 0 && strcmp(int_part, "ddd") != 0 && strcmp(int_part, "hdddmm") != 0 &&
+		    strcmp(int_part, "dddmm") != 0 && strcmp(int_part, "hdddmmss") != 0 &&
+		    strcmp(int_part, "dddmmss") != 0)
 			return false;
 
 		for (size_t i = 1; i < dec_part_len; i++)
@@ -230,6 +231,7 @@ lwgeom_to_marc21(const LWGEOM *geom, const char *format)
 	GBOX box;
 	lwvarlena_t *v;
 	LWGEOM *const *items;
+	LWGEOM *single_geom[1];
 	uint32_t count;
 
 	LWDEBUGF(2, "lwgeom_to_marc21 called: %s with format %s ", lwtype_name(lwgeom_get_type(geom)), format);
@@ -257,7 +259,8 @@ lwgeom_to_marc21(const LWGEOM *geom, const char *format)
 	}
 	else
 	{
-		items = (LWGEOM *const *)&geom;
+		single_geom[0] = (LWGEOM *)geom;
+		items = single_geom;
 		count = 1;
 	}
 

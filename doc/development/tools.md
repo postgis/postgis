@@ -35,6 +35,30 @@ rules.
 
 Use the coverage workflow in [Testing and debugging](testing/_index.md#coverage).
 
+## Static Analysis
+
+Run `cppcheck` (including the `noGoto` rule from `utils/cppcheck/no_goto.xml`)
+and `clang-tidy` / Clang Static Analyzer checks after `./configure`:
+
+```sh
+./utils/check_cppcheck.sh
+./utils/check_clang_tidy.sh
+```
+
+Or via `make`:
+
+```sh
+make check-cppcheck
+make check-clang-tidy
+make check-static-analysis
+```
+
+`utils/check_cppcheck.sh` loads `utils/cppcheck/postgis.cfg`,
+`utils/cppcheck/no_goto.xml`, and `utils/cppcheck/suppressions.txt`.
+`utils/check_clang_tidy.sh` reads `.clang-tidy` and builds a temporary
+`compile_commands.json` via `intercept-build` when one is not supplied with
+`--cdb`.
+
 ## Profiling
 
 Profiling setup depends on the subsystem and platform. Keep flamegraph notes here

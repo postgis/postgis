@@ -133,7 +133,7 @@ lw_arc_is_pt(const POINT2D *A1, const POINT2D *A2, const POINT2D *A3)
 double
 lw_arc_length(const POINT2D *A1, const POINT2D *A2, const POINT2D *A3)
 {
-	POINT2D C;
+	POINT2D C = {0.0, 0.0};
 	double radius_A, circumference_A;
 	int a2_side, clockwise;
 	double a1, a3;
@@ -194,7 +194,7 @@ lw_arc_length(const POINT2D *A1, const POINT2D *A2, const POINT2D *A3)
 int
 lw_arc_side(const POINT2D *A1, const POINT2D *A2, const POINT2D *A3, const POINT2D *Q)
 {
-	POINT2D C;
+	POINT2D C = {0.0, 0.0};
 	double radius_A;
 	double side_Q, side_A2;
 	double d;

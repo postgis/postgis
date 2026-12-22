@@ -603,8 +603,10 @@ rt_raster_to_wkb(rt_raster raster, int outasin, uint32_t *wkbsize)
 	write_uint16(&ptr, littleEndian, 0);
 
 	/* Copy header (from numBands up) */
-	memcpy(ptr, &(raster->numBands), sizeof(struct rt_raster_serialized_t) - 6);
-	ptr += sizeof(struct rt_raster_serialized_t) - 6;
+	memcpy(ptr,
+	       (const uint8_t *)raster + offsetof(struct rt_raster_t, numBands),
+	       sizeof(struct rt_raster_serialized_t) - offsetof(struct rt_raster_t, numBands));
+	ptr += sizeof(struct rt_raster_serialized_t) - offsetof(struct rt_raster_t, numBands);
 
 	RASTER_DEBUGF(
 	    3, "Writing bands header to wkb position %zu (expected 61)", d_binptr_to_pos(ptr, wkbend, *wkbsize));

@@ -23,10 +23,10 @@ static void test_unionfind_create(void)
 	uint32_t expected_initial_ids[] =   { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 };
 	uint32_t expected_initial_sizes[] = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
 
-	ASSERT_INT_EQUAL(uf->N, 10);
-	ASSERT_INT_EQUAL(uf->num_clusters, 10);
-	ASSERT_INTARRAY_EQUAL(uf->clusters, expected_initial_ids, 10);
-	ASSERT_INTARRAY_EQUAL(uf->cluster_sizes, expected_initial_sizes, 10);
+	ASSERT_UINT_EQUAL(uf->N, 10);
+	ASSERT_UINT_EQUAL(uf->num_clusters, 10);
+	ASSERT_UINTARRAY_EQUAL(uf->clusters, expected_initial_ids, 10);
+	ASSERT_UINTARRAY_EQUAL(uf->cluster_sizes, expected_initial_sizes, 10);
 
 	UF_destroy(uf);
 }
@@ -43,10 +43,10 @@ static void test_unionfind_union(void)
 	uint32_t expected_final_ids[] =   { 0, 2, 2, 2, 4, 5, 6, 0, 0, 9 };
 	uint32_t expected_final_sizes[] = { 3, 0, 3, 0, 1, 1, 1, 0, 0, 1 };
 
-	ASSERT_INT_EQUAL(uf->N, 10);
-	ASSERT_INT_EQUAL(uf->num_clusters, 6);
-	ASSERT_INTARRAY_EQUAL(uf->clusters, expected_final_ids, 10);
-	ASSERT_INTARRAY_EQUAL(uf->cluster_sizes, expected_final_sizes, 10);
+	ASSERT_UINT_EQUAL(uf->N, 10);
+	ASSERT_UINT_EQUAL(uf->num_clusters, 6);
+	ASSERT_UINTARRAY_EQUAL(uf->clusters, expected_final_ids, 10);
+	ASSERT_UINTARRAY_EQUAL(uf->cluster_sizes, expected_final_sizes, 10);
 
 	UF_destroy(uf);
 }
@@ -144,7 +144,7 @@ static void test_unionfind_collapse_cluster_ids(void)
 	uint32_t expected_collapsed_ids[] = { 2, 0, 0, 0, 1, 0, 2, 1, 2, 1 };
 	uint32_t* collapsed_ids = UF_get_collapsed_cluster_ids(uf, NULL);
 
-	ASSERT_INTARRAY_EQUAL(collapsed_ids, expected_collapsed_ids, 10);
+	ASSERT_UINTARRAY_EQUAL(collapsed_ids, expected_collapsed_ids, 10);
 
 	lwfree(collapsed_ids);
 
@@ -155,7 +155,7 @@ static void test_unionfind_collapse_cluster_ids(void)
 	collapsed_ids = UF_get_collapsed_cluster_ids(uf, is_in_cluster);
 	uint32_t i;
 	for (i = 0; i < uf->N; i++)
-		ASSERT_INT_EQUAL(expected_collapsed_ids2[i], collapsed_ids[i]);
+		ASSERT_UINT_EQUAL(expected_collapsed_ids2[i], collapsed_ids[i]);
 
 	lwfree(collapsed_ids);
 	UF_destroy(uf);

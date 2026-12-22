@@ -1229,7 +1229,10 @@ pta_unstroke(const POINTARRAY *points, int32_t srid, uint32_t quad_segs)
 
 	/* Die on null input */
 	if (!points)
+	{
 		lwerror("Null point array");
+		return NULL;
+	}
 
 	/* Null on empty input? */
 	if (points->npoints == 0)
@@ -1240,6 +1243,7 @@ pta_unstroke(const POINTARRAY *points, int32_t srid, uint32_t quad_segs)
 	{
 		/* Return a linestring here*/
 		lwerror("Fewer than 4 points are not supported");
+		return NULL;
 	}
 
 	/* Allocate our result array of vertices that are part of arcs */

@@ -784,7 +784,7 @@ test_gserialized2_wkb_roundtrip_float_rounded_box(void)
 {
 	const char *hex =
 	    "0102000000030000000000000000000000000000f03f0000000000000040"
-	    "0101000000000000000f03f0000000000000040000000000000f03f";
+	    "0101000000000000000f03f0000000000000040000000000000f03";
 	size_t wkb_size = strlen(hex) / 2;
 	uint8_t *wkb = bytes_from_hexbytes(hex, strlen(hex));
 	LWGEOM *input = lwgeom_from_wkb(wkb, wkb_size, LW_PARSER_CHECK_NONE);

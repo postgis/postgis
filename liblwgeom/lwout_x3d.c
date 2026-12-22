@@ -336,7 +336,6 @@ asx3d3_multi_sb(const LWCOLLECTION *col, int precision, int opts, const char *de
 	if (FLAGS_GET_Z(col->flags))
 		dimension = 3;
 	LWGEOM *subgeom;
-	x3dtype = "";
 
 	switch (col->type)
 	{

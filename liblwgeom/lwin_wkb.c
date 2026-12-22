@@ -93,22 +93,36 @@ uint8_t* bytes_from_hexbytes(const char *hexbuf, size_t hexsize)
 	register uint8_t h1, h2;
 	uint32_t i;
 
-	if( hexsize % 2 )
+	if (hexsize % 2)
+	{
 		lwerror("Invalid hex string, length (%zu) has to be a multiple of two!", hexsize);
+		return NULL;
+	}
 
 	buf = lwalloc(hexsize/2);
 
-	if( ! buf )
+	if (!buf)
+	{
 		lwerror("Unable to allocate memory buffer.");
+		return NULL;
+	}
 
 	for( i = 0; i < hexsize/2; i++ )
 	{
 		h1 = hex2char[(uint8_t)hexbuf[2*i]];
 		h2 = hex2char[(uint8_t)hexbuf[2*i+1]];
-		if( h1 > 15 )
-			lwerror("Invalid hex character (%c) encountered", hexbuf[2*i]);
-		if( h2 > 15 )
-			lwerror("Invalid hex character (%c) encountered", hexbuf[2*i+1]);
+		if (h1 > 15)
+		{
+			lwfree(buf);
+			lwerror("Invalid hex character (%c) encountered", hexbuf[2 * i]);
+			return NULL;
+		}
+		if (h2 > 15)
+		{
+			lwfree(buf);
+			lwerror("Invalid hex character (%c) encountered", hexbuf[2 * i + 1]);
+			return NULL;
+		}
 		/* First character is high bits, second is low bits */
 		buf[i] = ((h1 & 0x0F) << 4) | (h2 & 0x0F);
 	}
@@ -1194,6 +1208,8 @@ LWGEOM* lwgeom_from_hexwkb(const char *hexwkb, const char check)
 
 	hexwkb_len = strlen(hexwkb);
 	wkb = bytes_from_hexbytes(hexwkb, hexwkb_len);
+	if (!wkb)
+		return NULL;
 	lwgeom = lwgeom_from_wkb(wkb, hexwkb_len/2, check);
 	lwfree(wkb);
 	return lwgeom;

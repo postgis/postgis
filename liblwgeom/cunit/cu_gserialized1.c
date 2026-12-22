@@ -606,7 +606,8 @@ do_lwgeom_swap_ordinates(char *in, char *out)
 	t = lwgeom_to_wkt(g, WKT_EXTENDED, 8, NULL);
 	if (t == NULL)
 		fprintf(stderr, "In:%s", in);
-	if (strcmp(t, out))
+	CU_ASSERT_PTR_NOT_NULL_FATAL(t);
+	if (strcmp(t, out) != 0)
 		fprintf(stderr, "\nIn:   %s\nOut:  %s\nTheo: %s\n", in, t, out);
 
 	ASSERT_STRING_EQUAL(t, out);
@@ -798,7 +799,7 @@ test_lwgeom_clone(void)
 		geom = lwgeom_from_wkt(in_ewkt, LW_PARSER_CHECK_NONE);
 		cloned = lwgeom_clone(geom);
 		out_ewkt = lwgeom_to_ewkt(cloned);
-		if (strcmp(in_ewkt, out_ewkt))
+		if (strcmp(in_ewkt, out_ewkt) != 0)
 			fprintf(stderr, "\nExp:  %s\nObt:  %s\n", in_ewkt, out_ewkt);
 		ASSERT_STRING_EQUAL(in_ewkt, out_ewkt);
 		lwfree(out_ewkt);
@@ -824,7 +825,7 @@ test_lwgeom_force_clockwise(void)
 	CU_ASSERT(lwgeom_has_orientation(geom, LW_CLOCKWISE));
 	in_ewkt = "POLYGON((0 0,0 10,10 10,10 0,0 0))";
 	out_ewkt = lwgeom_to_ewkt(geom);
-	if (strcmp(in_ewkt, out_ewkt))
+	if (strcmp(in_ewkt, out_ewkt) != 0)
 		fprintf(stderr, "\nExp:   %s\nObt:  %s\n", in_ewkt, out_ewkt);
 	ASSERT_STRING_EQUAL(in_ewkt, out_ewkt);
 	lwfree(out_ewkt);
@@ -837,7 +838,7 @@ test_lwgeom_force_clockwise(void)
 	CU_ASSERT(lwgeom_has_orientation(geom, LW_CLOCKWISE));
 	in_ewkt = "POLYGON((0 0,0 10,10 10,10 0,0 0))";
 	out_ewkt = lwgeom_to_ewkt(geom);
-	if (strcmp(in_ewkt, out_ewkt))
+	if (strcmp(in_ewkt, out_ewkt) != 0)
 		fprintf(stderr, "\nExp:   %s\nObt:  %s\n", in_ewkt, out_ewkt);
 	ASSERT_STRING_EQUAL(in_ewkt, out_ewkt);
 	lwfree(out_ewkt);
@@ -850,7 +851,7 @@ test_lwgeom_force_clockwise(void)
 	CU_ASSERT(lwgeom_has_orientation(geom, LW_CLOCKWISE));
 	in_ewkt = "POLYGON((0 0,0 10,10 10,10 0,0 0),(2 2,4 2,2 4,2 2),(6 2,8 2,8 4,6 2))";
 	out_ewkt = lwgeom_to_ewkt(geom);
-	if (strcmp(in_ewkt, out_ewkt))
+	if (strcmp(in_ewkt, out_ewkt) != 0)
 		fprintf(stderr, "\nExp:  %s\nObt:  %s\n", in_ewkt, out_ewkt);
 	ASSERT_STRING_EQUAL(in_ewkt, out_ewkt);
 	lwfree(out_ewkt);
@@ -864,7 +865,7 @@ test_lwgeom_force_clockwise(void)
 	CU_ASSERT(lwgeom_has_orientation(geom, LW_CLOCKWISE));
 	in_ewkt = "POLYGON((0 0,0 10,10 10,10 0,0 0),(2 2,4 2,2 4,2 2),(6 2,8 2,8 4,6 2))";
 	out_ewkt = lwgeom_to_ewkt(geom);
-	if (strcmp(in_ewkt, out_ewkt))
+	if (strcmp(in_ewkt, out_ewkt) != 0)
 		fprintf(stderr, "\nExp:  %s\nObt:  %s\n", in_ewkt, out_ewkt);
 	ASSERT_STRING_EQUAL(in_ewkt, out_ewkt);
 	lwfree(out_ewkt);
@@ -1065,7 +1066,7 @@ test_lwgeom_as_curve(void)
 	geom2 = lwgeom_as_curve(geom);
 	in_ewkt = "COMPOUNDCURVE((0 0,10 0))";
 	out_ewkt = lwgeom_to_ewkt(geom2);
-	if (strcmp(in_ewkt, out_ewkt))
+	if (strcmp(in_ewkt, out_ewkt) != 0)
 		fprintf(stderr, "\nExp:   %s\nObt:  %s\n", in_ewkt, out_ewkt);
 	ASSERT_STRING_EQUAL(in_ewkt, out_ewkt);
 	lwfree(out_ewkt);
@@ -1076,7 +1077,7 @@ test_lwgeom_as_curve(void)
 	geom2 = lwgeom_as_curve(geom);
 	in_ewkt = "MULTICURVE((0 0,10 0))";
 	out_ewkt = lwgeom_to_ewkt(geom2);
-	if (strcmp(in_ewkt, out_ewkt))
+	if (strcmp(in_ewkt, out_ewkt) != 0)
 		fprintf(stderr, "\nExp:   %s\nObt:  %s\n", in_ewkt, out_ewkt);
 	ASSERT_STRING_EQUAL(in_ewkt, out_ewkt);
 	lwfree(out_ewkt);
@@ -1087,7 +1088,7 @@ test_lwgeom_as_curve(void)
 	geom2 = lwgeom_as_curve(geom);
 	in_ewkt = "CURVEPOLYGON((0 0,10 0,10 10,0 10,0 0))";
 	out_ewkt = lwgeom_to_ewkt(geom2);
-	if (strcmp(in_ewkt, out_ewkt))
+	if (strcmp(in_ewkt, out_ewkt) != 0)
 		fprintf(stderr, "\nExp:   %s\nObt:  %s\n", in_ewkt, out_ewkt);
 	ASSERT_STRING_EQUAL(in_ewkt, out_ewkt);
 	lwfree(out_ewkt);
@@ -1098,7 +1099,7 @@ test_lwgeom_as_curve(void)
 	geom2 = lwgeom_as_curve(geom);
 	in_ewkt = "MULTISURFACE(((0 0,10 0,10 10,0 10,0 0)))";
 	out_ewkt = lwgeom_to_ewkt(geom2);
-	if (strcmp(in_ewkt, out_ewkt))
+	if (strcmp(in_ewkt, out_ewkt) != 0)
 		fprintf(stderr, "\nExp:   %s\nObt:  %s\n", in_ewkt, out_ewkt);
 	ASSERT_STRING_EQUAL(in_ewkt, out_ewkt);
 	lwfree(out_ewkt);

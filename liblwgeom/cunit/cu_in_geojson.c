@@ -35,7 +35,7 @@ static void do_geojson_test(const char * exp, char * in, char * exp_srs)
 
 	h = lwgeom_to_wkt(g, WKT_EXTENDED, 15, &size);
 
-	if (strcmp(h, exp))
+	if (strcmp(h, exp) != 0)
 	{
 		fprintf(stderr, "\nIn:   %s\nExp:  %s\nObt: %s\n", in, exp, h);
 		ASSERT_STRING_EQUAL(h, exp);
@@ -52,7 +52,7 @@ static void do_geojson_test(const char * exp, char * in, char * exp_srs)
 			fprintf(stderr, "\nIn:   %s\nExp:  %s\nObt: (null)\n", in, exp_srs);
 			CU_ASSERT_EQUAL(srs, exp_srs);
 		}
-		else if (strcmp(srs, exp_srs))
+		else if (strcmp(srs, exp_srs) != 0)
 		{
 			fprintf(stderr, "\nIn:   %s\nExp:  %s\nObt: %s\n", in, exp_srs, srs);
 			ASSERT_STRING_EQUAL(srs, exp_srs);

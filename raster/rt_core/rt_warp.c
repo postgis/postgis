@@ -205,6 +205,50 @@ _rti_warp_fit_extent(rt_envelope *extent, double gt[6], bool aligned, bool fit_s
 }
 
 static void
+_rti_warp_destroy_unattached_transformer(_rti_warp_arg arg)
+{
+	if (arg->transform.func == GDALApproxTransform)
+	{
+		if (arg->transform.arg.approx)
+		{
+			GDALDestroyApproxTransformer(arg->transform.arg.approx);
+			arg->transform.arg.approx = NULL;
+		}
+	}
+	else if (arg->transform.arg.imgproj)
+	{
+		GDALDestroyGenImgProjTransformer(arg->transform.arg.imgproj);
+		arg->transform.arg.imgproj = NULL;
+	}
+	arg->transform.arg.transform = NULL;
+}
+
+static void
+_rti_warp_mixed_cleanup(uint32_t *nodata_bands,
+			uint32_t *data_bands,
+			int *group_index,
+			bool *group_has_nodata,
+			rt_raster a,
+			rt_raster b,
+			rt_raster c)
+{
+	if (a)
+		rt_raster_destroy_with_bands(a);
+	if (b)
+		rt_raster_destroy_with_bands(b);
+	if (c)
+		rt_raster_destroy_with_bands(c);
+	if (nodata_bands)
+		rtdealloc(nodata_bands);
+	if (data_bands)
+		rtdealloc(data_bands);
+	if (group_index)
+		rtdealloc(group_index);
+	if (group_has_nodata)
+		rtdealloc(group_has_nodata);
+}
+
+static void
 _rti_warp_arg_destroy(_rti_warp_arg arg)
 {
 	int i = 0;
@@ -251,7 +295,6 @@ _rti_warp_arg_destroy(_rti_warp_arg arg)
 	}
 
 	rtdealloc(arg);
-	arg = NULL;
 }
 
 static bool
@@ -425,10 +468,14 @@ _rti_warp_try_rasterio(rt_raster raster,
 		       const int dim[2],
 		       GDALResampleAlg resample_alg,
 		       rt_raster *out_rast,
-		       bool *failed)
+		       bool *failed,
+		       char *err_msg,
+		       size_t err_msg_sz)
 {
 	*out_rast = NULL;
 	*failed = false;
+	if (err_msg && err_msg_sz > 0)
+		err_msg[0] = '\0';
 
 	if (dim[0] <= 0 || dim[1] <= 0 || dim[0] > UINT16_MAX || dim[1] > UINT16_MAX)
 		return false;
@@ -529,7 +576,8 @@ _rti_warp_try_rasterio(rt_raster raster,
 	rt_raster dst = rt_raster_new(dim[0], dim[1]);
 	if (!dst)
 	{
-		rterror_func("rt_raster_gdal_warp", "Out of memory allocating raster");
+		if (err_msg && err_msg_sz > 0)
+			snprintf(err_msg, err_msg_sz, "Out of memory allocating raster");
 		*failed = true;
 		return false;
 	}
@@ -548,9 +596,27 @@ _rti_warp_try_rasterio(rt_raster raster,
 
 		GDALDataType gdal_pt = rt_util_pixtype_to_gdal_datatype(pt);
 		rt_pixtype out_pt = rt_util_gdal_datatype_to_pixtype(gdal_pt);
-		int pixbytes = rt_pixtype_size_for(__func__, out_pt);
+		int pixbytes;
+		size_t band_bytes = 0;
+
+		if (out_pt == PT_END)
+		{
+			rt_raster_destroy_with_bands(dst);
+			*failed = true;
+			return false;
+		}
+		pixbytes = rt_pixtype_size_for(__func__, out_pt);
 		if (pixbytes < 1)
 		{
+			rt_raster_destroy_with_bands(dst);
+			*failed = true;
+			return false;
+		}
+		if (!rt_util_size_mul((size_t)dim[0], (size_t)dim[1], &band_bytes) ||
+		    !rt_util_size_mul(band_bytes, (size_t)pixbytes, &band_bytes) || band_bytes > RT_MAX_ALLOC_SIZE)
+		{
+			if (err_msg && err_msg_sz > 0)
+				snprintf(err_msg, err_msg_sz, "Raster dimensions are too large for band data");
 			rt_raster_destroy_with_bands(dst);
 			*failed = true;
 			return false;
@@ -565,7 +631,8 @@ _rti_warp_try_rasterio(rt_raster raster,
 		int idx = rt_raster_generate_new_band(dst, out_pt, init_val, hasnodata ? 1 : 0, nodata, i);
 		if (idx < 0)
 		{
-			rterror_func("rt_raster_gdal_warp", "Could not allocate output band");
+			if (err_msg && err_msg_sz > 0)
+				snprintf(err_msg, err_msg_sz, "Could not allocate output band");
 			rt_raster_destroy_with_bands(dst);
 			*failed = true;
 			return false;
@@ -578,7 +645,8 @@ _rti_warp_try_rasterio(rt_raster raster,
 			GDALRasterBandH hband = GDALGetRasterBand(src_ds, (int)(i + 1));
 			if (!hband)
 			{
-				rterror_func("rt_raster_gdal_warp", "Could not get GDAL source band %u", i);
+				if (err_msg && err_msg_sz > 0)
+					snprintf(err_msg, err_msg_sz, "Could not get GDAL source band %u", i);
 				rt_raster_destroy_with_bands(dst);
 				*failed = true;
 				return false;
@@ -624,7 +692,8 @@ _rti_warp_try_rasterio(rt_raster raster,
 					   lspace,
 					   &extra) != CE_None)
 			{
-				rterror_func("rt_raster_gdal_warp", "Could not resample raster");
+				if (err_msg && err_msg_sz > 0)
+					snprintf(err_msg, err_msg_sz, "Could not resample raster");
 				rt_raster_destroy_with_bands(dst);
 				*failed = true;
 				return false;
@@ -657,7 +726,10 @@ _rti_warp_try_rasterio(rt_raster raster,
 						src_data = rt_band_get_data(src_band);
 						if (!src_data)
 						{
-							rterror_func("rt_raster_gdal_warp", "Could not load source band data");
+							if (err_msg && err_msg_sz > 0)
+								snprintf(err_msg,
+									 err_msg_sz,
+									 "Could not load source band data");
 							rt_raster_destroy_with_bands(dst);
 							*failed = true;
 							return false;
@@ -781,11 +853,9 @@ _rti_raster_gdal_warp(rt_raster raster,
 		group_has_nodata = rtalloc(sizeof(*group_has_nodata) * numBands);
 		if (!nodata_bands || !data_bands || !group_index || !group_has_nodata)
 		{
+			_rti_warp_mixed_cleanup(
+			    nodata_bands, data_bands, group_index, group_has_nodata, NULL, NULL, NULL);
 			rterror("Could not allocate mixed nodata band mapping");
-			rtdealloc(nodata_bands);
-			rtdealloc(data_bands);
-			rtdealloc(group_index);
-			rtdealloc(group_has_nodata);
 			return NULL;
 		}
 
@@ -810,15 +880,9 @@ _rti_raster_gdal_warp(rt_raster raster,
 		data_src = rt_raster_from_band(raster, data_bands, numBands - has_nodata_count);
 		if (!nodata_src || !data_src)
 		{
+			_rti_warp_mixed_cleanup(
+			    nodata_bands, data_bands, group_index, group_has_nodata, nodata_src, data_src, NULL);
 			rterror("Could not split mixed nodata raster");
-			if (nodata_src)
-				rt_raster_destroy(nodata_src);
-			if (data_src)
-				rt_raster_destroy(data_src);
-			rtdealloc(nodata_bands);
-			rtdealloc(data_bands);
-			rtdealloc(group_index);
-			rtdealloc(group_has_nodata);
 			return NULL;
 		}
 
@@ -854,32 +918,22 @@ _rti_raster_gdal_warp(rt_raster raster,
 						  resample_alg,
 						  max_err,
 						  exact_grid);
-		rt_raster_destroy(nodata_src);
-		rt_raster_destroy(data_src);
+		rt_raster_destroy_with_bands(nodata_src);
+		rt_raster_destroy_with_bands(data_src);
 		if (!nodata_warp || !data_warp)
 		{
+			_rti_warp_mixed_cleanup(
+			    nodata_bands, data_bands, group_index, group_has_nodata, nodata_warp, data_warp, NULL);
 			rterror("Could not warp mixed nodata raster groups");
-			if (nodata_warp)
-				rt_raster_destroy(nodata_warp);
-			if (data_warp)
-				rt_raster_destroy(data_warp);
-			rtdealloc(nodata_bands);
-			rtdealloc(data_bands);
-			rtdealloc(group_index);
-			rtdealloc(group_has_nodata);
 			return NULL;
 		}
 
 		rast = rt_raster_clone(nodata_warp, 0);
 		if (!rast)
 		{
+			_rti_warp_mixed_cleanup(
+			    nodata_bands, data_bands, group_index, group_has_nodata, nodata_warp, data_warp, NULL);
 			rterror("Could not create mixed nodata output raster");
-			rt_raster_destroy(nodata_warp);
-			rt_raster_destroy(data_warp);
-			rtdealloc(nodata_bands);
-			rtdealloc(data_bands);
-			rtdealloc(group_index);
-			rtdealloc(group_has_nodata);
 			return NULL;
 		}
 
@@ -888,24 +942,20 @@ _rti_raster_gdal_warp(rt_raster raster,
 			src = group_has_nodata[i] ? nodata_warp : data_warp;
 			if (rt_raster_copy_band(rast, src, group_index[i], i) < 0)
 			{
+				_rti_warp_mixed_cleanup(nodata_bands,
+							data_bands,
+							group_index,
+							group_has_nodata,
+							nodata_warp,
+							data_warp,
+							rast);
 				rterror("Could not merge warped mixed nodata band");
-				rt_raster_destroy(rast);
-				rt_raster_destroy(nodata_warp);
-				rt_raster_destroy(data_warp);
-				rtdealloc(nodata_bands);
-				rtdealloc(data_bands);
-				rtdealloc(group_index);
-				rtdealloc(group_has_nodata);
 				return NULL;
 			}
 		}
 
-		rt_raster_destroy(nodata_warp);
-		rt_raster_destroy(data_warp);
-		rtdealloc(nodata_bands);
-		rtdealloc(data_bands);
-		rtdealloc(group_index);
-		rtdealloc(group_has_nodata);
+		_rti_warp_mixed_cleanup(
+		    nodata_bands, data_bands, group_index, group_has_nodata, nodata_warp, data_warp, NULL);
 
 		RASTER_DEBUG(3, "rt_raster_gdal_warp: done");
 		return rast;
@@ -931,16 +981,16 @@ _rti_raster_gdal_warp(rt_raster raster,
 			arg->dst.srs = rt_util_gdal_convert_sr(dst_srs, 0);
 			if (!arg->src.srs || !arg->dst.srs)
 			{
-				rterror("Could not convert srs values to GDAL accepted format");
 				_rti_warp_arg_destroy(arg);
+				rterror("Could not convert srs values to GDAL accepted format");
 				return NULL;
 			}
 		}
 	}
 	else if (dst_srs)
 	{
-		rterror("SRS required for input raster if SRS provided for warped raster");
 		_rti_warp_arg_destroy(arg);
+		rterror("SRS required for input raster if SRS provided for warped raster");
 		return NULL;
 	}
 
@@ -949,8 +999,8 @@ _rti_raster_gdal_warp(rt_raster raster,
 	    rt_raster_to_gdal_mem(raster, arg->src.srs, NULL, NULL, 0, &(arg->src.drv), &(arg->src.destroy_drv));
 	if (!arg->src.ds)
 	{
-		rterror("Could not convert raster to GDAL MEM format");
 		_rti_warp_arg_destroy(arg);
+		rterror("Could not convert raster to GDAL MEM format");
 		return NULL;
 	}
 
@@ -975,8 +1025,8 @@ _rti_raster_gdal_warp(rt_raster raster,
 		arg->transform.option.item = rtalloc(sizeof(char *) * (arg->transform.option.len + 1));
 		if (!arg->transform.option.item)
 		{
-			rterror("Could not allocate memory for transform options");
 			_rti_warp_arg_destroy(arg);
+			rterror("Could not allocate memory for transform options");
 			return NULL;
 		}
 		memset(arg->transform.option.item, 0, sizeof(char *) * (arg->transform.option.len + 1));
@@ -991,8 +1041,8 @@ _rti_raster_gdal_warp(rt_raster raster,
 			arg->transform.option.item[i] = (char *)rtalloc(sz);
 			if (!arg->transform.option.item[i])
 			{
-				rterror("Could not allocate memory for transform options");
 				_rti_warp_arg_destroy(arg);
+				rterror("Could not allocate memory for transform options");
 				return NULL;
 			}
 			sprintf(arg->transform.option.item[i], "%s%s", lbl, srs ? srs : "");
@@ -1007,328 +1057,345 @@ _rti_raster_gdal_warp(rt_raster raster,
 		_dim[0] = rt_raster_get_width(exact_grid);
 		_dim[1] = rt_raster_get_height(exact_grid);
 		rt_raster_get_geotransform_matrix(exact_grid, _gt);
-		goto create_destination;
 	}
-
-	/* transformation object for building dst dataset */
-	arg->transform.arg.transform =
-	    default_geotransform ? GDALCreateGenImgProjTransformer3(NULL, src_gt, NULL, NULL)
-				 : GDALCreateGenImgProjTransformer2(arg->src.ds, NULL, arg->transform.option.item);
-	if (!arg->transform.arg.transform)
+	else
 	{
-		rterror("Could not create GDAL transformation object");
-		_rti_warp_arg_destroy(arg);
-		return NULL;
-	}
-
-	/* get approximate output georeferenced bounds and resolution */
-	cplerr = GDALSuggestedWarpOutput2(arg->src.ds,
-					  GDALGenImgProjTransform,
-					  arg->transform.arg.transform,
-					  _gt,
-					  &(_dim[0]),
-					  &(_dim[1]),
-					  dst_extent,
-					  0);
-	if (cplerr != CE_None)
-	{
-		rterror("Could not get GDAL suggested warp output");
-		_rti_warp_arg_destroy(arg);
-		return NULL;
-	}
-	suggested_dim[0] = _dim[0];
-	suggested_dim[1] = _dim[1];
-	GDALDestroyGenImgProjTransformer(arg->transform.arg.transform);
-	arg->transform.arg.transform = NULL;
-
-	_dim[0] = 0;
-	_dim[1] = 0;
-
-	extent.MinX = dst_extent[0];
-	extent.MinY = dst_extent[1];
-	extent.MaxX = dst_extent[2];
-	extent.MaxY = dst_extent[3];
-	extent.UpperLeftX = dst_extent[0];
-	extent.UpperLeftY = dst_extent[3];
-	/* scale and width/height are mutually exclusive */
-	if ((scale_x || scale_y) && (width || height))
-	{
-		rterror("Scale X/Y and width/height are mutually exclusive");
-		_rti_warp_arg_destroy(arg);
-		return NULL;
-	}
-
-	if (width)
-	{
-		_dim[0] = abs(*width);
-		_scale[0] = fabs((extent.MaxX - extent.MinX) / _dim[0]);
-	}
-	if (height)
-	{
-		_dim[1] = abs(*height);
-		_scale[1] = fabs((extent.MaxY - extent.MinY) / _dim[1]);
-	}
-
-	if (_rti_warp_nonzero(scale_x) && _rti_warp_nonzero(scale_y))
-	{
-		_scale[0] = fabs(*scale_x);
-		_scale[1] = fabs(*scale_y);
-		if (!src_srs || !dst_srs || strcmp(src_srs, dst_srs) == 0)
+		/* transformation object for building dst dataset */
+		arg->transform.arg.transform =
+		    default_geotransform
+			? GDALCreateGenImgProjTransformer3(NULL, src_gt, NULL, NULL)
+			: GDALCreateGenImgProjTransformer2(arg->src.ds, NULL, arg->transform.option.item);
+		if (!arg->transform.arg.transform)
 		{
+			_rti_warp_arg_destroy(arg);
+			rterror("Could not create GDAL transformation object");
+			return NULL;
+		}
+
+		/* get approximate output georeferenced bounds and resolution */
+		cplerr = GDALSuggestedWarpOutput2(arg->src.ds,
+						  GDALGenImgProjTransform,
+						  arg->transform.arg.transform,
+						  _gt,
+						  &(_dim[0]),
+						  &(_dim[1]),
+						  dst_extent,
+						  0);
+		if (cplerr != CE_None)
+		{
+			GDALDestroyGenImgProjTransformer(arg->transform.arg.transform);
+			arg->transform.arg.transform = NULL;
+			_rti_warp_arg_destroy(arg);
+			rterror("Could not get GDAL suggested warp output");
+			return NULL;
+		}
+		suggested_dim[0] = _dim[0];
+		suggested_dim[1] = _dim[1];
+		GDALDestroyGenImgProjTransformer(arg->transform.arg.transform);
+		arg->transform.arg.transform = NULL;
+
+		_dim[0] = 0;
+		_dim[1] = 0;
+
+		extent.MinX = dst_extent[0];
+		extent.MinY = dst_extent[1];
+		extent.MaxX = dst_extent[2];
+		extent.MaxY = dst_extent[3];
+		extent.UpperLeftX = dst_extent[0];
+		extent.UpperLeftY = dst_extent[3];
+		/* scale and width/height are mutually exclusive */
+		if ((scale_x || scale_y) && (width || height))
+		{
+			_rti_warp_arg_destroy(arg);
+			rterror("Scale X/Y and width/height are mutually exclusive");
+			return NULL;
+		}
+
+		if (width)
+		{
+			_dim[0] = abs(*width);
+			_scale[0] = fabs((extent.MaxX - extent.MinX) / _dim[0]);
+		}
+		if (height)
+		{
+			_dim[1] = abs(*height);
+			_scale[1] = fabs((extent.MaxY - extent.MinY) / _dim[1]);
+		}
+
+		if (_rti_warp_nonzero(scale_x) && _rti_warp_nonzero(scale_y))
+		{
+			_scale[0] = fabs(*scale_x);
+			_scale[1] = fabs(*scale_y);
+			if (!src_srs || !dst_srs || strcmp(src_srs, dst_srs) == 0)
+			{
+				if (!rt_raster_get_envelope(raster, &extent))
+				{
+					_rti_warp_arg_destroy(arg);
+					rterror("Could not get source raster envelope");
+					return NULL;
+				}
+			}
+		}
+		else if (!scale_x != !scale_y)
+		{
+			_rti_warp_arg_destroy(arg);
+			rterror("Both X and Y scale values must be provided");
+			return NULL;
+		}
+
+		/* scale not defined: use suggested */
+		if ((_scale[0] == 0.0 || isnan(_scale[0])) && (_scale[1] == 0.0 || isnan(_scale[1])))
+		{
+			_scale[0] = fabs(_gt[1]);
+			_scale[1] = fabs(_gt[5]);
+			if (src_srs && dst_srs && strcmp(src_srs, dst_srs) != 0 && !skew_x && !skew_y)
+			{
+				_dim[0] = suggested_dim[0];
+				_dim[1] = suggested_dim[1];
+			}
+		}
+
+		RASTER_DEBUGF(4, "rt_raster_gdal_warp: Using scale: %f x %f", _scale[0], -1 * _scale[1]);
+
+		/* Preserve the axis convention used by each warp path. */
+		const bool flip[2] = {scale_x && *scale_x < 0.0, scale_y && *scale_y > 0.0};
+		const double *requested_skew[2] = {skew_x, skew_y};
+		for (uint32_t axis = 0; axis < 2; axis++)
+		{
+			if (requested_skew[axis])
+				_skew[axis] = flip[default_geotransform ? 1 - axis : axis] ? -*requested_skew[axis]
+											   : *requested_skew[axis];
+		}
+
+		RASTER_DEBUGF(4, "rt_raster_gdal_warp: Using skew: %f x %f", _skew[0], _skew[1]);
+
+		aligned_extent = default_geotransform && grid_xw && grid_yw && !ul_xw && !ul_yw && !width && !height;
+		const bool skewed = _rti_warp_nonzero(&_skew[0]) || _rti_warp_nonzero(&_skew[1]);
+		if (default_geotransform && (aligned_extent || skewed))
+		{
+			double grid_gt[6] = {aligned_extent ? *grid_xw : 0,
+					     _scale[0],
+					     _skew[0],
+					     aligned_extent ? *grid_yw : 0,
+					     _skew[1],
+					     -_scale[1]};
 			if (!rt_raster_get_envelope(raster, &extent))
 			{
-				rterror("Could not get source raster envelope");
 				_rti_warp_arg_destroy(arg);
 				return NULL;
 			}
+			const bool fit_scale = _dim[0] && _dim[1] && !grid_xw && !grid_yw && !ul_xw && !ul_yw;
+			const char *error = _rti_warp_fit_extent(&extent, grid_gt, aligned_extent, fit_scale, _dim);
+			if (error)
+			{
+				_rti_warp_arg_destroy(arg);
+				rterror("%s", error);
+				return NULL;
+			}
+			_scale[0] = grid_gt[1];
+			_scale[1] = -grid_gt[5];
 		}
-	}
-	else if (!scale_x != !scale_y)
-	{
-		rterror("Both X and Y scale values must be provided");
-		_rti_warp_arg_destroy(arg);
-		return NULL;
-	}
-
-	/* scale not defined: use suggested */
-	if ((_scale[0] == 0.0 || isnan(_scale[0])) && (_scale[1] == 0.0 || isnan(_scale[1])))
-	{
-		_scale[0] = fabs(_gt[1]);
-		_scale[1] = fabs(_gt[5]);
-		if (src_srs && dst_srs && strcmp(src_srs, dst_srs) != 0 && !skew_x && !skew_y)
+		else if (skewed)
 		{
-			_dim[0] = suggested_dim[0];
-			_dim[1] = suggested_dim[1];
-		}
-	}
+			double ulx = 0.0, uly = 0.0;
+			int sw = 0, sh = 0, skew_rc;
 
-	RASTER_DEBUGF(4, "rt_raster_gdal_warp: Using scale: %f x %f", _scale[0], -1 * _scale[1]);
+			skew_rc = rt_raster_compute_skewed_grid(extent, _skew, _scale, &ulx, &uly, &sw, &sh);
+			if (skew_rc <= 0)
+			{
+				_rti_warp_arg_destroy(arg);
+				if (skew_rc == 0)
+					rterror("Could not compute skewed extent");
+				return NULL;
+			}
 
-	/* Preserve the axis convention used by each warp path. */
-	const bool flip[2] = {scale_x && *scale_x < 0.0, scale_y && *scale_y > 0.0};
-	const double *requested_skew[2] = {skew_x, skew_y};
-	for (uint32_t axis = 0; axis < 2; axis++)
-	{
-		if (requested_skew[axis])
-			_skew[axis] = flip[default_geotransform ? 1 - axis : axis] ? -*requested_skew[axis]
-										   : *requested_skew[axis];
-	}
+			if (!_dim[0])
+				_dim[0] = sw;
+			if (!_dim[1])
+				_dim[1] = sh;
 
-	RASTER_DEBUGF(4, "rt_raster_gdal_warp: Using skew: %f x %f", _skew[0], _skew[1]);
-
-	aligned_extent = default_geotransform && grid_xw && grid_yw && !ul_xw && !ul_yw && !width && !height;
-	const bool skewed = _rti_warp_nonzero(&_skew[0]) || _rti_warp_nonzero(&_skew[1]);
-	if (default_geotransform && (aligned_extent || skewed))
-	{
-		double grid_gt[6] = {aligned_extent ? *grid_xw : 0,
-				     _scale[0],
-				     _skew[0],
-				     aligned_extent ? *grid_yw : 0,
-				     _skew[1],
-				     -_scale[1]};
-		if (!rt_raster_get_envelope(raster, &extent))
-		{
-			_rti_warp_arg_destroy(arg);
-			return NULL;
-		}
-		const bool fit_scale = _dim[0] && _dim[1] && !grid_xw && !grid_yw && !ul_xw && !ul_yw;
-		const char *error = _rti_warp_fit_extent(&extent, grid_gt, aligned_extent, fit_scale, _dim);
-		if (error)
-		{
-			_rti_warp_arg_destroy(arg);
-			rterror("%s", error);
-			return NULL;
-		}
-		_scale[0] = grid_gt[1];
-		_scale[1] = -grid_gt[5];
-	}
-	else if (skewed)
-	{
-		rt_raster skewedrast = rt_raster_compute_skewed_raster(extent, _skew, _scale);
-		if (!skewedrast)
-		{
-			rterror("Could not compute skewed extent");
-			_rti_warp_arg_destroy(arg);
-			return NULL;
+			extent.UpperLeftX = ulx;
+			extent.UpperLeftY = uly;
 		}
 
+		/* dimensions not defined, compute from extent */
 		if (!_dim[0])
-			_dim[0] = rt_raster_get_width(skewedrast);
+			_dim[0] = _rti_warp_ceil_dimension(extent.MaxX - extent.MinX, _scale[0]);
 		if (!_dim[1])
-			_dim[1] = rt_raster_get_height(skewedrast);
+			_dim[1] = _rti_warp_ceil_dimension(extent.MaxY - extent.MinY, _scale[1]);
 
-		extent.UpperLeftX = rt_raster_get_x_offset(skewedrast);
-		extent.UpperLeftY = rt_raster_get_y_offset(skewedrast);
-		rt_raster_destroy(skewedrast);
-	}
-
-	/* dimensions not defined, compute from extent */
-	if (!_dim[0])
-		_dim[0] = _rti_warp_ceil_dimension(extent.MaxX - extent.MinX, _scale[0]);
-	if (!_dim[1])
-		_dim[1] = _rti_warp_ceil_dimension(extent.MaxY - extent.MinY, _scale[1]);
-
-	/* temporary raster */
-	rast = rt_raster_new(_dim[0], _dim[1]);
-	if (!rast)
-	{
-		rterror("Out of memory allocating temporary raster");
-		_rti_warp_arg_destroy(arg);
-		return NULL;
-	}
-
-	rt_raster_set_offsets(rast, extent.UpperLeftX, extent.UpperLeftY);
-	rt_raster_set_scale(rast, _scale[0], -_scale[1]);
-	rt_raster_set_skews(rast, _skew[0], _skew[1]);
-
-	rt_raster_get_geotransform_matrix(rast, _gt);
-	RASTER_DEBUGF(3,
-		      "rt_raster_gdal_warp: Temp raster geotransform: %f,%f,%f,%f,%f,%f",
-		      _gt[0],
-		      _gt[1],
-		      _gt[2],
-		      _gt[3],
-		      _gt[4],
-		      _gt[5]);
-
-	/* user-defined upper-left corner */
-	if (ul_xw && ul_yw)
-	{
-		ul_user = 1;
-		rt_raster_set_offsets(rast, *ul_xw, *ul_yw);
-		extent.UpperLeftX = *ul_xw;
-		extent.UpperLeftY = *ul_yw;
-	}
-	else if (!ul_xw != !ul_yw)
-	{
-		rterror("Both X and Y upper-left corner values must be provided");
-		rt_raster_destroy(rast);
-		_rti_warp_arg_destroy(arg);
-		return NULL;
-	}
-
-	/* alignment only considered if upper-left corner not provided */
-	if (!aligned_extent && !ul_user && (grid_xw || grid_yw))
-	{
-		if (!grid_xw != !grid_yw)
+		if (_dim[0] < 0 || _dim[1] < 0 || _dim[0] > 65535 || _dim[1] > 65535)
 		{
-			rterror("Both X and Y alignment values must be provided");
+			_rti_warp_arg_destroy(arg);
+			rterror_func("rt_raster_new",
+				     "Dimensions requested exceed the maximum (65535 x 65535) permitted for a raster");
+			return NULL;
+		}
+
+		/* temporary raster */
+		rast = rt_raster_new(_dim[0], _dim[1]);
+		if (!rast)
+		{
+			_rti_warp_arg_destroy(arg);
+			rterror("Out of memory allocating temporary raster");
+			return NULL;
+		}
+
+		rt_raster_set_offsets(rast, extent.UpperLeftX, extent.UpperLeftY);
+		rt_raster_set_scale(rast, _scale[0], -_scale[1]);
+		rt_raster_set_skews(rast, _skew[0], _skew[1]);
+
+		rt_raster_get_geotransform_matrix(rast, _gt);
+		RASTER_DEBUGF(3,
+			      "rt_raster_gdal_warp: Temp raster geotransform: %f,%f,%f,%f,%f,%f",
+			      _gt[0],
+			      _gt[1],
+			      _gt[2],
+			      _gt[3],
+			      _gt[4],
+			      _gt[5]);
+
+		/* user-defined upper-left corner */
+		if (ul_xw && ul_yw)
+		{
+			ul_user = 1;
+			rt_raster_set_offsets(rast, *ul_xw, *ul_yw);
+			extent.UpperLeftX = *ul_xw;
+			extent.UpperLeftY = *ul_yw;
+		}
+		else if (!ul_xw != !ul_yw)
+		{
 			rt_raster_destroy(rast);
 			_rti_warp_arg_destroy(arg);
+			rterror("Both X and Y upper-left corner values must be provided");
 			return NULL;
 		}
 
-		RASTER_DEBUGF(4, "Aligning extent to user-specified grid: %f, %f", *grid_xw, *grid_yw);
-
-		do
+		/* alignment only considered if upper-left corner not provided */
+		if (!aligned_extent && !ul_user && (grid_xw || grid_yw))
 		{
-			double _r[2] = {0};
-			double _w[2] = {0};
-			if (FLT_EQ(*grid_xw, extent.UpperLeftX) && FLT_EQ(*grid_yw, extent.UpperLeftY))
+			if (!grid_xw != !grid_yw)
 			{
-				RASTER_DEBUG(3, "Skipping raster alignment as it is already aligned to grid");
-				break;
-			}
-
-			extent.UpperLeftX = rast->ipX;
-			extent.UpperLeftY = rast->ipY;
-			rt_raster_set_offsets(rast, *grid_xw, *grid_yw);
-
-			/* process upper-left corner */
-			if (!rt_raster_geopoint_to_cell(
-				rast, extent.UpperLeftX, extent.UpperLeftY, &(_r[0]), &(_r[1]), NULL))
-			{
-				rterror("Could not compute raster pixel for spatial coordinates");
 				rt_raster_destroy(rast);
 				_rti_warp_arg_destroy(arg);
+				rterror("Both X and Y alignment values must be provided");
 				return NULL;
 			}
 
-			if (!rt_raster_cell_to_geopoint(rast, _r[0], _r[1], &(_w[0]), &(_w[1]), NULL))
-			{
-				rterror("Could not compute spatial coordinates for raster pixel");
-				rt_raster_destroy(rast);
-				_rti_warp_arg_destroy(arg);
-				return NULL;
-			}
+			RASTER_DEBUGF(4, "Aligning extent to user-specified grid: %f, %f", *grid_xw, *grid_yw);
 
-			const int *requested_dim[2] = {width, height};
-			uint16_t *dim[2] = {&rast->width, &rast->height};
-			double *scale[2] = {&rast->scaleX, &rast->scaleY};
-			const double origin[2] = {extent.UpperLeftX, extent.UpperLeftY};
-			for (uint32_t axis = 0; axis < 2; axis++)
+			do
 			{
-				if (!FLT_NEQ(_w[axis], origin[axis]))
-					continue;
-				if (!requested_dim[axis])
+				double _r[2] = {0};
+				double _w[2] = {0};
+				if (FLT_EQ(*grid_xw, extent.UpperLeftX) && FLT_EQ(*grid_yw, extent.UpperLeftY))
 				{
-					if (*dim[axis] == UINT16_MAX)
+					RASTER_DEBUG(3, "Skipping raster alignment as it is already aligned to grid");
+					break;
+				}
+
+				extent.UpperLeftX = rast->ipX;
+				extent.UpperLeftY = rast->ipY;
+				rt_raster_set_offsets(rast, *grid_xw, *grid_yw);
+
+				/* process upper-left corner */
+				if (!rt_raster_geopoint_to_cell(
+					rast, extent.UpperLeftX, extent.UpperLeftY, &(_r[0]), &(_r[1]), NULL))
+				{
+					rt_raster_destroy(rast);
+					_rti_warp_arg_destroy(arg);
+					rterror("Could not compute raster pixel for spatial coordinates");
+					return NULL;
+				}
+
+				if (!rt_raster_cell_to_geopoint(rast, _r[0], _r[1], &(_w[0]), &(_w[1]), NULL))
+				{
+					rt_raster_destroy(rast);
+					_rti_warp_arg_destroy(arg);
+					rterror("Could not compute spatial coordinates for raster pixel");
+					return NULL;
+				}
+
+				const int *requested_dim[2] = {width, height};
+				uint16_t *dim[2] = {&rast->width, &rast->height};
+				double *scale[2] = {&rast->scaleX, &rast->scaleY};
+				const double origin[2] = {extent.UpperLeftX, extent.UpperLeftY};
+				for (uint32_t axis = 0; axis < 2; axis++)
+				{
+					if (!FLT_NEQ(_w[axis], origin[axis]))
+						continue;
+					if (!requested_dim[axis])
 					{
-						rt_raster_destroy(rast);
-						_rti_warp_arg_destroy(arg);
-						rterror("Aligned raster dimensions exceed the supported range");
-						return NULL;
+						if (*dim[axis] == UINT16_MAX)
+						{
+							rt_raster_destroy(rast);
+							_rti_warp_arg_destroy(arg);
+							rterror("Aligned raster dimensions exceed the supported range");
+							return NULL;
+						}
+						(*dim[axis])++;
 					}
-					(*dim[axis])++;
+					else
+					{
+						/* A fixed dimension implies that the scale is adjustable. */
+						double corner[2];
+						GDALApplyGeoTransform(_gt,
+								      axis == 0 ? *dim[axis] : 0,
+								      axis == 1 ? *dim[axis] : 0,
+								      &corner[0],
+								      &corner[1]);
+						const double adjusted = fabs((corner[axis] - _w[axis]) / *dim[axis]);
+						*scale[axis] = axis == 0 ? adjusted : -adjusted;
+					}
 				}
-				else
-				{
-					/* A fixed dimension implies that the scale is adjustable. */
-					double corner[2];
-					GDALApplyGeoTransform(_gt,
-							      axis == 0 ? *dim[axis] : 0,
-							      axis == 1 ? *dim[axis] : 0,
-							      &corner[0],
-							      &corner[1]);
-					const double adjusted = fabs((corner[axis] - _w[axis]) / *dim[axis]);
-					*scale[axis] = axis == 0 ? adjusted : -adjusted;
-				}
-			}
 
-			rt_raster_set_offsets(rast, _w[0], _w[1]);
-			RASTER_DEBUGF(4, "aligned offsets: %f x %f", _w[0], _w[1]);
-		} while (0);
-	}
+				rt_raster_set_offsets(rast, _w[0], _w[1]);
+				RASTER_DEBUGF(4, "aligned offsets: %f x %f", _w[0], _w[1]);
+			} while (0);
+		}
 
-	/* get key attributes */
-	_dim[0] = rast->width;
-	_dim[1] = rast->height;
-	rt_raster_get_geotransform_matrix(rast, _gt);
+		/* get key attributes */
+		_dim[0] = rast->width;
+		_dim[1] = rast->height;
+		rt_raster_get_geotransform_matrix(rast, _gt);
 
-	const double *requested_scale[2] = {scale_x, scale_y};
-	for (uint32_t axis = 0; axis < 2; axis++)
-	{
-		if (!flip[axis])
-			continue;
-
-		if (default_geotransform)
+		const double *requested_scale[2] = {scale_x, scale_y};
+		for (uint32_t axis = 0; axis < 2; axis++)
 		{
-			/* Reverse the full pixel or line vector. */
-			for (uint32_t offset = 0; offset < 6; offset += 3)
+			if (!flip[axis])
+				continue;
+
+			if (default_geotransform)
 			{
-				double *step = &_gt[offset + axis + 1];
-				if (!ul_user)
-					_gt[offset] += _dim[axis] * *step;
-				*step = -*step;
+				/* Reverse the full pixel or line vector. */
+				for (uint32_t offset = 0; offset < 6; offset += 3)
+				{
+					double *step = &_gt[offset + axis + 1];
+					if (!ul_user)
+						_gt[offset] += _dim[axis] * *step;
+					*step = -*step;
+				}
+			}
+			else
+			{
+				/* Preserve the historical signed-scale placement for georeferenced inputs. */
+				double corner[2];
+				GDALApplyGeoTransform(_gt,
+						      axis == 0 ? _dim[axis] : 0,
+						      axis == 1 ? _dim[axis] : 0,
+						      &corner[0],
+						      &corner[1]);
+				const uint32_t offset = 3 * axis;
+				_gt[offset] = corner[axis];
+				_gt[offset + axis + 1] = *requested_scale[axis];
+				if (_rti_warp_nonzero(requested_skew[axis]))
+					_gt[offset + 2 - axis] = *requested_skew[axis];
 			}
 		}
-		else
-		{
-			/* Preserve the historical signed-scale placement for georeferenced inputs. */
-			double corner[2];
-			GDALApplyGeoTransform(
-			    _gt, axis == 0 ? _dim[axis] : 0, axis == 1 ? _dim[axis] : 0, &corner[0], &corner[1]);
-			const uint32_t offset = 3 * axis;
-			_gt[offset] = corner[axis];
-			_gt[offset + axis + 1] = *requested_scale[axis];
-			if (_rti_warp_nonzero(requested_skew[axis]))
-				_gt[offset + 2 - axis] = *requested_skew[axis];
-		}
+		rt_raster_destroy(rast);
+		rast = NULL;
 	}
-	rt_raster_destroy(rast);
-	rast = NULL;
 
-create_destination:
 	RASTER_DEBUGF(3,
 		      "rt_raster_gdal_warp: Final geotransform: %f,%f,%f,%f,%f,%f",
 		      _gt[0],
@@ -1341,15 +1408,68 @@ create_destination:
 
 	if (_dim[0] == 0 || _dim[1] == 0)
 	{
-		rterror("The width (%d) or height (%d) of the warped raster is zero", _dim[0], _dim[1]);
 		_rti_warp_arg_destroy(arg);
+		rterror("The width (%d) or height (%d) of the warped raster is zero", _dim[0], _dim[1]);
 		return NULL;
+	}
+
+	if (_dim[0] < 0 || _dim[1] < 0 || _dim[0] > 65535 || _dim[1] > 65535)
+	{
+		_rti_warp_arg_destroy(arg);
+		rterror_func("rt_raster_new",
+			     "Dimensions requested exceed the maximum (65535 x 65535) permitted for a raster");
+		return NULL;
+	}
+
+	/* Guard total band byte size before both RasterIO and WarpedVRT paths so
+	 * rt_raster_generate_new_band cannot longjmp while GDAL datasets are open. */
+	for (i = 0; i < numBands; i++)
+	{
+		rt_pixtype pt, out_pt;
+		GDALDataType gdal_pt;
+		int pixbytes;
+		size_t band_bytes = 0;
+
+		rtband = rt_raster_get_band(raster, i);
+		if (!rtband)
+		{
+			_rti_warp_arg_destroy(arg);
+			rterror_func("rt_raster_gdal_warp", "Could not get band %d for checking dimensions", i);
+			return NULL;
+		}
+		pt = rt_band_get_pixtype(rtband);
+		gdal_pt = rt_util_pixtype_to_gdal_datatype(pt);
+		out_pt = rt_util_gdal_datatype_to_pixtype(gdal_pt);
+		if (out_pt == PT_END)
+		{
+			_rti_warp_arg_destroy(arg);
+			rterror_func("rt_raster_gdal_warp", "Unknown pixel type for GDAL band");
+			return NULL;
+		}
+		pixbytes = rt_pixtype_size_for("rt_raster_gdal_warp", out_pt);
+		if (pixbytes < 1 || !rt_util_size_mul((size_t)_dim[0], (size_t)_dim[1], &band_bytes) ||
+		    !rt_util_size_mul(band_bytes, (size_t)pixbytes, &band_bytes) || band_bytes > RT_MAX_ALLOC_SIZE)
+		{
+			_rti_warp_arg_destroy(arg);
+			rterror_func("rt_raster_gdal_warp", "Raster dimensions are too large for band data");
+			return NULL;
+		}
 	}
 
 	if (!arg->src.srs && !arg->dst.srs)
 	{
 		bool rio_failed = false;
-		if (_rti_warp_try_rasterio(raster, arg->src.ds, src_gt, _gt, _dim, resample_alg, &rast, &rio_failed))
+		char rio_err[128] = "";
+		if (_rti_warp_try_rasterio(raster,
+					   arg->src.ds,
+					   src_gt,
+					   _gt,
+					   _dim,
+					   resample_alg,
+					   &rast,
+					   &rio_failed,
+					   rio_err,
+					   sizeof(rio_err)))
 		{
 			_rti_warp_arg_destroy(arg);
 			RASTER_DEBUG(3, "rt_raster_gdal_warp: done via GDALRasterIOEx");
@@ -1358,6 +1478,8 @@ create_destination:
 		if (rio_failed)
 		{
 			_rti_warp_arg_destroy(arg);
+			if (rio_err[0] != '\0')
+				rterror_func("rt_raster_gdal_warp", "%s", rio_err);
 			return NULL;
 		}
 	}
@@ -1371,8 +1493,8 @@ create_destination:
 	arg->dst.drv = GDALGetDriverByName("VRT");
 	if (!arg->dst.drv)
 	{
-		rterror("Could not load the output GDAL VRT driver");
 		_rti_warp_arg_destroy(arg);
+		rterror("Could not load the output GDAL VRT driver");
 		return NULL;
 	}
 
@@ -1380,8 +1502,8 @@ create_destination:
 	arg->dst.ds = GDALCreate(arg->dst.drv, "", _dim[0], _dim[1], 0, GDT_Byte, dst_options);
 	if (!arg->dst.ds)
 	{
-		rterror("Could not create GDAL VRT dataset");
 		_rti_warp_arg_destroy(arg);
+		rterror("Could not create GDAL VRT dataset");
 		return NULL;
 	}
 
@@ -1391,8 +1513,8 @@ create_destination:
 		cplerr = GDALSetProjection(arg->dst.ds, arg->dst.srs);
 		if (cplerr != CE_None)
 		{
-			rterror("Could not set projection");
 			_rti_warp_arg_destroy(arg);
+			rterror("Could not set projection");
 			return NULL;
 		}
 	}
@@ -1401,8 +1523,8 @@ create_destination:
 	cplerr = GDALSetGeoTransform(arg->dst.ds, _gt);
 	if (cplerr != CE_None)
 	{
-		rterror("Could not set geotransform");
 		_rti_warp_arg_destroy(arg);
+		rterror("Could not set geotransform");
 		return NULL;
 	}
 
@@ -1412,8 +1534,8 @@ create_destination:
 		rtband = rt_raster_get_band(raster, i);
 		if (!rtband)
 		{
-			rterror("Could not get band %d for adding to VRT dataset", i);
 			_rti_warp_arg_destroy(arg);
+			rterror("Could not get band %d for adding to VRT dataset", i);
 			return NULL;
 		}
 
@@ -1425,16 +1547,16 @@ create_destination:
 		cplerr = GDALAddBand(arg->dst.ds, gdal_pt, NULL);
 		if (cplerr != CE_None)
 		{
-			rterror("Could not add band to VRT dataset");
 			_rti_warp_arg_destroy(arg);
+			rterror("Could not add band to VRT dataset");
 			return NULL;
 		}
 
 		band = GDALGetRasterBand(arg->dst.ds, i + 1);
 		if (!band)
 		{
-			rterror("Could not get GDAL band for additional processing");
 			_rti_warp_arg_destroy(arg);
+			rterror("Could not get GDAL band for additional processing");
 			return NULL;
 		}
 
@@ -1454,8 +1576,8 @@ create_destination:
 		: GDALCreateGenImgProjTransformer2(arg->src.ds, arg->dst.ds, arg->transform.option.item);
 	if (!arg->transform.arg.transform)
 	{
-		rterror("Could not create GDAL transformation object");
 		_rti_warp_arg_destroy(arg);
+		rterror("Could not create GDAL transformation object");
 		return NULL;
 	}
 	arg->transform.func = GDALGenImgProjTransform;
@@ -1466,8 +1588,9 @@ create_destination:
 		    GDALCreateApproxTransformer(GDALGenImgProjTransform, arg->transform.arg.imgproj, max_err);
 		if (!arg->transform.arg.transform)
 		{
-			rterror("Could not create GDAL approximate transformation object");
+			_rti_warp_destroy_unattached_transformer(arg);
 			_rti_warp_arg_destroy(arg);
+			rterror("Could not create GDAL approximate transformation object");
 			return NULL;
 		}
 		arg->transform.func = GDALApproxTransform;
@@ -1477,8 +1600,9 @@ create_destination:
 	arg->wopts = GDALCreateWarpOptions();
 	if (!arg->wopts)
 	{
-		rterror("Could not create GDAL warp options object");
+		_rti_warp_destroy_unattached_transformer(arg);
 		_rti_warp_arg_destroy(arg);
+		rterror("Could not create GDAL warp options object");
 		return NULL;
 	}
 
@@ -1528,8 +1652,9 @@ create_destination:
 		if (!arg->wopts->padfSrcNoDataReal || !arg->wopts->padfDstNoDataReal ||
 		    !arg->wopts->padfSrcNoDataImag || !arg->wopts->padfDstNoDataImag)
 		{
-			rterror("Out of memory allocating nodata mapping");
+			_rti_warp_destroy_unattached_transformer(arg);
 			_rti_warp_arg_destroy(arg);
+			rterror("Out of memory allocating nodata mapping");
 			return NULL;
 		}
 		for (i = 0; i < numBands; i++)
@@ -1537,8 +1662,9 @@ create_destination:
 			band = rt_raster_get_band(raster, i);
 			if (!band)
 			{
-				rterror("Could not process bands for nodata values");
+				_rti_warp_destroy_unattached_transformer(arg);
 				_rti_warp_arg_destroy(arg);
+				rterror("Could not process bands for nodata values");
 				return NULL;
 			}
 			rt_band_get_nodata(band, &(arg->wopts->padfSrcNoDataReal[i]));
@@ -1551,8 +1677,8 @@ create_destination:
 	cplerr = GDALInitializeWarpedVRT(arg->dst.ds, arg->wopts);
 	if (cplerr != CE_None)
 	{
-		rterror("Could not warp raster");
 		_rti_warp_arg_destroy(arg);
+		rterror("Could not warp raster");
 		return NULL;
 	}
 	GDALFlushCache(arg->dst.ds);

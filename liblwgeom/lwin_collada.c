@@ -1766,11 +1766,13 @@ collada_combine_parts(ColladaPartList *parts, int32_t srid, bool allow_homogeneo
 }
 
 static LWGEOM *
-collada_parse_mesh(ColladaReader *reader, const xmlNode *mesh_node, const ColladaMat4 *xform, int32_t srid)
+collada_parse_mesh_work(ColladaReader *reader,
+			const xmlNode *mesh_node,
+			const ColladaMat4 *xform,
+			int32_t srid,
+			ColladaMeshCtx *ctx,
+			ColladaPartList *prim_parts)
 {
-	ColladaMeshCtx ctx = {0};
-	ColladaPartList prim_parts = {0};
-	LWGEOM *result = NULL;
 	bool saw_vertices = false;
 
 	/* First pass: collect float_arrays across all sources in the mesh. */
@@ -1782,8 +1784,8 @@ collada_parse_mesh(ColladaReader *reader, const xmlNode *mesh_node, const Collad
 		{
 			if (collada_node_is(reader, sc, "float_array"))
 			{
-				if (!collada_mesh_add_float_array(reader, &ctx, sc))
-					goto cleanup;
+				if (!collada_mesh_add_float_array(reader, ctx, sc))
+					return NULL;
 			}
 		}
 	}
@@ -1793,8 +1795,8 @@ collada_parse_mesh(ColladaReader *reader, const xmlNode *mesh_node, const Collad
 	{
 		if (collada_node_is(reader, c, "source"))
 		{
-			if (!collada_mesh_parse_source(reader, &ctx, c))
-				goto cleanup;
+			if (!collada_mesh_parse_source(reader, ctx, c))
+				return NULL;
 		}
 	}
 
@@ -1804,15 +1806,12 @@ collada_parse_mesh(ColladaReader *reader, const xmlNode *mesh_node, const Collad
 		if (collada_node_is(reader, c, "vertices"))
 		{
 			saw_vertices = true;
-			if (!collada_mesh_parse_vertices(reader, &ctx, c))
-				goto cleanup;
+			if (!collada_mesh_parse_vertices(reader, ctx, c))
+				return NULL;
 		}
 	}
 	if (!saw_vertices)
-	{
-		collada_error(reader, "COLLADA mesh requires a <vertices> element.");
-		goto cleanup;
-	}
+		return collada_error(reader, "COLLADA mesh requires a <vertices> element.");
 
 	/* Fourth pass: parse primitive elements. */
 	for (const xmlNode *c = mesh_node->children; c; c = c->next)
@@ -1832,13 +1831,13 @@ collada_parse_mesh(ColladaReader *reader, const xmlNode *mesh_node, const Collad
 		const char *count_str = collada_attr(reader, c, "count");
 		uint64_t prim_count = 0;
 		if (!count_str || !collada_parse_u64(reader, count_str, &prim_count, "Invalid COLLADA primitive count."))
-			goto cleanup;
+			return NULL;
 
 		const ColladaSource *src = NULL;
 		size_t voffset = 0;
 		size_t stride = 1;
-		if (!collada_parse_prim_inputs(reader, &ctx, c, &src, &voffset, &stride))
-			goto cleanup;
+		if (!collada_parse_prim_inputs(reader, ctx, c, &src, &voffset, &stride))
+			return NULL;
 
 		LWGEOM *part = NULL;
 		if (is_triangles)
@@ -1858,72 +1857,68 @@ collada_parse_mesh(ColladaReader *reader, const xmlNode *mesh_node, const Collad
 		else
 			part = collada_parse_linestrips(reader, src, voffset, stride, prim_count, c, xform, srid);
 
-		if (!part || !collada_part_list_push(&prim_parts, part))
+		if (!part || !collada_part_list_push(prim_parts, part))
 		{
 			if (part)
 				lwgeom_free(part);
-			goto cleanup;
+			return NULL;
 		}
 	}
 
 	/* A mesh without primitives represents points from its <vertices> POSITION source. */
-	if (prim_parts.count == 0 && ctx.nvertices > 0)
+	if (prim_parts->count == 0 && ctx->nvertices > 0)
 	{
-		const ColladaSource *src = &ctx.sources[ctx.vertices[0].pos_source_idx];
+		const ColladaSource *src = &ctx->sources[ctx->vertices[0].pos_source_idx];
 		if (!collada_validate_pos_source(reader, src))
-			goto cleanup;
+			return NULL;
 		bool hasz = src->hasz || collada_xform_adds_z(xform);
 
 		if (src->count > UINT32_MAX)
-		{
-			collada_error(reader, "COLLADA vertex count exceeds maximum geometry size.");
-			goto cleanup;
-		}
+			return collada_error(reader, "COLLADA vertex count exceeds maximum geometry size.");
 		if (src->count == 0)
-		{
-			result = (LWGEOM *)lwcollection_construct_empty(MULTIPOINTTYPE, srid, hasz, false);
-		}
-		else if (src->count == 1)
+			return (LWGEOM *)lwcollection_construct_empty(MULTIPOINTTYPE, srid, hasz, false);
+		if (src->count == 1)
 		{
 			POINT4D pt;
 			if (!collada_read_vertex_pt(reader, src, 0, xform, &pt))
-				goto cleanup;
+				return NULL;
 			POINTARRAY *pa = ptarray_construct(hasz, false, 1);
 			ptarray_set_point4d(pa, 0, &pt);
-			result = (LWGEOM *)lwpoint_construct(srid, NULL, pa);
+			return (LWGEOM *)lwpoint_construct(srid, NULL, pa);
 		}
-		else
+		LWCOLLECTION *mpt = lwcollection_construct_empty(MULTIPOINTTYPE, srid, hasz, false);
+		for (size_t i = 0; i < src->count; i++)
 		{
-			LWCOLLECTION *mpt = lwcollection_construct_empty(MULTIPOINTTYPE, srid, hasz, false);
-			for (size_t i = 0; i < src->count; i++)
+			POINT4D pt;
+			if (!collada_read_vertex_pt(reader, src, (uint32_t)i, xform, &pt))
 			{
-				POINT4D pt;
-				if (!collada_read_vertex_pt(reader, src, (uint32_t)i, xform, &pt))
-				{
-					lwcollection_free(mpt);
-					goto cleanup;
-				}
-				POINTARRAY *pa = ptarray_construct(hasz, false, 1);
-				ptarray_set_point4d(pa, 0, &pt);
-				LWCOLLECTION *next =
-				    lwcollection_add_lwgeom(mpt, (LWGEOM *)lwpoint_construct(srid, NULL, pa));
-				if (!next)
-				{
-					ptarray_free(pa);
-					lwcollection_free(mpt);
-					goto cleanup;
-				}
-				mpt = next;
+				lwcollection_free(mpt);
+				return NULL;
 			}
-			result = (LWGEOM *)mpt;
+			POINTARRAY *pa = ptarray_construct(hasz, false, 1);
+			ptarray_set_point4d(pa, 0, &pt);
+			LWCOLLECTION *next = lwcollection_add_lwgeom(mpt, (LWGEOM *)lwpoint_construct(srid, NULL, pa));
+			if (!next)
+			{
+				ptarray_free(pa);
+				lwcollection_free(mpt);
+				return NULL;
+			}
+			mpt = next;
 		}
-	}
-	else
-	{
-		result = collada_combine_parts(&prim_parts, srid, true);
+		return (LWGEOM *)mpt;
 	}
 
-cleanup:
+	return collada_combine_parts(prim_parts, srid, true);
+}
+
+static LWGEOM *
+collada_parse_mesh(ColladaReader *reader, const xmlNode *mesh_node, const ColladaMat4 *xform, int32_t srid)
+{
+	ColladaMeshCtx ctx = {0};
+	ColladaPartList prim_parts = {0};
+	LWGEOM *result = collada_parse_mesh_work(reader, mesh_node, xform, srid, &ctx, &prim_parts);
+
 	collada_part_list_free(&prim_parts);
 	collada_mesh_ctx_free(&ctx);
 	return result;
@@ -2146,15 +2141,13 @@ collada_traverse_node(ColladaReader *reader,
 }
 
 static LWGEOM *
-lw_collada_geometry(ColladaReader *reader, int32_t srid)
+lw_collada_geometry_work(ColladaReader *reader, int32_t srid, ColladaPartList *parts)
 {
 	const xmlNode *root = xmlDocGetRootElement(reader->doc);
 	const char *version;
 	const xmlNode *scene_node = NULL;
 	const xmlNode *inst_vs = NULL;
-	ColladaPartList parts = {0};
 	ColladaMat4 ident;
-	LWGEOM *result = NULL;
 
 	if (!root || root->type != XML_ELEMENT_NODE || !xmlStrEqual(root->name, BAD_CAST "COLLADA"))
 		return collada_error(reader, "Expected a <COLLADA> root element.");
@@ -2214,8 +2207,8 @@ lw_collada_geometry(ColladaReader *reader, int32_t srid)
 		{
 			if (collada_node_is(reader, c, "node"))
 			{
-				if (!collada_traverse_node(reader, root, c, &ident, srid, 0, &parts))
-					goto cleanup;
+				if (!collada_traverse_node(reader, root, c, &ident, srid, 0, parts))
+					return NULL;
 			}
 		}
 	}
@@ -2230,16 +2223,22 @@ lw_collada_geometry(ColladaReader *reader, int32_t srid)
 			{
 				if (collada_node_is(reader, g, "geometry"))
 				{
-					if (!collada_instantiate_geometry(reader, g, &ident, srid, &parts))
-						goto cleanup;
+					if (!collada_instantiate_geometry(reader, g, &ident, srid, parts))
+						return NULL;
 				}
 			}
 		}
 	}
 
-	result = collada_combine_parts(&parts, srid, false);
+	return collada_combine_parts(parts, srid, false);
+}
 
-cleanup:
+static LWGEOM *
+lw_collada_geometry(ColladaReader *reader, int32_t srid)
+{
+	ColladaPartList parts = {0};
+	LWGEOM *result = lw_collada_geometry_work(reader, srid, &parts);
+
 	collada_part_list_free(&parts);
 	return result;
 }

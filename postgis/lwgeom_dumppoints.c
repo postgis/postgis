@@ -138,7 +138,6 @@ Datum LWGEOM_dumppoints(PG_FUNCTION_ARGS) {
 
 	/* stuff done on every call of the function */
 	funcctx = SRF_PERCALL_SETUP();
-	newcontext = funcctx->multi_call_memory_ctx;
 
 	/* get state */
 	state = funcctx->user_fctx;
@@ -365,7 +364,6 @@ Datum LWGEOM_dumpsegments(PG_FUNCTION_ARGS)
 
 	/* stuff done on every call of the function */
 	funcctx = SRF_PERCALL_SETUP();
-	newcontext = funcctx->multi_call_memory_ctx;
 
 	/* get state */
 	state = funcctx->user_fctx;

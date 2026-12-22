@@ -17,4 +17,6 @@ CU_pSuite register_list_suite(void);
 CU_pSuite register_shp2pgsql_suite(void);
 CU_pSuite register_pgsql2shp_suite(void);
 
+#include "../../liblwgeom/cunit/cu_analyzer.h"
+
 #endif /* __cu_tester_h__ */

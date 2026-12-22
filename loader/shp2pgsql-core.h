@@ -50,7 +50,7 @@
 #define SHPLOADERMSGLEN 1024
 
 /* Error status codes */
-#define SHPLOADEROK -1
+#define SHPLOADEROK (-1)
 #define SHPLOADERERR 0
 #define SHPLOADERWARN 1
 

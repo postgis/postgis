@@ -3128,9 +3128,6 @@ RASTER_mapAlgebraFctNgb(PG_FUNCTION_ARGS)
 
 				rt_band_set_pixel(newband, x, y, newval, NULL);
 			}
-
-			/* reset the number of null items in the neighborhood */
-			nNullItems = 0;
 		}
 	}
 

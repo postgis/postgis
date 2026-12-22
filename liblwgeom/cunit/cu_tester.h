@@ -32,23 +32,50 @@ void cu_test_restore_error_handlers(void);
 /* Our internal callback to register Suites with the main tester */
 typedef void (*PG_SuiteSetup)(void);
 
-#define ASSERT_DOUBLE_EQUAL(o,e) do { \
-  if ( o != e ) \
-    fprintf(stderr, "[%s:%d]\n Expected: %g\n Obtained: %g\n", __FILE__, __LINE__, (double)(e), (o)); \
-  CU_ASSERT_EQUAL(o,(double)e); \
-} while (0);
+#define ASSERT_DOUBLE_EQUAL(o, e) \
+	do \
+	{ \
+		if ((o) != (e)) \
+			fprintf( \
+			    stderr, "[%s:%d]\n Expected: %g\n Obtained: %g\n", __FILE__, __LINE__, (double)(e), (o)); \
+		CU_ASSERT_EQUAL((o), (double)(e)); \
+	} while (0);
 
-#define ASSERT_DOUBLE_EQUAL_TOLERANCE(o,e,t) do { \
-  if ( fabs(o-e) > t ) \
-    fprintf(stderr, "[%s:%d]\n Expected: %g\n Obtained: %g\n Difference: %.15g\n Tolerated: %.15g\n", __FILE__, __LINE__, (double)(e), (o), fabs((o)-(e)), (t)); \
-  CU_ASSERT_DOUBLE_EQUAL(o,e,t); \
-} while (0);
+#define ASSERT_DOUBLE_EQUAL_TOLERANCE(o, e, t) \
+	do \
+	{ \
+		if (fabs((o) - (e)) > (t)) \
+			fprintf(stderr, \
+				"[%s:%d]\n Expected: %g\n Obtained: %g\n Difference: %.15g\n Tolerated: %.15g\n", \
+				__FILE__, \
+				__LINE__, \
+				(double)(e), \
+				(o), \
+				fabs((o) - (e)), \
+				(t)); \
+		CU_ASSERT_DOUBLE_EQUAL((o), (e), (t)); \
+	} while (0);
 
-#define ASSERT_INT_EQUAL(o,e) do { \
-  if ( o != e ) \
-    fprintf(stderr, "[%s:%d]\n Expected: %d\n Obtained: %d\n", __FILE__, __LINE__, (e), (o)); \
-  CU_ASSERT_EQUAL(o,e); \
-} while (0);
+#define ASSERT_INT_EQUAL(o, e) \
+	do \
+	{ \
+		if ((o) != (e)) \
+			fprintf(stderr, "[%s:%d]\n Expected: %d\n Obtained: %d\n", __FILE__, __LINE__, (e), (o)); \
+		CU_ASSERT_EQUAL((o), (e)); \
+	} while (0);
+
+#define ASSERT_UINT_EQUAL(o, e) \
+	do \
+	{ \
+		if ((o) != (e)) \
+			fprintf(stderr, \
+				"[%s:%d]\n Expected: %u\n Obtained: %u\n", \
+				__FILE__, \
+				__LINE__, \
+				(unsigned)(e), \
+				(unsigned)(o)); \
+		CU_ASSERT_EQUAL((o), (e)); \
+	} while (0);
 
 #define ASSERT_NORMALIZED_GEOM_SAME(gobt, gexp) \
 	do \
@@ -79,7 +106,8 @@ typedef void (*PG_SuiteSetup)(void);
 static inline void
 assert_string_equal_impl(const char *obtained, const char *expected, const char *file, int line)
 {
-	CU_BOOL error = (!obtained && expected) || (obtained && !expected) || (strcmp(obtained, expected) != 0);
+	CU_BOOL error = (!obtained && expected) || (obtained && !expected) ||
+			(obtained && expected && strcmp(obtained, expected) != 0);
 	char *msg = NULL;
 	if (error)
 	{
@@ -99,10 +127,10 @@ assert_string_equal_impl(const char *obtained, const char *expected, const char 
 #define ASSERT_VARLENA_EQUAL(v, s) \
 	do \
 	{ \
-		if (strncmp(v->data, s, LWSIZE_GET(v->size) - LWVARHDRSZ) != 0) \
+		if (strncmp((v)->data, (s), LWSIZE_GET((v)->size) - LWVARHDRSZ) != 0) \
 		{ \
 			fprintf( \
-			    stderr, "[%s:%d]\n Expected: %s\n Obtained: %s\n", __FILE__, __LINE__, (s), (v->data)); \
+			    stderr, "[%s:%d]\n Expected: %s\n Obtained: %s\n", __FILE__, __LINE__, (s), ((v)->data)); \
 			CU_FAIL(); \
 		} \
 		else \
@@ -120,39 +148,78 @@ assert_string_equal_impl(const char *obtained, const char *expected, const char 
 	CU_ASSERT_TRUE(lwgeom_same(o, e)); \
 } while(0);
 
-#define ASSERT_INTARRAY_EQUAL(o, e, n) do { \
-	size_t i = 0; \
-	for (i = 0; i < n; i++) { \
-		if (o[i] != e[i]) { \
-			fprintf(stderr, "[%s:%d]", __FILE__, __LINE__); \
-			fprintf(stderr, "\nExpected: ["); \
-			for (i = 0; i < n; i++) \
-				fprintf(stderr, " %d", e[i]); \
-			fprintf(stderr, " ]\nObtained: ["); \
-			for (i = 0; i < n; i++) \
-				fprintf(stderr, " %d", o[i]); \
-			fprintf(stderr, " ]\n"); \
-			CU_FAIL(); \
-			break; \
+#define ASSERT_INTARRAY_EQUAL(o, e, n) \
+	do \
+	{ \
+		size_t i = 0; \
+		int ok = 1; \
+		for (i = 0; i < (n); i++) \
+		{ \
+			if ((o)[i] != (e)[i]) \
+			{ \
+				fprintf(stderr, "[%s:%d]", __FILE__, __LINE__); \
+				fprintf(stderr, "\nExpected: ["); \
+				for (i = 0; i < (n); i++) \
+					fprintf(stderr, " %d", (e)[i]); \
+				fprintf(stderr, " ]\nObtained: ["); \
+				for (i = 0; i < (n); i++) \
+					fprintf(stderr, " %d", (o)[i]); \
+				fprintf(stderr, " ]\n"); \
+				CU_FAIL(); \
+				ok = 0; \
+				break; \
+			} \
 		} \
-	} \
-	CU_PASS(); \
-} while(0);
+		if (ok) \
+			CU_PASS(); \
+	} while (0);
 
-#define ASSERT_POINT2D_EQUAL(o, e, eps) do { \
-	CU_ASSERT_DOUBLE_EQUAL(o.x, e.x, eps); \
-	CU_ASSERT_DOUBLE_EQUAL(o.y, e.y, eps); \
-} while(0);
+#define ASSERT_UINTARRAY_EQUAL(o, e, n) \
+	do \
+	{ \
+		size_t i = 0; \
+		int ok = 1; \
+		for (i = 0; i < (n); i++) \
+		{ \
+			if ((o)[i] != (e)[i]) \
+			{ \
+				fprintf(stderr, "[%s:%d]", __FILE__, __LINE__); \
+				fprintf(stderr, "\nExpected: ["); \
+				for (i = 0; i < (n); i++) \
+					fprintf(stderr, " %u", (unsigned)(e)[i]); \
+				fprintf(stderr, " ]\nObtained: ["); \
+				for (i = 0; i < (n); i++) \
+					fprintf(stderr, " %u", (unsigned)(o)[i]); \
+				fprintf(stderr, " ]\n"); \
+				CU_FAIL(); \
+				ok = 0; \
+				break; \
+			} \
+		} \
+		if (ok) \
+			CU_PASS(); \
+	} while (0);
 
-#define ASSERT_POINT4D_EQUAL(o, e, eps) do { \
-	CU_ASSERT_DOUBLE_EQUAL(o.x, e.x, eps); \
-	CU_ASSERT_DOUBLE_EQUAL(o.y, e.y, eps); \
-	CU_ASSERT_DOUBLE_EQUAL(o.z, e.z, eps); \
-	CU_ASSERT_DOUBLE_EQUAL(o.m, e.m, eps); \
-} while(0);
+#define ASSERT_POINT2D_EQUAL(o, e, eps) \
+	do \
+	{ \
+		CU_ASSERT_DOUBLE_EQUAL((o).x, (e).x, (eps)); \
+		CU_ASSERT_DOUBLE_EQUAL((o).y, (e).y, (eps)); \
+	} while (0);
+
+#define ASSERT_POINT4D_EQUAL(o, e, eps) \
+	do \
+	{ \
+		CU_ASSERT_DOUBLE_EQUAL((o).x, (e).x, (eps)); \
+		CU_ASSERT_DOUBLE_EQUAL((o).y, (e).y, (eps)); \
+		CU_ASSERT_DOUBLE_EQUAL((o).z, (e).z, (eps)); \
+		CU_ASSERT_DOUBLE_EQUAL((o).m, (e).m, (eps)); \
+	} while (0);
 
 /* Utility functions */
 void do_fn_test(LWGEOM* (*transfn)(LWGEOM*), char *input_wkt, char *expected_wkt);
 LWGEOM *lwgeom_from_text(const char *str);
+
+#include "cu_analyzer.h"
 
 #endif /* _CU_TESTER_H */

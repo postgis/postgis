@@ -124,18 +124,19 @@ static void test_raster_envelope_geom(void) {
 
 	/* normal raster */
 	raster = rt_raster_new(5, 5);
-	CU_ASSERT(raster != NULL);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(raster);
 
 	rt_raster_set_offsets(raster, 0.5, 0.5);
 	rt_raster_set_scale(raster, 1, -1);
 
 	CU_ASSERT_TRUE(rt_raster_get_envelope_geom(raster, &env));
 	poly = lwgeom_as_lwpoly(env);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(poly);
 	CU_ASSERT_EQUAL(poly->srid, rt_raster_get_srid(raster));
 	CU_ASSERT_EQUAL(poly->nrings, 1);
 
 	ring = poly->rings[0];
-	CU_ASSERT(ring != NULL);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(ring);
 	CU_ASSERT_EQUAL(ring->npoints, 5);
 
 	getPoint4d_p(ring, 0, &pt);
@@ -202,7 +203,7 @@ static void test_raster_convex_hull(void) {
 
 	/* normal raster */
 	raster = rt_raster_new(256, 256);
-	CU_ASSERT(raster != NULL);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(raster);
 
 	rt_raster_set_offsets(raster, 0.5, 0.5);
 	rt_raster_set_scale(raster, 1, 1);
@@ -210,11 +211,12 @@ static void test_raster_convex_hull(void) {
 
 	CU_ASSERT_TRUE(rt_raster_get_convex_hull(raster, &hull));
 	poly = lwgeom_as_lwpoly(hull);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(poly);
 	CU_ASSERT_EQUAL(poly->srid, rt_raster_get_srid(raster));
 	CU_ASSERT_EQUAL(poly->nrings, 1);
 
 	ring = poly->rings[0];
-	CU_ASSERT(ring != NULL);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(ring);
 	CU_ASSERT_EQUAL(ring->npoints, 5);
 
 	getPoint4d_p(ring, 0, &pt);
@@ -897,6 +899,47 @@ test_raster_new_from_geom(void)
 	lwgeom_free(geom);
 }
 
+static void
+test_raster_copy_to_geometry_immutability(void)
+{
+	rt_raster rast = rt_raster_new(1, 1);
+	rt_band band;
+	LWGEOM *pt_m, *pt_zm, *out_m = NULL, *out_zm = NULL;
+	POINT4D p;
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(rast);
+	rt_raster_set_scale(rast, 1.0, 1.0);
+	band = cu_add_band(rast, PT_64BF, 0, 0);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(band);
+	CU_ASSERT_TRUE(rt_band_set_pixel(band, 0, 0, 9.0, NULL));
+
+	pt_m = lwgeom_from_wkt("POINT M(0.5 0.5 42)", LW_PARSER_CHECK_NONE);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(pt_m);
+	CU_ASSERT_TRUE(rt_raster_copy_to_geometry(rast, 0, 'm', RT_NEAREST, pt_m, &out_m));
+	CU_ASSERT_PTR_NOT_NULL_FATAL(out_m);
+	CU_ASSERT_TRUE(lwpoint_getPoint4d_p(lwgeom_as_lwpoint(out_m), &p));
+	CU_ASSERT_DOUBLE_EQUAL(p.m, 9.0, DBL_EPSILON);
+	CU_ASSERT_TRUE(lwpoint_getPoint4d_p(lwgeom_as_lwpoint(pt_m), &p));
+	CU_ASSERT_DOUBLE_EQUAL(p.m, 42.0, DBL_EPSILON);
+	lwgeom_free(out_m);
+	lwgeom_free(pt_m);
+
+	pt_zm = lwgeom_from_wkt("POINT ZM(0.5 0.5 7 42)", LW_PARSER_CHECK_NONE);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(pt_zm);
+	CU_ASSERT_TRUE(rt_raster_copy_to_geometry(rast, 0, 'm', RT_NEAREST, pt_zm, &out_zm));
+	CU_ASSERT_PTR_NOT_NULL_FATAL(out_zm);
+	CU_ASSERT_TRUE(lwpoint_getPoint4d_p(lwgeom_as_lwpoint(out_zm), &p));
+	CU_ASSERT_DOUBLE_EQUAL(p.z, 7.0, DBL_EPSILON);
+	CU_ASSERT_DOUBLE_EQUAL(p.m, 9.0, DBL_EPSILON);
+	CU_ASSERT_TRUE(lwpoint_getPoint4d_p(lwgeom_as_lwpoint(pt_zm), &p));
+	CU_ASSERT_DOUBLE_EQUAL(p.z, 7.0, DBL_EPSILON);
+	CU_ASSERT_DOUBLE_EQUAL(p.m, 42.0, DBL_EPSILON);
+	lwgeom_free(out_zm);
+	lwgeom_free(pt_zm);
+
+	cu_free_raster(rast);
+}
+
 /* register tests */
 void raster_geometry_suite_setup(void);
 void raster_geometry_suite_setup(void)
@@ -913,5 +956,6 @@ void raster_geometry_suite_setup(void)
 	PG_ADD_TEST(suite, test_raster_pixel_as_polygon);
 	PG_ADD_TEST(suite, test_raster_get_pixel_bilinear);
 	PG_ADD_TEST(suite, test_raster_new_from_geom);
+	PG_ADD_TEST(suite, test_raster_copy_to_geometry_immutability);
 }
 

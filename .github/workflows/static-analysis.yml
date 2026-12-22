@@ -1,0 +1,53 @@
+name: Static Analysis
+
+on:
+  push:
+    branches-ignore:
+      - 'main'
+  pull_request: ~
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: "Static Analysis (${{ matrix.tool }})"
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - tool: cppcheck
+            extra_packages: cppcheck
+            prep: |
+              make -j"${jobs}" postgis_revision.h
+              make -j"${jobs}" -C liblwgeom lwin_wkt_parse.h lwin_wkt_lex.c
+              make -j"${jobs}" -C postgis vector_tile.pb-c.h geobuf.pb-c.h
+            run_cmd: ./utils/check_cppcheck.sh -j"${jobs}"
+          - tool: clang-tidy
+            extra_packages: libcunit1-dev clang-tidy clang-tools python3
+            prep: ""
+            run_cmd: ./utils/check_clang_tidy.sh -j"${jobs}"
+
+    steps:
+    - name: 'Check Out'
+      uses: actions/checkout@v6
+
+    - name: 'Install dependencies'
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends \
+          autoconf automake libtool pkg-config make gcc g++ flex bison \
+          gettext libgeos-dev libproj-dev libgdal-dev libjson-c-dev \
+          libsfcgal-dev libxml2-dev postgresql-server-dev-all libpq-dev \
+          libprotobuf-c-dev libprotoc-dev protobuf-c-compiler \
+          ${{ matrix.extra_packages }}
+
+    - name: 'Configure & Run ${{ matrix.tool }}'
+      run: |
+        ./autogen.sh
+        ./configure
+        jobs="$(sh ci/parallel-jobs.sh)"
+        ${{ matrix.prep }}
+        ${{ matrix.run_cmd }}

@@ -205,7 +205,10 @@ utf8(const char *fromcode, char *inputbuf, char **outputbuf)
 	/* then local string */
 	*outputbuf = (char *)malloc(outbytesleft);
 	if (!*outputbuf)
+	{
+		iconv_close(cd);
 		return UTF8_NO_RESULT;
+	}
 
 	memset(*outputbuf, 0, outbytesleft);
 	outputptr = *outputbuf;
@@ -377,7 +380,7 @@ GeneratePointGeometry(SHPLOADERSTATE *state, SHPObject *obj, char **geometry, in
 	LWGEOM **lwmultipoints;
 	LWGEOM *lwgeom = NULL;
 
-	POINT4D point4d;
+	POINT4D point4d = {0};
 
 	int u;
 
@@ -386,11 +389,18 @@ GeneratePointGeometry(SHPLOADERSTATE *state, SHPObject *obj, char **geometry, in
 	{
 		lwgeom = lwpoint_as_lwgeom(lwpoint_construct_empty(state->from_srid, state->has_z, state->has_m));
 	}
+	else if (obj->nVertices <= 0)
+	{
+		lwgeom = force_multi
+			     ? lwcollection_as_lwgeom(lwcollection_construct_empty(
+				   MULTIPOINTTYPE, state->from_srid, state->has_z, state->has_m))
+			     : lwpoint_as_lwgeom(lwpoint_construct_empty(state->from_srid, state->has_z, state->has_m));
+	}
 	/* Not empty */
 	else
 	{
 		/* Allocate memory for our array of LWPOINTs and our dynptarrays */
-		lwmultipoints = malloc(sizeof(LWPOINT *) * obj->nVertices);
+		lwmultipoints = malloc(sizeof(LWGEOM *) * obj->nVertices);
 		if (!lwmultipoints)
 		{
 			snprintf(state->message, SHPLOADERMSGLEN, "unable to allocate memory for point geometry");
@@ -445,10 +455,10 @@ GenerateLineStringGeometry(SHPLOADERSTATE *state, SHPObject *obj, char **geometr
 
 	LWGEOM **lwmultilinestrings;
 	LWGEOM *lwgeom = NULL;
-	POINT4D point4d;
+	POINT4D point4d = {0};
 	int u, v, start_vertex, end_vertex;
 
-	if (state->config->simple_geometries == 1 && obj->nParts != 1)
+	if (state->config->simple_geometries != 0 && obj->nParts != 1)
 	{
 		snprintf(state->message,
 			 SHPLOADERMSGLEN,
@@ -459,7 +469,7 @@ GenerateLineStringGeometry(SHPLOADERSTATE *state, SHPObject *obj, char **geometr
 	}
 
 	/* Allocate memory for our array of LWLINEs and our dynptarrays */
-	lwmultilinestrings = malloc(sizeof(LWPOINT *) * obj->nParts);
+	lwmultilinestrings = malloc(sizeof(LWGEOM *) * obj->nParts);
 	if (!lwmultilinestrings)
 	{
 		snprintf(state->message, SHPLOADERMSGLEN, "unable to allocate memory for linestring geometry");
@@ -633,13 +643,12 @@ FindPolygons(SHPObject *obj, Ring ***Out)
 		nv = ve - vs;
 		if (nv <= 0 || (size_t)nv > SIZE_MAX / sizeof(*ring->list))
 			return ReleasePolygonArrays(Outer, out_index, Inner, in_index);
-		size_t ring_list_size = sizeof(*ring->list) * (size_t)nv;
 
 		/* Allocate memory for a ring */
 		ring = (Ring *)malloc(sizeof(Ring));
 		if (!ring)
 			return ReleasePolygonArrays(Outer, out_index, Inner, in_index);
-		ring->list = (Point *)malloc(ring_list_size);
+		ring->list = (Point *)calloc((size_t)nv, sizeof(*ring->list));
 		if (!ring->list)
 		{
 			free(ring);
@@ -776,7 +785,7 @@ GeneratePolygonGeometry(SHPLOADERSTATE *state, SHPObject *obj, char **geometry)
 	LWGEOM **lwpolygons;
 	LWGEOM *lwgeom;
 
-	POINT4D point4d;
+	POINT4D point4d = {0};
 
 	polygon_total = FindPolygons(obj, &Outer);
 
@@ -786,7 +795,7 @@ GeneratePolygonGeometry(SHPLOADERSTATE *state, SHPObject *obj, char **geometry)
 		return SHPLOADERERR;
 	}
 
-	if (state->config->simple_geometries == 1 &&
+	if (state->config->simple_geometries != 0 &&
 	    polygon_total != 1) /* We write Non-MULTI geometries, but have several parts: */
 	{
 		snprintf(state->message,
@@ -799,7 +808,7 @@ GeneratePolygonGeometry(SHPLOADERSTATE *state, SHPObject *obj, char **geometry)
 	}
 
 	/* Allocate memory for our array of LWPOLYs */
-	lwpolygons = malloc(sizeof(LWPOLY *) * polygon_total);
+	lwpolygons = malloc(sizeof(LWGEOM *) * polygon_total);
 	if (!lwpolygons)
 	{
 		ReleasePolygons(Outer, polygon_total);
@@ -1540,7 +1549,6 @@ ShpLoaderOpenShape(SHPLOADERSTATE *state)
 
 		default:
 			state->pgtype = "GEOMETRY";
-			geomtype = COLLECTIONTYPE;
 			state->has_z = 1;
 			state->has_m = 1;
 			state->pgdims = 4;
@@ -1640,7 +1648,7 @@ ShpLoaderOpenShape(SHPLOADERSTATE *state)
 	 * individually; use calloc so any slot never assigned stays NULL and
 	 * free(NULL) is safe on the allocation-failure cleanup path. */
 	state->field_names = calloc(state->num_fields, sizeof(char *));
-	state->types = (DBFFieldType *)malloc(state->num_fields * sizeof(int));
+	state->types = (DBFFieldType *)malloc(state->num_fields * sizeof(DBFFieldType));
 	state->widths = malloc(state->num_fields * sizeof(int));
 	state->precisions = malloc(state->num_fields * sizeof(int));
 	state->pgfieldtypes = calloc(state->num_fields, sizeof(char *));
@@ -2114,6 +2122,114 @@ ShpLoaderGetRecordCount(SHPLOADERSTATE *state)
 	return state->num_entities;
 }
 
+/* Append a single non-NULL DBF attribute formatted for COPY or INSERT */
+static bool
+shp_append_dbf_attribute(SHPLOADERSTATE *state, stringbuffer_t *sb, stringbuffer_t *sbwarn, int item, int field)
+{
+	char val[MAXVALUELEN];
+	char *escval;
+	char *utf8str;
+	int rv;
+
+	switch (state->types[field])
+	{
+	case FTInteger:
+	case FTDouble:
+	case FTString:
+	case FTLogical:
+	case FTDate:
+		break;
+	default:
+		snprintf(state->message,
+			 SHPLOADERMSGLEN,
+			 _("Error: field %d has invalid or unknown field type (%d)"),
+			 field,
+			 state->types[field]);
+		return false;
+	}
+
+	rv = snprintf(val, MAXVALUELEN, "%s", DBFReadStringAttribute(state->hDBFHandle, item, field));
+	if (rv >= MAXVALUELEN || rv == -1)
+	{
+		stringbuffer_aprintf(sbwarn, "Warning: field %d name truncated\n", field);
+		val[MAXVALUELEN - 1] = '\0';
+	}
+
+	if (state->types[field] == FTInteger || state->types[field] == FTDouble)
+	{
+		/* If the value is an empty string, change to 0 */
+		if (val[0] == '\0')
+		{
+			val[0] = '0';
+			val[1] = '\0';
+		}
+
+		/* If the value ends with just ".", remove the dot */
+		if (val[strlen(val) - 1] == '.')
+			val[strlen(val) - 1] = '\0';
+	}
+	else if (state->types[field] == FTDate && val[0] == '\0')
+	{
+		stringbuffer_aprintf(sb, state->config->dump_format ? "\\N" : "NULL");
+		return true;
+	}
+
+	if (state->config->encoding)
+	{
+		char *encoding_msg = _(
+		    "Try \"LATIN1\" (Western European), or one of the values described at http://www.postgresql.org/docs/current/static/multibyte.html.");
+
+		rv = utf8(state->config->encoding, val, &utf8str);
+		if (rv != UTF8_GOOD_RESULT)
+		{
+			if (rv == UTF8_BAD_RESULT)
+				snprintf(
+				    state->message,
+				    SHPLOADERMSGLEN,
+				    _("Unable to convert data value \"%s\" to UTF-8 (iconv reports \"%s\"). Current encoding is \"%s\". %s"),
+				    utf8str,
+				    strerror(errno),
+				    state->config->encoding,
+				    encoding_msg);
+			else if (rv == UTF8_NO_RESULT)
+				snprintf(
+				    state->message,
+				    SHPLOADERMSGLEN,
+				    _("Unable to convert data value to UTF-8 (iconv reports \"%s\"). Current encoding is \"%s\". %s"),
+				    strerror(errno),
+				    state->config->encoding,
+				    encoding_msg);
+			else
+				snprintf(state->message, SHPLOADERMSGLEN, _("Unexpected return value from utf8()"));
+
+			if (rv == UTF8_BAD_RESULT)
+				free(utf8str);
+			return false;
+		}
+		strncpy(val, utf8str, MAXVALUELEN);
+		val[MAXVALUELEN - 1] = '\0';
+		free(utf8str);
+	}
+
+	/* Escape attribute correctly according to dump format */
+	escval = state->config->dump_format ? escape_copy_string(val) : escape_insert_string(val);
+	if (!escval)
+	{
+		snprintf(state->message, SHPLOADERMSGLEN, "unable to allocate memory for escaped attribute value");
+		return false;
+	}
+
+	if (state->config->dump_format)
+		stringbuffer_aprintf(sb, "%s", escval);
+	else
+		stringbuffer_aprintf(sb, "'%s'", escval);
+
+	/* Free the escaped version if required */
+	if (val != escval)
+		free(escval);
+	return true;
+}
+
 /* Return an allocated string representation of a specified record item */
 int
 ShpLoaderGenerateSQLRowStatement(SHPLOADERSTATE *state, int item, char **strrecord)
@@ -2121,12 +2237,8 @@ ShpLoaderGenerateSQLRowStatement(SHPLOADERSTATE *state, int item, char **strreco
 	SHPObject *obj = NULL;
 	stringbuffer_t *sb;
 	stringbuffer_t *sbwarn;
-	char val[MAXVALUELEN];
-	char *escval;
 	char *geometry = NULL, *ret;
-	char *utf8str;
 	int res, i;
-	int rv;
 
 	/* Clear the stringbuffers */
 	sbwarn = stringbuffer_create();
@@ -2185,158 +2297,15 @@ ShpLoaderGenerateSQLRowStatement(SHPLOADERSTATE *state, int item, char **strreco
 		/* Special case for NULL attributes */
 		if (DBFIsAttributeNULL(state->hDBFHandle, item, i))
 		{
-			if (state->config->dump_format)
-				stringbuffer_aprintf(sb, "\\N");
-			else
-				stringbuffer_aprintf(sb, "NULL");
+			stringbuffer_aprintf(sb, state->config->dump_format ? "\\N" : "NULL");
 		}
-		else
+		else if (!shp_append_dbf_attribute(state, sb, sbwarn, item, i))
 		{
-			/* Attribute NOT NULL */
-			switch (state->types[i])
-			{
-			case FTInteger:
-			case FTDouble:
-				rv = snprintf(
-				    val, MAXVALUELEN, "%s", DBFReadStringAttribute(state->hDBFHandle, item, i));
-				if (rv >= MAXVALUELEN || rv == -1)
-				{
-					stringbuffer_aprintf(sbwarn, "Warning: field %d name truncated\n", i);
-					val[MAXVALUELEN - 1] = '\0';
-				}
-
-				/* If the value is an empty string, change to 0 */
-				if (val[0] == '\0')
-				{
-					val[0] = '0';
-					val[1] = '\0';
-				}
-
-				/* If the value ends with just ".", remove the dot */
-				if (val[strlen(val) - 1] == '.')
-					val[strlen(val) - 1] = '\0';
-				break;
-
-			case FTString:
-			case FTLogical:
-				rv = snprintf(
-				    val, MAXVALUELEN, "%s", DBFReadStringAttribute(state->hDBFHandle, item, i));
-				if (rv >= MAXVALUELEN || rv == -1)
-				{
-					stringbuffer_aprintf(sbwarn, "Warning: field %d name truncated\n", i);
-					val[MAXVALUELEN - 1] = '\0';
-				}
-				break;
-
-			case FTDate:
-				rv = snprintf(
-				    val, MAXVALUELEN, "%s", DBFReadStringAttribute(state->hDBFHandle, item, i));
-				if (rv >= MAXVALUELEN || rv == -1)
-				{
-					stringbuffer_aprintf(sbwarn, "Warning: field %d name truncated\n", i);
-					val[MAXVALUELEN - 1] = '\0';
-				}
-				if (strlen(val) == 0)
-				{
-					if (state->config->dump_format)
-						stringbuffer_aprintf(sb, "\\N");
-					else
-						stringbuffer_aprintf(sb, "NULL");
-					goto done_cell;
-				}
-				break;
-
-			default:
-				snprintf(state->message,
-					 SHPLOADERMSGLEN,
-					 _("Error: field %d has invalid or unknown field type (%d)"),
-					 i,
-					 state->types[i]);
-
-				/* clean up and return err */
-				SHPDestroyObject(obj);
-				stringbuffer_destroy(sbwarn);
-				stringbuffer_destroy(sb);
-				return SHPLOADERERR;
-			}
-
-			if (state->config->encoding)
-			{
-				char *encoding_msg = _(
-				    "Try \"LATIN1\" (Western European), or one of the values described at http://www.postgresql.org/docs/current/static/multibyte.html.");
-
-				rv = utf8(state->config->encoding, val, &utf8str);
-
-				if (rv != UTF8_GOOD_RESULT)
-				{
-					if (rv == UTF8_BAD_RESULT)
-						snprintf(
-						    state->message,
-						    SHPLOADERMSGLEN,
-						    _("Unable to convert data value \"%s\" to UTF-8 (iconv reports \"%s\"). Current encoding is \"%s\". %s"),
-						    utf8str,
-						    strerror(errno),
-						    state->config->encoding,
-						    encoding_msg);
-					else if (rv == UTF8_NO_RESULT)
-						snprintf(
-						    state->message,
-						    SHPLOADERMSGLEN,
-						    _("Unable to convert data value to UTF-8 (iconv reports \"%s\"). Current encoding is \"%s\". %s"),
-						    strerror(errno),
-						    state->config->encoding,
-						    encoding_msg);
-					else
-						snprintf(state->message,
-							 SHPLOADERMSGLEN,
-							 _("Unexpected return value from utf8()"));
-
-					if (rv == UTF8_BAD_RESULT)
-						free(utf8str);
-
-					/* clean up and return err */
-					SHPDestroyObject(obj);
-					stringbuffer_destroy(sbwarn);
-					stringbuffer_destroy(sb);
-					return SHPLOADERERR;
-				}
-				strncpy(val, utf8str, MAXVALUELEN);
-				val[MAXVALUELEN - 1] = '\0';
-				free(utf8str);
-			}
-
-			/* Escape attribute correctly according to dump format */
-			if (state->config->dump_format)
-			{
-				escval = escape_copy_string(val);
-			}
-			else
-			{
-				escval = escape_insert_string(val);
-			}
-
-			if (!escval)
-			{
-				snprintf(state->message,
-					 SHPLOADERMSGLEN,
-					 "unable to allocate memory for escaped attribute value");
-				SHPDestroyObject(obj);
-				stringbuffer_destroy(sbwarn);
-				stringbuffer_destroy(sb);
-				return SHPLOADERERR;
-			}
-
-			if (state->config->dump_format)
-				stringbuffer_aprintf(sb, "%s", escval);
-			else
-				stringbuffer_aprintf(sb, "'%s'", escval);
-
-			/* Free the escaped version if required */
-			if (val != escval)
-				free(escval);
+			SHPDestroyObject(obj);
+			stringbuffer_destroy(sbwarn);
+			stringbuffer_destroy(sb);
+			return SHPLOADERERR;
 		}
-
-	done_cell:
 
 		/* Only put in delimiter if not last field or a shape will follow */
 		if (state->config->readshape == 1 || i < DBFGetFieldCount(state->hDBFHandle) - 1)

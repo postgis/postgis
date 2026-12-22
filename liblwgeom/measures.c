@@ -108,9 +108,15 @@ static int
 lw_compress_expansion(double *e, int elen)
 {
 	double h[32];
-	double Q = e[elen - 1];
-	int bottom = elen - 1;
+	double Q;
+	int bottom;
 	int top = 0;
+
+	if (elen <= 1)
+		return elen;
+
+	Q = e[elen - 1];
+	bottom = elen - 1;
 
 	for (int i = elen - 2; i >= 0; i--)
 	{
@@ -441,7 +447,7 @@ lw_dist2d_distanceline(const LWGEOM *lw1, const LWGEOM *lw2, int32_t srid, int m
 	{
 		/*should never get here. all cases ought to be error handled earlier*/
 		lwerror("Some unspecified error.");
-		result = (LWGEOM *)lwcollection_construct_empty(COLLECTIONTYPE, srid, 0, 0);
+		return (LWGEOM *)lwcollection_construct_empty(COLLECTIONTYPE, srid, 0, 0);
 	}
 
 	/*if thedl.distance is unchanged there where only empty geometries input*/
@@ -488,7 +494,7 @@ lw_dist2d_distancepoint(const LWGEOM *lw1, const LWGEOM *lw2, int32_t srid, int 
 	{
 		/*should never get here. all cases ought to be error handled earlier*/
 		lwerror("Some unspecified error.");
-		result = (LWGEOM *)lwcollection_construct_empty(COLLECTIONTYPE, srid, 0, 0);
+		return (LWGEOM *)lwcollection_construct_empty(COLLECTIONTYPE, srid, 0, 0);
 	}
 	if (thedl.distance == initdistance)
 	{

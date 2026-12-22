@@ -65,7 +65,7 @@ consume_long_option(int argc, char **argv, int *option)
 	for (i = 0; i < sizeof(long_option_aliases) / sizeof(long_option_aliases[0]); i++)
 	{
 		const ShpLoaderLongOption *alias = &long_option_aliases[i];
-		if (strlen(alias->name) != name_len || strncmp(arg + 2, alias->name, name_len) != 0)
+		if (strlen(alias->name) != name_len || memcmp(arg + 2, alias->name, name_len) != 0)
 			continue;
 
 		if (alias->takes_value)
@@ -209,6 +209,11 @@ main(int argc, char **argv)
 
 	/* Parse command line options and set configuration */
 	config = malloc(sizeof(SHPLOADERCONFIG));
+	if (!config)
+	{
+		fprintf(stderr, _("Out of memory\n"));
+		exit(1);
+	}
 	set_loader_config_defaults(config);
 
 	/* Keep the flag list alphabetic so it's easy to see what's left. */
