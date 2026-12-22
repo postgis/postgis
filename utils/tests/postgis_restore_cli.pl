@@ -134,13 +134,23 @@ int main(int argc, char **argv) {
     return 2;
 }
 C
-    for my $cc (grep { defined && length } $ENV{CC}, 'cc', 'gcc', 'clang') {
-        next unless $cc =~ /[\\\/]/ ? (-x $cc || -x "$cc.exe")
-            : grep { -x "$_/$cc" || -x "$_/$cc.exe" } split /;/, ($ENV{PATH} // '');
-        my $ok1 = system($cc, '-O0', "$tmp/pg_dump.c", '-o', "$tmp/pg_dump.exe");
-        my $ok2 = system($cc, '-O0', "$tmp/pg_restore.c", '-o', "$tmp/pg_restore.exe");
-        last if $ok1 == 0 && $ok2 == 0;
+    my $compiled = 0;
+    my @tried;
+    for my $cc (grep { defined && length } $ENV{CC}, 'x86_64-w64-mingw32-gcc', 'i686-w64-mingw32-gcc', 'cc', 'gcc', 'clang') {
+        my @cmd = split /\s+/, $cc;
+        my $bin = $cmd[0];
+        next unless $bin =~ /[\\\/]/ ? (-x $bin || -x "$bin.exe")
+            : grep { -x "$_/$bin" || -x "$_/$bin.exe" } split /;/, ($ENV{PATH} // '');
+        push @tried, $cc;
+        my $ok1 = system(@cmd, '-O0', "$tmp/pg_dump.c", '-o', "$tmp/pg_dump.exe");
+        my $ok2 = system(@cmd, '-O0', "$tmp/pg_restore.c", '-o', "$tmp/pg_restore.exe");
+        if ($ok1 == 0 && $ok2 == 0 && -s "$tmp/pg_dump.exe" && -s "$tmp/pg_restore.exe") {
+            $compiled = 1;
+            last;
+        }
     }
+    die "Failed to compile Windows mock executables (tried: " . join(', ', @tried) . "; CC=" . ($ENV{CC} // '') . ")\n"
+        unless $compiled;
 }
 
 local $ENV{PATH} = ($^O eq 'MSWin32') ? "$tmp;$ENV{PATH}" : "$tmp:$ENV{PATH}";
