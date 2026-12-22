@@ -61,6 +61,7 @@ extern void chaikin_suite_setup(void);
 extern void catmullrom_suite_setup(void);
 extern void filterm_suite_setup(void);
 extern void minimum_bounding_circle_suite_setup(void);
+extern void inscribed_rect_suite_setup(void);
 extern void misc_suite_setup(void);
 extern void node_suite_setup(void);
 extern void out_encoded_polyline_suite_setup(void);
@@ -128,6 +129,7 @@ PG_SuiteSetup setupfuncs[] = {algorithms_suite_setup,
 			      catmullrom_suite_setup,
 			      filterm_suite_setup,
 			      minimum_bounding_circle_suite_setup,
+			      inscribed_rect_suite_setup,
 			      misc_suite_setup,
 			      node_suite_setup,
 			      out_encoded_polyline_suite_setup,

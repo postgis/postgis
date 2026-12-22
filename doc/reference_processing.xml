@@ -1765,7 +1765,70 @@ radius_line | LINESTRING(94 110,63 85)</screen>
       </refsection>
       <refsection>
         <title>See Also</title>
-        <para><xref linkend="ST_MinimumBoundingRadius"/>, <xref linkend="ST_LargestEmptyCircle"/></para>
+        <para><xref linkend="ST_MinimumBoundingRadius"/>, <xref linkend="ST_LargestEmptyCircle"/>, <xref linkend="ST_MaximumInscribedRectangle"/></para>
+      </refsection>
+    </refentry>
+
+    <refentry xml:id="ST_MaximumInscribedRectangle">
+      <refnamediv>
+        <refname>ST_MaximumInscribedRectangle</refname>
+        <refpurpose>Computes the largest rectangle contained within a polygonal geometry.</refpurpose>
+      </refnamediv>
+
+      <refsynopsisdiv>
+        <funcsynopsis>
+          <funcprototype>
+            <funcdef>geometry <function>ST_MaximumInscribedRectangle</function></funcdef>
+            <paramdef><type>geometry </type> <parameter>geom</parameter></paramdef>
+            <paramdef choice="opt"><type>double precision </type> <parameter>aspect_ratio=NULL</parameter></paramdef>
+            <paramdef choice="opt"><type>double precision </type> <parameter>angle=NULL</parameter></paramdef>
+          </funcprototype>
+        </funcsynopsis>
+      </refsynopsisdiv>
+
+      <refsection>
+        <title>Description</title>
+        <para>Finds the largest area 2D rectangle wholly contained within a polygonal geometry (Polygon, MultiPolygon, Triangle, CurvePolygon with circular arcs or NURBS curves, MultiSurface, TIN, PolyhedralSurface, or collection of polygons), respecting interior holes.</para>
+        <para>Optional parameters constrain the rectangle:</para>
+        <itemizedlist>
+          <listitem><para><varname>aspect_ratio</varname> - positive width-to-height ratio (for example, <literal>1.0</literal> for a square or <literal>2.0</literal> for a 2:1 rectangle). If omitted or <literal>NULL</literal>, any aspect ratio is allowed.</para></listitem>
+          <listitem><para><varname>angle</varname> - fixed orientation in radians counter-clockwise from the positive X-axis (for example, <literal>0</literal> for an axis-aligned rectangle). If omitted or <literal>NULL</literal>, searches all orientations to maximize area.</para></listitem>
+        </itemizedlist>
+        <para>Returns a 2D Polygon preserving the input SRID, or <literal>POLYGON EMPTY</literal> for empty or non-polygonal geometries. Ignores Z and M dimensions.</para>
+        <para role="availability" conformance="3.8.0">Availability: 3.8.0.</para>
+      </refsection>
+
+      <refsection>
+        <title>Examples</title>
+        <para>Maximum inscribed rectangle inside a concave polygon with a hole (freely oriented).</para>
+        <programlisting language="sql">SELECT ST_SnapToGrid(
+    ST_MaximumInscribedRectangle(
+        'POLYGON ((40 180,110 160,180 180,180 120,140 90,160 40,80 10,70 40,20 50,40 180),
+                  (60 140,50 90,90 140,60 140))'),
+    0.01);</programlisting>
+        <screen role="visual-overlay visual-hide-output-area-vertices geometry-as-text">POLYGON((98.15 22.54,162.05 125.55,103.55 161.84,39.65 58.83,98.15 22.54))</screen>
+
+        <para>Axis-aligned inscribed square (<varname>aspect_ratio</varname> = 1.0, <varname>angle</varname> = 0.0) in the same polygon.</para>
+        <programlisting language="sql">SELECT ST_SnapToGrid(
+    ST_MaximumInscribedRectangle(
+        'POLYGON ((40 180,110 160,180 180,180 120,140 90,160 40,80 10,70 40,20 50,40 180),
+                  (60 140,50 90,90 140,60 140))',
+        1.0,
+        0.0),
+    0.01);</programlisting>
+        <screen role="visual-overlay visual-hide-output-area-vertices geometry-as-text">POLYGON((67.96 40.41,140 40.41,140 112.45,67.96 112.45,67.96 40.41))</screen>
+
+        <para>Maximum inscribed rectangle in a rotated L-shaped polygon recovers the full arm orientation.</para>
+        <programlisting language="sql">SELECT ST_SnapToGrid(
+    ST_MaximumInscribedRectangle(
+        'POLYGON((0 0,90.63 42.26,82.18 60.39,9.67 26.58,-15.68 80.96,-33.81 72.5,0 0))'),
+    0.01);</programlisting>
+        <screen role="visual-overlay visual-hide-output-area-vertices geometry-as-text">POLYGON((90.63 42.26,82.18 60.39,-8.45 18.13,0 0,90.63 42.26))</screen>
+      </refsection>
+
+      <refsection>
+        <title>See Also</title>
+        <para><xref linkend="ST_MaximumInscribedCircle"/>, <xref linkend="ST_OrientedEnvelope"/>, <xref linkend="ST_Envelope"/></para>
       </refsection>
     </refentry>
 
@@ -2020,8 +2083,9 @@ SELECT ST_OrientedEnvelope(ST_Collect('LINESTRING(55 75,125 150)',
         <refsection>
             <title>See Also</title>
             <para>
-                <xref linkend="ST_Envelope"/>
-                <xref linkend="ST_MinimumBoundingCircle"/>
+                <xref linkend="ST_Envelope"/>,
+                <xref linkend="ST_MinimumBoundingCircle"/>,
+                <xref linkend="ST_MaximumInscribedRectangle"/>
             </para>
         </refsection>
     </refentry>

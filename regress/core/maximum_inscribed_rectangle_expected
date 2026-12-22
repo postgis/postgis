@@ -1,0 +1,27 @@
+t01_null|t
+t02_empty|SRID=3857;POLYGON EMPTY
+t03_point|SRID=3857;POLYGON EMPTY
+t04_line|SRID=3857;POLYGON EMPTY
+t05_square|t|t|32637|200.00
+t06_rot37|t|t|t|t
+t07_lshape|t|t
+t08_hole|t|t
+t09_aspect_circle|t|t|t|t
+t10_corridor|t|t
+t11_multi|t|t
+t12_quarter_turn_lshape|t|t|t|t
+t13_1000x1_corridor|t|t
+t14_circle_curve|t|t
+t14_curve_annulus|t|t
+t14_multisurface_mix|t|t
+t14_nurbs_compound|t|t
+t14_nurbs_hole|t|t
+t14_nurbs_poly|t|t
+t14_polyhedral_face|t|t
+t14_semicircle_compound|t|t
+t14_tin_face|t|t
+t15_circ_1d|SRID=3857;POLYGON EMPTY
+t16_nurbs_1d|SRID=3857;POLYGON EMPTY
+ERROR:  ST_MaximumInscribedRectangle: aspect_ratio must be a positive finite number
+ERROR:  ST_MaximumInscribedRectangle: aspect_ratio must be a positive finite number
+ERROR:  ST_MaximumInscribedRectangle: angle must be finite
