@@ -984,7 +984,7 @@ rt_raster_get_convex_hull(rt_raster raster, LWGEOM **hull)
  ******************************************************************************/
 
 static void
-_rti_extent_set_reason(char *reason, size_t reason_len, const char *fmt, ...)
+_rti_set_reason(char *reason, size_t reason_len, const char *fmt, ...)
 {
 	va_list ap;
 
@@ -1006,7 +1006,7 @@ _rti_extent_check_gt(const double *gt, double *igt, char *reason, size_t reason_
 	{
 		if (!isfinite(gt[i]))
 		{
-			_rti_extent_set_reason(reason, reason_len, "raster has a singular geotransform");
+			_rti_set_reason(reason, reason_len, "raster has a singular geotransform");
 			return false;
 		}
 		gt_copy[i] = gt[i];
@@ -1015,7 +1015,7 @@ _rti_extent_check_gt(const double *gt, double *igt, char *reason, size_t reason_
 	det = gt[1] * gt[5] - gt[2] * gt[4];
 	if (det == 0.0 || !GDALInvGeoTransform(gt_copy, igt))
 	{
-		_rti_extent_set_reason(reason, reason_len, "raster has a singular geotransform");
+		_rti_set_reason(reason, reason_len, "raster has a singular geotransform");
 		return false;
 	}
 
@@ -1105,19 +1105,19 @@ _rti_extent_grid_offset(const rt_raster_extent_state *ref,
 
 	if (ref->srid != srid)
 	{
-		_rti_extent_set_reason(reason, reason_len, "rasters have different SRIDs (%d and %d)", ref->srid, srid);
+		_rti_set_reason(reason, reason_len, "rasters have different SRIDs (%d and %d)", ref->srid, srid);
 		return false;
 	}
 
 	if (fabs(ref->gt[2] - gt[2]) > y_tol || fabs(ref->gt[4] - gt[4]) > x_tol || (skewed && (x_flip || y_flip)))
 	{
-		_rti_extent_set_reason(reason, reason_len, "rasters have different rotation or skew");
+		_rti_set_reason(reason, reason_len, "rasters have different rotation or skew");
 		return false;
 	}
 
 	if (fabs(fabs(ref->gt[1]) - fabs(gt[1])) > x_tol || fabs(fabs(ref->gt[5]) - fabs(gt[5])) > y_tol)
 	{
-		_rti_extent_set_reason(reason, reason_len, "rasters have different pixel sizes");
+		_rti_set_reason(reason, reason_len, "rasters have different pixel sizes");
 		return false;
 	}
 
@@ -1129,7 +1129,7 @@ _rti_extent_grid_offset(const rt_raster_extent_state *ref,
 	if (!_rti_extent_origin_on_grid(ref->gt, ref->igt, gt[0], gt[3], col0, row0) ||
 	    (different_basis && !_rti_extent_origin_on_grid(gt, igt, ref->gt[0], ref->gt[3], NULL, NULL)))
 	{
-		_rti_extent_set_reason(reason, reason_len, "rasters are not aligned to the reference pixel grid");
+		_rti_set_reason(reason, reason_len, "rasters are not aligned to the reference pixel grid");
 		return false;
 	}
 
@@ -1172,7 +1172,7 @@ _rti_extent_expand(rt_raster_extent_state *state,
 	/* Bound the span so the same limit applies whichever raster sets the origin. */
 	if (c2 - c1 > extent_grid_limit || r2 - r1 > extent_grid_limit)
 	{
-		_rti_extent_set_reason(reason, reason_len, "raster extent overflows grid coordinates");
+		_rti_set_reason(reason, reason_len, "raster extent overflows grid coordinates");
 		return false;
 	}
 
@@ -2041,3 +2041,314 @@ rt_raster_new_from_geom(const LWGEOM *geom, double px, double py, int32_t srid)
 	rt_raster_set_srid(raster, srid);
 	return raster;
 }
+
+/******************************************************************************
+ * rt_raster_raster_to_world() / rt_raster_world_to_raster()
+ ******************************************************************************/
+
+typedef struct {
+	double gt[6];
+	double inv[4];
+	bool inverse;
+} rt_geom_gt_xform;
+
+static bool
+_rti_geom_gt_prepare(rt_raster raster, bool inverse, rt_geom_gt_xform *xform, char *reason, size_t reason_len)
+{
+	double a, b, d, e, m;
+	double na, nb, nd, ne, ndet, nmag;
+
+	rt_raster_get_geotransform_matrix(raster, xform->gt);
+	for (uint32_t i = 0; i < 6; i++)
+	{
+		if (!isfinite(xform->gt[i]))
+		{
+			_rti_set_reason(reason, reason_len, "Raster has a non-finite geotransform");
+			return false;
+		}
+	}
+
+	a = xform->gt[1];
+	b = xform->gt[2];
+	d = xform->gt[4];
+	e = xform->gt[5];
+	/* Normalize by max entry before computing determinant to prevent subnormal underflow. */
+	m = fmax(fmax(fabs(a), fabs(b)), fmax(fabs(d), fabs(e)));
+	if (!isfinite(m) || m == 0.0)
+	{
+		_rti_set_reason(reason, reason_len, "Raster has a singular geotransform");
+		return false;
+	}
+
+	na = a / m;
+	nb = b / m;
+	nd = d / m;
+	ne = e / m;
+	ndet = na * ne - nb * nd;
+	nmag = fabs(na * ne) + fabs(nb * nd);
+	if (!isfinite(ndet) || !isfinite(nmag) || ndet == 0.0 || fabs(ndet) <= 1e-14 * nmag)
+	{
+		_rti_set_reason(reason, reason_len, "Raster has a singular geotransform");
+		return false;
+	}
+
+	xform->inverse = inverse;
+	if (inverse)
+	{
+		xform->inv[0] = (ne / ndet) / m;
+		xform->inv[1] = (-nb / ndet) / m;
+		xform->inv[2] = (-nd / ndet) / m;
+		xform->inv[3] = (na / ndet) / m;
+		for (uint32_t i = 0; i < 4; i++)
+		{
+			if (!isfinite(xform->inv[i]))
+			{
+				_rti_set_reason(reason, reason_len, "Raster has a singular geotransform");
+				return false;
+			}
+		}
+	}
+
+	return true;
+}
+
+static bool
+_rti_gt_is_similarity(const double gt[6])
+{
+	double a = gt[1];
+	double b = gt[2];
+	double d = gt[4];
+	double e = gt[5];
+	double m = fmax(fmax(fabs(a), fabs(b)), fmax(fabs(d), fabs(e)));
+	double na, nb, nd, ne;
+	double len0_sq, len1_sq, scale2, tol;
+
+	if (!isfinite(m) || m == 0.0)
+		return false;
+
+	na = a / m;
+	nb = b / m;
+	nd = d / m;
+	ne = e / m;
+
+	len0_sq = na * na + nd * nd;
+	len1_sq = nb * nb + ne * ne;
+	scale2 = fmax(len0_sq, len1_sq);
+	tol = 64.0 * DBL_EPSILON * scale2;
+
+	return fabs(na * nb + nd * ne) <= tol && fabs(len0_sq - len1_sq) <= tol;
+}
+
+static bool
+_rti_geom_has_circular_arc(const LWGEOM *geom)
+{
+	if (!geom)
+		return false;
+
+	switch (geom->type)
+	{
+	case CIRCSTRINGTYPE:
+		return !lwgeom_is_empty(geom);
+	case NURBSCURVETYPE:
+		return false;
+	case CURVEPOLYTYPE: {
+		const LWCURVEPOLY *cpoly = (const LWCURVEPOLY *)geom;
+		for (uint32_t i = 0; i < cpoly->nrings; i++)
+		{
+			if (_rti_geom_has_circular_arc(cpoly->rings[i]))
+				return true;
+		}
+		return false;
+	}
+	default:
+		if (lwgeom_is_collection(geom))
+		{
+			const LWCOLLECTION *col = (const LWCOLLECTION *)geom;
+			for (uint32_t i = 0; i < col->ngeoms; i++)
+			{
+				if (_rti_geom_has_circular_arc(col->geoms[i]))
+					return true;
+			}
+		}
+		return false;
+	}
+}
+
+static void
+_rti_geom_transform_ptarray(POINTARRAY *pa, const rt_geom_gt_xform *xform)
+{
+	if (!pa)
+		return;
+
+	if (xform->inverse)
+	{
+		for (uint32_t i = 0; i < pa->npoints; i++)
+		{
+			POINT2D *pt = (POINT2D *)getPoint_internal(pa, i);
+			/* Subtract world origin before inverse linear transform to avoid cancellation. */
+			double dx = pt->x - xform->gt[0];
+			double dy = pt->y - xform->gt[3];
+			pt->x = xform->inv[0] * dx + xform->inv[1] * dy + 1.0;
+			pt->y = xform->inv[2] * dx + xform->inv[3] * dy + 1.0;
+		}
+	}
+	else
+	{
+		for (uint32_t i = 0; i < pa->npoints; i++)
+		{
+			POINT2D *pt = (POINT2D *)getPoint_internal(pa, i);
+			double dc = pt->x - 1.0;
+			double dr = pt->y - 1.0;
+			/* Sum local displacements before adding origin to avoid large-origin cancellation. */
+			pt->x = xform->gt[0] + (xform->gt[1] * dc + xform->gt[2] * dr);
+			pt->y = xform->gt[3] + (xform->gt[4] * dc + xform->gt[5] * dr);
+		}
+	}
+}
+
+static bool
+_rti_geom_transform_lwgeom(LWGEOM *geom, const rt_geom_gt_xform *xform, char *reason, size_t reason_len)
+{
+	uint32_t i;
+
+	if (!geom)
+		return true;
+
+	switch (geom->type)
+	{
+	case POINTTYPE:
+		_rti_geom_transform_ptarray(((LWPOINT *)geom)->point, xform);
+		break;
+	case LINETYPE:
+		_rti_geom_transform_ptarray(((LWLINE *)geom)->points, xform);
+		break;
+	case CIRCSTRINGTYPE:
+		_rti_geom_transform_ptarray(((LWCIRCSTRING *)geom)->points, xform);
+		break;
+	case TRIANGLETYPE:
+		_rti_geom_transform_ptarray(((LWTRIANGLE *)geom)->points, xform);
+		break;
+	case NURBSCURVETYPE:
+		_rti_geom_transform_ptarray(((LWNURBSCURVE *)geom)->points, xform);
+		break;
+	case POLYGONTYPE: {
+		LWPOLY *poly = (LWPOLY *)geom;
+		for (i = 0; i < poly->nrings; i++)
+			_rti_geom_transform_ptarray(poly->rings[i], xform);
+		break;
+	}
+	case CURVEPOLYTYPE: {
+		LWCURVEPOLY *cpoly = (LWCURVEPOLY *)geom;
+		for (i = 0; i < cpoly->nrings; i++)
+		{
+			if (!_rti_geom_transform_lwgeom(cpoly->rings[i], xform, reason, reason_len))
+				return false;
+		}
+		break;
+	}
+	default:
+		if (lwgeom_is_collection(geom))
+		{
+			LWCOLLECTION *col = (LWCOLLECTION *)geom;
+			for (i = 0; i < col->ngeoms; i++)
+			{
+				if (!_rti_geom_transform_lwgeom(col->geoms[i], xform, reason, reason_len))
+					return false;
+			}
+		}
+		else
+		{
+			_rti_set_reason(reason, reason_len, "Unsupported geometry type '%s'", lwtype_name(geom->type));
+			return false;
+		}
+		break;
+	}
+
+	if (geom->bbox)
+		lwgeom_refresh_bbox(geom);
+
+	return true;
+}
+
+static bool
+_rti_raster_transform_geom(rt_raster raster,
+			   const LWGEOM *geom_in,
+			   bool inverse,
+			   LWGEOM **geom_out,
+			   char *reason,
+			   size_t reason_len)
+{
+	rt_geom_gt_xform xform = {0};
+	int32_t rast_srid;
+	int32_t geom_srid;
+	int32_t out_srid;
+	LWGEOM *copy;
+
+	if (!geom_out)
+		return false;
+	*geom_out = NULL;
+
+	if (!raster || !geom_in)
+	{
+		_rti_set_reason(reason, reason_len, "Raster and geometry must not be null");
+		return false;
+	}
+
+	rast_srid = clamp_srid(rt_raster_get_srid(raster));
+	geom_srid = clamp_srid(geom_in->srid);
+	if (inverse)
+	{
+		if (rast_srid != geom_srid)
+		{
+			_rti_set_reason(reason, reason_len, "Raster and geometry do not have the same SRID");
+			return false;
+		}
+		out_srid = SRID_UNKNOWN;
+	}
+	else
+	{
+		if (geom_srid != SRID_UNKNOWN)
+		{
+			_rti_set_reason(reason, reason_len, "Input geometry must have unknown SRID (0)");
+			return false;
+		}
+		out_srid = rast_srid;
+	}
+
+	if (!_rti_geom_gt_prepare(raster, inverse, &xform, reason, reason_len))
+		return false;
+
+	if (_rti_geom_has_circular_arc(geom_in) && !_rti_gt_is_similarity(xform.gt))
+	{
+		_rti_set_reason(
+		    reason,
+		    reason_len,
+		    "Cannot transform circular arc geometry with non-similarity raster geotransform; linearize with ST_CurveToLine");
+		return false;
+	}
+
+	copy = lwgeom_clone_deep(geom_in);
+	if (!copy)
+	{
+		_rti_set_reason(reason, reason_len, "Could not clone geometry");
+		return false;
+	}
+
+	if (!_rti_geom_transform_lwgeom(copy, &xform, reason, reason_len))
+	{
+		lwgeom_free(copy);
+		return false;
+	}
+
+	lwgeom_set_srid(copy, out_srid);
+	*geom_out = copy;
+	return true;
+}
+
+bool
+rt_raster_raster_to_world(rt_raster raster, const LWGEOM *geom_in, LWGEOM **geom_out, char *reason, size_t reason_len)
+{ return _rti_raster_transform_geom(raster, geom_in, false, geom_out, reason, reason_len); }
+
+bool
+rt_raster_world_to_raster(rt_raster raster, const LWGEOM *geom_in, LWGEOM **geom_out, char *reason, size_t reason_len)
+{ return _rti_raster_transform_geom(raster, geom_in, true, geom_out, reason, reason_len); }

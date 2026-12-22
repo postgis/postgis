@@ -7038,6 +7038,22 @@ CREATE OR REPLACE FUNCTION st_rastertoworldcoordy(rast raster, yr int)
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE;
 
 -----------------------------------------------------------------------
+-- ST_RasterToWorld / ST_WorldToRaster
+-----------------------------------------------------------------------
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION st_rastertoworld(rast raster, geom geometry)
+	RETURNS geometry
+	AS 'MODULE_PATHNAME', 'RASTER_rasterToWorld'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION st_worldtoraster(rast raster, geom geometry)
+	RETURNS geometry
+	AS 'MODULE_PATHNAME', 'RASTER_worldToRaster'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE;
+
+-----------------------------------------------------------------------
 -- ST_MinPossibleValue(pixeltype text)
 -- Return the smallest value for a given pixeltyp.
 -- Should be called like this:

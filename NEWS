@@ -84,6 +84,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * New Features *
 
+ - GT-1639, [raster] Add ST_RasterToWorld(raster, geometry) and
+          ST_WorldToRaster(raster, geometry) to transform geometries between
+          continuous 1-based raster coordinates and world coordinates
+          (Darafei Praliaskouski)
  - GT-1635, [raster] Add multi-band ST_MapAlgebra, ST_PixelTable, and ST_Value
           array overloads (Darafei Praliaskouski)
  - GT-1629, Add ST_SunPosition (Earth, Moon, and Mars SRIDs) and

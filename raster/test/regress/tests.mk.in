@@ -65,6 +65,7 @@ RASTER_TEST_PROPS = \
 	$(top_srcdir)/raster/test/regress/rt_isempty \
 	$(top_srcdir)/raster/test/regress/rt_hasnoband \
 	$(top_srcdir)/raster/test/regress/rt_metadata \
+	$(top_srcdir)/raster/test/regress/rt_rastertoworld \
 	$(top_srcdir)/raster/test/regress/rt_rastertoworldcoord \
 	$(top_srcdir)/raster/test/regress/rt_worldtorastercoord \
 	$(top_srcdir)/raster/test/regress/rt_convexhull \
