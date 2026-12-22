@@ -281,8 +281,10 @@ PostGIS 3.7.1dev
  - GT-996, Release XML after ST_GeomFromGML and ST_GMLToSQL errors
    (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
  - GT-1005, ST_EstimatedExtent respects table privileges when reading spatial
-   statistics (reported by Sven Klemm / Tiger Data; fixed by Aleksander
-   Alekseev / Tiger Data, Darafei Praliaskouski)
+   statistics, and non-leakproof spatial operators use default selectivity
+   under row-level security or security-barrier views
+   (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
+   Tiger Data, Darafei Praliaskouski)
  - GT-1047, Reject circular-arc linearizations above the supported segment count
    (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
  - GT-1043, Speed up ST_RemoveRepeatedPoints for zero-tolerance multipoints
@@ -314,7 +316,7 @@ PostGIS 3.7.1dev
    Tiger Data, Darafei Praliaskouski)
  - GT-1071, GT-1069, GT-1043, Handle empty points in ST_RemoveRepeatedPoints
    (Darafei Praliaskouski)
- - GT-848, [geography] Skip empty members in ST_Centroid, ST_DWithin,
+ - GT-848, [geography] Skip empty members in ST_DWithin,
    ST_Intersects, ST_DistanceSpheroid and ST_DistanceSphere with a radius
    (reported by Sven Klemm / Tiger Data; fixed by Darafei Praliaskouski)
  - GT-1057, Interrupt Wagyu/raster/median loops; prevent geohash and buffer
@@ -325,6 +327,22 @@ PostGIS 3.7.1dev
    fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
  - GT-1011, Reject unsafe XML names in ST_AsGML, ST_AsKML and ST_AsX3D
    (Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+ - #6146, GT-807, Fix crash in ST_CombineBBox(box3d, geometry) with a NULL box
+          (Alexander Lakhin)
+ - #6147, GT-808, Fix crash in ST_AsFlatGeobuf() with a NULL row
+          (Alexander Lakhin)
+ - #6148, GT-809, Fix crash in ST_AsMVT() with a NULL row (Alexander Lakhin)
+ - GT-874, [raster] Bound histogram bin initialization for repeating widths
+          (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
+          Tiger Data, Darafei Praliaskouski)
+ - GT-885, Keep ST_ClusterKMeans radius splitting safe when squared distances
+          overflow (reported by Sven Klemm / Tiger Data;
+          fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+ - GT-813, Fix ST_LocateBetween error on an empty multilinestring with equal
+          measures; ST_LocateAlong now returns an empty multipoint for it
+          (Andrew Kroh)
+ - #6158, GH-1194, [raster] Accept ST_Reskew geotransforms with small nonzero
+          determinants (Waniya Badar)
  - GT-836, Keep accumulated rows when ST_AsGeobuf() meets a NULL row
           (Darafei Praliaskouski)
  - GT-1044, ST_AsGeobuf handles empty polygon rings
@@ -379,9 +397,6 @@ PostGIS 3.7.1dev
 
  - GT-1108, Legacy Estimated_Extent calls enforce table privileges after upgrade
           (Darafei Praliaskouski)
- - #3676, GT-1027, Use default selectivity for non-leakproof spatial
-          operators under row-level security or security-barrier views
-          (requested by Sandro Santilli; implemented by Darafei Praliaskouski)
 PostGIS 3.7.0
 2026/10/29
 
