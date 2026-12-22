@@ -1,2 +1,7 @@
+a|2|11
+b|1|21
+1|1|11
+2|1|11
+3|2|22
 t|t|t
-ERROR:  ST_AsTIFFPages requires a one-dimensional raster array
+2

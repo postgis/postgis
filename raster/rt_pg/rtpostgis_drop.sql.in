@@ -140,3 +140,6 @@ SELECT _postgis_drop_function_by_signature('st_gdalopenoptions(text[])', 'xxx');
 
 SELECT _postgis_drop_function_by_identity('st_clip','rast raster, geom geometry, nodataval float8[], crop boolean', '3.5');
 
+-- Replaced with streaming aggregate overloads in 3.8.0
+SELECT _postgis_drop_function_by_signature('st_astiffpages(raster[])', '3.8.0');
+

@@ -2047,10 +2047,39 @@ CREATE AGGREGATE ST_AsWebP(rast raster, delay_ms integer, options text[]) (
 	PARALLEL = safe
 );
 
-CREATE OR REPLACE FUNCTION ST_AsTIFFPages(rasters raster[])
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _ST_AsTIFFPages_transfn(internal, raster)
+	RETURNS internal
+	AS 'MODULE_PATHNAME', 'RASTER_asTIFFPages_transfn'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _ST_AsTIFFPages_transfn(internal, raster, text[])
+	RETURNS internal
+	AS 'MODULE_PATHNAME', 'RASTER_asTIFFPages_opts_transfn'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _ST_AsTIFFPages_finalfn(internal)
 	RETURNS bytea
-	AS 'MODULE_PATHNAME', 'RASTER_asTIFFPages'
-	LANGUAGE 'c' STABLE STRICT PARALLEL SAFE;
+	AS 'MODULE_PATHNAME', 'RASTER_asTIFFPages_finalfn'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE AGGREGATE ST_AsTIFFPages(rast raster) (
+	SFUNC = _ST_AsTIFFPages_transfn,
+	STYPE = internal,
+	FINALFUNC = _ST_AsTIFFPages_finalfn,
+	PARALLEL = safe
+);
+
+-- Availability: 3.8.0
+CREATE AGGREGATE ST_AsTIFFPages(rast raster, options text[]) (
+	SFUNC = _ST_AsTIFFPages_transfn,
+	STYPE = internal,
+	FINALFUNC = _ST_AsTIFFPages_finalfn,
+	PARALLEL = safe
+);
 
 CREATE OR REPLACE FUNCTION ST_Contour(
 		rast raster,

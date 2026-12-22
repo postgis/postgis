@@ -10726,31 +10726,39 @@ FROM dummy_rast WHERE rid=2;
         <refentry xml:id="RT_ST_AsTIFFPages">
             <refnamediv>
                 <refname>ST_AsTIFFPages</refname>
-                <refpurpose>Export rasters as separate pages in one GeoTIFF.</refpurpose>
+                <refpurpose>Aggregate. Exports ordered rasters as separate pages in one GeoTIFF.</refpurpose>
             </refnamediv>
             <refsynopsisdiv>
                 <funcsynopsis>
                     <funcprototype>
                         <funcdef>bytea <function>ST_AsTIFFPages</function></funcdef>
-                        <paramdef><type>raster[]</type> <parameter>rasters</parameter></paramdef>
+                        <paramdef><type>raster set</type> <parameter>rast</parameter></paramdef>
+                    </funcprototype>
+                    <funcprototype>
+                        <funcdef>bytea <function>ST_AsTIFFPages</function></funcdef>
+                        <paramdef><type>raster set</type> <parameter>rast</parameter></paramdef>
+                        <paramdef><type>text[]</type> <parameter>options</parameter></paramdef>
                     </funcprototype>
                 </funcsynopsis>
             </refsynopsisdiv>
             <refsection>
                 <title>Description</title>
-                <para>Writes one TIFF image directory per raster. The pages are
-                    stored in array order and can have different sizes, grids,
-                    and coordinate reference systems. GDAL exposes the pages of
-                    a multipage file as separate subdatasets. Each page uses
-                    the bands and spatial reference of its input raster.
+                <para>Aggregate function that writes one TIFF image directory per
+                    input raster. Use <code>ORDER BY</code> inside the aggregate
+                    to control page order. Pages can have different sizes, grids,
+                    band counts, and coordinate reference systems. GDAL exposes
+                    the pages of a multipage file as separate subdatasets. Each
+                    page uses the bands and spatial reference of its input raster.
                     Within a page, all bands must map to the same GDAL
                     data type. For example, <literal>1BB</literal> and
                     <literal>8BUI</literal> both map to GDAL Byte.
                     All bands must also share one NoData value or all omit it.
                     Different pages can use different NoData values.</para>
-                <para>NULL elements are skipped. An empty array or an array
-                    with only NULL elements returns NULL. The input must be a
-                    one-dimensional array.</para>
+                <para>Pass optional GDAL <code>GTiff</code> creation
+                    <varname>options</varname> such as
+                    <code>ARRAY['COMPRESS=DEFLATE', 'PREDICTOR=2']</code>.
+                    NULL input rows are skipped; an empty input set or only NULL
+                    inputs returns NULL.</para>
                 <para>The GTiff GDAL driver must be enabled. An administrator
                     can enable it for the session using
                     <code>SET postgis.gdal_enabled_drivers = 'GTiff';</code>.
@@ -10772,7 +10780,7 @@ FROM dummy_rast WHERE rid=2;
           ST_AddBand(ST_MakeEmptyRaster(2, 2, 10, 20, 1, -1, 0, 0, 4326),
                      '16BSI'::text, 11, -9999))
 )
-SELECT ST_AsTIFFPages(array_agg(rast ORDER BY observed_on))
+SELECT ST_AsTIFFPages(rast ORDER BY observed_on)
 FROM observations;</programlisting>
 
                 <para>Unlike a single multi-band GeoTIFF,
@@ -10785,7 +10793,7 @@ FROM observations;</programlisting>
                     using <xref linkend="RT_ST_AsPNG"/> (requires the
                     <literal>PNG</literal> GDAL driver), which can then be
                     packed together via
-                    <code>ST_AsTIFFPages(ARRAY[p1, p2])</code> (requires the
+                    <code>ST_AsTIFFPages(rast ORDER BY page_num)</code> (requires the
                     <literal>GTiff</literal> GDAL driver).</para>
                 <programlisting language="sql"><![CDATA[
 WITH batumi AS MATERIALIZED (
@@ -10847,12 +10855,12 @@ SELECT ST_AsPNG(p1.rast) AS "page 1 (Batumi GEBCO)",
 FROM page1 p1 CROSS JOIN page2 p2;
 ]]></programlisting>
                 <screen xml:id="visual-st-astiffpages-pages" role="visual-primary">PNG image, 450 x 300 pixels | PNG image, 480 x 320 pixels</screen>
-                <programlisting language="sql">SELECT ST_AsTIFFPages(ARRAY[p1, p2]) AS multipage_tiff
+                <programlisting language="sql">SELECT ST_AsTIFFPages(rast ORDER BY page_num) AS multipage_tiff
 FROM pages;</programlisting>
             </refsection>
             <refsection>
                 <title>See Also</title>
-                <para><xref linkend="RT_ST_AsGDALRaster"/>, <xref linkend="RT_ST_AsTIFF"/></para>
+                <para><xref linkend="RT_ST_AsGDALRaster"/>, <xref linkend="RT_ST_AsTIFF"/>, <xref linkend="RT_ST_AsAPNG"/>, <xref linkend="RT_ST_AsWebP"/></para>
             </refsection>
         </refentry>
 

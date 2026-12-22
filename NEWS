@@ -179,7 +179,7 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
  - #2564, GT-1218, GH-1076, Parse coordinate text with ST_FromLatLonText
           (reported by Andrew W. Hill; fixed by Darafei Praliaskouski)
  - #2136, GT-1380, [raster] Export ordered rasters as separate GeoTIFF pages
-          with ST_AsTIFFPages (requested by Regina Obe;
+          with ST_AsTIFFPages aggregate (requested by Regina Obe;
           implemented by Darafei Praliaskouski)
  - #3173, GT-1279, GH-935, ST_3DAddMeasure uses 3D length to assign measures.
           (reported by Sandro Santilli; fixed by Darafei Praliaskouski)
