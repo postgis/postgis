@@ -50,6 +50,8 @@ LWPROJ *
 lwproj_from_str_ctx(PJ_CONTEXT *ctx, const char *str_in, const char *str_out)
 {
 	uint8_t source_is_latlong = LW_FALSE;
+	uint8_t source_celestial_body = LW_CELESTIAL_UNKNOWN;
+	char source_celestial_body_name[32] = "unknown";
 	double semi_major_metre = DBL_MAX, semi_minor_metre = DBL_MAX;
 
 	/* Usable inputs? */
@@ -87,6 +89,22 @@ lwproj_from_str_ctx(PJ_CONTEXT *ctx, const char *str_in, const char *str_out)
 		}
 		source_is_latlong = (pj_type == PJ_TYPE_GEOGRAPHIC_2D_CRS) || (pj_type == PJ_TYPE_GEOGRAPHIC_3D_CRS);
 
+#if POSTGIS_PROJ_VERSION >= 80100
+		const char *celestial_body = proj_get_celestial_body_name(ctx, pj_source_crs);
+		if (celestial_body && celestial_body[0] != '\0')
+		{
+			snprintf(source_celestial_body_name, sizeof(source_celestial_body_name), "%s", celestial_body);
+			if (strcmp(celestial_body, "Earth") == 0)
+				source_celestial_body = LW_CELESTIAL_EARTH;
+			else if (strcmp(celestial_body, "Moon") == 0)
+				source_celestial_body = LW_CELESTIAL_MOON;
+			else if (strcmp(celestial_body, "Mars") == 0)
+				source_celestial_body = LW_CELESTIAL_MARS;
+			else
+				source_celestial_body = LW_CELESTIAL_OTHER;
+		}
+#endif
+
 		pj_ellps = proj_get_ellipsoid(ctx, pj_source_crs);
 		proj_destroy(pj_source_crs);
 		if (!pj_ellps)
@@ -119,6 +137,8 @@ lwproj_from_str_ctx(PJ_CONTEXT *ctx, const char *str_in, const char *str_out)
 	lp->pj = pj_norm; /* Caller is going to have to explicitly proj_destroy this */
 	lp->pipeline_is_forward = true;
 	lp->source_is_latlong = source_is_latlong;
+	lp->source_celestial_body = source_celestial_body;
+	memcpy(lp->source_celestial_body_name, source_celestial_body_name, sizeof(lp->source_celestial_body_name));
 	lp->source_semi_major_metre = semi_major_metre;
 	lp->source_semi_minor_metre = semi_minor_metre;
 	return lp;
@@ -225,6 +245,8 @@ lwproj_from_str_pipeline_ctx(PJ_CONTEXT *ctx, const char *str_pipeline, bool is_
 
 	/* this is stuff for geography calculations; doesn't matter here */
 	lp->source_is_latlong = LW_FALSE;
+	lp->source_celestial_body = LW_CELESTIAL_UNKNOWN;
+	snprintf(lp->source_celestial_body_name, sizeof(lp->source_celestial_body_name), "%s", "unknown");
 	lp->source_semi_major_metre = DBL_MAX;
 	lp->source_semi_minor_metre = DBL_MAX;
 	return lp;

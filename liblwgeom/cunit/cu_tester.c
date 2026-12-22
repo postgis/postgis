@@ -93,6 +93,7 @@ extern void surface_suite_setup(void);
 extern void wkb_in_suite_setup(void);
 extern void wkt_in_suite_setup(void);
 extern void wrapx_suite_setup(void);
+extern void astro_suite_setup(void);
 extern void remove_irrelevant_points_for_view_suite_setup(void);
 
 
@@ -162,6 +163,7 @@ PG_SuiteSetup setupfuncs[] = {algorithms_suite_setup,
 			      wkt_in_suite_setup,
 			      wkt_out_suite_setup,
 			      wrapx_suite_setup,
+			      astro_suite_setup,
 			      remove_irrelevant_points_for_view_suite_setup,
 			      NULL};
 

@@ -16284,11 +16284,20 @@ ORDER BY ord;]]></programlisting>
  grayscale hillshade       | PNG image, 800 x 600 pixels
  hypsometric shaded relief | PNG image, 800 x 600 pixels
 (2 rows)</screen>
+
+                    <para>Timestamp-driven hillshade using <xref linkend="RT_ST_SunPosition"/> via lateral join.</para>
+                    <programlisting language="sql">SELECT round((ST_SummaryStats(
+           ST_HillShade(dem.rast, 1, '32BF', sun.azimuth, sun.altitude, 255.0, 111120.0)
+       )).mean::numeric, 4) AS mean_shade
+FROM dem
+CROSS JOIN LATERAL ST_SunPosition(dem.rast, '2025-01-30 15:48:00+04'::timestamptz) AS sun;</programlisting>
                 </refsection>
 
                 <refsection>
                     <title>See Also</title>
                     <para>
+                        <xref linkend="RT_ST_SunPosition"/>,
+                        <xref linkend="RT_ST_MoonPosition"/>,
                         <xref linkend="RT_ST_MapAlgebra"/>,
                         <xref linkend="RT_ST_TRI"/>,
                         <xref linkend="RT_ST_TPI"/>,
@@ -16298,6 +16307,91 @@ ORDER BY ord;]]></programlisting>
                         <xref linkend="RT_ST_ColorMap"/>,
                         <xref linkend="RT_ST_Resample"/>,
                         <xref linkend="RT_ST_Union"/>
+                    </para>
+                </refsection>
+            </refentry>
+
+            <refentry xml:id="RT_ST_SunPosition">
+                <refnamediv>
+                    <refname>ST_SunPosition</refname>
+                    <refpurpose>Returns solar azimuth and altitude angles in degrees at the center of a raster for a given timestamp.</refpurpose>
+                </refnamediv>
+                <refsynopsisdiv>
+                    <funcsynopsis>
+                        <funcprototype>
+                            <funcdef>(double precision, double precision) <function>ST_SunPosition</function></funcdef>
+                            <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                            <paramdef><type>timestamptz </type> <parameter>ts</parameter></paramdef>
+                        </funcprototype>
+                    </funcsynopsis>
+                </refsynopsisdiv>
+                <refsection>
+                    <title>Description</title>
+                    <para>Computes the solar <varname>azimuth</varname> (degrees clockwise from true North in <literal>[0, 360)</literal>) and <varname>altitude</varname> (degrees above the horizon) at the centroid of <varname>rast</varname>'s envelope for the UTC instant <varname>ts</varname>. Requires PROJ 8.1.0 or later; supports Earth, Moon, and Mars spatial reference systems (including projected planetary CRSs). Delegates to <xref linkend="ST_SunPosition"/>; returns <literal>(NULL, NULL)</literal> for empty rasters and errors on unknown SRID 0, unsupported celestial bodies, or infinite timestamps.</para>
+                    <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+                </refsection>
+                <refsection>
+                    <title>Examples</title>
+                    <programlisting language="sql">SELECT round(azimuth::numeric, 6) AS azimuth,
+       round(altitude::numeric, 6) AS altitude
+FROM ST_SunPosition(
+    ST_MakeEmptyRaster(5, 5, 41.80, 41.625, 0.02, -0.02, 0, 0, 4326),
+    '2025-01-30 15:48:00+04'::timestamptz
+);</programlisting>
+<screen role="text-primary">  azimuth   | altitude
+------------+-----------
+ 216.814488 | 22.433189</screen>
+                </refsection>
+                <refsection>
+                    <title>See Also</title>
+                    <para>
+                        <xref linkend="ST_SunPosition"/>,
+                        <xref linkend="RT_ST_MoonPosition"/>,
+                        <xref linkend="RT_ST_HillShade"/>,
+                        <xref linkend="RT_ST_Envelope"/>
+                    </para>
+                </refsection>
+            </refentry>
+
+            <refentry xml:id="RT_ST_MoonPosition">
+                <refnamediv>
+                    <refname>ST_MoonPosition</refname>
+                    <refpurpose>Returns topocentric lunar azimuth, altitude, and illuminated disk fraction at the center of a raster for a given timestamp.</refpurpose>
+                </refnamediv>
+                <refsynopsisdiv>
+                    <funcsynopsis>
+                        <funcprototype>
+                            <funcdef>(double precision, double precision, double precision) <function>ST_MoonPosition</function></funcdef>
+                            <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                            <paramdef><type>timestamptz </type> <parameter>ts</parameter></paramdef>
+                        </funcprototype>
+                    </funcsynopsis>
+                </refsynopsisdiv>
+                <refsection>
+                    <title>Description</title>
+                    <para>Computes the topocentric lunar <varname>azimuth</varname> (degrees clockwise from true North in <literal>[0, 360)</literal>), <varname>altitude</varname> (apparent degrees above the horizon), and <varname>illumination</varname> fraction (<literal>[0.0, 1.0]</literal>) at the centroid of <varname>rast</varname>'s envelope for the UTC instant <varname>ts</varname>. Requires PROJ 8.1.0 or later and an Earth spatial reference system. Delegates to <xref linkend="ST_MoonPosition"/>; returns <literal>(NULL, NULL, NULL)</literal> for empty rasters and errors on unknown SRID 0, non-Earth/planetary SRIDs, or infinite timestamps.</para>
+                    <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+                </refsection>
+                <refsection>
+                    <title>Examples</title>
+                    <programlisting language="sql">SELECT round(azimuth::numeric, 6) AS azimuth,
+       round(altitude::numeric, 6) AS altitude,
+       round(illumination::numeric, 6) AS illumination
+FROM ST_MoonPosition(
+    ST_MakeEmptyRaster(5, 5, 41.80, 41.625, 0.02, -0.02, 0, 0, 4326),
+    '2025-01-13 19:30:00+04'::timestamptz
+);</programlisting>
+<screen role="text-primary">  azimuth  | altitude  | illumination
+-----------+-----------+--------------
+ 72.485522 | 20.124344 |     0.997319</screen>
+                </refsection>
+                <refsection>
+                    <title>See Also</title>
+                    <para>
+                        <xref linkend="ST_MoonPosition"/>,
+                        <xref linkend="RT_ST_SunPosition"/>,
+                        <xref linkend="RT_ST_HillShade"/>,
+                        <xref linkend="RT_ST_Envelope"/>
                     </para>
                 </refsection>
             </refentry>

@@ -2130,6 +2130,106 @@ shl2d          | LINESTRING(20 40,20 40)</screen>
 	  </refsection>
 	</refentry>
 
+	<refentry xml:id="ST_SunPosition">
+		<refnamediv>
+			<refname>ST_SunPosition</refname>
+			<refpurpose>Returns solar azimuth and altitude angles in degrees at a geometry or geography location and timestamp.</refpurpose>
+		</refnamediv>
+		<refsynopsisdiv>
+			<funcsynopsis>
+				<funcprototype>
+					<funcdef>(double precision, double precision) <function>ST_SunPosition</function></funcdef>
+					<paramdef><type>geometry </type><parameter>geom</parameter></paramdef>
+					<paramdef><type>timestamptz </type><parameter>ts</parameter></paramdef>
+				</funcprototype>
+				<funcprototype>
+					<funcdef>(double precision, double precision) <function>ST_SunPosition</function></funcdef>
+					<paramdef><type>geography </type><parameter>geog</parameter></paramdef>
+					<paramdef><type>timestamptz </type><parameter>ts</parameter></paramdef>
+				</funcprototype>
+			</funcsynopsis>
+		</refsynopsisdiv>
+		<refsection>
+			<title>Description</title>
+			<para>Computes the solar <varname>azimuth</varname> and <varname>altitude</varname> (elevation) angles in degrees at the centroid of <varname>geom</varname> or <varname>geog</varname> for the UTC instant <varname>ts</varname>. Uses the NOAA / Meeus solar position algorithm with standard atmospheric refraction on Earth, the NASA GISS Mars24 / Allison &amp; McEwen (2000) ephemeris on Mars, and the Meeus Ch. 53 selenographic subsolar ephemeris with physical libration on the Moon.</para>
+			<para><varname>azimuth</varname> is measured clockwise from true North in the range <literal>[0, 360)</literal> degrees (North = 0, East = 90, South = 180, West = 270; 0 when the sun is directly at the zenith). <varname>altitude</varname> is the apparent angle above the horizon in degrees on Earth and the geometric angle above the horizon on the Moon and Mars (negative values indicate the sun is below the horizon).</para>
+			<para>Requires PROJ 8.1.0 or later. Inputs must use an Earth, Moon, or Mars spatial reference system (including projected planetary CRSs); other celestial bodies (such as Jupiter) raise an error. For <type>geometry</type> inputs, the SRID must be known (not 0); projected centroids are transformed to geographic coordinates on the same celestial body before computing solar position. For <type>geography</type> inputs, the geodetic centroid is used. Empty inputs return <literal>(NULL, NULL)</literal>. Infinite timestamps raise an error.</para>
+			<para>See <xref linkend="RT_ST_SunPosition"/> for the <type>raster</type> overload.</para>
+			<para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+		</refsection>
+		<refsection>
+			<title>Examples</title>
+			<para>Solar position in Keda, Georgia on 2025-01-30 15:48+04 and in Minsk on the June solstice.</para>
+<programlisting language="sql">SELECT round(azimuth::numeric, 3) AS azimuth,
+       round(altitude::numeric, 3) AS altitude
+FROM ST_SunPosition(
+    ST_SetSRID(ST_MakePoint(41.85, 41.575), 4326),
+    '2025-01-30 15:48:00+04'::timestamptz
+);</programlisting>
+<screen role="text-primary"> azimuth | altitude
+---------+----------
+ 216.814 |   22.433</screen>
+<programlisting language="sql">SELECT round(azimuth::numeric, 3) AS azimuth,
+       round(altitude::numeric, 3) AS altitude
+FROM ST_SunPosition(
+    ST_GeogFromText('POLYGON((27 53, 28 53, 28 54, 27 54, 27 53))'),
+    '2024-06-21 10:00:00+00'::timestamptz
+);</programlisting>
+<screen role="text-primary"> azimuth | altitude
+---------+----------
+ 174.556 |   59.864</screen>
+		</refsection>
+		<refsection>
+			<title>See Also</title>
+			<para><xref linkend="ST_MoonPosition"/>, <xref linkend="RT_ST_SunPosition"/>, <xref linkend="RT_ST_HillShade"/>, <xref linkend="ST_Azimuth"/>, <xref linkend="ST_Centroid"/></para>
+		</refsection>
+	</refentry>
 
+	<refentry xml:id="ST_MoonPosition">
+		<refnamediv>
+			<refname>ST_MoonPosition</refname>
+			<refpurpose>Returns topocentric lunar azimuth, altitude, and illuminated disk fraction at a geometry or geography location and timestamp.</refpurpose>
+		</refnamediv>
+		<refsynopsisdiv>
+			<funcsynopsis>
+				<funcprototype>
+					<funcdef>(double precision, double precision, double precision) <function>ST_MoonPosition</function></funcdef>
+					<paramdef><type>geometry </type><parameter>geom</parameter></paramdef>
+					<paramdef><type>timestamptz </type><parameter>ts</parameter></paramdef>
+				</funcprototype>
+				<funcprototype>
+					<funcdef>(double precision, double precision, double precision) <function>ST_MoonPosition</function></funcdef>
+					<paramdef><type>geography </type><parameter>geog</parameter></paramdef>
+					<paramdef><type>timestamptz </type><parameter>ts</parameter></paramdef>
+				</funcprototype>
+			</funcsynopsis>
+		</refsynopsisdiv>
+		<refsection>
+			<title>Description</title>
+			<para>Computes the topocentric lunar <varname>azimuth</varname>, <varname>altitude</varname> (elevation), and <varname>illumination</varname> fraction at the centroid of <varname>geom</varname> or <varname>geog</varname> for the UTC instant <varname>ts</varname> using the Meeus Ch. 47/48 periodic series with horizontal parallax and standard NOAA atmospheric refraction correction.</para>
+			<para><varname>azimuth</varname> is measured clockwise from true North in <literal>[0, 360)</literal> degrees (0 when directly at the zenith). <varname>altitude</varname> is the apparent angle above the horizon in degrees (negative when below the horizon). <varname>illumination</varname> is the illuminated fraction of the lunar disk in <literal>[0.0, 1.0]</literal> (0 at new moon, 1 at full moon).</para>
+			<para>Requires PROJ 8.1.0 or later. Inputs must use an Earth spatial reference system (non-Earth/planetary SRIDs such as Moon or Mars raise an error). For <type>geometry</type> inputs, the SRID must be known (not 0); non-4326 centroids are transformed to EPSG:4326. For <type>geography</type> inputs, the geodetic centroid is used. Empty inputs return <literal>(NULL, NULL, NULL)</literal>. Infinite timestamps raise an error.</para>
+			<para>See <xref linkend="RT_ST_MoonPosition"/> for the <type>raster</type> overload.</para>
+			<para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+		</refsection>
+		<refsection>
+			<title>Examples</title>
+			<para>Wolf Full Moon position in Keda, Georgia on 2025-01-13 19:30+04.</para>
+<programlisting language="sql">SELECT round(azimuth::numeric, 3) AS azimuth,
+       round(altitude::numeric, 3) AS altitude,
+       round(illumination::numeric, 4) AS illumination
+FROM ST_MoonPosition(
+    ST_SetSRID(ST_MakePoint(41.85, 41.575), 4326),
+    '2025-01-13 19:30:00+04'::timestamptz
+);</programlisting>
+<screen role="text-primary"> azimuth | altitude | illumination
+---------+----------+--------------
+  72.486 |   20.124 |       0.9973</screen>
+		</refsection>
+		<refsection>
+			<title>See Also</title>
+			<para><xref linkend="ST_SunPosition"/>, <xref linkend="RT_ST_MoonPosition"/>, <xref linkend="RT_ST_HillShade"/>, <xref linkend="ST_Azimuth"/>, <xref linkend="ST_Centroid"/></para>
+		</refsection>
+	</refentry>
 
 </section>

@@ -12,6 +12,7 @@
 
 POSTGIS_GEOS_VERSION=@POSTGIS_GEOS_VERSION@
 POSTGIS_GDAL_VERSION=@POSTGIS_GDAL_VERSION@
+POSTGIS_PROJ_VERSION=@POSTGIS_PROJ_VERSION@
 INTERRUPTTESTS=@INTERRUPTTESTS@
 
 override RUNTESTFLAGS := $(RUNTESTFLAGS) --raster
@@ -258,4 +259,9 @@ HAVE_GDAL_WEBP := $(shell gdalinfo --format WEBP >/dev/null 2>&1 && echo yes)
 ifeq ($(HAVE_GDAL_WEBP),yes)
     TESTS += \
         $(top_srcdir)/raster/test/regress/rt_aswebp
+endif
+
+ifeq ($(shell expr "$(POSTGIS_PROJ_VERSION)" ">=" 80100),1)
+    TESTS += \
+        $(top_srcdir)/raster/test/regress/rt_sun_position
 endif

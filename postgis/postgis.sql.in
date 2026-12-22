@@ -5896,6 +5896,29 @@ CREATE OR REPLACE FUNCTION ST_GeometricMedoid(geom geometry)
 	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
 	_COST_HIGH;
 
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_SunPosition(
+	geom geometry,
+	ts timestamptz,
+	OUT azimuth double precision,
+	OUT altitude double precision
+)
+	AS 'MODULE_PATHNAME', 'LWGEOM_sun_position'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
+	_COST_MEDIUM;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_MoonPosition(
+	geom geometry,
+	ts timestamptz,
+	OUT azimuth double precision,
+	OUT altitude double precision,
+	OUT illumination double precision
+)
+	AS 'MODULE_PATHNAME', 'LWGEOM_moon_position'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
+	_COST_MEDIUM;
+
 -- PostGIS equivalent function: IsRing(geometry)
 CREATE OR REPLACE FUNCTION ST_IsRing(geometry)
 	RETURNS boolean
