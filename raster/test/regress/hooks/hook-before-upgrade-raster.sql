@@ -71,3 +71,10 @@ CREATE VIEW upgrade_test_raster_view_st_aspect AS
 SELECT
 	st_aspect(NULL::raster, NULL::int, NULL::raster) sig1,
 	st_aspect(NULL::raster) sig2;
+
+CREATE VIEW upgrade_test_raster_view_st_hillshade AS
+SELECT
+	st_hillshade(NULL::raster, NULL::int, NULL::raster) sig1,
+	st_hillshade(NULL::raster) sig2,
+	st_hillshade(r, 1) sig3
+FROM upgrade_test_raster;

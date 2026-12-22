@@ -446,3 +446,193 @@ SELECT
 	round(radians(ST_Value(ST_Aspect(rast, 1, '32BF', 'DEGREES'), 1, 2, 2))::numeric, 4),
 	round(ST_Value(ST_Aspect((SELECT rast FROM flat), 1, '32BF', 'RADIANS'), 1, 2, 2)::numeric, 4)
 FROM r;
+
+-- ST_HillShade multidirectional
+WITH pyr AS (
+	SELECT ST_SetValues(
+		ST_AddBand(ST_MakeEmptyRaster(5, 5, 0, 0, 1, -1, 0, 0, 0), 1, '32BF', 0, -9999),
+		1, 1, 1,
+		ARRAY[
+			[1, 1, 1, 1, 1],
+			[1, 2, 2, 2, 1],
+			[1, 2, 3, 2, 1],
+			[1, 2, 2, 2, 1],
+			[1, 1, 1, 1, 1]
+		]::double precision[][]
+	) AS rast
+),
+flat AS (
+	SELECT ST_AddBand(ST_MakeEmptyRaster(3, 3, 0, 0, 1, -1, 0, 0, 0), 1, '32BF', 10, -9999) AS rast
+),
+nd0 AS (
+	SELECT ST_SetValues(
+		ST_AddBand(ST_MakeEmptyRaster(5, 5, 0, 0, 1, -1, 0, 0, 0), 1, '8BUI', 0, 0),
+		1, 1, 1,
+		ARRAY[
+			[10, 10, 10, 10, 10],
+			[10, 20, 20, 20, 10],
+			[10, 20, 30, 20, 10],
+			[10, 20, 20, 20, 10],
+			[10, 10, 10, 10, 10]
+		]::double precision[][]
+	) AS rast
+),
+hole AS (
+	SELECT ST_SetValue(rast, 1, 3, 3, 0) AS rast FROM nd0
+),
+ce AS (
+	SELECT ST_MakeEmptyRaster(3, 3, 1, -1, 1, -1, 0, 0, 0) AS rast
+),
+pyr_c AS (
+	SELECT ST_PixelAsPoints(ST_HillShade(rast, 1, '32BF', multidirectional => true)) AS p
+	FROM pyr
+),
+pyr_ce AS (
+	SELECT ST_PixelAsPoints(ST_HillShade(pyr.rast, 1, ce.rast, '32BF', multidirectional => true)) AS p
+	FROM pyr, ce
+)
+SELECT
+	'multidir_flat',
+	round(ST_Value(ST_HillShade(rast, multidirectional => false), 2, 2)::numeric, 6),
+	round(ST_Value(ST_HillShade(rast, multidirectional => true), 2, 2)::numeric, 6),
+	NULL::text
+FROM flat
+UNION ALL
+SELECT
+	'multidir_az_ignored',
+	round(ST_Value(ST_HillShade(rast, 1, '32BF', NULL, 45, 255, 1, false, true), 2, 2)::numeric, 6),
+	round(ST_Value(ST_HillShade(rast, 1, '32BF', 'NaN'::float8, 45, 255, 1, false, true), 2, 2)::numeric, 6),
+	round(ST_Value(ST_HillShade(rast, 1, '32BF', -50, 45, 255, 1, false, true), 2, 2)::numeric, 6)::text
+FROM pyr
+UNION ALL
+SELECT
+	'multidir_bright0_nd',
+	round(ST_Value(ST_HillShade(pyr.rast, 1, '32BF', 315, 45, 0, 1, false, true), 2, 2)::numeric, 6),
+	ST_Value(ST_HillShade(nd0.rast, 1, NULL, multidirectional => true), 2, 2)::numeric,
+	ST_BandPixelType(ST_HillShade(nd0.rast, 1, NULL, multidirectional => true))
+FROM pyr, nd0
+UNION ALL
+SELECT
+	'multidir_nodata_0',
+	ST_Value(ST_HillShade(nd0.rast, 1, '8BUI', max_bright => 0, multidirectional => true), 2, 2)::numeric,
+	ST_Value(ST_HillShade(hole.rast, 1, '32BF', multidirectional => true), 3, 3)::numeric,
+	ST_Value(ST_HillShade(hole.rast, 1, ce.rast, '32BF', multidirectional => true), 2, 2)::text
+FROM nd0, hole, ce
+UNION ALL
+SELECT
+	'multidir_grid',
+	(pyr_c.p).x::numeric,
+	(pyr_c.p).y::numeric,
+	round((pyr_c.p).val::numeric, 6)::text || '|' || round((pyr_ce.p).val::numeric, 6)::text
+FROM pyr_c
+JOIN pyr_ce ON (pyr_c.p).x - 1 = (pyr_ce.p).x AND (pyr_c.p).y - 1 = (pyr_ce.p).y
+WHERE (pyr_c.p).x BETWEEN 2 AND 4 AND (pyr_c.p).y BETWEEN 2 AND 4
+ORDER BY 1, 2, 3;
+
+-- Custom-extent parity on high-elevation interpolate_nodata + 8BUI, no-NODATA edge, and validation order
+WITH hi AS (
+	SELECT ST_SetValues(
+		ST_AddBand(ST_MakeEmptyRaster(5, 5, 0, 0, 1, -1, 0, 0, 0), 1, '32BF', 500, -9999),
+		1, 1, 1,
+		ARRAY[
+			[500, 500, 500, 500, 500],
+			[500, 501, 501, 501, 500],
+			[500, 501, 502, 501, 500],
+			[500, 501, 501, 501, 500],
+			[500, 500, 500, 500, 500]
+		]::double precision[][]
+	) AS rast
+),
+hi_ce AS (
+	SELECT ST_MakeEmptyRaster(5, 5, 0, 0, 1, -1, 0, 0, 0) AS rast
+),
+no_nd AS (
+	SELECT ST_SetValues(
+		ST_AddBand(ST_MakeEmptyRaster(4, 4, 0, 0, 1, -1, 0, 0, 0), 1, '32BF', 10, NULL),
+		1, 1, 1,
+		ARRAY[
+			[10, 10, 10, 10],
+			[10, 11, 12, 10],
+			[10, 12, 14, 10],
+			[10, 10, 10, 10]
+		]::double precision[][]
+	) AS rast
+),
+all_nd AS (
+	SELECT ST_AddBand(ST_MakeEmptyRaster(4, 4, 0, 0, 1, -1, 0, 0, 0), 1, '32BF', -9999, -9999) AS rast
+)
+SELECT
+	'multidir_hi_8bui_interp',
+	ST_Value(ST_HillShade(ST_SetValue(hi.rast, 1, 1, 1, -9999), 1, NULL::raster, '8BUI', 315, 45, 255, 1.0, true, true), 2, 2)::text,
+	ST_Value(ST_HillShade(ST_SetValue(hi.rast, 1, 1, 1, -9999), 1, hi_ce.rast, '8BUI', 315, 45, 255, 1.0, true, true), 2, 2)::text
+FROM hi, hi_ce
+UNION ALL
+SELECT
+	'multidir_no_nd_edge',
+	ST_SummaryStats(ST_HillShade(no_nd.rast, 1, NULL::raster, '32BF', 315, 45, 255, 1.0, false, true))::text,
+	ST_SummaryStats(ST_HillShade(no_nd.rast, 1, ST_MakeEmptyRaster(4, 4, 0, 0, 1, -1, 0, 0, 0), '32BF', 315, 45, 255, 1.0, false, true))::text
+FROM no_nd
+UNION ALL
+SELECT
+	'multidir_null_alt_scale0',
+	ST_BandIsNoData(ST_HillShade(all_nd.rast, 1, NULL::raster, '32BF', 315, NULL, 255, 0.0, false, true), 1)::text,
+	ST_BandIsNoData(ST_HillShade(all_nd.rast, 1, ST_MakeEmptyRaster(4, 4, 0, 0, 1, -1, 0, 0, 0), '32BF', 315, NULL, 255, 0.0, false, true), 1)::text
+FROM all_nd
+UNION ALL
+SELECT
+	'multidir_untyped_null_sig',
+	round(ST_Value(ST_HillShade(hi.rast, 1, NULL, '32BF', 315, 45, 255, 1.0, false), 2, 2)::numeric, 6)::text,
+	round(ST_Value(ST_HillShade(hi.rast, 1, NULL::raster, '32BF', 315, 45, 255, 1.0, false, true), 2, 2)::numeric, 6)::text
+FROM hi
+ORDER BY 1;
+
+-- scale=0 on all-NODATA band must error deterministically on both C and custom-extent paths
+DO $$
+DECLARE
+	r raster := ST_AddBand(ST_MakeEmptyRaster(4, 4, 0, 0, 1, -1, 0, 0, 0), 1, '32BF', -9999, -9999);
+	ce raster := ST_MakeEmptyRaster(4, 4, 0, 0, 1, -1, 0, 0, 0);
+	err_c text;
+	err_ce text;
+BEGIN
+	BEGIN
+		PERFORM ST_HillShade(r, 1, NULL::raster, '32BF', 315, 45, 255, 0.0, false, true);
+	EXCEPTION WHEN division_by_zero THEN
+		err_c := SQLSTATE;
+	END;
+	BEGIN
+		PERFORM ST_HillShade(r, 1, ce, '32BF', 315, 45, 255, 0.0, false, true);
+	EXCEPTION WHEN division_by_zero THEN
+		err_ce := SQLSTATE;
+	END;
+	IF err_c IS DISTINCT FROM '22012' OR err_ce IS DISTINCT FROM '22012' THEN
+		RAISE EXCEPTION 'Expected 22012 on both paths, got c=% ce=%', err_c, err_ce;
+	END IF;
+END $$;
+
+-- Skewed source with opposite-sign scale custom extent must be rejected as misaligned
+DO $$
+DECLARE
+	r raster := ST_AddBand(ST_MakeEmptyRaster(9, 9, 0, 0, 1, -3, 0, 1, 0), 1, '32BF', 10, -9999);
+	ce raster := ST_MakeEmptyRaster(9, 9, 9, 9, -1, -3, 0, 1, 0);
+BEGIN
+	BEGIN
+		PERFORM ST_HillShade(r, 1, ce, '32BF', 315, 45, 255, 1.0, false, true);
+		RAISE EXCEPTION 'Expected alignment error for skewed opposite-sign custom extent';
+	EXCEPTION WHEN internal_error THEN
+		NULL;
+	END;
+END $$;
+
+-- Cumulative pixel-scale drift across wide custom extent must be rejected as unaligned
+DO $$
+DECLARE
+	r raster := ST_AddBand(ST_MakeEmptyRaster(20003, 1, 0, 0, 0.001, -1, 0, 0, 0), 1, '32BF', 10, -9999);
+	ce raster := ST_MakeEmptyRaster(20003, 1, 0, 0, 0.00100005, -1, 0, 0, 0);
+BEGIN
+	BEGIN
+		PERFORM ST_HillShade(r, 1, ce, '32BF', 315, 45, 255, 1.0, false, true);
+		RAISE EXCEPTION 'Expected alignment error for cumulative wide-raster scale drift';
+	EXCEPTION WHEN internal_error THEN
+		NULL;
+	END;
+END $$;

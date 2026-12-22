@@ -2550,6 +2550,7 @@ typedef struct {
 	double altitude;
 	double max_bright;
 	bool interpolate_nodata;
+	bool multidirectional;
 } rt_elevation_params;
 
 /**
@@ -2563,6 +2564,25 @@ bool rt_band_elevation(rt_band src,
 		       const rt_elevation_params *params,
 		       bool *div_zero,
 		       bool *nodata_1bb);
+
+/**
+ * Compute a 3x3 DEM elevation derivative onto a custom-extent destination band
+ * mapped via dst(dx, dy) -> src(off_x + dx*step_xx + dy*step_yx, off_y + dx*step_xy + dy*step_yy).
+ *
+ * @return true on success, false on division by zero, 1BB+NODATA, error, or interrupt
+ */
+bool rt_band_elevation_extent(rt_band src,
+			      rt_band dst,
+			      const double gt[6],
+			      int64_t off_x,
+			      int64_t off_y,
+			      int step_xx,
+			      int step_xy,
+			      int step_yx,
+			      int step_yy,
+			      const rt_elevation_params *params,
+			      bool *div_zero,
+			      bool *nodata_1bb);
 
 /**
  * Compute directional cast-shadow illumination on an elevation band by marching

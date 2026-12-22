@@ -506,9 +506,7 @@ SELECT _postgis_drop_function_by_signature('st_addband(raster, raster[], integer
 
 -- function signatures changed
 --SELECT _postgis_drop_function_by_signature('st_aspect(raster, integer, text, text, boolean)', 'xxx'); --- sig2, not changed since 2.1.0, see ticket #5491
-SELECT _postgis_drop_function_by_signature('st_hillshade(raster, integer, text, double precision, double precision, double precision, double precision, boolean)', 'xxx');
-SELECT _postgis_drop_function_by_signature('st_hillshade(raster, integer, text, float, float, float, float, boolean)', 'xxx');
-SELECT _postgis_drop_function_by_signature('st_hillshade(raster, integer, text, float, float, float, float)', 'xxx');
+-- st_hillshade 8-arg signature moved to -- Replaces in rtpostgis.sql.in; pre-2.1 7-arg signature moved to rtpostgis_drop.sql.in
 
 -- function no longer exists
 SELECT _postgis_drop_function_by_signature('st_tile(raster, integer, integer, integer[])', 'xxx');
