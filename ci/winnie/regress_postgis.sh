@@ -165,6 +165,9 @@ for EXTNAME in $extensions_to_install; do
 
 	cp extensions/$EXTNAME/sql/*  ${PGPATHEDB}/share/extension
 	cp extensions/$EXTNAME/sql/$EXTNAME--ANY--$POSTGIS_MICRO_VER.sql  ${PGPATHEDB}/share/extension/$EXTNAME--$POSTGIS_MICRO_VER--${POSTGIS_MINOR_MAX_VER}.sql;
+	# "next" upgrade paths, normally created by make install (upgrade-paths-rules.mk)
+	cp extensions/$EXTNAME/sql/$EXTNAME--ANY--$POSTGIS_MICRO_VER.sql  ${PGPATHEDB}/share/extension/$EXTNAME--$POSTGIS_MICRO_VER--${POSTGIS_MICRO_VER}next.sql;
+	cp extensions/$EXTNAME/sql/$EXTNAME--ANY--$POSTGIS_MICRO_VER.sql  ${PGPATHEDB}/share/extension/$EXTNAME--${POSTGIS_MICRO_VER}next--$POSTGIS_MICRO_VER.sql;
 
 	if test "$EXTNAME" = "address_standardizer"; then #repeat for address_standardizer_data_us
 		cp extensions/$EXTNAME/sql/${EXTNAME}_data_us--${POSTGIS_MICRO_VER}.sql  ${PGPATHEDB}/share/extension
