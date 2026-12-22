@@ -316,7 +316,7 @@ PostGIS 3.7.1dev
    Tiger Data, Darafei Praliaskouski)
  - GT-1071, GT-1069, GT-1043, Handle empty points in ST_RemoveRepeatedPoints
    (Darafei Praliaskouski)
- - GT-848, [geography] Skip empty members in ST_Centroid, ST_DWithin,
+ - GT-848, [geography] Skip empty members in ST_DWithin,
    ST_Intersects, ST_DistanceSpheroid and ST_DistanceSphere with a radius
    (reported by Sven Klemm / Tiger Data; fixed by Darafei Praliaskouski)
  - GT-1057, Interrupt Wagyu/raster/median loops; prevent geohash and buffer
@@ -332,6 +332,17 @@ PostGIS 3.7.1dev
  - #6147, GT-808, Fix crash in ST_AsFlatGeobuf() with a NULL row
           (Alexander Lakhin)
  - #6148, GT-809, Fix crash in ST_AsMVT() with a NULL row (Alexander Lakhin)
+ - GT-874, [raster] Bound histogram bin initialization for repeating widths
+          (reported by Sven Klemm / Tiger Data; fixed by Aleksander Alekseev /
+          Tiger Data, Darafei Praliaskouski)
+ - GT-885, Keep ST_ClusterKMeans radius splitting safe when squared distances
+          overflow (reported by Sven Klemm / Tiger Data;
+          fixed by Aleksander Alekseev / Tiger Data, Darafei Praliaskouski)
+ - GT-813, Fix ST_LocateBetween error on an empty multilinestring with equal
+          measures; ST_LocateAlong now returns an empty multipoint for it
+          (Andrew Kroh)
+ - #6158, GH-1194, [raster] Accept ST_Reskew geotransforms with small nonzero
+          determinants (Waniya Badar)
  - GT-836, Keep accumulated rows when ST_AsGeobuf() meets a NULL row
           (Darafei Praliaskouski)
  - GT-1044, ST_AsGeobuf handles empty polygon rings
