@@ -1744,11 +1744,16 @@ class VisualExampleTest(unittest.TestCase):
         self.assertIn("', 'base64'))", expanded)
 
     def test_tif_fixture_expands_to_a_raster_expression(self):
-        expanded = self.tester.expand_visual_fixtures(
-            "SELECT :visual_fixture_keda_drone_ortho AS rast"
-        )
-        self.assertIn("ST_FromGDALRaster(decode('", expanded)
-        self.assertIn("', 'base64'))", expanded)
+        for token in (
+            ":visual_fixture_keda_drone_ortho",
+            ":visual_fixture_keda_drone_dsm",
+            ":visual_fixture_keda_srtm_dem",
+        ):
+            expanded = self.tester.expand_visual_fixtures(
+                f"SELECT {token} AS rast"
+            )
+            self.assertIn("ST_FromGDALRaster(decode('", expanded)
+            self.assertIn("', 'base64'))", expanded)
 
     def test_unknown_visual_fixture_is_an_error(self):
         with self.assertRaisesRegex(RuntimeError, "Unknown visual example fixture"):
