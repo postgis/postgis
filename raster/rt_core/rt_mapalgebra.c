@@ -2756,8 +2756,8 @@ _rt_convolve_1d(const double *in_val,
 	return true;
 }
 
-static bool
-_rt_band_read_samples(rt_band src,
+bool
+rt_band_read_samples(rt_band src,
 		      double **vals_out,
 		      uint8_t **valid_out,
 		      bool *any_missing_out,
@@ -2951,60 +2951,114 @@ _rt_convolve_2d_centered(const double *vals,
 	return true;
 }
 
-static bool
-_rt_band_write_masked(rt_band dst,
-		      const double *vals,
-		      const uint8_t *valid,
-		      bool any_missing,
-		      bool all_nodata,
-		      bool *nodata_exhausted)
+bool
+rt_band_write_masked(rt_band dst,
+		     const double *vals,
+		     const uint8_t *valid,
+		     bool any_missing,
+		     bool all_nodata,
+		     bool *nodata_exhausted)
 {
 	uint16_t width = rt_band_get_width(dst);
 	uint16_t height = rt_band_get_height(dst);
-	double marker = rt_pixtype_get_min_value(rt_band_get_pixtype(dst));
+	size_t ncells = (size_t)width * height;
+	rt_pixtype dst_pt = rt_band_get_pixtype(dst);
+	int dst_hasnodata = rt_band_get_hasnodata_flag(dst);
+	void *dst_data = !rt_band_is_offline(dst) ? rt_band_get_data(dst) : NULL;
+	double marker = 0.0;
+
+	if (dst_hasnodata)
+		rt_band_get_nodata(dst, &marker);
+	else
+		marker = rt_pixtype_get_min_value(dst_pt);
 
 	if (nodata_exhausted)
 		*nodata_exhausted = false;
 	if (all_nodata)
 	{
-		if (!rt_band_set_nodata(dst, marker, NULL))
+		if (!dst_hasnodata && !rt_band_set_nodata(dst, marker, NULL))
 			return false;
 		rt_band_init_value(dst, marker);
 		rt_band_set_isnodata_flag(dst, 1);
 		return true;
 	}
 
-	for (uint16_t y = 0; y < height; y++)
+	if (dst_data && (dst_pt == PT_32BF || dst_pt == PT_64BF))
 	{
-		LW_ON_INTERRUPT(return false);
-		for (uint16_t x = 0; x < width; x++)
+		if (dst_pt == PT_32BF)
 		{
-			size_t idx = (size_t)y * width + x;
+			float *fp = (float *)dst_data;
+			for (size_t i = 0; i < ncells; i++)
+				if (valid[i])
+					fp[i] = (float)vals[i];
+		}
+		else
+		{
+			double *dp = (double *)dst_data;
+			for (size_t i = 0; i < ncells; i++)
+				if (valid[i])
+					dp[i] = vals[i];
+		}
+		rt_band_set_isnodata_flag(dst, 0);
+	}
+	else
+	{
+		for (uint16_t y = 0; y < height; y++)
+		{
+			LW_ON_INTERRUPT(return false);
+			for (uint16_t x = 0; x < width; x++)
+			{
+				size_t idx = (size_t)y * width + x;
 
-			if (valid[idx] && !rt_band_set_pixel(dst, x, y, vals[idx], NULL))
-				return false;
+				if (valid[idx] && !rt_band_set_pixel(dst, x, y, vals[idx], NULL))
+					return false;
+			}
 		}
 	}
 	if (!any_missing)
 		return true;
 
-	if (!rt_band_find_masked_nodata(dst, valid, &marker))
+	if (!dst_hasnodata)
 	{
-		if (nodata_exhausted)
-			*nodata_exhausted = true;
-		return false;
-	}
-	if (!rt_band_set_nodata(dst, marker, NULL))
-		return false;
-	for (uint16_t y = 0; y < height; y++)
-	{
-		LW_ON_INTERRUPT(return false);
-		for (uint16_t x = 0; x < width; x++)
+		if (!rt_band_find_masked_nodata(dst, valid, &marker))
 		{
-			size_t idx = (size_t)y * width + x;
+			if (nodata_exhausted)
+				*nodata_exhausted = true;
+			return false;
+		}
+		if (!rt_band_set_nodata(dst, marker, NULL))
+			return false;
+	}
+	if (dst_data && (dst_pt == PT_32BF || dst_pt == PT_64BF))
+	{
+		if (dst_pt == PT_32BF)
+		{
+			float *fp = (float *)dst_data;
+			float mf = (float)marker;
+			for (size_t i = 0; i < ncells; i++)
+				if (!valid[i])
+					fp[i] = mf;
+		}
+		else
+		{
+			double *dp = (double *)dst_data;
+			for (size_t i = 0; i < ncells; i++)
+				if (!valid[i])
+					dp[i] = marker;
+		}
+	}
+	else
+	{
+		for (uint16_t y = 0; y < height; y++)
+		{
+			LW_ON_INTERRUPT(return false);
+			for (uint16_t x = 0; x < width; x++)
+			{
+				size_t idx = (size_t)y * width + x;
 
-			if (!valid[idx] && !rt_band_set_pixel(dst, x, y, marker, NULL))
-				return false;
+				if (!valid[idx] && !rt_band_set_pixel(dst, x, y, marker, NULL))
+					return false;
+			}
 		}
 	}
 	return true;
@@ -3053,7 +3107,7 @@ rt_band_convolve(rt_band src,
 	if (dst_hasnodata)
 		rt_band_get_nodata(dst, &dst_nodata);
 
-	if (!_rt_band_read_samples(src, &vals, &valid, &any_missing, &all_nodata, &all_finite, &bmin, &bmax))
+	if (!rt_band_read_samples(src, &vals, &valid, &any_missing, &all_nodata, &all_finite, &bmin, &bmax))
 		return false;
 	dbytes = (size_t)width * height * sizeof(double);
 	if (valid)
@@ -3283,18 +3337,18 @@ rt_band_convolve_centered(rt_band src,
 	height = rt_band_get_height(src);
 	if (width == 0 || height == 0)
 		return true;
-	if (!_rt_band_read_samples(src, &vals, &valid, &any_missing, &all_nodata, NULL, NULL, NULL))
+	if (!rt_band_read_samples(src, &vals, &valid, &any_missing, &all_nodata, NULL, NULL, NULL))
 		return false;
 
 	if (all_nodata)
-		return _rt_band_write_masked(dst, NULL, NULL, any_missing, true, nodata_exhausted);
+		return rt_band_write_masked(dst, NULL, NULL, any_missing, true, nodata_exhausted);
 
 	out_vals = rtalloc((size_t)width * height * sizeof(double));
 	if (!out_vals)
 		rterror("Out of memory allocating output buffer");
 	else if (_rt_convolve_2d_centered(
 		     vals, valid, width, height, kernel, kwidth, kheight, scale, add_center, false, out_vals, overflowed))
-		ok = _rt_band_write_masked(dst, out_vals, valid, any_missing, false, nodata_exhausted);
+		ok = rt_band_write_masked(dst, out_vals, valid, any_missing, false, nodata_exhausted);
 
 	if (out_vals)
 		rtdealloc(out_vals);
@@ -3426,7 +3480,7 @@ rt_band_edge_detect(rt_band src,
 	ncells = (size_t)width * height;
 	if (ncells == 0)
 		return true;
-	if (!_rt_band_read_samples(src, &vals, &valid, &any_missing, &all_nodata, NULL, NULL, NULL))
+	if (!rt_band_read_samples(src, &vals, &valid, &any_missing, &all_nodata, NULL, NULL, NULL))
 		return false;
 
 	if (any_missing)

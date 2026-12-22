@@ -35,4 +35,20 @@
 
 #include "librtcore.h"
 
+bool rt_band_read_samples(rt_band src,
+			  double **vals_out,
+			  uint8_t **valid_out,
+			  bool *any_missing_out,
+			  bool *all_nodata_out,
+			  bool *all_finite_out,
+			  double *bmin_out,
+			  double *bmax_out);
+
+bool rt_band_write_masked(rt_band dst,
+			  const double *vals,
+			  const uint8_t *valid,
+			  bool any_missing,
+			  bool all_nodata,
+			  bool *nodata_exhausted);
+
 #endif /* LIBRTCORE_INTERNAL_H_INCLUDED */

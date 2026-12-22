@@ -2329,6 +2329,43 @@ bool rt_band_edge_detect(rt_band src,
 			 bool *overflowed,
 			 bool *nodata_1bb);
 
+typedef enum {
+	RT_ELEV_SLOPE = 0,
+	RT_ELEV_ASPECT,
+	RT_ELEV_HILLSHADE,
+	RT_ELEV_TPI,
+	RT_ELEV_TRI,
+	RT_ELEV_ROUGHNESS
+} rt_elevation_op;
+
+typedef enum {
+	RT_ELEV_UNITS_DEGREES = 0,
+	RT_ELEV_UNITS_RADIANS,
+	RT_ELEV_UNITS_PERCENT
+} rt_elevation_units;
+
+typedef struct {
+	rt_elevation_op op;
+	rt_elevation_units units;
+	double scale;
+	double azimuth;
+	double altitude;
+	double max_bright;
+	bool interpolate_nodata;
+} rt_elevation_params;
+
+/**
+ * Compute a 3x3 DEM elevation derivative (slope, aspect, hillshade, TPI, TRI, or roughness).
+ *
+ * @return true on success, false on division by zero, 1BB+NODATA, error, or interrupt
+ */
+bool rt_band_elevation(rt_band src,
+		       rt_band dst,
+		       const double gt[6],
+		       const rt_elevation_params *params,
+		       bool *div_zero,
+		       bool *nodata_1bb);
+
 #if POSTGIS_GEOS_VERSION >= 31400
 /**
  * Calculates the fraction of each raster cell that is covered by a given geometry.

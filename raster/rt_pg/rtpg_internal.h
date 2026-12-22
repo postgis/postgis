@@ -72,4 +72,17 @@ void rtpg_assert_neighborhood_size(const char *caller, int32_t distancex, int32_
 LWGEOM *rtpg_clip_intersection(rt_raster raster, const GSERIALIZED *gser);
 rt_raster rtpg_clip_mask(rt_raster raster, const LWGEOM *geom, bool touched);
 
+Datum rtpg_finish_raster(FunctionCallInfo fcinfo, rt_raster out_rast);
+bool rtpg_prepare_band_filter(FunctionCallInfo fcinfo,
+			      const char *caller,
+			      int32_t nband,
+			      rt_pixtype *pixtype_io,
+			      bool copy_nodata,
+			      rt_pgraster **pgraster_out,
+			      rt_raster *src_rast_out,
+			      rt_raster *out_rast_out,
+			      rt_band *src_band_out,
+			      rt_band *dst_band_out,
+			      Datum *early_return_out);
+
 #endif /* RTPG_INTERNAL_H_INCLUDED */

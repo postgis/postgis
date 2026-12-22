@@ -5174,7 +5174,7 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 	PG_RETURN_POINTER(pgrtn);
 }
 
-static Datum
+Datum
 rtpg_finish_raster(FunctionCallInfo fcinfo, rt_raster out_rast)
 {
 	rt_pgraster *result = rt_raster_serialize(out_rast);
@@ -5200,7 +5200,7 @@ rtpg_split_kv_option(char *opt, char **key_out, char **val_out)
 }
 
 /* Prepare src/dst single-band raster objects; returns false with early_return_out set if done. */
-static bool
+bool
 rtpg_prepare_band_filter(FunctionCallInfo fcinfo,
 			 const char *caller,
 			 int32_t nband,

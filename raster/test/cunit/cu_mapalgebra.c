@@ -1757,6 +1757,118 @@ test_band_edge_detect(void)
 	cu_free_raster(bb_rast);
 }
 
+static void
+test_band_elevation(void)
+{
+	rt_raster src_rast = rt_raster_new(3, 3), dst_rast = rt_raster_new(3, 3);
+	rt_band src = cu_add_band(src_rast, PT_64BF, 0, 0.0);
+	rt_band dst = cu_add_band(dst_rast, PT_64BF, 0, 0.0);
+	double gt[6] = {0.0, 5.0, 0.0, 0.0, 0.0, -5.0};
+	double gt_skew[6] = {0.0, 3.0, 0.0, 0.0, 4.0, 5.0};
+	double gt_unit[6] = {0.0, 1.0, 0.0, 0.0, 0.0, -1.0};
+	double gt_zero[6] = {0.0, 0.0, 0.0, 0.0, 0.0, -1.0};
+	const double esri_vals[9] = {2450, 2461, 2483, 2452, 2461, 2483, 2447, 2455, 2477};
+	rt_elevation_params p = {0};
+	bool div_zero = false, nodata_1bb = false, isn = false;
+	double v = 0.0;
+
+	/* Flat plane HillShade -> 255 * cos(45 deg). */
+	rt_band_init_value(src, 1.0);
+	p = (rt_elevation_params){.op = RT_ELEV_HILLSHADE, .azimuth = 0.0, .altitude = 45.0, .max_bright = 255.0, .scale = 1.0};
+	CU_ASSERT_TRUE(rt_band_elevation(src, dst, gt, &p, &div_zero, &nodata_1bb));
+	CU_ASSERT_TRUE(rt_band_get_pixel(dst, 1, 1, &v, &isn) && !isn);
+	CU_ASSERT_DOUBLE_EQUAL(v, 180.3122292, 1e-6);
+	CU_ASSERT_TRUE(rt_band_get_pixel(dst, 0, 0, &v, &isn) && isn);
+
+	/* Flat Aspect -> -1 even for RADIANS. */
+	cu_free_raster(dst_rast);
+	dst_rast = rt_raster_new(3, 3);
+	dst = cu_add_band(dst_rast, PT_64BF, 0, 0.0);
+	p = (rt_elevation_params){.op = RT_ELEV_ASPECT, .units = RT_ELEV_UNITS_RADIANS};
+	CU_ASSERT_TRUE(rt_band_elevation(src, dst, gt_unit, &p, &div_zero, &nodata_1bb));
+	CU_ASSERT_TRUE(rt_band_get_pixel(dst, 1, 1, &v, &isn) && !isn);
+	CU_ASSERT_DOUBLE_EQUAL(v, -1.0, 1e-9);
+
+	/* Esri 3x3 known HillShade (154.0287) + skewed geotransform parity. */
+	for (uint16_t y = 0; y < 3; y++)
+		for (uint16_t x = 0; x < 3; x++)
+			rt_band_set_pixel(src, x, y, esri_vals[y * 3 + x], NULL);
+	cu_free_raster(dst_rast);
+	dst_rast = rt_raster_new(3, 3);
+	dst = cu_add_band(dst_rast, PT_64BF, 0, 0.0);
+	p = (rt_elevation_params){.op = RT_ELEV_HILLSHADE, .azimuth = 315.0, .altitude = 45.0, .max_bright = 255.0, .scale = 1.0};
+	CU_ASSERT_TRUE(rt_band_elevation(src, dst, gt, &p, &div_zero, &nodata_1bb));
+	CU_ASSERT_TRUE(rt_band_get_pixel(dst, 1, 1, &v, &isn) && !isn);
+	CU_ASSERT_DOUBLE_EQUAL(v, 154.0287, 1e-4);
+
+	cu_free_raster(dst_rast);
+	dst_rast = rt_raster_new(3, 3);
+	dst = cu_add_band(dst_rast, PT_64BF, 0, 0.0);
+	CU_ASSERT_TRUE(rt_band_elevation(src, dst, gt_skew, &p, &div_zero, &nodata_1bb));
+	CU_ASSERT_TRUE(rt_band_get_pixel(dst, 1, 1, &v, &isn) && !isn);
+	CU_ASSERT_DOUBLE_EQUAL(v, 154.0287, 1e-4);
+
+	/* Slope (degrees/radians/percent) on tilted ramp z = x + 3*y. */
+	for (uint16_t y = 0; y < 3; y++)
+		for (uint16_t x = 0; x < 3; x++)
+			rt_band_set_pixel(src, x, y, (double)(x + 3 * y), NULL);
+	p = (rt_elevation_params){.op = RT_ELEV_SLOPE, .units = RT_ELEV_UNITS_PERCENT, .scale = 1.0};
+	CU_ASSERT_TRUE(rt_band_elevation(src, dst, gt_unit, &p, &div_zero, &nodata_1bb));
+	CU_ASSERT_TRUE(rt_band_get_pixel(dst, 1, 1, &v, &isn) && !isn);
+	CU_ASSERT_DOUBLE_EQUAL(v, 100.0 * sqrt(10.0), 1e-6);
+	p.units = RT_ELEV_UNITS_DEGREES;
+	CU_ASSERT_TRUE(rt_band_elevation(src, dst, gt_unit, &p, &div_zero, &nodata_1bb));
+	CU_ASSERT_TRUE(rt_band_get_pixel(dst, 1, 1, &v, &isn) && !isn);
+	CU_ASSERT_DOUBLE_EQUAL(v, atan(sqrt(10.0)) * (180.0 / M_PI), 1e-6);
+
+	/* TPI, TRI, Roughness on centered bump z(1,1) = 9, others = 1. */
+	rt_band_init_value(src, 1.0);
+	rt_band_set_pixel(src, 1, 1, 9.0, NULL);
+	p = (rt_elevation_params){.op = RT_ELEV_TPI};
+	CU_ASSERT_TRUE(rt_band_elevation(src, dst, gt_unit, &p, &div_zero, &nodata_1bb));
+	CU_ASSERT_TRUE(rt_band_get_pixel(dst, 1, 1, &v, &isn) && !isn);
+	CU_ASSERT_DOUBLE_EQUAL(v, 8.0, 1e-9);
+	p.op = RT_ELEV_TRI;
+	CU_ASSERT_TRUE(rt_band_elevation(src, dst, gt_unit, &p, &div_zero, &nodata_1bb));
+	CU_ASSERT_TRUE(rt_band_get_pixel(dst, 1, 1, &v, &isn) && !isn);
+	CU_ASSERT_DOUBLE_EQUAL(v, 8.0, 1e-9);
+	p.op = RT_ELEV_ROUGHNESS;
+	CU_ASSERT_TRUE(rt_band_elevation(src, dst, gt_unit, &p, &div_zero, &nodata_1bb));
+	CU_ASSERT_TRUE(rt_band_get_pixel(dst, 1, 1, &v, &isn) && !isn);
+	CU_ASSERT_DOUBLE_EQUAL(v, 8.0, 1e-9);
+
+	/* Division by zero on Slope & HillShade when pixwidth == 0. */
+	p = (rt_elevation_params){.op = RT_ELEV_SLOPE, .scale = 1.0};
+	CU_ASSERT_FALSE(rt_band_elevation(src, dst, gt_zero, &p, &div_zero, &nodata_1bb));
+	CU_ASSERT_TRUE(div_zero);
+
+	/* interpolate_nodata + 1BB NODATA error. */
+	cu_free_raster(src_rast);
+	cu_free_raster(dst_rast);
+	src_rast = rt_raster_new(3, 3);
+	src = cu_add_band(src_rast, PT_64BF, 1, -9999.0);
+	rt_band_init_value(src, 10.0);
+	rt_band_set_pixel(src, 0, 0, -9999.0, NULL);
+
+	dst_rast = rt_raster_new(3, 3);
+	dst = cu_add_band(dst_rast, PT_64BF, 1, -9999.0);
+	p = (rt_elevation_params){.op = RT_ELEV_HILLSHADE, .azimuth = 315.0, .altitude = 45.0, .max_bright = 255.0, .scale = 1.0, .interpolate_nodata = true};
+	CU_ASSERT_TRUE(rt_band_elevation(src, dst, gt, &p, &div_zero, &nodata_1bb));
+	CU_ASSERT_TRUE(rt_band_get_pixel(dst, 1, 1, &v, &isn) && !isn);
+	CU_ASSERT_DOUBLE_EQUAL(v, 180.3122292, 1e-6);
+
+	cu_free_raster(dst_rast);
+	dst_rast = rt_raster_new(3, 3);
+	dst = cu_add_band(dst_rast, PT_1BB, 0, 0.0);
+	rt_band_set_pixel(src, 2, 2, 11.0, NULL);
+	p = (rt_elevation_params){.op = RT_ELEV_ROUGHNESS, .interpolate_nodata = false};
+	CU_ASSERT_FALSE(rt_band_elevation(src, dst, gt_unit, &p, &div_zero, &nodata_1bb));
+	CU_ASSERT_TRUE(nodata_1bb);
+
+	cu_free_raster(src_rast);
+	cu_free_raster(dst_rast);
+}
+
 /* register tests */
 void mapalgebra_suite_setup(void);
 void mapalgebra_suite_setup(void)
@@ -1774,4 +1886,5 @@ void mapalgebra_suite_setup(void)
 	PG_ADD_TEST(suite, test_band_convolve_uniform);
 	PG_ADD_TEST(suite, test_band_convolve_centered);
 	PG_ADD_TEST(suite, test_band_edge_detect);
+	PG_ADD_TEST(suite, test_band_elevation);
 }
