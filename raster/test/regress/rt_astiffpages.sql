@@ -39,7 +39,7 @@ BEGIN
     RAISE EXCEPTION 'GeoTIFF page % not found', target_idx;
   END IF;
   RETURN ST_FromGDALRaster(overlay(data placing
-    set_byte(set_byte(set_byte(set_byte('\x00000000'::bytea,
+    set_byte(set_byte(set_byte(set_byte(decode('00000000', 'hex'),
       CASE get_byte(data, 0) WHEN 73 THEN 0 ELSE 3 END, dir & 255),
       CASE get_byte(data, 0) WHEN 73 THEN 1 ELSE 2 END, (dir >> 8) & 255),
       CASE get_byte(data, 0) WHEN 73 THEN 2 ELSE 1 END, (dir >> 16) & 255),
