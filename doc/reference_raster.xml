@@ -16652,9 +16652,8 @@ FROM dem;</programlisting>
  (1,"{{255,255,0,0,255}}") | (1,"{{255,255,0,127.5,255}}")
 (1 row)</screen>
                     <para>Animate daylight cast shadows (06:00 to 19:00 on the June 21 solstice, 53.92N) across an urban block in Minsk
-                        from an aligned DSM and RGB orthophoto using <function>ST_CastShadow</function>, <xref linkend="RT_ST_HillShade"/>,
-                        single-pass N-raster <xref linkend="RT_ST_MapAlgebra_expr"/> compositing, and lossy <literal>QUALITY=80</literal> <xref linkend="RT_ST_AsWebP"/> compression.
-                        Source elevation model and imagery: 6.5 cm Pix4D DSM and RGB orthophoto contributed by Darafei Praliaskouski (CC0 / Public Domain).</para>
+                        from an aligned 6.5 cm UAV DSM and RGB orthophoto using <function>ST_CastShadow</function>, <xref linkend="RT_ST_HillShade"/>,
+                        single-pass N-raster <xref linkend="RT_ST_MapAlgebra_expr"/> compositing, and lossy <literal>QUALITY=80</literal> <xref linkend="RT_ST_AsWebP"/> compression.</para>
                     <programlisting language="sql"><![CDATA[
 WITH raw AS MATERIALIZED (
     -- 1. Downsample the full 1500x1000 fixtures to 480x320 for fast animation rendering.
@@ -16725,9 +16724,8 @@ FROM frames;
 ]]></programlisting>
                     <screen xml:id="visual-st-castshadow-minsk-solar" role="visual-primary">Animated WebP image, 480 x 320 pixels</screen>
                     <para>Animate full-day winter cast shadows (09:00 to 16:45 on January 30, 41.58N, UTC+4) sweeping across the Keda mountain gorge
-                        in Adjara, fusing the calibrated drone DSM and surrounding SRTM ridges in SQL before shading with <function>ST_CastShadow</function> (soft <literal>1.5</literal> degree penumbra),
-                        <xref linkend="RT_ST_HillShade"/>, and <xref linkend="RT_ST_SkyViewFactor"/> cool sky-blue ambient occlusion.
-                        Source elevation models: calibrated Keda UAV DSM (CC0 / Public Domain) and SRTM 1-arc-second DEM (Public Domain).</para>
+                        in Adjara, fusing the UAV DSM and surrounding 30 m SRTM ridges in SQL before shading with <function>ST_CastShadow</function> (soft <literal>1.5</literal> degree penumbra),
+                        <xref linkend="RT_ST_HillShade"/>, and <xref linkend="RT_ST_SkyViewFactor"/> cool sky-blue ambient occlusion.</para>
                     <programlisting language="sql"><![CDATA[
 WITH grid AS MATERIALIZED (
     -- 1. Resize the 30 m SRTM ridge DEM to 500x375 (~26 m/px) and resample the 6 m drone DSM onto it once.
@@ -16898,9 +16896,8 @@ FROM dems;</programlisting>
         1 |  0.3578
 (1 row)</screen>
                     <para>Four-panel comparison of <function>ST_SkyViewFactor</function> across an urban block in Minsk (top row, 40 m search radius)
-                        and the Keda mountain gorge in Adjara (bottom row, 3 km search radius, fusing the drone DSM onto SRTM ridges in SQL): raw SVF (left), Minsk orthophoto with SVF ambient occlusion
-                        (top right), and Keda terrain relief combining <xref linkend="RT_ST_HillShade"/> and SVF ambient occlusion (bottom right).
-                        Source fixtures: CC0 / Public Domain (Minsk Pix4D UAV DSM &amp; orthophoto; calibrated Keda UAV DSM and SRTM 1-arc-second DEM).</para>
+                        and the Keda mountain gorge in Adjara (bottom row, 3 km search radius, fusing the 6 m UAV DSM onto 30 m SRTM ridges in SQL): raw SVF (left), Minsk orthophoto with SVF ambient occlusion
+                        (top right), and Keda terrain relief combining <xref linkend="RT_ST_HillShade"/> and SVF ambient occlusion (bottom right).</para>
                     <programlisting language="sql"><![CDATA[
 WITH raw AS MATERIALIZED (
     -- 1. Resize the urban fixtures (3:2) and SRTM gorge DEM (4:3) to crisp 600 px-wide panel grids.
