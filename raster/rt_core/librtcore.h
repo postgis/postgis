@@ -289,19 +289,20 @@ char *default_rt_options(const char *varname);
 
 /* Display a simple message at NOTICE level */
 #define RASTER_DEBUG(level, msg) \
-	do \
-	{ \
-		if (POSTGIS_DEBUG_LEVEL >= level) \
-			rtinfo("[%s:%s:%d] " msg, __FILE__, __func__, __LINE__); \
-	} while (0);
+	(__extension__({ \
+		const int dbg_lvl_ = (level); \
+		((POSTGIS_DEBUG_LEVEL >= dbg_lvl_) ? rtinfo("[%s:%s:%d] " msg, __FILE__, __func__, __LINE__) \
+						   : (void)0); \
+	}))
 
 /* Display a formatted message at NOTICE level (like printf, with variadic arguments) */
 #define RASTER_DEBUGF(level, msg, ...) \
-	do \
-	{ \
-		if (POSTGIS_DEBUG_LEVEL >= level) \
-			rtinfo("[%s:%s:%d] " msg, __FILE__, __func__, __LINE__, __VA_ARGS__); \
-	} while (0);
+	(__extension__({ \
+		const int dbg_lvl_ = (level); \
+		((POSTGIS_DEBUG_LEVEL >= dbg_lvl_) \
+		     ? rtinfo("[%s:%s:%d] " msg, __FILE__, __func__, __LINE__, __VA_ARGS__) \
+		     : (void)0); \
+	}))
 
 #else
 

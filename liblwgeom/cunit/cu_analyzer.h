@@ -4,12 +4,7 @@
 #ifdef __clang_analyzer__
 #include <stdlib.h>
 
-#define _CU_ANALYZER_FATAL(cond) \
-	do \
-	{ \
-		if (!(cond)) \
-			abort(); \
-	} while (0)
+#define _CU_ANALYZER_FATAL(cond) ((cond) ? (void)0 : abort())
 
 #undef CU_ASSERT_FATAL
 #define CU_ASSERT_FATAL(value) _CU_ANALYZER_FATAL((value))

@@ -260,6 +260,39 @@ lwdebug(int level, const char *fmt, ...)
 	va_end(ap);
 }
 
+void
+lwdebug_geom(int level,
+	     int use_wkb,
+	     const char *file,
+	     const char *func,
+	     int line,
+	     const void *geom,
+	     const char *fmt,
+	     ...)
+{
+	va_list ap;
+	char msg[LW_MSG_MAXLEN + 1];
+	char *wkt;
+
+	va_start(ap, fmt);
+	vsnprintf(msg, LW_MSG_MAXLEN, fmt, ap);
+	msg[LW_MSG_MAXLEN] = '\0';
+	va_end(ap);
+
+	if (use_wkb)
+	{
+		wkt = lwgeom_to_hexwkb_buffer((const LWGEOM *)geom, WKB_EXTENDED);
+	}
+	else
+	{
+		size_t sz;
+		wkt = lwgeom_to_wkt((const LWGEOM *)geom, WKT_EXTENDED, 15, &sz);
+	}
+	lwdebug(level, "[%s:%s:%d] %s: %s", file, func, line, msg, wkt ? wkt : "(null)");
+	if (wkt)
+		lwfree(wkt);
+}
+
 const char*
 lwtype_name(uint8_t type)
 {

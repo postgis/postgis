@@ -140,17 +140,9 @@ test_lw_arc_center(void)
 static void
 test_lw_segment_intersects(void)
 {
-
-#define setpoint(p, x1, y1) \
-	{ \
-		(p).x = (x1); \
-		(p).y = (y1); \
-	}
-
 	POINT2D p1, p2, q1, q2;
 
 	/* P: Vertical line at x=0 */
-	setpoint(p1, 0.0, 0.0);
 	p1.x = 0.0;
 	p1.y = 0.0;
 	p2.x = 0.0;
@@ -1926,7 +1918,7 @@ test_lwpoly_construct_circle(void)
 	p = lwpoly_construct_circle(srid, x, y, r, segments_per_quad, LW_TRUE);
 
 	ASSERT_UINT_EQUAL(lwgeom_count_vertices(lwpoly_as_lwgeom(p)), segments_per_quad * 4 + 1);
-	ASSERT_INT_EQUAL(lwgeom_get_srid(lwpoly_as_lwgeom(p)), srid)
+	ASSERT_INT_EQUAL(lwgeom_get_srid(lwpoly_as_lwgeom(p)), srid);
 	CU_ASSERT_TRUE(ptarray_is_closed_2d(p->rings[0]));
 
 	g = lwgeom_get_bbox(lwpoly_as_lwgeom(p));

@@ -51,17 +51,29 @@ test_lwt_IsTopoRingCCW_large_finite_coordinates(void)
 **
 ** The check must be symmetric, so both argument orders are verified.
 */
+static inline void
+assert_nonboundary_intersection(const char *wkt1, const char *wkt2, int expected, const char *file, int line)
+{
+	LWLINE *l1 = (LWLINE *)lwgeom_from_text(wkt1);
+	LWLINE *l2 = (LWLINE *)lwgeom_from_text(wkt2);
+	CU_assertImplementation(lwt_LineHaveNonBoundary2DIntersection(l1, l2) == expected,
+				(unsigned int)line,
+				"lwt_LineHaveNonBoundary2DIntersection(l1, l2) == expected",
+				file,
+				"",
+				CU_FALSE);
+	CU_assertImplementation(lwt_LineHaveNonBoundary2DIntersection(l2, l1) == expected,
+				(unsigned int)line,
+				"lwt_LineHaveNonBoundary2DIntersection(l2, l1) == expected",
+				file,
+				"",
+				CU_FALSE);
+	lwline_free(l1);
+	lwline_free(l2);
+}
+
 #define ASSERT_NONBOUNDARY_INTERSECTION(wkt1, wkt2, expected) \
-	do \
-	{ \
-		LWLINE *l1 = (LWLINE *)lwgeom_from_text(wkt1); \
-		LWLINE *l2 = (LWLINE *)lwgeom_from_text(wkt2); \
-		int exp = (expected); \
-		CU_ASSERT_EQUAL(lwt_LineHaveNonBoundary2DIntersection(l1, l2), exp); \
-		CU_ASSERT_EQUAL(lwt_LineHaveNonBoundary2DIntersection(l2, l1), exp); \
-		lwline_free(l1); \
-		lwline_free(l2); \
-	} while (0)
+	assert_nonboundary_intersection((wkt1), (wkt2), (expected), __FILE__, __LINE__)
 
 static void
 test_lwt_LineHaveNonBoundary2DIntersection(void)

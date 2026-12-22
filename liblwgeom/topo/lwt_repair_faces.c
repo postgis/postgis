@@ -220,7 +220,7 @@ _lwt_repair_push(LWT_REPAIR_ARRAY *a, size_t size)
 {
 	char *items;
 
-	if (a->count == a->capacity)
+	if (!a->items || a->count == a->capacity)
 	{
 		a->capacity = a->capacity ? 2 * a->capacity : 16;
 		if (a->items)
@@ -360,11 +360,6 @@ _lwt_repair_describe(const LWT_REPAIR_STATE *s, uint32_t i, LWT_REPAIR_HALF *x)
 	x->twin_cell = t == LWT_REPAIR_NONE ? LWT_REPAIR_NONE : rings[t].cell;
 	return true;
 }
-
-/* Run the statement that follows for each half-edge x lying in a cell */
-#define LWT_REPAIR_SIDES(s, x) \
-	for (uint32_t side_ = 0; side_ < 2 * (s)->edges.count; side_++) \
-		if (_lwt_repair_describe(s, side_, &(x)))
 
 /* An edge with one old label on both sides, lying in cells: it separates no old face */
 static inline bool
@@ -975,8 +970,10 @@ _lwt_repair_groups(LWT_REPAIR_STATE *s)
 	}
 
 	s->cuf = UF_create(nc);
-	LWT_REPAIR_SIDES(s, x)
+	for (uint32_t side = 0; side < 2 * s->edges.count; side++)
 	{
+		if (!_lwt_repair_describe(s, side, &x))
+			continue;
 		if (_lwt_repair_joins(&x))
 			UF_union(s->cuf, x.cell, x.twin_cell);
 	}
@@ -987,10 +984,15 @@ _lwt_repair_groups(LWT_REPAIR_STATE *s)
 	for (uint32_t c = 0; c < nc; c++)
 		if (cells[c].used && cells[c].shell == LWT_REPAIR_NONE)
 			_lwt_repair_demand(s, c, _lwt_repair_get(&s->face_map, cells[c].id));
-	LWT_REPAIR_SIDES(s, x)
+	for (uint32_t side = 0; side < 2 * s->edges.count; side++)
 	{
-		uint32_t l = _lwt_repair_get(&s->face_map, x.old);
-		LWT_REPAIR_OLD *f = &faces[l];
+		uint32_t l;
+		LWT_REPAIR_OLD *f;
+
+		if (!_lwt_repair_describe(s, side, &x))
+			continue;
+		l = _lwt_repair_get(&s->face_map, x.old);
+		f = &faces[l];
 
 		if (!f->any || _lwt_repair_key(x.h) < _lwt_repair_key(f->any))
 			f->any = x.h;
@@ -1043,10 +1045,14 @@ _lwt_repair_groups(LWT_REPAIR_STATE *s)
 		else if (c)
 			g->anchor = c;
 	}
-	LWT_REPAIR_SIDES(s, x)
+	for (uint32_t side = 0; side < 2 * s->edges.count; side++)
 	{
-		LWT_ELEMID edge = _lwt_repair_abs(x.h);
+		LWT_ELEMID edge;
 		LWT_REPAIR_GROUP *g;
+
+		if (!_lwt_repair_describe(s, side, &x))
+			continue;
+		edge = _lwt_repair_abs(x.h);
 
 		/* Where a region leaks: an edge joining two cells, or a label
 		 * put on the universe or on an unread face that is another */
@@ -1130,9 +1136,13 @@ _lwt_repair_evidence(LWT_REPAIR_STATE *s)
 	uint32_t n = 0, m = 0;
 	LWT_REPAIR_HALF x;
 
-	LWT_REPAIR_SIDES(s, x)
+	for (uint32_t side = 0; side < 2 * s->edges.count; side++)
 	{
-		uint32_t l = _lwt_repair_get(&s->face_map, x.old);
+		uint32_t l;
+
+		if (!_lwt_repair_describe(s, side, &x))
+			continue;
+		l = _lwt_repair_get(&s->face_map, x.old);
 
 		if (!x.shell || !x.old || x.cell == x.twin_cell || faces[l].group != cells[x.cell].group ||
 		    _lwt_repair_group(s, x.cell)->mode != LWT_REPAIR_WEIGH)

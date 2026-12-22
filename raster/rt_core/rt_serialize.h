@@ -53,15 +53,22 @@ d_print_binary_hex(const char* msg, const uint8_t * const raw, uint32_t size);
 size_t
 d_binptr_to_pos(const uint8_t * const ptr, const uint8_t * const end, size_t size);
 
-#define CHECK_BINPTR_POSITION(ptr, end, size, pos) \
-    { if (pos != d_binptr_to_pos(ptr, end, size)) { \
-    fprintf(stderr, "Check of binary stream pointer position failed on line %d\n", __LINE__); \
-    fprintf(stderr, "\tactual = %lu, expected = %lu\n", (long unsigned)d_binptr_to_pos(ptr, end, size), (long unsigned)pos); \
-    } }
+static inline void
+check_binptr_position(const uint8_t *const ptr, const uint8_t *const end, size_t size, size_t pos, int line)
+{
+	size_t actual = d_binptr_to_pos(ptr, end, size);
+	if (pos != actual)
+	{
+		fprintf(stderr, "Check of binary stream pointer position failed on line %d\n", line);
+		fprintf(stderr, "\tactual = %lu, expected = %lu\n", (unsigned long)actual, (unsigned long)pos);
+	}
+}
+
+#define CHECK_BINPTR_POSITION(ptr, end, size, pos) check_binptr_position((ptr), (end), (size), (pos), __LINE__)
 
 #else
 
-#define CHECK_BINPTR_POSITION(ptr, end, size, pos) ((void)0);
+#define CHECK_BINPTR_POSITION(ptr, end, size, pos) ((void)0)
 
 #endif /* if POSTGIS_DEBUG_LEVEL > 2 */
 

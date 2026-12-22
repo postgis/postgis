@@ -252,6 +252,28 @@ LWGEOM *lwgeom_catmull_rom(const LWGEOM *igeom, int n_segments);
  * Boundary handling for closed rings: wrap-around indexing.
  * ======================================================================== */
 
+/* Helper to get a coordinate by index with phantom-endpoint / wrap-around logic.
+ * idx may be -1 or >= N; we handle accordingly. */
+static inline double
+ptarray_catmull_rom_coord(const POINTARRAY *inpts, uint32_t N, int isclosed, int32_t idx, uint32_t dim)
+{
+	if (idx < 0)
+	{
+		if (isclosed)
+			return ((const double *)getPoint_internal(inpts, (uint32_t)((int32_t)N + idx)))[dim];
+		return 2.0 * ((const double *)getPoint_internal(inpts, 0))[dim] -
+		       ((const double *)getPoint_internal(inpts, 1))[dim];
+	}
+	if ((uint32_t)idx >= N)
+	{
+		if (isclosed)
+			return ((const double *)getPoint_internal(inpts, (uint32_t)idx % N))[dim];
+		return 2.0 * ((const double *)getPoint_internal(inpts, N - 1))[dim] -
+		       ((const double *)getPoint_internal(inpts, N - 2))[dim];
+	}
+	return ((const double *)getPoint_internal(inpts, (uint32_t)idx))[dim];
+}
+
 /*
  * Core Catmull-Rom algorithm on a POINTARRAY.
  *
@@ -282,23 +304,6 @@ ptarray_catmull_rom(const POINTARRAY *inpts, int n_segments, int isclosed)
 	POINTARRAY *opts = ptarray_construct_empty(
 		FLAGS_GET_Z(inpts->flags), FLAGS_GET_M(inpts->flags), out_cap);
 
-	/* Helper to get a point by index with phantom-endpoint / wrap-around logic.
-	 * idx may be -1 or >= N; we handle accordingly. */
-#define GET_COORD(idx, dim)                                           \
-	(((int32_t)(idx) < 0)                                             \
-		? (isclosed                                                   \
-			? ((double *)getPoint_internal(inpts,                     \
-			       (uint32_t)((int32_t)N + (int32_t)(idx))))[dim]    \
-			: 2.0 * ((double *)getPoint_internal(inpts, 0))[dim]     \
-			  - ((double *)getPoint_internal(inpts, 1))[dim])         \
-		: ((uint32_t)(idx) >= N)                                      \
-			? (isclosed                                               \
-				? ((double *)getPoint_internal(inpts,                 \
-				       (uint32_t)(idx) % N))[dim]                    \
-				: 2.0 * ((double *)getPoint_internal(inpts, N-1))[dim]\
-				  - ((double *)getPoint_internal(inpts, N-2))[dim])   \
-			: ((double *)getPoint_internal(inpts, (uint32_t)(idx)))[dim])
-
 	int first_point = 1; /* track whether we should include t=0 */
 
 	for (uint32_t span = 0; span < nspans; span++)
@@ -323,10 +328,10 @@ ptarray_catmull_rom(const POINTARRAY *inpts, int n_segments, int isclosed)
 
 			for (uint32_t d = 0; d < ndims; d++)
 			{
-				double c0 = GET_COORD(i0, d);
-				double c1 = GET_COORD(i1, d);
-				double c2 = GET_COORD(i2, d);
-				double c3 = GET_COORD(i3, d);
+				double c0 = ptarray_catmull_rom_coord(inpts, N, isclosed, i0, d);
+				double c1 = ptarray_catmull_rom_coord(inpts, N, isclosed, i1, d);
+				double c2 = ptarray_catmull_rom_coord(inpts, N, isclosed, i2, d);
+				double c3 = ptarray_catmull_rom_coord(inpts, N, isclosed, i3, d);
 
 				((double *)&pt)[d] = 0.5 * (
 					 2.0 * c1
@@ -345,8 +350,6 @@ ptarray_catmull_rom(const POINTARRAY *inpts, int n_segments, int isclosed)
 	/* At k=n_segments (t=1.0), the Catmull-Rom formula evaluates to c2 (the span
 	 * endpoint), so all original vertices are naturally included in the output,
 	 * and closed rings are automatically closed by the last span's t=1 giving P0. */
-
-#undef GET_COORD
 
 	return opts;
 }

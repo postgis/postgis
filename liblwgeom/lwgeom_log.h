@@ -38,61 +38,47 @@
 
 /* Display a notice at the given debug level */
 #define LWDEBUG(level, msg) \
-        do { \
-            if (POSTGIS_DEBUG_LEVEL >= level) \
-              lwdebug(level, "[%s:%s:%d] " msg, __FILE__, __func__, __LINE__); \
-        } while (0);
+	(__extension__({ \
+		const int dbg_lvl_ = (level); \
+		((POSTGIS_DEBUG_LEVEL >= dbg_lvl_) \
+		     ? lwdebug(dbg_lvl_, "[%s:%s:%d] " msg, __FILE__, __func__, __LINE__) \
+		     : (void)0); \
+	}))
 
 /* Display a formatted notice at the given debug level
  * (like printf, with variadic arguments) */
 #define LWDEBUGF(level, msg, ...) \
-        do { \
-            if (POSTGIS_DEBUG_LEVEL >= level) \
-              lwdebug(level, "[%s:%s:%d] " msg, \
-                __FILE__, __func__, __LINE__, __VA_ARGS__); \
-        } while (0);
+	(__extension__({ \
+		const int dbg_lvl_ = (level); \
+		((POSTGIS_DEBUG_LEVEL >= dbg_lvl_) \
+		     ? lwdebug(dbg_lvl_, "[%s:%s:%d] " msg, __FILE__, __func__, __LINE__, __VA_ARGS__) \
+		     : (void)0); \
+	}))
 
 #ifdef POSTGIS_DEBUG_GEOMETRY_WKB
-/* Display a notice and a HEXWKB representation of a geometry
- * at the given debug level */
-#define LWDEBUGG(level, geom, msg) \
-  if (POSTGIS_DEBUG_LEVEL >= level) \
-  do { \
-    char *wkt = lwgeom_to_hexwkb_buffer(geom, WKB_EXTENDED); \
-    LWDEBUGF(level, msg ": %s", wkt); \
-    lwfree(wkt); \
-  } while (0);
-/* Display a formatted notice and a HEXWKB representation of a geometry
- * at the given debug level */
-#define LWDEBUGGF(level, geom, fmt, ...) \
-  if (POSTGIS_DEBUG_LEVEL >= level) \
-  do { \
-    char *wkt = lwgeom_to_hexwkb_buffer(geom, WKT_EXTENDED); \
-    LWDEBUGF(level, fmt ": %s", __VA_ARGS__, wkt); \
-    lwfree(wkt); \
-  } while (0);
-#else /* ndef POSTGIS_DEBUG_GEOMETRY_WKB */
-/* Display a notice and an HEXWKB representation of a geometry
- * at the given debug level */
-#define LWDEBUGG(level, geom, msg) \
-  if (POSTGIS_DEBUG_LEVEL >= level) \
-  do { \
-    size_t sz; \
-    char *wkt = lwgeom_to_wkt(geom, WKT_EXTENDED, 15, &sz); \
-    LWDEBUGF(level, msg ": %s", wkt); \
-    lwfree(wkt); \
-  } while (0);
-/* Display a formatted notice and a WKT representation of a geometry
- * at the given debug level */
-#define LWDEBUGGF(level, geom, fmt, ...) \
-  if (POSTGIS_DEBUG_LEVEL >= level) \
-  do { \
-    size_t sz; \
-    char *wkt = lwgeom_to_wkt(geom, WKT_EXTENDED, 15, &sz); \
-    LWDEBUGF(level, fmt ": %s", __VA_ARGS__, wkt); \
-    lwfree(wkt); \
-  } while (0);
+#define LWDEBUG_GEOM_USE_WKB 1
+#else
+#define LWDEBUG_GEOM_USE_WKB 0
 #endif
+
+/* Display a notice and a geometry representation at the given debug level */
+#define LWDEBUGG(level, geom, msg) \
+	(__extension__({ \
+		const int dbg_lvl_ = (level); \
+		((POSTGIS_DEBUG_LEVEL >= dbg_lvl_) \
+		     ? lwdebug_geom(dbg_lvl_, LWDEBUG_GEOM_USE_WKB, __FILE__, __func__, __LINE__, (geom), "%s", (msg)) \
+		     : (void)0); \
+	}))
+
+/* Display a formatted notice and a geometry representation at the given debug level */
+#define LWDEBUGGF(level, geom, fmt, ...) \
+	(__extension__({ \
+		const int dbg_lvl_ = (level); \
+		((POSTGIS_DEBUG_LEVEL >= dbg_lvl_) \
+		     ? lwdebug_geom( \
+			   dbg_lvl_, LWDEBUG_GEOM_USE_WKB, __FILE__, __func__, __LINE__, (geom), (fmt), __VA_ARGS__) \
+		     : (void)0); \
+	}))
 
 #else /* POSTGIS_DEBUG_LEVEL <= 0 */
 
@@ -152,6 +138,14 @@ void lwerror_func(const char *func, const char *fmt, ...) __attribute__((format(
  * @ingroup logging
  */
 void lwdebug(int level, const char *fmt, ...) __attribute__ ((format (printf, 2, 3)));
+void lwdebug_geom(int level,
+		  int use_wkb,
+		  const char *file,
+		  const char *func,
+		  int line,
+		  const void *geom,
+		  const char *fmt,
+		  ...) __attribute__((format(printf, 7, 8)));
 
 #ifdef __cplusplus
 }

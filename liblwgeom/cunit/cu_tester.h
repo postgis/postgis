@@ -14,7 +14,10 @@
 #define _CU_TESTER_H 1
 
 #include "liblwgeom.h"
+#include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 #define MAX_CUNIT_ERROR_LENGTH 512
 
@@ -32,79 +35,85 @@ void cu_test_restore_error_handlers(void);
 /* Our internal callback to register Suites with the main tester */
 typedef void (*PG_SuiteSetup)(void);
 
-#define ASSERT_DOUBLE_EQUAL(o, e) \
-	do \
-	{ \
-		if ((o) != (e)) \
-			fprintf( \
-			    stderr, "[%s:%d]\n Expected: %g\n Obtained: %g\n", __FILE__, __LINE__, (double)(e), (o)); \
-		CU_ASSERT_EQUAL((o), (double)(e)); \
-	} while (0);
+static inline void
+assert_double_equal(double o, double e, const char *file, int line)
+{
+	if (o != e)
+		fprintf(stderr, "[%s:%d]\n Expected: %g\n Obtained: %g\n", file, line, e, o);
+	CU_assertImplementation(o == e, (unsigned int)line, "ASSERT_DOUBLE_EQUAL", file, "", CU_FALSE);
+}
 
-#define ASSERT_DOUBLE_EQUAL_TOLERANCE(o, e, t) \
-	do \
-	{ \
-		if (fabs((o) - (e)) > (t)) \
-			fprintf(stderr, \
-				"[%s:%d]\n Expected: %g\n Obtained: %g\n Difference: %.15g\n Tolerated: %.15g\n", \
-				__FILE__, \
-				__LINE__, \
-				(double)(e), \
-				(o), \
-				fabs((o) - (e)), \
-				(t)); \
-		CU_ASSERT_DOUBLE_EQUAL((o), (e), (t)); \
-	} while (0);
-
-#define ASSERT_INT_EQUAL(o, e) \
-	do \
-	{ \
-		if ((o) != (e)) \
-			fprintf(stderr, "[%s:%d]\n Expected: %d\n Obtained: %d\n", __FILE__, __LINE__, (e), (o)); \
-		CU_ASSERT_EQUAL((o), (e)); \
-	} while (0);
-
-#define ASSERT_UINT_EQUAL(o, e) \
-	do \
-	{ \
-		if ((o) != (e)) \
-			fprintf(stderr, \
-				"[%s:%d]\n Expected: %u\n Obtained: %u\n", \
-				__FILE__, \
-				__LINE__, \
-				(unsigned)(e), \
-				(unsigned)(o)); \
-		CU_ASSERT_EQUAL((o), (e)); \
-	} while (0);
-
-#define ASSERT_NORMALIZED_GEOM_SAME(gobt, gexp) \
-	do \
-	{ \
-		char *obt, *exp; \
-		LWGEOM *ngobt, *ngexp; \
-		ngobt = lwgeom_normalize(gobt); \
-		ngexp = lwgeom_normalize(gexp); \
-		if (!lwgeom_same((ngobt), (ngexp))) \
-		{ \
-			obt = lwgeom_to_wkt((ngobt), WKT_ISO, 8, NULL); \
-			exp = lwgeom_to_wkt((ngexp), WKT_ISO, 8, NULL); \
-			fprintf(stderr, "[%s:%d]\n Expected: %s\n Obtained: %s\n", __FILE__, __LINE__, exp, obt); \
-			free(obt); \
-			free(exp); \
-			lwgeom_free(ngobt); \
-			lwgeom_free(ngexp); \
-			CU_ASSERT(0); \
-		} \
-		else \
-		{ \
-			lwgeom_free(ngobt); \
-			lwgeom_free(ngexp); \
-			CU_ASSERT(1); \
-		} \
-	} while (0)
+#define ASSERT_DOUBLE_EQUAL(o, e) assert_double_equal((double)(o), (double)(e), __FILE__, __LINE__)
 
 static inline void
-assert_string_equal_impl(const char *obtained, const char *expected, const char *file, int line)
+assert_double_equal_tolerance(double o, double e, double t, const char *file, int line)
+{
+	if (fabs(o - e) > t)
+		fprintf(stderr,
+			"[%s:%d]\n Expected: %g\n Obtained: %g\n Difference: %.15g\n Tolerated: %.15g\n",
+			file,
+			line,
+			e,
+			o,
+			fabs(o - e),
+			t);
+	CU_assertImplementation(
+	    fabs(o - e) <= fabs(t), (unsigned int)line, "ASSERT_DOUBLE_EQUAL_TOLERANCE", file, "", CU_FALSE);
+}
+
+#define ASSERT_DOUBLE_EQUAL_TOLERANCE(o, e, t) \
+	assert_double_equal_tolerance((double)(o), (double)(e), (double)(t), __FILE__, __LINE__)
+
+static inline void
+assert_int_equal(int o, int e, const char *file, int line)
+{
+	if (o != e)
+		fprintf(stderr, "[%s:%d]\n Expected: %d\n Obtained: %d\n", file, line, e, o);
+	CU_assertImplementation(o == e, (unsigned int)line, "ASSERT_INT_EQUAL", file, "", CU_FALSE);
+}
+
+#define ASSERT_INT_EQUAL(o, e) assert_int_equal((int)(o), (int)(e), __FILE__, __LINE__)
+
+static inline void
+assert_uint_equal(unsigned int o, unsigned int e, const char *file, int line)
+{
+	if (o != e)
+		fprintf(stderr, "[%s:%d]\n Expected: %u\n Obtained: %u\n", file, line, e, o);
+	CU_assertImplementation(o == e, (unsigned int)line, "ASSERT_UINT_EQUAL", file, "", CU_FALSE);
+}
+
+#define ASSERT_UINT_EQUAL(o, e) assert_uint_equal((unsigned int)(o), (unsigned int)(e), __FILE__, __LINE__)
+
+static inline void
+assert_normalized_geom_same(const LWGEOM *gobt, const LWGEOM *gexp, const char *file, int line)
+{
+	char *obt, *exp;
+	LWGEOM *ngobt = lwgeom_normalize(gobt);
+	LWGEOM *ngexp = lwgeom_normalize(gexp);
+	if (!lwgeom_same(ngobt, ngexp))
+	{
+		obt = lwgeom_to_wkt(ngobt, WKT_ISO, 8, NULL);
+		exp = lwgeom_to_wkt(ngexp, WKT_ISO, 8, NULL);
+		fprintf(stderr, "[%s:%d]\n Expected: %s\n Obtained: %s\n", file, line, exp, obt);
+		free(obt);
+		free(exp);
+		lwgeom_free(ngobt);
+		lwgeom_free(ngexp);
+		CU_assertImplementation(
+		    CU_FALSE, (unsigned int)line, "ASSERT_NORMALIZED_GEOM_SAME", file, "", CU_FALSE);
+	}
+	else
+	{
+		lwgeom_free(ngobt);
+		lwgeom_free(ngexp);
+		CU_assertImplementation(CU_TRUE, (unsigned int)line, "ASSERT_NORMALIZED_GEOM_SAME", file, "", CU_FALSE);
+	}
+}
+
+#define ASSERT_NORMALIZED_GEOM_SAME(gobt, gexp) assert_normalized_geom_same((gobt), (gexp), __FILE__, __LINE__)
+
+static inline void
+assert_string_equal(const char *obtained, const char *expected, const char *file, int line)
 {
 	CU_BOOL error = (!obtained && expected) || (obtained && !expected) ||
 			(obtained && expected && strcmp(obtained, expected) != 0);
@@ -122,99 +131,143 @@ assert_string_equal_impl(const char *obtained, const char *expected, const char 
 		lwfree(msg);
 }
 
-#define ASSERT_STRING_EQUAL(o, e) assert_string_equal_impl(o, e, __FILE__, __LINE__)
+#define ASSERT_STRING_EQUAL(o, e) assert_string_equal(o, e, __FILE__, __LINE__)
 
-#define ASSERT_VARLENA_EQUAL(v, s) \
-	do \
-	{ \
-		if (strncmp((v)->data, (s), LWSIZE_GET((v)->size) - LWVARHDRSZ) != 0) \
-		{ \
-			fprintf( \
-			    stderr, "[%s:%d]\n Expected: %s\n Obtained: %s\n", __FILE__, __LINE__, (s), ((v)->data)); \
-			CU_FAIL(); \
-		} \
-		else \
-			CU_PASS(); \
-	} while (0);
+static inline void
+assert_varlena_equal(const lwvarlena_t *v, const char *s, const char *file, int line)
+{
+	if (strncmp(v->data, s, LWSIZE_GET(v->size) - LWVARHDRSZ) != 0)
+	{
+		fprintf(stderr, "[%s:%d]\n Expected: %s\n Obtained: %s\n", file, line, s, v->data);
+		CU_assertImplementation(CU_FALSE, (unsigned int)line, "ASSERT_VARLENA_EQUAL", file, "", CU_FALSE);
+	}
+	else
+		CU_assertImplementation(CU_TRUE, (unsigned int)line, "ASSERT_VARLENA_EQUAL", file, "", CU_FALSE);
+}
 
-#define ASSERT_LWGEOM_EQUAL(o, e) do { \
-	if ( !lwgeom_same(o, e) ) { \
-		char* wkt_o = lwgeom_to_ewkt(o); \
-		char* wkt_e = lwgeom_to_ewkt(e); \
-		fprintf(stderr, "[%s:%d]\n Expected: %s\n Obtained: %s\n", __FILE__, __LINE__, (wkt_o), (wkt_e)); \
-		lwfree(wkt_o); \
-		lwfree(wkt_e); \
-	} \
-	CU_ASSERT_TRUE(lwgeom_same(o, e)); \
-} while(0);
+#define ASSERT_VARLENA_EQUAL(v, s) assert_varlena_equal((v), (s), __FILE__, __LINE__)
 
-#define ASSERT_INTARRAY_EQUAL(o, e, n) \
-	do \
-	{ \
-		size_t i = 0; \
-		int ok = 1; \
-		for (i = 0; i < (n); i++) \
-		{ \
-			if ((o)[i] != (e)[i]) \
-			{ \
-				fprintf(stderr, "[%s:%d]", __FILE__, __LINE__); \
-				fprintf(stderr, "\nExpected: ["); \
-				for (i = 0; i < (n); i++) \
-					fprintf(stderr, " %d", (e)[i]); \
-				fprintf(stderr, " ]\nObtained: ["); \
-				for (i = 0; i < (n); i++) \
-					fprintf(stderr, " %d", (o)[i]); \
-				fprintf(stderr, " ]\n"); \
-				CU_FAIL(); \
-				ok = 0; \
-				break; \
-			} \
-		} \
-		if (ok) \
-			CU_PASS(); \
-	} while (0);
+static inline void
+assert_lwgeom_equal(const LWGEOM *o, const LWGEOM *e, const char *file, int line)
+{
+	CU_BOOL same = lwgeom_same(o, e);
+	if (!same)
+	{
+		char *wkt_o = lwgeom_to_ewkt(o);
+		char *wkt_e = lwgeom_to_ewkt(e);
+		fprintf(stderr, "[%s:%d]\n Expected: %s\n Obtained: %s\n", file, line, wkt_o, wkt_e);
+		lwfree(wkt_o);
+		lwfree(wkt_e);
+	}
+	CU_assertImplementation(same, (unsigned int)line, "ASSERT_LWGEOM_EQUAL", file, "", CU_FALSE);
+}
 
-#define ASSERT_UINTARRAY_EQUAL(o, e, n) \
-	do \
-	{ \
-		size_t i = 0; \
-		int ok = 1; \
-		for (i = 0; i < (n); i++) \
-		{ \
-			if ((o)[i] != (e)[i]) \
-			{ \
-				fprintf(stderr, "[%s:%d]", __FILE__, __LINE__); \
-				fprintf(stderr, "\nExpected: ["); \
-				for (i = 0; i < (n); i++) \
-					fprintf(stderr, " %u", (unsigned)(e)[i]); \
-				fprintf(stderr, " ]\nObtained: ["); \
-				for (i = 0; i < (n); i++) \
-					fprintf(stderr, " %u", (unsigned)(o)[i]); \
-				fprintf(stderr, " ]\n"); \
-				CU_FAIL(); \
-				ok = 0; \
-				break; \
-			} \
-		} \
-		if (ok) \
-			CU_PASS(); \
-	} while (0);
+#define ASSERT_LWGEOM_EQUAL(o, e) assert_lwgeom_equal((o), (e), __FILE__, __LINE__)
+
+static inline void
+assert_intarray_equal(const int *o, const int *e, size_t n, const char *file, int line)
+{
+	for (size_t i = 0; i < n; i++)
+	{
+		if (o[i] != e[i])
+		{
+			fprintf(stderr, "[%s:%d]", file, line);
+			fprintf(stderr, "\nExpected: [");
+			for (size_t j = 0; j < n; j++)
+				fprintf(stderr, " %d", e[j]);
+			fprintf(stderr, " ]\nObtained: [");
+			for (size_t j = 0; j < n; j++)
+				fprintf(stderr, " %d", o[j]);
+			fprintf(stderr, " ]\n");
+			CU_assertImplementation(
+			    CU_FALSE, (unsigned int)line, "ASSERT_INTARRAY_EQUAL", file, "", CU_FALSE);
+			return;
+		}
+	}
+	CU_assertImplementation(CU_TRUE, (unsigned int)line, "ASSERT_INTARRAY_EQUAL", file, "", CU_FALSE);
+}
+
+#define ASSERT_INTARRAY_EQUAL(o, e, n) assert_intarray_equal((o), (e), (n), __FILE__, __LINE__)
+
+static inline void
+assert_uintarray_equal(const uint32_t *o, const uint32_t *e, size_t n, const char *file, int line)
+{
+	for (size_t i = 0; i < n; i++)
+	{
+		if (o[i] != e[i])
+		{
+			fprintf(stderr, "[%s:%d]", file, line);
+			fprintf(stderr, "\nExpected: [");
+			for (size_t j = 0; j < n; j++)
+				fprintf(stderr, " %u", (unsigned)e[j]);
+			fprintf(stderr, " ]\nObtained: [");
+			for (size_t j = 0; j < n; j++)
+				fprintf(stderr, " %u", (unsigned)o[j]);
+			fprintf(stderr, " ]\n");
+			CU_assertImplementation(
+			    CU_FALSE, (unsigned int)line, "ASSERT_UINTARRAY_EQUAL", file, "", CU_FALSE);
+			return;
+		}
+	}
+	CU_assertImplementation(CU_TRUE, (unsigned int)line, "ASSERT_UINTARRAY_EQUAL", file, "", CU_FALSE);
+}
+
+#define ASSERT_UINTARRAY_EQUAL(o, e, n) assert_uintarray_equal((o), (e), (n), __FILE__, __LINE__)
+
+static inline void
+assert_point2d_equal(POINT2D o, POINT2D e, double eps, const char *file, int line)
+{
+	CU_assertImplementation(
+	    fabs(o.x - e.x) <= fabs(eps), (unsigned int)line, "ASSERT_POINT2D_EQUAL(x)", file, "", CU_FALSE);
+	CU_assertImplementation(
+	    fabs(o.y - e.y) <= fabs(eps), (unsigned int)line, "ASSERT_POINT2D_EQUAL(y)", file, "", CU_FALSE);
+}
+
+static inline POINT2D
+cu_point2d_from_point2d(POINT2D p)
+{ return p; }
+
+static inline POINT2D
+cu_point2d_from_point3dz(POINT3DZ p)
+{ return (POINT2D){p.x, p.y}; }
+
+static inline POINT2D
+cu_point2d_from_point3d(POINT3D p)
+{ return (POINT2D){p.x, p.y}; }
+
+static inline POINT2D
+cu_point2d_from_point3dm(POINT3DM p)
+{ return (POINT2D){p.x, p.y}; }
+
+static inline POINT2D
+cu_point2d_from_point4d(POINT4D p)
+{ return (POINT2D){p.x, p.y}; }
+
+#define CU_AS_POINT2D(p) \
+	_Generic((p), \
+	    POINT2D: cu_point2d_from_point2d, \
+	    POINT3DZ: cu_point2d_from_point3dz, \
+	    POINT3D: cu_point2d_from_point3d, \
+	    POINT3DM: cu_point2d_from_point3dm, \
+	    POINT4D: cu_point2d_from_point4d)(p)
 
 #define ASSERT_POINT2D_EQUAL(o, e, eps) \
-	do \
-	{ \
-		CU_ASSERT_DOUBLE_EQUAL((o).x, (e).x, (eps)); \
-		CU_ASSERT_DOUBLE_EQUAL((o).y, (e).y, (eps)); \
-	} while (0);
+	assert_point2d_equal(CU_AS_POINT2D(o), CU_AS_POINT2D(e), (eps), __FILE__, __LINE__)
 
-#define ASSERT_POINT4D_EQUAL(o, e, eps) \
-	do \
-	{ \
-		CU_ASSERT_DOUBLE_EQUAL((o).x, (e).x, (eps)); \
-		CU_ASSERT_DOUBLE_EQUAL((o).y, (e).y, (eps)); \
-		CU_ASSERT_DOUBLE_EQUAL((o).z, (e).z, (eps)); \
-		CU_ASSERT_DOUBLE_EQUAL((o).m, (e).m, (eps)); \
-	} while (0);
+static inline void
+assert_point4d_equal(POINT4D o, POINT4D e, double eps, const char *file, int line)
+{
+	CU_assertImplementation(
+	    fabs(o.x - e.x) <= fabs(eps), (unsigned int)line, "ASSERT_POINT4D_EQUAL(x)", file, "", CU_FALSE);
+	CU_assertImplementation(
+	    fabs(o.y - e.y) <= fabs(eps), (unsigned int)line, "ASSERT_POINT4D_EQUAL(y)", file, "", CU_FALSE);
+	CU_assertImplementation(
+	    fabs(o.z - e.z) <= fabs(eps), (unsigned int)line, "ASSERT_POINT4D_EQUAL(z)", file, "", CU_FALSE);
+	CU_assertImplementation(
+	    fabs(o.m - e.m) <= fabs(eps), (unsigned int)line, "ASSERT_POINT4D_EQUAL(m)", file, "", CU_FALSE);
+}
+
+#define ASSERT_POINT4D_EQUAL(o, e, eps) assert_point4d_equal((o), (e), (eps), __FILE__, __LINE__)
 
 /* Utility functions */
 void do_fn_test(LWGEOM* (*transfn)(LWGEOM*), char *input_wkt, char *expected_wkt);

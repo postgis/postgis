@@ -17,30 +17,6 @@
 #include "liblwgeom_internal.h"
 
 /*
- * TODO: change lwgeom_same to lwgeom_equals
- * (requires porting predicates to liblwgeom)
- */
-#define check_geom_equal(gobt, gexp) do { \
-	char *obt, *exp; \
-	LWGEOM *ngobt, *ngexp; \
-	ngobt = lwgeom_normalize(gobt); \
-	ngexp = lwgeom_normalize(gexp); \
-	if ( ! lwgeom_same((ngobt), (ngexp)) ) { \
- 		obt = lwgeom_to_wkt((ngobt), WKT_ISO, 8, NULL); \
- 		exp = lwgeom_to_wkt((ngexp), WKT_ISO, 8, NULL); \
-		printf(" Failure at %s:%d\n", __FILE__, __LINE__); \
-		printf(" Exp: %s\n", exp); \
-		printf(" Obt: %s\n", obt); \
-		free(obt); free(exp); \
-    lwgeom_free(ngobt); lwgeom_free(ngexp); \
-		CU_ASSERT(0); \
-	} else { \
-    lwgeom_free(ngobt); lwgeom_free(ngexp); \
-    CU_ASSERT(1); \
-  } \
-} while (0)
-
-/*
              +-----+
              |     |
        +-----+-----+
@@ -66,7 +42,7 @@ static void buildarea1(void)
 	gout = lwgeom_buildarea(gin);
 	CU_ASSERT(gout != NULL);
 
-	check_geom_equal(gout, gexp);
+	ASSERT_NORMALIZED_GEOM_SAME(gout, gexp);
 
 	lwgeom_free(gout);
 	lwgeom_free(gexp);
@@ -98,7 +74,7 @@ static void buildarea2(void)
 	gout = lwgeom_buildarea(gin);
 	CU_ASSERT(gout != NULL);
 
-	check_geom_equal(gout, gexp);
+	ASSERT_NORMALIZED_GEOM_SAME(gout, gexp);
 
 	lwgeom_free(gout);
 	lwgeom_free(gexp);
@@ -132,7 +108,7 @@ static void buildarea3(void)
 	gout = lwgeom_buildarea(gin);
 	CU_ASSERT(gout != NULL);
 
-	check_geom_equal(gout, gexp);
+	ASSERT_NORMALIZED_GEOM_SAME(gout, gexp);
 
 	lwgeom_free(gout);
 	lwgeom_free(gexp);
@@ -168,7 +144,7 @@ static void buildarea4(void)
 	gout = lwgeom_buildarea(gin);
 	CU_ASSERT(gout != NULL);
 
-	check_geom_equal(gout, gexp);
+	ASSERT_NORMALIZED_GEOM_SAME(gout, gexp);
 
 	lwgeom_free(gout);
 	lwgeom_free(gexp);
@@ -204,7 +180,7 @@ static void buildarea4b(void)
 	gout = lwgeom_buildarea(gin);
 	CU_ASSERT(gout != NULL);
 
-	check_geom_equal(gout, gexp);
+	ASSERT_NORMALIZED_GEOM_SAME(gout, gexp);
 
 	lwgeom_free(gout);
 	lwgeom_free(gexp);
@@ -240,7 +216,7 @@ static void buildarea5(void)
 	gout = lwgeom_buildarea(gin);
 	CU_ASSERT(gout != NULL);
 
-	check_geom_equal(gout, gexp);
+	ASSERT_NORMALIZED_GEOM_SAME(gout, gexp);
 
 	lwgeom_free(gout);
 	lwgeom_free(gexp);
@@ -276,7 +252,7 @@ static void buildarea6(void)
 	gout = lwgeom_buildarea(gin);
 	CU_ASSERT(gout != NULL);
 
-	check_geom_equal(gout, gexp);
+	ASSERT_NORMALIZED_GEOM_SAME(gout, gexp);
 
 	lwgeom_free(gout);
 	lwgeom_free(gexp);
@@ -314,7 +290,7 @@ static void buildarea7(void)
 	gout = lwgeom_buildarea(gin);
 	CU_ASSERT(gout != NULL);
 
-	check_geom_equal(gout, gexp);
+	ASSERT_NORMALIZED_GEOM_SAME(gout, gexp);
 
 	lwgeom_free(gout);
 	lwgeom_free(gexp);

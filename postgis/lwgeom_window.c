@@ -1153,7 +1153,7 @@ coverage_window_calculation(PG_FUNCTION_ARGS, int mode)
 
 		input = coverage_read_partition_into_collection(winobj, context);
 		if (!input)
-			HANDLE_GEOS_ERROR("Failed to create collection");
+			return handle_geos_error(fcinfo, "Failed to create collection");
 
 		/* Run the correct GEOS function for the calling mode */
 		if (mode == COVERAGE_SIMPLIFY)
@@ -1208,7 +1208,8 @@ coverage_window_calculation(PG_FUNCTION_ARGS, int mode)
 			}
 			if (overlapMergeStrategy < 0)
 			{
-				HANDLE_GEOS_ERROR("Invalid OverlapMergeStrategy");
+				GEOSGeom_destroy_r(lwgeom_geos_context(), input);
+				return handle_geos_error(fcinfo, "Invalid OverlapMergeStrategy");
 			}
 
 			params = GEOSCoverageCleanParams_create_r(lwgeom_geos_context());
@@ -1218,7 +1219,8 @@ coverage_window_calculation(PG_FUNCTION_ARGS, int mode)
 				lwgeom_geos_context(), params, overlapMergeStrategy))
 			{
 				GEOSCoverageCleanParams_destroy_r(lwgeom_geos_context(), params);
-				HANDLE_GEOS_ERROR("Invalid OverlapMergeStrategy");
+				GEOSGeom_destroy_r(lwgeom_geos_context(), input);
+				return handle_geos_error(fcinfo, "Invalid OverlapMergeStrategy");
 			}
 
 			output = GEOSCoverageCleanWithParams_r(lwgeom_geos_context(), input, params);
@@ -1234,7 +1236,7 @@ coverage_window_calculation(PG_FUNCTION_ARGS, int mode)
 
 		if (!output)
 		{
-			HANDLE_GEOS_ERROR("Failed to process collection");
+			return handle_geos_error(fcinfo, "Failed to process collection");
 		}
 
 		oldcontext = MemoryContextSwitchTo(uppercontext);
@@ -1412,7 +1414,7 @@ Datum ST_CoverageUnion(PG_FUNCTION_ARGS)
 	if (!geos)
 	{
 		coverage_destroy_geoms(geoms, ngeoms);
-		HANDLE_GEOS_ERROR("Geometry could not be converted");
+		return handle_geos_error(fcinfo, "Geometry could not be converted");
 	}
 
 	GEOSSetSRID_r(lwgeom_geos_context(), geos, srid);
@@ -1420,7 +1422,7 @@ Datum ST_CoverageUnion(PG_FUNCTION_ARGS)
 	geos_result = GEOSCoverageUnion_r(lwgeom_geos_context(), geos);
 	GEOSGeom_destroy_r(lwgeom_geos_context(), geos);
 	if (!geos_result)
-		HANDLE_GEOS_ERROR("Error computing coverage union");
+		return handle_geos_error(fcinfo, "Error computing coverage union");
 
 	result = GEOS2POSTGIS(geos_result, LW_FALSE);
 	GEOSGeom_destroy_r(lwgeom_geos_context(), geos_result);
@@ -1459,12 +1461,12 @@ Datum ST_CoverageEdges(PG_FUNCTION_ARGS)
 
 	geos = POSTGIS2GEOS(gser);
 	if (!geos)
-		HANDLE_GEOS_ERROR("Geometry could not be converted");
+		return handle_geos_error(fcinfo, "Geometry could not be converted");
 
 	geos_result = GEOSCoverageEdges_r(lwgeom_geos_context(), geos, edgetype);
 	GEOSGeom_destroy_r(lwgeom_geos_context(), geos);
 	if (!geos_result)
-		HANDLE_GEOS_ERROR("Error computing coverage edges");
+		return handle_geos_error(fcinfo, "Error computing coverage edges");
 
 	result = GEOS2POSTGIS(geos_result, LW_FALSE);
 	GEOSGeom_destroy_r(lwgeom_geos_context(), geos_result);
@@ -1541,7 +1543,7 @@ Datum ST_CoverageEdges_array(PG_FUNCTION_ARGS)
 	if (!geos)
 	{
 		coverage_destroy_geoms(geoms, ngeoms);
-		HANDLE_GEOS_ERROR("Geometry could not be converted");
+		return handle_geos_error(fcinfo, "Geometry could not be converted");
 	}
 
 	GEOSSetSRID_r(lwgeom_geos_context(), geos, srid);
@@ -1549,7 +1551,7 @@ Datum ST_CoverageEdges_array(PG_FUNCTION_ARGS)
 	geos_result = GEOSCoverageEdges_r(lwgeom_geos_context(), geos, edgetype);
 	GEOSGeom_destroy_r(lwgeom_geos_context(), geos);
 	if (!geos_result)
-		HANDLE_GEOS_ERROR("Error computing coverage edges");
+		return handle_geos_error(fcinfo, "Error computing coverage edges");
 
 	result = GEOS2POSTGIS(geos_result, LW_FALSE);
 	GEOSGeom_destroy_r(lwgeom_geos_context(), geos_result);

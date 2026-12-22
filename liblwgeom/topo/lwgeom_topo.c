@@ -903,11 +903,7 @@ lwt_FreeBackendIface(LWT_BE_IFACE *iface)
  ********************************************************************/
 
 #define CHECKCB(be, method) \
-	do \
-	{ \
-		if (!(be)->cb || !(be)->cb->method) \
-			lwerror("Callback " #method " not registered by backend"); \
-	} while (0)
+	(((be)->cb && (be)->cb->method) ? (void)0 : lwerror("Callback " #method " not registered by backend"))
 
 #define CB0(be, method) \
 	CHECKCB(be, method); \

@@ -17,22 +17,27 @@
 #include "liblwgeom.h"
 #include "liblwgeom_internal.h"
 
-#define BOUNDARY_TEST(wkt_in, wkt_exp) \
-	do \
-	{ \
-		LWGEOM *gin, *gout, *gexp; \
-		cu_error_msg_reset(); \
-		gin = lwgeom_from_wkt(wkt_in, LW_PARSER_CHECK_NONE); \
-		CU_ASSERT_PTR_NOT_NULL_FATAL(gin); \
-		gexp = lwgeom_from_wkt(wkt_exp, LW_PARSER_CHECK_NONE); \
-		CU_ASSERT_PTR_NOT_NULL_FATAL(gexp); \
-		gout = lwgeom_boundary(gin); \
-		CU_ASSERT_PTR_NOT_NULL_FATAL(gout); \
-		ASSERT_NORMALIZED_GEOM_SAME(gout, gexp); \
-		lwgeom_free(gout); \
-		lwgeom_free(gexp); \
-		lwgeom_free(gin); \
-	} while (0)
+static inline void
+cu_boundary_test(const char *wkt_in, const char *wkt_exp, const char *file, int line)
+{
+	LWGEOM *gin, *gout, *gexp;
+	cu_error_msg_reset();
+	gin = lwgeom_from_wkt(wkt_in, LW_PARSER_CHECK_NONE);
+	CU_assertImplementation(
+	    gin != NULL, (unsigned int)line, "CU_ASSERT_PTR_NOT_NULL_FATAL(gin)", file, "", CU_TRUE);
+	gexp = lwgeom_from_wkt(wkt_exp, LW_PARSER_CHECK_NONE);
+	CU_assertImplementation(
+	    gexp != NULL, (unsigned int)line, "CU_ASSERT_PTR_NOT_NULL_FATAL(gexp)", file, "", CU_TRUE);
+	gout = lwgeom_boundary(gin);
+	CU_assertImplementation(
+	    gout != NULL, (unsigned int)line, "CU_ASSERT_PTR_NOT_NULL_FATAL(gout)", file, "", CU_TRUE);
+	assert_normalized_geom_same(gout, gexp, file, line);
+	lwgeom_free(gout);
+	lwgeom_free(gexp);
+	lwgeom_free(gin);
+}
+
+#define BOUNDARY_TEST(wkt_in, wkt_exp) cu_boundary_test((wkt_in), (wkt_exp), __FILE__, __LINE__)
 
 static void
 boundary_point(void)

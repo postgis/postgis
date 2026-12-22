@@ -49,11 +49,13 @@ const char *parser_error_messages[] =
 	"parse error - invalid geometry"
 };
 
-#define SET_PARSER_ERROR(errno) { \
-		global_parser_result.message = parser_error_messages[(errno)]; \
-		global_parser_result.errcode = (errno); \
-		global_parser_result.errlocation = wkt_yylloc.last_column; \
-	}
+static inline void
+set_parser_error(int errcode)
+{
+	global_parser_result.message = parser_error_messages[errcode];
+	global_parser_result.errcode = errcode;
+	global_parser_result.errlocation = wkt_yylloc.last_column;
+}
 
 /**
 * Read the SRID number from an SRID=<> string
@@ -288,7 +290,7 @@ POINTARRAY* wkt_parser_ptarray_add_coord(POINTARRAY *pa, POINT p)
 	/* Error on trouble */
 	if( ! pa )
 	{
-		SET_PARSER_ERROR(PARSER_ERROR_OTHER);
+		set_parser_error(PARSER_ERROR_OTHER);
 		return NULL;
 	}
 
@@ -296,7 +298,7 @@ POINTARRAY* wkt_parser_ptarray_add_coord(POINTARRAY *pa, POINT p)
 	if( FLAGS_NDIMS(p.flags) != FLAGS_NDIMS(pa->flags) )
 	{
 		ptarray_free(pa);
-		SET_PARSER_ERROR(PARSER_ERROR_MIXDIMS);
+		set_parser_error(PARSER_ERROR_MIXDIMS);
 		return NULL;
 	}
 
@@ -325,7 +327,7 @@ POINTARRAY* wkt_parser_ptarray_new(POINT p)
 	LWDEBUG(4,"entered");
 	if ( ! pa )
 	{
-		SET_PARSER_ERROR(PARSER_ERROR_OTHER);
+		set_parser_error(PARSER_ERROR_OTHER);
 		return NULL;
 	}
 	return wkt_parser_ptarray_add_coord(pa, p);
@@ -348,7 +350,7 @@ LWGEOM* wkt_parser_point_new(POINTARRAY *pa, char *dimensionality)
 	if( wkt_pointarray_dimensionality(pa, flags) == LW_FALSE )
 	{
 		ptarray_free(pa);
-		SET_PARSER_ERROR(PARSER_ERROR_MIXDIMS);
+		set_parser_error(PARSER_ERROR_MIXDIMS);
 		return NULL;
 	}
 
@@ -356,7 +358,7 @@ LWGEOM* wkt_parser_point_new(POINTARRAY *pa, char *dimensionality)
 	if( pa->npoints != 1 )
 	{
 		ptarray_free(pa);
-		SET_PARSER_ERROR(PARSER_ERROR_LESSPOINTS);
+		set_parser_error(PARSER_ERROR_LESSPOINTS);
 		return NULL;
 	}
 
@@ -382,7 +384,7 @@ LWGEOM* wkt_parser_linestring_new(POINTARRAY *pa, char *dimensionality)
 	if( wkt_pointarray_dimensionality(pa, flags) == LW_FALSE )
 	{
 		ptarray_free(pa);
-		SET_PARSER_ERROR(PARSER_ERROR_MIXDIMS);
+		set_parser_error(PARSER_ERROR_MIXDIMS);
 		return NULL;
 	}
 
@@ -390,7 +392,7 @@ LWGEOM* wkt_parser_linestring_new(POINTARRAY *pa, char *dimensionality)
 	if( (global_parser_result.parser_check_flags & LW_PARSER_CHECK_MINPOINTS) && (pa->npoints < 2) )
 	{
 		ptarray_free(pa);
-		SET_PARSER_ERROR(PARSER_ERROR_MOREPOINTS);
+		set_parser_error(PARSER_ERROR_MOREPOINTS);
 		return NULL;
 	}
 
@@ -416,7 +418,7 @@ LWGEOM* wkt_parser_circularstring_new(POINTARRAY *pa, char *dimensionality)
 	if( wkt_pointarray_dimensionality(pa, flags) == LW_FALSE )
 	{
 		ptarray_free(pa);
-		SET_PARSER_ERROR(PARSER_ERROR_MIXDIMS);
+		set_parser_error(PARSER_ERROR_MIXDIMS);
 		return NULL;
 	}
 
@@ -424,7 +426,7 @@ LWGEOM* wkt_parser_circularstring_new(POINTARRAY *pa, char *dimensionality)
 	if( (global_parser_result.parser_check_flags & LW_PARSER_CHECK_MINPOINTS) && (pa->npoints < 3) )
 	{
 		ptarray_free(pa);
-		SET_PARSER_ERROR(PARSER_ERROR_MOREPOINTS);
+		set_parser_error(PARSER_ERROR_MOREPOINTS);
 		return NULL;
 	}
 
@@ -432,7 +434,7 @@ LWGEOM* wkt_parser_circularstring_new(POINTARRAY *pa, char *dimensionality)
 	if( (global_parser_result.parser_check_flags & LW_PARSER_CHECK_ODD) && ((pa->npoints % 2) == 0) )
 	{
 		ptarray_free(pa);
-		SET_PARSER_ERROR(PARSER_ERROR_ODDPOINTS);
+		set_parser_error(PARSER_ERROR_ODDPOINTS);
 		return NULL;
 	}
 
@@ -452,7 +454,7 @@ LWGEOM* wkt_parser_triangle_new(POINTARRAY *pa, char *dimensionality)
 	if( wkt_pointarray_dimensionality(pa, flags) == LW_FALSE )
 	{
 		ptarray_free(pa);
-		SET_PARSER_ERROR(PARSER_ERROR_MIXDIMS);
+		set_parser_error(PARSER_ERROR_MIXDIMS);
 		return NULL;
 	}
 
@@ -460,7 +462,7 @@ LWGEOM* wkt_parser_triangle_new(POINTARRAY *pa, char *dimensionality)
 	if( (pa->npoints != 4) )
 	{
 		ptarray_free(pa);
-		SET_PARSER_ERROR(PARSER_ERROR_TRIANGLEPOINTS);
+		set_parser_error(PARSER_ERROR_TRIANGLEPOINTS);
 		return NULL;
 	}
 
@@ -468,7 +470,7 @@ LWGEOM* wkt_parser_triangle_new(POINTARRAY *pa, char *dimensionality)
 	if( ! ptarray_is_closed_z(pa) )
 	{
 		ptarray_free(pa);
-		SET_PARSER_ERROR(PARSER_ERROR_UNCLOSED);
+		set_parser_error(PARSER_ERROR_UNCLOSED);
 		return NULL;
 	}
 
@@ -483,7 +485,7 @@ LWGEOM* wkt_parser_polygon_new(POINTARRAY *pa, char dimcheck)
 	/* No pointarray is a problem */
 	if( ! pa )
 	{
-		SET_PARSER_ERROR(PARSER_ERROR_OTHER);
+		set_parser_error(PARSER_ERROR_OTHER);
 		return NULL;
 	}
 
@@ -492,7 +494,7 @@ LWGEOM* wkt_parser_polygon_new(POINTARRAY *pa, char dimcheck)
 	/* Error out if we can't build this polygon. */
 	if( ! poly )
 	{
-		SET_PARSER_ERROR(PARSER_ERROR_OTHER);
+		set_parser_error(PARSER_ERROR_OTHER);
 		return NULL;
 	}
 
@@ -507,7 +509,7 @@ LWGEOM* wkt_parser_polygon_add_ring(LWGEOM *poly, POINTARRAY *pa, char dimcheck)
 	/* Bad inputs are a problem */
 	if( ! (pa && poly) )
 	{
-		SET_PARSER_ERROR(PARSER_ERROR_OTHER);
+		set_parser_error(PARSER_ERROR_OTHER);
 		return NULL;
 	}
 
@@ -516,7 +518,7 @@ LWGEOM* wkt_parser_polygon_add_ring(LWGEOM *poly, POINTARRAY *pa, char dimcheck)
 	{
 		ptarray_free(pa);
 		lwgeom_free(poly);
-		SET_PARSER_ERROR(PARSER_ERROR_MIXDIMS);
+		set_parser_error(PARSER_ERROR_MIXDIMS);
 		return NULL;
 	}
 
@@ -525,7 +527,7 @@ LWGEOM* wkt_parser_polygon_add_ring(LWGEOM *poly, POINTARRAY *pa, char dimcheck)
 	{
 		ptarray_free(pa);
 		lwgeom_free(poly);
-		SET_PARSER_ERROR(PARSER_ERROR_MOREPOINTS);
+		set_parser_error(PARSER_ERROR_MOREPOINTS);
 		return NULL;
 	}
 
@@ -535,7 +537,7 @@ LWGEOM* wkt_parser_polygon_add_ring(LWGEOM *poly, POINTARRAY *pa, char dimcheck)
 	{
 		ptarray_free(pa);
 		lwgeom_free(poly);
-		SET_PARSER_ERROR(PARSER_ERROR_UNCLOSED);
+		set_parser_error(PARSER_ERROR_UNCLOSED);
 		return NULL;
 	}
 
@@ -544,7 +546,7 @@ LWGEOM* wkt_parser_polygon_add_ring(LWGEOM *poly, POINTARRAY *pa, char dimcheck)
 	{
 		ptarray_free(pa);
 		lwgeom_free(poly);
-		SET_PARSER_ERROR(PARSER_ERROR_OTHER);
+		set_parser_error(PARSER_ERROR_OTHER);
 		return NULL;
 	}
 	return poly;
@@ -566,7 +568,7 @@ LWGEOM* wkt_parser_polygon_finalize(LWGEOM *poly, char *dimensionality)
 		if ( flagdims != FLAGS_NDIMS(poly->flags) )
 		{
 			lwgeom_free(poly);
-			SET_PARSER_ERROR(PARSER_ERROR_MIXDIMS);
+			set_parser_error(PARSER_ERROR_MIXDIMS);
 			return NULL;
 		}
 
@@ -574,7 +576,7 @@ LWGEOM* wkt_parser_polygon_finalize(LWGEOM *poly, char *dimensionality)
 		if( LW_FAILURE == wkt_parser_set_dims(poly, flags) )
 		{
 			lwgeom_free(poly);
-			SET_PARSER_ERROR(PARSER_ERROR_OTHER);
+			set_parser_error(PARSER_ERROR_OTHER);
 			return NULL;
 		}
 	}
@@ -590,7 +592,7 @@ LWGEOM* wkt_parser_curvepolygon_new(LWGEOM *ring)
 	/* Toss error on null geometry input */
 	if( ! ring )
 	{
-		SET_PARSER_ERROR(PARSER_ERROR_OTHER);
+		set_parser_error(PARSER_ERROR_OTHER);
 		return NULL;
 	}
 
@@ -607,7 +609,7 @@ LWGEOM* wkt_parser_curvepolygon_add_ring(LWGEOM *poly, LWGEOM *ring)
 	/* Toss error on null input */
 	if( ! (ring && poly) )
 	{
-		SET_PARSER_ERROR(PARSER_ERROR_OTHER);
+		set_parser_error(PARSER_ERROR_OTHER);
 		LWDEBUG(4,"inputs are null");
 		return NULL;
 	}
@@ -618,7 +620,7 @@ LWGEOM* wkt_parser_curvepolygon_add_ring(LWGEOM *poly, LWGEOM *ring)
 		LWDEBUG(4,"dimensionality does not match");
 		lwgeom_free(ring);
 		lwgeom_free(poly);
-		SET_PARSER_ERROR(PARSER_ERROR_MIXDIMS);
+		set_parser_error(PARSER_ERROR_MIXDIMS);
 		return NULL;
 	}
 
@@ -635,7 +637,7 @@ LWGEOM* wkt_parser_curvepolygon_add_ring(LWGEOM *poly, LWGEOM *ring)
 			LWDEBUG(4,"number of points is incorrect");
 			lwgeom_free(ring);
 			lwgeom_free(poly);
-			SET_PARSER_ERROR(PARSER_ERROR_MOREPOINTS);
+			set_parser_error(PARSER_ERROR_MOREPOINTS);
 			return NULL;
 		}
 	}
@@ -668,7 +670,7 @@ LWGEOM* wkt_parser_curvepolygon_add_ring(LWGEOM *poly, LWGEOM *ring)
 			LWDEBUG(4,"ring is not closed");
 			lwgeom_free(ring);
 			lwgeom_free(poly);
-			SET_PARSER_ERROR(PARSER_ERROR_UNCLOSED);
+			set_parser_error(PARSER_ERROR_UNCLOSED);
 			return NULL;
 		}
 	}
@@ -678,7 +680,7 @@ LWGEOM* wkt_parser_curvepolygon_add_ring(LWGEOM *poly, LWGEOM *ring)
 		LWDEBUG(4,"failed to add ring");
 		lwgeom_free(ring);
 		lwgeom_free(poly);
-		SET_PARSER_ERROR(PARSER_ERROR_OTHER);
+		set_parser_error(PARSER_ERROR_OTHER);
 		return NULL;
 	}
 
@@ -701,7 +703,7 @@ LWGEOM* wkt_parser_curvepolygon_finalize(LWGEOM *poly, char *dimensionality)
 		if( flagdims != FLAGS_NDIMS(poly->flags) )
 		{
 			lwgeom_free(poly);
-			SET_PARSER_ERROR(PARSER_ERROR_MIXDIMS);
+			set_parser_error(PARSER_ERROR_MIXDIMS);
 			return NULL;
 		}
 
@@ -709,7 +711,7 @@ LWGEOM* wkt_parser_curvepolygon_finalize(LWGEOM *poly, char *dimensionality)
 		if( LW_FAILURE == wkt_parser_set_dims(poly, flags) )
 		{
 			lwgeom_free(poly);
-			SET_PARSER_ERROR(PARSER_ERROR_OTHER);
+			set_parser_error(PARSER_ERROR_OTHER);
 			return NULL;
 		}
 	}
@@ -727,7 +729,7 @@ LWGEOM* wkt_parser_collection_new(LWGEOM *geom)
 	/* Toss error on null geometry input */
 	if( ! geom )
 	{
-		SET_PARSER_ERROR(PARSER_ERROR_OTHER);
+		set_parser_error(PARSER_ERROR_OTHER);
 		return NULL;
 	}
 
@@ -739,7 +741,7 @@ LWGEOM* wkt_parser_collection_new(LWGEOM *geom)
 	if (lwgeom_depth_exceeds(geom, LW_PARSER_MAX_DEPTH - 1))
 	{
 		lwgeom_free(geom);
-		SET_PARSER_ERROR(PARSER_ERROR_OTHER);
+		set_parser_error(PARSER_ERROR_OTHER);
 		return NULL;
 	}
 
@@ -765,7 +767,7 @@ LWGEOM* wkt_parser_compound_new(LWGEOM *geom)
 	/* Toss error on null geometry input */
 	if( ! geom )
 	{
-		SET_PARSER_ERROR(PARSER_ERROR_OTHER);
+		set_parser_error(PARSER_ERROR_OTHER);
 		return NULL;
 	}
 
@@ -774,7 +776,7 @@ LWGEOM* wkt_parser_compound_new(LWGEOM *geom)
 	if ( lwgeom_is_empty(geom) )
 	{
 		lwgeom_free(geom);
-		SET_PARSER_ERROR(PARSER_ERROR_INCONTINUOUS);
+		set_parser_error(PARSER_ERROR_INCONTINUOUS);
 		return NULL;
 	}
 
@@ -797,7 +799,7 @@ LWGEOM* wkt_parser_compound_add_geom(LWGEOM *col, LWGEOM *geom)
 	/* Toss error on null geometry input */
 	if( ! (geom && col) )
 	{
-		SET_PARSER_ERROR(PARSER_ERROR_OTHER);
+		set_parser_error(PARSER_ERROR_OTHER);
 		return NULL;
 	}
 
@@ -806,7 +808,7 @@ LWGEOM* wkt_parser_compound_add_geom(LWGEOM *col, LWGEOM *geom)
 	{
 		lwgeom_free(col);
 		lwgeom_free(geom);
-		SET_PARSER_ERROR(PARSER_ERROR_MIXDIMS);
+		set_parser_error(PARSER_ERROR_MIXDIMS);
 		return NULL;
 	}
 
@@ -814,7 +816,7 @@ LWGEOM* wkt_parser_compound_add_geom(LWGEOM *col, LWGEOM *geom)
 	{
 		lwgeom_free(col);
 		lwgeom_free(geom);
-		SET_PARSER_ERROR(PARSER_ERROR_INCONTINUOUS);
+		set_parser_error(PARSER_ERROR_INCONTINUOUS);
 		return NULL;
 	}
 
@@ -839,7 +841,7 @@ LWGEOM* wkt_parser_compound_finalize(LWGEOM *compound, char *dimensionality)
 		if( flagdims != FLAGS_NDIMS(compound->flags) )
 		{
 			lwgeom_free(compound);
-			SET_PARSER_ERROR(PARSER_ERROR_MIXDIMS);
+			set_parser_error(PARSER_ERROR_MIXDIMS);
 			return NULL;
 		}
 
@@ -847,7 +849,7 @@ LWGEOM* wkt_parser_compound_finalize(LWGEOM *compound, char *dimensionality)
 		if( LW_FAILURE == wkt_parser_set_dims(compound, flags) )
 		{
 			lwgeom_free(compound);
-			SET_PARSER_ERROR(PARSER_ERROR_OTHER);
+			set_parser_error(PARSER_ERROR_OTHER);
 			return NULL;
 		}
 	}
@@ -864,7 +866,7 @@ LWGEOM* wkt_parser_collection_add_geom(LWGEOM *col, LWGEOM *geom)
 	/* Toss error on null geometry input */
 	if( ! (geom && col) )
 	{
-		SET_PARSER_ERROR(PARSER_ERROR_OTHER);
+		set_parser_error(PARSER_ERROR_OTHER);
 		return NULL;
 	}
 
@@ -878,7 +880,7 @@ LWGEOM* wkt_parser_collection_add_geom(LWGEOM *col, LWGEOM *geom)
 	{
 		lwgeom_free(col);
 		lwgeom_free(geom);
-		SET_PARSER_ERROR(PARSER_ERROR_OTHER);
+		set_parser_error(PARSER_ERROR_OTHER);
 		return NULL;
 	}
 
@@ -927,7 +929,7 @@ LWGEOM* wkt_parser_collection_finalize(int lwtype, LWGEOM *geom, char *dimension
 				 ! lwgeom_is_empty(subgeom) )
 			{
 				lwgeom_free(geom);
-				SET_PARSER_ERROR(PARSER_ERROR_MIXDIMS);
+				set_parser_error(PARSER_ERROR_MIXDIMS);
 				return NULL;
 			}
 
@@ -937,7 +939,7 @@ LWGEOM* wkt_parser_collection_finalize(int lwtype, LWGEOM *geom, char *dimension
 				! lwgeom_is_empty(subgeom) )
 			{
 				lwgeom_free(geom);
-				SET_PARSER_ERROR(PARSER_ERROR_MIXDIMS);
+				set_parser_error(PARSER_ERROR_MIXDIMS);
 				return NULL;
 			}
 		}
@@ -946,7 +948,7 @@ LWGEOM* wkt_parser_collection_finalize(int lwtype, LWGEOM *geom, char *dimension
 		if( LW_FAILURE == wkt_parser_set_dims(geom, flags) )
 		{
 			lwgeom_free(geom);
-			SET_PARSER_ERROR(PARSER_ERROR_OTHER);
+			set_parser_error(PARSER_ERROR_OTHER);
 			return NULL;
 		}
 	}
@@ -1012,7 +1014,7 @@ LWGEOM* wkt_parser_nurbscurve_new(double degree, POINTARRAY *points, POINTARRAY 
 		if (points) ptarray_free(points);
 		if (weights) ptarray_free(weights);
 		if (knots) ptarray_free(knots);
-		SET_PARSER_ERROR(PARSER_ERROR_OTHER);
+		set_parser_error(PARSER_ERROR_OTHER);
 		return NULL;
 	}
 
@@ -1021,7 +1023,7 @@ LWGEOM* wkt_parser_nurbscurve_new(double degree, POINTARRAY *points, POINTARRAY 
 		if (points) ptarray_free(points);
 		if (weights) ptarray_free(weights);
 		if (knots) ptarray_free(knots);
-		SET_PARSER_ERROR(PARSER_ERROR_OTHER);
+		set_parser_error(PARSER_ERROR_OTHER);
 		return NULL;
 	}
 
@@ -1037,7 +1039,7 @@ LWGEOM* wkt_parser_nurbscurve_new(double degree, POINTARRAY *points, POINTARRAY 
 		if (points) ptarray_free(points);
 		if (weights) ptarray_free(weights);
 		if (knots) ptarray_free(knots);
-		SET_PARSER_ERROR(PARSER_ERROR_OTHER);
+		set_parser_error(PARSER_ERROR_OTHER);
 		return NULL;
 	}
 
@@ -1053,7 +1055,7 @@ LWGEOM* wkt_parser_nurbscurve_new(double degree, POINTARRAY *points, POINTARRAY 
 		ptarray_free(points);
 		if (weights) ptarray_free(weights);
 		if (knots) ptarray_free(knots);
-		SET_PARSER_ERROR(PARSER_ERROR_MOREPOINTS);
+		set_parser_error(PARSER_ERROR_MOREPOINTS);
 		return NULL;
 	}
 
@@ -1062,7 +1064,7 @@ LWGEOM* wkt_parser_nurbscurve_new(double degree, POINTARRAY *points, POINTARRAY 
 		ptarray_free(points);
 		if (weights) ptarray_free(weights);
 		if (knots) ptarray_free(knots);
-		SET_PARSER_ERROR(PARSER_ERROR_MIXDIMS);
+		set_parser_error(PARSER_ERROR_MIXDIMS);
 		return NULL;
 	}
 
@@ -1075,7 +1077,7 @@ LWGEOM* wkt_parser_nurbscurve_new(double degree, POINTARRAY *points, POINTARRAY 
 			ptarray_free(points);
 			ptarray_free(weights);
 			if (knots) ptarray_free(knots);
-			SET_PARSER_ERROR(PARSER_ERROR_OTHER);
+			set_parser_error(PARSER_ERROR_OTHER);
 			return NULL;
 		}
 
@@ -1087,7 +1089,7 @@ LWGEOM* wkt_parser_nurbscurve_new(double degree, POINTARRAY *points, POINTARRAY 
 				ptarray_free(weights);
 				if (knots) ptarray_free(knots);
 				lwfree(weight_array);
-				SET_PARSER_ERROR(PARSER_ERROR_OTHER);
+				set_parser_error(PARSER_ERROR_OTHER);
 				return NULL;
 			}
 			weight_array[i] = p.x; /* Weight is stored in X coordinate */
@@ -1097,7 +1099,7 @@ LWGEOM* wkt_parser_nurbscurve_new(double degree, POINTARRAY *points, POINTARRAY 
 				ptarray_free(weights);
 				if (knots) ptarray_free(knots);
 				lwfree(weight_array);
-				SET_PARSER_ERROR(PARSER_ERROR_OTHER);
+				set_parser_error(PARSER_ERROR_OTHER);
 				return NULL;
 			}
 			if (!FP_EQUALS(weight_array[i], 1.0))
@@ -1121,7 +1123,7 @@ LWGEOM* wkt_parser_nurbscurve_new(double degree, POINTARRAY *points, POINTARRAY 
 			ptarray_free(points);
 			if (weight_array) lwfree(weight_array);
 			ptarray_free(knots);
-			SET_PARSER_ERROR(PARSER_ERROR_OTHER);
+			set_parser_error(PARSER_ERROR_OTHER);
 			return NULL;
 		}
 
@@ -1133,7 +1135,7 @@ LWGEOM* wkt_parser_nurbscurve_new(double degree, POINTARRAY *points, POINTARRAY 
 				if (weight_array) lwfree(weight_array);
 				ptarray_free(knots);
 				lwfree(knot_array);
-				SET_PARSER_ERROR(PARSER_ERROR_OTHER);
+				set_parser_error(PARSER_ERROR_OTHER);
 				return NULL;
 			}
 			knot_array[i] = p.x; /* Knot value is stored in X coordinate */
@@ -1146,7 +1148,7 @@ LWGEOM* wkt_parser_nurbscurve_new(double degree, POINTARRAY *points, POINTARRAY 
 				if (weight_array) lwfree(weight_array);
 				ptarray_free(knots);
 				lwfree(knot_array);
-				SET_PARSER_ERROR(PARSER_ERROR_OTHER);
+				set_parser_error(PARSER_ERROR_OTHER);
 				return NULL;
 			}
 		}
@@ -1161,7 +1163,7 @@ LWGEOM* wkt_parser_nurbscurve_new(double degree, POINTARRAY *points, POINTARRAY 
 		ptarray_free(points);
 		if (weight_array) lwfree(weight_array);
 		if (knot_array) lwfree(knot_array);
-		SET_PARSER_ERROR(PARSER_ERROR_OTHER);
+		set_parser_error(PARSER_ERROR_OTHER);
 		return NULL;
 	}
 	/* Deep-copied by constructor */
@@ -1193,7 +1195,7 @@ LWGEOM* wkt_parser_nurbscurve_empty(char *dimensionality)
 		FLAGS_GET_Z(flags), FLAGS_GET_M(flags));
 
 	if (!curve) {
-		SET_PARSER_ERROR(PARSER_ERROR_OTHER);
+		set_parser_error(PARSER_ERROR_OTHER);
 		return NULL;
 	}
 

@@ -3970,6 +3970,19 @@ int
 ptarray_contains_point_sphere(const POINTARRAY *pa, const POINT2D *pt_outside, const POINT2D *pt_to_test)
 { return ptarray_contains_point_sphere_full(pa, pt_outside, pt_to_test, NULL); }
 
+static inline void
+gbox_geocentric_init_corners(const GBOX *g, POINT3D corners[8])
+{
+	corners[0] = (POINT3D){g->xmin, g->ymin, g->zmin};
+	corners[1] = (POINT3D){g->xmax, g->ymin, g->zmin};
+	corners[2] = (POINT3D){g->xmin, g->ymax, g->zmin};
+	corners[3] = (POINT3D){g->xmax, g->ymax, g->zmin};
+	corners[4] = (POINT3D){g->xmin, g->ymin, g->zmax};
+	corners[5] = (POINT3D){g->xmax, g->ymin, g->zmax};
+	corners[6] = (POINT3D){g->xmin, g->ymax, g->zmax};
+	corners[7] = (POINT3D){g->xmax, g->ymax, g->zmax};
+}
+
 /*
  * Given a geodetic bounding volume, calculate a lon/lat bounding
  * box that should contain the original feature that gave rise to
@@ -3994,25 +4007,11 @@ gbox_geocentric_get_gbox_cartesian(const GBOX *gbox_geocentric, GBOX *gbox_plana
 		return LW_FALSE;
 	}
 
-#define CORNER_SET(ii, xx, yy, zz) \
-	{ \
-		corners[ii].x = gbox_geocentric->xx; \
-		corners[ii].y = gbox_geocentric->yy; \
-		corners[ii].z = gbox_geocentric->zz; \
-	}
-
 	/*
 	 * First find a "centered" vector to serve as the mid-point
 	 * of the input bounding volume.
 	 */
-	CORNER_SET(0, xmin, ymin, zmin);
-	CORNER_SET(1, xmax, ymin, zmin);
-	CORNER_SET(2, xmin, ymax, zmin);
-	CORNER_SET(3, xmax, ymax, zmin);
-	CORNER_SET(4, xmin, ymin, zmax);
-	CORNER_SET(5, xmax, ymin, zmax);
-	CORNER_SET(6, xmin, ymax, zmax);
-	CORNER_SET(7, xmax, ymax, zmax);
+	gbox_geocentric_init_corners(gbox_geocentric, corners);
 
 	/*
 	 * Normalize the volume corners
