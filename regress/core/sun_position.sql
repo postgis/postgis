@@ -94,8 +94,32 @@ FROM ST_SunPosition('SRID=4326;POINT(0 0)'::geometry, NULL::timestamptz);
 SELECT 'geog_empty', azimuth, altitude
 FROM ST_SunPosition('POINT EMPTY'::geography, '2024-06-21 12:00:00+00');
 
+SELECT 'geog_empty_poly', azimuth, altitude
+FROM ST_SunPosition('POLYGON EMPTY'::geography, '2024-06-21 12:00:00+00');
+
 SELECT 'geog_empty_mpoly', azimuth, altitude
 FROM ST_SunPosition('MULTIPOLYGON(EMPTY)'::geography, '2024-06-21 12:00:00+00');
+
+SELECT 'geog_degen_poly', azimuth, altitude
+FROM ST_SunPosition('POLYGON((1 2, 1 2, 1 2, 1 2))'::geography, '2024-06-21 12:00:00+00');
+
+SELECT 'geog_degen_member_and_valid_poly',
+       round(azimuth::numeric, 6) AS azimuth,
+       round(altitude::numeric, 6) AS altitude
+FROM ST_SunPosition(
+    ST_GeogFromText('MULTIPOLYGON(((27 53, 28 53, 28 54, 27 54, 27 53)), ((1 2, 1 2, 1 2, 1 2)))'),
+    '2024-06-21 10:00:00+00'
+);
+
+SELECT 'geog_degen_zero_point_ring_poly', azimuth, altitude
+FROM ST_SunPosition('0103000020E61000000100000000000000'::geography, '2024-06-21 12:00:00+00');
+
+SET client_min_messages TO WARNING;
+SELECT 'geog_degen_infinite_mpoly', azimuth, altitude
+FROM ST_SunPosition('0106000020E61000000100000001030000000100000005000000000000000000F07F000000000000F07F000000000000F07F000000000000F07F000000000000F07F000000000000F07F000000000000F07F000000000000F07F000000000000F07F000000000000F07F'::geography, '2024-06-21 12:00:00+00');
+SELECT 'geog_degen_infinite_3d_mpoly', azimuth, altitude
+FROM ST_SunPosition('01060000A0E61000000100000001030000800100000005000000000000000000F07F000000000000F07F000000000000F03F000000000000F07F000000000000F07F000000000000F03F000000000000F07F000000000000F07F000000000000F03F000000000000F07F000000000000F07F000000000000F03F000000000000F07F000000000000F07F000000000000F03F'::geography, '2024-06-21 12:00:00+00');
+RESET client_min_messages;
 
 SELECT 'geog_null', azimuth, altitude
 FROM ST_SunPosition(NULL::geography, '2024-06-21 12:00:00+00');

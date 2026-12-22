@@ -23,6 +23,7 @@
  **********************************************************************/
 
 #include <math.h>
+#include "../postgis_config.h"
 #include "CUnit/Basic.h"
 #include "cu_tester.h"
 #include "liblwgeom.h"
@@ -264,6 +265,7 @@ test_lwproj_celestial_body(void)
 {
 	LWPROJ *pj;
 
+#if POSTGIS_PROJ_VERSION >= 80100
 	pj = lwproj_from_str("EPSG:4326", "EPSG:4326");
 	CU_ASSERT_PTR_NOT_NULL_FATAL(pj);
 	CU_ASSERT_EQUAL(pj->source_celestial_body, LW_CELESTIAL_EARTH);
@@ -278,6 +280,8 @@ test_lwproj_celestial_body(void)
 	proj_destroy(pj->pj);
 	lwfree(pj);
 
+#if POSTGIS_PROJ_VERSION >= 90200
+	/* PROJ 9.2+ resolves celestial bodies from ellipsoid parameters in PROJ strings. */
 	pj = lwproj_from_str("+proj=longlat +a=3396190 +b=3376200 +no_defs",
 			     "+proj=longlat +a=3396190 +b=3376200 +no_defs");
 	CU_ASSERT_PTR_NOT_NULL_FATAL(pj);
@@ -300,6 +304,15 @@ test_lwproj_celestial_body(void)
 	CU_ASSERT_STRING_EQUAL(pj->source_celestial_body_name, "Jupiter");
 	proj_destroy(pj->pj);
 	lwfree(pj);
+#endif
+#else
+	pj = lwproj_from_str("EPSG:4326", "EPSG:4326");
+	CU_ASSERT_PTR_NOT_NULL_FATAL(pj);
+	CU_ASSERT_EQUAL(pj->source_celestial_body, LW_CELESTIAL_UNKNOWN);
+	CU_ASSERT_STRING_EQUAL(pj->source_celestial_body_name, "unknown");
+	proj_destroy(pj->pj);
+	lwfree(pj);
+#endif
 
 	/* Non-null transform leaves celestial body unknown */
 	pj = lwproj_from_str("EPSG:4326", "EPSG:3857");

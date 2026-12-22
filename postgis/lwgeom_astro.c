@@ -237,10 +237,25 @@ astro_resolve_geog_lonlat(FunctionCallInfo fcinfo,
 	*body_out = body;
 
 	lwgeom = lwgeom_from_gserialized(g);
+	if (!lwgeom || lwgeom_is_empty(lwgeom))
+	{
+		if (lwgeom)
+			lwgeom_free(lwgeom);
+		PG_FREE_IF_COPY(g, 0);
+		return false;
+	}
+
 	snprintf(caller, sizeof(caller), "%s(geography)", fn_name);
 	centroid = geography_centroid_point(lwgeom, true, caller);
 	lwgeom_free(lwgeom);
 	PG_FREE_IF_COPY(g, 0);
+
+	if (!centroid || lwpoint_is_empty(centroid))
+	{
+		if (centroid)
+			lwpoint_free(centroid);
+		return false;
+	}
 
 	return astro_extract_point_lonlat(centroid, srid, body, fn_name, lon_out, lat_out);
 }

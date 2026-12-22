@@ -22,7 +22,7 @@ BEGIN
             PERFORM ST_GeomFromGML(bad_gml);
         EXCEPTION WHEN OTHERS THEN
             GET STACKED DIAGNOSTICS error_message = MESSAGE_TEXT;
-            IF error_message = 'invalid GML representation' THEN
+            IF error_message = 'lwgeom_from_gml_opts: invalid GML representation' THEN
                 rejected := rejected + 1;
             ELSE
                 RAISE;
