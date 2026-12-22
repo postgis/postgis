@@ -1,0 +1,53 @@
+equinox_0_0|85.387342|88.171406
+solstice_jun_0_0|1.109890|66.565097
+solstice_dec_0_0|180.967534|66.564904
+minsk_jun21|174.731823|59.448137
+keda_20250130|216.814488|22.433189
+sydney_dec21|351.534302|79.467991
+minsk_midnight|351.793213|-56.961211
+geom_poly_matches_point|t
+geom_3857_matches_4326|t
+geog_point_matches_geom|t
+geog_idl_multipoint|t
+geog_polygon|174.555980|59.863745
+geog_4269|t
+geom_empty||
+geom_coll_empty||
+geom_null||
+geom_null_ts||
+geog_empty||
+geog_empty_mpoly||
+geog_null||
+ERROR:  ST_SunPosition: input geometry has unknown (0) SRID
+ERROR:  ST_SunPosition: timestamp cannot be infinite
+ERROR:  ST_SunPosition: timestamp cannot be infinite
+ERROR:  ST_SunPosition: timestamp cannot be infinite
+ERROR:  ST_SunPosition: coordinates out of valid geographic range (lon=0, lat=91)
+moon_keda_full_1930|72.4855|20.1243|0.9973
+moon_keda_full_0100|162.2608|73.5275|0.9983
+moon_new_20250129|191.5793|67.6911|0.0011
+moon_first_quarter_20250106|277.9796|-1.5709|0.5011
+moon_geom_utm_matches_4326|t
+moon_geog_matches_geom|t
+moon_geog_idl_multipoint|t
+moon_geom_empty|||
+moon_geog_empty|||
+moon_geom_null|||
+moon_geog_null|||
+ERROR:  ST_MoonPosition: input geometry has unknown (0) SRID
+ERROR:  ST_MoonPosition: timestamp cannot be infinite
+ERROR:  ST_MoonPosition: timestamp cannot be infinite
+mars_20000106|191.039051|-64.261757
+mars_20040103|179.993795|-61.939600
+mars_geog_matches_geom|t
+moon_apollo11|88.818910|10.695189
+moon_tycho|22.428777|45.866073
+moon_geog_matches_geom|t
+mars_projected_north_polar|t
+moon_projected_south_polar|t
+ERROR:  ST_SunPosition: celestial body 'Jupiter' (SRID 104908) is not supported; supported bodies are Earth, Moon, and Mars
+ERROR:  ST_SunPosition: celestial body 'Jupiter' (SRID 104908) is not supported; supported bodies are Earth, Moon, and Mars
+ERROR:  ST_MoonPosition: celestial body 'Mars' (SRID 104905) is not supported; only Earth spatial reference systems are supported
+ERROR:  ST_MoonPosition: celestial body 'Mars' (SRID 104905) is not supported; only Earth spatial reference systems are supported
+ERROR:  ST_MoonPosition: celestial body 'Moon' (SRID 104903) is not supported; only Earth spatial reference systems are supported
+ERROR:  ST_MoonPosition: celestial body 'Moon' (SRID 104903) is not supported; only Earth spatial reference systems are supported

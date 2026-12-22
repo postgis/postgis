@@ -37,3 +37,5 @@ void geography_cluster_check_tolerance(double tolerance, const double *previous)
 GSERIALIZED *postgis_valid_typmod(GSERIALIZED *gser, int32_t typmod);
 /* Check that the type is legal in geography (no curves please!) */
 void geography_valid_type(uint8_t type);
+/* Compute centroid point for a geography geometry (NULL if empty/degenerate) */
+LWPOINT *geography_centroid_point(const LWGEOM *lwgeom, bool use_spheroid, const char *caller);

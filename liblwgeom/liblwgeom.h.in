@@ -38,6 +38,14 @@
 
 #include "proj.h"
 
+typedef enum {
+	LW_CELESTIAL_UNKNOWN = 0,
+	LW_CELESTIAL_EARTH,
+	LW_CELESTIAL_MOON,
+	LW_CELESTIAL_MARS,
+	LW_CELESTIAL_OTHER
+} LWCelestialBody;
+
 /* For PROJ6 we cache several extra values to avoid calls to proj_get_source_crs
  * or proj_get_target_crs since those are very costly
  */
@@ -50,6 +58,9 @@ typedef struct LWPROJ
 
     /* Source crs is geographic: Used in geography calls (source srid == dst srid) */
     uint8_t source_is_latlong;
+    /* Source crs celestial body: populated on null-transforms (source srid == dst srid) */
+    uint8_t source_celestial_body; /* LWCelestialBody */
+    char source_celestial_body_name[32];
     /* Source ellipsoid parameters */
     double source_semi_major_metre;
     double source_semi_minor_metre;
@@ -2809,6 +2820,62 @@ int * lwgeom_cluster_kmeans(const LWGEOM **geoms, uint32_t n, uint32_t k, double
 extern POINTARRAY* lwnurbscurve_get_control_points(const LWNURBSCURVE *curve);
 extern LWPOINT* lwnurbscurve_evaluate(const LWNURBSCURVE *curve, double t);
 extern LWLINE* lwnurbscurve_to_linestring(const LWNURBSCURVE *curve, uint32_t num_segments);
+
+/**
+ * Compute solar azimuth and altitude (elevation) using the NOAA / Meeus algorithm.
+ *
+ * @param lon_deg Longitude in degrees (east positive)
+ * @param lat_deg Latitude in degrees (north positive, [-90, 90])
+ * @param unix_time_sec Seconds since 1970-01-01T00:00:00Z
+ * @param azimuth_deg Output azimuth in degrees clockwise from true North [0, 360)
+ * @param altitude_deg Output altitude in degrees above horizon (with NOAA refraction)
+ * @return LW_SUCCESS on valid inputs, LW_FAILURE on invalid/non-finite inputs
+ */
+extern int lw_sun_position(double lon_deg, double lat_deg, double unix_time_sec,
+			   double *azimuth_deg, double *altitude_deg);
+
+/**
+ * Compute solar azimuth and altitude on Mars using the NASA GISS Mars24 /
+ * Allison & McEwen (2000) ephemeris (no atmospheric refraction).
+ *
+ * @param lon_deg Longitude in degrees (east positive)
+ * @param lat_deg Latitude in degrees (north positive, [-90, 90])
+ * @param unix_time_sec Seconds since 1970-01-01T00:00:00Z
+ * @param azimuth_deg Output azimuth in degrees clockwise from true North [0, 360)
+ * @param altitude_deg Output geometric altitude in degrees above horizon
+ * @return LW_SUCCESS on valid inputs, LW_FAILURE on invalid/non-finite inputs
+ */
+extern int lw_sun_position_mars(double lon_deg, double lat_deg, double unix_time_sec,
+				double *azimuth_deg, double *altitude_deg);
+
+/**
+ * Compute solar azimuth and altitude on the Moon using the Meeus Ch. 53
+ * selenographic subsolar ephemeris with physical libration (no atmospheric refraction).
+ *
+ * @param lon_deg Longitude in degrees (east positive)
+ * @param lat_deg Latitude in degrees (north positive, [-90, 90])
+ * @param unix_time_sec Seconds since 1970-01-01T00:00:00Z
+ * @param azimuth_deg Output azimuth in degrees clockwise from true North [0, 360)
+ * @param altitude_deg Output geometric altitude in degrees above horizon
+ * @return LW_SUCCESS on valid inputs, LW_FAILURE on invalid/non-finite inputs
+ */
+extern int lw_sun_position_moon(double lon_deg, double lat_deg, double unix_time_sec,
+				double *azimuth_deg, double *altitude_deg);
+
+/**
+ * Compute lunar topocentric azimuth, altitude, and illuminated disk fraction
+ * using the Meeus Ch. 47/48 periodic series with horizontal parallax and NOAA refraction.
+ *
+ * @param lon_deg Longitude in degrees (east positive)
+ * @param lat_deg Latitude in degrees (north positive, [-90, 90])
+ * @param unix_time_sec Seconds since 1970-01-01T00:00:00Z
+ * @param azimuth_deg Output azimuth in degrees clockwise from true North [0, 360)
+ * @param altitude_deg Output apparent altitude in degrees above horizon
+ * @param illumination Output illuminated fraction of lunar disk in [0.0, 1.0]
+ * @return LW_SUCCESS on valid inputs, LW_FAILURE on invalid/non-finite inputs
+ */
+extern int lw_moon_position(double lon_deg, double lat_deg, double unix_time_sec,
+			    double *azimuth_deg, double *altitude_deg, double *illumination);
 
 #include "lwinline.h"
 

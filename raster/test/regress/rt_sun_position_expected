@@ -1,0 +1,20 @@
+rast_sunpos_matches_geom|216.814488|22.433189|t
+rast_sunpos_3857|t
+rast_hillshade_lateral|97.2871
+rast_sunpos_empty||
+rast_sunpos_null||
+rast_sunpos_null_ts||
+ERROR:  ST_SunPosition: input geometry has unknown (0) SRID
+ERROR:  ST_SunPosition: timestamp cannot be infinite
+rast_moonpos_matches_geom|72.4855|20.1243|0.9973|t
+rast_moonpos_32638|t
+rast_moonpos_empty|||
+rast_moonpos_null|||
+ERROR:  ST_MoonPosition: input geometry has unknown (0) SRID
+ERROR:  ST_MoonPosition: timestamp cannot be infinite
+rast_mars_sunpos|191.039051|-64.261757|t
+rast_moon_sunpos|88.818910|10.695189|t
+rast_moon_projected|t
+ERROR:  ST_SunPosition: celestial body 'Jupiter' (SRID 104908) is not supported; supported bodies are Earth, Moon, and Mars
+ERROR:  ST_MoonPosition: celestial body 'Mars' (SRID 104905) is not supported; only Earth spatial reference systems are supported
+ERROR:  ST_MoonPosition: celestial body 'Moon' (SRID 104903) is not supported; only Earth spatial reference systems are supported

@@ -52,6 +52,8 @@ typedef struct srs_precision {
 /* Prototypes */
 int lwproj_lookup(int32_t srid_from, int32_t srid_to, LWPROJ **pj);
 int lwproj_is_latlong(const LWPROJ *pj);
+LWCelestialBody srid_celestial_body(int32_t srid, const char **body_name_out);
+int srid_to_geographic_point(int32_t srid, LWCelestialBody body, LWPOINT *pt);
 int spheroid_init_from_srid(int32_t srid, SPHEROID *s);
 void srid_check_latlong(int32_t srid);
 srs_precision srid_axis_precision(int32_t srid, int precision);

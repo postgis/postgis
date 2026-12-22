@@ -4886,6 +4886,55 @@ CREATE OR REPLACE FUNCTION st_hillshade(
 	AS $$ SELECT @extschema@._st_hillshade($1, $2, $3, $4, $5, $6, $7, $8) $$
 	LANGUAGE 'sql' IMMUTABLE PARALLEL SAFE;
 
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION st_sunposition(
+	rast raster,
+	ts timestamptz,
+	OUT azimuth double precision,
+	OUT altitude double precision
+)
+	AS $$
+	BEGIN
+		IF NOT isfinite(ts) THEN
+			RAISE EXCEPTION 'ST_SunPosition: timestamp cannot be infinite';
+		END IF;
+		IF @extschema@.ST_IsEmpty(rast) THEN
+			RETURN;
+		END IF;
+		SELECT s.azimuth, s.altitude
+		INTO azimuth, altitude
+		FROM @extschema@.ST_SunPosition(
+			@extschema@.ST_Centroid(@extschema@.ST_Envelope(rast)),
+			ts
+		) AS s;
+	END;
+	$$ LANGUAGE 'plpgsql' IMMUTABLE STRICT PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION st_moonposition(
+	rast raster,
+	ts timestamptz,
+	OUT azimuth double precision,
+	OUT altitude double precision,
+	OUT illumination double precision
+)
+	AS $$
+	BEGIN
+		IF NOT isfinite(ts) THEN
+			RAISE EXCEPTION 'ST_MoonPosition: timestamp cannot be infinite';
+		END IF;
+		IF @extschema@.ST_IsEmpty(rast) THEN
+			RETURN;
+		END IF;
+		SELECT m.azimuth, m.altitude, m.illumination
+		INTO azimuth, altitude, illumination
+		FROM @extschema@.ST_MoonPosition(
+			@extschema@.ST_Centroid(@extschema@.ST_Envelope(rast)),
+			ts
+		) AS m;
+	END;
+	$$ LANGUAGE 'plpgsql' IMMUTABLE STRICT PARALLEL SAFE;
+
 -----------------------------------------------------------------------
 -- ST_TPI
 -----------------------------------------------------------------------

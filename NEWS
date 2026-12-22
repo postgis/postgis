@@ -84,6 +84,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * New Features *
 
+ - GT-1629, Add ST_SunPosition (Earth, Moon, and Mars SRIDs) and
+          ST_MoonPosition (Earth SRIDs) for geometry, geography, and raster
+          returning solar/lunar azimuth, altitude, and lunar illumination
+          fraction (requires PROJ 8.1.0+) (Darafei Praliaskouski)
  - GT-1628, [raster] Add ST_Composite aggregate to composite aligned raster
           layers in ORDER BY order with blend modes, opacity, and feathering
           (Darafei Praliaskouski)

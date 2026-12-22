@@ -562,6 +562,100 @@ lwproj_is_latlong(const LWPROJ *pj)
 	return pj->source_is_latlong;
 }
 
+LWCelestialBody
+srid_celestial_body(int32_t srid, const char **body_name_out)
+{
+	LWPROJ *pj;
+	if (srid == WGS84_SRID)
+	{
+		if (body_name_out)
+			*body_name_out = "Earth";
+		return LW_CELESTIAL_EARTH;
+	}
+	if (srid == SRID_UNKNOWN)
+	{
+		if (body_name_out)
+			*body_name_out = "unknown";
+		return LW_CELESTIAL_UNKNOWN;
+	}
+	if (lwproj_lookup(srid, srid, &pj) == LW_FAILURE)
+	{
+		if (body_name_out)
+			*body_name_out = "unknown";
+		return LW_CELESTIAL_UNKNOWN;
+	}
+	if (body_name_out)
+		*body_name_out = pj->source_celestial_body_name;
+	return (LWCelestialBody)pj->source_celestial_body;
+}
+
+int
+srid_to_geographic_point(int32_t srid, LWCelestialBody body, LWPOINT *pt)
+{
+	if (!pt || lwpoint_is_empty(pt))
+		return LW_SUCCESS;
+
+	if (body == LW_CELESTIAL_EARTH)
+	{
+		LWPROJ *pj = NULL;
+		if (srid == WGS84_SRID)
+			return LW_SUCCESS;
+		if (lwproj_lookup(srid, WGS84_SRID, &pj) == LW_FAILURE)
+			return LW_FAILURE;
+		return lwgeom_transform(lwpoint_as_lwgeom(pt), pj);
+	}
+
+	if (body == LW_CELESTIAL_MOON || body == LW_CELESTIAL_MARS)
+	{
+		LWPROJ *self_pj = NULL;
+		PJ_CONTEXT *ctx;
+		PJ *src;
+		PJ *geog;
+		PJ *tr;
+		PJ *trn;
+		LWPROJ tmp_pj;
+		int ret;
+
+		if (lwproj_lookup(srid, srid, &self_pj) == LW_FAILURE)
+			return LW_FAILURE;
+		if (lwproj_is_latlong(self_pj))
+			return LW_SUCCESS;
+
+		ctx = pgis_proj_context_for_role(pgis_proj_can_read_server_files());
+		src = proj_get_source_crs(ctx, self_pj->pj);
+		if (!src)
+			return LW_FAILURE;
+
+		geog = proj_crs_get_geodetic_crs(ctx, src);
+		if (!geog)
+		{
+			proj_destroy(src);
+			return LW_FAILURE;
+		}
+
+		tr = proj_create_crs_to_crs_from_pj(ctx, src, geog, NULL, NULL);
+		proj_destroy(geog);
+		proj_destroy(src);
+		if (!tr)
+			return LW_FAILURE;
+
+		trn = proj_normalize_for_visualization(ctx, tr);
+		if (!trn)
+			trn = tr;
+		else if (trn != tr)
+			proj_destroy(tr);
+
+		memset(&tmp_pj, 0, sizeof(tmp_pj));
+		tmp_pj.pj = trn;
+		tmp_pj.pipeline_is_forward = true;
+		ret = lwgeom_transform(lwpoint_as_lwgeom(pt), &tmp_pj);
+		proj_destroy(trn);
+		return ret;
+	}
+
+	return LW_FAILURE;
+}
+
 static int
 srid_is_latlong(int32_t srid)
 {

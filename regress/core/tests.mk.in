@@ -14,6 +14,7 @@
 
 POSTGIS_PGSQL_VERSION=@POSTGIS_PGSQL_VERSION@
 POSTGIS_GEOS_VERSION=@POSTGIS_GEOS_VERSION@
+POSTGIS_PROJ_VERSION=@POSTGIS_PROJ_VERSION@
 HAVE_JSON=@HAVE_JSON@
 HAVE_SPGIST=@HAVE_SPGIST@
 INTERRUPTTESTS=@INTERRUPTTESTS@
@@ -263,6 +264,11 @@ ifeq ($(HAVE_PROTOBUF),yes)
 		$(top_srcdir)/regress/core/mvt \
 		$(top_srcdir)/regress/core/mvt_jsonb \
 		$(top_srcdir)/regress/core/geobuf
+endif
+
+ifeq ($(shell expr "$(POSTGIS_PROJ_VERSION)" ">=" 80100),1)
+	TESTS += \
+		$(top_srcdir)/regress/core/sun_position
 endif
 
 # This Linux-only test reads the backend's /proc RSS. Opt in only on a Linux
