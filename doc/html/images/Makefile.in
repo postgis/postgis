@@ -78,9 +78,6 @@ ifneq ($(have_visual_examples),)
 		embedded_tmpdir=; \
 		converter_source="$$source"; \
 		pattern="(xlink:)?href=['\"]data:image/[^;]+;base64,"; \
-		if test "$$rasterizer" = rsvg; then \
-			pattern="(xlink:)?href=['\"]data:image/webp;base64,"; \
-		fi; \
 		if grep -Eq "$$pattern" "$$source"; then \
 			embedded_tmpdir=$$(mktemp -d "$${TMPDIR:-/tmp}/postgis-visual-svg.XXXXXX"); \
 			converter_source="$$embedded_tmpdir/$$name.svg"; \

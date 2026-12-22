@@ -104,4 +104,27 @@ SELECT 'negative max' FROM topology._RepairPlanFaces('rp', ARRAY[1], NULL, -1);
 SELECT 'no edge' FROM topology._RepairPlanFaces('rp', ARRAY[99999]::bigint[]);
 SELECT 'empty' , count(*) FROM topology._RepairPlanFaces('rp', ARRAY[]::bigint[]);
 
+-- Subtransaction unwind inside PL/pgSQL must restore be_data state immediately
+DO $$
+DECLARE
+  x int;
+BEGIN
+  BEGIN
+    PERFORM * FROM topology._RepairPlanFaces('nonexistent', ARRAY[1]::bigint[]);
+  EXCEPTION WHEN OTHERS THEN
+    RAISE WARNING 'caught repairplanfaces: %', SQLERRM;
+  END;
+  BEGIN
+    PERFORM topology.GetFaceContainingPoint('nonexistent_gfcp', 'POINT(0 0)');
+  EXCEPTION WHEN OTHERS THEN
+    RAISE WARNING 'caught getfacecontainingpoint: %', SQLERRM;
+  END;
+  BEGIN
+    x := topology.GetTopologyId('nonexistent_topo');
+  EXCEPTION WHEN OTHERS THEN
+    RAISE WARNING 'caught gettopologyid: %', SQLERRM;
+  END;
+  x := topology.GetTopologyId('nonexistent_topo2');
+END $$;
+
 SELECT NULL FROM topology.DropTopology('rp');

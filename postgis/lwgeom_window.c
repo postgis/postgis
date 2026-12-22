@@ -121,6 +121,23 @@ read_geos_from_partition(WindowObject win_obj, uint32_t i, bool* is_null)
 	return gg;
 }
 
+typedef struct {
+	MemoryContextCallback cb;
+	struct DBSCANIndex *index;
+} DBSCANIndexGuard;
+
+static void
+dbscan_index_guard_cleanup(void *arg)
+{
+	DBSCANIndexGuard *guard = (DBSCANIndexGuard *)arg;
+
+	if (guard->index)
+	{
+		dbscan_index_destroy(guard->index);
+		guard->index = NULL;
+	}
+}
+
 /* Release GEOS allocations if a PostgreSQL error interrupts clustering. */
 static int
 pgis_union_dbscan(LWGEOM **geoms,
@@ -130,18 +147,22 @@ pgis_union_dbscan(LWGEOM **geoms,
 		  uint32_t minpoints,
 		  uint8_t **in_a_cluster)
 {
-	struct DBSCANIndex *index = dbscan_index_create();
-	volatile int result;
+	struct DBSCANIndex *index;
+	DBSCANIndexGuard *guard;
+	int result;
 
-	PG_TRY();
-	{
-		result = union_dbscan_with_index(index, geoms, ngeoms, uf, tolerance, minpoints, in_a_cluster);
-	}
-	PG_FINALLY();
-	{
-		dbscan_index_destroy(index);
-	}
-	PG_END_TRY();
+	guard = palloc(sizeof(*guard));
+	guard->cb.func = dbscan_index_guard_cleanup;
+	guard->cb.arg = guard;
+	guard->index = NULL;
+	MemoryContextRegisterResetCallback(CurrentMemoryContext, &guard->cb);
+
+	index = dbscan_index_create();
+	guard->index = index;
+
+	result = union_dbscan_with_index(index, geoms, ngeoms, uf, tolerance, minpoints, in_a_cluster);
+	guard->index = NULL;
+	dbscan_index_destroy(index);
 
 	return result;
 }

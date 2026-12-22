@@ -55,3 +55,7 @@ ERROR:  edge and face id arrays cannot contain NULL elements or -922337203685477
 ERROR:  max_edges cannot be negative
 ERROR:  _lwt_repair_close: Cannot plan face repair around non-existent edge 99999
 empty|0
+WARNING:  caught repairplanfaces: lwt_LoadTopology: No topology with name "nonexistent" in topology.topology
+WARNING:  caught getfacecontainingpoint: lwt_LoadTopology: SQL/MM Spatial exception - invalid topology name
+WARNING:  caught gettopologyid: Topology 'nonexistent_topo' does not exist
+ERROR:  Topology 'nonexistent_topo2' does not exist

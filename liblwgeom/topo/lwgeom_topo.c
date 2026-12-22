@@ -20101,13 +20101,17 @@ _lwt_AddLine(LWT_TOPOLOGY *topo,
 			continue;
 
 		if (!res.edge_id)
+		{
 			LWDEBUGF(1, "Component %" PRIu64 " of split line collapsed", work_steps - 1);
+		}
 		else
+		{
 			LWDEBUGF(1,
 				 "Component %" PRIu64 " of split line is %s edge %" LWTFMT_ELEMID,
 				 work_steps - 1,
 				 res.forward ? "forward" : "backward",
 				 res.edge_id);
+		}
 
 		if (res.edge_id)
 		{
