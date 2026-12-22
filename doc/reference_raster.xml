@@ -4842,10 +4842,122 @@ SELECT x, y, val,geom
                     <xref linkend="RT_ST_PixelAsPolygons"/>,
                     <xref linkend="RT_ST_PixelAsPoint"/>,
                     <xref linkend="RT_ST_PixelAsPoints"/>,
-                    <xref linkend="RT_ST_PixelAsCentroid"/>
+                    <xref linkend="RT_ST_PixelAsCentroid"/>,
+                    <xref linkend="RT_ST_PixelTable"/>
                 </para>
             </refsection>
 
+        </refentry>
+
+        <refentry xml:id="RT_ST_PixelTable">
+            <refnamediv>
+                <refname>ST_PixelTable</refname>
+                <refpurpose>
+                    Returns a row for each pixel of aligned raster bands containing 1-based raster coordinates and an array of band values.
+                </refpurpose>
+            </refnamediv>
+            <refsynopsisdiv>
+                <funcsynopsis>
+                    <funcprototype>
+                        <funcdef>table(x integer, y integer, vals double precision[]) <function>ST_PixelTable</function></funcdef>
+                        <paramdef><type>rastbandarg[] </type> <parameter>rastbandargset</parameter></paramdef>
+                        <paramdef choice="opt"><type>text </type> <parameter>extenttype=INTERSECTION</parameter></paramdef>
+                        <paramdef choice="opt"><type>boolean </type> <parameter>exclude_nodata_value=TRUE</parameter></paramdef>
+                    </funcprototype>
+                </funcsynopsis>
+            </refsynopsisdiv>
+
+            <refsection>
+                <title>Description</title>
+                <para>
+                    Streams aligned pixel samples across one or more raster bands as rows of
+                    <varname>(x, y, vals)</varname> without constructing pixel geometries.
+                    <varname>x</varname> and <varname>y</varname> are 1-based column and row
+                    coordinates in the output grid determined by <varname>extenttype</varname>
+                    (<varname>INTERSECTION</varname>, <varname>UNION</varname>,
+                    <varname>FIRST</varname>, <varname>SECOND</varname>, or
+                    <varname>LAST</varname>). <varname>vals</varname> is a 1-based
+                    <varname>double precision[]</varname> array whose <varname>i</varname>-th
+                    element holds the pixel value from the <varname>i</varname>-th entry of
+                    <varname>rastbandargset</varname>.
+                </para>
+                <para>
+                    All non-empty input rasters must share the same alignment and SRID.
+                    When <varname>exclude_nodata_value</varname> is <varname>TRUE</varname> (default),
+                    any pixel where at least one input band is NODATA, missing, or outside its
+                    band extent is omitted. When <varname>exclude_nodata_value</varname> is
+                    <varname>FALSE</varname>, those missing positions appear as
+                    <varname>NULL</varname> elements in <varname>vals</varname>.
+                </para>
+
+                <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+            </refsection>
+
+            <refsection>
+                <title>Examples</title>
+                <para>
+                    Sample an elevation band together with 3-band RGB orthoimagery and use
+                    <function>percentile_cont</function> and <function>regr_slope</function>
+                    to build a data-driven <xref linkend="RT_ST_ColorMap"/> palette.
+                </para>
+                <programlisting language="sql">
+WITH scene AS (
+    SELECT
+        ST_MapAlgebra(
+            ST_AddBand(ST_MakeEmptyRaster(4, 2, 0, 0, 1, -1, 0, 0, 0), 1, '32BF', 0, -9999),
+            1, '32BF', '([rast.y] - 1) * 4 + [rast.x]'
+        ) AS dem,
+        ST_AddBand(
+            ST_AddBand(
+                ST_MapAlgebra(
+                    ST_AddBand(ST_MakeEmptyRaster(4, 2, 0, 0, 1, -1, 0, 0, 0), 1, '8BUI', 0),
+                    1, '8BUI', 'least(255, 20 + 25 * (([rast.y] - 1) * 4 + [rast.x]))'
+                ),
+                2, '8BUI', 140, 0
+            ),
+            3, '8BUI', 90, 0
+        ) AS ortho
+),
+stats AS (
+    SELECT
+        regr_slope(p.vals[2], p.vals[1]) AS red_slope,
+        percentile_cont(0.5) WITHIN GROUP (ORDER BY p.vals[1]) AS z_med,
+        percentile_cont(0.5) WITHIN GROUP (ORDER BY p.vals[2]) AS r_med,
+        percentile_cont(0.5) WITHIN GROUP (ORDER BY p.vals[3]) AS g_med,
+        percentile_cont(0.5) WITHIN GROUP (ORDER BY p.vals[4]) AS b_med
+    FROM scene,
+    LATERAL ST_PixelTable(
+        ARRAY[ROW(dem, 1), ROW(ortho, 1), ROW(ortho, 2), ROW(ortho, 3)]::rastbandarg[]
+    ) AS p
+)
+SELECT
+    round(stats.red_slope::numeric, 2) AS red_slope,
+    ST_NumBands(
+        ST_ColorMap(
+            scene.dem,
+            1,
+            format(
+                E'0%% 0 0 0 255\n%s %s %s %s 255\n100%% 255 255 255 255',
+                stats.z_med,
+                round(stats.r_med)::int,
+                round(stats.g_med)::int,
+                round(stats.b_med)::int
+            )
+        )
+    ) AS rgba_bands
+FROM scene, stats;</programlisting>
+            </refsection>
+
+            <refsection>
+                <title>See Also</title>
+                <para>
+                    <xref linkend="rastbandarg"/>,
+                    <xref linkend="RT_ST_MapAlgebra_expr"/>,
+                    <xref linkend="RT_ST_PixelAsCentroids"/>,
+                    <xref linkend="RT_ST_DumpValues"/>,
+                    <xref linkend="RT_ST_ColorMap"/>
+                </para>
+            </refsection>
         </refentry>
 
         <refentry xml:id="RT_ST_Value">
@@ -12300,7 +12412,7 @@ FROM test;</programlisting>
                 <refnamediv>
                     <refname>ST_MapAlgebra (expression version)</refname>
                     <refpurpose>
-                        Expression version - Returns a one-band raster given one or two input rasters, band indexes and one or more user-specified SQL expressions.
+                        Expression version - Returns a one-band raster given one or more input rasters, band indexes and user-specified SQL expressions.
                     </refpurpose>
                 </refnamediv>
 
@@ -12350,6 +12462,15 @@ FROM test;</programlisting>
                             <paramdef choice="opt"><type>double precision </type> <parameter>nodatanodataval=NULL</parameter></paramdef>
                         </funcprototype>
 
+                        <funcprototype>
+                            <funcdef>raster <function>ST_MapAlgebra</function></funcdef>
+                            <paramdef><type>rastbandarg[] </type> <parameter>rastbandargset</parameter></paramdef>
+                            <paramdef><type>text </type> <parameter>pixeltype</parameter></paramdef>
+                            <paramdef><type>text </type> <parameter>expression</parameter></paramdef>
+                            <paramdef choice="opt"><type>text </type> <parameter>extenttype=FIRST</parameter></paramdef>
+                            <paramdef choice="opt"><type>text </type> <parameter>nodataexpr=NULL</parameter></paramdef>
+                        </funcprototype>
+
                     </funcsynopsis>
                 </refsynopsisdiv>
 
@@ -12357,9 +12478,10 @@ FROM test;</programlisting>
                     <title>Description</title>
 
                     <para>
-                        Expression version - Returns a one-band raster given one or two input rasters, band indexes and one or more user-specified SQL expressions.
+                        Expression version - Returns a one-band raster given one or more input rasters, band indexes and user-specified SQL expressions.
                     </para>
 
+                    <para role="availability" conformance="3.8.0">Availability: 3.8.0 — Added <varname>rastbandarg[]</varname> N-raster expression overload.</para>
                     <para role="availability" conformance="2.1.0">Availability: 2.1.0</para>
                 </refsection>
 
@@ -12519,6 +12641,44 @@ FROM test;</programlisting>
                 </refsection>
 
                 <refsection>
+                    <title>Description: Variant 5 (N rasters)</title>
+
+                    <para>
+                        Applies a PostgreSQL SQL expression across all <varname>N</varname>
+                        bands listed in <varname>rastbandargset</varname>. All non-empty
+                        input rasters must share the same alignment and SRID, and the output
+                        grid covers the extent selected by <varname>extenttype</varname>
+                        (<varname>FIRST</varname> by default, or <varname>SECOND</varname>,
+                        <varname>LAST</varname>, <varname>INTERSECTION</varname>,
+                        <varname>UNION</varname>).
+                    </para>
+
+                    <para>
+                        When all <varname>N</varname> input bands have non-NODATA values at a
+                        pixel, <varname>expression</varname> is evaluated. When any input band
+                        is NODATA, missing, or outside its extent, <varname>nodataexpr</varname>
+                        is evaluated if provided (with <varname>NULL</varname> bound to any
+                        missing band placeholder); otherwise the output pixel becomes NODATA.
+                    </para>
+
+                    <itemizedlist>
+                        <listitem><para>Keywords permitted in <varname>expression</varname> and <varname>nodataexpr</varname></para>
+                         <orderedlist>
+                            <listitem>
+                                <para><varname>[rast1]</varname> .. <varname>[rastN]</varname>, <varname>[rast1.val]</varname> .. <varname>[rastN.val]</varname> - Pixel value of input raster <varname>1..N</varname> (<varname>[rast]</varname> and <varname>[rast.val]</varname> alias <varname>[rast1]</varname>)</para>
+                            </listitem>
+                            <listitem>
+                                <para><varname>[rast1.x]</varname> .. <varname>[rastN.x]</varname>, <varname>[rast1.y]</varname> .. <varname>[rastN.y]</varname> - 1-based pixel column and row in input raster <varname>1..N</varname></para>
+                            </listitem>
+                            <listitem>
+                                <para><varname>[rast.x]</varname>, <varname>[rast.y]</varname> - 1-based pixel column and row in the output raster</para>
+                            </listitem>
+                         </orderedlist>
+                        </listitem>
+                    </itemizedlist>
+                </refsection>
+
+                <refsection>
                     <title>Examples</title>
                     <para>Variants 1 and 2.</para>
 
@@ -12585,12 +12745,36 @@ WHERE t1.rid = 1
                 <para>The expression increases band 1 values; compare the result with the source photo.</para>
 <programlisting language="sql">WITH source AS (SELECT :visual_fixture_apple rast), result AS (SELECT rast, ST_MapAlgebra(rast, 1, NULL, 'LEAST(255, [rast] * 1.15)') changed FROM source) SELECT ST_AsPNG(rast) AS "source photo", ST_AsPNG(changed) AS "band 1 x 1.15" FROM result;</programlisting>
 <screen role="visual-primary">PNG image, 199 x 140 pixels | PNG image, 199 x 140 pixels</screen>
+
+                    <para>Variant 5 (N rasters): compute weighted luminance from 3 bands in one expression.</para>
+                    <programlisting language="sql">
+WITH rgb AS (
+    SELECT ST_AddBand(
+        ST_AddBand(
+            ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1, -1, 0, 0, 0), 1, '8BUI', 100, 0),
+            2, '8BUI', 150, 0
+        ),
+        3, '8BUI', 200, 0
+    ) AS rast
+)
+SELECT ST_DumpValues(
+    ST_MapAlgebra(
+        ARRAY[ROW(rast, 1), ROW(rast, 2), ROW(rast, 3)]::rastbandarg[],
+        '32BF',
+        '0.299 * [rast1] + 0.587 * [rast2] + 0.114 * [rast3]',
+        'FIRST',
+        '0'
+    ),
+    1
+)
+FROM rgb;</programlisting>
                 </refsection>
 <refsection>
                     <title>See Also</title>
 
                     <para>
                         <xref linkend="rastbandarg"/>,
+                        <xref linkend="RT_ST_PixelTable"/>,
                         <xref linkend="RT_ST_Union"/>,
                         <xref linkend="RT_ST_MapAlgebra"/>,
                         <xref linkend="RT_Raster_MapAlgebra_Reclass_Rendering"/>,

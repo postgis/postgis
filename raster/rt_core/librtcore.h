@@ -2261,6 +2261,35 @@ bool rt_raster_iterator(rt_iterator itrset,
 			int (*callback)(rt_iterator_arg arg, void *userarg, double *value, int *nodata),
 			rt_raster *rtnraster);
 
+typedef struct rt_raster_grid_t *rt_raster_grid;
+struct rt_raster_grid_t {
+	uint32_t count;
+	uint16_t width;
+	uint16_t height;
+	rt_raster extent;
+	rt_band *bands;
+	int *band_width;
+	int *band_height;
+	bool *hasnodata;
+	int *offset_x;
+	int *offset_y;
+};
+
+/**
+ * Validate alignment, compute output extent, and resolve band offsets for N rasters.
+ * Sets *rtngrid to NULL when the resulting extent is empty or NULL.
+ *
+ * @return true on success, false on error
+ */
+bool rt_raster_grid_init(rt_iterator itrset,
+			 uint16_t itrcount,
+			 rt_extenttype extenttype,
+			 rt_raster customextent,
+			 const char *caller,
+			 rt_raster_grid *rtngrid);
+
+void rt_raster_grid_destroy(rt_raster_grid grid);
+
 /**
  * Returns a new raster with up to four 8BUI bands (RGBA) from
  * applying a colormap to the user-specified band of the

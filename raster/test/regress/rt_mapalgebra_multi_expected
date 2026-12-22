@@ -1,0 +1,23 @@
+4rast-basic|32BF|{{30,30,NULL},{NULL,39,30}}
+3band-nodataexpr|{{35,25},{35,35}}
+const-expr|{{99,42},{42,42}}
+coords-intersection|1|1|{{1121}}
+FIRST|2|2|0|0|32BF|{{1,3},{1,6}}
+INTERSECTION|1|1|1|-1|32BF|{{6}}
+LAST|2|2|1|-1|16BSI|{{6,5},{3,3}}
+SECOND|2|2|1|0|32BF|{{3,2},{6,5}}
+UNION|3|3|0|0|32BF|{{1,3,2},{1,6,5},{0,3,3}}
+10rast-prefix|{{113,113}}
+union-dynamic-nodata|t|{{0,5,NULL}}
+all-null|t
+all-empty|t
+callback-compat|6
+ERROR:  RASTER_nMapAlgebraMultiExpr: Raster index 4 out of range (1..3)
+ERROR:  RASTER_nMapAlgebraMultiExpr: Raster index 0 out of range (1..3)
+ERROR:  rt_raster_iterator: The set of rasters provided (custom extent included, if appropriate) do not have the same alignment
+ERROR:  rt_raster_iterator: The set of rasters provided (custom extent included, if appropriate) do not have the same alignment
+ERROR:  RASTER_nMapAlgebraMultiExpr: Expression returned NULL but output raster has no NODATA value
+vm-errors|22012|OK:NaN|22003|2201E|2201F
+vm-nan-logic|{{1,NULL}}|{{NaN,7}}|{{1,NULL}}
+vm-negzero-case-kleene|-0|-0|-0|{{10,99}}|0|6
+hud-partial-nonodata|t|{{25,25,25,25},{25,60,60,25}}

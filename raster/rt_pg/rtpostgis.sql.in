@@ -3361,6 +3361,18 @@ CREATE OR REPLACE FUNCTION st_mapalgebra(
 	AS $$ SELECT @extschema@.ST_mapalgebra($1, 1, $2, 1, $3, $4, $5, $6, $7, $8) $$
 	LANGUAGE 'sql' IMMUTABLE PARALLEL SAFE;
 
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION st_mapalgebra(
+	rastbandargset rastbandarg[],
+	pixeltype text,
+	expression text,
+	extenttype text DEFAULT 'FIRST',
+	nodataexpr text DEFAULT NULL
+)
+	RETURNS raster
+	AS 'MODULE_PATHNAME', 'RASTER_nMapAlgebraMultiExpr'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
+
 -----------------------------------------------------------------------
 -- ST_MapAlgebra callback functions
 -- Should be called with values for distancex and distancey
@@ -6307,6 +6319,24 @@ CREATE OR REPLACE FUNCTION st_pixelascentroid(rast raster, x integer, y integer)
 	RETURNS geometry
 	AS $$ SELECT geom FROM @extschema@._ST_pixelascentroids($1, NULL, $2, $3) $$
 	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE;
+
+-----------------------------------------------------------------------
+-- ST_PixelTable
+-----------------------------------------------------------------------
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION st_pixeltable(
+	rastbandargset rastbandarg[],
+	extenttype text DEFAULT 'INTERSECTION',
+	exclude_nodata_value boolean DEFAULT TRUE
+)
+	RETURNS TABLE(
+		x integer,
+		y integer,
+		vals double precision[]
+	)
+	AS 'MODULE_PATHNAME', 'RASTER_pixelTable'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
 
 -----------------------------------------------------------------------
 -- Raster Utility Functions
