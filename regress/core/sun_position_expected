@@ -16,7 +16,13 @@ geom_coll_empty||
 geom_null||
 geom_null_ts||
 geog_empty||
+geog_empty_poly||
 geog_empty_mpoly||
+geog_degen_poly||
+geog_degen_member_and_valid_poly|174.555980|59.863745
+geog_degen_zero_point_ring_poly||
+geog_degen_infinite_mpoly||
+geog_degen_infinite_3d_mpoly||
 geog_null||
 ERROR:  ST_SunPosition: input geometry has unknown (0) SRID
 ERROR:  ST_SunPosition: timestamp cannot be infinite

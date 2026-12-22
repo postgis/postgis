@@ -75,14 +75,21 @@ geography_centroid_point(const LWGEOM *lwgeom, bool use_spheroid, const char *ca
 	{
 	case POINTTYPE: {
 		const LWPOINT *pt = lwgeom_as_lwpoint(lwgeom);
+		if (!pt || lwpoint_is_empty(pt))
+			return NULL;
 		return lwpoint_make2d(srid, lwpoint_get_x(pt), lwpoint_get_y(pt));
 	}
 
 	case MULTIPOINTTYPE: {
 		const LWMPOINT *mpoints = lwgeom_as_lwmpoint(lwgeom);
 		uint32_t size = 0;
-		POINT3DM *points = palloc(mpoints->ngeoms * sizeof(POINT3DM));
+		POINT3DM *points;
 		LWPOINT *lwpoint_out;
+
+		if (!mpoints || mpoints->ngeoms == 0)
+			return NULL;
+
+		points = palloc(mpoints->ngeoms * sizeof(POINT3DM));
 
 		for (uint32_t i = 0; i < mpoints->ngeoms; i++)
 		{
@@ -301,19 +308,28 @@ geography_centroid_from_mline(const LWMLINE *mline, SPHEROID *s)
 	uint32_t i, k, j = 0;
 	POINT3DM *points;
 	LWPOINT *result;
+	bool has_nonfinite = false;
+
+	if (!mline || mline->ngeoms == 0)
+		return NULL;
 
 	/* get total number of points (skip empty members, which have no segments) */
 	for (i = 0; i < mline->ngeoms; i++)
 	{
-		uint32_t np = mline->geoms[i]->points->npoints;
+		const LWLINE *line = mline->geoms[i];
+		uint32_t np = (line && line->points) ? line->points->npoints : 0;
 		size += (np ? np - 1 : 0) * 2;
 	}
+	if (size == 0)
+		return NULL;
 
 	points = palloc(size * sizeof(POINT3DM));
 
-	for (i = 0; i < mline->ngeoms; i++)
+	for (i = 0; i < mline->ngeoms && !has_nonfinite; i++)
 	{
 		LWLINE *line = mline->geoms[i];
+		if (!line || !line->points)
+			continue;
 
 		/* add both points of line segment as weighted point */
 		for (k = 0; k + 1 < line->points->npoints; k++)
@@ -321,17 +337,36 @@ geography_centroid_from_mline(const LWMLINE *mline, SPHEROID *s)
 			const POINT2D *p1 = getPoint2d_cp(line->points, k);
 			const POINT2D *p2 = getPoint2d_cp(line->points, k + 1);
 			double_t weight;
+			LWPOINT *lwp1;
+			LWPOINT *lwp2;
+			LWGEOM *lwgeom1;
+			LWGEOM *lwgeom2;
+
+			if (!isfinite(p1->x) || !isfinite(p1->y) || !isfinite(p2->x) || !isfinite(p2->y))
+			{
+				has_nonfinite = true;
+				break;
+			}
 
 			/* use line-segment length as weight */
-			LWPOINT *lwp1 = lwpoint_make2d(mline->srid, p1->x, p1->y);
-			LWPOINT *lwp2 = lwpoint_make2d(mline->srid, p2->x, p2->y);
-			LWGEOM *lwgeom1 = lwpoint_as_lwgeom(lwp1);
-			LWGEOM *lwgeom2 = lwpoint_as_lwgeom(lwp2);
+			lwp1 = lwpoint_make2d(mline->srid, p1->x, p1->y);
+			lwp2 = lwpoint_make2d(mline->srid, p2->x, p2->y);
+			lwgeom1 = lwpoint_as_lwgeom(lwp1);
+			lwgeom2 = lwpoint_as_lwgeom(lwp2);
 			lwgeom_set_geodetic(lwgeom1, LW_TRUE);
 			lwgeom_set_geodetic(lwgeom2, LW_TRUE);
 
 			/* use point distance as weight */
 			weight = lwgeom_distance_spheroid(lwgeom1, lwgeom2, s, tolerance);
+
+			lwgeom_free(lwgeom1);
+			lwgeom_free(lwgeom2);
+
+			if (!isfinite(weight))
+			{
+				has_nonfinite = true;
+				break;
+			}
 
 			points[j].x = p1->x;
 			points[j].y = p1->y;
@@ -342,13 +377,10 @@ geography_centroid_from_mline(const LWMLINE *mline, SPHEROID *s)
 			points[j].y = p2->y;
 			points[j].m = weight;
 			j++;
-
-			lwgeom_free(lwgeom1);
-			lwgeom_free(lwgeom2);
 		}
 	}
 
-	result = geography_centroid_from_wpoints(mline->srid, points, size);
+	result = (!has_nonfinite && j > 0) ? geography_centroid_from_wpoints(mline->srid, points, j) : NULL;
 	pfree(points);
 	return result;
 }
@@ -363,45 +395,60 @@ geography_centroid_from_mpoly(const LWMPOLY *mpoly, bool use_spheroid, SPHEROID 
 	uint32_t size = 0;
 	uint32_t i, ir, ip, j = 0;
 	POINT3DM *points;
-	POINT4D *reference_point = NULL;
+	const POINT4D *reference_point = NULL;
 	LWPOINT *result = NULL;
+	bool has_nonfinite = false;
+
+	if (!mpoly || mpoly->ngeoms == 0)
+		return NULL;
 
 	for (ip = 0; ip < mpoly->ngeoms; ip++)
 	{
-		for (ir = 0; ir < mpoly->geoms[ip]->nrings; ir++)
+		const LWPOLY *poly = mpoly->geoms[ip];
+		if (!poly)
+			continue;
+		for (ir = 0; ir < poly->nrings; ir++)
 		{
-			uint32_t np = mpoly->geoms[ip]->rings[ir]->npoints;
+			const POINTARRAY *ring = poly->rings[ir];
+			uint32_t np = ring ? ring->npoints : 0;
 			size += np ? np - 1 : 0;
 		}
 	}
-
-	points = palloc(size * sizeof(POINT3DM));
+	if (size == 0)
+		return NULL;
 
 	/* use the first available vertex as reference to create triangles */
 	for (ip = 0; ip < mpoly->ngeoms && !reference_point; ip++)
 	{
-		for (ir = 0; ir < mpoly->geoms[ip]->nrings; ir++)
+		const LWPOLY *poly = mpoly->geoms[ip];
+		if (!poly)
+			continue;
+		for (ir = 0; ir < poly->nrings; ir++)
 		{
-			if (mpoly->geoms[ip]->rings[ir]->npoints > 0)
+			const POINTARRAY *ring = poly->rings[ir];
+			if (ring && ring->npoints > 0)
 			{
-				reference_point = (POINT4D *)getPoint2d_cp(mpoly->geoms[ip]->rings[ir], 0);
+				reference_point = (const POINT4D *)getPoint2d_cp(ring, 0);
 				break;
 			}
 		}
 	}
-	if (!reference_point)
-	{
-		pfree(points);
+	if (!reference_point || !isfinite(reference_point->x) || !isfinite(reference_point->y))
 		return NULL;
-	}
 
-	for (ip = 0; ip < mpoly->ngeoms; ip++)
+	points = palloc(size * sizeof(POINT3DM));
+
+	for (ip = 0; ip < mpoly->ngeoms && !has_nonfinite; ip++)
 	{
-		LWPOLY *poly = mpoly->geoms[ip];
+		const LWPOLY *poly = mpoly->geoms[ip];
+		if (!poly)
+			continue;
 
-		for (ir = 0; ir < poly->nrings; ir++)
+		for (ir = 0; ir < poly->nrings && !has_nonfinite; ir++)
 		{
-			POINTARRAY *ring = poly->rings[ir];
+			const POINTARRAY *ring = poly->rings[ir];
+			if (!ring)
+				continue;
 
 			/* split into triangles (two points + reference point) */
 			for (i = 0; i + 1 < ring->npoints; i++)
@@ -413,8 +460,15 @@ geography_centroid_from_mpoly(const LWMPOLY *mpoly, bool use_spheroid, SPHEROID 
 				double_t weight;
 				POINT3DM triangle[3];
 				LWPOINT *tri_centroid;
+				POINTARRAY *pa;
 
-				POINTARRAY *pa = ptarray_construct_empty(0, 0, 4);
+				if (!isfinite(p1->x) || !isfinite(p1->y) || !isfinite(p2->x) || !isfinite(p2->y))
+				{
+					has_nonfinite = true;
+					break;
+				}
+
+				pa = ptarray_construct_empty(0, 0, 4);
 				ptarray_insert_point(pa, p1, 0);
 				ptarray_insert_point(pa, p2, 1);
 				ptarray_insert_point(pa, reference_point, 2);
@@ -435,6 +489,14 @@ geography_centroid_from_mpoly(const LWMPOLY *mpoly, bool use_spheroid, SPHEROID 
 				else
 					weight = lwgeom_area_sphere(geom_tri, s);
 
+				lwgeom_free(geom_tri);
+
+				if (!isfinite(weight))
+				{
+					has_nonfinite = true;
+					break;
+				}
+
 				triangle[0].x = p1->x;
 				triangle[0].y = p1->y;
 				triangle[0].m = 1;
@@ -447,20 +509,24 @@ geography_centroid_from_mpoly(const LWMPOLY *mpoly, bool use_spheroid, SPHEROID 
 				triangle[2].y = reference_point->y;
 				triangle[2].m = 1;
 
-				/* get center of triangle */
+				/*
+				 * get center of triangle; skip degenerate triangles whose
+				 * spherical vector sum cancels to zero (NULL centroid)
+				 */
 				tri_centroid = geography_centroid_from_wpoints(mpoly->srid, triangle, 3);
-
-				points[j].x = lwpoint_get_x(tri_centroid);
-				points[j].y = lwpoint_get_y(tri_centroid);
-				points[j].m = weight;
-				j++;
-
-				lwpoint_free(tri_centroid);
-				lwgeom_free(geom_tri);
+				if (tri_centroid && !lwpoint_is_empty(tri_centroid))
+				{
+					points[j].x = lwpoint_get_x(tri_centroid);
+					points[j].y = lwpoint_get_y(tri_centroid);
+					points[j].m = weight;
+					j++;
+				}
+				if (tri_centroid)
+					lwpoint_free(tri_centroid);
 			}
 		}
 	}
-	result = geography_centroid_from_wpoints(mpoly->srid, points, size);
+	result = (!has_nonfinite && j > 0) ? geography_centroid_from_wpoints(mpoly->srid, points, j) : NULL;
 	pfree(points);
 	return result;
 }
