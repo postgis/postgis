@@ -52,6 +52,8 @@ exit 2
 SH
 chmod 0755, "$tmp/pg_dump", "$tmp/pg_restore" or die "chmod: $!";
 
+local $ENV{RESTORE_TEST_DIR} = $tmp;
+
 if ($^O eq 'MSWin32') {
     # Native Windows Perl cannot execute extensionless #!/bin/sh scripts; add
     # .cmd wrappers (and .exe mocks when a compiler is available).
@@ -136,15 +138,31 @@ int main(int argc, char **argv) {
 C
     my $compiled = 0;
     my @tried;
+    my $can_exec = sub {
+        my ($bin) = @_;
+        return ($bin =~ /[\\\/]/)
+            ? (-x $bin || -x "$bin.exe")
+            : scalar grep { -x "$_/$bin" || -x "$_/$bin.exe" } split /;/, ($ENV{PATH} // '');
+    };
     for my $cc (grep { defined && length } $ENV{CC}, 'x86_64-w64-mingw32-gcc', 'i686-w64-mingw32-gcc', 'cc', 'gcc', 'clang') {
-        my @cmd = split /\s+/, $cc;
-        my $bin = $cmd[0];
-        next unless $bin =~ /[\\\/]/ ? (-x $bin || -x "$bin.exe")
-            : grep { -x "$_/$bin" || -x "$_/$bin.exe" } split /;/, ($ENV{PATH} // '');
+        my @cmd;
+        if ($can_exec->($cc)) {
+            @cmd = ($cc);
+        } else {
+            @cmd = split /\s+/, $cc;
+            next unless @cmd && $can_exec->($cmd[0]);
+        }
         push @tried, $cc;
+        for my $exe ("$tmp/pg_dump.exe", "$tmp/pg_restore.exe") {
+            unlink $exe if -e $exe;
+            die "Failed to remove stale $exe: $!" if -e $exe;
+        }
         my $ok1 = system(@cmd, '-O0', "$tmp/pg_dump.c", '-o', "$tmp/pg_dump.exe");
         my $ok2 = system(@cmd, '-O0', "$tmp/pg_restore.c", '-o', "$tmp/pg_restore.exe");
-        if ($ok1 == 0 && $ok2 == 0 && -s "$tmp/pg_dump.exe" && -s "$tmp/pg_restore.exe") {
+        if ($ok1 == 0 && $ok2 == 0
+            && -s "$tmp/pg_dump.exe" && -s "$tmp/pg_restore.exe"
+            && system("$tmp/pg_dump.exe", '--version') == 0
+            && system("$tmp/pg_restore.exe", '--version') == 0) {
             $compiled = 1;
             last;
         }
@@ -153,8 +171,35 @@ C
         unless $compiled;
 }
 
-local $ENV{PATH} = ($^O eq 'MSWin32') ? "$tmp;$ENV{PATH}" : "$tmp:$ENV{PATH}";
-local $ENV{RESTORE_TEST_DIR} = $tmp;
+# Convert Windows TMPDIR drive paths (e.g. E:/...) so colon-delimited POSIX PATH
+# does not split on the drive colon under MSYS2 Perl.
+my $mock_bin = $tmp;
+if ($^O ne 'MSWin32' && $mock_bin =~ m{^[A-Za-z]:[\\/]}) {
+    my $converted;
+    if (open my $cp, '-|', 'cygpath', '-u', $mock_bin) {
+        $converted = <$cp>;
+        close $cp;
+    }
+    if (defined($converted) && $? == 0 && length($converted)) {
+        chomp($converted);
+        $mock_bin = $converted;
+    } else {
+        $mock_bin =~ s{^([A-Za-z]):[\\/]}{
+            my $d = lc($1);
+            (-d "/cygdrive/$d" ? "/cygdrive/$d/" : "/$d/");
+        }e;
+        $mock_bin =~ s{\\}{/}g;
+    }
+}
+
+local $ENV{PATH} = ($^O eq 'MSWin32') ? "$tmp;$ENV{PATH}" : "$mock_bin:$ENV{PATH}";
+
+my $dump_ver = `pg_dump --version 2>&1` // '';
+ok($? == 0 && $dump_ver =~ /pg_dump test/, 'pg_dump on PATH resolves to the test mock')
+    or BAIL_OUT("pg_dump resolved outside mock dir: $dump_ver");
+my $restore_ver = `pg_restore --version 2>&1` // '';
+ok($? == 0 && $restore_ver =~ /pg_restore test/, 'pg_restore on PATH resolves to the test mock')
+    or BAIL_OUT("pg_restore resolved outside mock dir: $restore_ver");
 
 sub run_restore {
     my (@args) = @_;
