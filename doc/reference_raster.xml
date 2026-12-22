@@ -5,7 +5,7 @@
   <para><varname>raster</varname> is a PostGIS type for storing and analyzing raster data. </para>
   <para>For loading rasters from raster files please refer to <xref linkend="RT_Loading_Rasters"/></para>
 
-  <para>Some examples in this reference use a sample <varname>dummy_rast</varname> table; see <xref linkend="RT_Dummy_Raster"/> for its definition.</para>
+  <para>Some examples in this reference use a sample <varname>dummy_rast</varname> table (<xref linkend="RT_Dummy_Raster"/>) or shared real-world geographic datasets from Keda Gorge, Batumi, and Minsk (<xref linkend="RT_Sample_Datasets"/>).</para>
 
   <para>The functions below are ones which a user of PostGIS Raster is likely to need.
   There are other raster support functions which are not of interest to a general
@@ -4944,6 +4944,26 @@ SELECT x, y, val,geom
  3 | 5 | 254 | POINT(3427927.875 5793243.775)
  4 | 5 | 254 | POINT(3427927.925 5793243.775)
  5 | 5 | 254 | POINT(3427927.975 5793243.775)</screen>
+
+                <para>Compare unaligned elevation grids directly: sample 30 m SRTM gorge pixel centroids against the 6 m Keda UAV DSM via <function>ST_PixelAsCentroids</function> and <xref linkend="RT_ST_Value"/> to measure overlapping pixel count, mean vertical bias, RMSE, and <function>regr_r2</function>.</para>
+                <programlisting language="sql"><![CDATA[WITH dsm AS MATERIALIZED (
+    SELECT :visual_fixture_keda_drone_dsm AS r
+), samples AS MATERIALIZED (
+    SELECT p.val AS srtm_z,
+           ST_Value(dsm.r, 1, p.geom) AS dsm_z
+    FROM dsm,
+         LATERAL ST_PixelAsCentroids(:visual_fixture_keda_srtm_dem, 1) p
+)
+SELECT count(*) AS overlap_px,
+       round(avg(dsm_z - srtm_z)::numeric, 2) AS mean_bias_m,
+       round(sqrt(avg(power(dsm_z - srtm_z, 2)))::numeric, 2) AS rmse_m,
+       round(regr_r2(dsm_z, srtm_z)::numeric, 4) AS r2
+FROM samples
+WHERE dsm_z IS NOT NULL;]]></programlisting>
+                <screen role="text-primary"> overlap_px | mean_bias_m | rmse_m |   r2
+------------+-------------+--------+--------
+      35265 |        0.08 |  12.99 | 0.9956
+(1 row)</screen>
             </refsection>
 
             <refsection>
@@ -4955,7 +4975,8 @@ SELECT x, y, val,geom
                     <xref linkend="RT_ST_PixelAsPoint"/>,
                     <xref linkend="RT_ST_PixelAsPoints"/>,
                     <xref linkend="RT_ST_PixelAsCentroid"/>,
-                    <xref linkend="RT_ST_PixelTable"/>
+                    <xref linkend="RT_ST_PixelTable"/>,
+                    <xref linkend="RT_ST_Value"/>
                 </para>
             </refsection>
 
@@ -5017,6 +5038,87 @@ SELECT x, y, val,geom
             <refsection>
                 <title>Examples</title>
                 <para>
+                    Cross-sensor radiometric calibration: resample Copernicus Sentinel-2 L2A imagery (<literal>2024-10-28</literal>) onto the Keda UAV orthophoto (<literal>2025-01-30</literal>) overlap, compute <xref linkend="RT_ST_CastShadow"/> masks at both overpass timestamps via <xref linkend="RT_ST_SunPosition"/>, stream mutually sunlit pixels in one <function>ST_PixelTable</function> call, fit a per-channel power-law transfer anchored at snow white (<literal>250</literal>), and apply it to the full Batumi–Adjara scene in one multi-band <xref linkend="RT_ST_MapAlgebra_expr"/> pass.
+                </para>
+                <programlisting language="sql"><![CDATA[WITH ortho AS MATERIALIZED (
+    SELECT ST_Resize(:visual_fixture_keda_drone_ortho, 160, 120, 'Bilinear') AS img,
+           ST_Resize(:visual_fixture_keda_drone_dsm, 160, 120, 'Bilinear') AS dsm
+), s2_keda AS MATERIALIZED (
+    SELECT ST_Resample(:visual_fixture_batumi_sentinel2_rgb, o.img, 'Bilinear') AS s2
+    FROM ortho o
+), sh AS MATERIALIZED (
+    SELECT o.img, s.s2,
+           ST_CastShadow(o.dsm, 1, '32BF', su.azimuth, su.altitude, 1.0, 1.0, 0.7, 5800.0) AS sh_uav,
+           ST_CastShadow(o.dsm, 1, '32BF', ss.azimuth, ss.altitude, 1.0, 1.0, 0.7, 5800.0) AS sh_s2
+    FROM ortho o, s2_keda s,
+         LATERAL ST_SunPosition(o.dsm, '2025-01-30 15:48+04'::timestamptz) su,
+         LATERAL ST_SunPosition(o.dsm, '2024-10-28 11:15+04'::timestamptz) ss
+), q_arr AS MATERIALIZED (
+    SELECT ch.b,
+           percentile_cont(ARRAY(SELECT q / 100.0 FROM generate_series(5, 95, 4) q))
+               WITHIN GROUP (ORDER BY ch.s2_v) AS xqs,
+           percentile_cont(ARRAY(SELECT q / 100.0 FROM generate_series(5, 95, 4) q))
+               WITHIN GROUP (ORDER BY ch.uav_v) AS yqs
+    FROM sh,
+         LATERAL ST_PixelTable(ARRAY[sh.s2, sh.img, sh.sh_s2, sh.sh_uav]) p,
+         LATERAL (VALUES (1, p.vals[1], p.vals[4]),
+                         (2, p.vals[2], p.vals[5]),
+                         (3, p.vals[3], p.vals[6])) AS ch(b, s2_v, uav_v)
+    WHERE p.vals[7] > 200 AND p.vals[8] > 0.85 AND p.vals[9] > 0.85
+      AND ch.s2_v > 0 AND ch.uav_v > 0
+    GROUP BY ch.b
+), q_pts AS MATERIALIZED (
+    SELECT q.b, GREATEST(1e-4, u.xq / 255.0) AS xq, u.yq, 1.0 AS w
+    FROM q_arr q, LATERAL unnest(q.xqs, q.yqs) AS u(xq, yq)
+    UNION ALL
+    SELECT b, 250.0 / 255.0, 250.0, 12.0 FROM generate_series(1, 3) AS b
+), cand AS (
+    SELECT q.b, g / 100.0 AS gamma,
+           LEAST(255.0, sum(q.w * power(q.xq, g / 100.0) * q.yq) / sum(q.w * power(q.xq, 2.0 * g / 100.0))) AS scale,
+           array_agg(q.xq) AS xqs, array_agg(q.yq) AS yqs, array_agg(q.w) AS ws
+    FROM q_pts q
+    CROSS JOIN generate_series(45, 95, 2) AS g
+    GROUP BY q.b, g
+), fit AS MATERIALIZED (
+    SELECT DISTINCT ON (c.b)
+           c.b, round(c.gamma::numeric, 3) AS gamma, round(c.scale::numeric, 2) AS scale
+    FROM cand c,
+         LATERAL (
+             SELECT avg(u.w * power(c.scale * power(u.xq, c.gamma) - u.yq, 2)) AS mse
+             FROM unnest(c.xqs, c.yqs, c.ws) AS u(xq, yq, w)
+         ) e
+    ORDER BY c.b, e.mse ASC
+), sat_full AS MATERIALIZED (
+    SELECT ST_Resize(:visual_fixture_batumi_sentinel2_rgb, 450, 300, 'Bilinear') AS s2
+), panels AS (
+    SELECT 1 AS ord, 'Raw Sentinel-2 (Oct 28)' AS title,
+           ST_MapAlgebra(ARRAY[sf.s2], '8BUI',
+               ARRAY['COALESCE([rast1.1], 20)', 'COALESCE([rast1.2], 25)', 'COALESCE([rast1.3], 32)']) AS rast
+    FROM sat_full sf
+    UNION ALL
+    SELECT 2, 'Calibrated to Keda UAV',
+           ST_MapAlgebra(ARRAY[sf.s2], '8BUI',
+               ARRAY[
+                   'CASE WHEN [rast1.1] IS NOT NULL THEN GREATEST(1, LEAST(255, round([p.s][1] * power(GREATEST(1.0, [rast1.1]) / 255.0, [p.g][1])))) ELSE 20 END',
+                   'CASE WHEN [rast1.2] IS NOT NULL THEN GREATEST(1, LEAST(255, round([p.s][2] * power(GREATEST(1.0, [rast1.2]) / 255.0, [p.g][2])))) ELSE 25 END',
+                   'CASE WHEN [rast1.3] IS NOT NULL THEN GREATEST(1, LEAST(255, round([p.s][3] * power(GREATEST(1.0, [rast1.3]) / 255.0, [p.g][3])))) ELSE 32 END'
+               ],
+               params => p) AS rast
+    FROM sat_full sf
+    CROSS JOIN (SELECT array_agg(scale ORDER BY b) AS s,
+                       array_agg(gamma ORDER BY b) AS g
+                FROM fit) p
+)
+SELECT title, ST_AsPNG(rast) AS image
+FROM panels
+ORDER BY ord;]]></programlisting>
+                <screen xml:id="visual-st-pixeltable-s2-calibration" role="visual-primary"> title                   | image
+-------------------------+-----------------------------
+ Raw Sentinel-2 (Oct 28) | PNG image, 450 x 300 pixels
+ Calibrated to Keda UAV  | PNG image, 450 x 300 pixels
+(2 rows)</screen>
+
+                <para>
                     Sample an elevation band together with 3-band RGB orthoimagery and use
                     <function>percentile_cont</function> and <function>regr_slope</function>
                     to build a data-driven <xref linkend="RT_ST_ColorMap"/> palette.
@@ -5058,7 +5160,9 @@ SELECT
             scene.dem,
             1,
             format(
-                E'0%% 0 0 0 255\n%s %s %s %s 255\n100%% 255 255 255 255',
+                '0%% 0 0 0 255
+                 %s %s %s %s 255
+                 100%% 255 255 255 255',
                 stats.z_med,
                 round(stats.r_med)::int,
                 round(stats.g_med)::int,
@@ -5067,6 +5171,42 @@ SELECT
         )
     ) AS rgba_bands
 FROM scene, stats;</programlisting>
+
+                <para>
+                    Measure the empirical log-chromaticity shift (<literal>ln(R/G)</literal> and <literal>ln(B/G)</literal>) and green luminance ratio between sunlit (<literal>S &gt; 0.85</literal>) and cast-shadow (<literal>S &lt; 0.15</literal>) pixels of the Keda UAV orthophoto by streaming the aligned RGB, alpha, and <xref linkend="RT_ST_CastShadow"/> bands through <function>ST_PixelTable</function>.
+                </para>
+                <programlisting language="sql"><![CDATA[WITH srtm AS MATERIALIZED (
+    SELECT ST_Resize(:visual_fixture_keda_srtm_dem, 500, 375, 'Bilinear') AS r
+), fused_dem AS MATERIALIZED (
+    SELECT ST_Composite(r, 'over', 1.0, 2.5 ORDER BY z) AS dem
+    FROM (
+        SELECT 1 AS z, r FROM srtm
+        UNION ALL
+        SELECT 2 AS z, ST_Resample(:visual_fixture_keda_drone_dsm, srtm.r, 'Bilinear') FROM srtm
+    ) l
+), ortho AS MATERIALIZED (
+    SELECT ST_Resize(:visual_fixture_keda_drone_ortho, 440, 331, 'Bilinear') AS img
+), sun AS MATERIALIZED (
+    SELECT azimuth, altitude
+    FROM fused_dem, LATERAL ST_SunPosition(dem, '2025-01-30 15:48+04'::timestamptz)
+), sh AS MATERIALIZED (
+    SELECT o.img,
+           ST_Resample(ST_CastShadow(f.dem, 1, '32BF', s.azimuth, s.altitude, 1.0, 1.0, 1.5, 6000.0), o.img, 'Bilinear') AS s
+    FROM ortho o, fused_dem f, sun s
+), px AS (
+    SELECT vals[1] AS r, vals[2] AS g, vals[3] AS b, vals[5] AS s
+    FROM sh, LATERAL ST_PixelTable(ARRAY[sh.img, sh.s])
+    WHERE vals[4] > 200
+)
+SELECT round(regr_slope(ln(GREATEST(r, 1) / GREATEST(g, 1)), s)::numeric, 4) AS d_ln_rg_slope,
+       round(regr_slope(ln(GREATEST(b, 1) / GREATEST(g, 1)), s)::numeric, 4) AS d_ln_bg_slope,
+       round((percentile_cont(0.5) WITHIN GROUP (ORDER BY g) FILTER (WHERE s > 0.85)
+            / percentile_cont(0.5) WITHIN GROUP (ORDER BY g) FILTER (WHERE s < 0.15))::numeric, 4) AS g_med_ratio
+FROM px;]]></programlisting>
+                <screen role="text-primary"> d_ln_rg_slope | d_ln_bg_slope | g_med_ratio
+---------------+---------------+-------------
+        0.6708 |       -0.3252 |      1.6957
+(1 row)</screen>
             </refsection>
 
             <refsection>
@@ -5076,7 +5216,10 @@ FROM scene, stats;</programlisting>
                     <xref linkend="RT_ST_MapAlgebra_expr"/>,
                     <xref linkend="RT_ST_PixelAsCentroids"/>,
                     <xref linkend="RT_ST_DumpValues"/>,
-                    <xref linkend="RT_ST_ColorMap"/>
+                    <xref linkend="RT_ST_ColorMap"/>,
+                    <xref linkend="RT_ST_CastShadow"/>,
+                    <xref linkend="RT_ST_SunPosition"/>,
+                    <xref linkend="RT_ST_Composite"/>
                 </para>
             </refsection>
         </refentry>
@@ -10978,18 +11121,16 @@ WITH batumi AS MATERIALIZED (
     SELECT ST_HillShade(rast, 1, '32BF', 315, 28, 255, 0.34) AS rast
     FROM batumi
 ), page1 AS (
-    SELECT ST_AddBand(NULL::raster, array_agg(
-        ST_SetBandNoDataValue(ST_MapAlgebra(
-            ST_Band(c.rast, ch.b), 1, h.rast, 1,
-            format('GREATEST(1, LEAST(255, round([rast1] * (%s + %s * ([rast2] / 255.0)))))', ch.a, ch.s),
-            '8BUI', 'FIRST', NULL,
-            format('GREATEST(1, LEAST(255, round([rast1] * %s)))', ch.fb)
-        ), NULL)
-        ORDER BY ch.b
-    ), 1) AS rast
+    SELECT ST_MapAlgebra(
+        ARRAY[c.rast, h.rast], '8BUI',
+        ARRAY[
+            'GREATEST(1, LEAST(255, round([rast1.1] * COALESCE(0.24 + 0.92 * ([rast2.1] / 255.0), 0.88))))',
+            'GREATEST(1, LEAST(255, round([rast1.2] * COALESCE(0.34 + 0.82 * ([rast2.1] / 255.0), 0.90))))',
+            'GREATEST(1, LEAST(255, round([rast1.3] * COALESCE(0.46 + 0.68 * ([rast2.1] / 255.0), 0.92))))'
+        ]
+    ) AS rast
     FROM batumi_col c
     CROSS JOIN batumi_hs h
-    CROSS JOIN (VALUES (1, 0.24, 0.92, 0.88), (2, 0.34, 0.82, 0.90), (3, 0.46, 0.68, 0.92)) AS ch(b, a, s, fb)
 ), page2 AS (
     SELECT ST_ColorMap(
         ST_Resize(:visual_fixture_urban_dsm, 480, 320, 'Bilinear'),
@@ -11154,16 +11295,15 @@ FROM dummy_rast WHERE rid=2;
            ST_ColorMap(
                ST_MapAlgebra(
                    grid.rast, 1, '32BF',
-                   format(
-                       'CASE WHEN ([rast.x] - 80.5)^2 + ([rast.y] - 60.5)^2 BETWEEN 0 AND 54^2 ' ||
-                       'THEN 100.0 + 100.0 * cos(sqrt(([rast.x] - 80.5)^2 + ([rast.y] - 60.5)^2) / 4.5 - %s) ' ||
-                       'ELSE NULL END',
-                       frame * pi() / 6.0
-                   )
+                   'CASE WHEN ([rast.x] - 80.5)^2 + ([rast.y] - 60.5)^2 BETWEEN 0 AND 54^2 ' ||
+                   'THEN 100.0 + 100.0 * cos(sqrt(([rast.x] - 80.5)^2 + ([rast.y] - 60.5)^2) / 4.5 - [p.phase]) ' ||
+                   'ELSE NULL END',
+                   params => p
                ),
                1, 'fire'
            ) AS rast
-    FROM grid, generate_series(0, 11) AS frame
+    FROM grid, generate_series(0, 11) AS frame,
+         LATERAL (SELECT frame * pi() / 6.0 AS phase) p
 )
 SELECT ST_AsAPNG(rast, 100 ORDER BY frame) AS animation
 FROM frames;</programlisting>
@@ -11252,16 +11392,15 @@ FROM frames;</programlisting>
            ST_ColorMap(
                ST_MapAlgebra(
                    grid.rast, 1, '32BF',
-                   format(
-                       'CASE WHEN ([rast.x] - 80.5)^2 + ([rast.y] - 60.5)^2 BETWEEN 0 AND 54^2 ' ||
-                       'THEN 100.0 + 100.0 * cos(sqrt(([rast.x] - 80.5)^2 + ([rast.y] - 60.5)^2) / 4.5 - %s) ' ||
-                       'ELSE NULL END',
-                       frame * pi() / 6.0
-                   )
+                   'CASE WHEN ([rast.x] - 80.5)^2 + ([rast.y] - 60.5)^2 BETWEEN 0 AND 54^2 ' ||
+                   'THEN 100.0 + 100.0 * cos(sqrt(([rast.x] - 80.5)^2 + ([rast.y] - 60.5)^2) / 4.5 - [p.phase]) ' ||
+                   'ELSE NULL END',
+                   params => p
                ),
                1, 'fire'
            ) AS rast
-    FROM grid, generate_series(0, 11) AS frame
+    FROM grid, generate_series(0, 11) AS frame,
+         LATERAL (SELECT frame * pi() / 6.0 AS phase) p
 )
 SELECT ST_AsWebP(rast, 100 ORDER BY frame) AS animation
 FROM frames;</programlisting>
@@ -11681,9 +11820,7 @@ ORDER BY v.ord;]]></programlisting>
                             <paramdef choice="opt"><type>text </type> <parameter>colormap=grayscale</parameter></paramdef>
                             <paramdef choice="opt"><type>text </type> <parameter>method=INTERPOLATE</parameter></paramdef>
                       </funcprototype>
-                    </funcsynopsis>
 
-                    <funcsynopsis>
                       <funcprototype>
                             <funcdef>raster <function>ST_ColorMap</function></funcdef>
                             <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
@@ -11787,6 +11924,120 @@ nv 0 0 0 0
 
                 <refsection>
                     <title>Examples</title>
+                    <para>Extract a full Batumi–Adjara land and Chorokhi bathymetry <function>ST_ColorMap</function> palette directly from calibrated Copernicus Sentinel-2 L2A imagery (<literal>2024-10-28</literal>) aligned with the Batumi DEM/GEBCO grid: stream RGB, elevation, and overpass <xref linkend="RT_ST_HillShade"/> in one <xref linkend="RT_ST_PixelTable"/> call, regress solar-de-shaded land stops (<literal>1..3250 m</literal>) and hue-matched jade-teal sea stops (<literal>0..-4000 m</literal>), then render with <xref linkend="RT_ST_CastShadow"/> blue alpine shadows and submarine canyon shading.</para>
+                    <programlisting language="sql"><![CDATA[WITH base AS MATERIALIZED (
+    SELECT ST_Resize(:visual_fixture_batumi_gebco, 450, 300, 'Bilinear') AS dem,
+           ST_Resize(:visual_fixture_batumi_sentinel2_rgb, 450, 300, 'Bilinear') AS s2
+), cal AS MATERIALIZED (
+    -- Apply the gamma = 0.45, scale = 255.0 radiometric transfer fitted against Keda UAV in ST_PixelTable.
+    SELECT b.dem,
+           ST_MapAlgebra(ARRAY[b.s2], '8BUI',
+               ARRAY['CASE WHEN [rast1.1] IS NOT NULL THEN GREATEST(1, LEAST(255, round(255.0 * power(GREATEST(1.0, [rast1.1]) / 255.0, 0.45)))) ELSE NULL END',
+                     'CASE WHEN [rast1.2] IS NOT NULL THEN GREATEST(1, LEAST(255, round(255.0 * power(GREATEST(1.0, [rast1.2]) / 255.0, 0.45)))) ELSE NULL END',
+                     'CASE WHEN [rast1.3] IS NOT NULL THEN GREATEST(1, LEAST(255, round(255.0 * power(GREATEST(1.0, [rast1.3]) / 255.0, 0.45)))) ELSE NULL END'],
+               ARRAY[0]) AS s2_cal,
+           ST_HillShade(b.dem, 1, '32BF', su.azimuth, su.altitude, 1.0, 1.0) AS hs_oct
+    FROM base b,
+         LATERAL ST_SunPosition(b.dem, '2024-10-28 11:15+04'::timestamptz) su
+), px AS MATERIALIZED (
+    SELECT p.vals[1] AS r, p.vals[2] AS g, p.vals[3] AS b,
+           p.vals[4] AS z, COALESCE(p.vals[5], 0.57) AS hs
+    FROM cal c,
+         LATERAL ST_PixelTable(ARRAY[c.s2_cal, c.dem, c.hs_oct]) p
+    WHERE p.vals[1] IS NOT NULL AND p.vals[4] IS NOT NULL
+), land_knots(k, z_nom, z_lo, z_hi) AS (
+    VALUES
+        (1,    1,    1,   40),
+        (2,   80,   40,  160),
+        (3,  250,  150,  400),
+        (4,  600,  420,  780),
+        (5, 1000,  800, 1220),
+        (6, 1450, 1220, 1680),
+        (7, 1900, 1680, 2100),
+        (8, 2300, 2100, 2500),
+        (9, 2700, 2500, 3400)
+), land_hs AS MATERIALIZED (
+    SELECT avg(hs) AS hs_mean FROM px WHERE z >= 1
+), land_stops AS (
+    SELECT lk.z_nom AS z,
+           GREATEST(1, LEAST(255, round((regr_intercept(px.r, px.hs) + lh.hs_mean * regr_slope(px.r, px.hs))::numeric)))::int AS r,
+           GREATEST(1, LEAST(255, round((regr_intercept(px.g, px.hs) + lh.hs_mean * regr_slope(px.g, px.hs))::numeric)))::int AS g,
+           GREATEST(1, LEAST(255, round((regr_intercept(px.b, px.hs) + lh.hs_mean * regr_slope(px.b, px.hs))::numeric)))::int AS b
+    FROM land_knots lk
+    CROSS JOIN land_hs lh
+    JOIN px ON px.z >= lk.z_lo AND px.z < lk.z_hi
+           AND NOT (px.z < 40 AND px.b > px.g AND (0.2126 * px.r + 0.7152 * px.g + 0.0722 * px.b) < 45)
+    GROUP BY lk.z_nom, lh.hs_mean
+    UNION ALL
+    SELECT 3250, 255, 255, 255
+    UNION ALL
+    SELECT 4000, 255, 255, 255
+), water_knots(z_nom, z_lo, z_hi, tgt_l) AS (
+    VALUES
+        (    0,    -5,     1, 128.0),
+        (  -10,   -25,    -5, 118.0),
+        (  -40,   -95,   -25, 105.0),
+        ( -150,  -275,   -95,  84.0),
+        ( -400,  -700,  -275,  62.0),
+        (-1000, -1375,  -700,  45.0),
+        (-1750, -3000, -1375,  33.0)
+), water_raw AS MATERIALIZED (
+    SELECT wk.z_nom, wk.tgt_l,
+           percentile_cont(0.5) WITHIN GROUP (ORDER BY px.r) AS r_med,
+           percentile_cont(0.5) WITHIN GROUP (ORDER BY px.g) AS g_med,
+           percentile_cont(0.5) WITHIN GROUP (ORDER BY px.b) AS b_med
+    FROM water_knots wk
+    JOIN px ON px.z <= 0 AND px.z > wk.z_lo AND px.z <= wk.z_hi
+           AND NOT (px.z < -100 AND (0.2126 * px.r + 0.7152 * px.g + 0.0722 * px.b) > 135)
+    GROUP BY wk.z_nom, wk.tgt_l
+), water_stops AS (
+    SELECT wr.z_nom AS z,
+           GREATEST(1, LEAST(255, round(wr.r_med * wr.tgt_l / GREATEST(1.0, 0.2126 * wr.r_med + 0.7152 * wr.g_med + 0.0722 * wr.b_med))))::int AS r,
+           GREATEST(1, LEAST(255, round(wr.g_med * wr.tgt_l / GREATEST(1.0, 0.2126 * wr.r_med + 0.7152 * wr.g_med + 0.0722 * wr.b_med))))::int AS g,
+           GREATEST(1, LEAST(255, round(wr.b_med * wr.tgt_l / GREATEST(1.0, 0.2126 * wr.r_med + 0.7152 * wr.g_med + 0.0722 * wr.b_med))))::int AS b
+    FROM water_raw wr
+    UNION ALL
+    SELECT -4000,
+           GREATEST(6, LEAST(255, round(0.68 * wr.r_med * wr.tgt_l / GREATEST(1.0, 0.2126 * wr.r_med + 0.7152 * wr.g_med + 0.0722 * wr.b_med))))::int,
+           GREATEST(6, LEAST(255, round(0.68 * wr.g_med * wr.tgt_l / GREATEST(1.0, 0.2126 * wr.r_med + 0.7152 * wr.g_med + 0.0722 * wr.b_med))))::int,
+           GREATEST(6, LEAST(255, round(0.68 * wr.b_med * wr.tgt_l / GREATEST(1.0, 0.2126 * wr.r_med + 0.7152 * wr.g_med + 0.0722 * wr.b_med))))::int
+    FROM water_raw wr WHERE wr.z_nom = -1750
+), ramp AS MATERIALIZED (
+    SELECT string_agg(format('%s %s %s %s', z, r, g, b), E'\n' ORDER BY z DESC) AS txt
+    FROM (SELECT z, r, g, b FROM land_stops UNION ALL SELECT z, r, g, b FROM water_stops) s
+), shade AS MATERIALIZED (
+    SELECT c.dem, c.s2_cal,
+           ST_ColorMap(c.dem, 1, r.txt, 'INTERPOLATE') AS alb,
+           ST_CastShadow(c.dem, 1, '32BF', 315.0, 24.0, 1.0, 1.0, 1.1, 24000.0) AS sh,
+           ST_SkyViewFactor(c.dem, 1, '32BF', 8, 15000.0) AS svf,
+           ST_HillShade(c.dem, 1, '32BF', 315.0, 24.0, 1.0, 0.38) AS hs_land,
+           ST_HillShade(c.dem, 1, '32BF', 0.0, 90.0, 1.0, 0.38) AS nz_land,
+           ST_HillShade(c.dem, 1, '32BF', 315.0, 35.0, 1.0, 0.30) AS hs_sea
+    FROM cal c, ramp r
+), panels AS (
+    SELECT 1 AS ord, 'Calibrated Sentinel-2 (Oct 28)' AS title,
+           ST_MapAlgebra(ARRAY[s.s2_cal], '8BUI',
+               ARRAY['COALESCE([rast1.1], 20)', 'COALESCE([rast1.2], 25)', 'COALESCE([rast1.3], 32)']) AS rast
+    FROM shade s
+    UNION ALL
+    SELECT 2, 'Extracted ST_ColorMap + blue shadows',
+           ST_MapAlgebra(ARRAY[s.alb, s.dem, s.sh, s.svf, s.hs_land, s.nz_land, s.hs_sea], '8BUI',
+               ARRAY[
+                   'CASE WHEN [rast2] >= 1.0 THEN GREATEST(1, LEAST(255, round([rast1.1] * (COALESCE([rast3], 1.0) * (0.50 + 0.52 * COALESCE([rast5], 0.5)) * (0.76 + 0.24 * COALESCE([rast4], 1.0)) + (1.0 - COALESCE([rast3], 1.0)) * (0.46 + 0.56 * COALESCE([rast4], 1.0)) * (0.62 + 0.42 * COALESCE([rast6], 0.85)) * 0.325)))) ELSE GREATEST(1, LEAST(255, round([rast1.1] * (0.38 + 0.84 * COALESCE([rast7], 0.5))))) END',
+                   'CASE WHEN [rast2] >= 1.0 THEN GREATEST(1, LEAST(255, round([rast1.2] * (COALESCE([rast3], 1.0) * (0.50 + 0.52 * COALESCE([rast5], 0.5)) * (0.76 + 0.24 * COALESCE([rast4], 1.0)) + (1.0 - COALESCE([rast3], 1.0)) * (0.46 + 0.56 * COALESCE([rast4], 1.0)) * (0.62 + 0.42 * COALESCE([rast6], 0.85)) * 0.467)))) ELSE GREATEST(1, LEAST(255, round([rast1.2] * (0.38 + 0.84 * COALESCE([rast7], 0.5))))) END',
+                   'CASE WHEN [rast2] >= 1.0 THEN GREATEST(1, LEAST(255, round([rast1.3] * (COALESCE([rast3], 1.0) * (0.50 + 0.52 * COALESCE([rast5], 0.5)) * (0.76 + 0.24 * COALESCE([rast4], 1.0)) + (1.0 - COALESCE([rast3], 1.0)) * (0.46 + 0.56 * COALESCE([rast4], 1.0)) * (0.62 + 0.42 * COALESCE([rast6], 0.85)) * 0.596)))) ELSE GREATEST(1, LEAST(255, round([rast1.3] * (0.38 + 0.84 * COALESCE([rast7], 0.5))))) END'
+               ]) AS rast
+    FROM shade s
+)
+SELECT title, ST_AsPNG(rast) AS image
+FROM panels
+ORDER BY ord;]]></programlisting>
+                    <screen xml:id="visual-st-colormap-batumi-palette" role="visual-primary"> title                                | image
+--------------------------------------+-----------------------------
+ Calibrated Sentinel-2 (Oct 28)       | PNG image, 450 x 300 pixels
+ Extracted ST_ColorMap + blue shadows | PNG image, 450 x 300 pixels
+(2 rows)</screen>
+
                     <para>This example builds a raster from rotated buffered lines and compares the original values with predefined and custom color maps.</para>
                     <programlisting language="sql">WITH ref AS (
     SELECT ST_MakeEmptyRaster(200, 200, 0, 200, 1, -1, 0, 0) AS rast
@@ -11816,9 +12067,13 @@ CROSS JOIN LATERAL (VALUES
     ('custom red', ST_ColorMap(
         rast,
         1,
-        E'100% 255 0 0 255\n80% 160 0 0 255\n50% 130 0 0 255\n' ||
-        E'30% 30 0 0 255\n20% 60 0 0 255\n0% 0 0 0 255\n' ||
-        E'nv 255 255 255 0'
+        '100% 255 0 0 255
+         80% 160 0 0 255
+         50% 130 0 0 255
+         30% 30 0 0 255
+         20% 60 0 0 255
+         0% 0 0 0 255
+         nv 255 255 255 0'
     ))
 ) AS variants(title, rendered);</programlisting>
                     <screen role="visual-primary"> title       | image
@@ -11836,13 +12091,16 @@ CROSS JOIN LATERAL (VALUES
                     <title>See Also</title>
                     <para>
                         <xref linkend="RT_ST_AsPNG"/>,
-                        <xref linkend="RT_ST_AsRaster"/>
+                        <xref linkend="RT_ST_AsRaster"/>,
                         <xref linkend="RT_ST_MapAlgebra"/>,
-                        <xref linkend="RT_ST_Grayscale"/>
+                        <xref linkend="RT_ST_Grayscale"/>,
                         <xref linkend="RT_ST_NumBands"/>,
                         <xref linkend="RT_ST_Reclass"/>,
                         <xref linkend="RT_ST_SetBandNoDataValue"/>,
-                        <xref linkend="RT_ST_Union"/>
+                        <xref linkend="RT_ST_Union"/>,
+                        <xref linkend="RT_ST_PixelTable"/>,
+                        <xref linkend="RT_ST_HillShade"/>,
+                        <xref linkend="RT_ST_CastShadow"/>
                     </para>
                 </refsection>
             </refentry>
@@ -11927,6 +12185,39 @@ CROSS JOIN LATERAL (VALUES
 
                 <refsection>
                     <title>Examples</title>
+                    <para>Fuse the 6 m Keda UAV DSM over the 30 m SRTM gorge DEM and compare hard <xref linkend="RT_ST_Union"/> cliff seams against 2.5-pixel Euclidean distance feathering with <function>ST_Composite</function>, rendered via <xref linkend="RT_ST_HillShade"/>.</para>
+                    <programlisting language="sql"><![CDATA[WITH srtm AS MATERIALIZED (
+    SELECT ST_Resize(:visual_fixture_keda_srtm_dem, 400, 300, 'Bilinear') AS r
+), layers AS MATERIALIZED (
+    SELECT 1 AS z, r FROM srtm
+    UNION ALL
+    SELECT 2 AS z, ST_Resample(:visual_fixture_keda_drone_dsm, srtm.r, 'Bilinear') FROM srtm
+), dems AS (
+    SELECT 1 AS ord, 'Hard seam (ST_Union)' AS title,
+           ST_Union(r, 'FIRST' ORDER BY z DESC) AS dem
+    FROM layers
+    UNION ALL
+    SELECT 2, 'Feathered 2.5 px (ST_Composite)',
+           ST_Composite(r, 'over', 1.0, 2.5 ORDER BY z)
+    FROM layers
+)
+SELECT title,
+       ST_AsPNG(ST_ColorMap(
+           ST_HillShade(dem, 1, '32BF', 315, 38, 255.0, 1.0),
+           1,
+           '255 248 244 236
+            0   18 24 34
+            -1  18 24 34',
+           'INTERPOLATE'
+       )) AS image
+FROM dems
+ORDER BY ord;]]></programlisting>
+                    <screen xml:id="visual-st-composite-dem-fusion" role="visual-primary"> title                           | image
+---------------------------------+-----------------------------
+ Hard seam (ST_Union)            | PNG image, 400 x 300 pixels
+ Feathered 2.5 px (ST_Composite) | PNG image, 400 x 300 pixels
+(2 rows)</screen>
+
                     <para>Composite an overlapping layer over a base raster at 50% opacity using <literal>ORDER BY</literal>.</para>
                     <programlisting language="sql">WITH layers(z, rast) AS (
     VALUES
@@ -11958,7 +12249,9 @@ FROM layers;</programlisting>
                         <xref linkend="RT_ST_Union"/>,
                         <xref linkend="RT_ST_Draw"/>,
                         <xref linkend="RT_ST_SameAlignment"/>,
-                        <xref linkend="RT_ST_ResampleToGrid"/>
+                        <xref linkend="RT_ST_ResampleToGrid"/>,
+                        <xref linkend="RT_ST_Resample"/>,
+                        <xref linkend="RT_ST_HillShade"/>
                     </para>
                 </refsection>
             </refentry>
@@ -15697,30 +15990,6 @@ WHERE rid = 2;</programlisting>
 
             <refsection>
                 <title>Examples</title>
-                <programlisting language="sql">WITH foo AS (
-    SELECT ST_SetValues(ST_AddBand(ST_MakeEmptyRaster(3, 3, 0, 0, 1, -1, 0, 0, 0), 1, '32BF', NULL::double precision, -9999),
-        1, 1, 1, ARRAY[
-            [10, 10, 10],
-            [10, NULL, 20],
-            [20, 20, 20]
-        ]::double precision[][]
-    ) AS rast
-)
-SELECT ST_Value(
-    ST_MapAlgebra(
-        rast,
-        1,
-        'ST_InvDistWeight4ma(double precision[][][],integer[][],text[])'::regprocedure,
-        '32BF',
-        'FIRST',
-        NULL,
-        1,
-        1
-    ),
-    2, 2
-) AS interpolated_value
-FROM foo;</programlisting>
-<screen role="text-primary">15</screen>
                 <para>Fill the 5,577 m² interior NODATA hole in the 6 m Keda UAV DSM (<xref linkend="RT_ST_Clip"/>) from its 17×17 neighborhood using <function>ST_InvDistWeight4ma</function> with <xref linkend="RT_ST_MapAlgebra"/>, then compare the before and after <xref linkend="RT_ST_HillShade"/> surfaces (NODATA highlighted in crimson).</para>
                 <programlisting language="sql"><![CDATA[WITH dsm AS MATERIALIZED (
     -- Load the 6 m Keda UAV DSM containing a real 167-pixel interior NODATA gap.
@@ -15761,7 +16030,12 @@ FROM foo;</programlisting>
                 ST_Clip(ST_HillShade(v.r, 1, '32BF', 315, 45, 255, 1.0), b.geom, true),
                 1, '32BF', '[rast]', -999
             ),
-            1, E'255 255 255 255 255\n0 16 16 16 255\n-1 16 16 16 255\n-500 220 40 90 255\n-1000 220 40 90 255'
+            1,
+            '255 255 255 255 255
+             0 16 16 16 255
+             -1 16 16 16 255
+             -500 220 40 90 255
+             -1000 220 40 90 255'
         ), 408, 303, 'NearestNeighbor') AS img
     FROM inner_box b,
         (VALUES
@@ -15778,6 +16052,31 @@ ORDER BY ord;]]></programlisting>
  before (NODATA hole)         | PNG image, 408 x 303 pixels
  filled (ST_InvDistWeight4ma) | PNG image, 408 x 303 pixels
 (2 rows)</screen>
+
+                <programlisting language="sql">WITH foo AS (
+    SELECT ST_SetValues(ST_AddBand(ST_MakeEmptyRaster(3, 3, 0, 0, 1, -1, 0, 0, 0), 1, '32BF', NULL::double precision, -9999),
+        1, 1, 1, ARRAY[
+            [10, 10, 10],
+            [10, NULL, 20],
+            [20, 20, 20]
+        ]::double precision[][]
+    ) AS rast
+)
+SELECT ST_Value(
+    ST_MapAlgebra(
+        rast,
+        1,
+        'ST_InvDistWeight4ma(double precision[][][],integer[][],text[])'::regprocedure,
+        '32BF',
+        'FIRST',
+        NULL,
+        1,
+        1
+    ),
+    2, 2
+) AS interpolated_value
+FROM foo;</programlisting>
+<screen role="text-primary">15</screen>
             </refsection>
 
             <refsection>
@@ -16421,6 +16720,71 @@ WHERE rid = 2;</programlisting>
 
                 <refsection>
                     <title>Examples</title>
+                    <para>Compare Sobel and Canny <function>ST_EdgeDetect</function> directly on the Minsk UAV orthophoto and height-above-ground elevation DSM (24 cm fixtures resampled from a 6.5 cm survey and downsampled to 75 cm for processing, no intermediate hillshade): orthophoto Sobel captures road markings and facade contrast, Canny (<literal>45, 110</literal> after <xref linkend="RT_ST_Blur"/> smoothing) traces clean continuous building footprints and curbs without foliage clutter, and DSM Sobel isolates true 3D building walls and tree canopies independently of shadows.</para>
+                    <programlisting language="sql"><![CDATA[WITH src AS MATERIALIZED (
+    -- Resize the 24 cm Minsk urban RGB orthophoto and height-above-ground DSM to 480x320 (75 cm/px).
+    SELECT ST_Resize(:visual_fixture_urban_ortho, 480, 320, 'Bilinear') AS ortho,
+           ST_Resize(:visual_fixture_urban_dsm, 480, 320, 'Bilinear') AS dsm
+), panels AS (
+    SELECT 1 AS ord, 'Original orthophoto (Minsk)' AS title,
+           ST_Band(ortho, ARRAY[1, 2, 3]) AS img
+    FROM src
+    UNION ALL
+    SELECT 2, 'Sobel edges (orthophoto)',
+           ST_ColorMap(
+               ST_EdgeDetect(ortho, 'Sobel', ARRAY['band=1']),
+               1,
+               '100% 255 248 214 255
+                260  255 248 214 255
+                150  242 182  52 255
+                75    42 148 164 255
+                25    22  58  92 255
+                0     12  20  36 255
+                -1    12  20  36 255'
+           )
+    FROM src
+    UNION ALL
+    SELECT 3, 'Canny edges (orthophoto)',
+           ST_ColorMap(
+               ST_EdgeDetect(
+                   ST_Blur(ST_Band(ortho, 1), 2.0),
+                   'Canny',
+                   ARRAY['low_threshold=45', 'high_threshold=110']
+               ),
+               1,
+               '1  244 248 252 255
+                0   16  24  36 255
+                -1  16  24  36 255',
+               'EXACT'
+           )
+    FROM src
+    UNION ALL
+    SELECT 4, 'Sobel edges (elevation DSM)',
+           ST_ColorMap(
+               ST_EdgeDetect(dsm, 'Sobel'),
+               1,
+               '100% 255 248 214 255
+                25   255 248 214 255
+                12   242 182  52 255
+                4     42 148 164 255
+                1     22  58  92 255
+                0     12  20  36 255
+                -1    12  20  36 255'
+           )
+    FROM src
+)
+-- Render all four comparison panels in a native 2x2 gallery.
+SELECT title, ST_AsPNG(img) AS image
+FROM panels
+ORDER BY ord;]]></programlisting>
+                    <screen xml:id="RT_ST_EdgeDetect_keda_dsm" role="visual-primary"> title                       | image
+-----------------------------+-----------------------------
+ Original orthophoto (Minsk) | PNG image, 480 x 320 pixels
+ Sobel edges (orthophoto)    | PNG image, 480 x 320 pixels
+ Canny edges (orthophoto)    | PNG image, 480 x 320 pixels
+ Sobel edges (elevation DSM) | PNG image, 480 x 320 pixels
+(4 rows)</screen>
+
                     <para>Compare the edges in the first band of the CC0 public-domain
                     <link xlink:href="https://libreshot.com/red-apple/">Libreshot apple photo</link>.
                     Sobel shows the strength of each edge. Canny returns a binary mask. Raising both thresholds
@@ -16438,26 +16802,6 @@ SELECT ST_AsPNG(rast, 1) AS "source band",
                            1, '0:0,1:255', '8BUI')) AS "Canny (50, 100)"
 FROM source;</programlisting>
                     <screen xml:id="ST_EdgeDetect_compare" role="visual-primary">PNG image, 199 x 140 pixels | PNG image, 199 x 140 pixels | PNG image, 199 x 140 pixels | PNG image, 199 x 140 pixels</screen>
-                    <para>Highlight steep gorge cliffs and ridge breaks across the 6 m Keda UAV DSM by running Sobel <function>ST_EdgeDetect</function> over <xref linkend="RT_ST_HillShade"/> and styling gradient magnitudes with <xref linkend="RT_ST_ColorMap"/>.</para>
-                    <programlisting language="sql"><![CDATA[WITH dsm AS (
-    -- Downsample the 6 m UAV DSM to 667x502 to suppress micro-canopy noise.
-    SELECT ST_Resize(:visual_fixture_keda_drone_dsm, 667, 502, 'Average') AS rast
-), edges AS (
-    -- Compute Sobel gradient magnitude on the NW-illuminated hillshade.
-    SELECT ST_EdgeDetect(ST_HillShade(rast, 1, '32BF', 315, 45, 255, 1.0), 'Sobel') AS rast
-    FROM dsm
-), colored AS (
-    -- Map low gradients to deep navy and steep cliff edges to teal, amber, and bright gold.
-    SELECT ST_ColorMap(
-        rast, 1,
-        E'100% 255 255 255 255\n220 255 248 214 255\n130 242 182 52 255\n65 42 148 164 255\n25 22 58 92 255\n0 12 20 36 255\n-1 12 20 36 255'
-    ) AS rast
-    FROM edges
-)
--- Render the colored edge-magnitude map as a PNG.
-SELECT ST_AsPNG(rast) AS "Sobel cliff edges"
-FROM colored;]]></programlisting>
-                    <screen xml:id="RT_ST_EdgeDetect_keda_dsm" role="visual-primary">PNG image, 667 x 502 pixels</screen>
                 </refsection>
 
                 <refsection>
@@ -16533,6 +16877,38 @@ FROM colored;]]></programlisting>
 
                 <refsection>
                     <title>Examples</title>
+                    <para>Compute compass slope aspect across the 6 m Keda UAV DSM and render it with a cyclical <xref linkend="RT_ST_ColorMap"/> wrapping North (<literal>0°</literal>/<literal>360°</literal>, blue) through East (green), South (coral), and West (violet), with flat pixels (<literal>-1</literal>) in neutral gray.</para>
+                    <programlisting language="sql"><![CDATA[WITH dsm AS (
+    -- Resize the 6 m UAV DSM to 800x601 while preserving irregular NODATA borders.
+    SELECT ST_Resize(:visual_fixture_keda_drone_dsm, 800, 601, 'Bilinear') AS rast
+), aspect AS (
+    -- Compute compass aspect in degrees clockwise from North (-1 where flat).
+    SELECT ST_Aspect(rast, 1, '32BF', 'DEGREES') AS rast
+    FROM dsm
+), colored AS (
+    -- Apply a cyclical N/E/S/W palette where 0 and 360 share the same North blue.
+    SELECT ST_ColorMap(
+        rast, 1,
+        '360 40 130 220 255
+         315 55 110 220 255
+         270 115 80 205 255
+         225 195 65 155 255
+         180 235 80 55 255
+         135 245 190 45 255
+         90 170 215 60 255
+         45 40 190 150 255
+         0 40 130 220 255
+         -0.01 40 130 220 255
+         -0.5 128 128 128 255
+         -2 128 128 128 255'
+    ) AS rast
+    FROM aspect
+)
+-- Render the RGBA aspect raster as a PNG.
+SELECT ST_AsPNG(rast) AS "Keda aspect"
+FROM colored;]]></programlisting>
+                    <screen xml:id="RT_ST_Aspect_keda_dsm" role="visual-primary">PNG image, 800 x 601 pixels</screen>
+
                     <para>Variant 1.</para>
                     <para>This symmetric peak highlights the expected compass
                     directions at the corners and the <literal>-1</literal>
@@ -16606,26 +16982,6 @@ CROSS JOIN foo t2
 WHERE ST_Intersects(t1.rast, t2.rast)
 GROUP BY t1.rast;
                     </programlisting>
-                    <para>Compute compass slope aspect across the 6 m Keda UAV DSM and render it with a cyclical <xref linkend="RT_ST_ColorMap"/> wrapping North (<literal>0°</literal>/<literal>360°</literal>, blue) through East (green), South (coral), and West (violet), with flat pixels (<literal>-1</literal>) in neutral gray.</para>
-                    <programlisting language="sql"><![CDATA[WITH dsm AS (
-    -- Resize the 6 m UAV DSM to 800x601 while preserving irregular NODATA borders.
-    SELECT ST_Resize(:visual_fixture_keda_drone_dsm, 800, 601, 'Bilinear') AS rast
-), aspect AS (
-    -- Compute compass aspect in degrees clockwise from North (-1 where flat).
-    SELECT ST_Aspect(rast, 1, '32BF', 'DEGREES') AS rast
-    FROM dsm
-), colored AS (
-    -- Apply a cyclical N/E/S/W palette where 0 and 360 share the same North blue.
-    SELECT ST_ColorMap(
-        rast, 1,
-        E'360 40 130 220 255\n315 55 110 220 255\n270 115 80 205 255\n225 195 65 155 255\n180 235 80 55 255\n135 245 190 45 255\n90 170 215 60 255\n45 40 190 150 255\n0 40 130 220 255\n-0.01 40 130 220 255\n-0.5 128 128 128 255\n-2 128 128 128 255'
-    ) AS rast
-    FROM aspect
-)
--- Render the RGBA aspect raster as a PNG.
-SELECT ST_AsPNG(rast) AS "Keda aspect"
-FROM colored;]]></programlisting>
-                    <screen xml:id="RT_ST_Aspect_keda_dsm" role="visual-primary">PNG image, 800 x 601 pixels</screen>
                 </refsection>
 
                 <refsection>
@@ -16722,6 +17078,75 @@ FROM colored;]]></programlisting>
 
                 <refsection>
                     <title>Examples</title>
+                    <para>Fuse the 6 m Keda UAV DSM over cubic-resampled 30 m SRTM gorge elevations using <xref linkend="RT_ST_Resample"/> and <xref linkend="RT_ST_Composite"/> (10 px edge feathering), then compare classic 315° directional <function>ST_HillShade</function>, 4-azimuth <varname>multidirectional</varname> shading (<literal>multidirectional =&gt; true</literal>), and Swiss Imhof alpine-to-gorge hypsometric shading (<xref linkend="RT_ST_ColorMap"/> and <xref linkend="RT_ST_Composite"/>).</para>
+                    <programlisting language="sql"><![CDATA[WITH srtm AS MATERIALIZED (
+    -- Cubic-resample the 30 m SRTM gorge DEM to 800x600 as the terrain base.
+    SELECT ST_Resample(:visual_fixture_keda_srtm_dem, 800, 600, NULL, NULL, 0, 0, 'Cubic') AS rast
+), fused AS MATERIALIZED (
+    -- Feather the 6 m UAV DSM into SRTM over 10 px so ridge transitions stay seamless.
+    SELECT ST_Composite(rast, 'over', 1.0, 10.0 ORDER BY z) AS rast
+    FROM (SELECT 1 AS z, srtm.rast FROM srtm
+          UNION ALL
+          SELECT 2, ST_Resample(:visual_fixture_keda_drone_dsm, srtm.rast, 'Bilinear') FROM srtm) l
+), base AS MATERIALIZED (
+    -- Compute normalized 0..1 directional & multidirectional hillshades (filling the 1 px kernel border) and Swiss Imhof albedo.
+    SELECT rast AS dem,
+           (SELECT ST_Composite(l.r, 'over' ORDER BY l.z)
+            FROM (VALUES (1, ST_AddBand(ST_MakeEmptyRaster(rast), 1, '32BF', 0.5)),
+                         (2, ST_HillShade(rast, 1, '32BF', 315, 42, 1.0, 1.0))) l(z, r)) AS hs_dir,
+           (SELECT ST_Composite(l.r, 'over' ORDER BY l.z)
+            FROM (VALUES (1, ST_AddBand(ST_MakeEmptyRaster(rast), 1, '32BF', 0.5)),
+                         (2, ST_HillShade(rast, 1, '32BF', 315, 42, 1.0, 1.0, multidirectional => true))) l(z, r)) AS hs_multi,
+           ST_ColorMap(rast, 1,
+               '100% 248 247 244
+                1450 228 225 218
+                1150 184 172 152
+                 850 162 156 108
+                 550 120 144  82
+                 150  86 122  68
+                  -1  86 122  68') AS hypso
+    FROM fused
+), panels AS (
+    SELECT 1 AS ord, 'Directional hillshade (315°)' AS title,
+           ST_ColorMap(hs_dir, 1, '1.0 255 255 255
+                                   0.0  30  34  40') AS img
+    FROM base
+    UNION ALL
+    SELECT 2, 'Multidirectional hillshade',
+           ST_ColorMap(hs_multi, 1, '1.0 255 255 255
+                                     0.0  30  34  40') AS img
+    FROM base
+    UNION ALL
+    SELECT 3, 'Alpine hypsometry + multidirectional',
+           -- Add cool sky ambient and warm multidirectional sunlight via ST_Composite.
+           (SELECT ST_Composite(out_l.layer, 'add' ORDER BY out_l.z)
+            FROM (VALUES
+                (1, (SELECT ST_Composite(a.layer, 'multiply' ORDER BY a.z)
+                     FROM (VALUES
+                         (1, hypso),
+                         (2, ST_ColorMap(dem, 1, '100% 106 122 152
+                                                    0% 106 122 152'))
+                     ) AS a(z, layer))),
+                (2, (SELECT ST_Composite(d.layer, 'multiply' ORDER BY d.z)
+                     FROM (VALUES
+                         (1, hypso),
+                         (2, ST_ColorMap(dem, 1, '100% 208 196 172
+                                                    0% 208 196 172')),
+                         (3, hs_multi)
+                     ) AS d(z, layer)))
+            ) AS out_l(z, layer))
+    FROM base
+)
+SELECT title, ST_AsPNG(img) AS image
+FROM panels
+ORDER BY ord;]]></programlisting>
+                    <screen xml:id="RT_ST_HillShade_keda_fused" role="visual-primary"> title                                | image
+--------------------------------------+-----------------------------
+ Directional hillshade (315°)         | PNG image, 800 x 600 pixels
+ Multidirectional hillshade           | PNG image, 800 x 600 pixels
+ Alpine hypsometry + multidirectional | PNG image, 800 x 600 pixels
+(3 rows)</screen>
+
                     <para>Variant 1.</para>
                     <programlisting language="sql">
 WITH foo AS (
@@ -16775,59 +17200,6 @@ CROSS JOIN foo t2
 WHERE ST_Intersects(t1.rast, t2.rast)
 GROUP BY t1.rast;
                     </programlisting>
-                    <para>Fuse the 6 m Keda UAV DSM over resampled 30 m SRTM gorge elevations using <xref linkend="RT_ST_Resample"/> and <xref linkend="RT_ST_Union"/>, then compare classic grayscale <function>ST_HillShade</function> with an elevation-tinted relief via <xref linkend="RT_ST_ColorMap"/> and <xref linkend="RT_ST_MapAlgebra"/>.</para>
-                    <programlisting language="sql"><![CDATA[WITH srtm AS MATERIALIZED (
-    -- Resample the 30 m SRTM gorge DEM to 800x600 as the surrounding terrain base.
-    SELECT ST_Resample(:visual_fixture_keda_srtm_dem, 800, 600, NULL, NULL, 0, 0, 'Bilinear') AS rast
-), fused AS MATERIALIZED (
-    -- Mosaic the UAV DSM first on top of SRTM so interior gaps and ridges fill seamlessly.
-    SELECT ST_Union(rast, 'FIRST' ORDER BY z) AS rast
-    FROM (
-        SELECT 1 AS z, ST_Resample(:visual_fixture_keda_drone_dsm, srtm.rast, 'Bilinear') AS rast
-        FROM srtm
-        UNION ALL
-        SELECT 2 AS z, srtm.rast
-        FROM srtm
-    ) AS layers
-), relief AS (
-    -- Compute normalized 0..1 hillshade, 0..255 grayscale hillshade, and hypsometric color ramp.
-    SELECT ST_HillShade(rast, 1, '32BF', 315, 42, 1.0, 1.0) AS hs,
-           ST_HillShade(rast, 1, '32BF', 315, 42, 255.0, 1.0) AS hs_gray,
-           ST_ColorMap(
-               rast, 1,
-               E'100% 245 245 248 255\n1250 164 134 122 255\n900 192 142 90 255\n550 206 198 118 255\n250 118 158 76 255\n0% 58 108 62 255\n-1 58 108 62 255'
-           ) AS hypso
-    FROM fused
-), shaded AS (
-    -- Modulate the hypsometric RGB bands with the normalized hillshade illumination.
-    SELECT ST_AddBand(NULL::raster, ARRAY(
-        SELECT ST_SetBandNoDataValue(ST_MapAlgebra(
-            ARRAY[ROW(hypso, ch.b), ROW(hs, 1)]::rastbandarg[],
-            '8BUI',
-            'GREATEST(0, LEAST(255, round([rast1] * (0.28 + 0.90 * COALESCE([rast2], 0.7)))))'
-        ), NULL)
-        FROM (VALUES (1), (2), (3)) AS ch(b)
-        ORDER BY ch.b
-    ), 1) AS rast
-    FROM relief
-), panels AS (
-    -- Pair the grayscale hillshade and hypsometric shaded relief panels.
-    SELECT 1 AS ord, 'grayscale hillshade' AS title,
-           ST_ColorMap(hs_gray, 1, E'255 255 255 255 255\n0 0 0 0 255\n-1 0 0 0 255') AS img
-    FROM relief
-    UNION ALL
-    SELECT 2, 'hypsometric shaded relief', rast
-    FROM shaded
-)
--- Render both panels as PNGs.
-SELECT title, ST_AsPNG(img) AS image
-FROM panels
-ORDER BY ord;]]></programlisting>
-                    <screen xml:id="RT_ST_HillShade_keda_fused" role="visual-primary"> title                     | image
----------------------------+-----------------------------
- grayscale hillshade       | PNG image, 800 x 600 pixels
- hypsometric shaded relief | PNG image, 800 x 600 pixels
-(2 rows)</screen>
 
                     <para>Timestamp-driven hillshade using <xref linkend="RT_ST_SunPosition"/> via lateral join.</para>
                     <programlisting language="sql">SELECT round((ST_SummaryStats(
@@ -16878,6 +17250,89 @@ CROSS JOIN LATERAL ST_SunPosition(dem.rast, '2025-01-30 15:48:00+04'::timestampt
                 </refsection>
                 <refsection>
                     <title>Examples</title>
+                    <para>Render morning (<literal>08:00</literal>), solar noon (<literal>13:20</literal>), afternoon (<literal>16:00</literal>), and near sunset (<literal>19:00</literal>) illumination across Keda Gorge near the vernal equinox (<literal>2025-03-21</literal>, <literal>Asia/Tbilisi</literal>) by querying <function>ST_SunPosition</function> on the fused 6 m UAV / 30 m SRTM terrain (<xref linkend="RT_ST_Composite"/>) and blending <xref linkend="RT_ST_HillShade"/> and <xref linkend="RT_ST_CastShadow"/> with <xref linkend="RT_ST_ColorMap"/> sky and sun ramps.</para>
+                    <programlisting language="sql"><![CDATA[WITH srtm AS MATERIALIZED (
+    SELECT ST_Resample(:visual_fixture_keda_srtm_dem, 440, 330, NULL, NULL, 0, 0, 'Cubic') AS rast
+), dem AS MATERIALIZED (
+    -- Feather 6 m UAV DSM over 30 m SRTM gorge elevations with 8 px ST_Composite smoothing.
+    SELECT ST_Composite(rast, 'over', 1.0, 8.0 ORDER BY z) AS rast
+    FROM (SELECT 1 AS z, srtm.rast FROM srtm
+          UNION ALL
+          SELECT 2, ST_Resample(:visual_fixture_keda_drone_dsm, srtm.rast, 'Bilinear') FROM srtm) l
+), scene AS MATERIALIZED (
+    SELECT dem.rast AS dem,
+           ST_AddBand(ST_MakeEmptyRaster(dem.rast), 1, '32BF', 0.5) AS hs_pad,
+           ST_ColorMap(dem.rast, 1,
+               '100% 248 247 244
+                1450 228 225 218
+                1150 184 172 152
+                 850 162 156 108
+                 550 120 144  82
+                 150  86 122  68
+                  -1  86 122  68') AS hypso,
+           ST_HillShade(dem.rast, 1, '32BF', 0.0, 90.0, 1.0, 1.0) AS nz
+    FROM dem
+), times(ord, title, ts, sky_tint, sun_tint) AS (
+    -- Tunable sky-shadow tint and direct sunlight color for each time of day.
+    VALUES
+        (1, '08:00 Morning (E)',    '2025-03-21 08:00+04'::timestamptz,
+         '100%  96 116 156
+            0%  96 116 156',
+         '1.0  224 204 168
+          0.0    0   0   0'),
+        (2, '13:20 Solar noon (S)', '2025-03-21 13:20+04'::timestamptz,
+         '100% 106 122 154
+            0% 106 122 154',
+         '1.0  212 206 192
+          0.0    0   0   0'),
+        (3, '16:00 Afternoon (SW)', '2025-03-21 16:00+04'::timestamptz,
+         '100%  96 114 152
+            0%  96 114 152',
+         '1.0  228 192 140
+          0.0    0   0   0'),
+        (4, '19:00 Near sunset (W)', '2025-03-21 19:00+04'::timestamptz,
+         '100%  86 104 150
+            0%  86 104 150',
+         '1.0  255 162  86
+          0.0    0   0   0')
+), lit AS (
+    SELECT t.ord, t.title,
+           (SELECT ST_Composite(out_l.layer, 'add' ORDER BY out_l.z)
+            FROM (VALUES
+                -- Layer 1: cool sky ambient modulated by overhead slope shading.
+                (1, (SELECT ST_Composite(a.layer, 'multiply' ORDER BY a.z)
+                     FROM (VALUES
+                         (1, sc.hypso),
+                         (2, ST_ColorMap(sc.dem, 1, t.sky_tint)),
+                         (3, (SELECT ST_Composite(p.r, 'over' ORDER BY p.z)
+                              FROM (VALUES (1, sc.hs_pad), (2, sc.nz)) p(z, r)))
+                     ) AS a(z, layer))),
+                -- Layer 2: warm direct beam masked by cast shadows and directional slope angle.
+                (2, (SELECT ST_Composite(b.layer, 'multiply' ORDER BY b.z)
+                     FROM (VALUES
+                         (1, sc.hypso),
+                         (2, ST_ColorMap(g.sh, 1, t.sun_tint)),
+                         (3, (SELECT ST_Composite(p.r, 'over' ORDER BY p.z)
+                              FROM (VALUES (1, sc.hs_pad), (2, g.hs)) p(z, r)))
+                     ) AS b(z, layer)))
+            ) AS out_l(z, layer)) AS img
+    FROM times t CROSS JOIN scene sc,
+         LATERAL ST_SunPosition(sc.dem, t.ts) s,
+         LATERAL (SELECT GREATEST(4.0, s.altitude) AS alt) a,
+         LATERAL (SELECT ST_HillShade(sc.dem, 1, '32BF', s.azimuth, a.alt, 1.0, 1.0) AS hs,
+                         ST_CastShadow(sc.dem, 1, '32BF', s.azimuth, a.alt, 1.0, 1.0, 1.5, 5800.0) AS sh) g
+)
+SELECT title, ST_AsPNG(img) AS image
+FROM lit
+ORDER BY ord;]]></programlisting>
+                    <screen xml:id="visual-st-sunposition-deshadow-relight" role="visual-primary"> title                 | image
+-----------------------+-----------------------------
+ 08:00 Morning (E)     | PNG image, 440 x 330 pixels
+ 13:20 Solar noon (S)  | PNG image, 440 x 330 pixels
+ 16:00 Afternoon (SW)  | PNG image, 440 x 330 pixels
+ 19:00 Near sunset (W) | PNG image, 440 x 330 pixels
+(4 rows)</screen>
+
                     <programlisting language="sql">SELECT round(azimuth::numeric, 6) AS azimuth,
        round(altitude::numeric, 6) AS altitude
 FROM ST_SunPosition(
@@ -16894,6 +17349,11 @@ FROM ST_SunPosition(
                         <xref linkend="ST_SunPosition"/>,
                         <xref linkend="RT_ST_MoonPosition"/>,
                         <xref linkend="RT_ST_HillShade"/>,
+                        <xref linkend="RT_ST_CastShadow"/>,
+                        <xref linkend="RT_ST_SkyViewFactor"/>,
+                        <xref linkend="RT_ST_Blur"/>,
+                        <xref linkend="RT_ST_Composite"/>,
+                        <xref linkend="RT_ST_PixelTable"/>,
                         <xref linkend="RT_ST_Envelope"/>
                     </para>
                 </refsection>
@@ -16920,6 +17380,83 @@ FROM ST_SunPosition(
                 </refsection>
                 <refsection>
                     <title>Examples</title>
+                    <para>Animate full-moon illumination sweeping across Keda Gorge overnight (<literal>2025-01-13 19:00+04</literal> to <literal>2025-01-14 06:30+04</literal>): drive each 30-minute frame with <function>ST_MoonPosition</function> (<varname>azimuth</varname>, <varname>altitude</varname>, <varname>illumination</varname>), <xref linkend="RT_ST_HillShade"/>, and <xref linkend="RT_ST_CastShadow"/> blended via <xref linkend="RT_ST_ColorMap"/> and <xref linkend="RT_ST_Composite"/> over silver-blue night topography, and stamp monospace clock labels with <xref linkend="RT_ST_Draw"/> and <xref linkend="ST_Letters"/>.</para>
+                    <programlisting language="sql"><![CDATA[WITH srtm AS MATERIALIZED (
+    SELECT ST_Resample(:visual_fixture_keda_srtm_dem, 440, 330, NULL, NULL, 0, 0, 'Cubic') AS rast
+), dem AS MATERIALIZED (
+    SELECT ST_Composite(rast, 'over', 1.0, 8.0 ORDER BY z) AS rast
+    FROM (SELECT 1 AS z, srtm.rast FROM srtm
+          UNION ALL
+          SELECT 2, ST_Resample(:visual_fixture_keda_drone_dsm, srtm.rast, 'Bilinear') FROM srtm) l
+), scene AS MATERIALIZED (
+    -- Precompute nocturnal terrain base, 1 px hillshade border fill, and starlit ambient relief.
+    SELECT dem.rast AS dem,
+           base.rast AS base,
+           hs_pad.rast AS hs_pad,
+           (SELECT ST_Composite(l.layer, 'multiply' ORDER BY l.z)
+            FROM (VALUES
+                (1, base.rast),
+                (2, ST_ColorMap(dem.rast, 1, '100% 58 70 104
+                                                0% 58 70 104')),
+                (3, nz.hs)
+            ) AS l(z, layer)) AS starlight,
+           ST_RasterToWorld(dem.rast, ST_MakeEnvelope(11, 11, 149, 35, 0)) AS pill
+    FROM dem,
+         LATERAL (SELECT ST_AddBand(ST_MakeEmptyRaster(dem.rast), 1, '32BF', 0.5) AS rast) hs_pad,
+         LATERAL (SELECT ST_ColorMap(dem.rast, 1,
+             '100% 210 218 232
+              1250 156 168 188
+               750 118 134 156
+               150  86 104 128
+                -1  86 104 128') AS rast) base,
+         LATERAL (SELECT ST_Composite(p.r, 'over' ORDER BY p.z) AS hs
+                  FROM (VALUES (1, hs_pad.rast),
+                               (2, ST_HillShade(dem.rast, 1, '32BF', 0.0, 90.0, 1.0, 1.0))) p(z, r)) nz
+), frames AS (
+    SELECT f, drawn.rast
+    FROM scene sc, generate_series(0, 23) f,
+         LATERAL (SELECT '2025-01-13 19:00+04'::timestamptz + (f * 30) * interval '1 minute' AS ts) t,
+         LATERAL ST_MoonPosition(sc.dem, t.ts) m,
+         LATERAL (SELECT CASE WHEN m.altitude > 0
+                              THEN m.illumination * LEAST(1.0, m.altitude / 8.0)
+                              ELSE 0.0 END AS strength) b,
+         LATERAL (
+             SELECT CASE WHEN b.strength <= 0 THEN sc.starlight
+                    ELSE (
+                        SELECT ST_Composite(out_l.layer, 'add', b.strength ORDER BY out_l.z)
+                        FROM (VALUES
+                            (1, sc.starlight),
+                            (2, (SELECT ST_Composite(m1.layer, 'multiply' ORDER BY m1.z)
+                                 FROM (VALUES
+                                     (1, sc.base),
+                                     (2, ST_ColorMap(
+                                         ST_CastShadow(sc.dem, 1, '32BF', m.azimuth, GREATEST(2.0, m.altitude), 1.0, 1.0, 1.0, 5800.0),
+                                         1, '1.0 190 212 252
+                                             0.0   0   0   0')),
+                                     (3, (SELECT ST_Composite(p.r, 'over' ORDER BY p.z)
+                                          FROM (VALUES (1, sc.hs_pad),
+                                                       (2, ST_HillShade(sc.dem, 1, '32BF', m.azimuth, GREATEST(2.0, m.altitude), 1.0, 1.0))) p(z, r)))
+                                 ) AS m1(z, layer)))
+                        ) AS out_l(z, layer)
+                    ) END AS rast
+         ) lit,
+         LATERAL (
+             SELECT ST_Draw(lit.rast, h.geom, h.rgb, false, false, h.opacity, h.aa ORDER BY h.z) AS rast
+             FROM (VALUES
+                 (1, sc.pill, ARRAY[10, 14, 22]::double precision[], 0.72, false),
+                 (2, ST_RasterToWorld(sc.dem, ST_Translate(ST_Scale(
+                     ST_Letters(to_char(t.ts AT TIME ZONE 'Asia/Tbilisi', 'HH24:MI ') ||
+                         CASE WHEN m.altitude > -0.5 THEN 'Moon ' || (ARRAY['N','NE','E','SE','S','SW','W','NW','N'])[1 + floor((m.azimuth + 22.5) / 45.0)::int] ELSE 'Starlight' END,
+                         monospace => true),
+                     0.15, -0.15), 17, 29)),
+                     ARRAY[236, 242, 252]::double precision[], 0.94, true)
+             ) AS h(z, geom, rgb, opacity, aa)
+         ) drawn
+)
+SELECT ST_AsWebP(rast, 140, ARRAY['LOSSLESS=NO', 'QUALITY=80', 'METHOD=0'] ORDER BY f) AS moon_relight
+FROM frames;]]></programlisting>
+                    <screen xml:id="visual-st-moonposition-relight" role="visual-primary">Animated WebP image, 440 x 330 pixels</screen>
+
                     <programlisting language="sql">SELECT round(azimuth::numeric, 6) AS azimuth,
        round(altitude::numeric, 6) AS altitude,
        round(illumination::numeric, 6) AS illumination
@@ -16936,7 +17473,15 @@ FROM ST_MoonPosition(
                     <para>
                         <xref linkend="ST_MoonPosition"/>,
                         <xref linkend="RT_ST_SunPosition"/>,
+                        <xref linkend="RT_ST_AsWebP"/>,
+                        <xref linkend="RT_ST_Blur"/>,
+                        <xref linkend="RT_ST_CastShadow"/>,
+                        <xref linkend="RT_ST_SkyViewFactor"/>,
+                        <xref linkend="RT_ST_Composite"/>,
+                        <xref linkend="RT_ST_Draw"/>,
                         <xref linkend="RT_ST_HillShade"/>,
+                        <xref linkend="RT_ST_PixelTable"/>,
+                        <xref linkend="RT_ST_MapAlgebra_expr"/>,
                         <xref linkend="RT_ST_Envelope"/>
                     </para>
                 </refsection>
@@ -16988,6 +17533,167 @@ FROM ST_MoonPosition(
 
                 <refsection>
                     <title>Examples</title>
+                    <para>Animate daylight cast shadows (06:00 to 19:00 on the June 21 solstice) across the Minsk urban DSM and RGB orthophoto (24 cm fixtures resampled from a 6.5 cm survey and downsampled to 75 cm) using <xref linkend="RT_ST_SunPosition"/>, <function>ST_CastShadow</function>, <xref linkend="RT_ST_HillShade"/>, N-raster <xref linkend="RT_ST_MapAlgebra_expr"/> shading, <xref linkend="ST_Letters"/> + <xref linkend="RT_ST_Draw"/> antialiased HUD overlays, and <xref linkend="RT_ST_AsWebP"/> compression.</para>
+                    <programlisting language="sql"><![CDATA[
+WITH scene AS MATERIALIZED (
+    -- Downsample 1500x1000 (24 cm) fixtures to 480x320 (75 cm) and define the top-left HUD pill box.
+    SELECT dsm, ortho,
+           ST_RasterToWorld(dsm, ST_MakeEnvelope(9, 9, 123, 37, 0)) AS pill
+    FROM (SELECT ST_Resize(:visual_fixture_urban_dsm, 480, 320, 'Bilinear') AS dsm,
+                 ST_Resize(:visual_fixture_urban_ortho, 480, 320, 'Bilinear') AS ortho) r
+), lit AS MATERIALIZED (
+    -- Compute 45 sun positions (06:00..19:00 UTC+3), hillshade, 60 m cast shadows, and monospace HUD text.
+    SELECT f,
+           exp(-power((GREATEST(8.0, sun.altitude) - 12.0) / 14.0, 2)) AS warm_w,
+           ST_HillShade(sc.dsm, 1, '32BF', sun.azimuth, GREATEST(8.0, sun.altitude), 1.0, 1.0) AS hs,
+           ST_CastShadow(sc.dsm, 1, '32BF', sun.azimuth, GREATEST(8.0, sun.altitude), 1.0, 1.0, 1.5, 60.0) AS sh,
+           ST_RasterToWorld(sc.dsm, ST_Translate(ST_Scale(
+               ST_Letters(to_char(ts AT TIME ZONE 'Europe/Minsk', 'HH24:MI') || ' ' ||
+                          (ARRAY['N','NE','E','SE','S','SW','W','NW','N'])[1 + floor((sun.azimuth + 22.5) / 45.0)::int],
+                          monospace => true),
+               0.18, -0.18), 15, 30)) AS label
+    FROM scene sc, generate_series(0, 44) AS f,
+         LATERAL (SELECT '2025-06-21 06:00+03'::timestamptz + (f * 780.0 / 44.0) * interval '1 minute' AS ts) t,
+         LATERAL ST_SunPosition(sc.dsm, t.ts) AS sun
+), shaded AS (
+    -- Two-component physical relighting: Rayleigh cool sky ambient + low-sun warm direct beam (warm_w).
+    SELECT l.f,
+           ST_MapAlgebra(
+               ARRAY[sc.ortho, l.hs, l.sh], '8BUI',
+               ARRAY[
+                   'GREATEST(1, LEAST(255, round([rast1.1] * ((0.38 - 0.04 * [p.warm_w]) + (0.66 + 0.16 * [p.warm_w]) * COALESCE([rast2.1], 0.85) * COALESCE([rast3.1], 1.0)))))',
+                   'GREATEST(1, LEAST(255, round([rast1.2] * ((0.41 - 0.06 * [p.warm_w]) + (0.64 + 0.02 * [p.warm_w]) * COALESCE([rast2.1], 0.85) * COALESCE([rast3.1], 1.0)))))',
+                   'GREATEST(1, LEAST(255, round([rast1.3] * ((0.50 - 0.04 * [p.warm_w]) + (0.56 - 0.16 * [p.warm_w]) * COALESCE([rast2.1], 0.85) * COALESCE([rast3.1], 1.0)))))'
+               ],
+               params => l
+           ) AS rast
+    FROM lit l CROSS JOIN scene sc
+), frames AS (
+    -- Burn translucent HUD pill (0.68) and 4x4 antialiased monospace text (0.88).
+    SELECT s.f, d.rast
+    FROM shaded s JOIN lit l ON l.f = s.f CROSS JOIN scene sc,
+         LATERAL (SELECT ST_Draw(s.rast, h.geom, h.rgb, false, false, h.opacity, h.aa ORDER BY h.z) AS rast
+                  FROM (VALUES (1, sc.pill, ARRAY[14, 18, 24]::double precision[],   0.68, false),
+                               (2, l.label, ARRAY[252, 252, 252]::double precision[], 0.88, true)) AS h(z, geom, rgb, opacity, aa)) d
+)
+SELECT ST_AsWebP(rast, 100, ARRAY['LOSSLESS=NO', 'QUALITY=80', 'METHOD=0'] ORDER BY f) AS animation
+FROM frames;
+]]></programlisting>
+                    <screen xml:id="visual-st-castshadow-minsk-solar" role="visual-primary">Animated WebP image, 480 x 320 pixels</screen>
+                    <para>Animate a continuous 24-hour winter cycle (January 13–14, 2025 full moon, <literal>06:00</literal> to <literal>05:30 UTC+4</literal>) across Keda Gorge's fused 6 m UAV / 30 m SRTM alpine relief (<xref linkend="RT_ST_Composite"/>). Each frame queries <xref linkend="RT_ST_SunPosition"/> and <xref linkend="RT_ST_MoonPosition"/>, blends <function>ST_CastShadow</function> and <xref linkend="RT_ST_HillShade"/> with <xref linkend="RT_ST_ColorMap"/> sunset, twilight, and moonlight layers via <xref linkend="RT_ST_Composite"/>, and stamps the clock with <xref linkend="RT_ST_Draw"/> and <xref linkend="ST_Letters"/>.</para>
+                    <programlisting language="sql"><![CDATA[WITH srtm AS MATERIALIZED (
+    SELECT ST_Resample(:visual_fixture_keda_srtm_dem, 440, 330, NULL, NULL, 0, 0, 'Cubic') AS rast
+), dem AS MATERIALIZED (
+    SELECT ST_Composite(rast, 'over', 1.0, 8.0 ORDER BY z) AS rast
+    FROM (SELECT 1 AS z, srtm.rast FROM srtm
+          UNION ALL
+          SELECT 2, ST_Resample(:visual_fixture_keda_drone_dsm, srtm.rast, 'Bilinear') FROM srtm) l
+), scene AS MATERIALIZED (
+    -- Precompute terrain albedo, 1 px hillshade border fill, and three sky-ambient keyframes.
+    SELECT dem.rast AS dem,
+           base.rast AS albedo,
+           hs_pad.rast AS hs_pad,
+           (SELECT ST_Composite(n.layer, 'multiply' ORDER BY n.z)
+            FROM (VALUES (1, base.rast),
+                         (2, ST_ColorMap(dem.rast, 1, '100% 34 46 82
+                                                         0% 34 46 82')),
+                         (3, nz.hs)) n(z, layer)) AS night_sky,
+           (SELECT ST_Composite(tw.layer, 'multiply' ORDER BY tw.z)
+            FROM (VALUES (1, base.rast),
+                         (2, ST_ColorMap(dem.rast, 1, '100% 82 100 152
+                                                         0% 82 100 152')),
+                         (3, nz.hs)) tw(z, layer)) AS twilight_sky,
+           (SELECT ST_Composite(ds.layer, 'multiply' ORDER BY ds.z)
+            FROM (VALUES (1, base.rast),
+                         (2, ST_ColorMap(dem.rast, 1, '100% 106 122 154
+                                                         0% 106 122 154')),
+                         (3, nz.hs)) ds(z, layer)) AS day_sky,
+           ST_RasterToWorld(dem.rast, ST_MakeEnvelope(11, 11, 149, 35, 0)) AS pill
+    FROM dem,
+         LATERAL (SELECT ST_AddBand(ST_MakeEmptyRaster(dem.rast), 1, '32BF', 0.5) AS rast) hs_pad,
+         LATERAL (SELECT ST_ColorMap(dem.rast, 1,
+             '100% 248 247 244
+              1450 228 225 218
+              1150 184 172 152
+               850 162 156 108
+               550 120 144  82
+               150  86 122  68
+                -1  86 122  68') AS rast) base,
+         LATERAL (SELECT ST_Composite(p.r, 'over' ORDER BY p.z) AS hs
+                  FROM (VALUES (1, hs_pad.rast),
+                               (2, ST_HillShade(dem.rast, 1, '32BF', 0.0, 90.0, 1.0, 1.0))) p(z, r)) nz
+), frames AS (
+    SELECT f, drawn.rast
+    FROM scene sc, generate_series(0, 47) f,
+         LATERAL (SELECT '2025-01-13 06:00+04'::timestamptz + (f * 30) * interval '1 minute' AS ts) t,
+         LATERAL ST_SunPosition(sc.dem, t.ts) s,
+         LATERAL ST_MoonPosition(sc.dem, t.ts) m,
+         -- Cross-fade sky ambient across solar elevation stops: night (-10) -> twilight (0) -> daylight (+10 deg).
+         LATERAL (
+             SELECT CASE WHEN s.altitude <= 0
+                         THEN (SELECT ST_Composite(l.layer, 'over', GREATEST(0.0, LEAST(1.0, (s.altitude + 10.0) / 10.0)) ORDER BY l.z)
+                               FROM (VALUES (1, sc.night_sky), (2, sc.twilight_sky)) l(z, layer))
+                         ELSE (SELECT ST_Composite(l.layer, 'over', GREATEST(0.0, LEAST(1.0, s.altitude / 10.0)) ORDER BY l.z)
+                               FROM (VALUES (1, sc.twilight_sky), (2, sc.day_sky)) l(z, layer))
+                    END AS rast
+         ) sky,
+         -- Select active celestial beam (sun when up, else moon) and direct light strength.
+         LATERAL (
+             SELECT CASE WHEN s.altitude > 0 THEN s.azimuth ELSE m.azimuth END AS az,
+                    CASE WHEN s.altitude > 0 THEN GREATEST(3.0, s.altitude) ELSE GREATEST(2.0, m.altitude) END AS alt,
+                    CASE WHEN s.altitude > 0 THEN LEAST(1.0, (s.altitude + 1.5) / 6.0)
+                         WHEN m.altitude > 0 THEN m.illumination * LEAST(1.0, m.altitude / 8.0)
+                         ELSE 0.0 END AS strength
+         ) beam,
+         -- Add direct beam (cast shadow * hillshade) tinted with golden sun, noon sun, or silver moon.
+         LATERAL (
+             SELECT CASE WHEN beam.strength <= 0 THEN sky.rast
+                    ELSE (
+                        SELECT ST_Composite(out_l.layer, 'add', beam.strength ORDER BY out_l.z)
+                        FROM (VALUES
+                            (1, sky.rast),
+                            (2, (SELECT ST_Composite(lit_l.layer, 'multiply' ORDER BY lit_l.z)
+                                 FROM (VALUES
+                                     (1, sc.albedo),
+                                     (2, CASE WHEN s.altitude > 0 THEN
+                                              (SELECT ST_Composite(sun_l.layer, 'over', LEAST(1.0, s.altitude / 18.0) ORDER BY sun_l.z)
+                                               FROM (VALUES
+                                                   (1, ST_ColorMap(sh.r, 1, '1.0 250 172 96
+                                                                               0.0   0   0  0')),
+                                                   (2, ST_ColorMap(sh.r, 1, '1.0 216 206 186
+                                                                               0.0   0   0   0'))
+                                               ) AS sun_l(z, layer))
+                                         ELSE ST_ColorMap(sh.r, 1, '1.0 96 126 188
+                                                                    0.0  0   0   0') END),
+                                     (3, (SELECT ST_Composite(p.r, 'over' ORDER BY p.z)
+                                          FROM (VALUES (1, sc.hs_pad),
+                                                       (2, ST_HillShade(sc.dem, 1, '32BF', beam.az, beam.alt, 1.0, 1.0))) p(z, r)))
+                                 ) AS lit_l(z, layer)))
+                        ) AS out_l(z, layer)
+                    ) END AS rast
+             FROM LATERAL (
+                 SELECT ST_CastShadow(sc.dem, 1, '32BF', beam.az, beam.alt, 1.0, 1.0, 1.0, 5800.0) AS r
+             ) sh
+         ) lit,
+         LATERAL (
+             SELECT ST_Draw(lit.rast, h.geom, h.rgb, false, false, h.opacity, h.aa ORDER BY h.z) AS rast
+             FROM (VALUES
+                 (1, sc.pill, ARRAY[10, 14, 22]::double precision[], 0.72, false),
+                 (2, ST_RasterToWorld(sc.dem, ST_Translate(ST_Scale(
+                     ST_Letters(to_char(t.ts AT TIME ZONE 'Asia/Tbilisi', 'HH24:MI ') ||
+                         CASE WHEN s.altitude > 0.5 THEN 'Sun ' || (ARRAY['N','NE','E','SE','S','SW','W','NW','N'])[1 + floor((s.azimuth + 22.5) / 45.0)::int]
+                              WHEN s.altitude > -6.0 THEN CASE WHEN s.azimuth < 180 THEN 'Dawn' ELSE 'Dusk' END
+                              WHEN m.altitude > 0.5 THEN 'Moon ' || (ARRAY['N','NE','E','SE','S','SW','W','NW','N'])[1 + floor((m.azimuth + 22.5) / 45.0)::int]
+                              ELSE 'Night' END, monospace => true),
+                     0.15, -0.15), 17, 29)),
+                     ARRAY[244, 246, 250]::double precision[], 0.94, true)
+             ) AS h(z, geom, rgb, opacity, aa)
+         ) drawn
+)
+SELECT ST_AsWebP(rast, 110, ARRAY['LOSSLESS=NO', 'QUALITY=80', 'METHOD=0'] ORDER BY f) AS animation
+FROM frames;]]></programlisting>
+                    <screen xml:id="visual-st-castshadow-keda-gorge" role="visual-primary">Animated WebP image, 440 x 330 pixels</screen>
+
                     <para>Cast shadows from a 5-pixel ridge lit from the West (azimuth 270) at a 45-degree sun angle. Pixel 2 is the high ridge (elevation 2); pixels 3 and 4 sit behind it and fall in its shadow when <varname>penumbra</varname> is 0, while pixel 4 sits right on the shadow border and receives half brightness when <varname>penumbra</varname> is 5.</para>
                     <programlisting language="sql">WITH dem AS (
     SELECT ST_SetValues(
@@ -17003,174 +17709,6 @@ FROM dem;</programlisting>
 --------------------------+-------------------------------
  (1,"{{255,255,0,0,255}}") | (1,"{{255,255,0,127.5,255}}")
 (1 row)</screen>
-                    <para>Animate daylight cast shadows (06:00 to 19:00 on the June 21 solstice) across the 6.5 cm Minsk urban DSM and RGB orthophoto using <xref linkend="RT_ST_SunPosition"/>, <function>ST_CastShadow</function>, <xref linkend="RT_ST_HillShade"/>, N-raster <xref linkend="RT_ST_MapAlgebra_expr"/> shading, <xref linkend="ST_Letters"/> + <xref linkend="RT_ST_Draw"/> antialiased HUD overlays, and <xref linkend="RT_ST_AsWebP"/> compression.</para>
-                    <programlisting language="sql"><![CDATA[
-WITH scene AS MATERIALIZED (
-    -- Downsample 1500x1000 fixtures to 480x320 and define the top-left HUD pill box.
-    SELECT dsm, ortho,
-           ST_MakeEnvelope(ST_UpperLeftX(dsm) + 8 * ST_ScaleX(dsm), ST_UpperLeftY(dsm) + 36 * ST_ScaleY(dsm),
-                           ST_UpperLeftX(dsm) + 122 * ST_ScaleX(dsm), ST_UpperLeftY(dsm) + 8 * ST_ScaleY(dsm),
-                           ST_SRID(dsm)) AS pill
-    FROM (SELECT ST_Resize(:visual_fixture_urban_dsm, 480, 320, 'Bilinear') AS dsm,
-                 ST_Resize(:visual_fixture_urban_ortho, 480, 320, 'Bilinear') AS ortho) r
-), lit AS MATERIALIZED (
-    -- Compute 45 sun positions (06:00..19:00 UTC+3), hillshade, 60 m cast shadows, and monospace HUD text.
-    SELECT f,
-           exp(-power((GREATEST(8.0, sun.altitude) - 12.0) / 14.0, 2)) AS warm_w,
-           ST_HillShade(sc.dsm, 1, '32BF', sun.azimuth, GREATEST(8.0, sun.altitude), 1.0, 1.0) AS hs,
-           ST_CastShadow(sc.dsm, 1, '32BF', sun.azimuth, GREATEST(8.0, sun.altitude), 1.0, 1.0, 1.5, 60.0) AS sh,
-           ST_SetSRID(ST_Translate(ST_Scale(
-               ST_Letters(to_char(ts AT TIME ZONE '+03', 'HH24:MI') || ' ' ||
-                          (ARRAY['N','NE','E','SE','S','SW','W','NW','N'])[1 + floor((sun.azimuth + 22.5) / 45.0)::int],
-                          monospace => true),
-               0.18 * ST_ScaleX(sc.dsm), 0.18 * abs(ST_ScaleY(sc.dsm))),
-               ST_UpperLeftX(sc.dsm) + 14 * ST_ScaleX(sc.dsm), ST_UpperLeftY(sc.dsm) + 29 * ST_ScaleY(sc.dsm)),
-               ST_SRID(sc.dsm)) AS label
-    FROM scene sc, generate_series(0, 44) AS f,
-         LATERAL (SELECT '2025-06-21 06:00+03'::timestamptz + (f * 780.0 / 44.0) * interval '1 minute' AS ts) t,
-         LATERAL ST_SunPosition(sc.dsm, t.ts) AS sun
-), shaded AS (
-    -- Two-component physical relighting: Rayleigh cool sky ambient + low-sun warm direct beam (warm_w).
-    SELECT l.f,
-           ST_AddBand(NULL::raster, ARRAY(
-               SELECT ST_SetBandNoDataValue(ST_MapAlgebra(
-                   ARRAY[ROW(sc.ortho, ch.b), ROW(l.hs, 1), ROW(l.sh, 1)]::rastbandarg[],
-                   '8BUI',
-                   format('GREATEST(1, LEAST(255, round([rast1] * (%s + %s * COALESCE([rast2], 0.85) * COALESCE([rast3], 1.0)))))',
-                          ch.sky0 + ch.sky_w * l.warm_w, ch.sun0 + ch.sun_w * l.warm_w)
-               ), NULL)
-               FROM (VALUES (1, 0.38, -0.04, 0.66,  0.16),
-                            (2, 0.41, -0.06, 0.64,  0.02),
-                            (3, 0.50, -0.04, 0.56, -0.16)) AS ch(b, sky0, sky_w, sun0, sun_w)
-               ORDER BY ch.b
-           ), 1) AS rast
-    FROM lit l CROSS JOIN scene sc
-), frames AS (
-    -- Burn translucent HUD pill (0.68) and 4x4 antialiased monospace text (0.88).
-    SELECT s.f, d.rast
-    FROM shaded s JOIN lit l ON l.f = s.f CROSS JOIN scene sc,
-         LATERAL (SELECT ST_Draw(s.rast, h.geom, h.rgb, false, false, h.opacity, h.aa ORDER BY h.z) AS rast
-                  FROM (VALUES (1, sc.pill, ARRAY[14, 18, 24]::double precision[],   0.68, false),
-                               (2, l.label, ARRAY[252, 252, 252]::double precision[], 0.88, true)) AS h(z, geom, rgb, opacity, aa)) d
-)
-SELECT ST_AsWebP(rast, 100, ARRAY['LOSSLESS=NO', 'QUALITY=80', 'METHOD=0'] ORDER BY f) AS animation
-FROM frames;
-]]></programlisting>
-                    <screen xml:id="visual-st-castshadow-minsk-solar" role="visual-primary">Animated WebP image, 480 x 320 pixels</screen>
-                    <para>Animate a continuous 24-hour winter cycle (January 13–14, 2025 full moon, <literal>06:00</literal> to <literal>05:30 UTC+4</literal>) across the Keda mountain gorge by fusing the 6 m UAV DSM over the 30 m SRTM DEM with <xref linkend="RT_ST_Composite"/> (<literal>2.5</literal> px feathering). Each frame queries both <xref linkend="RT_ST_SunPosition"/> and <xref linkend="RT_ST_MoonPosition"/>, skipping horizon ray-marching when a body is below <literal>0.5°</literal>, then blends daytime <function>ST_CastShadow</function>, <xref linkend="RT_ST_HillShade"/>, <xref linkend="RT_ST_SkyViewFactor"/> ambient occlusion, civil twilight, and silver-blue full moonlight with <xref linkend="RT_ST_Draw"/> antialiased <xref linkend="ST_Letters"/> HUD labels.</para>
-                    <programlisting language="sql"><![CDATA[
-WITH srtm AS MATERIALIZED (
-    SELECT ST_Resize(:visual_fixture_keda_srtm_dem, 500, 375, 'Bilinear') AS r
-), scene AS MATERIALIZED (
-    -- Fuse 6 m UAV DSM over 30 m SRTM via 2.5 px ST_Composite and precompute SVF, natural Adjara albedo, and HUD pill.
-    SELECT dem,
-           ST_SkyViewFactor(dem, 1, '32BF', 16, 3000.0) AS svf,
-           ST_ColorMap(dem, 1,
-               '100% 240 242 246
-                1520 232 234 238
-                1250 182 174 156
-                980  150 144 114
-                680  112 126  78
-                350   74 102  62
-                60    48  76  52
-                nv    48  76  52', 'INTERPOLATE') AS alb,
-           ST_MakeEnvelope(ST_UpperLeftX(dem) + 8 * ST_ScaleX(dem), ST_UpperLeftY(dem) + 36 * ST_ScaleY(dem),
-                           ST_UpperLeftX(dem) + 144 * ST_ScaleX(dem), ST_UpperLeftY(dem) + 8 * ST_ScaleY(dem),
-                           ST_SRID(dem)) AS pill
-    FROM (
-        SELECT ST_Composite(r, 'over', 1.0, 2.5 ORDER BY z) AS dem
-        FROM (SELECT 1 AS z, r FROM srtm
-              UNION ALL
-              SELECT 2 AS z, ST_Resample(:visual_fixture_keda_drone_dsm, srtm.r, 'Bilinear') FROM srtm) layers
-    ) fused
-), eph AS MATERIALIZED (
-    -- Query 48 half-hour sun/moon positions over 24 h (Jan 13 06:00 to Jan 14 05:30 UTC+4) and lighting ramps.
-    SELECT f, ts, sun, moon,
-           GREATEST(0.0, LEAST(1.0, (sun.altitude + 10.0) / 18.0)) AS day_w,
-           exp(-power((sun.altitude + 2.5) / 5.0, 2)) AS twi_w,
-           exp(-power((GREATEST(0.5, sun.altitude) - 3.0) / 11.0, 2)) AS sun_warm,
-           CASE WHEN sun.altitude > 0.5
-                THEN LEAST(1.0, (sun.altitude - 0.5) / 5.0)
-                ELSE 0.0 END AS sun_beam,
-           CASE WHEN moon.altitude > 0.5 AND sun.altitude < 4.0
-                THEN GREATEST(0.0, moon.illumination)
-                     * LEAST(1.0, (moon.altitude - 0.5) / 10.0)
-                     * (1.0 - LEAST(1.0, GREATEST(0.0, (sun.altitude + 2.0) / 6.0)))
-                ELSE 0.0 END AS moon_beam
-    FROM scene sc, generate_series(0, 47) AS f,
-         LATERAL (SELECT '2025-01-13 06:00+04'::timestamptz + (f * 30) * interval '1 minute' AS ts) t,
-         LATERAL ST_SunPosition(sc.dem, t.ts) AS sun,
-         LATERAL ST_MoonPosition(sc.dem, t.ts) AS moon
-), lit AS MATERIALIZED (
-    -- Ray-march only the active celestial body per frame, keeping clock monospace and phase label proportional.
-    SELECT e.f, e.day_w, e.twi_w, e.sun_warm, e.sun_beam, e.moon_beam,
-           CASE WHEN e.sun_beam > 0
-                THEN ST_HillShade(sc.dem, 1, '32BF', (e.sun).azimuth, GREATEST(3.0, (e.sun).altitude), 1.0, 1.0)
-                WHEN e.moon_beam > 0
-                THEN ST_HillShade(sc.dem, 1, '32BF', (e.moon).azimuth, GREATEST(3.0, (e.moon).altitude), 1.0, 1.0)
-           END AS hs,
-           CASE WHEN e.sun_beam > 0
-                THEN ST_CastShadow(sc.dem, 1, '32BF', (e.sun).azimuth, GREATEST(3.0, (e.sun).altitude), 1.0, 1.0, 1.5, 6000.0)
-                WHEN e.moon_beam > 0
-                THEN ST_CastShadow(sc.dem, 1, '32BF', (e.moon).azimuth, GREATEST(3.0, (e.moon).altitude), 1.0, 1.0, 2.0, 6000.0)
-           END AS sh,
-           ST_SetSRID(ST_Collect(
-               ST_Translate(ST_Scale(
-                   ST_Letters(to_char(e.ts AT TIME ZONE '+04', 'HH24:MI'), monospace => true),
-                   0.18 * ST_ScaleX(sc.dem), 0.18 * abs(ST_ScaleY(sc.dem))),
-                   ST_UpperLeftX(sc.dem) + 14 * ST_ScaleX(sc.dem), ST_UpperLeftY(sc.dem) + 29 * ST_ScaleY(sc.dem)),
-               ST_Translate(ST_Scale(
-                   ST_Letters(
-                       CASE WHEN (e.sun).altitude > 0.5
-                            THEN 'Sun ' || (ARRAY['N','NE','E','SE','S','SW','W','NW','N'])[1 + floor(((e.sun).azimuth + 22.5) / 45.0)::int]
-                            WHEN (e.sun).altitude > -6.0
-                            THEN CASE WHEN (e.sun).azimuth < 180.0 THEN 'Dawn' ELSE 'Dusk' END
-                            WHEN (e.moon).altitude > 0.5
-                            THEN 'Moon ' || (ARRAY['N','NE','E','SE','S','SW','W','NW','N'])[1 + floor(((e.moon).azimuth + 22.5) / 45.0)::int]
-                            ELSE 'Night' END),
-                   0.18 * ST_ScaleX(sc.dem), 0.18 * abs(ST_ScaleY(sc.dem))),
-                   ST_UpperLeftX(sc.dem) + 70 * ST_ScaleX(sc.dem), ST_UpperLeftY(sc.dem) + 29 * ST_ScaleY(sc.dem))
-           ), ST_SRID(sc.dem)) AS label
-    FROM eph e CROSS JOIN scene sc
-), shaded AS (
-    -- Blend day/blue-hour twilight/night SVF ambient, neutral-warm sun, silver-blue moon, and minimal haze [1, 2, 4].
-    SELECT l.f,
-           ST_AddBand(NULL::raster, ARRAY(
-               SELECT ST_SetBandNoDataValue(
-                   CASE WHEN l.hs IS NOT NULL THEN ST_MapAlgebra(
-                       ARRAY[ROW(sc.alb, ch.b), ROW(sc.svf, 1), ROW(l.hs, 1), ROW(l.sh, 1)]::rastbandarg[],
-                       '8BUI',
-                       format('GREATEST(1, LEAST(255, round([rast1] * ((%s) * (0.30 + 0.70 * COALESCE([rast2], 1.0)) + (%s) * COALESCE([rast3], 0.85) * COALESCE([rast4], 1.0)) + (%s) * (1.0 - COALESCE([rast4], 1.0)))))',
-                              ch.nsky + (ch.dsky - ch.nsky) * l.day_w + ch.twi * l.twi_w,
-                              CASE WHEN l.sun_beam > 0
-                                   THEN (ch.sun0 + ch.sunw * l.sun_warm) * l.sun_beam
-                                   ELSE ch.moon * l.moon_beam END,
-                              ch.haze * l.day_w)
-                   )
-                   ELSE ST_MapAlgebra(
-                       ARRAY[ROW(sc.alb, ch.b), ROW(sc.svf, 1)]::rastbandarg[],
-                       '8BUI',
-                       format('GREATEST(1, LEAST(255, round([rast1] * (%s) * (0.30 + 0.70 * COALESCE([rast2], 1.0)))))',
-                              ch.nsky + (ch.dsky - ch.nsky) * l.day_w + ch.twi * l.twi_w)
-                   ) END, NULL)
-               FROM (VALUES (1, 0.06, 0.27, 0.08, 0.84,  0.14, 0.38, 1),
-                            (2, 0.08, 0.30, 0.10, 0.80,  0.02, 0.44, 2),
-                            (3, 0.13, 0.36, 0.18, 0.72, -0.18, 0.56, 4))
-                    AS ch(b, nsky, dsky, twi, sun0, sunw, moon, haze)
-               ORDER BY ch.b
-           ), 1) AS rast
-    FROM lit l CROSS JOIN scene sc
-), frames AS (
-    SELECT s.f, d.rast
-    FROM shaded s JOIN lit l ON l.f = s.f CROSS JOIN scene sc,
-         LATERAL (SELECT ST_Draw(s.rast, h.geom, h.rgb, false, false, h.opacity, h.aa ORDER BY h.z) AS rast
-                  FROM (VALUES (1, sc.pill,  ARRAY[12, 16, 22]::double precision[],    0.70, false),
-                               (2, l.label, ARRAY[244, 246, 250]::double precision[], 0.90, true)) AS h(z, geom, rgb, opacity, aa)) d
-)
-SELECT ST_AsWebP(rast, 110, ARRAY['LOSSLESS=NO', 'QUALITY=80', 'METHOD=0'] ORDER BY f) AS animation
-FROM frames;
-]]></programlisting>
-                    <screen xml:id="visual-st-castshadow-keda-gorge" role="visual-primary">Animated WebP image, 500 x 375 pixels</screen>
                 </refsection>
 
                 <refsection>
@@ -17233,29 +17771,12 @@ FROM frames;
 
                 <refsection>
                     <title>Examples</title>
-                    <para>Compare Sky-View Factor at the center of a flat plane versus a 1-unit-deep pit.</para>
-                    <programlisting language="sql">WITH dems AS (
-    SELECT
-        ST_AddBand(ST_MakeEmptyRaster(3, 3, 0, 0, 1, -1, 0, 0, 0), 1, '32BF', 0, -9999) AS flat,
-        ST_SetValue(
-            ST_AddBand(ST_MakeEmptyRaster(3, 3, 0, 0, 1, -1, 0, 0, 0), 1, '32BF', 1, -9999),
-            1, 2, 2, 0.0
-        ) AS pit
-)
-SELECT
-    ST_Value(ST_SkyViewFactor(flat, 1, '32BF', 8), 2, 2) AS svf_flat,
-    round(ST_Value(ST_SkyViewFactor(pit, 1, '32BF', 8), 2, 2)::numeric, 4) AS svf_pit
-FROM dems;</programlisting>
-                    <screen role="text-primary"> svf_flat | svf_pit
-----------+---------
-        1 |  0.3578
-(1 row)</screen>
                     <para>Four-panel comparison of <function>ST_SkyViewFactor</function> across the Minsk urban block (top row, 40 m search radius)
-                        and the Keda mountain gorge (bottom row, 3 km search radius, fusing the 6 m UAV DSM onto 30 m SRTM ridges with <xref linkend="RT_ST_Composite"/>): raw SVF (left), Minsk orthophoto with SVF ambient occlusion
-                        (top right), and Keda terrain relief combining <xref linkend="RT_ST_HillShade"/> and SVF ambient occlusion (bottom right), labeled with <xref linkend="ST_Letters"/> and <xref linkend="RT_ST_Draw"/>.</para>
+                        and the Keda mountain gorge (bottom row, 3 km search radius, fusing the 6 m UAV DSM onto 30 m SRTM ridges with <xref linkend="RT_ST_Composite"/>): raw Sky-View Factor (left), Minsk orthophoto with Sky-View Factor ambient occlusion
+                        (top right), and Keda terrain relief combining <xref linkend="RT_ST_HillShade"/> and Sky-View Factor ambient occlusion (bottom right).</para>
                     <programlisting language="sql"><![CDATA[
 WITH ksrtm AS MATERIALIZED (
-    -- Resize the 30 m SRTM gorge DEM to 600x450 (4:3) to match the bottom-row panel grid.
+    -- Resize the 30 m SRTM gorge DEM to 600x450 (4:3) to match the Keda panel size.
     SELECT ST_Resize(:visual_fixture_keda_srtm_dem, 600, 450, 'Bilinear') AS r
 ), src AS MATERIALIZED (
     -- Resize urban fixtures (3:2) and fuse the 6 m Keda UAV DSM over SRTM with 2.5 px ST_Composite feathering.
@@ -17284,9 +17805,9 @@ WITH ksrtm AS MATERIALIZED (
                 0%    72  92  74
                 nv    72  92  74', 'INTERPOLATE') AS kalb
     FROM src s
--- Build four RGB panels: raw urban SVF, SVF-occluded orthophoto, raw gorge SVF, and shaded gorge relief.
+-- Build four panels: raw urban SVF, SVF-occluded orthophoto, raw gorge SVF, and shaded gorge relief.
 ), panels AS (
-    SELECT 0 AS ox, 856 AS oy, 'Sky-View Factor (Minsk)' AS lbl,
+    SELECT 1 AS ord, 'Sky-View Factor (Minsk)' AS title,
            ST_ColorMap(usvf, 1,
                '1.0  244 246 250
                 0.78 192 204 220
@@ -17296,19 +17817,18 @@ WITH ksrtm AS MATERIALIZED (
                 nv    12  16  26', 'INTERPOLATE') AS rast
     FROM drv
     UNION ALL
-    SELECT 606, 856, 'Orthophoto + sky occlusion',
-           ST_AddBand(NULL::raster, ARRAY(
-               SELECT ST_SetBandNoDataValue(ST_MapAlgebra(
-                   ARRAY[ROW(d.uortho, ch.b), ROW(d.usvf, 1)]::rastbandarg[],
-                   '8BUI',
-                   format('GREATEST(1, LEAST(255, round([rast1] * (%s + %s * COALESCE([rast2], 1.0)))))', ch.a0, ch.s0)
-               ), NULL)
-               FROM (VALUES (1, 0.24, 0.78), (2, 0.28, 0.74), (3, 0.35, 0.67)) AS ch(b, a0, s0)
-               ORDER BY ch.b
-           ), 1)
+    SELECT 2, 'Orthophoto + sky occlusion',
+           ST_MapAlgebra(
+               ARRAY[d.uortho, d.usvf], '8BUI',
+               ARRAY[
+                   'GREATEST(1, LEAST(255, round([rast1.1] * (0.24 + 0.78 * COALESCE([rast2.1], 1.0)))))',
+                   'GREATEST(1, LEAST(255, round([rast1.2] * (0.28 + 0.74 * COALESCE([rast2.1], 1.0)))))',
+                   'GREATEST(1, LEAST(255, round([rast1.3] * (0.35 + 0.67 * COALESCE([rast2.1], 1.0)))))'
+               ]
+           )
     FROM drv d
     UNION ALL
-    SELECT 0, 450, 'Sky-View Factor (Keda gorge)',
+    SELECT 3, 'Sky-View Factor (Keda gorge)',
            ST_ColorMap(ksvf, 1,
                '1.0  244 246 250
                 0.85 196 208 222
@@ -17318,48 +17838,47 @@ WITH ksrtm AS MATERIALIZED (
                 nv    14  20  32', 'INTERPOLATE')
     FROM drv
     UNION ALL
-    SELECT 606, 450, 'Hillshade + sky occlusion',
-           ST_AddBand(NULL::raster, ARRAY(
-               SELECT ST_SetBandNoDataValue(ST_MapAlgebra(
-                   ARRAY[ROW(d.kalb, ch.b), ROW(d.khs, 1), ROW(d.ksvf, 1)]::rastbandarg[],
-                   '8BUI',
-                   format('GREATEST(1, LEAST(255, round([rast1] * (%s * (0.28 + 0.72 * COALESCE([rast3], 1.0)) + %s * COALESCE([rast2], 0.8)))))', ch.a0, ch.s0)
-               ), NULL)
-               FROM (VALUES (1, 0.32, 0.88), (2, 0.42, 0.78), (3, 0.58, 0.62)) AS ch(b, a0, s0)
-               ORDER BY ch.b
-           ), 1)
+    SELECT 4, 'Hillshade + sky occlusion',
+           ST_MapAlgebra(
+               ARRAY[d.kalb, d.khs, d.ksvf], '8BUI',
+               ARRAY[
+                   'GREATEST(1, LEAST(255, round([rast1.1] * (0.32 * (0.28 + 0.72 * COALESCE([rast3.1], 1.0)) + 0.88 * COALESCE([rast2.1], 0.8)))))',
+                   'GREATEST(1, LEAST(255, round([rast1.2] * (0.42 * (0.28 + 0.72 * COALESCE([rast3.1], 1.0)) + 0.78 * COALESCE([rast2.1], 0.8)))))',
+                   'GREATEST(1, LEAST(255, round([rast1.3] * (0.58 * (0.28 + 0.72 * COALESCE([rast3.1], 1.0)) + 0.62 * COALESCE([rast2.1], 0.8)))))'
+               ]
+           )
     FROM drv d
--- Burn dynamically sized translucent pill and antialiased proportional ST_Letters label onto each panel.
-), labeled AS (
-    SELECT p.ox, p.oy,
-           ST_SetSRID(ST_SetGeoReference(d.rast, p.ox, p.oy, 1, -1, 0, 0), 0) AS rast
-    FROM panels p,
-         LATERAL (SELECT ST_Band(p.rast, ARRAY[1, 2, 3]) AS rgb) b3,
-         LATERAL (SELECT ST_SetSRID(ST_Translate(ST_Scale(
-                             ST_Letters(p.lbl),
-                             0.19 * ST_ScaleX(p.rast), 0.19 * abs(ST_ScaleY(p.rast))),
-                             ST_UpperLeftX(p.rast) + 17 * ST_ScaleX(p.rast),
-                             ST_UpperLeftY(p.rast) + 29 * ST_ScaleY(p.rast)),
-                             ST_SRID(p.rast)) AS label) txt,
-         LATERAL (SELECT ST_MakeEnvelope(
-                             ST_UpperLeftX(p.rast) + 10 * ST_ScaleX(p.rast),
-                             ST_UpperLeftY(p.rast) + 38 * ST_ScaleY(p.rast),
-                             ST_XMax(txt.label) + 7 * ST_ScaleX(p.rast),
-                             ST_UpperLeftY(p.rast) + 10 * ST_ScaleY(p.rast),
-                             ST_SRID(p.rast)) AS pill) h,
-         LATERAL (SELECT ST_Draw(b3.rgb, v.geom, v.rgb, false, false, v.opacity, v.aa ORDER BY v.z) AS rast
-                  FROM (VALUES (1, h.pill,     ARRAY[14, 18, 24]::double precision[],   0.72, false),
-                               (2, txt.label,  ARRAY[250, 250, 250]::double precision[], 0.92, true)) AS v(z, geom, rgb, opacity, aa)) d
--- Create the dark #141920 canvas (6 px gutters) and composite all four panels in order.
-), bg AS (
-    SELECT ST_AddBand(ST_AddBand(ST_AddBand(
-        ST_MakeEmptyRaster(1206, 856, 0, 856, 1, -1, 0, 0, 0),
-        1, '8BUI', 20, NULL), 2, '8BUI', 25, NULL), 3, '8BUI', 32, NULL) AS rast
 )
-SELECT ST_AsPNG(ST_Union(rast, 'LAST' ORDER BY z)) AS comparison
-FROM (SELECT 0 AS z, rast FROM bg UNION ALL SELECT 1, rast FROM labeled) all_r;
+-- Render the four panels at native resolution in a 2x2 gallery.
+SELECT title, ST_AsPNG(rast) AS image
+FROM panels
+ORDER BY ord;
 ]]></programlisting>
-                    <screen xml:id="visual-st-skyviewfactor-urban-gorge" role="visual-primary">PNG image, 1206 x 856 pixels</screen>
+                    <screen xml:id="visual-st-skyviewfactor-urban-gorge" role="visual-primary"> title                        | image
+------------------------------+-----------------------------
+ Sky-View Factor (Minsk)      | PNG image, 600 x 400 pixels
+ Orthophoto + sky occlusion   | PNG image, 600 x 400 pixels
+ Sky-View Factor (Keda gorge) | PNG image, 600 x 450 pixels
+ Hillshade + sky occlusion    | PNG image, 600 x 450 pixels
+(4 rows)</screen>
+
+                    <para>Compare Sky-View Factor at the center of a flat plane versus a 1-unit-deep pit.</para>
+                    <programlisting language="sql">WITH dems AS (
+    SELECT
+        ST_AddBand(ST_MakeEmptyRaster(3, 3, 0, 0, 1, -1, 0, 0, 0), 1, '32BF', 0, -9999) AS flat,
+        ST_SetValue(
+            ST_AddBand(ST_MakeEmptyRaster(3, 3, 0, 0, 1, -1, 0, 0, 0), 1, '32BF', 1, -9999),
+            1, 2, 2, 0.0
+        ) AS pit
+)
+SELECT
+    ST_Value(ST_SkyViewFactor(flat, 1, '32BF', 8), 2, 2) AS svf_flat,
+    round(ST_Value(ST_SkyViewFactor(pit, 1, '32BF', 8), 2, 2)::numeric, 4) AS svf_pit
+FROM dems;</programlisting>
+                    <screen role="text-primary"> svf_flat | svf_pit
+----------+---------
+        1 |  0.3578
+(1 row)</screen>
                 </refsection>
 
                 <refsection>
@@ -17368,8 +17887,6 @@ FROM (SELECT 0 AS z, rast FROM bg UNION ALL SELECT 1, rast FROM labeled) all_r;
                         <xref linkend="RT_ST_CastShadow"/>,
                         <xref linkend="RT_ST_HillShade"/>,
                         <xref linkend="RT_ST_Composite"/>,
-                        <xref linkend="RT_ST_Draw"/>,
-                        <xref linkend="ST_Letters"/>,
                         <xref linkend="RT_ST_TPI"/>,
                         <xref linkend="RT_ST_Slope"/>
                     </para>
@@ -17412,9 +17929,9 @@ FROM (SELECT 0 AS z, rast FROM bg UNION ALL SELECT 1, rast FROM labeled) all_r;
                     A NULL output pixel type uses the selected input band's pixel type.
                     The result keeps the input raster's pixel grid and spatial reference.</para>
 
-                    <para>Method names are case-insensitive. <literal>UMM</literal> (the default) adds the
+                    <para>Method names are case-insensitive. Unsharp Mask (<literal>UMM</literal>, the default) adds the
                     difference between each pixel and its 3 by 3 neighborhood mean, scaled by the amount.
-                    <literal>LoG</literal> subtracts the scaled Laplacian of a Gaussian-smoothed image
+                    Laplacian of Gaussian (<literal>LoG</literal>) subtracts the scaled Laplacian of a Gaussian-smoothed image
                     using a 5 by 5 kernel combining a 3 by 3 binomial Gaussian with a four-neighbor Laplacian.</para>
 
                     <para>The <varname>options</varname> array accepts <varname>amount=&lt;value&gt;</varname>.
@@ -17434,35 +17951,7 @@ FROM (SELECT 0 AS z, rast FROM bg UNION ALL SELECT 1, rast FROM labeled) all_r;
 
                 <refsection>
                     <title>Examples</title>
-                    <para>Compare the two filters on the red band of the
-                    <link xlink:href="https://libreshot.com/red-apple/">Libreshot apple photo</link>.
-                    The unsharp mask brings out fine texture. The larger LoG kernel
-                    also sharpens the borders between light and dark regions.</para>
-                    <programlisting language="sql">WITH source AS (
-    SELECT :visual_fixture_apple AS rast
-)
-SELECT ST_AsPNG(rast, 1) AS "source band",
-       ST_AsPNG(ST_Sharpen(rast, 1, '8BUI', 'UMM', ARRAY['amount=2'])) AS "unsharp mask",
-       ST_AsPNG(ST_Sharpen(rast, 1, '8BUI', 'LoG', ARRAY['amount=2'])) AS "Laplacian of Gaussian"
-FROM source;</programlisting>
-                    <screen xml:id="ST_Sharpen_compare" role="visual-primary">PNG image, 199 x 140 pixels | PNG image, 199 x 140 pixels | PNG image, 199 x 140 pixels</screen>
-
-                    <programlisting language="sql">
-WITH image AS (
-    SELECT ST_SetValue(
-        ST_AddBand(ST_MakeEmptyRaster(5, 5, 0, 0, 1, -1, 0, 0, 0), 1, '32BF', 1, -9999),
-        3, 3, 5
-    ) AS rast
-)
-SELECT
-    round(ST_Value(ST_Sharpen(rast, 'UMM', ARRAY['amount=0.5']), 3, 3)::numeric, 6) AS umm,
-    ST_Value(ST_Sharpen(rast, 'LoG', ARRAY['amount=0.5']), 3, 3) AS log
-FROM image;</programlisting>
-                    <screen role="text-primary">   umm    | log
-----------+-----
- 6.777778 |   6
-(1 row)</screen>
-                    <para>Compare unsharp-mask (<literal>UMM</literal>) and Laplacian-of-Gaussian (<literal>LoG</literal>) <function>ST_Sharpen</function> filters on a 400×320 crop of the Keda UAV DSM <xref linkend="RT_ST_HillShade"/>, trimming 3 border pixels after filtering to remove kernel edge effects.</para>
+                    <para>Compare Unsharp Mask (<literal>UMM</literal>) and Laplacian of Gaussian (<literal>LoG</literal>) <function>ST_Sharpen</function> filters on a 400×320 crop of the Keda UAV DSM <xref linkend="RT_ST_HillShade"/>, trimming 3 border pixels after filtering to remove kernel edge effects.</para>
                     <programlisting language="sql"><![CDATA[WITH dsm AS MATERIALIZED (
     -- Load the 6 m Keda UAV DSM.
     SELECT :visual_fixture_keda_drone_dsm AS rast
@@ -17501,25 +17990,57 @@ FROM image;</programlisting>
     SELECT v.ord, v.title,
            ST_ColorMap(
                ST_Clip(v.r, b.geom, true), 1,
-               E'1000 255 255 255 255\n255 255 255 255 255\n0 0 0 0 255\n-1000 0 0 0 255'
+               '1000 255 255 255 255
+                255 255 255 255 255
+                0 0 0 0 255
+                -1000 0 0 0 255'
            ) AS img
     FROM inner_box b, variants,
          LATERAL (VALUES
-             (1, 'original hillshade', orig),
-             (2, 'UMM (amount=2.5)', umm),
-             (3, 'LoG (amount=2.5)', log_r)
+             (1, 'Original hillshade', orig),
+             (2, 'Unsharp mask (amount=2.5)', umm),
+             (3, 'Laplacian of Gaussian (amount=2.5)', log_r)
          ) AS v(ord, title, r)
 )
 -- Render the original and sharpened hillshade panels.
 SELECT title, ST_AsPNG(img) AS image
 FROM panels
 ORDER BY ord;]]></programlisting>
-                    <screen xml:id="RT_ST_Sharpen_keda_dsm" role="visual-primary"> title              | image
---------------------+-----------------------------
- original hillshade | PNG image, 394 x 314 pixels
- UMM (amount=2.5)   | PNG image, 394 x 314 pixels
- LoG (amount=2.5)   | PNG image, 394 x 314 pixels
+                    <screen xml:id="RT_ST_Sharpen_keda_dsm" role="visual-primary"> title                              | image
+------------------------------------+-----------------------------
+ Original hillshade                 | PNG image, 394 x 314 pixels
+ Unsharp mask (amount=2.5)          | PNG image, 394 x 314 pixels
+ Laplacian of Gaussian (amount=2.5) | PNG image, 394 x 314 pixels
 (3 rows)</screen>
+
+                    <para>Compare the two filters on the red band of the
+                    <link xlink:href="https://libreshot.com/red-apple/">Libreshot apple photo</link>.
+                    The unsharp mask brings out fine texture. The larger LoG kernel
+                    also sharpens the borders between light and dark regions.</para>
+                    <programlisting language="sql">WITH source AS (
+    SELECT :visual_fixture_apple AS rast
+)
+SELECT ST_AsPNG(rast, 1) AS "source band",
+       ST_AsPNG(ST_Sharpen(rast, 1, '8BUI', 'UMM', ARRAY['amount=2'])) AS "unsharp mask",
+       ST_AsPNG(ST_Sharpen(rast, 1, '8BUI', 'LoG', ARRAY['amount=2'])) AS "Laplacian of Gaussian"
+FROM source;</programlisting>
+                    <screen xml:id="ST_Sharpen_compare" role="visual-primary">PNG image, 199 x 140 pixels | PNG image, 199 x 140 pixels | PNG image, 199 x 140 pixels</screen>
+
+                    <programlisting language="sql">
+WITH image AS (
+    SELECT ST_SetValue(
+        ST_AddBand(ST_MakeEmptyRaster(5, 5, 0, 0, 1, -1, 0, 0, 0), 1, '32BF', 1, -9999),
+        3, 3, 5
+    ) AS rast
+)
+SELECT
+    round(ST_Value(ST_Sharpen(rast, 'UMM', ARRAY['amount=0.5']), 3, 3)::numeric, 6) AS umm,
+    ST_Value(ST_Sharpen(rast, 'LoG', ARRAY['amount=0.5']), 3, 3) AS log
+FROM image;</programlisting>
+                    <screen role="text-primary">   umm    | log
+----------+-----
+ 6.777778 |   6
+(1 row)</screen>
                 </refsection>
 
                 <refsection>
@@ -17554,12 +18075,86 @@ ORDER BY ord;]]></programlisting>
 
                 <refsection>
                     <title>Description</title>
-                <para>Calculates the "roughness" of a DEM, by subtracting the maximum from the minimum for a given area.</para>
+                    <para>Calculates local terrain roughness over a 3 by 3 neighborhood as the total elevation span (<literal>max(z) - min(z)</literal>), expressed in the elevation units of the input raster (for example, meters).</para>
+                    <para><function>ST_Roughness</function> versus <xref linkend="RT_ST_TRI"/> and <xref linkend="RT_ST_Slope"/>: Roughness measures peak-to-trough range, so a single cliff wall, scarp, or boulder spike inside the 3 by 3 window drives the output high—choose <function>ST_Roughness</function> when detecting abrupt elevation drops, vertical obstacles, or scarp bands. Choose <xref linkend="RT_ST_TRI"/> (<literal>mean(|center - neighbor|)</literal>) when you want a smoother, outlier-resistant measure of average local unevenness (such as habitat suitability or general landscape ruggedness), and <xref linkend="RT_ST_Slope"/> when you want steepness normalized by pixel size in degrees or percent.</para>
                     <para role="availability" conformance="2.1.0">Availability: 2.1.0</para>
                 </refsection>
 
                 <refsection>
                     <title>Examples</title>
+                    <para>Visualize local elevation range (<function>ST_Roughness</function>) across the 6 m Keda UAV DSM using <xref linkend="RT_ST_ColorMap"/> with an inline colorbar legend drawn via <xref linkend="ST_Letters"/> and <xref linkend="RT_ST_Draw"/>, from smooth river terraces (cream, <literal>0 m</literal>) through moderate slopes (amber/red) to steep cliff bands (dark plum, <literal>30+ m</literal>).</para>
+                    <programlisting language="sql"><![CDATA[WITH ramp AS MATERIALIZED (
+    -- Multiline cream-to-plum palette reused for both the map and the footer legend bar.
+    SELECT '100% 42 12 52 255
+            30   42 12 52 255
+            20   128 24 68 255
+            13   196 68 42 255
+            8    226 140 62 255
+            4    235 204 132 255
+            0    247 244 224 255
+            -1   247 244 224 255' AS cmap
+), dsm AS (
+    -- Resize the 6 m UAV DSM to 800x601 while preserving NODATA boundaries.
+    SELECT ST_Resize(:visual_fixture_keda_drone_dsm, 800, 601, 'Bilinear') AS rast
+), rough AS (
+    -- Compute 3x3 elevation range (max - min) in meters.
+    SELECT ST_Roughness(rast, 1, '32BF') AS rast
+    FROM dsm
+), map_rgba AS (
+    -- Position the colored raster above a 54 px white footer strip.
+    SELECT ST_SetSRID(ST_SetGeoReference(ST_ColorMap(r.rast, 1, p.cmap), 0, 655, 1, -1, 0, 0), 0) AS rast
+    FROM rough r, ramp p
+), bar_rgba AS (
+    -- Color a 480x14 linear ramp spanning 0..30 m using the same colormap.
+    SELECT ST_ColorMap(
+        ST_MapAlgebra(
+            ST_AddBand(ST_MakeEmptyRaster(480, 14, 160, 44, 1, -1, 0, 0, 0), 1, '32BF', 0, -9999),
+            1, '32BF', '0.0 + ([rast.x] - 1) * 30.0 / 479.0'
+        ),
+        1, p.cmap
+    ) AS rast
+    FROM ramp p
+), canvas AS (
+    -- Composite white background, colored map, and legend ramp on an 800x655 grid.
+    SELECT ST_Union(rast, 'LAST' ORDER BY z) AS rast
+    FROM (
+        SELECT 0 AS z,
+               ST_AddBand(ST_AddBand(ST_AddBand(ST_AddBand(
+                   ST_MakeEmptyRaster(800, 655, 0, 655, 1, -1, 0, 0, 0),
+                   1, '8BUI', 255, NULL), 2, '8BUI', 255, NULL), 3, '8BUI', 255, NULL), 4, '8BUI', 255, NULL) AS rast
+        UNION ALL SELECT 1, rast FROM map_rgba
+        UNION ALL SELECT 2, rast FROM bar_rgba
+    ) layers
+), ticks AS (
+    -- Tick positions across the 480 px legend bar (x = 160..640).
+    SELECT 160.0 + 480.0 * v / 30.0 AS x, lbl
+    FROM (VALUES (0, '0 m'), (5, '5'), (10, '10'), (15, '15'), (20, '20'), (30, '30+ m')) AS t(v, lbl)
+), legend AS (
+    -- Draw bar outline, tick marks, numeric labels, and Smooth/Cliff endpoint labels.
+    SELECT 1 AS draw_ord, ST_Buffer(ST_Boundary(ST_MakeEnvelope(160, 30, 640, 44, 0)), 0.55) AS geom,
+           ARRAY[90, 96, 104, 255]::double precision[] AS rgba, 0.85::double precision AS opacity
+    UNION ALL
+    SELECT 2, ST_Buffer(ST_Collect(ST_MakeLine(ST_MakePoint(x, 30), ST_MakePoint(x, 26))), 0.55),
+           ARRAY[90, 96, 104, 255]::double precision[], 0.85
+    FROM ticks
+    UNION ALL
+    SELECT 3, ST_Collect(ST_Translate(g, t.x - 0.5 * (ST_XMin(g) + ST_XMax(g)), 11.0)),
+           ARRAY[34, 42, 52, 255]::double precision[], 0.94
+    FROM ticks t, LATERAL (SELECT ST_Scale(ST_Letters(t.lbl), 0.135, 0.135) AS g) s
+    UNION ALL
+    SELECT 4, ST_Translate(g, 148.0 - ST_XMax(g), 33.0),
+           ARRAY[34, 42, 52, 255]::double precision[], 0.94
+    FROM (SELECT ST_Scale(ST_Letters('Smooth'), 0.15, 0.15) AS g) l
+    UNION ALL
+    SELECT 5, ST_Translate(g, 652.0 - ST_XMin(g), 33.0),
+           ARRAY[34, 42, 52, 255]::double precision[], 0.94
+    FROM (SELECT ST_Scale(ST_Letters('Cliff'), 0.15, 0.15) AS g) r
+)
+-- Draw the antialiased legend annotations and render as PNG.
+SELECT ST_AsPNG(ST_Draw(c.rast, l.geom, l.rgba, false, false, l.opacity, true ORDER BY l.draw_ord)) AS "Keda roughness"
+FROM canvas c, legend l;]]></programlisting>
+                    <screen xml:id="RT_ST_Roughness_keda_dsm" role="visual-primary">PNG image, 800 x 655 pixels</screen>
+
                     <programlisting language="sql">WITH foo AS (
     SELECT ST_SetValues(ST_AddBand(ST_MakeEmptyRaster(5, 5, 0, 0, 1, -1, 0, 0, 0), 1, '32BF', 0, -9999),
         1, 1, 1, ARRAY[
@@ -17574,26 +18169,6 @@ ORDER BY ord;]]></programlisting>
 SELECT ST_Value(ST_Roughness(rast, 1, '32BF'), 3, 3) AS roughness
 FROM foo;</programlisting>
 <screen role="text-primary">13</screen>
-                    <para>Visualize local elevation range (<function>ST_Roughness</function>) across the 6 m Keda UAV DSM using <xref linkend="RT_ST_ColorMap"/> from smooth river terraces (cream) through moderate slopes (amber/red) to steep cliff bands (dark plum).</para>
-                    <programlisting language="sql"><![CDATA[WITH dsm AS (
-    -- Resize the 6 m UAV DSM to 800x601 while preserving NODATA boundaries.
-    SELECT ST_Resize(:visual_fixture_keda_drone_dsm, 800, 601, 'Bilinear') AS rast
-), rough AS (
-    -- Compute 3x3 elevation range (max - min) in meters.
-    SELECT ST_Roughness(rast, 1, '32BF') AS rast
-    FROM dsm
-), colored AS (
-    -- Map roughness values across a warm cream-to-plum ramp.
-    SELECT ST_ColorMap(
-        rast, 1,
-        E'100% 42 12 52 255\n30 42 12 52 255\n20 128 24 68 255\n13 196 68 42 255\n8 226 140 62 255\n4 235 204 132 255\n0 247 244 224 255\n-1 247 244 224 255'
-    ) AS rast
-    FROM rough
-)
--- Render the colored roughness raster as a PNG.
-SELECT ST_AsPNG(rast) AS "Keda roughness"
-FROM colored;]]></programlisting>
-                    <screen xml:id="RT_ST_Roughness_keda_dsm" role="visual-primary">PNG image, 800 x 601 pixels</screen>
               </refsection>
 
               <refsection>
@@ -17605,7 +18180,9 @@ FROM colored;]]></programlisting>
                         <xref linkend="RT_ST_Slope"/>,
                         <xref linkend="RT_ST_HillShade"/>,
                         <xref linkend="RT_ST_Aspect"/>,
-                        <xref linkend="RT_ST_ColorMap"/>
+                        <xref linkend="RT_ST_ColorMap"/>,
+                        <xref linkend="RT_ST_Draw"/>,
+                        <xref linkend="ST_Letters"/>
                     </para>
                 </refsection>
             </refentry>
@@ -17671,6 +18248,79 @@ FROM colored;]]></programlisting>
 
                 <refsection>
                     <title>Examples</title>
+                    <para>Compute terrain slope in degrees across the 6 m Keda UAV DSM and style it with <xref linkend="RT_ST_ColorMap"/> plus an inline colorbar legend via <xref linkend="ST_Letters"/> and <xref linkend="RT_ST_Draw"/>, from flat valley floors (dark green, <literal>0°</literal>) through hillsides (gold/orange) to steep gorge walls (crimson/plum, <literal>44°+</literal>).</para>
+                    <programlisting language="sql"><![CDATA[WITH ramp AS MATERIALIZED (
+    -- Multiline green-gold-crimson slope palette reused for both the map and legend bar.
+    SELECT '100% 74 12 42 255
+            55   74 12 42 255
+            44   179 27 44 255
+            34   232 106 36 255
+            24   242 198 59 255
+            12   126 184 56 255
+            0    26 110 56 255
+            -1   26 110 56 255' AS cmap
+), dsm AS (
+    -- Resize the 6 m UAV DSM to 800x601 while preserving irregular NODATA margins.
+    SELECT ST_Resize(:visual_fixture_keda_drone_dsm, 800, 601, 'Bilinear') AS rast
+), slope AS (
+    -- Compute slope in degrees.
+    SELECT ST_Slope(rast, 1, '32BF', 'DEGREES') AS rast
+    FROM dsm
+), map_rgba AS (
+    -- Position the colored raster above a 54 px white footer strip.
+    SELECT ST_SetSRID(ST_SetGeoReference(ST_ColorMap(s.rast, 1, p.cmap), 0, 655, 1, -1, 0, 0), 0) AS rast
+    FROM slope s, ramp p
+), bar_rgba AS (
+    -- Color a 480x14 linear ramp spanning 0..55 degrees using the same colormap.
+    SELECT ST_ColorMap(
+        ST_MapAlgebra(
+            ST_AddBand(ST_MakeEmptyRaster(480, 14, 160, 44, 1, -1, 0, 0, 0), 1, '32BF', 0, -9999),
+            1, '32BF', '0.0 + ([rast.x] - 1) * 55.0 / 479.0'
+        ),
+        1, p.cmap
+    ) AS rast
+    FROM ramp p
+), canvas AS (
+    -- Composite white background, colored map, and legend ramp on an 800x655 grid.
+    SELECT ST_Union(rast, 'LAST' ORDER BY z) AS rast
+    FROM (
+        SELECT 0 AS z,
+               ST_AddBand(ST_AddBand(ST_AddBand(ST_AddBand(
+                   ST_MakeEmptyRaster(800, 655, 0, 655, 1, -1, 0, 0, 0),
+                   1, '8BUI', 255, NULL), 2, '8BUI', 255, NULL), 3, '8BUI', 255, NULL), 4, '8BUI', 255, NULL) AS rast
+        UNION ALL SELECT 1, rast FROM map_rgba
+        UNION ALL SELECT 2, rast FROM bar_rgba
+    ) layers
+), ticks AS (
+    -- Tick positions across the 480 px legend bar (x = 160..640).
+    SELECT 160.0 + 480.0 * v / 55.0 AS x, lbl
+    FROM (VALUES (0, '0 deg'), (12, '12'), (24, '24'), (34, '34'), (44, '44'), (55, '55+ deg')) AS t(v, lbl)
+), legend AS (
+    -- Draw bar outline, tick marks, numeric labels, and Flat/Steep endpoint labels.
+    SELECT 1 AS draw_ord, ST_Buffer(ST_Boundary(ST_MakeEnvelope(160, 30, 640, 44, 0)), 0.55) AS geom,
+           ARRAY[90, 96, 104, 255]::double precision[] AS rgba, 0.85::double precision AS opacity
+    UNION ALL
+    SELECT 2, ST_Buffer(ST_Collect(ST_MakeLine(ST_MakePoint(x, 30), ST_MakePoint(x, 26))), 0.55),
+           ARRAY[90, 96, 104, 255]::double precision[], 0.85
+    FROM ticks
+    UNION ALL
+    SELECT 3, ST_Collect(ST_Translate(g, t.x - 0.5 * (ST_XMin(g) + ST_XMax(g)), 11.0)),
+           ARRAY[34, 42, 52, 255]::double precision[], 0.94
+    FROM ticks t, LATERAL (SELECT ST_Scale(ST_Letters(t.lbl), 0.135, 0.135) AS g) s
+    UNION ALL
+    SELECT 4, ST_Translate(g, 148.0 - ST_XMax(g), 33.0),
+           ARRAY[34, 42, 52, 255]::double precision[], 0.94
+    FROM (SELECT ST_Scale(ST_Letters('Flat'), 0.15, 0.15) AS g) l
+    UNION ALL
+    SELECT 5, ST_Translate(g, 652.0 - ST_XMin(g), 33.0),
+           ARRAY[34, 42, 52, 255]::double precision[], 0.94
+    FROM (SELECT ST_Scale(ST_Letters('Steep'), 0.15, 0.15) AS g) r
+)
+-- Draw the antialiased legend annotations and render as PNG.
+SELECT ST_AsPNG(ST_Draw(c.rast, l.geom, l.rgba, false, false, l.opacity, true ORDER BY l.draw_ord)) AS "Keda slope"
+FROM canvas c, legend l;]]></programlisting>
+                    <screen xml:id="RT_ST_Slope_keda_dsm" role="visual-primary">PNG image, 800 x 655 pixels</screen>
+
                     <para>Variant 1.</para>
                     <programlisting language="sql">
 WITH foo AS (
@@ -17726,26 +18376,6 @@ CROSS JOIN foo t2
 WHERE ST_Intersects(t1.rast, t2.rast)
 GROUP BY t1.rast;
                     </programlisting>
-                    <para>Compute terrain slope in degrees across the 6 m Keda UAV DSM and style it with <xref linkend="RT_ST_ColorMap"/> from flat valley floors (dark green, <literal>0°</literal>) through moderate hillsides (gold/orange) to steep gorge walls (crimson/plum, <literal>44°+</literal>).</para>
-                    <programlisting language="sql"><![CDATA[WITH dsm AS (
-    -- Resize the 6 m UAV DSM to 800x601 while preserving irregular NODATA margins.
-    SELECT ST_Resize(:visual_fixture_keda_drone_dsm, 800, 601, 'Bilinear') AS rast
-), slope AS (
-    -- Compute slope in degrees.
-    SELECT ST_Slope(rast, 1, '32BF', 'DEGREES') AS rast
-    FROM dsm
-), colored AS (
-    -- Apply a terrain-slope palette from valley floor green to cliff crimson.
-    SELECT ST_ColorMap(
-        rast, 1,
-        E'100% 74 12 42 255\n55 74 12 42 255\n44 179 27 44 255\n34 232 106 36 255\n24 242 198 59 255\n12 126 184 56 255\n0 26 110 56 255\n-1 26 110 56 255'
-    ) AS rast
-    FROM slope
-)
--- Render the colored slope map as a PNG.
-SELECT ST_AsPNG(rast) AS "Keda slope"
-FROM colored;]]></programlisting>
-                    <screen xml:id="RT_ST_Slope_keda_dsm" role="visual-primary">PNG image, 800 x 601 pixels</screen>
                 </refsection>
 
                 <refsection>
@@ -17757,7 +18387,9 @@ FROM colored;]]></programlisting>
                         <xref linkend="RT_ST_Roughness"/>,
                         <xref linkend="RT_ST_HillShade"/>,
                         <xref linkend="RT_ST_Aspect"/>,
-                        <xref linkend="RT_ST_ColorMap"/>
+                        <xref linkend="RT_ST_ColorMap"/>,
+                        <xref linkend="RT_ST_Draw"/>,
+                        <xref linkend="ST_Letters"/>
                     </para>
                 </refsection>
             </refentry>
@@ -17784,16 +18416,96 @@ FROM colored;]]></programlisting>
                 <refsection>
                     <title>Description</title>
 
-                    <para>Calculates the Topographic Position Index, which is defined as the focal mean with radius of one minus the center cell.</para>
+                    <para>Calculates the Topographic Position Index (TPI), defined as the center pixel elevation minus the mean elevation of its 8 immediate neighbors, expressed in the elevation units of the input raster.</para>
+                    <itemizedlist>
+                        <listitem><para><emphasis role="bold">Positive values (&gt; 0)</emphasis>: ridges, summits, upper slopes, and convex spurs standing above their surroundings.</para></listitem>
+                        <listitem><para><emphasis role="bold">Near zero (≈ 0)</emphasis>: flat valley floors, plateaus, or constant-gradient mid-slopes (combine with <xref linkend="RT_ST_Slope"/> to distinguish plains from uniform hillsides).</para></listitem>
+                        <listitem><para><emphasis role="bold">Negative values (&lt; 0)</emphasis>: incised valleys, stream channels, gullies, and sinks sitting below neighboring terrain.</para></listitem>
+                    </itemizedlist>
+                    <para>Because <function>ST_TPI</function> operates strictly on a 3 by 3 neighborhood, spatial resolution determines which landforms appear: high-resolution grids capture micro-terraces and tree crowns, whereas area-averaging to coarser pixels with <xref linkend="RT_ST_Resize"/> reveals macro-ridges and canyons.</para>
 
                 <note>
-              <para>This function only supports a focalmean radius of one.</para>
+              <para>This function only supports a focalmean radius of one (3 by 3 window).</para>
                 </note>
                     <para role="availability" conformance="2.1.0">Availability: 2.1.0</para>
                 </refsection>
 
                 <refsection>
                     <title>Examples</title>
+                    <para>Compute the Topographic Position Index (<function>ST_TPI</function>) on an area-averaged (~30 m) Keda UAV DSM grid and render it with a diverging <xref linkend="RT_ST_ColorMap"/> saturated at <literal>±6 m</literal> plus an inline colorbar legend via <xref linkend="ST_Letters"/> and <xref linkend="RT_ST_Draw"/>, highlighting incised valleys (negative, blue), uniform mid-slopes (cream, near zero), and ridge crests (positive, crimson).</para>
+                    <programlisting language="sql"><![CDATA[WITH ramp AS MATERIALIZED (
+    -- Multiline diverging blue-cream-crimson palette centered at 0 m, clamped at +-6 m.
+    SELECT '100  164 20 34 255
+            6.0  164 20 34 255
+            2.5  232 120 42 255
+            0.6  248 218 182 255
+            0    246 245 238 255
+            -0.6 222 236 244 255
+            -2.5 82 168 228 255
+            -6.0 22 72 178 255
+            -100 22 72 178 255' AS cmap
+), dsm AS (
+    -- Average to ~30 m resolution so 3x3 TPI captures macro-ridges and stream gullies.
+    SELECT ST_Resize(:visual_fixture_keda_drone_dsm, 267, 201, 'Average') AS rast
+), tpi AS (
+    -- Compute TPI (center elevation minus 8-neighbor focal mean) and upsample for display.
+    SELECT ST_Resize(ST_TPI(rast, 1, '32BF'), 800, 601, 'Bilinear') AS rast
+    FROM dsm
+), map_rgba AS (
+    -- Position the colored raster above a 54 px white footer strip.
+    SELECT ST_SetSRID(ST_SetGeoReference(ST_ColorMap(t.rast, 1, p.cmap), 0, 655, 1, -1, 0, 0), 0) AS rast
+    FROM tpi t, ramp p
+), bar_rgba AS (
+    -- Color a 480x14 linear ramp spanning -6..+6 m using the same colormap.
+    SELECT ST_ColorMap(
+        ST_MapAlgebra(
+            ST_AddBand(ST_MakeEmptyRaster(480, 14, 160, 44, 1, -1, 0, 0, 0), 1, '32BF', 0, -9999),
+            1, '32BF', '-6.0 + ([rast.x] - 1) * 12.0 / 479.0'
+        ),
+        1, p.cmap
+    ) AS rast
+    FROM ramp p
+), canvas AS (
+    -- Composite white background, colored map, and legend ramp on an 800x655 grid.
+    SELECT ST_Union(rast, 'LAST' ORDER BY z) AS rast
+    FROM (
+        SELECT 0 AS z,
+               ST_AddBand(ST_AddBand(ST_AddBand(ST_AddBand(
+                   ST_MakeEmptyRaster(800, 655, 0, 655, 1, -1, 0, 0, 0),
+                   1, '8BUI', 255, NULL), 2, '8BUI', 255, NULL), 3, '8BUI', 255, NULL), 4, '8BUI', 255, NULL) AS rast
+        UNION ALL SELECT 1, rast FROM map_rgba
+        UNION ALL SELECT 2, rast FROM bar_rgba
+    ) layers
+), ticks AS (
+    -- Tick positions across the 480 px legend bar (x = 160..640).
+    SELECT 160.0 + 480.0 * (v + 6.0) / 12.0 AS x, lbl
+    FROM (VALUES (-6, 'under -6 m'), (-3, '-3'), (0, '0'), (3, '+3'), (6, 'over +6 m')) AS t(v, lbl)
+), legend AS (
+    -- Draw bar outline, tick marks, numeric labels, and Valley/Ridge endpoint labels.
+    SELECT 1 AS draw_ord, ST_Buffer(ST_Boundary(ST_MakeEnvelope(160, 30, 640, 44, 0)), 0.55) AS geom,
+           ARRAY[90, 96, 104, 255]::double precision[] AS rgba, 0.85::double precision AS opacity
+    UNION ALL
+    SELECT 2, ST_Buffer(ST_Collect(ST_MakeLine(ST_MakePoint(x, 30), ST_MakePoint(x, 26))), 0.55),
+           ARRAY[90, 96, 104, 255]::double precision[], 0.85
+    FROM ticks
+    UNION ALL
+    SELECT 3, ST_Collect(ST_Translate(g, t.x - 0.5 * (ST_XMin(g) + ST_XMax(g)), 11.0)),
+           ARRAY[34, 42, 52, 255]::double precision[], 0.94
+    FROM ticks t, LATERAL (SELECT ST_Scale(ST_Letters(t.lbl), 0.135, 0.135) AS g) s
+    UNION ALL
+    SELECT 4, ST_Translate(g, 148.0 - ST_XMax(g), 33.0),
+           ARRAY[34, 42, 52, 255]::double precision[], 0.94
+    FROM (SELECT ST_Scale(ST_Letters('Valley'), 0.15, 0.15) AS g) l
+    UNION ALL
+    SELECT 5, ST_Translate(g, 652.0 - ST_XMin(g), 33.0),
+           ARRAY[34, 42, 52, 255]::double precision[], 0.94
+    FROM (SELECT ST_Scale(ST_Letters('Ridge'), 0.15, 0.15) AS g) r
+)
+-- Draw the antialiased legend annotations and render as PNG.
+SELECT ST_AsPNG(ST_Draw(c.rast, l.geom, l.rgba, false, false, l.opacity, true ORDER BY l.draw_ord)) AS "Keda TPI"
+FROM canvas c, legend l;]]></programlisting>
+                    <screen xml:id="RT_ST_TPI_keda_dsm" role="visual-primary">PNG image, 800 x 655 pixels</screen>
+
                     <programlisting language="sql">WITH foo AS (
     SELECT ST_SetValues(ST_AddBand(ST_MakeEmptyRaster(5, 5, 0, 0, 1, -1, 0, 0, 0), 1, '32BF', 0, -9999),
         1, 1, 1, ARRAY[
@@ -17808,26 +18520,6 @@ FROM colored;]]></programlisting>
 SELECT ST_Value(ST_TPI(rast, 1, '32BF'), 3, 3) AS tpi
 FROM foo;</programlisting>
 <screen role="text-primary">3.75</screen>
-                    <para>Compute the Topographic Position Index (<function>ST_TPI</function>) on an area-averaged Keda UAV DSM grid and render it with a diverging <xref linkend="RT_ST_ColorMap"/> highlighting incised gorge channels (blue) and ridge crests (crimson).</para>
-                    <programlisting language="sql"><![CDATA[WITH dsm AS (
-    -- Average to ~30 m resolution so 3x3 TPI captures macro-ridges and stream gullies.
-    SELECT ST_Resize(:visual_fixture_keda_drone_dsm, 267, 201, 'Average') AS rast
-), tpi AS (
-    -- Compute TPI (center elevation minus 8-neighbor focal mean).
-    SELECT ST_TPI(rast, 1, '32BF') AS rast
-    FROM dsm
-), colored AS (
-    -- Apply a diverging blue-to-cream-to-crimson colormap centered at 0.
-    SELECT ST_ColorMap(
-        rast, 1,
-        E'100 140 12 28 255\n6.0 164 20 34 255\n2.5 232 120 42 255\n0.6 248 218 182 255\n0 246 245 238 255\n-0.6 222 236 244 255\n-2.5 82 168 228 255\n-6.0 22 72 178 255\n-100 18 54 150 255'
-    ) AS rast
-    FROM tpi
-)
--- Upsample for crisp display and render as a PNG.
-SELECT ST_AsPNG(ST_Resize(rast, 800, 601, 'Bilinear')) AS "Keda TPI"
-FROM colored;]]></programlisting>
-                    <screen xml:id="RT_ST_TPI_keda_dsm" role="visual-primary">PNG image, 800 x 601 pixels</screen>
               </refsection>
 
               <refsection>
@@ -17839,7 +18531,9 @@ FROM colored;]]></programlisting>
                         <xref linkend="RT_ST_Slope"/>,
                         <xref linkend="RT_ST_HillShade"/>,
                         <xref linkend="RT_ST_Aspect"/>,
-                        <xref linkend="RT_ST_ColorMap"/>
+                        <xref linkend="RT_ST_ColorMap"/>,
+                        <xref linkend="RT_ST_Draw"/>,
+                        <xref linkend="ST_Letters"/>
                     </para>
                 </refsection>
             </refentry>
@@ -17867,11 +18561,12 @@ FROM colored;]]></programlisting>
                     <title>Description</title>
 
                     <para>
-                        Terrain Ruggedness Index is calculated by comparing a central pixel with its neighbors, taking the absolute values of the differences, and averaging the result.
+                        Calculates the Terrain Ruggedness Index (TRI) over a 3 by 3 neighborhood as the mean absolute elevation difference between the central pixel and each of its 8 immediate neighbors (<literal>mean(|center - neighbor|)</literal>), in the elevation units of the input raster.
                     </para>
+                    <para><function>ST_TRI</function> versus <xref linkend="RT_ST_Roughness"/> and <xref linkend="RT_ST_Slope"/>: Because TRI averages all 8 absolute differences rather than taking <literal>max - min</literal>, it is smoother and less skewed by single-cell elevation outliers—use <function>ST_TRI</function> for habitat suitability, surface micro-relief, and general terrain heterogeneity. Use <xref linkend="RT_ST_Roughness"/> (<literal>max - min</literal>) to highlight maximum peak-to-trough relief or abrupt cliff drops, and <xref linkend="RT_ST_Slope"/> for pixel-size-independent inclination angle.</para>
 
                     <note>
-                        <para>This function only supports a focalmean radius of one.</para>
+                        <para>This function only supports a focalmean radius of one (3 by 3 window).</para>
                     </note>
 
                     <para role="availability" conformance="2.1.0">Availability: 2.1.0</para>
@@ -17879,6 +18574,79 @@ FROM colored;]]></programlisting>
 
                 <refsection>
                     <title>Examples</title>
+                    <para>Compute the Terrain Ruggedness Index (<function>ST_TRI</function>) across the 6 m Keda UAV DSM and style it with <xref linkend="RT_ST_ColorMap"/> plus an inline colorbar legend via <xref linkend="ST_Letters"/> and <xref linkend="RT_ST_Draw"/>, from flat valley terraces (pale green, <literal>0 m</literal>) to rugged cliff faces (deep indigo, <literal>10+ m</literal>).</para>
+                    <programlisting language="sql"><![CDATA[WITH ramp AS MATERIALIZED (
+    -- Multiline pale-green to teal to deep-indigo palette reused for both map and legend bar.
+    SELECT '100% 46 16 68 255
+            10.0 46 16 68 255
+            7.0  84 48 122 255
+            5.0  42 106 146 255
+            3.2  65 164 152 255
+            1.6  165 212 148 255
+            0    244 246 226 255
+            -1   244 246 226 255' AS cmap
+), dsm AS (
+    -- Resize the 6 m UAV DSM to 800x601 while preserving NODATA boundaries.
+    SELECT ST_Resize(:visual_fixture_keda_drone_dsm, 800, 601, 'Bilinear') AS rast
+), tri AS (
+    -- Compute mean absolute elevation difference between each cell and its 8 neighbors.
+    SELECT ST_TRI(rast, 1, '32BF') AS rast
+    FROM dsm
+), map_rgba AS (
+    -- Position the colored raster above a 54 px white footer strip.
+    SELECT ST_SetSRID(ST_SetGeoReference(ST_ColorMap(t.rast, 1, p.cmap), 0, 655, 1, -1, 0, 0), 0) AS rast
+    FROM tri t, ramp p
+), bar_rgba AS (
+    -- Color a 480x14 linear ramp spanning 0..10 m using the same colormap.
+    SELECT ST_ColorMap(
+        ST_MapAlgebra(
+            ST_AddBand(ST_MakeEmptyRaster(480, 14, 160, 44, 1, -1, 0, 0, 0), 1, '32BF', 0, -9999),
+            1, '32BF', '0.0 + ([rast.x] - 1) * 10.0 / 479.0'
+        ),
+        1, p.cmap
+    ) AS rast
+    FROM ramp p
+), canvas AS (
+    -- Composite white background, colored map, and legend ramp on an 800x655 grid.
+    SELECT ST_Union(rast, 'LAST' ORDER BY z) AS rast
+    FROM (
+        SELECT 0 AS z,
+               ST_AddBand(ST_AddBand(ST_AddBand(ST_AddBand(
+                   ST_MakeEmptyRaster(800, 655, 0, 655, 1, -1, 0, 0, 0),
+                   1, '8BUI', 255, NULL), 2, '8BUI', 255, NULL), 3, '8BUI', 255, NULL), 4, '8BUI', 255, NULL) AS rast
+        UNION ALL SELECT 1, rast FROM map_rgba
+        UNION ALL SELECT 2, rast FROM bar_rgba
+    ) layers
+), ticks AS (
+    -- Tick positions across the 480 px legend bar (x = 160..640).
+    SELECT 160.0 + 480.0 * v / 10.0 AS x, lbl
+    FROM (VALUES (0, '0 m'), (2, '2'), (4, '4'), (6, '6'), (8, '8'), (10, '10+ m')) AS t(v, lbl)
+), legend AS (
+    -- Draw bar outline, tick marks, numeric labels, and Flat/Rugged endpoint labels.
+    SELECT 1 AS draw_ord, ST_Buffer(ST_Boundary(ST_MakeEnvelope(160, 30, 640, 44, 0)), 0.55) AS geom,
+           ARRAY[90, 96, 104, 255]::double precision[] AS rgba, 0.85::double precision AS opacity
+    UNION ALL
+    SELECT 2, ST_Buffer(ST_Collect(ST_MakeLine(ST_MakePoint(x, 30), ST_MakePoint(x, 26))), 0.55),
+           ARRAY[90, 96, 104, 255]::double precision[], 0.85
+    FROM ticks
+    UNION ALL
+    SELECT 3, ST_Collect(ST_Translate(g, t.x - 0.5 * (ST_XMin(g) + ST_XMax(g)), 11.0)),
+           ARRAY[34, 42, 52, 255]::double precision[], 0.94
+    FROM ticks t, LATERAL (SELECT ST_Scale(ST_Letters(t.lbl), 0.135, 0.135) AS g) s
+    UNION ALL
+    SELECT 4, ST_Translate(g, 148.0 - ST_XMax(g), 33.0),
+           ARRAY[34, 42, 52, 255]::double precision[], 0.94
+    FROM (SELECT ST_Scale(ST_Letters('Flat'), 0.15, 0.15) AS g) l
+    UNION ALL
+    SELECT 5, ST_Translate(g, 652.0 - ST_XMin(g), 33.0),
+           ARRAY[34, 42, 52, 255]::double precision[], 0.94
+    FROM (SELECT ST_Scale(ST_Letters('Rugged'), 0.15, 0.15) AS g) r
+)
+-- Draw the antialiased legend annotations and render as PNG.
+SELECT ST_AsPNG(ST_Draw(c.rast, l.geom, l.rgba, false, false, l.opacity, true ORDER BY l.draw_ord)) AS "Keda TRI"
+FROM canvas c, legend l;]]></programlisting>
+                    <screen xml:id="RT_ST_TRI_keda_dsm" role="visual-primary">PNG image, 800 x 655 pixels</screen>
+
                     <programlisting language="sql">WITH foo AS (
     SELECT ST_SetValues(ST_AddBand(ST_MakeEmptyRaster(5, 5, 0, 0, 1, -1, 0, 0, 0), 1, '32BF', 0, -9999),
         1, 1, 1, ARRAY[
@@ -17893,26 +18661,6 @@ FROM colored;]]></programlisting>
 SELECT ST_Value(ST_TRI(rast, 1, '32BF'), 3, 3) AS tri
 FROM foo;</programlisting>
 <screen role="text-primary">5</screen>
-                    <para>Compute the Terrain Ruggedness Index (<function>ST_TRI</function>) across the 6 m Keda UAV DSM and style it with <xref linkend="RT_ST_ColorMap"/> from flat valley terraces (pale green) to rugged cliff faces (deep indigo).</para>
-                    <programlisting language="sql"><![CDATA[WITH dsm AS (
-    -- Resize the 6 m UAV DSM to 800x601 while preserving NODATA boundaries.
-    SELECT ST_Resize(:visual_fixture_keda_drone_dsm, 800, 601, 'Bilinear') AS rast
-), tri AS (
-    -- Compute mean absolute elevation difference between each cell and its 8 neighbors.
-    SELECT ST_TRI(rast, 1, '32BF') AS rast
-    FROM dsm
-), colored AS (
-    -- Map TRI values across a pale-green to teal to deep-indigo ramp.
-    SELECT ST_ColorMap(
-        rast, 1,
-        E'100% 46 16 68 255\n10.0 46 16 68 255\n7.0 84 48 122 255\n5.0 42 106 146 255\n3.2 65 164 152 255\n1.6 165 212 148 255\n0 244 246 226 255\n-1 244 246 226 255'
-    ) AS rast
-    FROM tri
-)
--- Render the colored TRI raster as a PNG.
-SELECT ST_AsPNG(rast) AS "Keda TRI"
-FROM colored;]]></programlisting>
-                    <screen xml:id="RT_ST_TRI_keda_dsm" role="visual-primary">PNG image, 800 x 601 pixels</screen>
               </refsection>
 
                 <refsection>
@@ -17924,7 +18672,9 @@ FROM colored;]]></programlisting>
                             <xref linkend="RT_ST_Slope"/>,
                             <xref linkend="RT_ST_HillShade"/>,
                             <xref linkend="RT_ST_Aspect"/>,
-                            <xref linkend="RT_ST_ColorMap"/>
+                            <xref linkend="RT_ST_ColorMap"/>,
+                            <xref linkend="RT_ST_Draw"/>,
+                            <xref linkend="ST_Letters"/>
                         </para>
                 </refsection>
             </refentry>
@@ -18004,11 +18754,6 @@ FROM colored;]]></programlisting>
       <refsection>
         <title>Examples</title>
 
-<programlisting language="sql">SELECT ST_InterpolateRaster('MULTIPOINT(10.5 9.5 1000,11.5 8.5 1000,10.5 8.5 500,11.5 9.5 500)'::geometry,
-    'invdist:smoothing:2.0',
-    ST_AddBand(ST_MakeEmptyRaster(200, 400, 10, 10, 0.01, -0.005, 0, 0), '16BSI')
-)</programlisting>
-
         <para>Sample valid elevation points around the 5,577 m² interior NODATA hole of the 6 m Keda UAV DSM and reconstruct the missing canyon slope with <function>ST_InterpolateRaster</function> (<literal>invdistnn</literal>), comparing before and after <xref linkend="RT_ST_HillShade"/> surfaces (NODATA highlighted in crimson).</para>
         <programlisting language="sql"><![CDATA[WITH dsm AS MATERIALIZED (
     -- Load the 6 m Keda UAV DSM containing the interior NODATA hole.
@@ -18061,7 +18806,12 @@ FROM colored;]]></programlisting>
                 ST_Clip(ST_HillShade(v.r, 1, '32BF', 315, 45, 255, 1.0), b.geom, true),
                 1, '32BF', '[rast]', -999
             ),
-            1, E'255 255 255 255 255\n0 16 16 16 255\n-1 16 16 16 255\n-500 220 40 90 255\n-1000 220 40 90 255'
+            1,
+            '255 255 255 255 255
+             0 16 16 16 255
+             -1 16 16 16 255
+             -500 220 40 90 255
+             -1000 220 40 90 255'
         ), 408, 303, 'NearestNeighbor') AS img
     FROM inner_box b,
         (VALUES
@@ -18078,6 +18828,11 @@ ORDER BY ord;]]></programlisting>
  before (NODATA hole)                   | PNG image, 408 x 303 pixels
  reconstructed (ST_InterpolateRaster)   | PNG image, 408 x 303 pixels
 (2 rows)</screen>
+
+<programlisting language="sql">SELECT ST_InterpolateRaster('MULTIPOINT(10.5 9.5 1000,11.5 8.5 1000,10.5 8.5 500,11.5 9.5 500)'::geometry,
+    'invdist:smoothing:2.0',
+    ST_AddBand(ST_MakeEmptyRaster(200, 400, 10, 10, 0.01, -0.005, 0, 0), '16BSI')
+)</programlisting>
 
         </refsection>
 
@@ -18172,6 +18927,140 @@ ORDER BY ord;]]></programlisting>
       <refsection>
         <title>Examples</title>
 
+        <para>Fuse the 6 m Keda UAV DSM over 30 m SRTM gorge elevations via <xref linkend="RT_ST_Resample"/> and <xref linkend="RT_ST_Composite"/> (2.5 px edge feathering), smooth with <xref linkend="RT_ST_Blur"/>, extract 100 m minor and 400 m index <function>ST_Contour</function> lines, punch clean label gaps, and burn antialiased contours and right-side-up <xref linkend="ST_Letters"/> labels over warm <xref linkend="RT_ST_HillShade"/> parchment relief with <xref linkend="RT_ST_Draw"/>.</para>
+        <programlisting language="sql"><![CDATA[WITH srtm AS MATERIALIZED (
+    -- Resample the 30 m SRTM gorge DEM to 800x600 as the surrounding terrain base.
+    SELECT ST_Resample(:visual_fixture_keda_srtm_dem, 800, 600, NULL, NULL, 0, 0, 'Bilinear') AS rast
+), fused AS MATERIALIZED (
+    -- Seamlessly composite the 6 m UAV DSM over SRTM with 2.5 px feathering.
+    SELECT ST_Composite(rast, 'over', 1.0, 2.5 ORDER BY z) AS rast
+    FROM (
+        SELECT 1 AS z, srtm.rast FROM srtm
+        UNION ALL
+        SELECT 2 AS z, ST_Resample(:visual_fixture_keda_drone_dsm, srtm.rast, 'Bilinear') FROM srtm
+    ) AS layers
+), canvas AS (
+    -- Build a warm parchment-shaded hillshade canvas for cartographic contour overlay.
+    SELECT ST_ColorMap(
+        ST_HillShade(rast, 1, '32BF', 315, 45, 255, 1.0),
+        1,
+        '255 252 248 238 255
+         128 228 221 207 255
+         0 186 178 164 255
+         -1 186 178 164 255',
+        'INTERPOLATE'
+    ) AS rast
+    FROM fused
+), params AS (
+    SELECT ST_PixelWidth(rast) AS px,
+           ST_SRID(rast) AS srid,
+           ST_Expand(ST_Envelope(rast), -40.0 * ST_PixelWidth(rast), -26.0 * ST_PixelWidth(rast)) AS safe_box
+    FROM fused
+), contours_raw AS MATERIALIZED (
+    -- Smooth with Gaussian blur to remove stair-stepping and extract 100 m contours (400 m index).
+    SELECT round(c.value)::int AS elev,
+           (round(c.value)::int % 400 = 0) AS is_major,
+           d.geom
+    FROM (SELECT ST_Blur(ST_Resize(fused.rast, 400, 300, 'Average'), 1.2) AS smooth FROM fused) AS s,
+         LATERAL ST_Contour(s.smooth, 1, 100.0, 0.0) AS c,
+         LATERAL ST_Dump(c.geom) AS d
+    WHERE ST_GeometryType(d.geom) = 'ST_LineString'
+), label_cands AS (
+    -- Sample straight sections along major index contours and keep angles right-side-up.
+    SELECT cr.elev,
+           pts.pt,
+           atan2(
+               CASE WHEN vec.dx < 0 OR (vec.dx = 0 AND vec.dy < 0) THEN -vec.dy ELSE vec.dy END,
+               CASE WHEN vec.dx < 0 OR (vec.dx = 0 AND vec.dy < 0) THEN -vec.dx ELSE vec.dx END
+           ) AS ang,
+           ST_Distance(pts.p1, pts.p2) / NULLIF(ST_Length(ST_LineSubstring(cr.geom, win.f1, win.f2)), 0) AS straightness
+    FROM contours_raw cr,
+         params p,
+         LATERAL (SELECT ST_Length(cr.geom) AS len) AS ln,
+         LATERAL generate_series(1, GREATEST(1, floor(ln.len / (125.0 * p.px))::int)) AS k(i),
+         LATERAL (
+             SELECT LEAST(0.90, GREATEST(0.10, (k.i - 0.5) / GREATEST(1, floor(ln.len / (125.0 * p.px))::int))) AS f,
+                    LEAST(0.18, (22.0 * p.px) / ln.len) AS df
+         ) AS fr,
+         LATERAL (
+             SELECT GREATEST(0.0, fr.f - fr.df) AS f1,
+                    LEAST(1.0, fr.f + fr.df) AS f2
+         ) AS win,
+         LATERAL (
+             SELECT ST_LineInterpolatePoint(cr.geom, fr.f) AS pt,
+                    ST_LineInterpolatePoint(cr.geom, win.f1) AS p1,
+                    ST_LineInterpolatePoint(cr.geom, win.f2) AS p2
+         ) AS pts,
+         LATERAL (SELECT ST_X(pts.p2) - ST_X(pts.p1) AS dx, ST_Y(pts.p2) - ST_Y(pts.p1) AS dy) AS vec
+    WHERE cr.is_major
+      AND ln.len > 48.0 * p.px
+      AND pts.pt && p.safe_box
+), picked AS (
+    -- Space index labels at least 86 px apart, preferring high elevations and straight runs.
+    SELECT DISTINCT ON (cid) elev, pt, ang
+    FROM (
+        SELECT *, ST_ClusterDBSCAN(pt, eps => 86.0 * (SELECT px FROM params), minpoints => 1) OVER () AS cid
+        FROM label_cands
+        WHERE straightness >= 0.945
+    ) q
+    ORDER BY cid, elev DESC, straightness DESC
+), label_geoms AS MATERIALIZED (
+    -- Render monospace elevation digits centered and aligned with each index contour.
+    SELECT ST_SetSRID(
+               ST_Translate(
+                   ST_Rotate(
+                       ST_Scale(
+                           ST_Translate(l.g, -0.5 * (ST_XMin(l.g) + ST_XMax(l.g)), -0.5 * (ST_YMin(l.g) + ST_YMax(l.g))),
+                           0.155 * p.px, 0.155 * p.px
+                       ),
+                       pk.ang
+                   ),
+                   ST_X(pk.pt), ST_Y(pk.pt)
+               ),
+               p.srid
+           ) AS geom
+    FROM picked pk,
+         params p,
+         LATERAL (SELECT ST_Letters(pk.elev::text, monospace => true) AS g) AS l
+), knockout AS MATERIALIZED (
+    -- Punch small gaps in contour lines behind each elevation label while leaving hillshade intact.
+    SELECT COALESCE(ST_Collect(ST_Buffer(geom, 2.5 * (SELECT px FROM params))), 'GEOMETRYCOLLECTION EMPTY'::geometry) AS geom
+    FROM label_geoms
+), contours_cut AS (
+    SELECT cr.is_major, ST_Difference(cr.geom, k.geom) AS geom
+    FROM contours_raw cr, knockout k
+), layers AS (
+    SELECT 1 AS draw_ord,
+           ST_Buffer(ST_Collect(geom), 0.42 * (SELECT px FROM params)) AS geom,
+           ARRAY[145, 96, 58, 255]::double precision[] AS rgba,
+           0.55::double precision AS opacity
+    FROM contours_cut
+    WHERE NOT is_major
+    UNION ALL
+    SELECT 2,
+           ST_Buffer(ST_Collect(geom), 0.86 * (SELECT px FROM params)),
+           ARRAY[112, 44, 18, 255]::double precision[],
+           0.90::double precision
+    FROM contours_cut
+    WHERE is_major
+    UNION ALL
+    SELECT 3,
+           ST_Buffer(ST_Collect(geom), 1.1 * (SELECT px FROM params)),
+           ARRAY[248, 244, 232, 255]::double precision[],
+           0.45::double precision
+    FROM label_geoms
+    UNION ALL
+    SELECT 4,
+           ST_Collect(geom),
+           ARRAY[76, 26, 10, 255]::double precision[],
+           0.98::double precision
+    FROM label_geoms
+)
+-- Composite contours, subtle halos, and elevation digits onto the relief canvas with antialiasing.
+SELECT ST_AsPNG(ST_Draw(c.rast, l.geom, l.rgba, false, false, l.opacity, true ORDER BY l.draw_ord)) AS "Keda contours"
+FROM canvas c, layers l;]]></programlisting>
+        <screen xml:id="RT_ST_Contour_keda_draw" role="visual-primary">PNG image, 800 x 600 pixels</screen>
+
         <programlisting language="sql">WITH c AS (
 SELECT (ST_Contour(rast, 1, fixed_levels =&gt; ARRAY[100.0, 200.0, 300.0])).*
 FROM dem_grid WHERE rid = 1
@@ -18179,58 +19068,18 @@ FROM dem_grid WHERE rid = 1
 SELECT geom, id, value
 FROM c;</programlisting>
 
-        <para>Fuse the 6 m Keda UAV DSM over resampled 30 m SRTM gorge elevations via <xref linkend="RT_ST_Resample"/> and <xref linkend="RT_ST_Union"/>, extract 50 m minor and 200 m major <function>ST_Contour</function> lines, and burn them in order over warm <xref linkend="RT_ST_HillShade"/> relief with <xref linkend="RT_ST_Draw"/>.</para>
-        <programlisting language="sql"><![CDATA[WITH srtm AS MATERIALIZED (
-    -- Resample the 30 m SRTM gorge DEM to 800x600 as the surrounding base grid.
-    SELECT ST_Resample(:visual_fixture_keda_srtm_dem, 800, 600, NULL, NULL, 0, 0, 'Bilinear') AS rast
-), fused AS MATERIALIZED (
-    -- Mosaic the high-resolution UAV DSM on top of SRTM to eliminate interior gaps.
-    SELECT ST_Union(rast, 'FIRST' ORDER BY z) AS rast
-    FROM (
-        SELECT 1 AS z, ST_Resample(:visual_fixture_keda_drone_dsm, srtm.rast, 'Bilinear') AS rast
-        FROM srtm
-        UNION ALL
-        SELECT 2 AS z, srtm.rast
-        FROM srtm
-    ) AS layers
-), canvas AS (
-    -- Build a warm parchment-shaded hillshade canvas for cartographic contour overlay.
-    SELECT ST_ColorMap(
-        ST_MapAlgebra(ST_HillShade(rast, 1, '32BF', 315, 45, 255, 1.0), 1, '32BF', '[rast]', 200),
-        1,
-        E'255 252 248 236 255\n0 156 148 134 255\n-1 156 148 134 255'
-    ) AS rast
-    FROM fused
-), contours AS (
-    -- Extract 50 m contours from a smoothed 400x300 grid and group minor vs 200 m major lines.
-    SELECT (round(c.value)::int % 200 = 0) AS is_major,
-           ST_Collect(c.geom) AS geom
-    FROM (SELECT ST_Resize(fused.rast, 400, 300, 'Average') AS smooth FROM fused) AS s,
-         LATERAL ST_Contour(s.smooth, 1, 50.0, 0.0) AS c
-    GROUP BY 1
-), styled AS (
-    -- Widen major index contours and assign painter's-order z and RGBA strokes.
-    SELECT CASE WHEN is_major THEN 2 ELSE 1 END AS draw_ord,
-           CASE WHEN is_major THEN ST_Buffer(geom, 0.6 * ST_PixelWidth(fused.rast)) ELSE geom END AS geom,
-           CASE WHEN is_major THEN ARRAY[118, 38, 16, 255]::double precision[]
-                ELSE ARRAY[172, 132, 92, 255]::double precision[] END AS rgba
-    FROM contours, fused
-)
--- Draw minor contours first and major 200 m index contours on top using ST_Draw with ORDER BY.
-SELECT ST_AsPNG(ST_Draw(c.rast, s.geom, s.rgba, true, true ORDER BY s.draw_ord)) AS "Keda contours"
-FROM canvas c, styled s;]]></programlisting>
-        <screen xml:id="RT_ST_Contour_keda_draw" role="visual-primary">PNG image, 800 x 600 pixels</screen>
-
     </refsection>
     <refsection>
         <title>See Also</title>
         <para>
         <xref linkend="ST_Contour"/>,
         <xref linkend="RT_ST_InterpolateRaster"/>,
+        <xref linkend="RT_ST_Blur"/>,
+        <xref linkend="RT_ST_Composite"/>,
         <xref linkend="RT_ST_Draw"/>,
+        <xref linkend="ST_Letters"/>,
         <xref linkend="RT_ST_HillShade"/>,
-        <xref linkend="RT_ST_Resample"/>,
-        <xref linkend="RT_ST_Union"/>
+        <xref linkend="RT_ST_Resample"/>
         </para>
     </refsection>
 

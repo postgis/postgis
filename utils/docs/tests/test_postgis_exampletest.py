@@ -1013,6 +1013,17 @@ class ExampleTestComparisonTest(unittest.TestCase):
         dimensions = re.findall(r'<image[^>]+width="([0-9.]+)"[^>]+height="([0-9.]+)"', svg)
         self.assertEqual([("273", "273"), ("204.75", "204.75")], dimensions)
 
+    def test_wide_image_gallery_expands_svg_width_up_to_960(self):
+        svg = self.tester.visual_image_svg("wide-gallery", [
+            {"source": "Output", "label": f"panel {i}", "media_type": "image/png",
+             "width": 600, "height": 450, "data": "YQ=="}
+            for i in range(4)
+        ])
+        self.assertIn('width="960"', svg)
+        self.assertIn('viewBox="0 0 960 ', svg)
+        dimensions = re.findall(r'<image[^>]+width="([0-9.]+)"', svg)
+        self.assertEqual(["453"] * 4, dimensions)
+
     def test_multipolygon_ring_start_and_polygon_order_are_canonicalized(self):
         self.assertTrue(
             self.tester.values_equal(
@@ -1748,8 +1759,9 @@ class VisualExampleTest(unittest.TestCase):
         for token in (
             ":visual_fixture_keda_drone_ortho",
             ":visual_fixture_keda_drone_dsm",
-            ":visual_fixture_keda_srtm_dem",
             ":visual_fixture_batumi_gebco",
+            ":visual_fixture_batumi_sentinel2_rgb",
+            ":visual_fixture_keda_srtm_dem",
             ":visual_fixture_urban_dsm",
             ":visual_fixture_urban_ortho",
         ):
