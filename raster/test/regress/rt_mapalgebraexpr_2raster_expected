@@ -242,3 +242,12 @@ ERROR:  rt_raster_from_two_rasters: Union extent exceeds the maximum raster dime
 distant-intersection|0
 largest-union|65535|4|16
 ERROR:  rt_raster_from_two_rasters: Union extent exceeds the maximum raster dimensions (65535 x 65535)
+all_eight|156
+r1_short|5
+r1val_and_r2y|401
+r1x_only|30
+r2_short_and_r1x|73
+r2val_and_r1_short|704
+r2y_only|10
+reversed_mixed|7134
+401|72|702

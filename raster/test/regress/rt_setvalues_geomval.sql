@@ -77,5 +77,144 @@ SELECT
 FROM raster_setvalues_rast t1
 CROSS JOIN foo t2;
 
+-- Repeated hits on the same cell (last value wins for points)
+SELECT
+	'repeat_pts',
+	ST_Value(
+		ST_SetValues(
+			rast, 1,
+			ARRAY[
+				ROW('SRID=0;POINT(1.5 -1.5)'::geometry, 11),
+				ROW('SRID=0;POINT(1.5 -1.5)'::geometry, 22),
+				ROW('SRID=0;POINT(1.5 -1.5)'::geometry, 33)
+			]::geomval[]
+		),
+		1, 2, 2
+	)
+FROM raster_setvalues_rast;
+
+-- Repeated hits with keepnodata=true on a band with nodata=0
+SELECT
+	'repeat_keepnodata',
+	ST_Value(
+		ST_SetValues(
+			rast, 1,
+			ARRAY[
+				ROW('SRID=0;POINT(1.5 -1.5)'::geometry, 11),
+				ROW('SRID=0;POINT(1.5 -1.5)'::geometry, 22)
+			]::geomval[],
+			true
+		),
+		1, 2, 2
+	)
+FROM raster_setvalues_rast;
+
+-- Empty geometry, NULL geometry, MULTIPOINT, out-of-extent point, and mixed order
+SELECT
+	'empty_null_multi_ooe',
+	ST_DumpValues(
+		ST_SetValues(
+			rast, 1,
+			ARRAY[
+				ROW(NULL::geometry, 1),
+				ROW('SRID=0;POINT EMPTY'::geometry, 2),
+				ROW('SRID=0;MULTIPOINT((0.5 -0.5), (9.5 -9.5))'::geometry, 3),
+				ROW('SRID=0;POINT(1.5 -1.5)'::geometry, 4),
+				ROW('SRID=0;POINT(-1.5 1.5)'::geometry, 5)
+			]::geomval[]
+		)
+	)
+FROM raster_setvalues_rast;
+
+-- Mixed POINT + POLYGON in both orders with preceding NULL/empty entries
+SELECT
+	'mixed_pt_poly',
+	ST_DumpValues(
+		ST_SetValues(
+			rast, 1,
+			ARRAY[
+				ROW(NULL::geometry, 1),
+				ROW('SRID=0;POINT EMPTY'::geometry, 2),
+				ROW('SRID=0;POINT(2.5 -2.5)'::geometry, 10),
+				ROW('SRID=0;POLYGON((1 -1, 4 -1, 4 -4, 1 -4, 1 -1))'::geometry, 20)
+			]::geomval[]
+		)
+	)
+FROM raster_setvalues_rast;
+
+SELECT
+	'mixed_poly_pt',
+	ST_DumpValues(
+		ST_SetValues(
+			rast, 1,
+			ARRAY[
+				ROW(NULL::geometry, 1),
+				ROW('SRID=0;POINT EMPTY'::geometry, 2),
+				ROW('SRID=0;POLYGON((1 -1, 4 -1, 4 -4, 1 -4, 1 -1))'::geometry, 20),
+				ROW('SRID=0;POINT(2.5 -2.5)'::geometry, 10)
+			]::geomval[]
+		)
+	)
+FROM raster_setvalues_rast;
+
+-- keepnodata=true on an all-nodata band skips rasterization for both point and mixed arrays
+SELECT
+	'keepnodata_all_nodata_pts',
+	(ST_SummaryStats(
+		ST_SetValues(
+			rast, 1,
+			ARRAY[
+				ROW('SRID=0;POINT(1.5 -1.5)'::geometry, 11),
+				ROW('SRID=0;MULTIPOINT((2.5 -2.5), (3.5 -3.5))'::geometry, 22)
+			]::geomval[],
+			true
+		)
+	)).count
+FROM raster_setvalues_rast;
+
+SELECT
+	'keepnodata_all_nodata_mixed',
+	(ST_SummaryStats(
+		ST_SetValues(
+			rast, 1,
+			ARRAY[
+				ROW('SRID=0;POINT(1.5 -1.5)'::geometry, 11),
+				ROW('SRID=0;POLYGON((1 -1, 4 -1, 4 -4, 1 -4, 1 -1))'::geometry, 22)
+			]::geomval[],
+			true
+		)
+	)).count
+FROM raster_setvalues_rast;
+
+-- Mixed-array rasterization error preserves original indices in preceding notices
+SELECT
+	'mixed_rasterize_err',
+	ST_SetValues(
+		rast, 1,
+		ARRAY[
+			ROW(NULL::geometry, 1),
+			ROW('SRID=0;POINT EMPTY'::geometry, 2),
+			ROW('SRID=0;POINT(1.5 -1.5)'::geometry, 3),
+			ROW(ST_MakeEnvelope(0, -100000, 100000, 0, 0), 4)
+		]::geomval[]
+	)
+FROM raster_setvalues_rast;
+
+-- Mixed-array SRID mismatch reports original index
+SELECT
+	'mixed_srid_mismatch',
+	(ST_SummaryStats(
+		ST_SetValues(
+			rast, 1,
+			ARRAY[
+				ROW(NULL::geometry, 1),
+				ROW('SRID=0;POINT EMPTY'::geometry, 2),
+				ROW('SRID=0;POINT(1.5 -1.5)'::geometry, 3),
+				ROW('SRID=4326;POLYGON((1 -1, 4 -1, 4 -4, 1 -4, 1 -1))'::geometry, 4)
+			]::geomval[]
+		)
+	)).count
+FROM raster_setvalues_rast;
+
 DROP TABLE IF EXISTS raster_setvalues_rast;
 DROP TABLE IF EXISTS raster_setvalues_geom;

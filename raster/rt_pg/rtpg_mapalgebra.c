@@ -3157,8 +3157,6 @@ RASTER_mapAlgebraFctNgb(PG_FUNCTION_ARGS)
 	PG_RETURN_POINTER(pgrtn);
 }
 
-#define ARGKWCOUNT 8
-
 static void
 rtpg_mapalgebra2_free_spi(SPIPlanPtr *spi_plan, rtpg_expr_fast_plan *fast, uint32_t spi_count, ExprContext *econtext)
 {
@@ -3223,11 +3221,27 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 	ExprContext *econtext = NULL;
 	uint16_t spi_empty = 0;
 	Oid *argtype = NULL;
-	uint8_t argpos[3][8] = {{0}};
-	char *argkw[] = {
-	    "[rast1.x]", "[rast1.y]", "[rast1.val]", "[rast1]", "[rast2.x]", "[rast2.y]", "[rast2.val]", "[rast2]"};
-	Datum values[ARGKWCOUNT];
-	char nulls[ARGKWCOUNT];
+	enum
+	{
+		ARG_X,
+		ARG_Y,
+		ARG_VALUE
+	};
+	static const struct {
+		const char *name;
+		uint8_t raster;
+		uint8_t kind;
+	} keys[] = {{"[rast1.x]", 0, ARG_X},
+		    {"[rast1.y]", 0, ARG_Y},
+		    {"[rast1.val]", 0, ARG_VALUE},
+		    {"[rast1]", 0, ARG_VALUE},
+		    {"[rast2.x]", 1, ARG_X},
+		    {"[rast2.y]", 1, ARG_Y},
+		    {"[rast2.val]", 1, ARG_VALUE},
+		    {"[rast2]", 1, ARG_VALUE}};
+	uint8_t bindings[3][lengthof(keys)] = {{0}};
+	Datum values[lengthof(keys)];
+	char nulls[lengthof(keys)];
 	TupleDesc tupdesc;
 	SPITupleTable *tuptable = NULL;
 	HeapTuple tuple;
@@ -3245,7 +3259,6 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 
 	int ufc_nullcount = 0;
 
-	int idx = 0;
 	uint32_t i = 0;
 	uint32_t j = 0;
 	uint32_t k = 0;
@@ -3772,23 +3785,19 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 				expr = text_to_cstring(PG_GETARG_TEXT_P(spi_exprpos[i]));
 				POSTGIS_RT_DEBUGF(3, "raw expr #%d: %s", i, expr);
 
-				for (j = 0, k = 1; j < ARGKWCOUNT; j++)
+				for (j = 0; j < lengthof(keys); j++)
 				{
 					/* attempt to replace keyword with placeholder */
 					len = 0;
-					tmp = rtpg_strreplace(expr, argkw[j], place, &len);
+					tmp = rtpg_strreplace(expr, keys[j].name, place, &len);
 					pfree(expr);
 					expr = tmp;
 
 					if (len)
 					{
-						spi_argcount[i]++;
-						argpos[i][j] = k++;
-
-						sprintf(place, "$%u", k);
+						bindings[i][spi_argcount[i]++] = j;
+						sprintf(place, "$%u", spi_argcount[i] + 1);
 					}
-					else
-						argpos[i][j] = 0;
 				}
 
 				len = strlen("SELECT (") + strlen(expr) + strlen(")::double precision");
@@ -3849,28 +3858,9 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 						PG_RETURN_NULL();
 					}
 
-					/* specify datatypes of parameters */
-					for (j = 0, k = 0; j < ARGKWCOUNT; j++)
-					{
-						if (argpos[i][j] < 1)
-							continue;
-
-						/* positions are INT4 */
-						if ((strstr(argkw[j], "[rast1.x]") != NULL) ||
-						    (strstr(argkw[j], "[rast1.y]") != NULL) ||
-						    (strstr(argkw[j], "[rast2.x]") != NULL) ||
-						    (strstr(argkw[j], "[rast2.y]") != NULL))
-						{
-							argtype[k] = INT4OID;
-						}
-						/* everything else is FLOAT8 */
-						else
-						{
-							argtype[k] = FLOAT8OID;
-						}
-
-						k++;
-					}
+					for (j = 0; j < spi_argcount[i]; j++)
+						argtype[j] =
+						    keys[bindings[i][j]].kind == ARG_VALUE ? FLOAT8OID : INT4OID;
 
 					spi_plan[i] = SPI_prepare(sql, spi_argcount[i], argtype);
 
@@ -4197,54 +4187,23 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 					{
 						POSTGIS_RT_DEBUGF(4, "Using prepared plan: %d", i);
 
-						/* reset values to (Datum) 0 and nulls to ' ' */
-						memset(values, 0, sizeof(Datum) * ARGKWCOUNT);
-						memset(nulls, ' ', sizeof(char) * ARGKWCOUNT);
-
-						/* expression has argument(s) */
-						if (spi_argcount[i])
+						/* Bind only the parameters used by this expression, in SPI order. */
+						for (j = 0; j < spi_argcount[i]; j++)
 						{
-							/* set values and nulls */
-							for (j = 0; j < ARGKWCOUNT; j++)
+							uint8_t key = bindings[i][j];
+							uint8_t r = keys[key].raster;
+							nulls[j] = ' ';
+							if (keys[key].kind == ARG_X)
+								values[j] = Int32GetDatum(_pos[r][0]);
+							else if (keys[key].kind == ARG_Y)
+								values[j] = Int32GetDatum(_pos[r][1]);
+							else if (_isempty[r] || !_haspixel[r])
 							{
-								idx = argpos[i][j];
-								if (idx < 1)
-									continue;
-								idx--; /* 1-based becomes 0-based */
-
-								if (strstr(argkw[j], "[rast1.x]") != NULL)
-								{
-									values[idx] = Int32GetDatum(_pos[0][0]);
-								}
-								else if (strstr(argkw[j], "[rast1.y]") != NULL)
-								{
-									values[idx] = Int32GetDatum(_pos[0][1]);
-								}
-								else if ((strstr(argkw[j], "[rast1.val]") != NULL) ||
-									 (strstr(argkw[j], "[rast1]") != NULL))
-								{
-									if (_isempty[0] || !_haspixel[0])
-										nulls[idx] = 'n';
-									else
-										values[idx] = Float8GetDatum(_pixel[0]);
-								}
-								else if (strstr(argkw[j], "[rast2.x]") != NULL)
-								{
-									values[idx] = Int32GetDatum(_pos[1][0]);
-								}
-								else if (strstr(argkw[j], "[rast2.y]") != NULL)
-								{
-									values[idx] = Int32GetDatum(_pos[1][1]);
-								}
-								else if ((strstr(argkw[j], "[rast2.val]") != NULL) ||
-									 (strstr(argkw[j], "[rast2]") != NULL))
-								{
-									if (_isempty[1] || !_haspixel[1])
-										nulls[idx] = 'n';
-									else
-										values[idx] = Float8GetDatum(_pixel[1]);
-								}
+								values[j] = (Datum)0;
+								nulls[j] = 'n';
 							}
+							else
+								values[j] = Float8GetDatum(_pixel[r]);
 						}
 
 						if (!rtpg_expr_eval(spi_plan[i],

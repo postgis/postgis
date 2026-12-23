@@ -2257,6 +2257,7 @@ struct rtpg_setvaluesgv_arg_t {
 };
 
 struct rtpg_setvaluesgv_geomval_t {
+	int source_index;
 	struct {
 		bool nodata;
 		double value;
@@ -2396,7 +2397,6 @@ RASTER_setPixelValuesGeomval(PG_FUNCTION_ARGS)
 
 	GSERIALIZED *gser = NULL;
 	uint8_t gtype;
-	lwvarlena_t *wkb = NULL;
 
 	int i = 0;
 	uint32_t j = 0;
@@ -2566,52 +2566,8 @@ RASTER_setPixelValuesGeomval(PG_FUNCTION_ARGS)
 		if (gtype == POINTTYPE || gtype == MULTIPOINTTYPE)
 			allpoint++;
 
-		/* get wkb of geometry */
-		POSTGIS_RT_DEBUG(3, "getting wkb of geometry");
-		wkb = lwgeom_to_wkb_varlena(arg->gv[arg->ngv].geom, WKB_SFSQL);
-
-		/* rasterize geometry */
-		arg->gv[arg->ngv].mask = rt_raster_gdal_rasterize((unsigned char *)wkb->data,
-								  LWSIZE_GET(wkb->size) - LWVARHDRSZ,
-								  NULL,
-								  0,
-								  NULL,
-								  NULL,
-								  NULL,
-								  NULL,
-								  NULL,
-								  NULL,
-								  NULL,
-								  &(gt[1]),
-								  &(gt[5]),
-								  NULL,
-								  NULL,
-								  &(gt[0]),
-								  &(gt[3]),
-								  &(gt[2]),
-								  &(gt[4]),
-								  NULL);
-
-		pfree(wkb);
-		if (gtype != POINTTYPE && gtype != MULTIPOINTTYPE)
-		{
-			lwgeom_free(arg->gv[arg->ngv].geom);
-			arg->gv[arg->ngv].geom = NULL;
-		}
-
-		if (arg->gv[arg->ngv].mask == NULL)
-		{
-			rtpg_setvaluesgv_arg_destroy(arg);
-			rt_raster_destroy(raster);
-			PG_FREE_IF_COPY(pgraster, 0);
-			elog(ERROR,
-			     "RASTER_setPixelValuesGeomval: Could not rasterize geometry of geomval at index %d",
-			     i);
-			PG_RETURN_NULL();
-		}
-
-		/* set SRID */
-		rt_raster_set_srid(arg->gv[arg->ngv].mask, srid);
+		/* Only the iterator needs masks. Keep input indices for its diagnostics. */
+		arg->gv[arg->ngv].source_index = i;
 
 		/* second element, value */
 		POSTGIS_RT_DEBUG(4, "Processing second element (val)");
@@ -2746,7 +2702,26 @@ RASTER_setPixelValuesGeomval(PG_FUNCTION_ARGS)
 		/* set other raster's info */
 		for (i = 0, j = 1; i < arg->ngv; i++, j++)
 		{
-			itrset[j].raster = arg->gv[i].mask;
+			rtpg_setvaluesgv_geomval item = &arg->gv[i];
+
+			item->mask = rtpg_geometry_mask(gt, item->geom, false);
+			if (!item->mask)
+			{
+				int source_index = item->source_index;
+
+				pfree(itrset);
+				rtpg_setvaluesgv_arg_destroy(arg);
+				rt_raster_destroy(raster);
+				PG_FREE_IF_COPY(pgraster, 0);
+				elog(
+				    ERROR,
+				    "RASTER_setPixelValuesGeomval: Could not rasterize geometry of geomval at index %d",
+				    source_index);
+			}
+			rt_raster_set_srid(item->mask, srid);
+			lwgeom_free(item->geom);
+			item->geom = NULL;
+			itrset[j].raster = item->mask;
 			itrset[j].nband = 0;
 			itrset[j].nbnodata = 1;
 		}

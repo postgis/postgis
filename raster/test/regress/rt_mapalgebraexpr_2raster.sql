@@ -292,3 +292,45 @@ FROM (
 ) AS extent;
 SELECT ST_MapAlgebra(a,ST_SetUpperLeft(b,65533,1),'[rast1.val]+[rast2.val]','8BUI','UNION')
 FROM union_extent_grids;
+
+-- Parameter bindings with sparse and reversed subsets of all 8 legacy keywords.
+WITH grids AS (
+	SELECT
+		ST_AddBand(ST_MakeEmptyRaster(3, 3, 0, 0, 1, -1, 0, 0, 0), 1, '32BF', 4, -1) AS a,
+		ST_AddBand(ST_MakeEmptyRaster(3, 3, 1, -1, 1, -1, 0, 0, 0), 1, '32BF', 7, -1) AS b
+)
+SELECT label, ST_Value(ST_MapAlgebraExpr(a, 1, b, 1, expr, '32BF', 'INTERSECTION'), 1, 2, 1)
+FROM grids,
+LATERAL (VALUES
+	('r1x_only', '[rast1.x] * 10'),
+	('r2y_only', '[rast2.y] * 10'),
+	('r1_short', '[rast1] + 1'),
+	('r1val_and_r2y', '[rast1.val] * 100 + [rast2.y]'),
+	('r2_short_and_r1x', '[rast2] * 10 + [rast1.x]'),
+	('r2val_and_r1_short', '[rast2.val] * 100 + [rast1]'),
+	('reversed_mixed', '[rast2] * 1000 + [rast2.y] * 100 + [rast1.x] * 10 + [rast1.val]'),
+	('all_eight', '[rast2]*8 + [rast2.val]*7 + [rast2.y]*6 + [rast2.x]*5 + [rast1]*4 + [rast1.val]*3 + [rast1.y]*2 + [rast1.x]')
+) AS cases(label, expr)
+ORDER BY label;
+
+-- Verify UNION nodata1expr/nodata2expr bind independent key subsets.
+WITH grids AS (
+	SELECT
+		ST_AddBand(ST_MakeEmptyRaster(2, 1, 0, 0, 1, -1, 0, 0, 0), 1, '32BF', 4, -1) AS a,
+		ST_AddBand(ST_MakeEmptyRaster(2, 1, 1, 0, 1, -1, 0, 0, 0), 1, '32BF', 7, -1) AS b
+)
+SELECT
+	ST_Value(r, 1, 1, 1) AS left_only,
+	ST_Value(r, 1, 2, 1) AS overlap,
+	ST_Value(r, 1, 3, 1) AS right_only
+FROM grids,
+LATERAL (
+	SELECT ST_MapAlgebraExpr(
+		a, 1, b, 1,
+		'[rast2.val] * 10 + [rast1.x]',
+		'32BF', 'UNION',
+		'[rast2] * 100 + [rast2.x]',
+		'[rast1] * 100 + [rast1.x]',
+		NULL
+	) AS r
+) AS out_r;
