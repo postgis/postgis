@@ -101,6 +101,15 @@ SELECT 'gc_prec',
        CG_3DContains('GEOMETRYCOLLECTION Z (LINESTRING(0 0 0,1 0 0), LINESTRING(1 0 0,2 0 0))', 'POINT Z (1 0 0)'),
        CG_3DContains('GEOMETRYCOLLECTION Z (POLYGON((0 0 0,2 0 0,2 2 0,0 2 0,0 0 0)), POLYGON((2 0 0,4 0 0,4 2 0,2 2 0,2 0 0)))', 'POINT Z (2 1 0)');
 
+-- MultiPolygon with EMPTY child (empty-last, empty-first, and valid corner-touching)
+SELECT 'mpoly_empty',
+       CG_3DContains('MULTIPOLYGON(((9 9, 9 1, 1 1, 2 4, 7 7, 9 9)), EMPTY)', 'POINT(5 5)'),
+       CG_3DContains('MULTIPOLYGON(((9 9, 9 1, 1 1, 2 4, 7 7, 9 9)), EMPTY)', 'POINT(9 5)'),
+       CG_3DContains('MULTIPOLYGON(((9 9, 9 1, 1 1, 2 4, 7 7, 9 9)), EMPTY)', 'POINT(2 7)'),
+       CG_3DContains('MULTIPOLYGON(EMPTY, ((9 9, 9 1, 1 1, 2 4, 7 7, 9 9)))', 'POINT(5 5)'),
+       CG_3DContains('MULTIPOLYGON(EMPTY, ((0 0,2 0,2 2,0 2,0 0)), ((2 2,4 2,4 4,2 4,2 2)))', 'POINT(1 1)'),
+       CG_3DContains('MULTIPOLYGON(EMPTY, ((0 0,2 0,2 2,0 2,0 0)), ((2 2,4 2,4 4,2 4,2 2)))', 'POINT(2 2)');
+
 -- Large translation invariance (2^52)
 SELECT 'large_offset',
        CG_3DContains(

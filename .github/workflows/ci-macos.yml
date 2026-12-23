@@ -62,6 +62,23 @@ jobs:
             gettext
           brew link --force gettext
           HOMEBREW_GITHUB_ACTIONS=1 brew install "postgresql@${PG}"
+          (
+            export PATH="${HOMEBREW_PREFIX}/bin:${HOMEBREW_PREFIX}/sbin:${PATH}"
+            if command -v node >/dev/null 2>&1 && ! node --version >/dev/null 2>&1; then
+              node_real="$(python3 -c 'import os,shutil; p=shutil.which("node"); print(os.path.realpath(p) if p else "")')"
+              case "${node_real}" in
+                "${HOMEBREW_PREFIX}/Cellar/"*/*)
+                  node_formula="${node_real#${HOMEBREW_PREFIX}/Cellar/}"
+                  node_formula="${node_formula%%/*}"
+                  HOMEBREW_NO_AUTO_UPDATE=1 brew upgrade "${node_formula}" || HOMEBREW_NO_AUTO_UPDATE=1 brew reinstall "${node_formula}"
+                  if ! node --version >/dev/null 2>&1; then
+                    HOMEBREW_NO_AUTO_UPDATE=1 brew reinstall "${node_formula}"
+                  fi
+                  ;;
+              esac
+              node --version
+            fi
+          )
           pg_version="$(brew info --json=v2 "postgresql@${PG}" | python3 -c 'import json,sys; data=json.load(sys.stdin); print(data["formulae"][0]["installed"][0]["version"])')"
           ln -sfn "${HOMEBREW_PREFIX}/Cellar/postgresql@${PG}/${pg_version}/share/postgresql@${PG}" "${HOMEBREW_PREFIX}/share/postgresql@${PG}"
           if [ ! -f "${HOMEBREW_PREFIX}/var/postgresql@${PG}/PG_VERSION" ]; then

@@ -831,7 +831,8 @@ rtpg_tiff_pages_cleanup(void *arg)
 	}
 	if (pages->path[0])
 	{
-		VSIUnlink(pages->path);
+		if (VSIUnlink(pages->path) != 0)
+			elog(DEBUG1, "could not remove GDAL TIFF pages memory file %s", pages->path);
 		pages->path[0] = '\0';
 	}
 }
