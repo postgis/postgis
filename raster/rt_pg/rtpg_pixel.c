@@ -2634,7 +2634,8 @@ RASTER_setPixelValuesGeomval(PG_FUNCTION_ARGS)
 			for (j = 0; j < coll->ngeoms; j++)
 			{
 				point = lwgeom_as_lwpoint(coll->geoms[j]);
-				getPoint2d_p(point->point, 0, &p);
+				if (!point || !lwpoint_getPoint2d_p(point, &p))
+					continue;
 
 				if (!rt_raster_geopoint_to_cell(raster, p.x, p.y, &(xy[0]), &(xy[1]), igt))
 				{
