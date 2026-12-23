@@ -42455,7 +42455,7 @@ msgid ""
 "third dimension as a measure. Similarly, 'POINTZM' requires four dimensional "
 "(XYZM) data."
 msgstr ""
-"O modificador de tipo espacial <emphasis role=\"bold\"></emphasis> restringe "
+"O <emphasis role=\"bold\">modificador de tipo espacial</emphasis> restringe "
 "o tipo de formas e dimensões permitidas na coluna. O valor pode ser qualquer "
 "um dos subtipos de geometria <link linkend=\"RefObject\">suportados</link> "
 "(por exemplo, POINT, LINESTRING, POLYGON, MULTIPOINT, MULTILINESTRING, "
@@ -45969,9 +45969,9 @@ msgid "Code"
 msgstr ""
 
 #. Tag: para
-#, fuzzy, no-c-format
+#, no-c-format
 msgid "Output"
-msgstr "Raster Outputs"
+msgstr "Saída"
 
 #. Tag: para
 #, no-c-format

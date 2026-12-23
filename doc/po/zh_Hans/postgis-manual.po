@@ -47854,9 +47854,9 @@ msgid "Code"
 msgstr ""
 
 #. Tag: para
-#, fuzzy, no-c-format
+#, no-c-format
 msgid "Output"
-msgstr "栅格输出"
+msgstr "输出"
 
 #. Tag: para
 #, no-c-format

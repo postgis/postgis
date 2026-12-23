@@ -14031,7 +14031,7 @@ msgid ""
 "geometry containing only geometries of the highest dimension. So polygons "
 "are preferred over lines, which are preferred over points."
 msgstr ""
-"Wenn der Typ <parameter></parameter> nicht angegeben ist, wird eine Multi-"
+"Wenn der Parameter <parameter>type</parameter> nicht angegeben ist, wird eine Multi-"
 "Geometrie zurückgegeben, die nur Geometrien der höchsten Dimension enthält. "
 "Polygone werden also gegenüber Linien bevorzugt, die wiederum gegenüber "
 "Punkten bevorzugt werden."
@@ -14044,23 +14044,23 @@ msgid ""
 "an EMPTY geometry is returned. Only points, lines and polygons are "
 "supported. The type numbers are:"
 msgstr ""
-"Wenn der Typ <parameter></parameter> angegeben ist, wird eine Multi-"
+"Wenn der Parameter <parameter>type</parameter> angegeben ist, wird eine Multi-"
 "Geometrie zurückgegeben, die nur diesen Typ enthält. Gibt es keine "
 "Untergeometrien des richtigen Typs, wird eine EMPTY-Geometrie zurückgegeben. "
 "Es werden nur Punkte, Linien und Polygone unterstützt. Die Typnummern sind:"
 
 #. Tag: para
-#, fuzzy, no-c-format
+#, no-c-format
 msgid "1 == POINT"
-msgstr "1 == PUNKT"
+msgstr "1 == POINT"
 
 #. Tag: para
-#, fuzzy, no-c-format
+#, no-c-format
 msgid "2 == LINESTRING"
-msgstr "2 == ZEILENUMBRUCH"
+msgstr "2 == LINESTRING"
 
 #. Tag: para
-#, fuzzy, no-c-format
+#, no-c-format
 msgid "3 == POLYGON"
 msgstr "3 == POLYGON"
 
@@ -14118,9 +14118,9 @@ msgid "Extract points (type 1 == POINT):"
 msgstr "Punkte extrahieren (Typ 1 == POINT):"
 
 #. Tag: para
-#, fuzzy, no-c-format
+#, no-c-format
 msgid "Extract lines (type 2 == LINESTRING):"
-msgstr "Zeilen extrahieren (Typ 2 == LINESTRING):"
+msgstr "Linien extrahieren (Typ 2 == LINESTRING):"
 
 #. Tag: para
 #, fuzzy, no-c-format
@@ -14363,7 +14363,7 @@ msgid ""
 "<parameter>point</parameter>."
 msgstr ""
 "Ändert den Start-/Endpunkt eines geschlossenen LineStrings auf den "
-"angegebenen Scheitelpunkt <parameter></parameter> ."
+"angegebenen Scheitelpunkt <parameter>point</parameter>."
 
 #. Tag: para
 #, no-c-format
@@ -16497,8 +16497,8 @@ msgid ""
 "<emphasis>current transaction</emphasis> using the <varname>LOCAL</varname> "
 "keyword:"
 msgstr ""
-"Setzen Sie <varname>postgis.gdal_vsi_options</varname> nur für die aktuelle "
-"Transaktion <emphasis></emphasis> mit dem Schlüsselwort <varname>LOCAL</"
+"Setzen Sie <varname>postgis.gdal_vsi_options</varname> nur für die "
+"<emphasis>aktuelle Transaktion</emphasis> mit dem Schlüsselwort <varname>LOCAL</"
 "varname>:"
 
 #. Tag: refpurpose
@@ -17599,7 +17599,7 @@ msgid ""
 "If no <varname>precision</varname> is specified ST_Box2dFromGeoHash returns "
 "a BOX2D based on full precision of the input GeoHash string."
 msgstr ""
-"Wenn keine Genauigkeit <varname></varname> angegeben ist, gibt "
+"Wenn <varname>precision</varname> nicht angegeben ist, gibt "
 "ST_Box2dFromGeoHash ein BOX2D zurück, das auf der vollen Genauigkeit des "
 "eingegebenen GeoHash-Strings basiert."
 
@@ -35146,14 +35146,14 @@ msgid ""
 "parameters to <xref linkend=\"RT_ST_MapAlgebraFct\"/> shall be passed "
 "through to the <varname>userfunction</varname>."
 msgstr ""
-"Die Benutzerfunktion <varname></varname> kann zwei oder drei Argumente "
+"Die Funktion <varname>userfunction</varname> kann zwei oder drei Argumente "
 "akzeptieren: einen Float-Wert, ein optionales Integer-Array und ein "
 "variables Text-Array. Das erste Argument ist der Wert einer einzelnen "
 "Rasterzelle (unabhängig vom Rasterdatentyp). Das zweite Argument ist die "
 "Position der aktuellen Verarbeitungszelle in der Form '{x,y}'. Das dritte "
-"Argument gibt an, dass alle übrigen Parameter an <xref "
-"linkend=\"RT_ST_MapAlgebraFct\"/> an die Benutzerfunktion <varname></"
-"varname> weitergegeben werden sollen."
+"Argument gibt an, dass alle übrigen Parameter von <xref "
+"linkend=\"RT_ST_MapAlgebraFct\"/> an <varname>userfunction</varname> "
+"weitergegeben werden sollen."
 
 #. Tag: para
 #, fuzzy, no-c-format
@@ -47513,8 +47513,8 @@ msgid ""
 msgstr ""
 "In manchen Situationen ist es wünschenswert, ungültige Geometrien "
 "automatisch zu korrigieren. Verwenden Sie dazu die Funktion <xref "
-"linkend=\"ST_MakeValid\"/>. (<code>ST_MakeValid</code> ist ein Fall einer "
-"räumlichen Funktion, die <emphasis></emphasis> ungültige Eingaben zulässt!)"
+"linkend=\"ST_MakeValid\"/>. (<code>ST_MakeValid</code> ist eine räumliche "
+"Funktion, die ungültige Eingaben <emphasis>ausdrücklich zulässt</emphasis>!)"
 
 #. Tag: para
 #, fuzzy, no-c-format
@@ -47921,7 +47921,7 @@ msgid ""
 "The <varname>geometry</varname> type supports two optional <emphasis "
 "role=\"bold\">type modifiers</emphasis>:"
 msgstr ""
-"Der Geometrietyp <varname></varname> unterstützt zwei optionale <emphasis "
+"Der Datentyp <varname>geometry</varname> unterstützt zwei optionale <emphasis "
 "role=\"bold\">Typmodifikatoren</emphasis>:"
 
 #. Tag: para
@@ -49218,10 +49218,10 @@ msgid ""
 "operator for 3D geometries. There is currently no support for kNN searches."
 msgstr ""
 "Derzeit wird nur \"Einschlussunterstützung\" geboten, d. h. nur die "
-"Operatoren <varname>&amp;&amp;</varname> , <varname>~</varname> und "
+"Operatoren <varname>&amp;&amp;</varname>, <varname>~</varname> und "
 "<varname>@</varname> können für die 2D-Fälle verwendet werden (sowohl für "
-"die Geometrie <code></code> als auch für die Geographie <code></code> ), und "
-"nur der Operator <varname>&amp;&amp;&amp; </varname> für 3D-Geometrien. "
+"<code>geometry</code> als auch für <code>geography</code>), und "
+"nur der Operator <varname>&amp;&amp;&amp;</varname> für 3D-Geometrien. "
 "Derzeit gibt es keine Unterstützung für kNN-Suchen."
 
 #. Tag: para
@@ -50866,9 +50866,9 @@ msgstr ""
 "entweder eine \"http\"-URI oder manchmal eine für den Dienst spezifische "
 "URI. (z. B. \"s3://bucket/object\"). Um auf nicht-öffentliche Buckets "
 "zuzugreifen, müssen Sie GDAL-Konfigurationsoptionen angeben, um Ihre "
-"Verbindung zu authentifizieren. Beachten Sie, dass dieser Befehl <emphasis></"
-"emphasis> aus dem Cloud-Raster liest und <emphasis></emphasis> in die "
-"Datenbank schreibt."
+"Verbindung zu authentifizieren. Beachten Sie, dass dieser Befehl aus dem "
+"Cloud-Raster <emphasis>liest</emphasis> und in die Datenbank "
+"<emphasis>schreibt</emphasis>."
 
 #. Tag: para
 #, fuzzy, no-c-format
@@ -51992,9 +51992,9 @@ msgid "Code"
 msgstr ""
 
 #. Tag: para
-#, fuzzy, no-c-format
+#, no-c-format
 msgid "Output"
-msgstr "Ausgabe von Rastern"
+msgstr "Ausgabe"
 
 #. Tag: para
 #, no-c-format
