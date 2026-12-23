@@ -462,8 +462,6 @@ LIMIT 1
 
 	/* unable to get SR info */
 	if (srs == NULL) {
-		if (SPI_tuptable) SPI_freetuptable(tuptable);
-		SPI_finish();
 		elog(ERROR, "rtpg_getSR: Could not find a viable spatial reference for SRID (%d)", srid);
 		return NULL;
 	}

@@ -61,6 +61,7 @@
 
 
 Datum RASTER_union_transfn(PG_FUNCTION_ARGS);
+Datum RASTER_asRasterAgg_transfn(PG_FUNCTION_ARGS);
 Datum RASTER_union_combinefn(PG_FUNCTION_ARGS);
 Datum RASTER_union_serialfn(PG_FUNCTION_ARGS);
 Datum RASTER_union_deserialfn(PG_FUNCTION_ARGS);
@@ -695,6 +696,388 @@ rtpg_union_full_coverage(rt_raster a, rt_raster b, rt_raster extent, bool full_a
 		(ah == height && bh == height && aw + bw >= width));
 }
 
+static rtpg_union_arg
+rtpg_union_arg_init(MemoryContext aggcontext)
+{
+	rtpg_union_arg iwr = MemoryContextAlloc(aggcontext, sizeof(struct rtpg_union_arg_t));
+	if (iwr == NULL)
+		return NULL;
+
+	iwr->numband = 0;
+	iwr->bandarg = NULL;
+	return iwr;
+}
+
+static bool
+rtpg_union_init_bandarg_text(rtpg_union_arg iwr, rt_raster raster, rtpg_union_type utype)
+{
+	uint32_t idx = 0;
+	uint32_t numband = 0;
+
+	/* Zero-sized rasters can carry bands but contribute no pixels. */
+	if (!rt_raster_is_empty(raster))
+	{
+		idx = iwr->numband;
+		numband = rt_raster_get_num_bands(raster);
+		POSTGIS_RT_DEBUGF(4, "numband: %u", numband);
+
+		/* only worry about appended bands */
+		if (numband > iwr->numband)
+			iwr->numband = numband;
+	}
+
+	if (!iwr->numband)
+		iwr->numband = 1;
+	POSTGIS_RT_DEBUGF(4, "iwr->numband: %u", iwr->numband);
+	POSTGIS_RT_DEBUGF(4, "numband, idx: %u, %u", numband, idx);
+
+	/* bandarg set. only possible after the first call to function */
+	if (iwr->bandarg)
+	{
+		/* only reallocate if new bands need to be added */
+		if (numband > idx)
+		{
+			POSTGIS_RT_DEBUG(4, "Reallocating iwr->bandarg");
+			iwr->bandarg = repalloc(iwr->bandarg, sizeof(struct rtpg_union_band_arg_t) * iwr->numband);
+			if (iwr->bandarg)
+				memset(
+				    iwr->bandarg + idx, 0, sizeof(struct rtpg_union_band_arg_t) * (iwr->numband - idx));
+		}
+		/* prevent initial values step happening below */
+		else
+			idx = iwr->numband;
+	}
+	/* bandarg not set, first call to function */
+	else
+	{
+		POSTGIS_RT_DEBUG(4, "Allocating iwr->bandarg");
+		iwr->bandarg = palloc0(sizeof(struct rtpg_union_band_arg_t) * iwr->numband);
+	}
+	if (iwr->bandarg == NULL)
+		return false;
+
+	/* set initial values for bands that are "new" */
+	for (uint32_t i = idx; i < iwr->numband; i++)
+	{
+		iwr->bandarg[i].uniontype = utype;
+		iwr->bandarg[i].nband = i;
+
+		if (utype == UT_MEAN || utype == UT_RANGE)
+			iwr->bandarg[i].numraster = 2;
+		else
+			iwr->bandarg[i].numraster = 1;
+		iwr->bandarg[i].raster = NULL;
+	}
+
+	return true;
+}
+
+static bool
+rtpg_union_ensure_rasters(rtpg_union_arg iwr)
+{
+	/* allocate space for pointers to rt_raster */
+	for (uint32_t i = 0; i < iwr->numband; i++)
+	{
+		POSTGIS_RT_DEBUGF(4, "iwr->bandarg[%u].raster @ %p", i, iwr->bandarg[i].raster);
+
+		/* no need to allocate */
+		if (iwr->bandarg[i].raster != NULL)
+			continue;
+
+		POSTGIS_RT_DEBUGF(4, "Allocating space for working rasters of band %u", i);
+
+		iwr->bandarg[i].raster = (rt_raster *)palloc(sizeof(rt_raster) * iwr->bandarg[i].numraster);
+		if (iwr->bandarg[i].raster == NULL)
+			return false;
+
+		memset(iwr->bandarg[i].raster, 0, sizeof(*iwr->bandarg[i].raster) * iwr->bandarg[i].numraster);
+
+		/* add new working rt_raster but only if working raster already exists */
+		if (i > 0 && !rt_raster_is_empty(iwr->bandarg[0].raster[0]))
+		{
+			for (uint32_t j = 0; j < iwr->bandarg[i].numraster; j++)
+			{
+				iwr->bandarg[i].raster[j] =
+				    rt_raster_clone(iwr->bandarg[0].raster[0], 0); /* shallow clone */
+				if (iwr->bandarg[i].raster[j] == NULL)
+					return false;
+			}
+		}
+	}
+
+	return true;
+}
+
+/* Accumulate a single raster into iwr (must be called in aggcontext). */
+static void
+rtpg_union_accumulate(rtpg_union_arg iwr, rt_raster raster, int nbnodata, const char *caller)
+{
+	rt_raster _raster = NULL;
+	rt_band _band = NULL;
+	bool success = true;
+	int isempty[2] = {0};
+	int hasband[2] = {0};
+	double _offset[4] = {0.};
+	rt_iterator itrset;
+	rtpg_union_type utype = UT_LAST;
+	rt_pixtype pixtype = PT_END;
+	int hasnodata = 1;
+	double nodataval = 0;
+	rt_raster iraster = NULL;
+	rt_band iband = NULL;
+	int reuserast = 0;
+	int y = 0;
+	uint16_t _dim[2] = {0};
+	void *vals = NULL;
+	uint16_t nvals = 0;
+
+	itrset = palloc(sizeof(struct rt_iterator_t) * 2);
+	if (itrset == NULL)
+		elog(ERROR, "%s: Could not allocate memory for iterator arguments", caller);
+
+	/* by band to UNION */
+	for (uint32_t i = 0; i < iwr->numband; i++)
+	{
+		rtpg_union_band_arg band = &iwr->bandarg[i];
+		bool first_input = false;
+
+		/* by raster */
+		for (uint32_t j = 0; j < band->numraster; j++)
+		{
+			rt_raster working = iwr->bandarg[i].raster[j];
+			rt_band input;
+			bool full_working, full_input, copy_lines;
+
+			iraster = NULL;
+			reuserast = 0;
+
+			utype = rtpg_union_pass_type(band->uniontype, j);
+
+			/* raster flags */
+			isempty[0] = rt_raster_is_empty(working);
+			isempty[1] = rt_raster_is_empty(raster);
+
+			hasband[0] = !isempty[0] && rt_raster_has_band(working, 0);
+			hasband[1] = !isempty[1] && rt_raster_has_band(raster, iwr->bandarg[i].nband);
+
+			input = hasband[1] ? rt_raster_get_band(raster, iwr->bandarg[i].nband) : NULL;
+			_band = hasband[0] ? rt_raster_get_band(working, 0) : input;
+			full_working = hasband[0] && !rt_band_get_hasnodata_flag(_band);
+			full_input = input && !rt_band_get_hasnodata_flag(input);
+
+			pixtype = _band ? rt_band_get_pixtype(_band) : PT_64BF;
+			hasnodata = !_band || rt_band_get_hasnodata_flag(_band);
+			nodataval = rt_pixtype_get_min_value(pixtype);
+			if (_band && hasnodata)
+				rt_band_get_nodata(_band, &nodataval);
+
+			/* A leading bandless raster contributes its extent, but its
+			 * placeholder must not determine the type of the first real band.
+			 * Apply that band's format to both passes of MEAN and RANGE. */
+			if (j == 0)
+			{
+				if (!hasband[0])
+				{
+					band->has_input = false;
+					band->result_pixtype = PT_64BF;
+					band->result_nodata = rt_pixtype_get_min_value(PT_64BF);
+					band->scaled = NULL;
+				}
+				first_input = input && !band->has_input;
+			}
+			if (first_input)
+			{
+				band->has_input = true;
+				pixtype = rt_band_get_pixtype(input);
+				nodataval = rt_pixtype_get_min_value(pixtype);
+				if (!full_input)
+					rt_band_get_nodata(input, &nodataval);
+				band->result_pixtype = pixtype;
+				band->result_nodata = nodataval;
+			}
+			else if (input && (band->result_pixtype == PT_64BF ||
+					   band->result_pixtype != rt_band_get_pixtype(input)))
+			{
+				/* Every supported pixel type can be represented by a double. */
+				band->result_pixtype = PT_64BF;
+				pixtype = PT_64BF;
+			}
+
+			/* force band settings for UT_COUNT */
+			if (utype == UT_COUNT)
+			{
+				pixtype = PT_32BUI;
+				hasnodata = 0;
+				nodataval = 0;
+			}
+
+			if (!isempty[0] && !isempty[1] && ((hasband[0] && hasband[1]) || full_working || full_input))
+			{
+				/* generate empty out raster */
+				if (!rt_raster_from_two_rasters(working, raster, ET_UNION, &iraster, _offset))
+					elog(ERROR, "%s: Could not create internal raster", caller);
+				POSTGIS_RT_DEBUGF(
+				    4, "_offset = %f, %f, %f, %f", _offset[0], _offset[1], _offset[2], _offset[3]);
+
+				if (utype != UT_COUNT && (full_working || full_input))
+				{
+					hasnodata = !rtpg_union_full_coverage(
+					    working, raster, iraster, full_working, full_input);
+				}
+			}
+
+			if (utype == UT_SUM)
+			{
+				pixtype = PT_64BF;
+				nodataval = get_float8_nan();
+			}
+
+			POSTGIS_RT_DEBUGF(4,
+					  "(pixtype, hasnodata, nodataval) = (%s, %d, %f)",
+					  rt_pixtype_name(pixtype),
+					  hasnodata,
+					  nodataval);
+
+			/* set itrset */
+			itrset[0].raster = iwr->bandarg[i].raster[j];
+			itrset[0].nband = 0;
+			itrset[1].raster = raster;
+			itrset[1].nband = iwr->bandarg[i].nband;
+
+			/* allow use NODATA to replace missing bands */
+			if (nbnodata)
+			{
+				itrset[0].nbnodata = 1;
+				itrset[1].nbnodata = 1;
+			}
+			/* missing bands are not ignored */
+			else
+			{
+				itrset[0].nbnodata = 0;
+				itrset[1].nbnodata = 0;
+			}
+
+			/* Raw scanlines can only be copied between matching band formats. */
+			copy_lines = hasband[0] && hasband[1] && pixtype == rt_band_get_pixtype(_band) &&
+				     hasnodata == rt_band_get_hasnodata_flag(_band) &&
+				     (!hasnodata || rt_band_clamped_value_is_nodata(_band, nodataval));
+			success = rtpg_union_iterator(
+			    itrset, band, utype, pixtype, hasnodata, nodataval, &copy_lines, false, NULL, &_raster);
+			if (!success)
+				elog(ERROR, "%s: Could not run raster iterator function", caller);
+
+			if (copy_lines)
+			{
+				POSTGIS_RT_DEBUG(3, "using line method");
+
+				/* rasters are spatially the same? */
+				if (rt_raster_get_width(iwr->bandarg[i].raster[j]) == rt_raster_get_width(iraster) &&
+				    rt_raster_get_height(iwr->bandarg[i].raster[j]) == rt_raster_get_height(iraster))
+				{
+					double igt[6] = {0};
+					double gt[6] = {0};
+
+					rt_raster_get_geotransform_matrix(iwr->bandarg[i].raster[j], gt);
+					rt_raster_get_geotransform_matrix(iraster, igt);
+
+					reuserast = rt_util_same_geotransform_matrix(gt, igt);
+				}
+
+				/* use internal raster */
+				if (!reuserast)
+				{
+					/* create band of same type */
+					if (rt_raster_generate_new_band(
+						iraster, pixtype, nodataval, hasnodata, nodataval, 0) == -1)
+						elog(ERROR, "%s: Could not add new band to internal raster", caller);
+					iband = rt_raster_get_band(iraster, 0);
+
+					/* copy working raster to output raster */
+					_dim[0] = rt_raster_get_width(iwr->bandarg[i].raster[j]);
+					_dim[1] = rt_raster_get_height(iwr->bandarg[i].raster[j]);
+					for (y = 0; y < _dim[1]; y++)
+					{
+						POSTGIS_RT_DEBUGF(
+						    4,
+						    "Getting pixel line of working raster at (x, y, length) = (0, %d, %d)",
+						    y,
+						    _dim[0]);
+						if (!rt_band_get_pixel_line(_band, 0, y, _dim[0], &vals, &nvals))
+							elog(ERROR,
+							     "%s: Could not get pixel line from band of working raster",
+							     caller);
+
+						POSTGIS_RT_DEBUGF(4,
+								  "Setting pixel line at (x, y, length) = (%d, %d, %d)",
+								  (int)_offset[0],
+								  (int)_offset[1] + y,
+								  nvals);
+						if (!rt_band_set_pixel_line(
+							iband, (int)_offset[0], (int)_offset[1] + y, vals, nvals))
+							elog(ERROR,
+							     "%s: Could not set pixel line to band of internal raster",
+							     caller);
+						pfree(vals);
+					}
+				}
+				else
+				{
+					rt_raster_destroy(iraster);
+					iraster = iwr->bandarg[i].raster[j];
+					iband = rt_raster_get_band(iraster, 0);
+				}
+
+				/* with iterator raster, copy data to output raster */
+				_band = rt_raster_get_band(_raster, 0);
+				_dim[0] = rt_raster_get_width(_raster);
+				_dim[1] = rt_raster_get_height(_raster);
+				for (y = 0; y < _dim[1]; y++)
+				{
+					POSTGIS_RT_DEBUGF(
+					    4,
+					    "Getting pixel line of iterator raster at (x, y, length) = (0, %d, %d)",
+					    y,
+					    _dim[0]);
+					if (!rt_band_get_pixel_line(_band, 0, y, _dim[0], &vals, &nvals))
+						elog(ERROR,
+						     "%s: Could not get pixel line from band of working raster",
+						     caller);
+
+					POSTGIS_RT_DEBUGF(4,
+							  "Setting pixel line at (x, y, length) = (%d, %d, %d)",
+							  (int)_offset[2],
+							  (int)_offset[3] + y,
+							  nvals);
+					if (!rt_band_set_pixel_line(
+						iband, (int)_offset[2], (int)_offset[3] + y, vals, nvals))
+						elog(ERROR,
+						     "%s: Could not set pixel line to band of internal raster",
+						     caller);
+					pfree(vals);
+				}
+
+				/* free _raster */
+				rt_band_destroy(_band);
+				rt_raster_destroy(_raster);
+
+				/* replace working raster with output raster */
+				_raster = iraster;
+			}
+			else if (iraster)
+				rt_raster_destroy(iraster);
+
+			/* replace working raster */
+			if (!reuserast)
+				rt_raster_destroy_with_bands(iwr->bandarg[i].raster[j]);
+			iwr->bandarg[i].raster[j] = _raster;
+		}
+	}
+
+	pfree(itrset);
+	if (raster)
+		rt_raster_destroy_with_bands(raster);
+}
+
 /* UNION aggregate transition function */
 PG_FUNCTION_INFO_V1(RASTER_union_transfn);
 Datum
@@ -707,30 +1090,12 @@ RASTER_union_transfn(PG_FUNCTION_ARGS)
 
 	rt_pgraster *pgraster = NULL;
 	rt_raster raster = NULL;
-	rt_raster _raster = NULL;
-	rt_band _band = NULL;
 	int nband = 1;
-	bool success = true;
-	int isempty[2] = {0};
-	int hasband[2] = {0};
 	int nargs = 0;
-	double _offset[4] = {0.};
 	int nbnodata = 0; /* 1 if adding bands */
 
-	rt_iterator itrset;
 	char *utypename = NULL;
 	rtpg_union_type utype = UT_LAST;
-	rt_pixtype pixtype = PT_END;
-	int hasnodata = 1;
-	double nodataval = 0;
-
-	rt_raster iraster = NULL;
-	rt_band iband = NULL;
-	int reuserast = 0;
-	int y = 0;
-	uint16_t _dim[2] = {0};
-	void *vals = NULL;
-	uint16_t nvals = 0;
 
 	POSTGIS_RT_DEBUG(3, "Starting...");
 
@@ -747,17 +1112,13 @@ RASTER_union_transfn(PG_FUNCTION_ARGS)
 	if (PG_ARGISNULL(0))
 	{
 		POSTGIS_RT_DEBUG(3, "Creating state variable");
-		/* allocate container in aggcontext */
-		iwr = MemoryContextAlloc(aggcontext, sizeof(struct rtpg_union_arg_t));
+		iwr = rtpg_union_arg_init(aggcontext);
 		if (iwr == NULL)
 		{
 			MemoryContextSwitchTo(oldcontext);
 			elog(ERROR, "RASTER_union_transfn: Could not allocate memory for state variable");
 			PG_RETURN_NULL();
 		}
-
-		iwr->numband = 0;
-		iwr->bandarg = NULL;
 
 		skiparg = 0;
 	}
@@ -805,9 +1166,6 @@ RASTER_union_transfn(PG_FUNCTION_ARGS)
 			{
 			/* UNION type */
 			case TEXTOID: {
-				uint32_t idx = 0;
-				uint32_t numband = 0;
-
 				POSTGIS_RT_DEBUG(4, "Processing arg 3 as UNION type");
 				nbnodata = 1;
 
@@ -818,51 +1176,8 @@ RASTER_union_transfn(PG_FUNCTION_ARGS)
 				POSTGIS_RT_DEBUGF(4, "Union type: %s", utypename);
 
 				POSTGIS_RT_DEBUGF(4, "iwr->numband: %u", iwr->numband);
-				/* Zero-sized rasters can carry bands but contribute no pixels. */
-				if (!rt_raster_is_empty(raster))
+				if (!rtpg_union_init_bandarg_text(iwr, raster, utype))
 				{
-					idx = iwr->numband;
-					numband = rt_raster_get_num_bands(raster);
-					POSTGIS_RT_DEBUGF(4, "numband: %u", numband);
-
-					/* only worry about appended bands */
-					if (numband > iwr->numband)
-						iwr->numband = numband;
-				}
-
-				if (!iwr->numband)
-					iwr->numband = 1;
-				POSTGIS_RT_DEBUGF(4, "iwr->numband: %u", iwr->numband);
-				POSTGIS_RT_DEBUGF(4, "numband, idx: %u, %u", numband, idx);
-
-				/* bandarg set. only possible after the first call to function */
-				if (iwr->bandarg)
-				{
-					/* only reallocate if new bands need to be added */
-					if (numband > idx)
-					{
-						POSTGIS_RT_DEBUG(4, "Reallocating iwr->bandarg");
-						iwr->bandarg = repalloc(
-						    iwr->bandarg, sizeof(struct rtpg_union_band_arg_t) * iwr->numband);
-						if (iwr->bandarg)
-							memset(iwr->bandarg + idx,
-							       0,
-							       sizeof(struct rtpg_union_band_arg_t) *
-								   (iwr->numband - idx));
-					}
-					/* prevent initial values step happening below */
-					else
-						idx = iwr->numband;
-				}
-				/* bandarg not set, first call to function */
-				else
-				{
-					POSTGIS_RT_DEBUG(4, "Allocating iwr->bandarg");
-					iwr->bandarg = palloc0(sizeof(struct rtpg_union_band_arg_t) * iwr->numband);
-				}
-				if (iwr->bandarg == NULL)
-				{
-
 					rtpg_union_arg_destroy(iwr);
 					if (raster != NULL)
 					{
@@ -874,21 +1189,6 @@ RASTER_union_transfn(PG_FUNCTION_ARGS)
 					elog(ERROR,
 					     "RASTER_union_transfn: Could not allocate memory for band information");
 					PG_RETURN_NULL();
-				}
-
-				/* set initial values for bands that are "new" */
-				for (uint32_t i = idx; i < iwr->numband; i++)
-				{
-					iwr->bandarg[i].uniontype = utype;
-					iwr->bandarg[i].nband = i;
-
-					if (utype == UT_MEAN || utype == UT_RANGE)
-					{
-						iwr->bandarg[i].numraster = 2;
-					}
-					else
-						iwr->bandarg[i].numraster = 1;
-					iwr->bandarg[i].raster = NULL;
 				}
 
 				break;
@@ -983,58 +1283,18 @@ RASTER_union_transfn(PG_FUNCTION_ARGS)
 			}
 		}
 
-		/* allocate space for pointers to rt_raster */
-		for (uint32_t i = 0; i < iwr->numband; i++)
+		if (!rtpg_union_ensure_rasters(iwr))
 		{
-			POSTGIS_RT_DEBUGF(4, "iwr->bandarg[%u].raster @ %p", i, iwr->bandarg[i].raster);
-
-			/* no need to allocate */
-			if (iwr->bandarg[i].raster != NULL)
-				continue;
-
-			POSTGIS_RT_DEBUGF(4, "Allocating space for working rasters of band %u", i);
-
-			iwr->bandarg[i].raster = (rt_raster *)palloc(sizeof(rt_raster) * iwr->bandarg[i].numraster);
-			if (iwr->bandarg[i].raster == NULL)
+			rtpg_union_arg_destroy(iwr);
+			if (raster != NULL)
 			{
-
-				rtpg_union_arg_destroy(iwr);
-				if (raster != NULL)
-				{
-					rt_raster_destroy(raster);
-					PG_FREE_IF_COPY(pgraster, 1);
-				}
-
-				MemoryContextSwitchTo(oldcontext);
-				elog(ERROR, "RASTER_union_transfn: Could not allocate memory for working raster(s)");
-				PG_RETURN_NULL();
+				rt_raster_destroy(raster);
+				PG_FREE_IF_COPY(pgraster, 1);
 			}
 
-			memset(iwr->bandarg[i].raster, 0, sizeof(*iwr->bandarg[i].raster) * iwr->bandarg[i].numraster);
-
-			/* add new working rt_raster but only if working raster already exists */
-			if (i > 0 && !rt_raster_is_empty(iwr->bandarg[0].raster[0]))
-			{
-				for (uint32_t j = 0; j < iwr->bandarg[i].numraster; j++)
-				{
-					iwr->bandarg[i].raster[j] =
-					    rt_raster_clone(iwr->bandarg[0].raster[0], 0); /* shallow clone */
-					if (iwr->bandarg[i].raster[j] == NULL)
-					{
-
-						rtpg_union_arg_destroy(iwr);
-						if (raster != NULL)
-						{
-							rt_raster_destroy(raster);
-							PG_FREE_IF_COPY(pgraster, 1);
-						}
-
-						MemoryContextSwitchTo(oldcontext);
-						elog(ERROR, "RASTER_union_transfn: Could not create working raster");
-						PG_RETURN_NULL();
-					}
-				}
-			}
+			MemoryContextSwitchTo(oldcontext);
+			elog(ERROR, "RASTER_union_transfn: Could not allocate memory for working raster(s)");
+			PG_RETURN_NULL();
 		}
 	}
 	/* only raster, no additional args */
@@ -1059,364 +1319,186 @@ RASTER_union_transfn(PG_FUNCTION_ARGS)
 		}
 	}
 
-	/* init itrset */
-	itrset = palloc(sizeof(struct rt_iterator_t) * 2);
-	if (itrset == NULL)
-	{
-
-		rtpg_union_arg_destroy(iwr);
-		if (raster != NULL)
-		{
-			rt_raster_destroy(raster);
-			PG_FREE_IF_COPY(pgraster, 1);
-		}
-
-		MemoryContextSwitchTo(oldcontext);
-		elog(ERROR, "RASTER_union_transfn: Could not allocate memory for iterator arguments");
-		PG_RETURN_NULL();
-	}
-
-	/* by band to UNION */
-	for (uint32_t i = 0; i < iwr->numband; i++)
-	{
-
-		rtpg_union_band_arg band = &iwr->bandarg[i];
-		bool first_input = false;
-
-		/* by raster */
-		for (uint32_t j = 0; j < band->numraster; j++)
-		{
-			rt_raster working = iwr->bandarg[i].raster[j];
-			rt_band input;
-			bool full_working, full_input, copy_lines;
-
-			iraster = NULL;
-			reuserast = 0;
-
-			utype = rtpg_union_pass_type(band->uniontype, j);
-
-			/* raster flags */
-			isempty[0] = rt_raster_is_empty(working);
-			isempty[1] = rt_raster_is_empty(raster);
-
-			hasband[0] = !isempty[0] && rt_raster_has_band(working, 0);
-			hasband[1] = !isempty[1] && rt_raster_has_band(raster, iwr->bandarg[i].nband);
-
-			input = hasband[1] ? rt_raster_get_band(raster, iwr->bandarg[i].nband) : NULL;
-			_band = hasband[0] ? rt_raster_get_band(working, 0) : input;
-			full_working = hasband[0] && !rt_band_get_hasnodata_flag(_band);
-			full_input = input && !rt_band_get_hasnodata_flag(input);
-
-			pixtype = _band ? rt_band_get_pixtype(_band) : PT_64BF;
-			hasnodata = !_band || rt_band_get_hasnodata_flag(_band);
-			nodataval = rt_pixtype_get_min_value(pixtype);
-			if (_band && hasnodata)
-				rt_band_get_nodata(_band, &nodataval);
-
-			/* A leading bandless raster contributes its extent, but its
-			 * placeholder must not determine the type of the first real band.
-			 * Apply that band's format to both passes of MEAN and RANGE. */
-			if (j == 0)
-			{
-				if (!hasband[0])
-				{
-					band->has_input = false;
-					band->result_pixtype = PT_64BF;
-					band->result_nodata = rt_pixtype_get_min_value(PT_64BF);
-					band->scaled = NULL;
-				}
-				first_input = input && !band->has_input;
-			}
-			if (first_input)
-			{
-				band->has_input = true;
-				pixtype = rt_band_get_pixtype(input);
-				nodataval = rt_pixtype_get_min_value(pixtype);
-				if (!full_input)
-					rt_band_get_nodata(input, &nodataval);
-				band->result_pixtype = pixtype;
-				band->result_nodata = nodataval;
-			}
-			else if (input && (band->result_pixtype == PT_64BF ||
-					   band->result_pixtype != rt_band_get_pixtype(input)))
-			{
-				/* Every supported pixel type can be represented by a double. */
-				band->result_pixtype = PT_64BF;
-				pixtype = PT_64BF;
-			}
-
-			/* force band settings for UT_COUNT */
-			if (utype == UT_COUNT)
-			{
-				pixtype = PT_32BUI;
-				hasnodata = 0;
-				nodataval = 0;
-			}
-
-			if (!isempty[0] && !isempty[1] && ((hasband[0] && hasband[1]) || full_working || full_input))
-			{
-				/* generate empty out raster */
-				if (!rt_raster_from_two_rasters(working, raster, ET_UNION, &iraster, _offset))
-				{
-					pfree(itrset);
-					rtpg_union_arg_destroy(iwr);
-					rt_raster_destroy(raster);
-					PG_FREE_IF_COPY(pgraster, 1);
-
-					MemoryContextSwitchTo(oldcontext);
-					elog(ERROR, "RASTER_union_transfn: Could not create internal raster");
-					PG_RETURN_NULL();
-				}
-				POSTGIS_RT_DEBUGF(
-				    4, "_offset = %f, %f, %f, %f", _offset[0], _offset[1], _offset[2], _offset[3]);
-
-				if (utype != UT_COUNT && (full_working || full_input))
-				{
-					hasnodata = !rtpg_union_full_coverage(
-					    working, raster, iraster, full_working, full_input);
-				}
-			}
-
-			if (utype == UT_SUM)
-			{
-				pixtype = PT_64BF;
-				nodataval = get_float8_nan();
-			}
-
-			POSTGIS_RT_DEBUGF(4,
-					  "(pixtype, hasnodata, nodataval) = (%s, %d, %f)",
-					  rt_pixtype_name(pixtype),
-					  hasnodata,
-					  nodataval);
-
-			/* set itrset */
-			itrset[0].raster = iwr->bandarg[i].raster[j];
-			itrset[0].nband = 0;
-			itrset[1].raster = raster;
-			itrset[1].nband = iwr->bandarg[i].nband;
-
-			/* allow use NODATA to replace missing bands */
-			if (nbnodata)
-			{
-				itrset[0].nbnodata = 1;
-				itrset[1].nbnodata = 1;
-			}
-			/* missing bands are not ignored */
-			else
-			{
-				itrset[0].nbnodata = 0;
-				itrset[1].nbnodata = 0;
-			}
-
-			/* Raw scanlines can only be copied between matching band formats. */
-			copy_lines = hasband[0] && hasband[1] && pixtype == rt_band_get_pixtype(_band) &&
-				     hasnodata == rt_band_get_hasnodata_flag(_band) &&
-				     (!hasnodata || rt_band_clamped_value_is_nodata(_band, nodataval));
-			success = rtpg_union_iterator(
-			    itrset, band, utype, pixtype, hasnodata, nodataval, &copy_lines, false, NULL, &_raster);
-			if (!success)
-				elog(ERROR, "RASTER_union_transfn: Could not run raster iterator function");
-
-			if (copy_lines)
-			{
-				POSTGIS_RT_DEBUG(3, "using line method");
-
-				/* rasters are spatially the same? */
-				if (rt_raster_get_width(iwr->bandarg[i].raster[j]) == rt_raster_get_width(iraster) &&
-				    rt_raster_get_height(iwr->bandarg[i].raster[j]) == rt_raster_get_height(iraster))
-				{
-					double igt[6] = {0};
-					double gt[6] = {0};
-
-					rt_raster_get_geotransform_matrix(iwr->bandarg[i].raster[j], gt);
-					rt_raster_get_geotransform_matrix(iraster, igt);
-
-					reuserast = rt_util_same_geotransform_matrix(gt, igt);
-				}
-
-				/* use internal raster */
-				if (!reuserast)
-				{
-					/* create band of same type */
-					if (rt_raster_generate_new_band(
-						iraster, pixtype, nodataval, hasnodata, nodataval, 0) == -1)
-					{
-
-						pfree(itrset);
-						rtpg_union_arg_destroy(iwr);
-						rt_raster_destroy(iraster);
-						if (raster != NULL)
-						{
-							rt_raster_destroy(raster);
-							PG_FREE_IF_COPY(pgraster, 1);
-						}
-
-						MemoryContextSwitchTo(oldcontext);
-						elog(ERROR,
-						     "RASTER_union_transfn: Could not add new band to internal raster");
-						PG_RETURN_NULL();
-					}
-					iband = rt_raster_get_band(iraster, 0);
-
-					/* copy working raster to output raster */
-					_dim[0] = rt_raster_get_width(iwr->bandarg[i].raster[j]);
-					_dim[1] = rt_raster_get_height(iwr->bandarg[i].raster[j]);
-					for (y = 0; y < _dim[1]; y++)
-					{
-						POSTGIS_RT_DEBUGF(
-						    4,
-						    "Getting pixel line of working raster at (x, y, length) = (0, %d, %d)",
-						    y,
-						    _dim[0]);
-						if (!rt_band_get_pixel_line(_band, 0, y, _dim[0], &vals, &nvals))
-						{
-
-							pfree(itrset);
-							rtpg_union_arg_destroy(iwr);
-							rt_band_destroy(iband);
-							rt_raster_destroy(iraster);
-							if (raster != NULL)
-							{
-								rt_raster_destroy(raster);
-								PG_FREE_IF_COPY(pgraster, 1);
-							}
-
-							MemoryContextSwitchTo(oldcontext);
-							elog(
-							    ERROR,
-							    "RASTER_union_transfn: Could not get pixel line from band of working raster");
-							PG_RETURN_NULL();
-						}
-
-						POSTGIS_RT_DEBUGF(4,
-								  "Setting pixel line at (x, y, length) = (%d, %d, %d)",
-								  (int)_offset[0],
-								  (int)_offset[1] + y,
-								  nvals);
-						if (!rt_band_set_pixel_line(
-							iband, (int)_offset[0], (int)_offset[1] + y, vals, nvals))
-						{
-
-							pfree(itrset);
-							rtpg_union_arg_destroy(iwr);
-							rt_band_destroy(iband);
-							rt_raster_destroy(iraster);
-							if (raster != NULL)
-							{
-								rt_raster_destroy(raster);
-								PG_FREE_IF_COPY(pgraster, 1);
-							}
-
-							MemoryContextSwitchTo(oldcontext);
-							elog(
-							    ERROR,
-							    "RASTER_union_transfn: Could not set pixel line to band of internal raster");
-							PG_RETURN_NULL();
-						}
-						pfree(vals);
-					}
-				}
-				else
-				{
-					rt_raster_destroy(iraster);
-					iraster = iwr->bandarg[i].raster[j];
-					iband = rt_raster_get_band(iraster, 0);
-				}
-
-				/* with iterator raster, copy data to output raster */
-				_band = rt_raster_get_band(_raster, 0);
-				_dim[0] = rt_raster_get_width(_raster);
-				_dim[1] = rt_raster_get_height(_raster);
-				for (y = 0; y < _dim[1]; y++)
-				{
-					POSTGIS_RT_DEBUGF(
-					    4,
-					    "Getting pixel line of iterator raster at (x, y, length) = (0, %d, %d)",
-					    y,
-					    _dim[0]);
-					if (!rt_band_get_pixel_line(_band, 0, y, _dim[0], &vals, &nvals))
-					{
-
-						pfree(itrset);
-						rtpg_union_arg_destroy(iwr);
-						if (!reuserast)
-						{
-							rt_band_destroy(iband);
-							rt_raster_destroy(iraster);
-						}
-						if (raster != NULL)
-						{
-							rt_raster_destroy(raster);
-							PG_FREE_IF_COPY(pgraster, 1);
-						}
-
-						MemoryContextSwitchTo(oldcontext);
-						elog(
-						    ERROR,
-						    "RASTER_union_transfn: Could not get pixel line from band of working raster");
-						PG_RETURN_NULL();
-					}
-
-					POSTGIS_RT_DEBUGF(4,
-							  "Setting pixel line at (x, y, length) = (%d, %d, %d)",
-							  (int)_offset[2],
-							  (int)_offset[3] + y,
-							  nvals);
-					if (!rt_band_set_pixel_line(
-						iband, (int)_offset[2], (int)_offset[3] + y, vals, nvals))
-					{
-
-						pfree(itrset);
-						rtpg_union_arg_destroy(iwr);
-						if (!reuserast)
-						{
-							rt_band_destroy(iband);
-							rt_raster_destroy(iraster);
-						}
-						if (raster != NULL)
-						{
-							rt_raster_destroy(raster);
-							PG_FREE_IF_COPY(pgraster, 1);
-						}
-
-						MemoryContextSwitchTo(oldcontext);
-						elog(
-						    ERROR,
-						    "RASTER_union_transfn: Could not set pixel line to band of internal raster");
-						PG_RETURN_NULL();
-					}
-					pfree(vals);
-				}
-
-				/* free _raster */
-				rt_band_destroy(_band);
-				rt_raster_destroy(_raster);
-
-				/* replace working raster with output raster */
-				_raster = iraster;
-			}
-			else if (iraster)
-				rt_raster_destroy(iraster);
-
-			/* replace working raster */
-			if (!reuserast)
-				rt_raster_destroy_with_bands(iwr->bandarg[i].raster[j]);
-			iwr->bandarg[i].raster[j] = _raster;
-		}
-	}
-
-	pfree(itrset);
-	if (raster)
-	{
-		/* Deserialized bands belong to this input, including any loaded data. */
-		rt_raster_destroy_with_bands(raster);
+	rtpg_union_accumulate(iwr, raster, nbnodata, "RASTER_union_transfn");
+	if (pgraster)
 		PG_FREE_IF_COPY(pgraster, 1);
-	}
 
 	/* switch back to local context */
 	MemoryContextSwitchTo(oldcontext);
 
 	POSTGIS_RT_DEBUG(3, "Finished");
+
+	PG_RETURN_POINTER(iwr);
+}
+
+/* ST_AsRasterAgg transition function sharing ST_Union's accumulator state. */
+PG_FUNCTION_INFO_V1(RASTER_asRasterAgg_transfn);
+Datum
+RASTER_asRasterAgg_transfn(PG_FUNCTION_ARGS)
+{
+	MemoryContext aggcontext;
+	MemoryContext oldcontext;
+	rtpg_union_arg iwr = NULL;
+	GSERIALIZED *gser = NULL;
+	rt_pgraster *ref_pgraster = NULL;
+	rt_raster ref_raster = NULL;
+	rt_raster raster = NULL;
+	char *pixeltype = NULL;
+	char *utypename = NULL;
+	bool has_val = false;
+	double val = 1.0;
+	bool has_nodata = false;
+	double nodataval = 0.0;
+	bool touched = false;
+	bool has_ref = false;
+	double scale_x = 0.0, scale_y = 0.0, ul_x = 0.0, ul_y = 0.0, skew_x = 0.0, skew_y = 0.0;
+	int32_t ref_srid = SRID_UNKNOWN;
+	rtpg_union_type utype = UT_LAST;
+
+	if (!AggCheckCallContext(fcinfo, &aggcontext))
+		elog(ERROR, "RASTER_asRasterAgg_transfn: Cannot be called in a non-aggregate context");
+
+	if (!PG_ARGISNULL(0))
+		iwr = (rtpg_union_arg)PG_GETARG_POINTER(0);
+
+	if (!PG_ARGISNULL(6))
+		utypename = text_to_cstring(PG_GETARG_TEXT_P(6));
+
+	if (!PG_ARGISNULL(1))
+	{
+		if (!PG_ARGISNULL(3))
+		{
+			ref_pgraster = (rt_pgraster *)PG_DETOAST_DATUM_SLICE(
+			    PG_GETARG_DATUM(3), 0, sizeof(struct rt_raster_serialized_t));
+			ref_raster = rt_raster_deserialize(ref_pgraster, TRUE);
+			if (!ref_raster)
+			{
+				PG_FREE_IF_COPY(ref_pgraster, 3);
+				if (utypename)
+					pfree(utypename);
+				elog(ERROR, "RASTER_asRasterAgg_transfn: Could not deserialize reference raster");
+			}
+			scale_x = rt_raster_get_x_scale(ref_raster);
+			scale_y = rt_raster_get_y_scale(ref_raster);
+			ul_x = rt_raster_get_x_offset(ref_raster);
+			ul_y = rt_raster_get_y_offset(ref_raster);
+			skew_x = rt_raster_get_x_skew(ref_raster);
+			skew_y = rt_raster_get_y_skew(ref_raster);
+			ref_srid = rt_raster_get_srid(ref_raster);
+			has_ref = true;
+			rt_raster_destroy(ref_raster);
+			PG_FREE_IF_COPY(ref_pgraster, 3);
+		}
+
+		if (!PG_ARGISNULL(2))
+		{
+			has_val = true;
+			val = PG_GETARG_FLOAT8(2);
+		}
+
+		if (!PG_ARGISNULL(4))
+		{
+			char *raw = text_to_cstring(PG_GETARG_TEXT_P(4));
+			pixeltype = rtpg_trim(raw);
+			if (pixeltype != raw)
+				pfree(raw);
+		}
+
+		if (!PG_ARGISNULL(5))
+		{
+			has_nodata = true;
+			nodataval = PG_GETARG_FLOAT8(5);
+		}
+
+		if (!PG_ARGISNULL(7))
+			touched = PG_GETARG_BOOL(7);
+
+		gser = PG_GETARG_GSERIALIZED_P(1);
+		raster = rtpg_asraster_from_ref(gser,
+						has_ref,
+						scale_x,
+						scale_y,
+						ul_x,
+						ul_y,
+						skew_x,
+						skew_y,
+						ref_srid,
+						pixeltype,
+						has_val,
+						val,
+						has_nodata,
+						nodataval,
+						touched);
+		PG_FREE_IF_COPY(gser, 1);
+		if (pixeltype)
+			pfree(pixeltype);
+	}
+
+	if (!raster && !utypename)
+	{
+		if (iwr == NULL)
+			PG_RETURN_NULL();
+		PG_RETURN_POINTER(iwr);
+	}
+
+	oldcontext = MemoryContextSwitchTo(aggcontext);
+
+	if (iwr == NULL)
+	{
+		iwr = rtpg_union_arg_init(aggcontext);
+		if (iwr == NULL)
+		{
+			if (raster)
+				rt_raster_destroy_with_bands(raster);
+			MemoryContextSwitchTo(oldcontext);
+			if (utypename)
+				pfree(utypename);
+			elog(ERROR, "RASTER_asRasterAgg_transfn: Could not allocate memory for state variable");
+		}
+	}
+
+	if (utypename != NULL)
+	{
+		rtpg_strtoupper(utypename);
+		utype = utypename[0] != '\0' ? rtpg_uniontype_index_from_name(utypename) : UT_LAST;
+		if (iwr->bandarg != NULL && iwr->bandarg[0].uniontype != utype)
+		{
+			if (raster)
+				rt_raster_destroy_with_bands(raster);
+			MemoryContextSwitchTo(oldcontext);
+			pfree(utypename);
+			elog(ERROR,
+			     "RASTER_asRasterAgg_transfn: Cannot change union operation within an aggregate group");
+		}
+		if (!rtpg_union_init_bandarg_text(iwr, raster, utype))
+		{
+			if (raster)
+				rt_raster_destroy_with_bands(raster);
+			MemoryContextSwitchTo(oldcontext);
+			pfree(utypename);
+			elog(ERROR, "RASTER_asRasterAgg_transfn: Could not allocate memory for band information");
+		}
+		if (!rtpg_union_ensure_rasters(iwr))
+		{
+			if (raster)
+				rt_raster_destroy_with_bands(raster);
+			MemoryContextSwitchTo(oldcontext);
+			pfree(utypename);
+			elog(ERROR, "RASTER_asRasterAgg_transfn: Could not allocate memory for working raster(s)");
+		}
+	}
+
+	if (raster != NULL)
+	{
+		if (iwr->numband > 0)
+			rtpg_union_accumulate(iwr, raster, 1, "RASTER_asRasterAgg_transfn");
+		else
+			rt_raster_destroy_with_bands(raster);
+	}
+
+	MemoryContextSwitchTo(oldcontext);
+	if (utypename)
+		pfree(utypename);
 
 	PG_RETURN_POINTER(iwr);
 }

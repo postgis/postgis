@@ -72,6 +72,21 @@ void rtpg_assert_neighborhood_size(const char *caller, int32_t distancex, int32_
 LWGEOM *rtpg_clip_intersection(rt_raster raster, const GSERIALIZED *gser);
 rt_raster rtpg_geometry_mask(double gt[6], const LWGEOM *geom, bool touched);
 rt_raster rtpg_clip_mask(rt_raster raster, const LWGEOM *geom, bool touched);
+rt_raster rtpg_asraster_from_ref(GSERIALIZED *gser,
+				 bool has_ref,
+				 double scale_x,
+				 double scale_y,
+				 double ul_x,
+				 double ul_y,
+				 double skew_x,
+				 double skew_y,
+				 int32_t ref_srid,
+				 const char *pixeltype,
+				 bool has_val,
+				 double val,
+				 bool has_nodata,
+				 double nodataval,
+				 bool touched);
 
 enum
 {
