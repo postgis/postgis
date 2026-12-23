@@ -871,3 +871,61 @@ SELECT 'many-edge-scanline',
 	ST_Value(c, 95, 2500) = 7,
 	ST_Value(c, 96, 2500) IS NULL
 FROM clipped;
+
+-- A full-cover shortcut must validate, select, and reorder bands without rasterizing.
+WITH r AS (
+  SELECT ST_AddBand(ST_AddBand(ST_MakeEmptyRaster(2,2,0,0,1,-1,0,0,0),
+    1,'8BUI',11,0),2,'8BUI',22,0) AS rast
+), c AS (
+  SELECT ST_Clip(rast,2,ST_Envelope(rast)) AS single_band,
+    ST_Clip(rast,ARRAY[2,1],ST_Envelope(rast),NULL::float8[]) AS reversed,
+    ST_Clip(rast,ARRAY[NULL::int,2],ST_Envelope(rast),NULL::float8[]) AS skip_null,
+    ST_Clip(rast,ARRAY[]::int[],ST_Envelope(rast),NULL::float8[]) AS empty_bands,
+    ST_Clip(rast,ARRAY[NULL::int],ST_Envelope(rast),NULL::float8[]) AS null_bands,
+    ST_Clip(rast,99,ST_Envelope(rast)) AS missing_band,
+    ST_Clip(rast,ARRAY[1,0],ST_Envelope(rast),NULL::float8[]) AS zero_band
+  FROM r
+)
+SELECT 'clip-full-bands',
+  ST_NumBands(single_band), ST_Value(single_band,1,1),
+  ST_Value(reversed,1,1,1), ST_Value(reversed,2,1,1),
+  ST_NumBands(skip_null), ST_Value(skip_null,1,1),
+  ST_NumBands(empty_bands), ST_Width(empty_bands), ST_Height(empty_bands),
+  ST_NumBands(null_bands),
+  missing_band IS NULL, zero_band IS NULL
+FROM c;
+
+WITH e AS (SELECT ST_MakeEmptyRaster(2,2,0,0,1,-1,0,0,0) AS rast)
+SELECT 'clip-full-0band', ST_IsEmpty(ST_Clip(rast,1,ST_Envelope(rast))) FROM e;
+
+WITH e AS (SELECT ST_AddBand(ST_MakeEmptyRaster(0,5,0,0,1),'1BB'::text,1,NULL) AS rast),
+  c AS (SELECT ST_Clip(rast,2,ST_MakeEnvelope(-1,-6,1,1,0)) AS clipped FROM e)
+SELECT 'clip-full-0dim', ST_Width(clipped), ST_Height(clipped), ST_NumBands(clipped) FROM c;
+
+DO $$
+DECLARE
+  r raster := ST_AddBand(ST_MakeEmptyRaster(1,1,0,0,1,-1,0,0,0),1,'8BUI',1,0);
+BEGIN
+  PERFORM ST_Clip(r, array_fill(1, ARRAY[65536]), ST_Envelope(r), NULL::float8[]);
+  RAISE EXCEPTION 'expected band count limit error';
+EXCEPTION WHEN raise_exception THEN
+  IF SQLERRM <> 'ST_Clip: Cannot select more than 65535 bands' THEN
+    RAISE;
+  END IF;
+END;
+$$;
+
+WITH r AS (
+  SELECT ST_AddBand(ST_MakeEmptyRaster(2,2,-122.4,37.8,9e-8,-9e-8,0,0,4326),1,'8BUI',7,0) AS fine,
+    ST_AddBand(ST_MakeEmptyRaster(2,2,0,0,0,0,1,1,0),1,'8BUI',8,0) AS rotated,
+    '0100000100000000000000F03F000000000000F0BF00000000000000000000000000000000000000000000000000000000000000000000000001000100090000007C'::raster AS inf16,
+    '0100000100000000000000F03F000000000000F0BF000000000000000000000000000000000000000000000000000000000000000000000000010001000A00000000000080FF'::raster AS inf32,
+    '0100000100000000000000F03F000000000000F0BF000000000000000000000000000000000000000000000000000000000000000000000000010001008400002F6E6F6E6578697374656E742F636C69702E74696600'::raster AS outdb
+)
+SELECT 'clip-full-preserve',
+  ST_Value(ST_Clip(fine,1,ST_Envelope(fine)),1,1),
+  ST_Value(ST_Clip(rotated,1,ST_Envelope(rotated)),1,1),
+  ST_Value(ST_Clip(inf16,1,ST_Envelope(inf16)),1,1),
+  ST_Value(ST_Clip(inf32,1,ST_Envelope(inf32)),1,1),
+  (ST_BandMetaData(ST_Clip(outdb,1,ST_Envelope(outdb)),1)).isoutdb
+FROM r;

@@ -7652,9 +7652,8 @@ CREATE OR REPLACE FUNCTION st_iscoveragetile(rast raster, coverage raster, tilew
 		_rastmeta record;
 		_covmeta record;
 		cr record;
-		max integer[];
-		tile integer[];
-		edge integer[];
+		is_right boolean;
+		is_bottom boolean;
 	BEGIN
 		IF NOT @extschema@.ST_SameAlignment(rast, coverage) THEN
 			RAISE NOTICE 'Raster and coverage are not aligned';
@@ -7685,70 +7684,30 @@ CREATE OR REPLACE FUNCTION st_iscoveragetile(rast raster, coverage raster, tilew
 			RETURN FALSE;
 		END IF;
 
-		-- max # of tiles on X and Y for coverage
-		max[0] := ceil(_covmeta.width::double precision / tilewidth::double precision)::integer;
-		max[1] := ceil(_covmeta.height::double precision / tileheight::double precision)::integer;
-
-		-- tile # of rast in coverage
-		tile[0] := (cr.columnx / tilewidth) + 1;
-		tile[1] := (cr.rowy / tileheight) + 1;
-
-		-- inner tile
-		IF tile[0] < max[0] AND tile[1] < max[1] THEN
-			IF
-				(_rastmeta.width != tilewidth) OR
-				(_rastmeta.height != tileheight)
-			THEN
-				RAISE NOTICE 'Raster width/height is invalid for interior tile of coverage';
-				RETURN FALSE;
-			ELSE
-				RETURN TRUE;
-			END IF;
+		-- Full tiles, including padded tiles on the boundary, are valid.
+		IF _rastmeta.width = tilewidth AND _rastmeta.height = tileheight THEN
+			RETURN TRUE;
 		END IF;
 
-		-- edge tile
-
-		-- edge tile may have same size as inner tile
-		IF
-			(_rastmeta.width = tilewidth) AND
-			(_rastmeta.height = tileheight)
+		-- The grid origin is one-based. Only the last column or row may be clipped.
+		IF _rastmeta.width = least(tilewidth, _covmeta.width - cr.columnx + 1)
+			AND _rastmeta.height = least(tileheight, _covmeta.height - cr.rowy + 1)
 		THEN
 			RETURN TRUE;
 		END IF;
 
-		-- get edge tile width and height
-		edge[0] := _covmeta.width - ((max[0] - 1) * tilewidth);
-		edge[1] := _covmeta.height - ((max[1] - 1) * tileheight);
-
-		-- edge tile not of expected tile size
-		-- right and bottom
-		IF tile[0] = max[0] AND tile[1] = max[1] THEN
-			IF
-				_rastmeta.width != edge[0] OR
-				_rastmeta.height != edge[1]
-			THEN
-				RAISE NOTICE 'Raster width/height is invalid for right-most AND bottom-most tile of coverage';
-				RETURN FALSE;
-			END IF;
-		ELSEIF tile[0] = max[0] THEN
-			IF
-				_rastmeta.width != edge[0] OR
-				_rastmeta.height != tileheight
-			THEN
-				RAISE NOTICE 'Raster width/height is invalid for right-most tile of coverage';
-				RETURN FALSE;
-			END IF;
+		is_right := _covmeta.width - cr.columnx + 1 <= tilewidth;
+		is_bottom := _covmeta.height - cr.rowy + 1 <= tileheight;
+		IF is_right AND is_bottom THEN
+			RAISE NOTICE 'Raster width/height is invalid for right-most AND bottom-most tile of coverage';
+		ELSIF is_right THEN
+			RAISE NOTICE 'Raster width/height is invalid for right-most tile of coverage';
+		ELSIF is_bottom THEN
+			RAISE NOTICE 'Raster width/height is invalid for bottom-most tile of coverage';
 		ELSE
-			IF
-				_rastmeta.width != tilewidth OR
-				_rastmeta.height != edge[1]
-			THEN
-				RAISE NOTICE 'Raster width/height is invalid for bottom-most tile of coverage';
-				RETURN FALSE;
-			END IF;
+			RAISE NOTICE 'Raster width/height is invalid for interior tile of coverage';
 		END IF;
-
-		RETURN TRUE;
+		RETURN FALSE;
 	END;
 	$$ LANGUAGE 'plpgsql' IMMUTABLE STRICT PARALLEL SAFE;
 
@@ -8446,10 +8405,45 @@ CREATE OR REPLACE FUNCTION st_clip(
 )
 	RETURNS raster
  	AS $$
+	DECLARE
+		numbands integer;
+		selected integer[];
+		selected_count integer := 0;
+		idx integer;
 	BEGIN
 		-- short-cut if geometry's extent fully contains raster's extent
-		IF (nodataval IS NULL OR array_length(nodataval, 1) < 1) AND @extschema@.ST_Contains(geom, @extschema@.ST_Envelope(rast)) THEN
-			RETURN rast;
+		IF nodataval IS NULL AND @extschema@.ST_Contains(geom, @extschema@.ST_Envelope(rast)) THEN
+			IF nband IS NULL THEN
+				RETURN rast;
+			END IF;
+
+			numbands := @extschema@.ST_NumBands(rast);
+			IF numbands = 0 OR @extschema@.ST_IsEmpty(rast) THEN
+				RETURN @extschema@._ST_Clip(rast, nband, geom, nodataval, crop, touched);
+			END IF;
+
+			-- Validate and collect explicit bands without rasterizing.
+			selected := ARRAY[]::integer[];
+			FOREACH idx IN ARRAY nband LOOP
+				IF idx IS NULL THEN
+					CONTINUE;
+				END IF;
+				IF idx < 1 OR idx > numbands THEN
+					RAISE NOTICE 'Band at index % not found in raster', idx;
+					RETURN NULL;
+				END IF;
+				IF selected_count >= 65535 THEN
+					RAISE EXCEPTION 'ST_Clip: Cannot select more than 65535 bands';
+				END IF;
+				selected := array_append(selected, idx);
+				selected_count := selected_count + 1;
+			END LOOP;
+
+			IF selected_count = 0 THEN
+				RETURN @extschema@.ST_MakeEmptyRaster(rast);
+			END IF;
+
+			RETURN @extschema@.ST_Band(rast, selected);
 		END IF;
 
 		RETURN @extschema@._ST_Clip(rast, nband, geom, nodataval, crop, touched);
@@ -10844,6 +10838,7 @@ DECLARE
   sinfo RECORD; -- source info
   sql TEXT;
   ttab TEXT;
+  overview text;
 BEGIN
 
   -- 0. Check arguments, we need to ensure:
@@ -10877,8 +10872,8 @@ BEGIN
   --       lower-resolution table to start from
 
   ttab := 'o_' || factor || '_' || sinfo.tab;
-  sql := 'CREATE TABLE ' || quote_ident(sinfo.sch)
-      || '.' || quote_ident(ttab)
+  overview := format('%I.%I', sinfo.sch, ttab);
+  sql := 'CREATE TABLE ' || overview
       || ' AS SELECT @extschema@.ST_Retile($1, $2, $3, $4, $5, $6, $7, $8) '
       || quote_ident(col);
   EXECUTE sql USING tab, col, sinfo.ext,
@@ -10893,7 +10888,7 @@ BEGIN
                                  sinfo.sch, sinfo.tab, col, factor);
 
     -- return the schema as well as the table
-  RETURN sinfo.sch||'.'||ttab;
+  RETURN overview::regclass;
 END;
 $$ LANGUAGE 'plpgsql' VOLATILE STRICT;
 
