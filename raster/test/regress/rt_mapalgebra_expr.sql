@@ -677,7 +677,7 @@ SELECT 'params-mixedcase-quoted',
 FROM src
 CROSS JOIN LATERAL (SELECT 3.0::float8 AS "MixedCase", 5.0::float8 AS "a""b") q
 UNION ALL
-SELECT 'params-sunposition',
+SELECT 'params-lateral-record',
 	ST_DumpValues(
 		ST_MapAlgebra(
 			r1, 1, '32BF',
@@ -688,7 +688,7 @@ SELECT 'params-sunposition',
 		1
 	)
 FROM src
-CROSS JOIN LATERAL ST_SunPosition(ST_SetSRID(r1, 4326), '2026-06-21T12:00:00Z'::timestamptz) s
+CROSS JOIN LATERAL (SELECT 180.0::float8 AS azimuth, 45.0::float8 AS altitude) s
 CROSS JOIN LATERAL (SELECT s.altitude, s.azimuth, s.altitude AS ref_alt, s.azimuth AS ref_az) w
 UNION ALL
 SELECT 'params-token-scanner',

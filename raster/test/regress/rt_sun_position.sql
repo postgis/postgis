@@ -149,3 +149,33 @@ DELETE FROM spatial_ref_sys WHERE srid = 990301;
 SELECT * FROM ST_SunPosition(ST_MakeEmptyRaster(3, 3, 0, 0, 1, -1, 0, 0, 104908), '2024-06-21 12:00:00+00');
 SELECT * FROM ST_MoonPosition(ST_MakeEmptyRaster(3, 3, 0, 0, 1, -1, 0, 0, 104905), '2025-01-13 19:30:00+04');
 SELECT * FROM ST_MoonPosition(ST_MakeEmptyRaster(3, 3, 0, 0, 1, -1, 0, 0, 104903), '2025-01-13 19:30:00+04');
+
+-- Composing ST_SunPosition with ST_MapAlgebra bound expression parameters
+WITH src AS (
+    SELECT ST_SetValue(
+        ST_AddBand(ST_MakeEmptyRaster(2, 1, 0, 0, 1, -1, 0, 0, 4326), 1, '32BF', 10, -999),
+        1, 2, 1, -999
+    ) AS r1
+)
+SELECT 'rast_mapalgebra_sunposition',
+       ST_DumpValues(
+           ST_MapAlgebra(
+               r1, 1, '32BF',
+               'CASE WHEN abs([p.altitude] - [p.ref_alt]) < 1e-6 AND abs([p.azimuth] - [p.ref_az]) < 1e-6 THEN [rast] + 1 ELSE -1 END',
+               -999,
+               w
+           ),
+           1
+       ),
+       ST_DumpValues(
+           ST_MapAlgebra(
+               r1, 1, '32BF',
+               'CASE WHEN [p.altitude] IS NOT NULL AND [p.azimuth] IS NOT NULL THEN [rast] + 1 ELSE -1 END',
+               -999,
+               params => s
+           ),
+           1
+       )
+FROM src
+CROSS JOIN LATERAL ST_SunPosition(r1, '2026-06-21T12:00:00Z'::timestamptz) s
+CROSS JOIN LATERAL (SELECT s.altitude, s.azimuth, s.altitude AS ref_alt, s.azimuth AS ref_az) w;

@@ -130,7 +130,11 @@ rt_util_clamp_to_32F(double value)
 {
 	if (isnan(value))
 		return value;
-	return (float)fmin(fmax((value), -FLT_MAX), FLT_MAX);
+	if (value < -(double)FLT_MAX)
+		return -FLT_MAX;
+	if (value > (double)FLT_MAX)
+		return FLT_MAX;
+	return (float)value;
 }
 
 float
@@ -143,7 +147,11 @@ rt_util_clamp_to_16F(double value)
 	 */
 	if (isnan(value))
 		return (float)value;
-	return (float)fmin(fmax((value), -POSTGIS_RT_16F_MAX), POSTGIS_RT_16F_MAX);
+	if (value < -POSTGIS_RT_16F_MAX)
+		return (float)-POSTGIS_RT_16F_MAX;
+	if (value > POSTGIS_RT_16F_MAX)
+		return (float)POSTGIS_RT_16F_MAX;
+	return (float)value;
 }
 
 uint16_t
@@ -224,8 +232,18 @@ rt_util_float16_to_float(uint16_t value)
 bool
 rt_util_clamp_nodata(rt_pixtype pixtype, double val, double *out)
 {
+	uint64_t bits;
+
 	if (!out)
 		return false;
+
+	/* Preserve IEEE 754 negative-zero bits even under -fno-signed-zeros. */
+	memcpy(&bits, &val, sizeof(bits));
+	if (bits == UINT64_C(0x8000000000000000) && (pixtype == PT_16BF || pixtype == PT_32BF || pixtype == PT_64BF))
+	{
+		memcpy(out, &bits, sizeof(bits));
+		return true;
+	}
 
 	switch (pixtype)
 	{

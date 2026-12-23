@@ -953,9 +953,10 @@ test_raster_wkb_and_serialize_nodata(void)
 	    {PT_32BF, -3.25},
 	    {PT_64BF, 1e-12},
 	};
-	uint64_t neg_zero_bits = UINT64_C(0x8000000000000000);
+	volatile uint64_t neg_zero_bits = UINT64_C(0x8000000000000000);
+	uint64_t bits = neg_zero_bits;
 	double neg_zero = 0.0;
-	memcpy(&neg_zero, &neg_zero_bits, sizeof(neg_zero));
+	memcpy(&neg_zero, &bits, sizeof(neg_zero));
 
 	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
 		check_nodata_roundtrip(cases[i].pixtype, cases[i].nodata, cases[i].nodata, false, false);
