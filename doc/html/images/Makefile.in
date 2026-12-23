@@ -32,11 +32,13 @@ VPATH = $(srcdir)
 
 STATIC_IMAGES_SRC = $(wildcard $(srcdir)/static/*.png $(srcdir)/static/*.gif)
 STATIC_IMAGES = $(subst $(srcdir)/static/,,$(STATIC_IMAGES_SRC))
+STATIC_SVGS = topology-primitives.svg topology-model.svg
 
-ALL_IMAGES = $(STATIC_IMAGES)
+ALL_IMAGES = $(STATIC_IMAGES) $(STATIC_SVGS)
 
 PDF_IMAGES_BUILD_DIR ?= pdf-images
-PDF_IMAGES = $(ALL_IMAGES:%=$(PDF_IMAGES_BUILD_DIR)/%)
+PDF_IMAGES = $(addprefix $(PDF_IMAGES_BUILD_DIR)/,$(STATIC_IMAGES))
+PDF_SVGS = $(STATIC_SVGS)
 VISUAL_EXAMPLES ?= @VISUAL_EXAMPLES@
 VISUAL_EXAMPLES_DIR = visual-examples
 VISUAL_EXAMPLES_MANIFEST = $(VISUAL_EXAMPLES_DIR)/manifest.json
@@ -47,10 +49,36 @@ endif
 
 all: visual-examples-check
 
+# Only diagram authors need Graphviz. Check the actual faces because
+# Fontconfig can silently substitute another family or synthesize bold.
+# Strip Graphviz node names so they do not appear as untranslated tooltips.
+.PHONY: regen-topology-diagrams
+regen-topology-diagrams:
+	@set -e; export LC_ALL=C; \
+	for tool in neato fc-match xmllint; do \
+		command -v "$$tool" >/dev/null || { echo "Missing $$tool. See doc/README." >&2; exit 1; }; \
+	done; \
+	for weight in regular bold; do \
+		face=$$(fc-match -f '%{postscriptname}' "DejaVu Sans:weight=$$weight"); \
+		case "$$weight:$$face" in \
+			regular:DejaVuSans|bold:DejaVuSans-Bold) ;; \
+			*) echo "Need DejaVu Sans $$weight, found '$$face'. See doc/README." >&2; exit 1 ;; \
+		esac; \
+	done; \
+	cd "$(srcdir)/static"; \
+	tmp=$$(mktemp -d .topology.XXXXXX); \
+	trap 'rm -rf "$$tmp"' EXIT; \
+	for svg in $(STATIC_SVGS); do \
+		neato -n2 -Tsvg "$${svg%.svg}.dot" > "$$tmp/render"; \
+		sed '/^[[:space:]]*<title>/d' "$$tmp/render" > "$$tmp/$$svg"; \
+	done; \
+	xmllint --nonet --noout "$$tmp"/*.svg; \
+	mv "$$tmp"/*.svg .
+
 # generate the images
 images: visual-examples-check $(ALL_IMAGES)
 
-pdf-images: $(PDF_IMAGES) visual-examples-pdf
+pdf-images: $(PDF_IMAGES) svg-pdf-images
 
 visual-examples-check:
 ifeq ($(VISUAL_EXAMPLES),yes)
@@ -59,8 +87,12 @@ else
 	@true
 endif
 
-visual-examples-pdf: visual-examples-check
 ifneq ($(have_visual_examples),)
+PDF_SVGS += $(wildcard $(VISUAL_EXAMPLES_DIR)/*.svg)
+endif
+
+# Rasterize static diagrams and SQL examples with the same PDF converter.
+svg-pdf-images: visual-examples-check $(STATIC_SVGS)
 	@mkdir -p $(PDF_IMAGES_BUILD_DIR)/$(VISUAL_EXAMPLES_DIR)
 	@converter=$${POSTGIS_DOC_CONVERTER:-}; rasterizer=convert; \
 	if test -z "$$converter"; then \
@@ -68,13 +100,15 @@ ifneq ($(have_visual_examples),)
 		elif command -v gm >/dev/null 2>&1; then converter="gm convert"; \
 		elif command -v magick >/dev/null 2>&1; then converter="magick"; \
 		elif command -v convert >/dev/null 2>&1; then converter="convert"; \
-		else echo "Could not find a converter for visual-example PDF fallbacks." >&2; exit 1; fi; \
+		else echo "Could not find a converter for SVG images in the PDF manual." >&2; exit 1; fi; \
 	fi; \
-	for source in $(wildcard $(VISUAL_EXAMPLES_DIR)/*.svg); do \
+	work=$$(mktemp -d "$(PDF_IMAGES_BUILD_DIR)/.svg.XXXXXX") || exit 1; \
+	trap 'rm -rf "$$work"' EXIT; \
+	for source in $(PDF_SVGS); do \
 		name=$$(basename "$$source" .svg); \
-		target="$(PDF_IMAGES_BUILD_DIR)/$(VISUAL_EXAMPLES_DIR)/$$name.png"; \
-		temporary="$$target.tmp.png"; \
-		diagnostics="$$target.tmp.log"; \
+		target="$(PDF_IMAGES_BUILD_DIR)/$${source%.svg}.png"; \
+		temporary="$$work/$$name.png"; \
+		diagnostics="$$work/$$name.log"; \
 		embedded_tmpdir=; \
 		converter_source="$$source"; \
 		pattern="(xlink:)?href=['\"]data:image/[^;]+;base64,"; \
@@ -96,12 +130,8 @@ ifneq ($(have_visual_examples),)
 		test "$$status" -eq 0 || { cat "$$diagnostics" >&2; exit 1; }; \
 		test ! -s "$$diagnostics" || { cat "$$diagnostics" >&2; exit 1; }; \
 		test -s "$$temporary" || { echo "Failed to rasterize $$source" >&2; exit 1; }; \
-		mv "$$temporary" "$$target"; \
-		rm -f "$$diagnostics"; \
+		mv "$$temporary" "$$target" || exit 1; \
 	done
-else
-	@true
-endif
 
 images-install: visual-examples-check $(ALL_IMAGES)
 	mkdir -p $(DESTDIR)$(htmldir)/images
@@ -118,9 +148,15 @@ ifeq ($(VISUAL_EXAMPLES),yes)
 	$(PERL) "$(srcdir)/uninstall-visual-examples.pl" "$(DESTDIR)$(htmldir)/images/$(VISUAL_EXAMPLES_DIR)"
 endif
 
-# Command to symlink each of the static images
-$(STATIC_IMAGES):
-	ln -fs $(srcdir)/static/$@ $@
+# The HTML archive excludes static/. Keep ordinary files in the build
+# directory, replacing symlinks left by earlier builds.
+.PHONY: check-static-image-copy
+$(ALL_IMAGES): %: $(srcdir)/static/% check-static-image-copy
+	@if test -L "$@" || ! cmp -s "$<" "$@"; then \
+		temporary=$$(mktemp "./.$@.XXXXXX") || exit 1; \
+		trap 'rm -f "$$temporary"' EXIT; \
+		$(INSTALL_DATA) "$<" "$$temporary" && mv -f "$$temporary" "$@"; \
+	fi
 
 $(PDF_IMAGES_BUILD_DIR)/%: %
 	@mkdir -p $(dir $@)

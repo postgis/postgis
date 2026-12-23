@@ -37,10 +37,9 @@ regress/dumper/tests.mk
 sfcgal/regress/tests.mk
 
 
-# PNG images under doc/html/images
-# should be either symlinks or generated
-# files, so we ignore them
+# Staged copies of static images and generated files
 doc/html/images/*.png
+doc/html/images/*.svg
 doc/.visual-examples-mode
 doc/html/images/visual-examples/
 doc/html/images/pdf-images/

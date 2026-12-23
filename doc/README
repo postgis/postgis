@@ -26,8 +26,11 @@ To generate the html files and the comments:
 
 To generate the PDFs:
  * dblatex - http://dblatex.sourceforge.net
- * rsvg-convert from librsvg (preferred for visual-example SVG fallbacks)
- * GraphicsMagick or ImageMagick as an optional SVG fallback rasterizer
+ * GraphicsMagick or ImageMagick to prepare raster images and render SVGs
+ * rsvg-convert from librsvg (optional, preferred for SVGs)
+
+To generate the EPUB:
+ * dbtoepub from the DocBook XSL stylesheets
 
 To generate the developer's documentation:
  * Doxygen - http://www.stack.nl/~dimitri/doxygen/
@@ -47,6 +50,22 @@ To generate the localized PDFs:
 
 How to
 ------
+
+To edit the topology diagrams, install Graphviz (``neato``), Fontconfig
+(``fc-match``), DejaVu Sans (regular and bold) and ``xmllint``. Edit the
+DOT files in ``doc/html/images/static`` and run this command from the
+configured build directory::
+
+    make -C doc/html/images regen-topology-diagrams
+
+The command checks the tools and fonts before it updates the two SVGs
+in the source tree. On Debian, the packages are ``graphviz``, ``fontconfig``,
+``fonts-dejavu-core`` and ``libxml2-utils``.
+Keep only node letters, edge numbers and the bus number on the maps.
+Put captions and alternative text in ``extras_topology.xml`` so they can be
+translated. Review both SVGs and commit them with the DOT files.
+
+A normal manual build uses the checked-in SVGs. It does not run Graphviz.
 
 Configure with ``--with-visual-examples`` to include generated figures and
 query output in HTML and PDF. These targets run manual examples on a

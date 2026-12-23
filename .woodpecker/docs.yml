@@ -12,6 +12,8 @@ variables:
       - "doc/Makefile.in"
       - "doc/html/images/Makefile.in"
       - "doc/html/images/uninstall-visual-examples.pl"
+      - "doc/html/images/static/*.dot"
+      - "doc/html/images/static/*.svg"
       - "regress/Makefile.in"
       # XML sources
       - "doc/*.xml"

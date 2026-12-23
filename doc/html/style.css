@@ -53,6 +53,24 @@ div.navfooter table {
     color: white;
 }
 
+.mediaobject:has(> .postgis-full-size-figure) {
+    max-width: var(--postgis-prose-width);
+    text-align: center;
+    text-wrap: balance;
+}
+
+.postgis-full-size-figure {
+    display: block;
+    max-width: 29rem;
+    margin: 1rem auto;
+}
+
+.postgis-full-size-figure img {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
 div.navheader table tbody tr:first-child th {
     color: white;
     font-size: 1.5rem;

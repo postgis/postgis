@@ -58,6 +58,12 @@
   </div>
 </xsl:template>
 
+<xsl:template match="d:imagedata[@role = 'full-size-link']">
+  <a class="postgis-full-size-figure" href="{$img.src.path}{@fileref}">
+    <xsl:apply-imports/>
+  </a>
+</xsl:template>
+
 <xsl:template match="@*|node()" mode="postgis-code-block-html">
   <xsl:param name="language"/>
   <xsl:copy>

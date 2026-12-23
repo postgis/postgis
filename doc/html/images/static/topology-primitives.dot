@@ -1,0 +1,46 @@
+// Coordinates in points. One map unit is 96 points. See doc/README.
+// Keep words in DocBook so translators can change them.
+// The fe alpha byte preserves strokes in the ImageMagick 7 SVG reader.
+graph {
+    // Render at 1000 CSS pixels wide when opened on its own.
+    graph [bgcolor=white, pad=0.14, dpi=150]
+    node [shape=box, style=filled, fixedsize=true, label="", penwidth=0,
+          margin=0, fontname="DejaVu Sans", fontsize=19, fontcolor=white]
+
+    // Identical bounds and node positions keep the two maps aligned.
+    frame [pos="144,0", width=4.72, height=3.18, style=invis]
+    node [width=4, height=1.3333, penwidth=3]
+    park   [pos="144,48", color="#24613cfe", fillcolor="#def2df"]
+    school [pos="144,-48", color="#94431bfe", fillcolor="#fce8ce"]
+    node [penwidth=0, color=transparent]
+    side   [pos="0,-48", width=0.042, height=1.3333, fillcolor="#152f46"]
+    shared [pos="144,0", width=4, height=0.0833, fillcolor="#00666b"]
+
+    // Park
+    trunk [pos="144,36", width=0.09, height=0.34, fillcolor="#604933"]
+    node [shape=circle, width=0.40, height=0.40, fillcolor="#28784c"]
+    crown [pos="144,59"]
+    branch1 [pos="132,48"]
+    branch2 [pos="156,48"]
+
+    // School
+    node [shape=box]
+    walls [pos="144,-57", width=0.80, height=0.40, fillcolor="#ad4526"]
+    roof  [pos="144,-38", shape=triangle, width=1.00, height=0.27, fillcolor="#79341e"]
+    door  [pos="144,-63", width=0.16, height=0.24, fillcolor=white]
+    node [width=0.10, height=0.14, fillcolor=white]
+    window1 [pos="126,-54"]
+    window2 [pos="162,-54"]
+
+    // Edge numbers sit on the lines. Node letters sit at the ends.
+    node [shape=box, width=0.58, height=0.39, fillcolor="#183e59"]
+    edge1 [pos="0,-48", label=<<B>1</B>>]
+    edge2 [pos="144,96", label=<<B>2</B>>]
+    edge3 [pos="144,0", label=<<B>3</B>>]
+    edge4 [pos="144,-96", label=<<B>4</B>>]
+
+    node [shape=circle, width=0.47, height=0.47, fillcolor="#152f46"]
+    a [pos="0,0", label=<<B>A</B>>]
+    b [pos="288,0", label=<<B>B</B>>]
+    c [pos="0,-96", label=<<B>C</B>>]
+}
