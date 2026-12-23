@@ -564,6 +564,11 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
+ - GT-1648, [raster] Fix ST_NearestValue to track the best candidate distance
+          and ignore out-of-bounds padding on bands without NODATA; recompute
+          stored results, REINDEX expression and partial indexes using
+          ST_NearestValue, and refresh dependent materialized views after
+          upgrading (Darafei Praliaskouski)
  - GT-1646, #6165, Remove the 5 remaining PG_TRY cleanup blocks using memory
           context reset and subtransaction callbacks to prevent Windows
           stack-unwind crashes across those topology, raster clip, and DBSCAN

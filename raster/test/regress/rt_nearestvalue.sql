@@ -122,3 +122,22 @@ SELECT
 FROM raster_nearestvalue;
 
 DROP TABLE IF EXISTS raster_nearestvalue;
+
+-- Candidate distances in traversal order are 0.25, sqrt(0.8125), 0.75.
+-- The last improvement relative to the previous candidate is not the minimum.
+WITH src AS (
+    SELECT ST_SetValues(
+        ST_AddBand(ST_MakeEmptyRaster(3, 3, 0, 0, 1, -1, 0, 0, 0),
+                   1, '8BUI', 0, 0),
+        1, 1, 1, ARRAY[[0,10,0],[0,0,0],[20,30,0]]::float8[][]
+    ) AS rast
+)
+SELECT ST_NearestValue(rast, 1, ST_MakePoint(1.5, -1.25), true)
+FROM src;
+
+-- Band without NODATA: out-of-bounds synthetic padding (0 at dist 0.125)
+-- must not beat the closest real pixel (7 at dist 0.25).
+SELECT ST_NearestValue(
+    ST_AddBand(ST_MakeEmptyRaster(3, 3, 0, 0, 1, -1, 0, 0, 0),
+               1, '8BUI'::text, 7, NULL::float8),
+    1, ST_MakePoint(-0.25, -1.125), true);

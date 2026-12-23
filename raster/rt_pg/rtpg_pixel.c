@@ -3506,11 +3506,19 @@ RASTER_nearestValue(PG_FUNCTION_ARGS)
 	if (count > 1)
 	{
 		LWPOLY *poly = NULL;
-		double lastdist = -1;
+		double best_dist = -1;
 		double dist;
 
 		for (uint32_t i = 0; i < count; i++)
 		{
+			/*
+			 * When a band has no NODATA marker, rt_band_get_nearest_pixel()
+			 * disables exclusion and tags synthetic out-of-bounds padding
+			 * pixels with nodata = true.
+			 */
+			if (exclude_nodata_value && npixels[i].nodata)
+				continue;
+
 			/* convex-hull of pixel */
 			poly = rt_raster_pixel_as_polygon(raster, npixels[i].x, npixels[i].y);
 			if (!poly)
@@ -3525,17 +3533,17 @@ RASTER_nearestValue(PG_FUNCTION_ARGS)
 
 			/* distance between convex-hull and point */
 			dist = lwgeom_mindistance2d(lwpoly_as_lwgeom(poly), lwgeom);
-			if (lastdist < 0 || dist < lastdist)
+			if (!hasvalue || dist < best_dist)
 			{
 				value = npixels[i].value;
+				best_dist = dist;
 				hasvalue = 1;
 			}
-			lastdist = dist;
 
 			lwpoly_free(poly);
 		}
 	}
-	else
+	else if (!exclude_nodata_value || !npixels[0].nodata)
 	{
 		value = npixels[0].value;
 		hasvalue = 1;
