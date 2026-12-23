@@ -763,9 +763,12 @@ sfcgal_symdiff_3d(const sfcgal_geometry_t *a, const sfcgal_geometry_t *b)
  * Compute the topological boundary of an SFCGAL geometry for 3D containment.
  *
  * SFCGAL's sfcgal_geometry_boundary() rejects SOLID, MULTISOLID, and
- * GEOMETRYCOLLECTION, and its MULTILINESTRING boundary drops odd-degree (>1)
- * shared vertices instead of applying OGC mod-2 cancellation. Compute those
- * composite boundaries recursively via mod-2 symmetric difference.
+ * GEOMETRYCOLLECTION, drops odd-degree (>1) shared vertices for
+ * MULTILINESTRING instead of applying OGC mod-2 cancellation, and can crash
+ * inside BoundaryVisitor on MULTIPOLYGON containing an empty child polygon.
+ * Compute SOLID/MULTILINESTRING/MULTISOLID/GEOMETRYCOLLECTION boundaries
+ * recursively via mod-2 symmetric difference, and filter empty children out
+ * of MULTIPOLYGON before calling sfcgal_geometry_boundary().
  * Returns NULL when the boundary is empty.
  */
 static sfcgal_geometry_t *
@@ -813,6 +816,57 @@ sfcgal_boundary_for_contains(const sfcgal_geometry_t *geom)
 			}
 		}
 		return acc;
+	}
+
+	case SFCGAL_TYPE_MULTIPOLYGON: {
+		size_t ngeoms = sfcgal_geometry_num_geometries(geom);
+		bool has_empty = false;
+		sfcgal_geometry_t *filtered = NULL;
+		sfcgal_geometry_t *bnd;
+
+		for (size_t i = 0; i < ngeoms; i++)
+		{
+			const sfcgal_geometry_t *child = sfcgal_geometry_collection_geometry_n(geom, i);
+			if (!child || sfcgal_geometry_is_empty(child))
+			{
+				has_empty = true;
+				break;
+			}
+		}
+
+		if (has_empty)
+		{
+			size_t nvalid = 0;
+
+			filtered = sfcgal_multi_polygon_create();
+			for (size_t i = 0; i < ngeoms; i++)
+			{
+				const sfcgal_geometry_t *child = sfcgal_geometry_collection_geometry_n(geom, i);
+				if (!child || sfcgal_geometry_is_empty(child))
+					continue;
+				sfcgal_geometry_collection_add_geometry(filtered, sfcgal_geometry_clone(child));
+				nvalid++;
+			}
+			if (nvalid == 0)
+			{
+				sfcgal_geometry_delete(filtered);
+				return NULL;
+			}
+			bnd = sfcgal_geometry_boundary(filtered);
+			sfcgal_geometry_delete(filtered);
+		}
+		else
+		{
+			bnd = sfcgal_geometry_boundary(geom);
+		}
+
+		if (!bnd || sfcgal_geometry_is_empty(bnd))
+		{
+			if (bnd)
+				sfcgal_geometry_delete(bnd);
+			return NULL;
+		}
+		return bnd;
 	}
 
 	case SFCGAL_TYPE_MULTILINESTRING:

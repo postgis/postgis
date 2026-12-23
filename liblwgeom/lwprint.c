@@ -834,6 +834,36 @@ lwlatlon_precise_seconds(double fraction, double *degrees, double *minutes, int 
 	output[length + precision] = '\0';
 }
 
+static void
+lwlatlon_format_neg_zero(char *piece, size_t piece_size, int width, int dec_digits)
+{
+	char tmp[WORK_SIZE + 2];
+	int len;
+	size_t pad = 0;
+
+	if (piece_size == 0)
+		return;
+	len = snprintf(tmp, sizeof(tmp), "-%.*f", dec_digits, 0.0);
+	if (len < 0)
+	{
+		piece[0] = '\0';
+		return;
+	}
+	if ((size_t)len >= piece_size)
+		len = (int)(piece_size - 1);
+	if (width > len)
+	{
+		pad = (size_t)(width - len);
+		if (pad >= piece_size)
+			pad = piece_size - 1;
+		memset(piece, ' ', pad);
+		if ((size_t)len >= piece_size - pad)
+			len = (int)(piece_size - 1 - pad);
+	}
+	memcpy(piece + pad, tmp, (size_t)len);
+	piece[pad + (size_t)len] = '\0';
+}
+
 /* Converts a single double to DMS given the specified DMS format string.
  * Symbols are specified since N/S or E/W are the only differences when printing
  * lat vs. lon.  They are only used if the "C" (compass dir) token appears in the
@@ -852,6 +882,7 @@ lwdouble_to_dms(double val,
 	char pieces[NUM_PIECES][WORK_SIZE];
 	int current_piece = 0;
 	int is_negative = 0;
+	bool is_neg_zero = false;
 
 	double degrees = 0.0;
 	double minutes = 0.0;
@@ -1154,14 +1185,10 @@ lwdouble_to_dms(double val,
 	}
 
 	/* MSVCRT modf(-0.0, &iptr) returns +0.0 for the fractional part instead
-	 * of -0.0, and -fno-signed-zeros can strip zero signs in arithmetic.
-	 * Preserve the IEEE 754 negative-zero bit pattern across all fields. */
-	if (val_bits == (UINT64_C(1) << 63))
-	{
-		memcpy(&degrees, &val_bits, sizeof(degrees));
-		memcpy(&minutes, &val_bits, sizeof(minutes));
-		memcpy(&seconds, &val_bits, sizeof(seconds));
-	}
+	 * of -0.0, and -fno-signed-zeros lets compilers fold -0.0 to +0.0 before
+	 * snprintf(). Track the IEEE 754 negative-zero bit pattern explicitly
+	 * and format "-0" strings directly. */
+	is_neg_zero = (val_bits == (UINT64_C(1) << 63));
 
 	/* Format the degrees into their string piece. */
 	if (deg_digits + deg_dec_digits + 2 > WORK_SIZE)
@@ -1170,7 +1197,10 @@ lwdouble_to_dms(double val,
 	}
 	if (deg_piece >= 0)
 	{
-		snprintf(pieces[deg_piece], WORK_SIZE, "%*.*f", deg_digits, deg_dec_digits, degrees);
+		if (is_neg_zero)
+			lwlatlon_format_neg_zero(pieces[deg_piece], WORK_SIZE, deg_digits, deg_dec_digits);
+		else
+			snprintf(pieces[deg_piece], WORK_SIZE, "%*.*f", deg_digits, deg_dec_digits, degrees);
 	}
 
 	if (min_piece >= 0)
@@ -1180,10 +1210,18 @@ lwdouble_to_dms(double val,
 		{
 			lwerror("Bad format, minutes (MM.MMM) number of digits was greater than our working limit.");
 		}
-		snprintf(pieces[min_piece], WORK_SIZE, "%*.*f", min_digits, min_dec_digits, minutes);
+		if (is_neg_zero)
+			lwlatlon_format_neg_zero(pieces[min_piece], WORK_SIZE, min_digits, min_dec_digits);
+		else
+			snprintf(pieces[min_piece], WORK_SIZE, "%*.*f", min_digits, min_dec_digits, minutes);
 	}
 	if (sec_piece >= 0 && !precise_seconds)
-		snprintf(pieces[sec_piece], WORK_SIZE, "%*.*f", sec_digits, sec_dec_digits, seconds);
+	{
+		if (is_neg_zero)
+			lwlatlon_format_neg_zero(pieces[sec_piece], WORK_SIZE, sec_digits, sec_dec_digits);
+		else
+			snprintf(pieces[sec_piece], WORK_SIZE, "%*.*f", sec_digits, sec_dec_digits, seconds);
+	}
 
 	/* Allocate space for the result.  Leave plenty of room for excess digits, negative sign, etc.*/
 	result = (char *)lwalloc(format_length + WORK_SIZE);

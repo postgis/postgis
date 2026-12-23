@@ -324,14 +324,16 @@ _rti_warp_rasterio_alg(GDALResampleAlg resample_alg, rt_pixtype pt, GDALRIOResam
 	 * Non-nearest GDALRasterIOEx resampling differs from GDALWarp on kernel
 	 * scaling, boundary padding, integer rounding, and nodata weighting. Only
 	 * 64-bit float Average and RMS match GDALWarp across all sizes and nodata
-	 * patterns when contained within the source grid.
+	 * patterns when contained within the source grid, and only on GDAL >= 3.8
+	 * where GDALGetOvrWorkDataType() preserves GDT_Float64 instead of
+	 * truncating through GDT_Float32.
 	 */
+#if POSTGIS_GDAL_VERSION >= 30800
 	if (pt == PT_64BF && resample_alg == GRA_Average)
 	{
 		*rio_alg = GRIORA_Average;
 		return true;
 	}
-#if POSTGIS_GDAL_VERSION >= 30300
 	if (pt == PT_64BF && resample_alg == GRA_RMS)
 	{
 		*rio_alg = GRIORA_RMS;
