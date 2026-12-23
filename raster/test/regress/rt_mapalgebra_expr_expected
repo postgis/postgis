@@ -173,9 +173,9 @@ params-2r-default-named|{{12,110}}
 params-2r-explicit-nodataexpr|{{18,107}}
 params-array-subscript-p|{{63,NULL}}
 params-keywords-and-comments|{{13,NULL}}
+params-lateral-record|{{11,NULL}}
 params-mixed-types-and-array|{{38,NULL}}
 params-mixedcase-quoted|{{35,NULL}}
-params-sunposition|{{11,NULL}}
 params-toasted-record|{{10010,NULL}}
 params-token-cr-comment|{{11}}
 params-token-ident-dollar|{{15}}

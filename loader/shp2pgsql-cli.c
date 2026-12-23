@@ -426,11 +426,23 @@ main(int argc, char **argv)
 			break;
 
 		case 'W':
+			if (!pgis_optarg)
+			{
+				fprintf(stderr, "The -W parameter requires an encoding name\n");
+				exit(1);
+			}
 			free(config->encoding);
 			config->encoding = strdup(pgis_optarg);
 			break;
 
 		case 'N':
+			if (!pgis_optarg)
+			{
+				fprintf(
+				    stderr,
+				    "Unsupported NULL geometry handling policy.\nValid policies: insert, skip, abort\n");
+				exit(1);
+			}
 			switch (pgis_optarg[0])
 			{
 			case 'a':
@@ -451,6 +463,11 @@ main(int argc, char **argv)
 			break;
 
 		case 't':
+			if (!pgis_optarg)
+			{
+				fprintf(stderr, "The -t parameter requires an output type (2D, 3DZ, 3DM, or 4D)\n");
+				exit(1);
+			}
 			if (strcasecmp(pgis_optarg, "2D") == 0)
 			{
 				config->force_output = FORCE_OUTPUT_2D;

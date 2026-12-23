@@ -18,3 +18,4 @@ rast_moon_projected|t
 ERROR:  ST_SunPosition: celestial body 'Jupiter' (SRID 104908) is not supported; supported bodies are Earth, Moon, and Mars
 ERROR:  ST_MoonPosition: celestial body 'Mars' (SRID 104905) is not supported; only Earth spatial reference systems are supported
 ERROR:  ST_MoonPosition: celestial body 'Moon' (SRID 104903) is not supported; only Earth spatial reference systems are supported
+rast_mapalgebra_sunposition|{{11,NULL}}|{{11,NULL}}
