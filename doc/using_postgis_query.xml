@@ -394,7 +394,6 @@ ORDER BY id;</programlisting>
     <xref linkend="ST_Overlaps"/>,
     <xref linkend="ST_Touches"/>,
     <xref linkend="ST_Within"/>,
-    <xref linkend="ST_Within"/>,
     and <xref linkend="ST_3DIntersects"/>,
     and the distance predicates
     <xref linkend="ST_DWithin"/>,

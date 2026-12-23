@@ -8,8 +8,15 @@ ERROR:  The pixel type of band 1 in the raster is not 8BUI or 16BUI.  The PNG fo
 ERROR:  The pixel type of band 1 in the raster is not 8BUI or 16BUI.  The PNG format can only be used with 8BUI and 16BUI pixel types.
 1
 NOTICE:  The PNG format only permits one, three or four bands.  The first band will be used.
+NOTICE:  The PNG format only permits one, three or four bands.  The first band will be used.
 1
 png_hole_and_fallback_rgba|{{1,70,83,124}}|{{1,81,94,136}}|{{1,92,105,147}}|{{0,255,255,255}}|{{0,80,102,127}}|{{0,87,108,131}}|{{0,100,118,138}}|{{0,255,255,255}}
 NOTICE:  The PNG format only permits one, three or four bands.  The first band will be used.
 NOTICE:  The PNG format only permits one, three or four bands.  The first band will be used.
 aspng_2band_auto_matches_band1|t
+NOTICE:  Invalid band index (must use 1-based). Returning original raster
+NOTICE:  Invalid band index (must use 1-based). Returning original raster
+aspng_invalid_band_returns_original|t
+NOTICE:  The PNG format only permits one, three or four bands.  The first band will be used.
+NOTICE:  The PNG format only permits one, three or four bands.  The first band will be used.
+aspng_5band_auto_matches_band1|t

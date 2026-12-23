@@ -581,6 +581,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
+ - GT-1595, [raster] Clarify ST_AsPNG band-selection fallback (including
+          ST_Band returning the original raster on invalid indexes), add
+          regression tests, and remove the duplicate ST_Within reference
+          (Darafei Praliaskouski)
  - GT-1652, [raster] Fix ST_SetValues overwriting the previous pixel on empty
           MULTIPOINT members; recompute stored results, REINDEX expression and
           partial indexes using ST_SetValues, and refresh dependent
