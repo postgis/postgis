@@ -24,41 +24,22 @@
 #include "librtcore_internal.h"
 
 static bool
-_rt_idw_interpolate_3x3(const double *vals,
-			const uint8_t *valid,
-			uint16_t width,
-			uint16_t height,
-			double **vals_out,
-			uint8_t **valid_out)
+_rt_idw_interpolate_3x3(double *vals, uint8_t *valid, uint16_t width, uint16_t height)
 {
-	size_t ncells = (size_t)width * height, dbytes = 0;
-	double *iv;
-	uint8_t *im;
-
-	if (!rt_band_data_size(__func__, width, height, sizeof(double), SIZE_MAX, &dbytes))
-		return false;
-
-	iv = rtalloc(dbytes);
-	im = rtalloc(ncells ? ncells : 1U);
-	if (!iv || !im)
+	/* rt_band_read_samples returns a fresh buffer with validity bytes 0 or 1.
+	 * Fill holes in place, but only original samples can supply a value. */
+	enum
 	{
-		if (iv)
-			rtdealloc(iv);
-		if (im)
-			rtdealloc(im);
-		rterror("Out of memory allocating IDW interpolation buffer");
-		return false;
-	}
-
-	memcpy(iv, vals, dbytes);
-	memcpy(im, valid, ncells ? ncells : 1U);
+		ORIGINAL = 1,
+		INTERPOLATED = 2
+	};
 
 	for (uint16_t y = 0; y < height; y++)
 	{
 		int32_t y0 = y > 0 ? (int32_t)y - 1 : 0;
 		int32_t y1 = y + 1 < height ? (int32_t)y + 1 : (int32_t)height - 1;
 
-		LW_ON_INTERRUPT(rtdealloc(iv); rtdealloc(im); return false);
+		LW_ON_INTERRUPT(return false);
 		for (uint16_t x = 0; x < width; x++)
 		{
 			size_t idx = (size_t)y * width + x;
@@ -77,7 +58,7 @@ _rt_idw_interpolate_3x3(const double *vals,
 					size_t nidx = (size_t)ny * width + (size_t)nx;
 					double w;
 
-					if ((nx == (int32_t)x && ny == (int32_t)y) || !valid[nidx])
+					if (valid[nidx] != ORIGINAL)
 						continue;
 					w = (nx != (int32_t)x && ny != (int32_t)y) ? M_SQRT1_2 : 1.0;
 					z0 += vals[nidx] * w;
@@ -86,14 +67,21 @@ _rt_idw_interpolate_3x3(const double *vals,
 			}
 			if (ws > 0.0)
 			{
-				iv[idx] = z0 / ws;
-				im[idx] = 1;
+				vals[idx] = z0 / ws;
+				valid[idx] = INTERPOLATED;
 			}
 		}
 	}
 
-	*vals_out = iv;
-	*valid_out = im;
+	/* Hillshade combines the mask bytes with bitwise AND. */
+	for (uint16_t y = 0; y < height; y++)
+	{
+		uint8_t *vrow = valid + (size_t)y * width;
+
+		LW_ON_INTERRUPT(return false);
+		for (uint16_t x = 0; x < width; x++)
+			vrow[x] = vrow[x] != 0;
+	}
 	return true;
 }
 
@@ -274,10 +262,8 @@ _rt_hillshade_eval(const rt_hillshade_ctx *ctx, const double *r0, const double *
 
 typedef struct {
 	double *vals;
-	double *interp_vals;
 	double *out_vals;
 	uint8_t *valid;
-	uint8_t *interp_valid;
 	uint8_t *out_valid;
 } rt_elevation_bufs;
 
@@ -288,10 +274,6 @@ rt_elevation_bufs_free(rt_elevation_bufs *bufs)
 		rtdealloc(bufs->out_valid);
 	if (bufs->out_vals)
 		rtdealloc(bufs->out_vals);
-	if (bufs->interp_valid)
-		rtdealloc(bufs->interp_valid);
-	if (bufs->interp_vals)
-		rtdealloc(bufs->interp_vals);
 	if (bufs->valid)
 		rtdealloc(bufs->valid);
 	if (bufs->vals)
@@ -358,19 +340,11 @@ _rt_band_elevation_work(rt_band src,
 	if (all_nodata)
 		return rt_band_write_masked(dst, NULL, NULL, true, true, nodata_1bb);
 
-	if (params->interpolate_nodata && any_missing)
-	{
-		if (!_rt_idw_interpolate_3x3(
-			bufs->vals, bufs->valid, width, height, &bufs->interp_vals, &bufs->interp_valid))
-			return false;
-		src_vals = bufs->interp_vals;
-		src_valid = bufs->interp_valid;
-	}
-	else
-	{
-		src_vals = bufs->vals;
-		src_valid = bufs->valid;
-	}
+	if (params->interpolate_nodata && any_missing &&
+	    !_rt_idw_interpolate_3x3(bufs->vals, bufs->valid, width, height))
+		return false;
+	src_vals = bufs->vals;
+	src_valid = bufs->valid;
 
 	if (!rt_band_data_size(__func__, dst_w, dst_h, sizeof(double), SIZE_MAX, &dbytes))
 		return false;
