@@ -114,26 +114,25 @@ SELECT CASE
 		THEN 1
 	ELSE 0
 END;
-SELECT CASE
-	WHEN length(
-		ST_AsPNG(
+WITH r AS (
+	SELECT ST_AddBand(
+		ST_AddBand(
 			ST_AddBand(
-				ST_AddBand(
-					ST_AddBand(
-						ST_MakeEmptyRaster(200, 200, 10, 10, 2, 2, 0, 0)
-						, 1, '8BUI', 1, 1
-					)
-					, 2, '8BUI', 11, 1
-				)
-				, 3, '8BUI', 111, 1
-			),
-			ARRAY[3,1],
-			6
+				ST_MakeEmptyRaster(200, 200, 10, 10, 2, 2, 0, 0)
+				, 1, '8BUI', 1, 1
+			)
+			, 2, '8BUI', 11, 1
 		)
-	) > 0
+		, 3, '8BUI', 111, 1
+	) AS rast
+)
+SELECT CASE
+	WHEN length(ST_AsPNG(rast, ARRAY[3,1], 6)) > 0
+		AND ST_AsPNG(rast, ARRAY[3,1], 6) = ST_AsPNG(rast, 3, 6)
 		THEN 1
 	ELSE 0
-END;
+END
+FROM r;
 
 -- PR !1534: PNG round-trip preserves transparent NODATA holes and opaque
 -- hillshade NODATA fallback + valid zero/positive RGB values.
@@ -201,4 +200,47 @@ WITH r AS (
 SELECT 'aspng_2band_auto_matches_band1',
 	length(ST_AsPNG(rast)) > 0
 	AND ST_AsPNG(rast) = ST_AsPNG(rast, ARRAY[1])
+FROM r;
+
+-- Invalid band index in ARRAY[3,4] causes ST_Band to return the original
+-- 3-band raster, so ST_AsPNG exports all 3 bands rather than falling back.
+WITH r AS (
+	SELECT ST_AddBand(
+		ST_AddBand(
+			ST_AddBand(
+				ST_MakeEmptyRaster(8, 8, 0, 0, 1, -1, 0, 0, 0),
+				1, '8BUI', 1, NULL
+			),
+			2, '8BUI', 11, NULL
+		),
+		3, '8BUI', 111, NULL
+	) AS rast
+)
+SELECT 'aspng_invalid_band_returns_original',
+	length(ST_AsPNG(rast, ARRAY[3,4], 6)) > 0
+	AND ST_AsPNG(rast, ARRAY[3,4], 6) = ST_AsPNG(rast, ARRAY[1,2,3], 6)
+FROM r;
+
+-- 5-band raster auto-selecting band 1 must match explicit band 1 export.
+WITH r AS (
+	SELECT ST_AddBand(
+		ST_AddBand(
+			ST_AddBand(
+				ST_AddBand(
+					ST_AddBand(
+						ST_MakeEmptyRaster(8, 8, 0, 0, 1, -1, 0, 0, 0),
+						1, '8BUI', 1, NULL
+					),
+					2, '8BUI', 2, NULL
+				),
+				3, '8BUI', 3, NULL
+			),
+			4, '8BUI', 4, NULL
+		),
+		5, '8BUI', 5, NULL
+	) AS rast
+)
+SELECT 'aspng_5band_auto_matches_band1',
+	length(ST_AsPNG(rast)) > 0
+	AND ST_AsPNG(rast) = ST_AsPNG(rast, 1)
 FROM r;
