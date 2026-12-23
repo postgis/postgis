@@ -304,9 +304,7 @@ rt_util_gdal_resample_alg(const char *algname)
 {
 	assert(algname != NULL && strlen(algname) > 0);
 
-	if (strcmp(algname, "NEARESTNEIGHBOUR") == 0)
-		return GRA_NearestNeighbour;
-	else if (strcmp(algname, "NEARESTNEIGHBOR") == 0)
+	if (strcmp(algname, "NEARESTNEIGHBOUR") == 0 || strcmp(algname, "NEARESTNEIGHBOR") == 0)
 		return GRA_NearestNeighbour;
 	else if (strcmp(algname, "BILINEAR") == 0)
 		return GRA_Bilinear;

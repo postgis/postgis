@@ -855,72 +855,50 @@ rt_band_load_offline_data(rt_band band)
 	return true;
 }
 
-uint64_t
-rt_band_get_file_size(rt_band band)
+static bool
+rt_band_file_stat(rt_band band, VSIStatBufL *sStat, const char *caller)
 {
-	VSIStatBufL sStat;
-
-	assert(NULL != band);
+	assert(band);
 	if (!band->offline)
 	{
-		rterror("Band is not offline");
-		return 0;
+		rterror_func(caller, "Band is not offline");
+		return false;
 	}
 	/* offline_data is disabled */
 	if (!enable_outdb_rasters)
 	{
-		rterror("Access to offline bands disabled");
-		return 0;
+		rterror_func(caller, "Access to offline bands disabled");
+		return false;
 	}
 
 	/* a stat must not reach where an open would not be allowed to */
 	if (!rt_util_gdal_vsi_allowed(band->data.offline.path))
 	{
-		rterror("Cannot stat %s file. %s disabled", GDAL_VSICURL, GDAL_VSICURL);
-		return 0;
+		rterror_func(caller, "Cannot stat %s file. %s disabled", GDAL_VSICURL, GDAL_VSICURL);
+		return false;
 	}
 
-	if (VSIStatL(band->data.offline.path, &sStat) != 0)
+	if (VSIStatL(band->data.offline.path, sStat) != 0)
 	{
-		rterror("Cannot access file");
-		return 0;
+		rterror_func(caller, "Cannot access file");
+		return false;
 	}
 
-	return sStat.st_size;
+	return true;
+}
+
+uint64_t
+rt_band_get_file_size(rt_band band)
+{
+	VSIStatBufL sStat;
+	return rt_band_file_stat(band, &sStat, __func__) ? sStat.st_size : 0;
 }
 
 uint64_t
 rt_band_get_file_timestamp(rt_band band)
 {
 	VSIStatBufL sStat;
-
-	assert(NULL != band);
-	if (!band->offline)
-	{
-		rterror("Band is not offline");
-		return 0;
-	}
-	/* offline_data is disabled */
-	if (!enable_outdb_rasters)
-	{
-		rterror("Access to offline bands disabled");
-		return 0;
-	}
-
-	/* a stat must not reach where an open would not be allowed to */
-	if (!rt_util_gdal_vsi_allowed(band->data.offline.path))
-	{
-		rterror("Cannot stat %s file. %s disabled", GDAL_VSICURL, GDAL_VSICURL);
-		return 0;
-	}
-
-	if (VSIStatL(band->data.offline.path, &sStat) != 0)
-	{
-		rterror("Cannot access file");
-		return 0;
-	}
-
-	return sStat.st_mtime;
+	return rt_band_file_stat(band, &sStat, __func__) ? sStat.st_mtime : 0;
 }
 
 rt_pixtype
