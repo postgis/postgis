@@ -28,6 +28,7 @@
 
 #include "../liblwgeom/lwgeom_geos.h" /* for GEOSGeom */
 #include "liblwgeom.h" /* for GSERIALIZED */
+#include "lwgeom_pg.h" /* for lwpgerror */
 #include "utils/array.h" /* for ArrayType */
 
 /*
@@ -53,11 +54,38 @@ Datum ST_3DDistance(PG_FUNCTION_ARGS);
  * Prints error message only if it was not for interruption, in which
  * case we let PostgreSQL deal with the error.
  */
-#define HANDLE_GEOS_ERROR(label) \
-	{ \
-		if (!strstr(lwgeom_geos_errmsg, "InterruptedException")) \
-			lwpgerror("%s: %s", (label), lwgeom_geos_errmsg); \
-		PG_RETURN_NULL(); \
-	}
+static inline Datum
+handle_geos_error(FunctionCallInfo fcinfo, const char *label)
+{
+	if (!strstr(lwgeom_geos_errmsg, "InterruptedException"))
+		lwpgerror("%s: %s", label, lwgeom_geos_errmsg);
+	PG_RETURN_NULL();
+}
+
+#if POSTGIS_DEBUG_LEVEL > 0
+static inline void
+postgis_geos_debug_wkt(int level,
+		       const char *file,
+		       const char *func,
+		       int line,
+		       const char *prefix,
+		       const GEOSGeometry *g)
+{
+	char *wkt = GEOSGeomToWKT_r(lwgeom_geos_context(), g);
+	postgis_debug(level, file, func, line, "%s%s", prefix ? prefix : "", wkt ? wkt : "(null)");
+	if (wkt)
+		GEOSFree_r(lwgeom_geos_context(), wkt);
+}
+
+#define POSTGIS_GEOS_DEBUG_WKT(level, prefix, g) \
+	(__extension__({ \
+		const int dbg_lvl_ = (level); \
+		((POSTGIS_DEBUG_LEVEL >= dbg_lvl_ && message_level_is_interesting(postgis_debug_elevel(dbg_lvl_))) \
+		     ? postgis_geos_debug_wkt(dbg_lvl_, __FILE__, __func__, __LINE__, (prefix), (g)) \
+		     : (void)0); \
+	}))
+#else
+#define POSTGIS_GEOS_DEBUG_WKT(level, prefix, g) ((void)0)
+#endif
 
 #endif /* LWGEOM_GEOS_H_ */

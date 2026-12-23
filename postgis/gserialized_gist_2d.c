@@ -484,7 +484,7 @@ gserialized_datum_get_internals_p(Datum gsdatum, GBOX *gbox, lwflags_t *flags, u
 	{
 		/* The headers don't contain a bbox and the object is larger than what we retrieved, so
 		 * we now detoast it completely */
-		POSTGIS_FREE_IF_COPY_P(gpart, gsdatum);
+		postgis_free_if_copy_p(gpart, gsdatum);
 		gpart = (GSERIALIZED *)PG_DETOAST_DATUM(gsdatum);
 	}
 
@@ -493,7 +493,7 @@ gserialized_datum_get_internals_p(Datum gsdatum, GBOX *gbox, lwflags_t *flags, u
 	*srid = gserialized_get_srid(gpart);
 	*type = gserialized_get_type(gpart);
 
-	POSTGIS_FREE_IF_COPY_P(gpart, gsdatum);
+	postgis_free_if_copy_p(gpart, gsdatum);
 	return result;
 }
 
@@ -546,7 +546,7 @@ gserialized_datum_get_box2df_p(Datum gsdatum, BOX2DF *box2df)
 		{
 			/* The headers don't contain a bbox and the object is larger than what we retrieved, so
 			 * we now detoast it completely and recheck */
-			POSTGIS_FREE_IF_COPY_P(gpart, gsdatum);
+			postgis_free_if_copy_p(gpart, gsdatum);
 			gpart = (GSERIALIZED *)PG_DETOAST_DATUM(gsdatum);
 		}
 		result = gserialized_get_gbox_p(gpart, &gbox);
@@ -556,7 +556,7 @@ gserialized_datum_get_box2df_p(Datum gsdatum, BOX2DF *box2df)
 		}
 		else {
 			/* Oh dear, has someone fed us an empty? */
-			POSTGIS_FREE_IF_COPY_P(gpart, gsdatum);
+			postgis_free_if_copy_p(gpart, gsdatum);
 			gpart = (GSERIALIZED *)PG_DETOAST_DATUM(gsdatum);
 			if (gserialized_is_empty(gpart))
 			{
@@ -566,7 +566,7 @@ gserialized_datum_get_box2df_p(Datum gsdatum, BOX2DF *box2df)
 		}
 	}
 
-	POSTGIS_FREE_IF_COPY_P(gpart, gsdatum);
+	postgis_free_if_copy_p(gpart, gsdatum);
 	return result;
 }
 
@@ -1784,6 +1784,16 @@ common_entry_cmp(const void *i1, const void *i2)
  * http://syrcose.ispras.ru/2011/files/SYRCoSE2011_Proceedings.pdf#page=36
  * --------------------------------------------------------------------------
  */
+static inline void
+gserialized_gist_place_entry(BOX2DF *group_box, OffsetNumber *entries, int *nentries, BOX2DF *box, OffsetNumber off)
+{
+	if (*nentries > 0)
+		adjustBox(group_box, box);
+	else
+		*group_box = *box;
+	entries[(*nentries)++] = off;
+}
+
 PG_FUNCTION_INFO_V1(gserialized_gist_picksplit_2d);
 Datum gserialized_gist_picksplit_2d(PG_FUNCTION_ARGS)
 {
@@ -2005,25 +2015,6 @@ Datum gserialized_gist_picksplit_2d(PG_FUNCTION_ARGS)
 	commonEntriesCount = 0;
 	commonEntries = (CommonEntry *) palloc(nentries * sizeof(CommonEntry));
 
-	/* Helper macros to place an entry in the left or right group */
-#define PLACE_LEFT(box, off)					\
-	do {										\
-		if (v->spl_nleft > 0)					\
-			adjustBox(leftBox, box);			\
-		else									\
-			*leftBox = *(box);					\
-		v->spl_left[v->spl_nleft++] = off;		\
-	} while(0)
-
-#define PLACE_RIGHT(box, off)					\
-	do {										\
-		if (v->spl_nright > 0)					\
-			adjustBox(rightBox, box);			\
-		else									\
-			*rightBox = *(box);					\
-		v->spl_right[v->spl_nright++] = off;	\
-	} while(0)
-
 	/*
 	 * Distribute entries which can be distributed unambiguously, and collect
 	 * common entries.
@@ -2059,7 +2050,7 @@ Datum gserialized_gist_picksplit_2d(PG_FUNCTION_ARGS)
 			else
 			{
 				/* Doesn't fit to the right group, so join to the left group */
-				PLACE_LEFT(box, i);
+				gserialized_gist_place_entry(leftBox, v->spl_left, &v->spl_nleft, box, i);
 			}
 		}
 		else
@@ -2072,7 +2063,7 @@ Datum gserialized_gist_picksplit_2d(PG_FUNCTION_ARGS)
 			Assert(lower >= context.rightLower);
 
 			/* Doesn't fit to the left group, so join to the right group */
-			PLACE_RIGHT(box, i);
+			gserialized_gist_place_entry(rightBox, v->spl_right, &v->spl_nright, box, i);
 		}
 	}
 
@@ -2145,9 +2136,11 @@ Datum gserialized_gist_picksplit_2d(PG_FUNCTION_ARGS)
 				place_right = true;
 
 			if (place_right)
-				PLACE_RIGHT(box, commonEntries[i].index);
+				gserialized_gist_place_entry(
+				    rightBox, v->spl_right, &v->spl_nright, box, commonEntries[i].index);
 			else
-				PLACE_LEFT(box, commonEntries[i].index);
+				gserialized_gist_place_entry(
+				    leftBox, v->spl_left, &v->spl_nleft, box, commonEntries[i].index);
 		}
 	}
 	/* The axis split bounds can omit EMPTY keys; rebuild them from the final groups. */

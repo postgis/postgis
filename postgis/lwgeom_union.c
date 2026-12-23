@@ -13,12 +13,12 @@
 #include "lwgeom_pg.h"
 #include "lwgeom_union.h"
 
-#define GetAggContext(aggcontext) \
-	if (!AggCheckCallContext(fcinfo, aggcontext)) \
-		elog(ERROR, "%s called in non-aggregate context", __func__)
-
-#define CheckAggContext() GetAggContext(NULL)
-
+static inline void
+check_agg_context(FunctionCallInfo fcinfo, MemoryContext *aggcontext, const char *func)
+{
+	if (!AggCheckCallContext(fcinfo, aggcontext))
+		elog(ERROR, "%s called in non-aggregate context", func);
+}
 
 Datum pgis_geometry_union_parallel_transfn(PG_FUNCTION_ARGS);
 Datum pgis_geometry_union_parallel_combinefn(PG_FUNCTION_ARGS);
@@ -51,7 +51,7 @@ Datum pgis_geometry_union_parallel_transfn(PG_FUNCTION_ARGS)
 					errmsg("%s: could not determine input data type", __func__)));
 
 	/* Get memory context */
-	GetAggContext(&aggcontext);
+	check_agg_context(fcinfo, &aggcontext, __func__);
 
 	/* Get state */
 	if (PG_ARGISNULL(0)) {
@@ -99,7 +99,7 @@ Datum pgis_geometry_union_parallel_combinefn(PG_FUNCTION_ARGS)
 	if (!PG_ARGISNULL(1))
 		state2 = (UnionState*) PG_GETARG_POINTER(1);
 
-	GetAggContext(&aggcontext);
+	check_agg_context(fcinfo, &aggcontext, __func__);
 
 	if (state1 && state2)
 	{
@@ -124,7 +124,7 @@ Datum pgis_geometry_union_parallel_serialfn(PG_FUNCTION_ARGS)
 {
 	UnionState *state;
 
-	CheckAggContext();
+	check_agg_context(fcinfo, NULL, __func__);
 
 	state = (UnionState*) PG_GETARG_POINTER(0);
 	PG_RETURN_BYTEA_P(state_serialize(state));
@@ -138,7 +138,7 @@ Datum pgis_geometry_union_parallel_deserialfn(PG_FUNCTION_ARGS)
 	UnionState *state;
 	bytea *serialized;
 
-	GetAggContext(&aggcontext);
+	check_agg_context(fcinfo, &aggcontext, __func__);
 
 	serialized = PG_GETARG_BYTEA_P(0);
 
@@ -156,7 +156,7 @@ Datum pgis_geometry_union_parallel_finalfn(PG_FUNCTION_ARGS)
 	UnionState *state;
 	LWGEOM *geom = NULL;
 
-	CheckAggContext();
+	check_agg_context(fcinfo, NULL, __func__);
 
 	state = (UnionState*)PG_GETARG_POINTER(0);
 	geom = gserialized_list_union(state->list, state->gridSize);

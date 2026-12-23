@@ -152,8 +152,8 @@ lwgeom_cmp_full(Datum x, Datum y, SortSupport ssup)
 	GSERIALIZED *g1 = (GSERIALIZED *)PG_DETOAST_DATUM(x);
 	GSERIALIZED *g2 = (GSERIALIZED *)PG_DETOAST_DATUM(y);
 	int ret = gserialized_cmp(g1, g2);
-	POSTGIS_FREE_IF_COPY_P(g1, x);
-	POSTGIS_FREE_IF_COPY_P(g2, y);
+	postgis_free_if_copy_p(g1, x);
+	postgis_free_if_copy_p(g2, y);
 	return ret;
 }
 
@@ -168,7 +168,7 @@ lwgeom_abbrev_convert(Datum original, SortSupport ssup)
 {
 	GSERIALIZED *g = (GSERIALIZED *)PG_DETOAST_DATUM(original);
 	uint64_t hash = gserialized_get_sortable_hash(g);
-	POSTGIS_FREE_IF_COPY_P(g, original);
+	postgis_free_if_copy_p(g, original);
 	return hash;
 }
 

@@ -4126,7 +4126,7 @@ kde_next_observation(ArrayIterator iterator, int srid, POINT4D *point, double *w
 			elog(ERROR, "ST_KernelDensity: expected point geometries");
 		has_point = gserialized_peek_first_point(g, point) == LW_SUCCESS;
 		point_srid = gserialized_get_srid(g);
-		POSTGIS_FREE_IF_COPY_P(g, geom);
+		postgis_free_if_copy_p(g, geom);
 		if (!has_point)
 			continue;
 		if (point_srid != srid)

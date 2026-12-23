@@ -192,7 +192,7 @@ gserialized_datum_get_gidx_p(Datum gsdatum, GIDX *gidx)
 		if (need_detoast && LWSIZE_GET(gpart->size) >= gserialized_max_header_size())
 		{
 			/* If we haven't, read the whole gserialized object */
-			POSTGIS_FREE_IF_COPY_P(gpart, gsdatum);
+			postgis_free_if_copy_p(gpart, gsdatum);
 			gpart = (GSERIALIZED *)PG_DETOAST_DATUM(gsdatum);
 		}
 
@@ -201,13 +201,13 @@ gserialized_datum_get_gidx_p(Datum gsdatum, GIDX *gidx)
 		{
 			POSTGIS_DEBUG(4, "could not calculate bbox, returning failure");
 			lwgeom_free(lwgeom);
-			POSTGIS_FREE_IF_COPY_P(gpart, gsdatum);
+			postgis_free_if_copy_p(gpart, gsdatum);
 			return LW_FAILURE;
 		}
 		lwgeom_free(lwgeom);
 		gidx_from_gbox_p(gbox, gidx);
 	}
-	POSTGIS_FREE_IF_COPY_P(gpart, gsdatum);
+	postgis_free_if_copy_p(gpart, gsdatum);
 	POSTGIS_DEBUGF(4, "got gidx %s", gidx_to_string(gidx));
 	return LW_SUCCESS;
 }

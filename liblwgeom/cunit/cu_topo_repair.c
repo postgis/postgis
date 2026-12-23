@@ -331,24 +331,45 @@ repair_plan(RepairBackend *be, const LWT_ELEMID *seeds, const LWT_ELEMID *unrefe
 	return text;
 }
 
+static inline void
+cu_check_plan(RepairBackend *be,
+	      const LWT_ELEMID *seeds,
+	      const LWT_ELEMID *unreferenced,
+	      uint64_t max_edges,
+	      const char *expected,
+	      const char *file,
+	      int line)
+{
+	char *text = repair_plan(be, seeds, unreferenced, max_edges);
+	assert_string_equal(text, expected, file, line);
+	if (text)
+		lwfree(text);
+}
+
 #define CHECK_PLAN(be, seeds, unreferenced, max_edges, expected) \
-	do \
-	{ \
-		char *text = repair_plan(be, seeds, unreferenced, max_edges); \
-		ASSERT_STRING_EQUAL(text, expected); \
-		if (text) \
-			lwfree(text); \
-	} while (0)
+	cu_check_plan((be), (seeds), (unreferenced), (max_edges), (expected), __FILE__, __LINE__)
 
 /* No plan, and an error holding the message */
-#define CHECK_ERROR(be, seeds, message) \
-	do \
-	{ \
-		cu_error_msg_reset(); \
-		CU_ASSERT_PTR_NULL(repair_plan(be, seeds, NULL, 0)); \
-		CU_ASSERT_PTR_NOT_NULL(strstr(cu_error_msg, message)); \
-		cu_error_msg_reset(); \
-	} while (0)
+static inline void
+cu_check_error(RepairBackend *be, const LWT_ELEMID *seeds, const char *message, const char *file, int line)
+{
+	cu_error_msg_reset();
+	CU_assertImplementation(repair_plan(be, seeds, NULL, 0) == NULL,
+				(unsigned int)line,
+				"repair_plan(...) == NULL",
+				file,
+				"",
+				CU_FALSE);
+	CU_assertImplementation(strstr(cu_error_msg, message) != NULL,
+				(unsigned int)line,
+				"strstr(cu_error_msg, message) != NULL",
+				file,
+				"",
+				CU_FALSE);
+	cu_error_msg_reset();
+}
+
+#define CHECK_ERROR(be, seeds, message) cu_check_error((be), (seeds), (message), __FILE__, __LINE__)
 
 /* #5859: the ring over edge 2 got face 2, but edge 2 kept face 1 on both
  * sides, so face 2 cannot be built from the edges that know it */

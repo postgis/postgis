@@ -113,65 +113,67 @@ lwgeom_geos_error_minversion(const char *functionality, const char *minver)
 	    lwgeom_geos_compiled_version());
 }
 
-/* Destroy any non-null GEOSGeometry* pointers passed as arguments */
-#define GEOS_FREE(...) \
-	do \
-	{ \
-		geos_destroy((sizeof((void *[]){__VA_ARGS__}) / sizeof(void *)), __VA_ARGS__); \
-	} while (0)
+static void
+geos_destroy_array(size_t count, GEOSGeometry *const *geoms)
+{
+	size_t i;
+	for (i = 0; i < count; i++)
+	{
+		if (geoms[i])
+			GEOSGeom_destroy_r(lwgeom_geos_context(), geoms[i]);
+	}
+}
 
 /* Pass the latest GEOS error to lwerror, then return NULL */
-#define GEOS_FAIL() \
-	do \
-	{ \
-		lwerror("GEOS Error: %s", lwgeom_geos_errmsg); \
-		return NULL; \
-	} while (0)
+static void *
+geos_fail(const char *func)
+{
+	lwerror_func(func, "GEOS Error: %s", lwgeom_geos_errmsg);
+	return NULL;
+}
 
 /* Pass the latest GEOS error to lwdebug, then return NULL */
-#define GEOS_FAIL_DEBUG() \
-	do \
-	{ \
-		lwdebug(1, "%s: GEOS Error: %s", __func__, lwgeom_geos_errmsg); \
-		return NULL; \
-	} while (0)
+static void *
+geos_fail_debug(const char *func)
+{
+	lwdebug(1, "%s: GEOS Error: %s", func, lwgeom_geos_errmsg);
+	return NULL;
+}
 
+static void *
+geos_free_and_fail(const char *func, size_t count, GEOSGeometry *const *geoms)
+{
+	geos_destroy_array(count, geoms);
+	return geos_fail(func);
+}
+
+static void *
+geos_free_and_fail_debug(const char *func, size_t count, GEOSGeometry *const *geoms)
+{
+	geos_destroy_array(count, geoms);
+	return geos_fail_debug(func);
+}
+
+/* Destroy any non-null GEOSGeometry* pointers passed as arguments */
+#define GEOS_FREE(...) \
+	(geos_destroy_array(sizeof((GEOSGeometry *const[]){__VA_ARGS__}) / sizeof(GEOSGeometry *), \
+			    (GEOSGeometry *const[]){__VA_ARGS__}))
+
+#define GEOS_FAIL() geos_fail(__func__)
+#define GEOS_FAIL_DEBUG() geos_fail_debug(__func__)
 #define GEOS_FREE_AND_FAIL(...) \
-	do \
-	{ \
-		GEOS_FREE(__VA_ARGS__); \
-		GEOS_FAIL(); \
-	} while (0)
-
+	geos_free_and_fail(__func__, \
+			   sizeof((GEOSGeometry *const[]){__VA_ARGS__}) / sizeof(GEOSGeometry *), \
+			   (GEOSGeometry *const[]){__VA_ARGS__})
 #define GEOS_FREE_AND_FAIL_DEBUG(...) \
-	do \
-	{ \
-		GEOS_FREE(__VA_ARGS__); \
-		GEOS_FAIL_DEBUG(); \
-	} while (0)
+	geos_free_and_fail_debug(__func__, \
+				 sizeof((GEOSGeometry *const[]){__VA_ARGS__}) / sizeof(GEOSGeometry *), \
+				 (GEOSGeometry *const[]){__VA_ARGS__})
 
 /* Return the consistent SRID of all inputs, or call lwerror
  * in case of SRID mismatch. */
 #define RESULT_SRID(...) \
 	(get_result_srid((sizeof((const void *[]){__VA_ARGS__}) / sizeof(void *)), __func__, __VA_ARGS__))
-
-/* Free any non-null GEOSGeometry* pointers passed as arguments *
- * Called by GEOS_FREE, which populates 'count' */
-static void
-geos_destroy(size_t count, ...)
-{
-	va_list ap;
-	va_start(ap, count);
-	while (count--)
-	{
-		GEOSGeometry *g = va_arg(ap, GEOSGeometry *);
-		if (g)
-		{
-			GEOSGeom_destroy_r(lwgeom_geos_context(), g);
-		}
-	}
-	va_end(ap);
-}
 
 /*
 **  GEOS <==> PostGIS conversion functions
@@ -340,13 +342,13 @@ ptarray_to_GEOSCoordSeq(const POINTARRAY *pa, uint8_t fix_ring)
 						   FLAGS_GET_M(pa->flags));
 		if (!sq)
 		{
-			GEOS_FAIL();
+			return GEOS_FAIL();
 		}
 		return sq;
 	}
 	if (!(sq = GEOSCoordSeq_create_r(lwgeom_geos_context(), pa->npoints + append_points, dims)))
 	{
-		GEOS_FAIL();
+		return GEOS_FAIL();
 	}
 
 	for (i = 0; i < pa->npoints; i++)
@@ -819,14 +821,14 @@ lwgeom_normalize(const LWGEOM *geom)
 	lwgeom_geos_init(lwnotice);
 
 	if (!(g = LWGEOM2GEOS(geom, AUTOFIX)))
-		GEOS_FAIL();
+		return GEOS_FAIL();
 
 	if (GEOSNormalize_r(lwgeom_geos_context(), g) == -1)
-		GEOS_FREE_AND_FAIL(g);
+		return GEOS_FREE_AND_FAIL(g);
 	GEOSSetSRID_r(lwgeom_geos_context(), g, srid);
 
 	if (!(result = GEOS2LWGEOM(g, is3d)))
-		GEOS_FREE_AND_FAIL(g);
+		return GEOS_FREE_AND_FAIL(g);
 
 	GEOSGeom_destroy_r(lwgeom_geos_context(), g);
 	return result;
@@ -1178,9 +1180,9 @@ lwgeom_intersection_prec(const LWGEOM *geom1, const LWGEOM *geom2, double prec)
 	lwgeom_geos_init(lwnotice);
 
 	if (!(g1 = LWGEOM2GEOS(geom1, AUTOFIX)))
-		GEOS_FAIL();
+		return GEOS_FAIL();
 	if (!(g2 = LWGEOM2GEOS(geom2, AUTOFIX)))
-		GEOS_FREE_AND_FAIL(g1);
+		return GEOS_FREE_AND_FAIL(g1);
 
 #if POSTGIS_GEOS_VERSION >= 31500
 	/* Reuse the converted inputs for validity checking and fallback. */
@@ -1197,7 +1199,7 @@ lwgeom_intersection_prec(const LWGEOM *geom1, const LWGEOM *geom2, double prec)
 			GEOSContextHandle_t ctx = lwgeom_geos_context();
 			/* Match overlay's clockwise winding without moving the start vertex. */
 			if (!ctx || GEOSOrientPolygons_r(ctx, covered, 1) || !(result = GEOS2LWGEOM(covered, 0)))
-				GEOS_FREE_AND_FAIL(g1, g2);
+				return GEOS_FREE_AND_FAIL(g1, g2);
 			GEOS_FREE(g1, g2);
 			return result;
 		}
@@ -1214,11 +1216,11 @@ lwgeom_intersection_prec(const LWGEOM *geom1, const LWGEOM *geom2, double prec)
 	}
 
 	if (!g3)
-		GEOS_FREE_AND_FAIL(g1, g2);
+		return GEOS_FREE_AND_FAIL(g1, g2);
 	GEOSSetSRID_r(lwgeom_geos_context(), g3, srid);
 
 	if (!(result = GEOS2LWGEOM(g3, is3d)))
-		GEOS_FREE_AND_FAIL(g1, g2, g3);
+		return GEOS_FREE_AND_FAIL(g1, g2, g3);
 
 	GEOS_FREE(g1, g2, g3);
 	return result;
@@ -1246,18 +1248,22 @@ lwgeom_linemerge_directed(const LWGEOM *geom, int directed)
 	if (lwgeom_is_empty(geom))
 		return lwgeom_clone_deep(geom); /* match empty type to linestring? */
 
+#if POSTGIS_GEOS_VERSION < 31100
+	if (directed)
+	{
+		lwgeom_geos_error_minversion("Directed line merging", "3.11");
+		return NULL;
+	}
+#endif
+
 	lwgeom_geos_init(lwnotice);
 
 	if (!(g1 = LWGEOM2GEOS(geom, AUTOFIX)))
-		GEOS_FAIL();
+		return GEOS_FAIL();
 
 	if (directed)
 	{
-#if POSTGIS_GEOS_VERSION < 31100
-		lwgeom_geos_error_minversion("Directed line merging", "3.11");
-		GEOS_FREE_AND_FAIL(g1);
-		return NULL;
-#else
+#if POSTGIS_GEOS_VERSION >= 31100
 		g3 = GEOSLineMergeDirected_r(lwgeom_geos_context(), g1);
 #endif
 	}
@@ -1267,11 +1273,11 @@ lwgeom_linemerge_directed(const LWGEOM *geom, int directed)
 	}
 
 	if (!g3)
-		GEOS_FREE_AND_FAIL(g1);
+		return GEOS_FREE_AND_FAIL(g1);
 	GEOSSetSRID_r(lwgeom_geos_context(), g3, srid);
 
 	if (!(result = GEOS2LWGEOM(g3, is3d)))
-		GEOS_FREE_AND_FAIL(g1, g3);
+		return GEOS_FREE_AND_FAIL(g1, g3);
 
 	GEOS_FREE(g1, g3);
 
@@ -1303,7 +1309,7 @@ lwgeom_unaryunion_prec(const LWGEOM *geom, double prec)
 	lwgeom_geos_init(lwnotice);
 
 	if (!(g1 = LWGEOM2GEOS(geom, AUTOFIX)))
-		GEOS_FAIL();
+		return GEOS_FAIL();
 
 	if (prec >= 0)
 	{
@@ -1315,11 +1321,11 @@ lwgeom_unaryunion_prec(const LWGEOM *geom, double prec)
 	}
 
 	if (!g3)
-		GEOS_FREE_AND_FAIL(g1);
+		return GEOS_FREE_AND_FAIL(g1);
 	GEOSSetSRID_r(lwgeom_geos_context(), g3, srid);
 
 	if (!(result = GEOS2LWGEOM(g3, is3d)))
-		GEOS_FREE_AND_FAIL(g1, g3);
+		return GEOS_FREE_AND_FAIL(g1, g3);
 
 	GEOS_FREE(g1, g3);
 
@@ -1369,9 +1375,9 @@ lwgeom_difference_prec(const LWGEOM *geom1, const LWGEOM *geom2, double prec)
 	lwgeom_geos_init(lwnotice);
 
 	if (!(g1 = LWGEOM2GEOS(geom1, AUTOFIX)))
-		GEOS_FAIL();
+		return GEOS_FAIL();
 	if (!(g2 = LWGEOM2GEOS(geom2, AUTOFIX)))
-		GEOS_FREE_AND_FAIL(g1);
+		return GEOS_FREE_AND_FAIL(g1);
 
 #if POSTGIS_GEOS_VERSION >= 31500
 	if (prec < 0 && !is3d && !FLAGS_GET_GEODETIC(geom1->flags) && !FLAGS_GET_GEODETIC(geom2->flags))
@@ -1400,11 +1406,11 @@ lwgeom_difference_prec(const LWGEOM *geom1, const LWGEOM *geom2, double prec)
 	}
 
 	if (!g3)
-		GEOS_FREE_AND_FAIL(g1, g2);
+		return GEOS_FREE_AND_FAIL(g1, g2);
 	GEOSSetSRID_r(lwgeom_geos_context(), g3, srid);
 
 	if (!(result = GEOS2LWGEOM(g3, is3d)))
-		GEOS_FREE_AND_FAIL(g1, g2, g3);
+		return GEOS_FREE_AND_FAIL(g1, g2, g3);
 
 	GEOS_FREE(g1, g2, g3);
 	return result;
@@ -1447,9 +1453,9 @@ lwgeom_symdifference_prec(const LWGEOM *geom1, const LWGEOM *geom2, double prec)
 	lwgeom_geos_init(lwnotice);
 
 	if (!(g1 = LWGEOM2GEOS(geom1, AUTOFIX)))
-		GEOS_FAIL();
+		return GEOS_FAIL();
 	if (!(g2 = LWGEOM2GEOS(geom2, AUTOFIX)))
-		GEOS_FREE_AND_FAIL(g1);
+		return GEOS_FREE_AND_FAIL(g1);
 
 #if POSTGIS_GEOS_VERSION >= 31500
 	if (prec < 0 && !is3d && !FLAGS_GET_GEODETIC(geom1->flags) && !FLAGS_GET_GEODETIC(geom2->flags))
@@ -1484,11 +1490,11 @@ lwgeom_symdifference_prec(const LWGEOM *geom1, const LWGEOM *geom2, double prec)
 	}
 
 	if (!g3)
-		GEOS_FREE_AND_FAIL(g1, g2);
+		return GEOS_FREE_AND_FAIL(g1, g2);
 	GEOSSetSRID_r(lwgeom_geos_context(), g3, srid);
 
 	if (!(result = GEOS2LWGEOM(g3, is3d)))
-		GEOS_FREE_AND_FAIL(g1, g2, g3);
+		return GEOS_FREE_AND_FAIL(g1, g2, g3);
 
 	GEOS_FREE(g1, g2, g3);
 	return result;
@@ -1514,16 +1520,16 @@ lwgeom_centroid(const LWGEOM *geom)
 	lwgeom_geos_init(lwnotice);
 
 	if (!(g1 = LWGEOM2GEOS(geom, AUTOFIX)))
-		GEOS_FAIL();
+		return GEOS_FAIL();
 
 	g3 = GEOSGetCentroid_r(lwgeom_geos_context(), g1);
 
 	if (!g3)
-		GEOS_FREE_AND_FAIL(g1);
+		return GEOS_FREE_AND_FAIL(g1);
 	GEOSSetSRID_r(lwgeom_geos_context(), g3, srid);
 
 	if (!(result = GEOS2LWGEOM(g3, is3d)))
-		GEOS_FREE_AND_FAIL(g1);
+		return GEOS_FREE_AND_FAIL(g1, g3);
 
 	GEOS_FREE(g1, g3);
 
@@ -1547,16 +1553,16 @@ lwgeom_reduceprecision(const LWGEOM *geom, double gridSize)
 	lwgeom_geos_init(lwnotice);
 
 	if (!(g1 = LWGEOM2GEOS(geom, AUTOFIX)))
-		GEOS_FAIL();
+		return GEOS_FAIL();
 
 	g3 = GEOSGeom_setPrecision_r(lwgeom_geos_context(), g1, gridSize, 0);
 
 	if (!g3)
-		GEOS_FREE_AND_FAIL(g1);
+		return GEOS_FREE_AND_FAIL(g1);
 	GEOSSetSRID_r(lwgeom_geos_context(), g3, srid);
 
 	if (!(result = GEOS2LWGEOM(g3, is3d)))
-		GEOS_FREE_AND_FAIL(g1);
+		return GEOS_FREE_AND_FAIL(g1, g3);
 
 	GEOS_FREE(g1, g3);
 
@@ -1598,7 +1604,7 @@ lwgeom_pointonsurface(const LWGEOM *geom)
 	if (!(g1 = LWGEOM2GEOS(geos_input ? geos_input : geom, AUTOFIX)))
 	{
 		lwgeom_free(geos_input);
-		GEOS_FAIL();
+		return GEOS_FAIL();
 	}
 
 	g3 = GEOSPointOnSurface_r(lwgeom_geos_context(), g1);
@@ -1606,14 +1612,14 @@ lwgeom_pointonsurface(const LWGEOM *geom)
 	if (!g3)
 	{
 		lwgeom_free(geos_input);
-		GEOS_FREE_AND_FAIL(g1);
+		return GEOS_FREE_AND_FAIL(g1);
 	}
 	GEOSSetSRID_r(lwgeom_geos_context(), g3, srid);
 
 	if (!(result = GEOS2LWGEOM(g3, is3d)))
 	{
 		lwgeom_free(geos_input);
-		GEOS_FREE_AND_FAIL(g1, g3);
+		return GEOS_FREE_AND_FAIL(g1, g3);
 	}
 
 	GEOS_FREE(g1, g3);
@@ -1659,9 +1665,9 @@ lwgeom_union_prec(const LWGEOM *geom1, const LWGEOM *geom2, double gridSize)
 	lwgeom_geos_init(lwnotice);
 
 	if (!(g1 = LWGEOM2GEOS(geom1, AUTOFIX)))
-		GEOS_FAIL();
+		return GEOS_FAIL();
 	if (!(g2 = LWGEOM2GEOS(geom2, AUTOFIX)))
-		GEOS_FREE_AND_FAIL(g1);
+		return GEOS_FREE_AND_FAIL(g1);
 
 #if POSTGIS_GEOS_VERSION >= 31500
 	if (gridSize < 0 && !is3d && !FLAGS_GET_GEODETIC(geom1->flags) && !FLAGS_GET_GEODETIC(geom2->flags))
@@ -1689,11 +1695,11 @@ lwgeom_union_prec(const LWGEOM *geom1, const LWGEOM *geom2, double gridSize)
 	}
 
 	if (!g3)
-		GEOS_FREE_AND_FAIL(g1, g2);
+		return GEOS_FREE_AND_FAIL(g1, g2);
 	GEOSSetSRID_r(lwgeom_geos_context(), g3, srid);
 
 	if (!(result = GEOS2LWGEOM(g3, is3d)))
-		GEOS_FREE_AND_FAIL(g1, g2, g3);
+		return GEOS_FREE_AND_FAIL(g1, g2, g3);
 
 	GEOS_FREE(g1, g2, g3);
 	return result;
@@ -1715,17 +1721,17 @@ lwgeom_clip_by_rect(const LWGEOM *geom1, double x0, double y0, double x1, double
 	lwgeom_geos_init(lwnotice);
 
 	if (!(g1 = LWGEOM2GEOS(geom1, AUTOFIX)))
-		GEOS_FAIL_DEBUG();
+		return GEOS_FAIL_DEBUG();
 
 	if (!(g3 = GEOSClipByRect_r(lwgeom_geos_context(), g1, x0, y0, x1, y1)))
-		GEOS_FREE_AND_FAIL_DEBUG(g1);
+		return GEOS_FREE_AND_FAIL_DEBUG(g1);
 
 	GEOS_FREE(g1);
 	result = GEOS2LWGEOM(g3, is3d);
 	GEOS_FREE(g3);
 
 	if (!result)
-		GEOS_FAIL_DEBUG();
+		return GEOS_FAIL_DEBUG();
 
 	result->srid = geom1->srid;
 
@@ -1751,12 +1757,12 @@ lwgeom_buildarea(const LWGEOM *geom)
 	lwgeom_geos_init(lwnotice);
 
 	if (!(g1 = LWGEOM2GEOS(geom, AUTOFIX)))
-		GEOS_FAIL();
+		return GEOS_FAIL();
 
 	g3 = GEOSBuildArea_r(lwgeom_geos_context(), g1);
 
 	if (!g3)
-		GEOS_FREE_AND_FAIL(g1);
+		return GEOS_FREE_AND_FAIL(g1);
 	GEOSSetSRID_r(lwgeom_geos_context(), g3, srid);
 
 	/* If no geometries are in result collection, return NULL */
@@ -1767,7 +1773,7 @@ lwgeom_buildarea(const LWGEOM *geom)
 	}
 
 	if (!(result = GEOS2LWGEOM(g3, is3d)))
-		GEOS_FREE_AND_FAIL(g1, g3);
+		return GEOS_FREE_AND_FAIL(g1, g3);
 
 	GEOS_FREE(g1, g3);
 
@@ -1820,14 +1826,14 @@ lwgeom_geos_noop(const LWGEOM *geom)
 	lwgeom_geos_init(lwnotice);
 
 	if (!(g = LWGEOM2GEOS(geom, AUTOFIX)))
-		GEOS_FAIL();
+		return GEOS_FAIL();
 
 	if (!g)
-		GEOS_FREE_AND_FAIL(g);
+		return GEOS_FREE_AND_FAIL(g);
 	GEOSSetSRID_r(lwgeom_geos_context(), g, srid);
 
 	if (!(result = GEOS2LWGEOM(g, is3d)))
-		GEOS_FREE_AND_FAIL(g);
+		return GEOS_FREE_AND_FAIL(g);
 
 	GEOS_FREE(g);
 
@@ -1848,18 +1854,18 @@ lwgeom_snap(const LWGEOM *geom1, const LWGEOM *geom2, double tolerance)
 	lwgeom_geos_init(lwnotice);
 
 	if (!(g1 = LWGEOM2GEOS(geom1, AUTOFIX)))
-		GEOS_FAIL();
+		return GEOS_FAIL();
 	if (!(g2 = LWGEOM2GEOS(geom2, AUTOFIX)))
-		GEOS_FREE_AND_FAIL(g1);
+		return GEOS_FREE_AND_FAIL(g1);
 
 	g3 = GEOSSnap_r(lwgeom_geos_context(), g1, g2, tolerance);
 
 	if (!g3)
-		GEOS_FREE_AND_FAIL(g1, g2);
+		return GEOS_FREE_AND_FAIL(g1, g2);
 	GEOSSetSRID_r(lwgeom_geos_context(), g3, srid);
 
 	if (!(result = GEOS2LWGEOM(g3, is3d)))
-		GEOS_FREE_AND_FAIL(g1, g2, g3);
+		return GEOS_FREE_AND_FAIL(g1, g2, g3);
 
 	GEOS_FREE(g1, g2, g3);
 	return result;
@@ -1879,18 +1885,18 @@ lwgeom_sharedpaths(const LWGEOM *geom1, const LWGEOM *geom2)
 	lwgeom_geos_init(lwnotice);
 
 	if (!(g1 = LWGEOM2GEOS(geom1, AUTOFIX)))
-		GEOS_FAIL();
+		return GEOS_FAIL();
 	if (!(g2 = LWGEOM2GEOS(geom2, AUTOFIX)))
-		GEOS_FREE_AND_FAIL(g1);
+		return GEOS_FREE_AND_FAIL(g1);
 
 	g3 = GEOSSharedPaths_r(lwgeom_geos_context(), g1, g2);
 
 	if (!g3)
-		GEOS_FREE_AND_FAIL(g1, g2);
+		return GEOS_FREE_AND_FAIL(g1, g2);
 	GEOSSetSRID_r(lwgeom_geos_context(), g3, srid);
 
 	if (!(result = GEOS2LWGEOM(g3, is3d)))
-		GEOS_FREE_AND_FAIL(g1, g2, g3);
+		return GEOS_FREE_AND_FAIL(g1, g2, g3);
 
 	GEOS_FREE(g1, g2, g3);
 	return result;
@@ -1911,7 +1917,7 @@ lwline_offsetcurve(const LWLINE *lwline, double size, int quadsegs, int joinStyl
 	lwgeom_geos_init(lwnotice);
 
 	if (!(g1 = LWGEOM2GEOS(geom, AUTOFIX)))
-		GEOS_FAIL();
+		return GEOS_FAIL();
 
 	g3 = GEOSOffsetCurve_r(lwgeom_geos_context(), g1, size, quadsegs, joinStyle, mitreLimit);
 
@@ -1924,7 +1930,7 @@ lwline_offsetcurve(const LWLINE *lwline, double size, int quadsegs, int joinStyl
 	GEOSSetSRID_r(lwgeom_geos_context(), g3, srid);
 
 	if (!(result = GEOS2LWGEOM(g3, is3d)))
-		GEOS_FREE_AND_FAIL(g1, g3);
+		return GEOS_FREE_AND_FAIL(g1, g3);
 
 	GEOS_FREE(g1, g3);
 	return result;
@@ -2479,13 +2485,13 @@ lwgeom_delaunay_triangulation(const LWGEOM *geom, double tolerance, int32_t outp
 	lwgeom_geos_init(lwnotice);
 
 	if (!(g1 = LWGEOM2GEOS(geom, AUTOFIX)))
-		GEOS_FAIL();
+		return GEOS_FAIL();
 
 	/* if output != 1 we want polys */
 	g3 = GEOSDelaunayTriangulation_r(lwgeom_geos_context(), g1, tolerance, output == 1);
 
 	if (!g3)
-		GEOS_FREE_AND_FAIL(g1);
+		return GEOS_FREE_AND_FAIL(g1);
 	GEOSSetSRID_r(lwgeom_geos_context(), g3, srid);
 
 	if (output == 2)
@@ -2500,7 +2506,7 @@ lwgeom_delaunay_triangulation(const LWGEOM *geom, double tolerance, int32_t outp
 		lwgeom_set_srid(result, srid);
 	}
 	else if (!(result = GEOS2LWGEOM(g3, is3d)))
-		GEOS_FREE_AND_FAIL(g1, g3);
+		return GEOS_FREE_AND_FAIL(g1, g3);
 
 	GEOS_FREE(g1, g3);
 	return result;
@@ -2632,7 +2638,7 @@ lwgeom_concavehull(const LWGEOM *geom, double ratio, uint32_t allow_holes)
 	lwgeom_geos_init(lwnotice);
 
 	if (!(g1 = LWGEOM2GEOS(geom, AUTOFIX)))
-		GEOS_FAIL();
+		return GEOS_FAIL();
 
 	geosGeomType = GEOSGeomTypeId_r(lwgeom_geos_context(), g1);
 	if (geosGeomType == GEOS_POLYGON || geosGeomType == GEOS_MULTIPOLYGON)
@@ -2646,12 +2652,12 @@ lwgeom_concavehull(const LWGEOM *geom, double ratio, uint32_t allow_holes)
 	}
 
 	if (!g3)
-		GEOS_FREE_AND_FAIL(g1);
+		return GEOS_FREE_AND_FAIL(g1);
 
 	GEOSSetSRID_r(lwgeom_geos_context(), g3, srid);
 
 	if (!(result = GEOS2LWGEOM(g3, is3d)))
-		GEOS_FREE_AND_FAIL(g1, g3);
+		return GEOS_FREE_AND_FAIL(g1, g3);
 
 	GEOS_FREE(g1, g3);
 	return result;
@@ -2668,17 +2674,17 @@ lwgeom_simplify_polygonal(const LWGEOM *geom, double vertex_fraction, uint32_t i
 	lwgeom_geos_init(lwnotice);
 
 	if (!(g1 = LWGEOM2GEOS(geom, AUTOFIX)))
-		GEOS_FAIL();
+		return GEOS_FAIL();
 
 	g3 = GEOSPolygonHullSimplify_r(lwgeom_geos_context(), g1, is_outer, vertex_fraction);
 
 	if (!g3)
-		GEOS_FREE_AND_FAIL(g1);
+		return GEOS_FREE_AND_FAIL(g1);
 
 	GEOSSetSRID_r(lwgeom_geos_context(), g3, srid);
 
 	if (!(result = GEOS2LWGEOM(g3, is3d)))
-		GEOS_FREE_AND_FAIL(g1, g3);
+		return GEOS_FREE_AND_FAIL(g1, g3);
 
 	GEOS_FREE(g1, g3);
 	return result;
@@ -2698,17 +2704,17 @@ lwgeom_triangulate_polygon(const LWGEOM *geom)
 	lwgeom_geos_init(lwnotice);
 
 	if (!(g1 = LWGEOM2GEOS(geom, AUTOFIX)))
-		GEOS_FAIL();
+		return GEOS_FAIL();
 
 	/* if output != 1 we want polys */
 	g3 = GEOSConstrainedDelaunayTriangulation_r(lwgeom_geos_context(), g1);
 
 	if (!g3)
-		GEOS_FREE_AND_FAIL(g1);
+		return GEOS_FREE_AND_FAIL(g1);
 	GEOSSetSRID_r(lwgeom_geos_context(), g3, srid);
 
 	if (!(result = GEOS2LWGEOM(g3, is3d)))
-		GEOS_FREE_AND_FAIL(g1, g3);
+		return GEOS_FREE_AND_FAIL(g1, g3);
 
 	GEOS_FREE(g1, g3);
 	return result;

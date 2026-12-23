@@ -9,7 +9,7 @@ usage() {
 	cat <<EOF
 Usage: $(basename "$0") [--repo PATH] [-j JOBS|--jobs JOBS] [--help]
 
-Run cppcheck static analysis (including the noGoto rule) across PostGIS C sources.
+Run cppcheck static analysis (including the noGoto and noStatementMacro rules) across PostGIS C sources.
 EOF
 }
 
@@ -38,6 +38,7 @@ exec cppcheck \
 	--max-configs=12 \
 	--library="${CFG_DIR}/postgis.cfg" \
 	--rule-file="${CFG_DIR}/no_goto.xml" \
+	--rule-file="${CFG_DIR}/no_function_macro.xml" \
 	--enable=warning,performance,portability,information \
 	--inline-suppr \
 	--suppressions-list="${CFG_DIR}/suppressions.txt" \

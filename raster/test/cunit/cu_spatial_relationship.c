@@ -24,13 +24,23 @@
 #include "CUnit/Basic.h"
 #include "cu_tester.h"
 
+#include <string.h>
+
+static inline void
+cu_assert_false_no_error(CU_BOOL cond, const char *expr, const char *file, int line)
+{
+	CU_assertImplementation(!cond, (unsigned int)line, expr, file, "", CU_FALSE);
+	CU_assertImplementation(strcmp(cu_error_msg, "") == 0,
+				(unsigned int)line,
+				"CU_ASSERT_STRING_EQUAL(cu_error_msg, \"\")",
+				file,
+				"",
+				CU_FALSE);
+}
+
 #define CU_ASSERT_FALSE_NO_ERROR(expr) \
-	do \
-	{ \
-		cu_error_msg_reset(); \
-		CU_ASSERT_FALSE(expr); \
-		CU_ASSERT_STRING_EQUAL(cu_error_msg, ""); \
-	} while (0)
+	((cu_error_msg_reset()), \
+	 cu_assert_false_no_error((CU_BOOL)(expr), "CU_ASSERT_FALSE(" #expr ")", __FILE__, __LINE__))
 
 static int intersects_interrupt_callback_count = 0;
 

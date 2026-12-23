@@ -101,6 +101,7 @@ static void
 feature_init(struct feature_builder *builder)
 {
 	builder->has_id = false;
+	builder->id = 0;
 	builder->n_tags = 0;
 	builder->tags_capacity = TAGS_INITIAL_CAPACITY;
 	builder->tags = palloc(TAGS_INITIAL_CAPACITY * sizeof(*builder->tags));
@@ -466,14 +467,12 @@ encode_keys(mvt_agg_context *ctx)
 	HASH_CLEAR(hh, ctx->keys_hash);
 }
 
-#define MVT_CREATE_VALUES(hash) \
-	{ \
-		struct mvt_kv_value *kv; \
-		for (kv = hash; kv != NULL; kv = kv->hh.next) \
-		{ \
-			values[kv->id] = kv->value; \
-		} \
-	}
+static inline void
+mvt_create_values(struct mvt_kv_value *hash, VectorTile__Tile__Value **values)
+{
+	for (struct mvt_kv_value *kv = hash; kv != NULL; kv = kv->hh.next)
+		values[kv->id] = kv->value;
+}
 
 static void
 encode_values(mvt_agg_context *ctx)
@@ -482,12 +481,12 @@ encode_values(mvt_agg_context *ctx)
 	POSTGIS_DEBUG(2, "encode_values called");
 
 	values = palloc(ctx->values_hash_i * sizeof(*values));
-	MVT_CREATE_VALUES(ctx->string_values_hash);
-	MVT_CREATE_VALUES(ctx->float_values_hash);
-	MVT_CREATE_VALUES(ctx->double_values_hash);
-	MVT_CREATE_VALUES(ctx->uint_values_hash);
-	MVT_CREATE_VALUES(ctx->sint_values_hash);
-	MVT_CREATE_VALUES(ctx->bool_values_hash);
+	mvt_create_values(ctx->string_values_hash, values);
+	mvt_create_values(ctx->float_values_hash, values);
+	mvt_create_values(ctx->double_values_hash, values);
+	mvt_create_values(ctx->uint_values_hash, values);
+	mvt_create_values(ctx->sint_values_hash, values);
+	mvt_create_values(ctx->bool_values_hash, values);
 
 	POSTGIS_DEBUGF(3, "encode_values n_values: %d", ctx->values_hash_i);
 	ctx->layer->n_values = ctx->values_hash_i;
@@ -499,62 +498,86 @@ encode_values(mvt_agg_context *ctx)
 	memset(&ctx->column_cache, 0, sizeof(ctx->column_cache));
 }
 
-#define MVT_PARSE_VALUE(hash, newvalue, size, pfvaluefield, pftype) \
-	{ \
-		POSTGIS_DEBUG(2, "MVT_PARSE_VALUE called"); \
-		{ \
-			struct mvt_kv_value *kv; \
-			unsigned hashv; \
-			HASH_VALUE(&(newvalue), size, hashv); \
-			HASH_FIND_BYHASHVALUE(hh, ctx->hash, &(newvalue), size, hashv, kv); \
-			if (!kv) \
-			{ \
-				POSTGIS_DEBUG(4, "MVT_PARSE_VALUE value not found"); \
-				kv = palloc(sizeof(*kv)); \
-				POSTGIS_DEBUGF(4, "MVT_PARSE_VALUE new hash key: %d", ctx->values_hash_i); \
-				kv->id = ctx->values_hash_i++; \
-				vector_tile__tile__value__init(kv->value); \
-				kv->value->pfvaluefield = (newvalue); \
-				kv->value->test_oneof_case = pftype; \
-				HASH_ADD_KEYPTR_BYHASHVALUE(hh, ctx->hash, &kv->value->pfvaluefield, size, hashv, kv); \
-			} \
-			feature_add_property(feature, k, kv->id); \
-		} \
-	}
+static inline void
+mvt_parse_value(mvt_agg_context *ctx,
+		struct feature_builder *feature,
+		uint32_t k,
+		struct mvt_kv_value **hash_head,
+		const void *newvalue,
+		size_t size,
+		VectorTile__Tile__Value__TestOneofCase pftype)
+{
+	struct mvt_kv_value *kv;
+	unsigned hashv;
 
-#define MVT_PARSE_INT_VALUE(value) \
-	{ \
-		if ((value) >= 0) \
-		{ \
-			uint64_t cvalue = value; \
-			MVT_PARSE_VALUE(uint_values_hash, \
-					cvalue, \
-					sizeof(uint64_t), \
-					uint_value, \
-					VECTOR_TILE__TILE__VALUE__TEST_ONEOF_UINT_VALUE); \
-		} \
-		else \
-		{ \
-			int64_t cvalue = value; \
-			MVT_PARSE_VALUE(sint_values_hash, \
-					cvalue, \
-					sizeof(int64_t), \
-					sint_value, \
-					VECTOR_TILE__TILE__VALUE__TEST_ONEOF_SINT_VALUE); \
-		} \
+	POSTGIS_DEBUG(2, "mvt_parse_value called");
+	HASH_VALUE(newvalue, size, hashv);
+	HASH_FIND_BYHASHVALUE(hh, *hash_head, newvalue, size, hashv, kv);
+	if (!kv)
+	{
+		void *keyptr = NULL;
+		POSTGIS_DEBUG(4, "mvt_parse_value value not found");
+		kv = palloc(sizeof(*kv));
+		POSTGIS_DEBUGF(4, "mvt_parse_value new hash key: %d", ctx->values_hash_i);
+		kv->id = ctx->values_hash_i++;
+		vector_tile__tile__value__init(kv->value);
+		kv->value->test_oneof_case = pftype;
+		switch (pftype)
+		{
+		case VECTOR_TILE__TILE__VALUE__TEST_ONEOF_BOOL_VALUE:
+			memcpy(&kv->value->bool_value, newvalue, sizeof(kv->value->bool_value));
+			keyptr = &kv->value->bool_value;
+			break;
+		case VECTOR_TILE__TILE__VALUE__TEST_ONEOF_FLOAT_VALUE:
+			memcpy(&kv->value->float_value, newvalue, sizeof(kv->value->float_value));
+			keyptr = &kv->value->float_value;
+			break;
+		case VECTOR_TILE__TILE__VALUE__TEST_ONEOF_DOUBLE_VALUE:
+			memcpy(&kv->value->double_value, newvalue, sizeof(kv->value->double_value));
+			keyptr = &kv->value->double_value;
+			break;
+		case VECTOR_TILE__TILE__VALUE__TEST_ONEOF_UINT_VALUE:
+			memcpy(&kv->value->uint_value, newvalue, sizeof(kv->value->uint_value));
+			keyptr = &kv->value->uint_value;
+			break;
+		case VECTOR_TILE__TILE__VALUE__TEST_ONEOF_SINT_VALUE:
+			memcpy(&kv->value->sint_value, newvalue, sizeof(kv->value->sint_value));
+			keyptr = &kv->value->sint_value;
+			break;
+		default:
+			elog(ERROR, "mvt_parse_value: unsupported value type %d", (int)pftype);
+		}
+		HASH_ADD_KEYPTR_BYHASHVALUE(hh, *hash_head, keyptr, size, hashv, kv);
 	}
+	feature_add_property(feature, k, kv->id);
+}
 
-#define MVT_PARSE_DATUM(type, datumfunc, hash, size, pfvaluefield, pftype) \
-	{ \
-		type value = datumfunc(datum); \
-		MVT_PARSE_VALUE(hash, value, size, pfvaluefield, pftype); \
+static inline void
+mvt_parse_int_value(mvt_agg_context *ctx, struct feature_builder *feature, uint32_t k, int64_t value)
+{
+	if (value >= 0)
+	{
+		uint64_t cvalue = (uint64_t)value;
+		mvt_parse_value(ctx,
+				feature,
+				k,
+				&ctx->uint_values_hash,
+				&cvalue,
+				sizeof(uint64_t),
+				VECTOR_TILE__TILE__VALUE__TEST_ONEOF_UINT_VALUE);
 	}
-
-#define MVT_PARSE_INT_DATUM(type, datumfunc) \
-	{ \
-		type value = datumfunc(datum); \
-		MVT_PARSE_INT_VALUE(value); \
+	else
+	{
+		int64_t cvalue = value;
+		mvt_parse_value(ctx,
+				feature,
+				k,
+				&ctx->sint_values_hash,
+				&cvalue,
+				sizeof(int64_t),
+				VECTOR_TILE__TILE__VALUE__TEST_ONEOF_SINT_VALUE);
 	}
+}
 
 static bool
 add_value_as_string_with_size(mvt_agg_context *ctx,
@@ -650,10 +673,13 @@ parse_jsonb(mvt_agg_context *ctx, struct feature_builder *feature, Jsonb *jb)
 			}
 			else if (v.type == jbvBool)
 			{
-				MVT_PARSE_VALUE(bool_values_hash,
-						v.val.boolean,
+				protobuf_c_boolean bval = v.val.boolean;
+				mvt_parse_value(ctx,
+						feature,
+						k,
+						&ctx->bool_values_hash,
+						&bval,
 						sizeof(protobuf_c_boolean),
-						bool_value,
 						VECTOR_TILE__TILE__VALUE__TEST_ONEOF_BOOL_VALUE);
 			}
 			else if (v.type == jbvNumeric)
@@ -667,15 +693,17 @@ parse_jsonb(mvt_agg_context *ctx, struct feature_builder *feature, Jsonb *jb)
 
 				if (fabs(d - (double)l) > FLT_EPSILON)
 				{
-					MVT_PARSE_VALUE(double_values_hash,
-							d,
+					mvt_parse_value(ctx,
+							feature,
+							k,
+							&ctx->double_values_hash,
+							&d,
 							sizeof(double),
-							double_value,
 							VECTOR_TILE__TILE__VALUE__TEST_ONEOF_DOUBLE_VALUE);
 				}
 				else
 				{
-					MVT_PARSE_INT_VALUE(l);
+					mvt_parse_int_value(ctx, feature, k, l);
 				}
 			}
 		}
@@ -780,39 +808,48 @@ parse_values(mvt_agg_context *ctx, struct feature_builder *feature)
 
 		switch (typoid)
 		{
-		case BOOLOID:
-			MVT_PARSE_DATUM(protobuf_c_boolean,
-					DatumGetBool,
-					bool_values_hash,
+		case BOOLOID: {
+			protobuf_c_boolean val = DatumGetBool(datum);
+			mvt_parse_value(ctx,
+					feature,
+					k,
+					&ctx->bool_values_hash,
+					&val,
 					sizeof(protobuf_c_boolean),
-					bool_value,
 					VECTOR_TILE__TILE__VALUE__TEST_ONEOF_BOOL_VALUE);
 			break;
+		}
 		case INT2OID:
-			MVT_PARSE_INT_DATUM(int16_t, DatumGetInt16);
+			mvt_parse_int_value(ctx, feature, k, DatumGetInt16(datum));
 			break;
 		case INT4OID:
-			MVT_PARSE_INT_DATUM(int32_t, DatumGetInt32);
+			mvt_parse_int_value(ctx, feature, k, DatumGetInt32(datum));
 			break;
 		case INT8OID:
-			MVT_PARSE_INT_DATUM(int64_t, DatumGetInt64);
+			mvt_parse_int_value(ctx, feature, k, DatumGetInt64(datum));
 			break;
-		case FLOAT4OID:
-			MVT_PARSE_DATUM(float,
-					DatumGetFloat4,
-					float_values_hash,
+		case FLOAT4OID: {
+			float val = DatumGetFloat4(datum);
+			mvt_parse_value(ctx,
+					feature,
+					k,
+					&ctx->float_values_hash,
+					&val,
 					sizeof(float),
-					float_value,
 					VECTOR_TILE__TILE__VALUE__TEST_ONEOF_FLOAT_VALUE);
 			break;
-		case FLOAT8OID:
-			MVT_PARSE_DATUM(double,
-					DatumGetFloat8,
-					double_values_hash,
+		}
+		case FLOAT8OID: {
+			double val = DatumGetFloat8(datum);
+			mvt_parse_value(ctx,
+					feature,
+					k,
+					&ctx->double_values_hash,
+					&val,
 					sizeof(double),
-					double_value,
 					VECTOR_TILE__TILE__VALUE__TEST_ONEOF_DOUBLE_VALUE);
 			break;
+		}
 		case TEXTOID:
 			add_value_as_string(ctx, feature, text_to_cstring(DatumGetTextP(datum)), k);
 			break;

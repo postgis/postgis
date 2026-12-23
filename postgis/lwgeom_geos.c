@@ -139,13 +139,13 @@ hausdorffdistance(PG_FUNCTION_ARGS)
 
 	g1 = POSTGIS2GEOS(geom1);
 	if (!g1)
-		HANDLE_GEOS_ERROR("First argument geometry could not be converted to GEOS");
+		return handle_geos_error(fcinfo, "First argument geometry could not be converted to GEOS");
 
 	g2 = POSTGIS2GEOS(geom2);
 	if (!g2)
 	{
 		GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
-		HANDLE_GEOS_ERROR("Second argument geometry could not be converted to GEOS");
+		return handle_geos_error(fcinfo, "Second argument geometry could not be converted to GEOS");
 	}
 
 	retcode = GEOSHausdorffDistance_r(lwgeom_geos_context(), g1, g2, &result);
@@ -153,7 +153,7 @@ hausdorffdistance(PG_FUNCTION_ARGS)
 	GEOSGeom_destroy_r(lwgeom_geos_context(), g2);
 
 	if (retcode == 0)
-		HANDLE_GEOS_ERROR("GEOSHausdorffDistance");
+		return handle_geos_error(fcinfo, "GEOSHausdorffDistance");
 
 	PG_FREE_IF_COPY(geom1, 0);
 	PG_FREE_IF_COPY(geom2, 1);
@@ -192,13 +192,13 @@ hausdorffdistancedensify(PG_FUNCTION_ARGS)
 
 	g1 = POSTGIS2GEOS(geom1);
 	if (!g1)
-		HANDLE_GEOS_ERROR("First argument geometry could not be converted to GEOS");
+		return handle_geos_error(fcinfo, "First argument geometry could not be converted to GEOS");
 
 	g2 = POSTGIS2GEOS(geom2);
 	if (!g2)
 	{
 		GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
-		HANDLE_GEOS_ERROR("Second argument geometry could not be converted to GEOS");
+		return handle_geos_error(fcinfo, "Second argument geometry could not be converted to GEOS");
 	}
 
 	retcode = GEOSHausdorffDistanceDensify_r(lwgeom_geos_context(), g1, g2, densifyFrac, &result);
@@ -206,7 +206,7 @@ hausdorffdistancedensify(PG_FUNCTION_ARGS)
 	GEOSGeom_destroy_r(lwgeom_geos_context(), g2);
 
 	if (retcode == 0)
-		HANDLE_GEOS_ERROR("GEOSHausdorffDistanceDensify");
+		return handle_geos_error(fcinfo, "GEOSHausdorffDistanceDensify");
 
 	PG_FREE_IF_COPY(geom1, 0);
 	PG_FREE_IF_COPY(geom2, 1);
@@ -244,13 +244,13 @@ ST_FrechetDistance(PG_FUNCTION_ARGS)
 
 	g1 = POSTGIS2GEOS(geom1);
 	if (!g1)
-		HANDLE_GEOS_ERROR("First argument geometry could not be converted to GEOS");
+		return handle_geos_error(fcinfo, "First argument geometry could not be converted to GEOS");
 
 	g2 = POSTGIS2GEOS(geom2);
 	if (!g2)
 	{
 		GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
-		HANDLE_GEOS_ERROR("Second argument geometry could not be converted to GEOS");
+		return handle_geos_error(fcinfo, "Second argument geometry could not be converted to GEOS");
 	}
 
 	if (densifyFrac <= 0.0)
@@ -266,7 +266,7 @@ ST_FrechetDistance(PG_FUNCTION_ARGS)
 	GEOSGeom_destroy_r(lwgeom_geos_context(), g2);
 
 	if (retcode == 0)
-		HANDLE_GEOS_ERROR("GEOSFrechetDistance");
+		return handle_geos_error(fcinfo, "GEOSFrechetDistance");
 
 	PG_FREE_IF_COPY(geom1, 0);
 	PG_FREE_IF_COPY(geom2, 1);
@@ -333,7 +333,7 @@ ST_MaximumInscribedCircle(PG_FUNCTION_ARGS)
 
 		ginput = POSTGIS2GEOS(geom);
 		if (!ginput)
-			HANDLE_GEOS_ERROR("Geometry could not be converted to GEOS");
+			return handle_geos_error(fcinfo, "Geometry could not be converted to GEOS");
 
 		gtype = gserialized_get_type(geom);
 		if (gtype == POLYGONTYPE || gtype == MULTIPOLYGONTYPE)
@@ -484,20 +484,23 @@ ST_LargestEmptyCircle(PG_FUNCTION_ARGS)
 
 		ginput = POSTGIS2GEOS(geom);
 		if (!ginput)
-			HANDLE_GEOS_ERROR("Geometry could not be converted to GEOS");
+			return handle_geos_error(fcinfo, "Geometry could not be converted to GEOS");
 
 		if (hasBoundary)
 		{
 			char boundary_valid;
 			gboundary = POSTGIS2GEOS(boundary);
 			if (!gboundary)
-				HANDLE_GEOS_ERROR("Boundary could not be converted to GEOS");
+			{
+				GEOSGeom_destroy_r(lwgeom_geos_context(), ginput);
+				return handle_geos_error(fcinfo, "Boundary could not be converted to GEOS");
+			}
 			boundary_valid = GEOSisValid_r(lwgeom_geos_context(), gboundary);
 			if (boundary_valid == 2)
 			{
 				GEOSGeom_destroy_r(lwgeom_geos_context(), ginput);
 				GEOSGeom_destroy_r(lwgeom_geos_context(), gboundary);
-				HANDLE_GEOS_ERROR("GEOSisValid");
+				return handle_geos_error(fcinfo, "GEOSisValid");
 			}
 			if (!boundary_valid)
 			{
@@ -627,7 +630,7 @@ pgis_union_geometry_array(PG_FUNCTION_ARGS)
 		g_union = GEOSUnaryUnion_r(lwgeom_geos_context(), g);
 		GEOSGeom_destroy_r(lwgeom_geos_context(), g);
 		if (!g_union)
-			HANDLE_GEOS_ERROR("GEOSUnaryUnion");
+			return handle_geos_error(fcinfo, "GEOSUnaryUnion");
 		GEOSSetSRID_r(lwgeom_geos_context(), g_union, srid);
 		gser_out = GEOS2POSTGIS(g_union, LW_FALSE);
 		GEOSGeom_destroy_r(lwgeom_geos_context(), g_union);
@@ -671,9 +674,13 @@ pgis_union_geometry_array(PG_FUNCTION_ARGS)
 			/* Uh oh! Exception thrown at construction... */
 			if (!g)
 			{
-				HANDLE_GEOS_ERROR(
-				    "One of the geometries in the set "
-				    "could not be converted to GEOS");
+				for (int j = 0; j < curgeom; j++)
+					GEOSGeom_destroy_r(lwgeom_geos_context(), geoms[j]);
+				pfree(geoms);
+				array_free_iterator(iterator);
+				return handle_geos_error(fcinfo,
+							 "One of the geometries in the set "
+							 "could not be converted to GEOS");
 			}
 
 			/* Ensure we have enough space in our storage array */
@@ -697,12 +704,15 @@ pgis_union_geometry_array(PG_FUNCTION_ARGS)
 	{
 		g = GEOSGeom_createCollection_r(lwgeom_geos_context(), GEOS_GEOMETRYCOLLECTION, geoms, curgeom);
 		if (!g)
-			HANDLE_GEOS_ERROR("Could not create GEOS COLLECTION from geometry array");
+		{
+			pfree(geoms);
+			return handle_geos_error(fcinfo, "Could not create GEOS COLLECTION from geometry array");
+		}
 
 		g_union = GEOSUnaryUnion_r(lwgeom_geos_context(), g);
 		GEOSGeom_destroy_r(lwgeom_geos_context(), g);
 		if (!g_union)
-			HANDLE_GEOS_ERROR("GEOSUnaryUnion");
+			return handle_geos_error(fcinfo, "GEOSUnaryUnion");
 
 		GEOSSetSRID_r(lwgeom_geos_context(), g_union, srid);
 		gser_out = GEOS2POSTGIS(g_union, is3d);
@@ -866,15 +876,15 @@ convexhull(PG_FUNCTION_ARGS)
 	g1 = POSTGIS2GEOS(geom1);
 
 	if (!g1)
-		HANDLE_GEOS_ERROR("First argument geometry could not be converted to GEOS");
+		return handle_geos_error(fcinfo, "First argument geometry could not be converted to GEOS");
 
 	g3 = GEOSConvexHull_r(lwgeom_geos_context(), g1);
 	GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
 
 	if (!g3)
-		HANDLE_GEOS_ERROR("GEOSConvexHull");
+		return handle_geos_error(fcinfo, "GEOSConvexHull");
 
-	POSTGIS_DEBUGF(3, "result: %s", GEOSGeomToWKT_r(lwgeom_geos_context(), g3));
+	POSTGIS_GEOS_DEBUG_WKT(3, "result: ", g3);
 
 	GEOSSetSRID_r(lwgeom_geos_context(), g3, srid);
 
@@ -997,15 +1007,15 @@ topologypreservesimplify(PG_FUNCTION_ARGS)
 	g1 = LWGEOM2GEOS(lwg1, LW_TRUE);
 	lwgeom_free(lwg1);
 	if (!g1)
-		HANDLE_GEOS_ERROR("First argument geometry could not be converted to GEOS");
+		return handle_geos_error(fcinfo, "First argument geometry could not be converted to GEOS");
 
 	g3 = GEOSTopologyPreserveSimplify_r(lwgeom_geos_context(), g1, tolerance);
 	GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
 
 	if (!g3)
-		HANDLE_GEOS_ERROR("GEOSTopologyPreserveSimplify");
+		return handle_geos_error(fcinfo, "GEOSTopologyPreserveSimplify");
 
-	POSTGIS_DEBUGF(3, "result: %s", GEOSGeomToWKT_r(lwgeom_geos_context(), g3));
+	POSTGIS_GEOS_DEBUG_WKT(3, "result: ", g3);
 
 	GEOSSetSRID_r(lwgeom_geos_context(), g3, gserialized_get_srid(gs1));
 
@@ -1120,7 +1130,7 @@ buffer(PG_FUNCTION_ARGS)
 
 	g1 = POSTGIS2GEOS(geom1);
 	if (!g1)
-		HANDLE_GEOS_ERROR("First argument geometry could not be converted to GEOS");
+		return handle_geos_error(fcinfo, "First argument geometry could not be converted to GEOS");
 
 	if (VARSIZE_ANY_EXHDR(params_text) > 0)
 	{
@@ -1272,9 +1282,9 @@ buffer(PG_FUNCTION_ARGS)
 	GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
 
 	if (!g3)
-		HANDLE_GEOS_ERROR("GEOSBuffer");
+		return handle_geos_error(fcinfo, "GEOSBuffer");
 
-	POSTGIS_DEBUGF(3, "result: %s", GEOSGeomToWKT_r(lwgeom_geos_context(), g3));
+	POSTGIS_GEOS_DEBUG_WKT(3, "result: ", g3);
 
 	GEOSSetSRID_r(lwgeom_geos_context(), g3, gserialized_get_srid(geom1));
 
@@ -1744,7 +1754,7 @@ isvalidreason(PG_FUNCTION_ARGS)
 		reason_str = GEOSisValidReason_r(lwgeom_geos_context(), g1);
 		GEOSGeom_destroy_r(lwgeom_geos_context(), (GEOSGeometry *)g1);
 		if (!reason_str)
-			HANDLE_GEOS_ERROR("GEOSisValidReason");
+			return handle_geos_error(fcinfo, "GEOSisValidReason");
 		result = cstring_to_text(reason_str);
 		GEOSFree_r(lwgeom_geos_context(), reason_str);
 	}
@@ -1969,7 +1979,7 @@ isring(PG_FUNCTION_ARGS)
 
 	g1 = POSTGIS2GEOS(geom);
 	if (!g1)
-		HANDLE_GEOS_ERROR("First argument geometry could not be converted to GEOS");
+		return handle_geos_error(fcinfo, "First argument geometry could not be converted to GEOS");
 
 	if (GEOSGeomTypeId_r(lwgeom_geos_context(), g1) != GEOS_LINESTRING)
 	{
@@ -1981,7 +1991,7 @@ isring(PG_FUNCTION_ARGS)
 	GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
 
 	if (result == 2)
-		HANDLE_GEOS_ERROR("GEOSisRing");
+		return handle_geos_error(fcinfo, "GEOSisRing");
 
 	PG_FREE_IF_COPY(geom, 0);
 	PG_RETURN_BOOL(result);
@@ -2921,12 +2931,12 @@ ST_MinimumClearance(PG_FUNCTION_ARGS)
 	input = PG_GETARG_GSERIALIZED_P(0);
 	input_geos = POSTGIS2GEOS(input);
 	if (!input_geos)
-		HANDLE_GEOS_ERROR("Geometry could not be converted to GEOS");
+		return handle_geos_error(fcinfo, "Geometry could not be converted to GEOS");
 
 	error = GEOSMinimumClearance_r(lwgeom_geos_context(), input_geos, &result);
 	GEOSGeom_destroy_r(lwgeom_geos_context(), input_geos);
 	if (error)
-		HANDLE_GEOS_ERROR("Error computing minimum clearance");
+		return handle_geos_error(fcinfo, "Error computing minimum clearance");
 
 	PG_FREE_IF_COPY(input, 0);
 	PG_RETURN_FLOAT8(result);
@@ -2956,12 +2966,12 @@ ST_MinimumClearanceLine(PG_FUNCTION_ARGS)
 	srid = gserialized_get_srid(input);
 	input_geos = POSTGIS2GEOS(input);
 	if (!input_geos)
-		HANDLE_GEOS_ERROR("Geometry could not be converted to GEOS");
+		return handle_geos_error(fcinfo, "Geometry could not be converted to GEOS");
 
 	result_geos = GEOSMinimumClearanceLine_r(lwgeom_geos_context(), input_geos);
 	GEOSGeom_destroy_r(lwgeom_geos_context(), input_geos);
 	if (!result_geos)
-		HANDLE_GEOS_ERROR("Error computing minimum clearance");
+		return handle_geos_error(fcinfo, "Error computing minimum clearance");
 
 	GEOSSetSRID_r(lwgeom_geos_context(), result_geos, srid);
 	result = GEOS2POSTGIS(result_geos, LW_FALSE);
@@ -2993,12 +3003,12 @@ ST_OrientedEnvelope(PG_FUNCTION_ARGS)
 	srid = gserialized_get_srid(input);
 	input_geos = POSTGIS2GEOS(input);
 	if (!input_geos)
-		HANDLE_GEOS_ERROR("Geometry could not be converted to GEOS");
+		return handle_geos_error(fcinfo, "Geometry could not be converted to GEOS");
 
 	result_geos = GEOSMinimumRotatedRectangle_r(lwgeom_geos_context(), input_geos);
 	GEOSGeom_destroy_r(lwgeom_geos_context(), input_geos);
 	if (!result_geos)
-		HANDLE_GEOS_ERROR("Error computing oriented envelope");
+		return handle_geos_error(fcinfo, "Error computing oriented envelope");
 
 	GEOSSetSRID_r(lwgeom_geos_context(), result_geos, srid);
 	result = GEOS2POSTGIS(result_geos, LW_FALSE);
@@ -3048,19 +3058,28 @@ LWGEOM_dfullywithin(PG_FUNCTION_ARGS)
 	lwgeom_free(lwg1);
 	lwgeom_free(lwg2);
 	if (!(geos1 && geos2))
-		HANDLE_GEOS_ERROR("Geometry could not be converted to GEOS");
+	{
+		if (geos1)
+			GEOSGeom_destroy_r(lwgeom_geos_context(), geos1);
+		if (geos2)
+			GEOSGeom_destroy_r(lwgeom_geos_context(), geos2);
+		return handle_geos_error(fcinfo, "Geometry could not be converted to GEOS");
+	}
 
 	buffer1 = GEOSBuffer_r(lwgeom_geos_context(), geos1, radius, 16);
 	GEOSGeom_destroy_r(lwgeom_geos_context(), geos1);
 	if (!(buffer1))
-		HANDLE_GEOS_ERROR("Buffer operation failed");
+	{
+		GEOSGeom_destroy_r(lwgeom_geos_context(), geos2);
+		return handle_geos_error(fcinfo, "Buffer operation failed");
+	}
 
 	contained = GEOSCovers_r(lwgeom_geos_context(), buffer1, geos2);
 	GEOSGeom_destroy_r(lwgeom_geos_context(), buffer1);
 	GEOSGeom_destroy_r(lwgeom_geos_context(), geos2);
 
 	if (contained == 2)
-		HANDLE_GEOS_ERROR("GEOSCovers");
+		return handle_geos_error(fcinfo, "GEOSCovers");
 
 	PG_FREE_IF_COPY(geom1, 0);
 	PG_FREE_IF_COPY(geom2, 1);

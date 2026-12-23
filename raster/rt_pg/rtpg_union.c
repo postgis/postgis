@@ -1815,6 +1815,228 @@ rtpg_union_same_nodata(bool h1, double nd1, bool h2, double nd2)
 	return (isnan(nd1) && isnan(nd2)) || FLT_EQ(nd1, nd2);
 }
 
+static inline int64_t
+rtpg_union_read_int(const uint8_t *p, rt_pixtype pt)
+{
+	switch (pt)
+	{
+	case PT_8BSI: {
+		int8_t v;
+		memcpy(&v, p, sizeof(v));
+		return v;
+	}
+	case PT_8BUI: {
+		uint8_t v;
+		memcpy(&v, p, sizeof(v));
+		return v;
+	}
+	case PT_16BSI: {
+		int16_t v;
+		memcpy(&v, p, sizeof(v));
+		return v;
+	}
+	case PT_16BUI: {
+		uint16_t v;
+		memcpy(&v, p, sizeof(v));
+		return v;
+	}
+	case PT_32BSI: {
+		int32_t v;
+		memcpy(&v, p, sizeof(v));
+		return v;
+	}
+	case PT_32BUI: {
+		uint32_t v;
+		memcpy(&v, p, sizeof(v));
+		return v;
+	}
+	default:
+		return 0;
+	}
+}
+
+static inline void
+rtpg_union_write_int(uint8_t *p, rt_pixtype pt, int64_t val)
+{
+	switch (pt)
+	{
+	case PT_8BSI: {
+		int8_t v = (int8_t)val;
+		memcpy(p, &v, sizeof(v));
+		break;
+	}
+	case PT_8BUI: {
+		uint8_t v = (uint8_t)val;
+		memcpy(p, &v, sizeof(v));
+		break;
+	}
+	case PT_16BSI: {
+		int16_t v = (int16_t)val;
+		memcpy(p, &v, sizeof(v));
+		break;
+	}
+	case PT_16BUI: {
+		uint16_t v = (uint16_t)val;
+		memcpy(p, &v, sizeof(v));
+		break;
+	}
+	case PT_32BSI: {
+		int32_t v = (int32_t)val;
+		memcpy(p, &v, sizeof(v));
+		break;
+	}
+	case PT_32BUI: {
+		uint32_t v = (uint32_t)val;
+		memcpy(p, &v, sizeof(v));
+		break;
+	}
+	default:
+		break;
+	}
+}
+
+static inline int64_t
+rtpg_union_cast_int_nodata(double nd, rt_pixtype pt)
+{
+	long long nd_ll = llround(nd);
+	switch (pt)
+	{
+	case PT_8BSI:
+		return (int8_t)nd_ll;
+	case PT_8BUI:
+		return (uint8_t)nd_ll;
+	case PT_16BSI:
+		return (int16_t)nd_ll;
+	case PT_16BUI:
+		return (uint16_t)nd_ll;
+	case PT_32BSI:
+		return (int32_t)nd_ll;
+	case PT_32BUI:
+		return (uint32_t)nd_ll;
+	default:
+		return 0;
+	}
+}
+
+static inline void
+rtpg_union_merge_int_row(uint8_t *drow,
+			 const uint8_t *srow,
+			 uint16_t width,
+			 rtpg_union_type utype,
+			 bool h1,
+			 bool h2,
+			 double nd1,
+			 rt_pixtype pt)
+{
+	size_t elem_sz = (size_t)rt_pixtype_size(pt);
+	int64_t ndv = rtpg_union_cast_int_nodata(nd1, pt);
+
+	for (uint16_t x = 0; x < width; x++)
+	{
+		size_t off = (size_t)x * elem_sz;
+		int64_t sv = rtpg_union_read_int(srow + off, pt);
+		int64_t dv;
+
+		if (h2 && sv == ndv)
+			continue;
+
+		dv = rtpg_union_read_int(drow + off, pt);
+		if (utype == UT_LAST)
+			dv = sv;
+		else if (utype == UT_FIRST)
+		{
+			if (h1 && dv == ndv)
+				dv = sv;
+			else
+				continue;
+		}
+		else if (utype == UT_MIN)
+			dv = (h1 && dv == ndv) || sv < dv ? sv : dv;
+		else if (utype == UT_MAX)
+			dv = (h1 && dv == ndv) || sv > dv ? sv : dv;
+
+		rtpg_union_write_int(drow + off, pt, dv);
+	}
+}
+
+static inline bool
+rtpg_union_merge_flt_row(uint8_t *drow,
+			 const uint8_t *srow,
+			 uint16_t width,
+			 rtpg_union_type utype,
+			 bool h1,
+			 bool h2,
+			 double nd1,
+			 bool is_f64)
+{
+	bool nd_nan = h1 && isnan(nd1);
+	size_t elem_sz = is_f64 ? sizeof(double) : sizeof(float);
+
+	for (uint16_t x = 0; x < width; x++)
+	{
+		size_t off = (size_t)x * elem_sz;
+		double sv, dv;
+		bool s_is_nd, d_is_nd;
+
+		if (is_f64)
+			memcpy(&sv, srow + off, sizeof(double));
+		else
+		{
+			float f;
+			memcpy(&f, srow + off, sizeof(float));
+			sv = (double)f;
+		}
+		s_is_nd = h2 && (nd_nan ? isnan(sv) : FLT_EQ(sv, nd1));
+		if (s_is_nd)
+			continue;
+
+		if (is_f64)
+			memcpy(&dv, drow + off, sizeof(double));
+		else
+		{
+			float f;
+			memcpy(&f, drow + off, sizeof(float));
+			dv = (double)f;
+		}
+		d_is_nd = h1 && (nd_nan ? isnan(dv) : FLT_EQ(dv, nd1));
+
+		if (utype == UT_SUM)
+		{
+			if (d_is_nd)
+				dv = sv;
+			else
+			{
+				double sum = dv + sv;
+				if ((isinf(sum) && isfinite(dv) && isfinite(sv)) || (h1 && FLT_EQ(sum, nd1)))
+					return false;
+				dv = sum;
+			}
+		}
+		else if (utype == UT_LAST)
+			dv = sv;
+		else if (utype == UT_FIRST)
+		{
+			if (d_is_nd)
+				dv = sv;
+			else
+				continue;
+		}
+		else if (utype == UT_MIN)
+			dv = d_is_nd ? sv : float8_min(dv, sv);
+		else if (utype == UT_MAX)
+			dv = d_is_nd ? sv : float8_max(dv, sv);
+
+		if (is_f64)
+			memcpy(drow + off, &dv, sizeof(double));
+		else
+		{
+			float f = (float)dv;
+			memcpy(drow + off, &f, sizeof(float));
+		}
+	}
+	return true;
+}
+
 static bool
 rtpg_union_merge_aligned(rtpg_union_band_arg b1,
 			 uint32_t j,
@@ -1939,81 +2161,6 @@ rtpg_union_merge_aligned(rtpg_union_band_arg b1,
 				continue;
 			}
 
-#define UNION_MERGE_INT_ROW(CTYPE, ND_CAST) \
-	do \
-	{ \
-		CTYPE ndv = (CTYPE)(ND_CAST); \
-		for (uint16_t x = 0; x < w2_w; x++) \
-		{ \
-			CTYPE dv, sv; \
-			memcpy(&sv, srow + (size_t)x * sizeof(CTYPE), sizeof(CTYPE)); \
-			if (h2 && sv == ndv) \
-				continue; \
-			memcpy(&dv, drow + (size_t)x * sizeof(CTYPE), sizeof(CTYPE)); \
-			if (utype == UT_LAST) \
-				dv = sv; \
-			else if (utype == UT_FIRST) \
-			{ \
-				if (h1 && dv == ndv) \
-					dv = sv; \
-				else \
-					continue; \
-			} \
-			else if (utype == UT_MIN) \
-				dv = (h1 && dv == ndv) || sv < dv ? sv : dv; \
-			else if (utype == UT_MAX) \
-				dv = (h1 && dv == ndv) || sv > dv ? sv : dv; \
-			memcpy(drow + (size_t)x * sizeof(CTYPE), &dv, sizeof(CTYPE)); \
-		} \
-	} while (0)
-
-#define UNION_MERGE_FLT_ROW(CTYPE) \
-	do \
-	{ \
-		bool nd_nan = h1 && isnan(nd1); \
-		for (uint16_t x = 0; x < w2_w; x++) \
-		{ \
-			CTYPE dv, sv; \
-			bool d_is_nd, s_is_nd; \
-			memcpy(&sv, srow + (size_t)x * sizeof(CTYPE), sizeof(CTYPE)); \
-			s_is_nd = h2 && (nd_nan ? isnan((double)sv) : FLT_EQ((double)sv, nd1)); \
-			if (s_is_nd) \
-				continue; \
-			memcpy(&dv, drow + (size_t)x * sizeof(CTYPE), sizeof(CTYPE)); \
-			d_is_nd = h1 && (nd_nan ? isnan((double)dv) : FLT_EQ((double)dv, nd1)); \
-			if (utype == UT_SUM) \
-			{ \
-				if (d_is_nd) \
-					dv = sv; \
-				else \
-				{ \
-					double sum = (double)dv + (double)sv; \
-					if ((isinf(sum) && isfinite((double)dv) && isfinite((double)sv)) || \
-					    (h1 && FLT_EQ(sum, nd1))) \
-					{ \
-						rtpg_union_destroy_raster(dst); \
-						return false; \
-					} \
-					dv = (CTYPE)sum; \
-				} \
-			} \
-			else if (utype == UT_LAST) \
-				dv = sv; \
-			else if (utype == UT_FIRST) \
-			{ \
-				if (d_is_nd) \
-					dv = sv; \
-				else \
-					continue; \
-			} \
-			else if (utype == UT_MIN) \
-				dv = d_is_nd ? sv : (CTYPE)float8_min((double)dv, (double)sv); \
-			else if (utype == UT_MAX) \
-				dv = d_is_nd ? sv : (CTYPE)float8_max((double)dv, (double)sv); \
-			memcpy(drow + (size_t)x * sizeof(CTYPE), &dv, sizeof(CTYPE)); \
-		} \
-	} while (0)
-
 			if (utype == UT_COUNT)
 			{
 				for (uint16_t x = 0; x < w2_w; x++)
@@ -2032,28 +2179,38 @@ rtpg_union_merge_aligned(rtpg_union_band_arg b1,
 				switch (pt1)
 				{
 				case PT_8BSI:
-					UNION_MERGE_INT_ROW(int8_t, llround(nd1));
+					rtpg_union_merge_int_row(drow, srow, w2_w, utype, h1, h2, nd1, PT_8BSI);
 					break;
 				case PT_8BUI:
-					UNION_MERGE_INT_ROW(uint8_t, llround(nd1));
+					rtpg_union_merge_int_row(drow, srow, w2_w, utype, h1, h2, nd1, PT_8BUI);
 					break;
 				case PT_16BSI:
-					UNION_MERGE_INT_ROW(int16_t, llround(nd1));
+					rtpg_union_merge_int_row(drow, srow, w2_w, utype, h1, h2, nd1, PT_16BSI);
 					break;
 				case PT_16BUI:
-					UNION_MERGE_INT_ROW(uint16_t, llround(nd1));
+					rtpg_union_merge_int_row(drow, srow, w2_w, utype, h1, h2, nd1, PT_16BUI);
 					break;
 				case PT_32BSI:
-					UNION_MERGE_INT_ROW(int32_t, llround(nd1));
+					rtpg_union_merge_int_row(drow, srow, w2_w, utype, h1, h2, nd1, PT_32BSI);
 					break;
 				case PT_32BUI:
-					UNION_MERGE_INT_ROW(uint32_t, llround(nd1));
+					rtpg_union_merge_int_row(drow, srow, w2_w, utype, h1, h2, nd1, PT_32BUI);
 					break;
 				case PT_32BF:
-					UNION_MERGE_FLT_ROW(float);
+					if (!rtpg_union_merge_flt_row(drow, srow, w2_w, utype, h1, h2, nd1, false))
+					{
+						if (!reuserast)
+							rtpg_union_destroy_raster(dst);
+						return false;
+					}
 					break;
 				case PT_64BF:
-					UNION_MERGE_FLT_ROW(double);
+					if (!rtpg_union_merge_flt_row(drow, srow, w2_w, utype, h1, h2, nd1, true))
+					{
+						if (!reuserast)
+							rtpg_union_destroy_raster(dst);
+						return false;
+					}
 					break;
 				default:
 					if (!reuserast)
@@ -2061,8 +2218,6 @@ rtpg_union_merge_aligned(rtpg_union_band_arg b1,
 					return false;
 				}
 			}
-#undef UNION_MERGE_INT_ROW
-#undef UNION_MERGE_FLT_ROW
 		}
 	}
 

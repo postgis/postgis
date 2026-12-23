@@ -846,9 +846,15 @@ test_lwpoint_to_latlon_bad_formats(void)
 
 char result[OUT_DOUBLE_BUFFER_SIZE] = {0};
 
+static inline void
+assert_lwprint_equal(double d, int precision, const char *expected, const char *file, int line)
+{
+	lwprint_double(d, precision, result);
+	assert_string_equal(result, expected, file, line);
+}
+
 #define assert_lwprint_equal(d, precision, expected) \
-	lwprint_double((d), (precision), result); \
-	ASSERT_STRING_EQUAL(result, (expected));
+	assert_lwprint_equal((d), (precision), (expected), __FILE__, __LINE__)
 
 static void
 test_lwprint(void)
@@ -947,9 +953,9 @@ test_lwprint(void)
 	assert_lwprint_equal(2.05, 1, "2");
 	assert_lwprint_equal(2.005, 2, "2");
 
-	for (int i = 0; i < 15; i++)
+	for (int i = 0; i < 16; i++)
 		assert_lwprint_equal(-0.99999999999999988898, i, "-1");
-	for (int i = 15; i < 20; i++)
+	for (int i = 16; i < 20; i++)
 		assert_lwprint_equal(-0.99999999999999988898, i, "-0.9999999999999999");
 
 	for (int i = 0; i < 16; i++)
@@ -1086,13 +1092,21 @@ test_lwprint(void)
 	assert_lwprint_equal(2.9802322387695312E-8, OUT_MAX_DIGITS, "0.000000029802322387695312"); /* Trailing zeros */
 }
 
-/* Macro to test roundtrip of lwprint_double when using enough precision digits (OUT_MAX_DIGITS) */
-#define assert_lwprint_roundtrip(d) \
-	{ \
-		char s[OUT_DOUBLE_BUFFER_SIZE] = {0}; \
-		lwprint_double(d, OUT_MAX_DIGITS, s); \
-		ASSERT_DOUBLE_EQUAL(atof(s), d); \
-	}
+/* Helper to test roundtrip of lwprint_double when using enough precision digits (OUT_MAX_DIGITS) */
+static inline void
+cu_assert_lwprint_roundtrip(double d, const char *file, int line)
+{
+	char s[OUT_DOUBLE_BUFFER_SIZE] = {0};
+	double parsed;
+
+	lwprint_double(d, OUT_MAX_DIGITS, s);
+	parsed = atof(s);
+	if (parsed != d)
+		fprintf(stderr, "[%s:%d]\n Expected: %g\n Obtained: %g\n", file, line, d, parsed);
+	CU_assertImplementation(parsed == d, line, "assert_lwprint_roundtrip", file, NULL, CU_FALSE);
+}
+
+#define assert_lwprint_roundtrip(d) cu_assert_lwprint_roundtrip((d), __FILE__, __LINE__)
 
 static void
 test_lwprint_roundtrip(void)
