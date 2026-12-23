@@ -4343,16 +4343,7 @@ main(int argc, char **argv)
 			config->quoteident = 1;
 		}
 		/* create index */
-		else if (CSEQUAL(argv[argit], "-I"))
-		{
-			if (!loader_action_set_create_mode(
-				&config->actions.create_index, &config->actions.create_index_set, LOADER_CREATE_ALWAYS))
-			{
-				rterror(_("--create-index was specified with conflicting creation semantics"));
-				exit_config_error(config);
-			}
-		}
-		else if (CSEQUAL(argv[argit], "--create-index"))
+		else if (CSEQUAL(argv[argit], "-I") || CSEQUAL(argv[argit], "--create-index"))
 		{
 			if (!loader_action_set_create_mode(
 				&config->actions.create_index, &config->actions.create_index_set, LOADER_CREATE_ALWAYS))
@@ -4376,11 +4367,7 @@ main(int argc, char **argv)
 			config->actions.analyze = 1;
 		}
 		/* set constraints */
-		else if (CSEQUAL(argv[argit], "-C"))
-		{
-			config->actions.add_constraints = 1;
-		}
-		else if (CSEQUAL(argv[argit], "--add-constraints"))
+		else if (CSEQUAL(argv[argit], "-C") || CSEQUAL(argv[argit], "--add-constraints"))
 		{
 			config->actions.add_constraints = 1;
 		}
@@ -4458,11 +4445,7 @@ main(int argc, char **argv)
 			}
 		}
 		/* transaction */
-		else if (CSEQUAL(argv[argit], "-e"))
-		{
-			config->transaction = 0;
-		}
-		else if (CSEQUAL(argv[argit], "--no-transaction"))
+		else if (CSEQUAL(argv[argit], "-e") || CSEQUAL(argv[argit], "--no-transaction"))
 		{
 			config->transaction = 0;
 		}

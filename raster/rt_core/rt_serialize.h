@@ -149,6 +149,7 @@ void
 write_float64(uint8_t** to, uint8_t littleEndian, double v);
 */
 
+bool rt_serialize_read_nodata(const uint8_t **ptr, rt_pixtype pixtype, uint8_t littleEndian, double *out);
 bool rt_serialize_write_nodata(uint8_t **to, rt_pixtype pixtype, double nodataval);
 
 #endif /* RT_SERIALIZE_H_INCLUDED */

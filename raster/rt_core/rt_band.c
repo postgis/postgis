@@ -2266,64 +2266,18 @@ rt_band_corrected_clamped_value(rt_band band, double val, double *newval, bool *
 		*newval = !band->nodataval;
 		break;
 	case PT_2BUI:
-		if (rt_util_clamp_to_2BUI(val) == rt_util_clamp_to_2BUI(minval))
-			(*newval)++;
-		else
-			(*newval)--;
-		break;
 	case PT_4BUI:
-		if (rt_util_clamp_to_4BUI(val) == rt_util_clamp_to_4BUI(minval))
-			(*newval)++;
-		else
-			(*newval)--;
-		break;
 	case PT_8BSI:
-		if (rt_util_clamp_to_8BSI(val) == rt_util_clamp_to_8BSI(minval))
-			(*newval)++;
-		else
-			(*newval)--;
-		break;
 	case PT_8BUI:
-		if (rt_util_clamp_to_8BUI(val) == rt_util_clamp_to_8BUI(minval))
-			(*newval)++;
-		else
-			(*newval)--;
-		break;
 	case PT_16BSI:
-		if (rt_util_clamp_to_16BSI(val) == rt_util_clamp_to_16BSI(minval))
-			(*newval)++;
-		else
-			(*newval)--;
-		break;
 	case PT_16BUI:
-		if (rt_util_clamp_to_16BUI(val) == rt_util_clamp_to_16BUI(minval))
-			(*newval)++;
-		else
-			(*newval)--;
-		break;
 	case PT_32BSI:
-		if (rt_util_clamp_to_32BSI(val) == rt_util_clamp_to_32BSI(minval))
-			(*newval)++;
-		else
-			(*newval)--;
-		break;
 	case PT_32BUI:
-		if (rt_util_clamp_to_32BUI(val) == rt_util_clamp_to_32BUI(minval))
-			(*newval)++;
-		else
-			(*newval)--;
+		*newval += rt_pixtype_compare_clamped_values(band->pixtype, val, minval) ? 1 : -1;
 		break;
 	case PT_16BF:
-		if (FLT_EQ(rt_util_clamp_to_16F(val), rt_util_clamp_to_16F(minval)))
-			*newval += FLT_EPSILON;
-		else
-			*newval -= FLT_EPSILON;
-		break;
 	case PT_32BF:
-		if (FLT_EQ(rt_util_clamp_to_32F(val), rt_util_clamp_to_32F(minval)))
-			*newval += FLT_EPSILON;
-		else
-			*newval -= FLT_EPSILON;
+		*newval += rt_pixtype_compare_clamped_values(band->pixtype, val, minval) ? FLT_EPSILON : -FLT_EPSILON;
 		break;
 	case PT_64BF:
 		break;

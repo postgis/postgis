@@ -101,7 +101,6 @@ SELECT _postgis_drop_function_by_signature('_st_count(text, text, integer, boole
 SELECT _postgis_drop_function_by_signature('st_count(text, text, int, boolean)', 'xxx');
 SELECT _postgis_drop_function_by_signature('st_count(text, text, boolean)', 'xxx');
 SELECT _postgis_drop_function_by_signature('st_approxcount(text, text, int, boolean, double precision)', 'xxx');
-SELECT _postgis_drop_function_by_signature('st_approxcount(text, text, int, boolean, double precision)', 'xxx');
 SELECT _postgis_drop_function_by_signature('st_approxcount(text, text, int, double precision)', 'xxx');
 SELECT _postgis_drop_function_by_signature('st_approxcount(text, text, boolean, double precision)', 'xxx');
 SELECT _postgis_drop_function_by_signature('st_approxcount(text, text, double precision)', 'xxx');

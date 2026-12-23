@@ -128,8 +128,6 @@ struct rtpg_union_arg_t {
 static void
 rtpg_union_arg_destroy(rtpg_union_arg arg)
 {
-	int k = 0;
-
 	if (arg->bandarg != NULL)
 	{
 		for (uint32_t i = 0; i < arg->numband; i++)
@@ -139,14 +137,7 @@ rtpg_union_arg_destroy(rtpg_union_arg arg)
 				continue;
 
 			for (uint32_t j = 0; j < arg->bandarg[i].numraster; j++)
-			{
-				if (arg->bandarg[i].raster[j] == NULL)
-					continue;
-
-				for (k = rt_raster_get_num_bands(arg->bandarg[i].raster[j]) - 1; k >= 0; k--)
-					rt_band_destroy(rt_raster_get_band(arg->bandarg[i].raster[j], k));
-				rt_raster_destroy(arg->bandarg[i].raster[j]);
-			}
+				rt_raster_destroy_with_bands(arg->bandarg[i].raster[j]);
 
 			pfree(arg->bandarg[i].raster);
 		}
@@ -710,8 +701,6 @@ RASTER_union_transfn(PG_FUNCTION_ARGS)
 	int nargs = 0;
 	double _offset[4] = {0.};
 	int nbnodata = 0; /* 1 if adding bands */
-
-	int k = 0;
 
 	rt_iterator itrset;
 	char *utypename = NULL;
@@ -1416,12 +1405,8 @@ RASTER_union_transfn(PG_FUNCTION_ARGS)
 				rt_raster_destroy(iraster);
 
 			/* replace working raster */
-			if (iwr->bandarg[i].raster[j] != NULL && !reuserast)
-			{
-				for (k = rt_raster_get_num_bands(iwr->bandarg[i].raster[j]) - 1; k >= 0; k--)
-					rt_band_destroy(rt_raster_get_band(iwr->bandarg[i].raster[j], k));
-				rt_raster_destroy(iwr->bandarg[i].raster[j]);
-			}
+			if (!reuserast)
+				rt_raster_destroy_with_bands(iwr->bandarg[i].raster[j]);
 			iwr->bandarg[i].raster[j] = _raster;
 		}
 	}
@@ -1566,16 +1551,6 @@ RASTER_union_finalfn(PG_FUNCTION_ARGS)
 
 	SET_VARSIZE(pgraster, pgraster->size);
 	PG_RETURN_POINTER(pgraster);
-}
-
-static void
-rtpg_union_destroy_raster(rt_raster rast)
-{
-	if (!rast)
-		return;
-	for (int k = rt_raster_get_num_bands(rast) - 1; k >= 0; k--)
-		rt_band_destroy(rt_raster_get_band(rast, k));
-	rt_raster_destroy(rast);
 }
 
 static rt_raster
@@ -1791,7 +1766,7 @@ RASTER_union_deserialfn(PG_FUNCTION_ARGS)
 						elog(ERROR, "RASTER_union_deserialfn: Could not deserialize raster");
 					}
 					b->raster[j] = rtpg_union_raster_clone(raw);
-					rtpg_union_destroy_raster(raw);
+					rt_raster_destroy_with_bands(raw);
 					pfree(pgr);
 				}
 			}
@@ -2200,7 +2175,7 @@ rtpg_union_merge_aligned(rtpg_union_band_arg b1,
 					if (!rtpg_union_merge_flt_row(drow, srow, w2_w, utype, h1, h2, nd1, false))
 					{
 						if (!reuserast)
-							rtpg_union_destroy_raster(dst);
+							rt_raster_destroy_with_bands(dst);
 						return false;
 					}
 					break;
@@ -2208,13 +2183,13 @@ rtpg_union_merge_aligned(rtpg_union_band_arg b1,
 					if (!rtpg_union_merge_flt_row(drow, srow, w2_w, utype, h1, h2, nd1, true))
 					{
 						if (!reuserast)
-							rtpg_union_destroy_raster(dst);
+							rt_raster_destroy_with_bands(dst);
 						return false;
 					}
 					break;
 				default:
 					if (!reuserast)
-						rtpg_union_destroy_raster(dst);
+						rt_raster_destroy_with_bands(dst);
 					return false;
 				}
 			}
@@ -2226,7 +2201,7 @@ rtpg_union_merge_aligned(rtpg_union_band_arg b1,
 
 	if (!reuserast)
 	{
-		rtpg_union_destroy_raster(w1);
+		rt_raster_destroy_with_bands(w1);
 		b1->raster[j] = dst;
 	}
 	return true;
@@ -2258,7 +2233,7 @@ rtpg_union_merge_working(rt_iterator itrset,
 
 	if (empty1)
 	{
-		rtpg_union_destroy_raster(w1);
+		rt_raster_destroy_with_bands(w1);
 		b1->raster[j] = rtpg_union_raster_clone(w2);
 		if (utype == UT_SUM)
 		{
@@ -2338,7 +2313,7 @@ rtpg_union_merge_working(rt_iterator itrset,
 		itrset, b1, utype, pixtype, hasnodata, nodataval, &copy_lines, true, scaled_b, &_raster))
 		elog(ERROR, "RASTER_union_combinefn: Could not combine working rasters");
 
-	rtpg_union_destroy_raster(w1);
+	rt_raster_destroy_with_bands(w1);
 	b1->raster[j] = _raster;
 }
 
