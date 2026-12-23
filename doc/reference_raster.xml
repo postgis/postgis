@@ -12764,7 +12764,7 @@ END;</programlisting>
                             <term><varname>callbackfunc</varname></term>
                             <listitem>
                                 <para>
-                                    The <varname>callbackfunc</varname> parameter must be the name and signature of an SQL or PL/pgSQL function, cast to a regprocedure. An example PL/pgSQL function example is:
+                                    The <varname>callbackfunc</varname> parameter must be the name and signature of a PostgreSQL function (for example in SQL, PL/pgSQL, or another procedural language such as PL/V8), cast to a <type>regprocedure</type>. An example PL/pgSQL function is:
                                 </para>
                                     <programlisting language="sql">
 CREATE OR REPLACE FUNCTION sample_callbackfunc(value double precision[][][], pos integer[][], VARIADIC userargs text[])
@@ -13224,7 +13224,10 @@ WHERE t1.rid = 1
                         <xref linkend="RT_ST_Circle"/>,
                         <xref linkend="RT_ST_Annulus"/>,
                         <xref linkend="RT_ST_Wedge"/>,
-                        <xref linkend="RT_ST_MapAlgebra_expr"/>
+                        <xref linkend="RT_ST_MapAlgebra_expr"/>,
+                        <xref linkend="RT_Raster_MapAlgebra_Reclass_Rendering"/>,
+                        <xref linkend="RT_PLPGSQL_MapAlgebra"/>,
+                        <xref linkend="RT_PLV8_MapAlgebra"/>
                     </para>
                 </refsection>
 

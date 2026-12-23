@@ -867,3 +867,270 @@ SELECT ST_BandPixelType(
 );
 
 DROP FUNCTION raster_mapalgebra_empty_input(double precision, double precision, integer[], text[]);
+
+-- PR !1534: Test the documented PL/pgSQL scaling callback directly across
+-- genuine NODATA, valid zero, NaN, fractional sentinels, rounding ties,
+-- overflow, underflow, and saturated values.
+CREATE FUNCTION pg_temp.plpgsql_scale_pixel(
+	value double precision[][][],
+	positions integer[][],
+	VARIADIC userargs text[]
+)
+RETURNS double precision
+AS $$
+DECLARE
+	pixel double precision := value[1][1][1];
+	factor double precision := COALESCE(userargs[1]::double precision, 1);
+	raw_nodata double precision := userargs[2]::double precision;
+	nodata double precision;
+	scaled double precision;
+BEGIN
+	IF pixel IS NULL THEN
+		RETURN NULL;
+	END IF;
+
+	IF raw_nodata IS NOT NULL THEN
+		nodata := CASE
+			WHEN raw_nodata = 'NaN'::double precision THEN 0
+			ELSE trunc(greatest(0::double precision, least(255::double precision, raw_nodata)))
+		END;
+	END IF;
+
+	IF pixel = 'NaN'::double precision OR factor = 'NaN'::double precision OR pixel = 0 OR factor = 0 THEN
+		scaled := 0;
+	ELSIF abs(pixel) = 'Infinity'::double precision OR abs(factor) = 'Infinity'::double precision
+	   OR (abs(factor) > 1.0 AND abs(pixel) > 1000.0 / abs(factor)) THEN
+		scaled := CASE WHEN (pixel > 0) = (factor > 0) THEN 255 ELSE 0 END;
+	ELSIF (abs(pixel) < 1e-100 AND abs(factor) < 1e90)
+	   OR (abs(factor) < 1e-100 AND abs(pixel) < 1e90) THEN
+		scaled := 0;
+	ELSE
+		scaled := greatest(0::double precision, least(255::double precision, round(pixel * factor)));
+	END IF;
+
+	IF nodata IS NOT NULL AND scaled = nodata THEN
+		scaled := CASE WHEN nodata < 255 THEN nodata + 1 ELSE 254 END;
+	END IF;
+
+	RETURN scaled;
+END;
+$$ LANGUAGE plpgsql IMMUTABLE;
+
+CREATE TEMP TABLE pr1534_scale_cases AS
+SELECT 'a_nodata_-32768'::text AS label, '1.5'::text AS factor,
+	pg_temp.strip(ARRAY[-32768, 0, 3, 200]::float8[], 0, -32768, '16BSI') AS rast,
+	ARRAY[[NULL, 1, 5, 255]]::double precision[][] AS expected_js
+UNION ALL
+SELECT 'b_nodata_300'::text, '1.5'::text,
+	pg_temp.strip(ARRAY[300, 0, 3, 200]::float8[], 0, 300, '16BSI'),
+	ARRAY[[NULL, 0, 5, 254]]::double precision[][]
+UNION ALL
+SELECT 'c_nodata_frac'::text, '1.5'::text,
+	pg_temp.strip(ARRAY[9.999999999999998::float8, 0, 3, 6, 200]::float8[], 0, 9.999999999999998::float8, '64BF'),
+	ARRAY[[NULL, 0, 5, 10, 255]]::double precision[][]
+UNION ALL
+SELECT 'd_nodata_neg_nan_sample'::text, '1.5'::text,
+	pg_temp.strip(ARRAY[-32768, 'NaN'::float8, 0, 3, 200]::float8[], 0, -32768, '64BF'),
+	ARRAY[[NULL, 1, 1, 5, 255]]::double precision[][]
+UNION ALL
+SELECT 'e_nodata_nan_sentinel'::text, '1.5'::text,
+	pg_temp.strip(ARRAY['NaN'::float8, 0, 3, 200]::float8[], 0, 'NaN'::float8, '64BF'),
+	ARRAY[[NULL, 1, 5, 255]]::double precision[][]
+UNION ALL
+SELECT 'f_nodata_absent'::text, '1.5'::text,
+	pg_temp.strip(ARRAY['NaN'::float8, 0, 3, 200]::float8[], 0, NULL, '64BF'),
+	ARRAY[[0, 0, 5, 255]]::double precision[][]
+UNION ALL
+SELECT 'g_overflow_and_subhalf'::text, '1.5'::text,
+	pg_temp.strip(ARRAY[-32768, 1.5e308::float8, -1.5e308::float8]::float8[], 0, -32768, '64BF'),
+	ARRAY[[NULL, 255, 1]]::double precision[][]
+UNION ALL
+SELECT 'h_subhalf_unit_factor'::text, '1'::text,
+	pg_temp.strip(ARRAY[10, 0.49999999999999994::float8, 0.5::float8, 1.5::float8, 1.5e308::float8]::float8[], 0, 10, '64BF'),
+	ARRAY[[NULL, 0, 1, 2, 255]]::double precision[][]
+UNION ALL
+SELECT 'i_underflow'::text, '1e-200'::text,
+	pg_temp.strip(ARRAY[-32768, 1e-200::float8, 0, 1e200::float8]::float8[], 0, -32768, '64BF'),
+	ARRAY[[NULL, 1, 1, 1]]::double precision[][];
+
+WITH scaled AS (
+	SELECT label,
+		ST_MapAlgebra(
+			rast, 1,
+			'pg_temp.plpgsql_scale_pixel(double precision[], integer[], text[])'::regprocedure,
+			'8BUI', 'FIRST', NULL, 0, 0,
+			factor,
+			(
+				SELECT CASE
+					WHEN nd IS NULL THEN NULL
+					WHEN nd = 'NaN'::double precision THEN '0'
+					ELSE trunc(greatest(0::double precision, least(255::double precision, nd)))::int::text
+				END
+				FROM ST_BandNoDataValue(rast, 1) AS nd
+			)
+		) AS rast
+	FROM pg_temp.pr1534_scale_cases
+)
+SELECT label,
+	ST_BandPixelType(rast, 1),
+	ST_BandNoDataValue(rast, 1),
+	ST_Count(rast, 1),
+	ST_DumpValues(rast, 1)
+FROM scaled
+ORDER BY label;
+
+-- Optional PL/V8 check: run only if plv8 is already installed and usable by this role.
+DO $$
+DECLARE
+	can_plv8 boolean;
+	mismatch text;
+BEGIN
+	SELECT EXISTS (
+		SELECT 1
+		FROM pg_catalog.pg_language
+		WHERE lanname = 'plv8'
+		  AND pg_catalog.has_language_privilege(oid, 'USAGE')
+	) INTO can_plv8;
+
+	IF NOT can_plv8 THEN
+		RETURN;
+	END IF;
+
+	EXECUTE $fn$
+		CREATE FUNCTION pg_temp.plv8_scale_pixel_test(
+			value double precision[][][],
+			positions integer[][],
+			VARIADIC userargs text[]
+		)
+		RETURNS double precision
+		AS $js$
+			var pixel = value[0];
+			if (pixel === null) {
+				return null;
+			}
+			var factor = userargs && userargs.length > 0 && userargs[0] !== null ? Number(userargs[0]) : 1;
+			var rawNodata = userargs && userargs.length > 1 && userargs[1] !== null ? Number(userargs[1]) : null;
+			var nodata = rawNodata === null ? null
+				: (Number.isNaN(rawNodata) ? 0 : Math.floor(Math.max(0, Math.min(255, rawNodata))));
+			var product = pixel * factor;
+			var scaled = Number.isNaN(product) ? 0 : Math.max(0, Math.min(255, Math.round(product)));
+			if (nodata !== null && scaled === nodata) {
+				scaled = nodata < 255 ? nodata + 1 : 254;
+			}
+			return scaled;
+		$js$ LANGUAGE plv8 IMMUTABLE
+	$fn$;
+
+	WITH pairs AS (
+		SELECT label,
+			(
+				SELECT CASE
+					WHEN nd IS NULL THEN NULL
+					WHEN nd = 'NaN'::double precision THEN '0'
+					ELSE trunc(greatest(0::double precision, least(255::double precision, nd)))::int::text
+				END
+				FROM ST_BandNoDataValue(rast, 1) AS nd
+			) AS clamped_nd,
+			factor,
+			rast,
+			expected_js
+		FROM pg_temp.pr1534_scale_cases
+	), cmp AS (
+		SELECT label,
+			expected_js,
+			ST_DumpValues(ST_MapAlgebra(rast, 1, 'pg_temp.plv8_scale_pixel_test(double precision[], integer[], text[])'::regprocedure, '8BUI', 'FIRST', NULL, 0, 0, factor, clamped_nd), 1) AS v8_vals
+		FROM pairs
+	)
+	SELECT format('%s: %s vs %s', label, expected_js, v8_vals)
+	INTO mismatch
+	FROM cmp
+	WHERE expected_js IS DISTINCT FROM v8_vals
+	LIMIT 1;
+
+	IF FOUND THEN
+		RAISE EXCEPTION 'PL/V8 mismatch: %', mismatch;
+	END IF;
+
+	EXECUTE 'DROP FUNCTION pg_temp.plv8_scale_pixel_test(double precision[], integer[], text[])';
+END $$;
+
+DROP TABLE pg_temp.pr1534_scale_cases;
+DROP FUNCTION pg_temp.plpgsql_scale_pixel(double precision[], integer[], text[]);
+
+-- PR !1534: Negative control verifying missing NODATA holes stay transparent and
+-- hillshade NODATA fallback + RGB values match expectations alongside valid zero.
+WITH src AS (
+	SELECT pg_temp.strip(ARRAY[-32768, 0, 0, 20]::float8[], 0, -32768, '16BSI') AS rast
+), hs AS (
+	SELECT pg_temp.strip(ARRAY[-1, -1, 220, 220]::float8[], 0, -1, '32BF') AS rast
+), colored AS (
+	SELECT ST_ColorMap(rast, 1,
+		E'20 120 130 140 255\n 0  80  90 100 255'
+	) AS rast
+	FROM src
+), shaded AS (
+	SELECT ST_AddBand(NULL::raster, (
+		SELECT array_agg(
+			ST_SetBandNoDataValue(ST_MapAlgebra(
+				ST_Band(c.rast, ch.b), 1, h.rast, 1,
+				format('GREATEST(1, LEAST(255, round([rast1] * (%s + %s * ([rast2] / 255.0)))))', ch.a, ch.s),
+				'8BUI', 'FIRST', NULL,
+				format('GREATEST(1, LEAST(255, round([rast1] * %s)))', ch.fb)
+			), NULL)
+			ORDER BY ch.b
+		)
+		FROM (VALUES (1, 0.24, 0.92, 0.88), (2, 0.34, 0.82, 0.90), (3, 0.46, 0.68, 0.92)) AS ch(b, a, s, fb)
+	) || ST_Band(c.rast, 4), 1) AS rast
+	FROM colored c
+	CROSS JOIN hs h
+), lit AS (
+	SELECT ST_MapAlgebra(
+		d.rast, 1, h.rast, 1,
+		'GREATEST(1, LEAST(254, round(24.0 + [rast1] * 1.45 + ([rast2] - 135.0) * 0.65)))',
+		'8BUI', 'FIRST', NULL, 'GREATEST(1, LEAST(254, round(24.0 + [rast1] * 1.45 + 29.25)))'
+	) AS rast
+	FROM src d CROSS JOIN hs h
+), lit_rgba AS (
+	SELECT ST_ColorMap(rast, 1,
+		E'255 252 248 240 255\n  1  36  46  64 255'
+	) AS rast
+	FROM lit
+)
+SELECT 'hole_and_fallback_rgba',
+	ST_NumBands(s.rast),
+	ST_DumpValues(s.rast, 1),
+	ST_DumpValues(s.rast, 2),
+	ST_DumpValues(s.rast, 3),
+	ST_DumpValues(s.rast, 4),
+	ST_BandNoDataValue(l.rast, 1),
+	ST_Count(l.rast, 1),
+	ST_DumpValues(l.rast, 1),
+	ST_DumpValues(lr.rast, 1),
+	ST_DumpValues(lr.rast, 2),
+	ST_DumpValues(lr.rast, 3),
+	ST_DumpValues(lr.rast, 4)
+FROM shaded s
+CROSS JOIN lit l
+CROSS JOIN lit_rgba lr;
+
+-- PR !1534: Verify exact ST_Reclass classification interval boundaries used by
+-- the Batumi elevation zones and Minsk elevated-feature mask manual examples.
+SELECT 'reclass_boundaries',
+	ST_DumpValues(
+		ST_Reclass(
+			pg_temp.strip(ARRAY[-32768, -4000, -201, -200, -1, 0, 399, 400, 1499, 1500, 4000]::float8[], 0, -32768, '16BSI'),
+			1,
+			'[-4000--200):1, [-200-0):2, [0-400):3, [400-1500):4, [1500-4000]:5',
+			'8BUI', 0
+		),
+		1
+	) AS batumi_zones,
+	ST_DumpValues(
+		ST_Reclass(
+			pg_temp.strip(ARRAY[-32768, 0, 9, 10, 200]::float8[], 0, -32768, '16BSI'),
+			1,
+			'[0-10):0, [10-200]:255',
+			'8BUI', 1
+		),
+		1
+	) AS minsk_mask;

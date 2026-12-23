@@ -394,3 +394,14 @@ ERROR:  RASTER_nMapAlgebra: Distance for X and Y axis must be at most 65535
 NOTICE:  The two rasters provided do not have the respectively specified band indices.  Returning no band raster of correct extent
 0
 8BUI
+a_nodata_-32768|8BUI|0|3|{{NULL,1,4,255}}
+b_nodata_300|8BUI|255|3|{{NULL,0,4,254}}
+c_nodata_frac|8BUI|9|4|{{NULL,0,4,10,255}}
+d_nodata_neg_nan_sample|8BUI|0|4|{{NULL,1,1,4,255}}
+e_nodata_nan_sentinel|8BUI|0|3|{{NULL,1,4,255}}
+f_nodata_absent|8BUI||4|{{0,0,4,255}}
+g_overflow_and_subhalf|8BUI|0|2|{{NULL,255,1}}
+h_subhalf_unit_factor|8BUI|10|4|{{NULL,0,0,2,255}}
+i_underflow|8BUI|0|3|{{NULL,1,1,1}}
+hole_and_fallback_rgba|4|{{1,70,83,124}}|{{1,81,94,136}}|{{1,92,105,147}}|{{0,255,255,255}}|0|3|{{NULL,53,79,108}}|{{0,80,102,127}}|{{0,87,108,131}}|{{0,100,118,138}}|{{0,255,255,255}}
+reclass_boundaries|{{NULL,1,1,2,2,3,3,4,4,5,5}}|{{NULL,0,0,255,255}}
