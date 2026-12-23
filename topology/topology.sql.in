@@ -359,9 +359,9 @@ CREATE TYPE topology.TopoGeometry AS (
 --
 -- When used to define _simple_ TopoGeometries,
 -- element_type can be:
---  0: a node
---  1: an edge
---  2: a face
+--  1: a node
+--  2: an edge
+--  3: a face
 -- and element_id will be the node, edge or face identifier
 --
 -- When used to define _hierarchical_ TopoGeometries,
