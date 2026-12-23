@@ -614,6 +614,11 @@ typedef struct {
 	int closest_force_first_only;
 	uint32_t cosnap_removal_checks;
 	uint64_t edge_updates;
+	uint64_t edge_update_calls;
+	uint64_t edge_update_batch_sizes[4];
+	uint64_t edge_update_fail_call;
+	int edge_update_fail_ret;
+	int last_edge_update_fields;
 	uint64_t node_updates;
 } MockMaxEdgesCtx;
 
@@ -873,7 +878,14 @@ me_updateEdges(const LWT_BE_TOPOLOGY *t, const LWT_ISO_EDGE *sel, int sf, const 
 static int
 me_updateEdgesById(const LWT_BE_TOPOLOGY *t, const LWT_ISO_EDGE *edges, uint64_t numedges, int uf)
 {
+	MockMaxEdgesCtx *m = ((const MockMaxEdgesTopo *)t)->m;
 	int total = 0;
+	if (m->edge_update_calls < 4)
+		m->edge_update_batch_sizes[m->edge_update_calls] = numedges;
+	m->edge_update_calls++;
+	m->last_edge_update_fields = uf;
+	if (m->edge_update_fail_call && m->edge_update_calls == m->edge_update_fail_call)
+		return m->edge_update_fail_ret;
 	for (uint64_t i = 0; i < numedges; i++)
 		total += me_updateEdges(t, &edges[i], LWT_COL_EDGE_EDGE_ID, &edges[i], uf, NULL, 0);
 	return total;
@@ -1830,6 +1842,223 @@ test_lwt_Polygonize_robust_winding(void)
 	CU_ASSERT_EQUAL(ctx.edges[0].face_right, 0);
 	CU_ASSERT_EQUAL(ctx.edges[1].face_left, 2);
 	CU_ASSERT_EQUAL(ctx.edges[1].face_right, 1);
+	me_ctx_free(&ctx);
+}
+
+static void
+me_add_open_or_loop_edge(LWT_TOPOLOGY *topo,
+			 LWT_ELEMID node_id,
+			 LWT_ELEMID end_node_id,
+			 LWT_ELEMID edge_id,
+			 LWT_ELEMID next_left,
+			 LWT_ELEMID next_right,
+			 const char *wkt)
+{
+	LWLINE *line = (LWLINE *)lwgeom_from_text(wkt);
+	LWT_ISO_NODE nodes[2];
+	LWT_ISO_EDGE edge;
+	POINT4D p0, p1;
+	LWPOINT *start_pt;
+	CU_ASSERT_PTR_NOT_NULL_FATAL(line);
+	getPoint4d_p(line->points, 0, &p0);
+	getPoint4d_p(line->points, line->points->npoints - 1, &p1);
+	start_pt = lwpoint_make2d(SRID_UNKNOWN, p0.x, p0.y);
+
+	memset(&nodes, 0, sizeof(nodes));
+	nodes[0].node_id = node_id;
+	nodes[0].containing_face = -1;
+	nodes[0].geom = start_pt;
+	if (end_node_id == node_id)
+	{
+		CU_ASSERT_EQUAL_FATAL(me_insertNodes(topo->be_topo, &nodes[0], 1), 1);
+	}
+	else
+	{
+		LWPOINT *end_pt = lwpoint_make2d(SRID_UNKNOWN, p1.x, p1.y);
+		nodes[1].node_id = end_node_id;
+		nodes[1].containing_face = -1;
+		nodes[1].geom = end_pt;
+		CU_ASSERT_EQUAL_FATAL(me_insertNodes(topo->be_topo, nodes, 2), 1);
+		lwpoint_free(end_pt);
+	}
+	lwpoint_free(start_pt);
+
+	memset(&edge, 0, sizeof(edge));
+	edge.edge_id = edge_id;
+	edge.start_node = node_id;
+	edge.end_node = end_node_id;
+	edge.next_left = next_left;
+	edge.next_right = next_right;
+	edge.face_left = 0;
+	edge.face_right = 0;
+	edge.geom = line;
+	CU_ASSERT_EQUAL_FATAL(me_insertEdges(topo->be_topo, &edge, 1), 1);
+	lwline_free(line);
+}
+
+static void
+test_lwt_Polygonize_coalesced_updates(void)
+{
+	MockTopologyBackend backend;
+	MockMaxEdgesCtx ctx;
+	LWT_TOPOLOGY topo;
+
+	/* 1. Open isolated line: both sides belong to face 0, 1 update instead of 2 */
+	setup_mock_topology(&backend, &ctx, &topo, false);
+	me_add_open_or_loop_edge(&topo, 1, 2, 10, -10, 10, "LINESTRING(0 0,5 0)");
+	CU_ASSERT_EQUAL(lwt_Polygonize(&topo), 0);
+	CU_ASSERT_EQUAL(ctx.nfaces, 0);
+	CU_ASSERT_EQUAL(ctx.edge_updates, 1);
+	CU_ASSERT_EQUAL(ctx.edge_update_calls, 1);
+	CU_ASSERT_EQUAL(ctx.last_edge_update_fields, LWT_COL_EDGE_FACE_LEFT | LWT_COL_EDGE_FACE_RIGHT);
+	CU_ASSERT_EQUAL(ctx.edges[0].face_left, 0);
+	CU_ASSERT_EQUAL(ctx.edges[0].face_right, 0);
+	me_ctx_free(&ctx);
+
+	/* 2. Single closed CCW ring: face 1 on left, face 0 on right, 1 update */
+	setup_mock_topology(&backend, &ctx, &topo, false);
+	me_add_open_or_loop_edge(&topo, 1, 1, 10, 10, -10, "LINESTRING(0 0,10 0,10 10,0 10,0 0)");
+	CU_ASSERT_EQUAL(lwt_Polygonize(&topo), 0);
+	CU_ASSERT_EQUAL(ctx.nfaces, 1);
+	CU_ASSERT_EQUAL(ctx.edge_updates, 1);
+	CU_ASSERT_EQUAL(ctx.edge_update_calls, 1);
+	CU_ASSERT_EQUAL(ctx.last_edge_update_fields, LWT_COL_EDGE_FACE_LEFT | LWT_COL_EDGE_FACE_RIGHT);
+	CU_ASSERT_EQUAL(ctx.edges[0].face_left, 1);
+	CU_ASSERT_EQUAL(ctx.edges[0].face_right, 0);
+	me_ctx_free(&ctx);
+
+	/* 3. Nested rings: 2 edge updates instead of 4, flushed in one batch */
+	setup_mock_topology(&backend, &ctx, &topo, false);
+	me_add_open_or_loop_edge(&topo, 1, 1, 1, 1, -1, "LINESTRING(0 0,10 0,10 10,0 10,0 0)");
+	me_add_open_or_loop_edge(&topo, 2, 2, 2, 2, -2, "LINESTRING(2 2,8 2,8 8,2 8,2 2)");
+	CU_ASSERT_EQUAL(lwt_Polygonize(&topo), 0);
+	CU_ASSERT_EQUAL(ctx.nfaces, 2);
+	CU_ASSERT_EQUAL(ctx.edge_updates, 2);
+	CU_ASSERT_EQUAL(ctx.edge_update_calls, 1);
+	CU_ASSERT_EQUAL(ctx.edges[0].face_left, 1);
+	CU_ASSERT_EQUAL(ctx.edges[0].face_right, 0);
+	CU_ASSERT_EQUAL(ctx.edges[1].face_left, 2);
+	CU_ASSERT_EQUAL(ctx.edges[1].face_right, 1);
+	me_ctx_free(&ctx);
+
+	/* 4. Multi-batch flush across >1024 edges with >32-bit edge IDs */
+	setup_mock_topology(&backend, &ctx, &topo, false);
+	{
+		const int n_edges = 1100;
+		int i;
+		for (i = 0; i < n_edges; i++)
+		{
+			LWT_ELEMID nid = 5000000001LL + i;
+			LWT_ELEMID eid = 5000000001LL + i;
+			char wkt[128];
+			double x0 = (double)(i * 2);
+			snprintf(wkt,
+				 sizeof(wkt),
+				 "LINESTRING(%.0f 0,%.0f 0,%.0f 1,%.0f 1,%.0f 0)",
+				 x0,
+				 x0 + 1.0,
+				 x0 + 1.0,
+				 x0,
+				 x0);
+			me_add_open_or_loop_edge(&topo, nid, nid, eid, eid, -eid, wkt);
+		}
+		CU_ASSERT_EQUAL(lwt_Polygonize(&topo), 0);
+		CU_ASSERT_EQUAL(ctx.nfaces, (uint64_t)n_edges);
+		CU_ASSERT_EQUAL(ctx.edge_updates, (uint64_t)n_edges);
+		CU_ASSERT_EQUAL(ctx.edge_update_calls, 2);
+		CU_ASSERT_EQUAL(ctx.edge_update_batch_sizes[0], 1024);
+		CU_ASSERT_EQUAL(ctx.edge_update_batch_sizes[1], 76);
+		CU_ASSERT_EQUAL(ctx.last_edge_update_fields, LWT_COL_EDGE_FACE_LEFT | LWT_COL_EDGE_FACE_RIGHT);
+		for (i = 0; i < n_edges; i++)
+		{
+			CU_ASSERT_EQUAL(ctx.edges[i].face_left, (LWT_ELEMID)(i + 1));
+			CU_ASSERT_EQUAL(ctx.edges[i].face_right, 0);
+		}
+	}
+	me_ctx_free(&ctx);
+
+	/* 5. Exact batch boundary (1025 edges, with hole/STRtree): second batch fails with -1 */
+	setup_mock_topology(&backend, &ctx, &topo, false);
+	{
+		const int n_edges = 1025;
+		int i;
+		me_add_open_or_loop_edge(&topo,
+					 5000000001LL,
+					 5000000001LL,
+					 5000000001LL,
+					 5000000001LL,
+					 -5000000001LL,
+					 "LINESTRING(0 0,10 0,10 10,0 10,0 0)");
+		me_add_open_or_loop_edge(&topo,
+					 5000000002LL,
+					 5000000002LL,
+					 5000000002LL,
+					 5000000002LL,
+					 -5000000002LL,
+					 "LINESTRING(2 2,8 2,8 8,2 8,2 2)");
+		for (i = 2; i < n_edges; i++)
+		{
+			LWT_ELEMID nid = 5000000001LL + i;
+			LWT_ELEMID eid = 5000000001LL + i;
+			char wkt[128];
+			double x0 = 20.0 + (double)(i * 2);
+			snprintf(wkt,
+				 sizeof(wkt),
+				 "LINESTRING(%.0f 0,%.0f 0,%.0f 1,%.0f 1,%.0f 0)",
+				 x0,
+				 x0 + 1.0,
+				 x0 + 1.0,
+				 x0,
+				 x0);
+			me_add_open_or_loop_edge(&topo, nid, nid, eid, eid, -eid, wkt);
+		}
+		ctx.edge_update_fail_call = 2;
+		ctx.edge_update_fail_ret = -1;
+		cu_error_msg_reset();
+		CU_ASSERT_EQUAL(lwt_Polygonize(&topo), -1);
+		CU_ASSERT_EQUAL(ctx.edge_update_calls, 2);
+		CU_ASSERT_EQUAL(ctx.edge_update_batch_sizes[0], 1024);
+		CU_ASSERT_EQUAL(ctx.edge_update_batch_sizes[1], 1);
+		CU_ASSERT_EQUAL(ctx.edge_updates, 1024);
+		CU_ASSERT_STRING_EQUAL(cu_error_msg,
+				       "lwt_Polygonize: Errors flushing edge face assignments: mock max_edges error");
+		cu_error_msg_reset();
+	}
+	me_ctx_free(&ctx);
+
+	/* 6. Exact batch boundary (1025 edges): second batch returns short count (0) */
+	setup_mock_topology(&backend, &ctx, &topo, false);
+	{
+		const int n_edges = 1025;
+		int i;
+		for (i = 0; i < n_edges; i++)
+		{
+			LWT_ELEMID nid = 5000000001LL + i;
+			LWT_ELEMID eid = 5000000001LL + i;
+			char wkt[128];
+			double x0 = (double)(i * 2);
+			snprintf(wkt,
+				 sizeof(wkt),
+				 "LINESTRING(%.0f 0,%.0f 0,%.0f 1,%.0f 1,%.0f 0)",
+				 x0,
+				 x0 + 1.0,
+				 x0 + 1.0,
+				 x0,
+				 x0);
+			me_add_open_or_loop_edge(&topo, nid, nid, eid, eid, -eid, wkt);
+		}
+		ctx.edge_update_fail_call = 2;
+		ctx.edge_update_fail_ret = 0;
+		cu_error_msg_reset();
+		CU_ASSERT_EQUAL(lwt_Polygonize(&topo), -1);
+		CU_ASSERT_EQUAL(ctx.edge_update_calls, 2);
+		CU_ASSERT_EQUAL(ctx.edge_update_batch_sizes[0], 1024);
+		CU_ASSERT_EQUAL(ctx.edge_update_batch_sizes[1], 1);
+		CU_ASSERT_EQUAL(ctx.edge_updates, 1024);
+		CU_ASSERT_STRING_EQUAL(cu_error_msg,
+				       "lwt_Polygonize: Errors flushing edge face assignments: mock max_edges error");
+		cu_error_msg_reset();
+	}
 	me_ctx_free(&ctx);
 }
 
@@ -3450,6 +3679,7 @@ topo_suite_setup(void)
 	PG_ADD_TEST(suite, test_lwt_GetNodeAndEdgeByPoint_fields_and_limit);
 	PG_ADD_TEST(suite, test_lwt_AddFaceSplit_preserves_mbr_box_contract);
 	PG_ADD_TEST(suite, test_lwt_Polygonize_robust_winding);
+	PG_ADD_TEST(suite, test_lwt_Polygonize_coalesced_updates);
 	PG_ADD_TEST(suite, test_lwt_GetFaceContainingPoint_robust);
 	PG_ADD_TEST(suite, test_lwt_GetFaceEdges);
 	PG_ADD_TEST(suite, test_lwt_Cosnap_released_split_callback);
