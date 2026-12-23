@@ -224,6 +224,30 @@ class DocBookSourceLintTest(_DocBookQATestCase):
             set(),
         )
 
+    def test_topology_maps_share_edge_labels_across_languages(self):
+        images = Path(__file__).resolve().parents[3] / "doc/html/images/static"
+        labels = ["A", "B", "C", "1", "2", "3", "4"]
+        styles = set()
+        positions = []
+        for name, extra in (("topology-primitives.svg", []), ("topology-model.svg", ["12"])):
+            svg = parse_xml(images / name).tree.getroot()
+            # All words, including accessible descriptions, belong in DocBook.
+            self.assertCountEqual([s.strip() for s in svg.itertext() if s.strip()], labels + extra, name)
+            edges = {}
+            for group in svg.iter("{http://www.w3.org/2000/svg}g"):
+                text = group.find("{*}text")
+                if text is None or text.text not in ("1", "2", "3", "4"):
+                    continue
+                box = group.find("{*}polygon")
+                self.assertIsNotNone(box, f"{name} edge {text.text} is missing its box")
+                edges[text.text] = box.attrib["points"]
+                font = tuple(text.get(k) for k in ("font-family", "font-size", "font-weight", "fill"))
+                styles.add((font, box.get("fill")))
+            self.assertCountEqual(edges, ["1", "2", "3", "4"], name)
+            positions.append(edges)
+        self.assertEqual(positions[0], positions[1], "Edge numbers moved between maps")
+        self.assertEqual(len(styles), 1, styles)
+
     def test_redundant_output_caption_violation_and_real_prose_clean_case(self):
         self.assertCategories(
             '<refentry xml:id="f"><para> The output: </para><!-- separator --><screen>1</screen></refentry>',
