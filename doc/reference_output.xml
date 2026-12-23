@@ -1259,9 +1259,14 @@ SELECT ST_AsMARC21('SRID=4326;POINT(-4.504289 54.253312)'::geometry);
 ]]></screen>
 
             <para>Converting a <varname>POLYGON</varname> to MARC21/XML formatted in decimal degrees</para>
-            <programlisting language="sql"><![CDATA[SELECT ST_AsMARC21('SRID=4326;POLYGON((-4.5792388916015625 54.18172660239091,-4.56756591796875 54.196993557130355,-4.546623229980469 54.18313300502024,-4.5792388916015625 54.18172660239091))'::geometry,'hddd.dddd');
-
-<record xmlns="http://www.loc.gov/MARC21/slim">
+            <programlisting language="sql"><![CDATA[SELECT ST_AsMARC21(
+  'SRID=4326;POLYGON((-4.5792388916015625 54.18172660239091,
+                      -4.56756591796875 54.196993557130355,
+                      -4.546623229980469 54.18313300502024,
+                      -4.5792388916015625 54.18172660239091))'::geometry,
+  'hddd.dddd'
+);]]></programlisting>
+<screen role="text-primary"><![CDATA[<record xmlns="http://www.loc.gov/MARC21/slim">
     <datafield tag="034" ind1="1" ind2=" ">
         <subfield code="a">a</subfield>
         <subfield code="d">W004.5792</subfield>
@@ -1269,11 +1274,7 @@ SELECT ST_AsMARC21('SRID=4326;POINT(-4.504289 54.253312)'::geometry);
         <subfield code="f">N054.1970</subfield>
         <subfield code="g">N054.1817</subfield>
     </datafield>
-</record>
-
-
-
-]]></programlisting>
+</record>]]></screen>
 
             <para>Converting a <varname>GEOMETRYCOLLECTION</varname> to MARC21/XML formatted in decimal minutes. The geometries order in the MARC21/XML output correspond to their order in the collection.</para>
             <programlisting language="sql"><![CDATA[

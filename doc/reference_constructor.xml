@@ -788,16 +788,19 @@ SELECT ST_AsText( ST_MakeCompoundCurve(ARRAY[
         <refsection>
         <title>Examples</title>
         <para>Single input variant.</para>
-        <para>Create a Polygon from a 2D LineString.</para>
-         <programlisting>SELECT ST_MakePolygon('LINESTRING(75 29,77 29,77 29,75 29)');</programlisting>
+        <para>Build a triangle from a closed ring.</para>
+<programlisting language="sql">SELECT ST_MakePolygon('LINESTRING(0 0,4 0,4 3,0 0)'::geometry);</programlisting>
+<screen role="visual-primary geometry-as-text">POLYGON((0 0,4 0,4 3,0 0))</screen>
 
-<para>Create a Polygon from an open LineString,
-using <xref linkend="ST_StartPoint"/> and <xref linkend="ST_AddPoint"/> to close it.</para>
-<programlisting>
-SELECT ST_MakePolygon(ST_AddPoint(foo.open_line, ST_StartPoint(foo.open_line)) )
-FROM (
-  SELECT 'LINESTRING(75 29,77 29,77 29,75 29)'::geometry As open_line) As foo;
-</programlisting>
+<para>For an open line, append the start point to close the ring.
+The resulting triangle has a base of 4, a height of 3 and an area of 6.</para>
+<programlisting language="sql">WITH input(g) AS (VALUES ('LINESTRING(0 0,4 0,4 3)'::geometry))
+SELECT ST_IsClosed(g) AS closed,
+       ST_Area(ST_MakePolygon(ST_AddPoint(g, ST_StartPoint(g)))) AS area
+FROM input;</programlisting>
+<screen role="text-primary">closed | area
+-------+-----
+f | 6</screen>
 
 <para>Create a Polygon from a 3D LineString</para>
 <programlisting>SELECT ST_MakePolygon('LINESTRING(75.15 29.53 1,77 29 1,77.6 29.5 1,75.15 29.53 1)');</programlisting>
@@ -834,12 +837,16 @@ FROM (SELECT ST_ExteriorRing(ST_Buffer(ST_Point(10, 10), 10, 10)) AS line ) AS r
     Using a LEFT JOIN ensures all provinces are included even if they have no lakes.
     </para>
 
-    <note><para>The CASE construct is used because passing a null array into
-    ST_MakePolygon results in a NULL return value.</para></note>
+    <note><para>Passing a <varname>NULL</varname> holes array to
+    <xref linkend="ST_MakePolygon"/> returns <varname>NULL</varname>. For a
+    province with no matching lake, the left join produces one row with a
+    <varname>NULL</varname> water line, so the array aggregate contains one
+    <varname>NULL</varname> element rather than being <varname>NULL</varname>.
+    Count non-<varname>NULL</varname> lines to detect this case.</para></note>
 
         <programlisting language="sql">SELECT p.gid, p.province_name,
   CASE
-    WHEN array_agg(w.geom) IS NULL THEN p.geom
+    WHEN count(w.geom) = 0 THEN p.geom
     ELSE ST_MakePolygon(
       ST_LineMerge(ST_Boundary(p.geom)),
       array_agg(w.geom)
@@ -1408,7 +1415,7 @@ WHERE
             overlap with a given bounds.</para>
 
             <para>The SRS for the output squares is the SRS provided by the bounds geometry.</para>
-            <para>Doubling or edge size of the square generates a new parent tiling that
+            <para>Doubling the edge size of the square generates a new parent tiling that
             perfectly fits with the original tiling. Standard web map tilings in mercator
             are just powers-of-two square grids in the mercator plane.</para>
 
@@ -1425,31 +1432,45 @@ WHERE
 SELECT (ST_SquareGrid(1, ST_Transform(geom, 4326))).*
 FROM admin0 WHERE name = 'Canada'
 )
-  SELEcT geom
+  SELECT geom
   FROM grid</programlisting>
 
-        <para>Counting points in squares (using single chopped grid).</para>
-        <para>To do a point summary against a square tiling, generate a square grid using the
-        extent of the points as the bounds, then spatially join to that grid. Note the estimated extent might be off from actual extent, so be cautious and at very least make sure you've analyzed your table.</para>
-            <programlisting language="sql">SELECT COUNT(*), squares.geom
-FROM pointtable AS pts
-INNER JOIN ST_SquareGrid(
-  1000,
-  ST_SetSRID(ST_EstimatedExtent('pointtable', 'geom'), 3857)
-) AS squares
-  ON ST_Intersects(pts.geom, squares.geom)
-GROUP BY squares.geom;</programlisting>
+        <para>Count each point once. A point on a grid corner intersects
+        four closed squares. To give it a single owner, include the left and
+        bottom edges of each cell and exclude its right and top edges. For
+        a grid anchored at (0,0), divide each coordinate by the cell size
+        and take the floor. This works for negative coordinates too (subject to
+        binary floating-point rounding for non-exact ratios such as
+        <literal>0.29 / 0.01</literal>).</para>
 
-        <para>Counting points in squares using set of grid per point.</para>
-        <para>This yields the same result as the first example but will be slower for a large number of points</para>
-            <programlisting language="sql">SELECT COUNT(*), squares.geom
-FROM pointtable AS pts
-INNER JOIN ST_SquareGrid(
-  1000,
-  pts.geom
-) AS squares
-  ON ST_Intersects(pts.geom, squares.geom)
-GROUP BY squares.geom;</programlisting>
+<programlisting language="sql">WITH pts(g) AS (
+  VALUES (ST_Point(-0.1,0)), (ST_Point(1,1)), (ST_Point(1.2,1))
+), grid(size) AS (VALUES (1.0))
+SELECT floor(ST_X(g) / size)::integer AS i,
+       floor(ST_Y(g) / size)::integer AS j, count(*) AS n
+FROM pts CROSS JOIN grid
+GROUP BY 1, 2 ORDER BY 1, 2;</programlisting>
+<screen role="text-primary"> i | j | n
+---+---+---
+-1 | 0 | 1
+ 1 | 1 | 2</screen>
+        <para>Use <code>ST_Square(size, i, j, origin)</code> to draw the
+        occupied cells, with a zero origin in the point SRID.
+        To find <emphasis>all</emphasis> cells that touch a point, generate
+        the grid covering the neighborhood around the study area (including
+        minimum-boundary points such as <literal>(0,0)</literal>) and use
+        <xref linkend="ST_Intersects"/>. Here one point matches four cells.</para>
+
+<programlisting language="sql">SELECT s.i, s.j
+FROM ST_SquareGrid(1, ST_MakeEnvelope(-1,-1,1.9,1.9)) AS s
+WHERE ST_Intersects(s.geom, ST_Point(1,1))
+ORDER BY s.i, s.j;</programlisting>
+<screen role="text-primary">i | j
+--+--
+0 | 0
+0 | 1
+1 | 0
+1 | 1</screen>
         </refsection>
 
         <refsection>

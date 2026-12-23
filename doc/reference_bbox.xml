@@ -290,14 +290,13 @@ LINESTRING(1 2,3 4)</screen>
       <refsection>
         <title>Examples</title>
 
-        <programlisting>SELECT ST_FindExtent('ny', 'edges', 'geom');
---result--
-BOX(-8877653 4912316,-8010225.5 5589284)
+        <para>Specify the schema explicitly for the <varname>ny.edges</varname> table.</para>
+<programlisting language="sql" role="requires-external-state">SELECT ST_FindExtent('ny', 'edges', 'geom');</programlisting>
+<screen role="text-primary">BOX(-8877653 4912316,-8010225.5 5589284)</screen>
 
-SELECT ST_FindExtent('feature_poly', 'geom');
---result--
-BOX(-124.659652709961 24.6830825805664,-67.7798080444336 49.0012092590332)
-        </programlisting>
+        <para>Use the search path to locate <varname>feature_poly</varname>.</para>
+<programlisting language="sql" role="requires-external-state">SELECT ST_FindExtent('feature_poly', 'geom');</programlisting>
+<screen role="text-primary">BOX(-124.659652709961 24.6830825805664,-67.7798080444336 49.0012092590332)</screen>
       </refsection>
 
       <refsection>
