@@ -46,22 +46,10 @@
 #if POSTGIS_DEBUG_LEVEL > 0
 
 /* Display a simple message at NOTICE level */
-#define POSTGIS_RT_DEBUG(level, msg) \
-	(__extension__({ \
-		const int dbg_lvl_ = (level); \
-		((POSTGIS_DEBUG_LEVEL >= dbg_lvl_ && message_level_is_interesting(postgis_debug_elevel(dbg_lvl_))) \
-		     ? postgis_debug(dbg_lvl_, __FILE__, __func__, __LINE__, "%s", (msg)) \
-		     : (void)0); \
-	}))
+#define POSTGIS_RT_DEBUG(level, msg) POSTGIS_DEBUG(level, msg)
 
 /* Display a formatted message at NOTICE level (like printf, with variadic arguments) */
-#define POSTGIS_RT_DEBUGF(level, msg, ...) \
-	(__extension__({ \
-		const int dbg_lvl_ = (level); \
-		((POSTGIS_DEBUG_LEVEL >= dbg_lvl_ && message_level_is_interesting(postgis_debug_elevel(dbg_lvl_))) \
-		     ? postgis_debug(dbg_lvl_, __FILE__, __func__, __LINE__, (msg), __VA_ARGS__) \
-		     : (void)0); \
-	}))
+#define POSTGIS_RT_DEBUGF(level, msg, ...) POSTGIS_DEBUGF(level, msg, __VA_ARGS__)
 
 #else
 
