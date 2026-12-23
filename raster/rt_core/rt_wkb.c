@@ -113,61 +113,9 @@ rt_band_from_wkb(uint16_t width,
 		    band, errbuf, errbuf_sz, "%s: Premature end of WKB on band novalue reading", __func__);
 
 	/* Read nodata value */
-	switch (band->pixtype)
-	{
-	case PT_1BB: {
-		band->nodataval = ((int)read_uint8(ptr)) & 0x01;
-		break;
-	}
-	case PT_2BUI: {
-		band->nodataval = ((int)read_uint8(ptr)) & 0x03;
-		break;
-	}
-	case PT_4BUI: {
-		band->nodataval = ((int)read_uint8(ptr)) & 0x0F;
-		break;
-	}
-	case PT_8BSI: {
-		band->nodataval = read_int8(ptr);
-		break;
-	}
-	case PT_8BUI: {
-		band->nodataval = read_uint8(ptr);
-		break;
-	}
-	case PT_16BSI: {
-		band->nodataval = read_int16(ptr, littleEndian);
-		break;
-	}
-	case PT_16BUI: {
-		band->nodataval = read_uint16(ptr, littleEndian);
-		break;
-	}
-	case PT_32BSI: {
-		band->nodataval = read_int32(ptr, littleEndian);
-		break;
-	}
-	case PT_32BUI: {
-		band->nodataval = read_uint32(ptr, littleEndian);
-		break;
-	}
-	case PT_16BF: {
-		band->nodataval = rt_util_float16_to_float(read_uint16(ptr, littleEndian));
-		break;
-	}
-	case PT_32BF: {
-		band->nodataval = read_float32(ptr, littleEndian);
-		break;
-	}
-	case PT_64BF: {
-		band->nodataval = read_float64(ptr, littleEndian);
-		break;
-	}
-	default: {
+	if (!rt_serialize_read_nodata(ptr, band->pixtype, littleEndian, &band->nodataval))
 		return rt_band_from_wkb_fail(
 		    band, errbuf, errbuf_sz, "rt_band_from_wkb: Unknown pixeltype %d", band->pixtype);
-	}
-	}
 
 	RASTER_DEBUGF(3, " Nodata value: %g, pixbytes: %d, ptr @ %p, end @ %p", band->nodataval, pixbytes, *ptr, end);
 

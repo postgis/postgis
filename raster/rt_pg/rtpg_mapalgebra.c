@@ -3173,6 +3173,17 @@ rtpg_mapalgebra2_free_spi(SPIPlanPtr *spi_plan, rtpg_expr_fast_plan *fast, uint3
 	SPI_finish();
 }
 
+static void
+rtpg_mapalgebra2_free_inputs(FunctionCallInfo fcinfo, rt_raster *rasters, rt_pgraster **inputs, const int *positions)
+{
+	for (int k = 0; k < 2; k++)
+	{
+		rt_raster_destroy(rasters[k]);
+		if (positions[k] != -1)
+			PG_FREE_IF_COPY(inputs[k], positions[k]);
+	}
+}
+
 /**
  * Two raster MapAlgebra
  */
@@ -3400,31 +3411,11 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 		_dim[1][1] = rt_raster_get_height(_rast[1]);
 	}
 
-	/* SRID must match */
-	/*
-	if (rt_raster_get_srid(_rast[0]) != rt_raster_get_srid(_rast[1])) {
-		elog(NOTICE, "The two rasters provided have different SRIDs.  Returning NULL");
-		for (k = 0; k < set_count; k++) {
-			if (_rast[k] != NULL)
-				rt_raster_destroy(_rast[k]);
-			if (pgrastpos[k] != -1)
-				PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-		}
-		PG_RETURN_NULL();
-	}
-	*/
-
 	/* same alignment */
 	if (!rt_raster_same_alignment(_rast[0], _rast[1], NULL))
 	{
 		elog(NOTICE, "The two rasters provided do not have the same alignment.  Returning NULL");
-		for (k = 0; k < set_count; k++)
-		{
-			if (_rast[k] != NULL)
-				rt_raster_destroy(_rast[k]);
-			if (pgrastpos[k] != -1)
-				PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-		}
+		rtpg_mapalgebra2_free_inputs(fcinfo, _rast, pgrast, pgrastpos);
 		PG_RETURN_NULL();
 	}
 
@@ -3436,13 +3427,7 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 		pixtype = rt_pixtype_index_from_name(pixtypename);
 		if (pixtype == PT_END)
 		{
-			for (k = 0; k < set_count; k++)
-			{
-				if (_rast[k] != NULL)
-					rt_raster_destroy(_rast[k]);
-				if (pgrastpos[k] != -1)
-					PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-			}
+			rtpg_mapalgebra2_free_inputs(fcinfo, _rast, pgrast, pgrastpos);
 			elog(ERROR, "RASTER_mapAlgebra2: Invalid pixel type: %s", pixtypename);
 			PG_RETURN_NULL();
 		}
@@ -3460,13 +3445,7 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 	success = rt_raster_from_two_rasters(_rast[0], _rast[1], extenttype, &raster, _offset);
 	if (!success)
 	{
-		for (k = 0; k < set_count; k++)
-		{
-			if (_rast[k] != NULL)
-				rt_raster_destroy(_rast[k]);
-			if (pgrastpos[k] != -1)
-				PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-		}
+		rtpg_mapalgebra2_free_inputs(fcinfo, _rast, pgrast, pgrastpos);
 		elog(ERROR, "RASTER_mapAlgebra2: Could not get output raster of correct extent");
 		PG_RETURN_NULL();
 	}
@@ -3496,13 +3475,7 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 		if (_isempty[i] && ((extenttype == ET_FIRST && i == 0) || (extenttype == ET_SECOND && i == 1)))
 		{
 			elog(NOTICE, "The %s raster is NULL.  Returning NULL", (i != 1 ? "FIRST" : "SECOND"));
-			for (k = 0; k < set_count; k++)
-			{
-				if (_rast[k] != NULL)
-					rt_raster_destroy(_rast[k]);
-				if (pgrastpos[k] != -1)
-					PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-			}
+			rtpg_mapalgebra2_free_inputs(fcinfo, _rast, pgrast, pgrastpos);
 			rt_raster_destroy(raster);
 			PG_RETURN_NULL();
 		}
@@ -3516,13 +3489,7 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 			    (i != 1 ? "FIRST" : "SECOND"),
 			    bandindex[i]);
 
-			for (k = 0; k < set_count; k++)
-			{
-				if (_rast[k] != NULL)
-					rt_raster_destroy(_rast[k]);
-				if (pgrastpos[k] != -1)
-					PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-			}
+			rtpg_mapalgebra2_free_inputs(fcinfo, _rast, pgrast, pgrastpos);
 
 			pgrtn = rt_raster_serialize(raster);
 			rt_raster_destroy(raster);
@@ -3549,13 +3516,7 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 				raster = rt_raster_new(0, 0);
 				if (raster == NULL)
 				{
-					for (k = 0; k < set_count; k++)
-					{
-						if (_rast[k] != NULL)
-							rt_raster_destroy(_rast[k]);
-						if (pgrastpos[k] != -1)
-							PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-					}
+					rtpg_mapalgebra2_free_inputs(fcinfo, _rast, pgrast, pgrastpos);
 					elog(ERROR, "RASTER_mapAlgebra2: Could not create no band raster");
 					PG_RETURN_NULL();
 				}
@@ -3564,13 +3525,7 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 				rt_raster_set_srid(raster, rt_raster_get_srid(_rast[0]));
 			}
 
-			for (k = 0; k < set_count; k++)
-			{
-				if (_rast[k] != NULL)
-					rt_raster_destroy(_rast[k]);
-				if (pgrastpos[k] != -1)
-					PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-			}
+			rtpg_mapalgebra2_free_inputs(fcinfo, _rast, pgrast, pgrastpos);
 
 			pgrtn = rt_raster_serialize(raster);
 			rt_raster_destroy(raster);
@@ -3583,13 +3538,7 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 		break;
 	case ET_LAST:
 	case ET_CUSTOM:
-		for (k = 0; k < set_count; k++)
-		{
-			if (_rast[k] != NULL)
-				rt_raster_destroy(_rast[k]);
-			if (pgrastpos[k] != -1)
-				PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-		}
+		rtpg_mapalgebra2_free_inputs(fcinfo, _rast, pgrast, pgrastpos);
 		elog(ERROR, "RASTER_mapAlgebra2: ET_LAST and ET_CUSTOM are not implemented");
 		PG_RETURN_NULL();
 		break;
@@ -3604,13 +3553,7 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 		    NOTICE,
 		    "The two rasters provided do not have the respectively specified band indices.  Returning no band raster of correct extent");
 
-		for (k = 0; k < set_count; k++)
-		{
-			if (_rast[k] != NULL)
-				rt_raster_destroy(_rast[k]);
-			if (pgrastpos[k] != -1)
-				PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-		}
+		rtpg_mapalgebra2_free_inputs(fcinfo, _rast, pgrast, pgrastpos);
 
 		pgrtn = rt_raster_serialize(raster);
 		rt_raster_destroy(raster);
@@ -3635,13 +3578,7 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 		_band[i] = rt_raster_get_band(_rast[i], bandindex[i] - 1);
 		if (_band[i] == NULL)
 		{
-			for (k = 0; k < set_count; k++)
-			{
-				if (_rast[k] != NULL)
-					rt_raster_destroy(_rast[k]);
-				if (pgrastpos[k] != -1)
-					PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-			}
+			rtpg_mapalgebra2_free_inputs(fcinfo, _rast, pgrast, pgrastpos);
 			rt_raster_destroy(raster);
 			elog(ERROR,
 			     "RASTER_mapAlgebra2: Could not get band %d of the %s raster",
@@ -3694,13 +3631,7 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 	band = rt_raster_get_band(raster, 0);
 	if (band == NULL)
 	{
-		for (k = 0; k < set_count; k++)
-		{
-			if (_rast[k] != NULL)
-				rt_raster_destroy(_rast[k]);
-			if (pgrastpos[k] != -1)
-				PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-		}
+		rtpg_mapalgebra2_free_inputs(fcinfo, _rast, pgrast, pgrastpos);
 		rt_raster_destroy(raster);
 		elog(ERROR, "RASTER_mapAlgebra2: Could not get newly added band of output raster");
 		PG_RETURN_NULL();
@@ -3740,13 +3671,7 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 		/* connect SPI */
 		if (SPI_connect() != SPI_OK_CONNECT)
 		{
-			for (k = 0; k < set_count; k++)
-			{
-				if (_rast[k] != NULL)
-					rt_raster_destroy(_rast[k]);
-				if (pgrastpos[k] != -1)
-					PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-			}
+			rtpg_mapalgebra2_free_inputs(fcinfo, _rast, pgrast, pgrastpos);
 			rt_raster_destroy(raster);
 			elog(ERROR, "RASTER_mapAlgebra2: Could not connect to the SPI manager");
 			PG_RETURN_NULL();
@@ -3798,13 +3723,7 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 
 					rtpg_mapalgebra2_free_spi(spi_plan, fast, spi_count, econtext);
 
-					for (k = 0; k < set_count; k++)
-					{
-						if (_rast[k] != NULL)
-							rt_raster_destroy(_rast[k]);
-						if (pgrastpos[k] != -1)
-							PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-					}
+					rtpg_mapalgebra2_free_inputs(fcinfo, _rast, pgrast, pgrastpos);
 					rt_raster_destroy(raster);
 
 					elog(
@@ -3833,13 +3752,7 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 						pfree(sql);
 						rtpg_mapalgebra2_free_spi(spi_plan, fast, spi_count, econtext);
 
-						for (k = 0; k < set_count; k++)
-						{
-							if (_rast[k] != NULL)
-								rt_raster_destroy(_rast[k]);
-							if (pgrastpos[k] != -1)
-								PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-						}
+						rtpg_mapalgebra2_free_inputs(fcinfo, _rast, pgrast, pgrastpos);
 						rt_raster_destroy(raster);
 
 						elog(
@@ -3881,13 +3794,7 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 						pfree(sql);
 						rtpg_mapalgebra2_free_spi(spi_plan, fast, spi_count, econtext);
 
-						for (k = 0; k < set_count; k++)
-						{
-							if (_rast[k] != NULL)
-								rt_raster_destroy(_rast[k]);
-							if (pgrastpos[k] != -1)
-								PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-						}
+						rtpg_mapalgebra2_free_inputs(fcinfo, _rast, pgrast, pgrastpos);
 						rt_raster_destroy(raster);
 
 						elog(
@@ -3912,13 +3819,7 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 						pfree(sql);
 						rtpg_mapalgebra2_free_spi(spi_plan, fast, spi_count, econtext);
 
-						for (k = 0; k < set_count; k++)
-						{
-							if (_rast[k] != NULL)
-								rt_raster_destroy(_rast[k]);
-							if (pgrastpos[k] != -1)
-								PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-						}
+						rtpg_mapalgebra2_free_inputs(fcinfo, _rast, pgrast, pgrastpos);
 						rt_raster_destroy(raster);
 
 						elog(ERROR,
@@ -3941,13 +3842,7 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 							SPI_freetuptable(tuptable);
 						rtpg_mapalgebra2_free_spi(spi_plan, fast, spi_count, econtext);
 
-						for (k = 0; k < set_count; k++)
-						{
-							if (_rast[k] != NULL)
-								rt_raster_destroy(_rast[k]);
-							if (pgrastpos[k] != -1)
-								PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-						}
+						rtpg_mapalgebra2_free_inputs(fcinfo, _rast, pgrast, pgrastpos);
 						rt_raster_destroy(raster);
 
 						elog(
@@ -4013,13 +3908,7 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 
 			if (function_signature_error > 0)
 			{
-				for (k = 0; k < set_count; k++)
-				{
-					if (_rast[k] != NULL)
-						rt_raster_destroy(_rast[k]);
-					if (pgrastpos[k] != -1)
-						PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-				}
+				rtpg_mapalgebra2_free_inputs(fcinfo, _rast, pgrast, pgrastpos);
 				rt_raster_destroy(raster);
 
 				if (function_signature_error > 1)
@@ -4075,13 +3964,7 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 		break;
 	}
 	default:
-		for (k = 0; k < set_count; k++)
-		{
-			if (_rast[k] != NULL)
-				rt_raster_destroy(_rast[k]);
-			if (pgrastpos[k] != -1)
-				PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-		}
+		rtpg_mapalgebra2_free_inputs(fcinfo, _rast, pgrast, pgrastpos);
 		rt_raster_destroy(raster);
 		elog(ERROR, "RASTER_mapAlgebra2: Invalid data type for expression or userfunction");
 		PG_RETURN_NULL();
@@ -4131,13 +4014,7 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 								rtpg_mapalgebra2_free_spi(
 								    spi_plan, fast, spi_count, econtext);
 
-							for (k = 0; k < set_count; k++)
-							{
-								if (_rast[k] != NULL)
-									rt_raster_destroy(_rast[k]);
-								if (pgrastpos[k] != -1)
-									PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-							}
+							rtpg_mapalgebra2_free_inputs(fcinfo, _rast, pgrast, pgrastpos);
 							rt_raster_destroy(raster);
 
 							elog(ERROR,
@@ -4260,13 +4137,7 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 						{
 							rtpg_mapalgebra2_free_spi(spi_plan, fast, spi_count, econtext);
 
-							for (k = 0; k < set_count; k++)
-							{
-								if (_rast[k] != NULL)
-									rt_raster_destroy(_rast[k]);
-								if (pgrastpos[k] != -1)
-									PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-							}
+							rtpg_mapalgebra2_free_inputs(fcinfo, _rast, pgrast, pgrastpos);
 							rt_raster_destroy(raster);
 
 							elog(
@@ -4356,13 +4227,7 @@ RASTER_mapAlgebra2(PG_FUNCTION_ARGS)
 	if (calltype == TEXTOID)
 		rtpg_mapalgebra2_free_spi(spi_plan, fast, spi_count, econtext);
 
-	for (k = 0; k < set_count; k++)
-	{
-		if (_rast[k] != NULL)
-			rt_raster_destroy(_rast[k]);
-		if (pgrastpos[k] != -1)
-			PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-	}
+	rtpg_mapalgebra2_free_inputs(fcinfo, _rast, pgrast, pgrastpos);
 
 	pgrtn = rt_raster_serialize(raster);
 	rt_raster_destroy(raster);

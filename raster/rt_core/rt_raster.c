@@ -3010,13 +3010,7 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 		}
 	}
 
-	/*
-		if geometry is a point, a linestring or set of either and bounds not set,
-		increase extent by a pixel to avoid missing points on border
-
-		a whole pixel is used instead of half-pixel due to backward
-		compatibility with GDAL 1.6, 1.7 and 1.8.  1.9+ works fine with half-pixel.
-	*/
+	/* Pad both ends by half a pixel for points and lines with implicit bounds. */
 	wkbtype = wkbFlatten(OGR_G_GetGeometryType(src_geom));
 #if GDAL_VERSION_NUM >= GDAL_COMPUTE_VERSION(3, 14, 0)
 	/*
@@ -3031,8 +3025,6 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 	    _dim[0] == 0 && _dim[1] == 0)
 	{
 
-#if POSTGIS_GDAL_VERSION > 10800
-
 		RASTER_DEBUG(3, "Adjusting extent for GDAL > 1.8 by half the scale on X-axis");
 		extent.MinX -= (_scale[0] / 2.);
 		extent.MaxX += (_scale[0] / 2.);
@@ -3040,18 +3032,6 @@ rt_raster_gdal_rasterize(const unsigned char *wkb,
 		RASTER_DEBUG(3, "Adjusting extent for GDAL > 1.8 by half the scale on Y-axis");
 		extent.MinY -= (_scale[1] / 2.);
 		extent.MaxY += (_scale[1] / 2.);
-
-#else
-
-		RASTER_DEBUG(3, "Adjusting extent for GDAL <= 1.8 by the scale on X-axis");
-		extent.MinX -= _scale[0];
-		extent.MaxX += _scale[0];
-
-		RASTER_DEBUG(3, "Adjusting extent for GDAL <= 1.8 by the scale on Y-axis");
-		extent.MinY -= _scale[1];
-		extent.MaxY += _scale[1];
-
-#endif
 
 		RASTER_DEBUGF(3, "Adjusted extent: %f, %f, %f, %f", extent.MinX, extent.MinY, extent.MaxX, extent.MaxY);
 

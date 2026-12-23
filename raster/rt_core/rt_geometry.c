@@ -35,133 +35,57 @@
 * rt_raster_perimeter()
 ******************************************************************************/
 
+/* Sides are top, right, bottom, left. Keep the interleaved search order within each row or column. */
+static bool
+_rti_trim_edge(rt_band band, int side, uint16_t *trim)
+{
+	const bool vertical = side == 1 || side == 3;
+	const bool reverse = side == 1 || side == 2;
+	const int depth = vertical ? rt_band_get_width(band) : rt_band_get_height(band);
+	const int length = vertical ? rt_band_get_height(band) : rt_band_get_width(band);
+
+	*trim = 0;
+	for (int d = 0; d < depth; d++)
+	{
+		const int line = reverse ? depth - 1 - d : d;
+		for (int offset = 0; offset < 3; offset++)
+		{
+			for (int i = offset; i < length; i += 3)
+			{
+				const int x = vertical ? line : i;
+				const int y = vertical ? i : line;
+				double value;
+				bool nodata;
+
+				if (!rt_band_get_pixel(band, x, y, &value, &nodata))
+					return false;
+				RASTER_DEBUGF(
+				    4, "side %d (x, y, value, nodata) = (%d, %d, %f, %d)", side, x, y, value, nodata);
+				if (!nodata)
+				{
+					*trim = d;
+					return true;
+				}
+			}
+		}
+	}
+	return true;
+}
+
 static bool
 _rti_raster_get_band_perimeter(rt_band band, uint16_t *trim)
 {
-	uint16_t width = 0;
-	uint16_t height = 0;
-	int x = 0;
-	int y = 0;
-	int offset = 0;
-	int done[4] = {0};
-	double value = 0;
-	bool nodata = false;
-
 	assert(band != NULL);
 	assert(band->raster != NULL);
 	assert(trim != NULL);
 
-	memset(trim, 0, sizeof(uint16_t) * 4);
-
-	width = rt_band_get_width(band);
-	height = rt_band_get_height(band);
-
-	/* top */
-	for (y = 0; y < height; y++) {
-		for (offset = 0; offset < 3; offset++) {
-			/* every third pixel */
-			for (x = offset; x < width; x += 3) {
-				if (!rt_band_get_pixel(band, x, y, &value, &nodata))
-				{
-					rterror("Could not get band pixel");
-					return false;
-				}
-
-				RASTER_DEBUGF(4, "top (x, y, value, nodata) = (%d, %d, %f, %d)", x, y, value, nodata);
-				if (!nodata) {
-					trim[0] = y;
-					done[0] = 1;
-					break;
-				}
-			}
-
-			if (done[0])
-				break;
+	for (int side = 0; side < 4; side++)
+	{
+		if (!_rti_trim_edge(band, side, &trim[side]))
+		{
+			rterror("Could not get band pixel");
+			return false;
 		}
-
-		if (done[0])
-			break;
-	}
-
-	/* right */
-	for (x = width - 1; x >= 0; x--) {
-		for (offset = 0; offset < 3; offset++) {
-			/* every third pixel */
-			for (y = offset; y < height; y += 3) {
-				if (!rt_band_get_pixel(band, x, y, &value, &nodata))
-				{
-					rterror("Could not get band pixel");
-					return false;
-				}
-
-				RASTER_DEBUGF(4, "right (x, y, value, nodata) = (%d, %d, %f, %d)", x, y, value, nodata);
-				if (!nodata) {
-					trim[1] = width - (x + 1);
-					done[1] = 1;
-					break;
-				}
-			}
-
-			if (done[1])
-				break;
-		}
-
-		if (done[1])
-			break;
-	}
-
-	/* bottom */
-	for (y = height - 1; y >= 0; y--) {
-		for (offset = 0; offset < 3; offset++) {
-			/* every third pixel */
-			for (x = offset; x < width; x += 3) {
-				if (!rt_band_get_pixel(band, x, y, &value, &nodata))
-				{
-					rterror("Could not get band pixel");
-					return false;
-				}
-
-				RASTER_DEBUGF(4, "bottom (x, y, value, nodata) = (%d, %d, %f, %d)", x, y, value, nodata);
-				if (!nodata) {
-					trim[2] = height - (y + 1);
-					done[2] = 1;
-					break;
-				}
-			}
-
-			if (done[2])
-				break;
-		}
-
-		if (done[2])
-			break;
-	}
-
-	/* left */
-	for (x = 0; x < width; x++) {
-		for (offset = 0; offset < 3; offset++) {
-			/* every third pixel */
-			for (y = offset; y < height; y += 3) {
-				if (!rt_band_get_pixel(band, x, y, &value, &nodata))
-				{
-					rterror("Could not get band pixel");
-					return false;
-				}
-
-				RASTER_DEBUGF(4, "left (x, , value, nodata) = (%d, %d, %f, %d)", x, y, value, nodata);
-				if (!nodata) {
-					trim[3] = x;
-					done[3] = 1;
-					break;
-				}
-			}
-
-			if (done[3])
-				break;
-		}
-
-		if (done[3])
-			break;
 	}
 
 	RASTER_DEBUGF(4, "trim = (%d, %d, %d, %d)",
