@@ -117,3 +117,15 @@ SELECT CASE
 		THEN 1
 	ELSE 0
 END;
+
+-- 2-band (8BUI, 32BF) raster auto-selecting band 1 must match explicit ARRAY[1]
+WITH r AS (
+	SELECT ST_AddBand(
+		ST_AddBand(ST_MakeEmptyRaster(8, 8, 0, 0, 1, -1, 0, 0, 0), 1, '8BUI', 1, NULL),
+		2, '32BF', 1, NULL
+	) AS rast
+)
+SELECT 'asjpeg_2band_auto_matches_band1',
+	length(ST_AsJPEG(rast)) > 0
+	AND ST_AsJPEG(rast) = ST_AsJPEG(rast, ARRAY[1])
+FROM r;

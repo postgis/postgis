@@ -720,7 +720,7 @@ CREATE OR REPLACE FUNCTION _st_count(rast raster, nband int DEFAULT 1, exclude_n
 		rtn bigint;
 	BEGIN
 		IF exclude_nodata_value IS FALSE THEN
-			SELECT width * height INTO rtn FROM @extschema@.ST_Metadata(rast);
+			SELECT width::bigint * height INTO rtn FROM @extschema@.ST_Metadata(rast);
 		ELSE
 			SELECT count INTO rtn FROM @extschema@._ST_summarystats($1, $2, $3, $4);
 		END IF;
@@ -852,7 +852,7 @@ CREATE OR REPLACE FUNCTION __st_countagg_transfn(
 
 		IF rast IS NOT NULL THEN
 			IF agg.exclude_nodata_value IS FALSE THEN
-				SELECT width * height INTO _count FROM @extschema@.ST_Metadata(rast);
+				SELECT width::bigint * height INTO _count FROM @extschema@.ST_Metadata(rast);
 			ELSE
 				SELECT count INTO _count FROM @extschema@._ST_summarystats(
 					rast,
@@ -2261,14 +2261,14 @@ CREATE OR REPLACE FUNCTION st_asjpeg(rast raster, options text[] DEFAULT NULL)
 		IF num_bands <> 1 AND num_bands <> 3 THEN
 			RAISE NOTICE 'The JPEG format only permits one or three bands.  The first band will be used.';
 			rast2 := @extschema@.st_band(rast, ARRAY[1]);
-			num_bands := @extschema@.st_numbands(rast);
+			num_bands := @extschema@.st_numbands(rast2);
 		ELSE
 			rast2 := rast;
 		END IF;
 
 		-- JPEG only supports 8BUI pixeltype
 		FOR i IN 1..num_bands LOOP
-			IF @extschema@.ST_BandPixelType(rast, i) != '8BUI' THEN
+			IF @extschema@.ST_BandPixelType(rast2, i) != '8BUI' THEN
 				RAISE EXCEPTION 'The pixel type of band % in the raster is not 8BUI.  The JPEG format can only be used with the 8BUI pixel type.', i;
 			END IF;
 		END LOOP;
@@ -2347,7 +2347,7 @@ CREATE OR REPLACE FUNCTION st_aspng(rast raster, options text[] DEFAULT NULL)
 
 		-- PNG only supports 8BUI and 16BUI pixeltype
 		FOR i IN 1..num_bands LOOP
-			pt = @extschema@.ST_BandPixelType(rast, i);
+			pt = @extschema@.ST_BandPixelType(rast2, i);
 			IF pt != '8BUI' AND pt != '16BUI' THEN
 				RAISE EXCEPTION 'The pixel type of band % in the raster is not 8BUI or 16BUI.  The PNG format can only be used with 8BUI and 16BUI pixel types.', i;
 			END IF;
@@ -6119,18 +6119,28 @@ CREATE OR REPLACE FUNCTION st_setgeotransform(rast raster,
 -----------------------------------------------------------------------
 -- Raster Editors ST_SetGeoreference()
 -----------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION st_setgeoreference(
+	rast raster,
+	upperleftx double precision, upperlefty double precision,
+	scalex double precision, scaley double precision,
+	skewx double precision, skewy double precision
+)
+	RETURNS raster
+    AS $$
+        SELECT @extschema@.ST_SetUpperLeft(
+            @extschema@.ST_SetSkew(@extschema@.ST_SetScale($1, $4, $5), $6, $7),
+            $2, $3)
+    $$
+    LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE;
+
 CREATE OR REPLACE FUNCTION st_setgeoreference(rast raster, georef text, format text DEFAULT 'GDAL')
     RETURNS raster AS
     $$
     DECLARE
         params text[];
-        rastout @extschema@.raster;
+        ulx double precision;
+        uly double precision;
     BEGIN
-        IF rast IS NULL THEN
-            RAISE WARNING 'Cannot set georeferencing on a null raster in st_setgeoreference.';
-            RETURN rastout;
-        END IF;
-
         SELECT regexp_matches(georef,
             E'(-?\\d+(?:\\.\\d+)?)\\s(-?\\d+(?:\\.\\d+)?)\\s(-?\\d+(?:\\.\\d+)?)\\s' ||
             E'(-?\\d+(?:\\.\\d+)?)\\s(-?\\d+(?:\\.\\d+)?)\\s(-?\\d+(?:\\.\\d+)?)') INTO params;
@@ -6139,39 +6149,20 @@ CREATE OR REPLACE FUNCTION st_setgeoreference(rast raster, georef text, format t
             RAISE EXCEPTION 'st_setgeoreference requires a string with 6 floating point values.';
         END IF;
 
+        -- Input order is scalex, skewy, skewx, scaley, upperleftx, upperlefty.
+        ulx := params[5]::float8;
+        uly := params[6]::float8;
         IF format = 'ESRI' THEN
-            -- params array is now:
-            -- {scalex, skewy, skewx, scaley, upperleftx, upperlefty}
-            rastout := @extschema@.ST_setscale(rast, params[1]::float8, params[4]::float8);
-            rastout := @extschema@.ST_setskew(rastout, params[3]::float8, params[2]::float8);
-            rastout := @extschema@.ST_setupperleft(rastout,
-                                   params[5]::float8 - (params[1]::float8 * 0.5),
-                                   params[6]::float8 - (params[4]::float8 * 0.5));
-        ELSE
-            IF format != 'GDAL' THEN
-                RAISE WARNING 'Format ''%'' is not recognized, defaulting to GDAL format.', format;
-            END IF;
-            -- params array is now:
-            -- {scalex, skewy, skewx, scaley, upperleftx, upperlefty}
-
-            rastout := @extschema@.ST_setscale(rast, params[1]::float8, params[4]::float8);
-            rastout := @extschema@.ST_setskew( rastout, params[3]::float8, params[2]::float8);
-            rastout := @extschema@.ST_setupperleft(rastout, params[5]::float8, params[6]::float8);
+            ulx := ulx - params[1]::float8 * 0.5;
+            uly := uly - params[4]::float8 * 0.5;
+        ELSIF format != 'GDAL' THEN
+            RAISE WARNING 'Format ''%'' is not recognized, defaulting to GDAL format.', format;
         END IF;
-        RETURN rastout;
+        RETURN @extschema@.ST_SetGeoReference(rast, ulx, uly, params[1]::float8, params[4]::float8,
+                                             params[3]::float8, params[2]::float8);
     END;
     $$
-    LANGUAGE 'plpgsql' IMMUTABLE STRICT PARALLEL SAFE; -- WITH (isstrict);
-
-CREATE OR REPLACE FUNCTION st_setgeoreference(
-	rast raster,
-	upperleftx double precision, upperlefty double precision,
-	scalex double precision, scaley double precision,
-	skewx double precision, skewy double precision
-)
-	RETURNS raster
-	AS $$ SELECT @extschema@.ST_setgeoreference($1, array_to_string(ARRAY[$4, $7, $6, $5, $2, $3], ' ')) $$
-	LANGUAGE 'sql' IMMUTABLE STRICT PARALLEL SAFE;
+    LANGUAGE 'plpgsql' IMMUTABLE STRICT PARALLEL SAFE;
 
 -----------------------------------------------------------------------
 -- ST_Tile(raster)
@@ -10872,8 +10863,6 @@ CREATE OR REPLACE FUNCTION st_makeemptycoverage(tilewidth int, tileheight int, w
         y int;                 -- y index of coverage
         template @extschema@.raster;       -- an empty template raster, where each cell
                                -- represents a tile in the coverage
-        minY double precision;
-        maxX double precision;
     BEGIN
         template := @extschema@.ST_MakeEmptyRaster(
             ceil(width::float8/tilewidth)::int,
@@ -10887,25 +10876,13 @@ CREATE OR REPLACE FUNCTION st_makeemptycoverage(tilewidth int, tileheight int, w
             srid
         );
 
-        FOR y IN 1..st_height(template) LOOP
-            maxX := @extschema@.ST_RasterToWorldCoordX(template, 1, y) + width * scalex;
-            FOR x IN 1..st_width(template) LOOP
-                minY := @extschema@.ST_RasterToWorldCoordY(template, x, 1) + height * scaley;
-                uly := @extschema@.ST_RasterToWorldCoordY(template, x, y);
-                IF uly + (tileheight * scaley) < minY THEN
-                    --raise notice 'uly, minY: %, %', uly, minY;
-                    rh := ceil((minY - uly)/scaleY)::int;
-                ELSE
-                    rh := tileheight;
-                END IF;
-
-                ulx := @extschema@.ST_RasterToWorldCoordX(template, x, y);
-                IF ulx + (tilewidth * scalex) > maxX THEN
-                    --raise notice 'ulx, maxX: %, %', ulx, maxX;
-                    rw := ceil((maxX - ulx)/scaleX)::int;
-                ELSE
-                    rw := tilewidth;
-                END IF;
+        FOR y IN 1..@extschema@.ST_Height(template) LOOP
+            -- Edge tile sizes depend only on pixel indices, irrespective of axis direction or skew.
+            rh := least(tileheight, height - (y - 1) * tileheight);
+            FOR x IN 1..@extschema@.ST_Width(template) LOOP
+                rw := least(tilewidth, width - (x - 1) * tilewidth);
+                SELECT longitude, latitude INTO ulx, uly
+                FROM @extschema@.ST_RasterToWorldCoord(template, x, y);
 
                 RETURN NEXT @extschema@.ST_MakeEmptyRaster(rw, rh, ulx, uly, scalex, scaley, skewx, skewy, srid);
             END LOOP;

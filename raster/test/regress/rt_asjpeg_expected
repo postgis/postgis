@@ -8,3 +8,6 @@ ERROR:  The pixel type of band 1 in the raster is not 8BUI.  The JPEG format can
 NOTICE:  The JPEG format only permits one or three bands.  The first band will be used.
 ERROR:  The pixel type of band 1 in the raster is not 8BUI.  The JPEG format can only be used with the 8BUI pixel type.
 1
+NOTICE:  The JPEG format only permits one or three bands.  The first band will be used.
+NOTICE:  The JPEG format only permits one or three bands.  The first band will be used.
+asjpeg_2band_auto_matches_band1|t

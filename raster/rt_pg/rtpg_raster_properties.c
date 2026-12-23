@@ -1102,7 +1102,7 @@ Datum RASTER_setGeotransform(PG_FUNCTION_ARGS)
 	xoffset = PG_GETARG_FLOAT8(5);
 	yoffset = PG_GETARG_FLOAT8(6);
 
-	raster = rt_raster_deserialize(pgraster, TRUE);
+	raster = rt_raster_deserialize(pgraster, FALSE);
 	if (!raster) {
 		PG_FREE_IF_COPY(pgraster, 0);
 		elog(ERROR, "RASTER_setGeotransform: Could not deserialize raster");
@@ -1115,7 +1115,7 @@ Datum RASTER_setGeotransform(PG_FUNCTION_ARGS)
 
 	/* prep the return value */
 	pgrtn = rt_raster_serialize(raster);
-	rt_raster_destroy(raster);
+	rt_raster_destroy_with_bands(raster);
 	PG_FREE_IF_COPY(pgraster, 0);
 	if (!pgrtn)
 		PG_RETURN_NULL();

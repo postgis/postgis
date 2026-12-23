@@ -567,6 +567,16 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
+ - GT-1649, [raster] Fix ST_SetGeoTransform band loss, ST_MakeEmptyCoverage
+          edge tiles, ST_Count and ST_CountAgg overflow, ST_AsJPEG and
+          ST_AsPNG band checks, and numeric ST_SetGeoReference scientific-
+          notation scales (such as 1e-08). These IMMUTABLE functions can
+          return different results for existing inputs; after upgrading,
+          recompute stale stored results (rebuilding affected indexes first
+          if read repairs rely on them), REINDEX expression and partial
+          indexes referencing these functions or recomputed columns, and
+          then refresh dependent materialized views in dependency order
+          (Darafei Praliaskouski)
  - GT-1648, [raster] Fix ST_NearestValue to track the best candidate distance
           and ignore out-of-bounds padding on bands without NODATA; recompute
           stored results, REINDEX expression and partial indexes using

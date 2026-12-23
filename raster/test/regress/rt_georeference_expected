@@ -47,3 +47,9 @@ t|t|t|t
 3|(7.5,2.5,1,1,5,5,0,0,0,0)|(0,0.1,1,1,1,1,0,0,0,0)
 4|(7.5,2.5,1,1,5,5,1,1,0,0)|(0,0.1,1,1,1,1,0,0,0,0)
 5|(7.5,2.5,1,1,5,5,3,7,0,0)|(0,0.1,1,1,1,1,0,0,0,0)
+setgeoreference_null|t|t
+setgeoreference_sci_and_parity|t|t|t
+setgeotransform_null|t
+setgeotransform_bands|0|t|t|t|t|t
+setgeotransform_bands|1|t|t|t|t|t
+setgeotransform_bands|2|t|t|t|t|t

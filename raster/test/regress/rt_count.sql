@@ -120,4 +120,8 @@ SELECT ST_CountAgg(rast, 1, TRUE, 2) FROM test;
 ROLLBACK TO SAVEPOINT test;
 RELEASE SAVEPOINT test;
 
+-- Large empty raster count must not overflow 32-bit int multiplication
+SELECT ST_Count(ST_MakeEmptyRaster(50000, 50000, 0, 0, 1, -1, 0, 0, 0), 1, FALSE);
+SELECT ST_CountAgg(ST_MakeEmptyRaster(50000, 50000, 0, 0, 1, -1, 0, 0, 0), 1, FALSE);
+
 ROLLBACK;

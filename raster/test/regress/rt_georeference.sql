@@ -480,4 +480,64 @@ SELECT id, ST_Metadata(rast), ST_Metadata(ST_SetGeoReference(rast, 0, 0, 1, -1, 
 SELECT id, ST_Metadata(rast), ST_Metadata(ST_SetGeoReference(rast, 1, 1, 0.1, -0.1, 0, 0)) FROM rt_properties_test ORDER BY id;
 SELECT id, ST_Metadata(rast), ST_Metadata(ST_SetGeoReference(rast, 0, 0.1, 1, 1, 0, 0)) FROM rt_properties_test ORDER BY id;
 
+-- Scientific-notation numeric scale, NULL input, and GDAL/ESRI parity
+SELECT 'setgeoreference_null',
+	ST_SetGeoReference(NULL::raster, 0, 0, 1e-8::float8, -1e-8::float8, 0, 0) IS NULL,
+	ST_SetGeoReference(NULL::raster, '1 0 0 -1 0 0', 'GDAL') IS NULL;
+
+WITH r AS (
+	SELECT ST_MakeEmptyRaster(8, 8, 0, 0, 1, -1, 0, 0, 0) AS rast
+), g AS (
+	SELECT rast,
+		ST_SetGeoReference(rast, 0., 0., 1e-8::float8, -1e-8::float8, 0., 0.) AS sci,
+		ST_SetGeoReference(rast, 1, 2, 10, -10, 0.25, 0.75) AS num
+	FROM r
+)
+SELECT 'setgeoreference_sci_and_parity',
+	ST_ScaleX(sci) = 1e-8::float8 AND ST_ScaleY(sci) = -1e-8::float8,
+	ST_AsBinary(num) = ST_AsBinary(ST_SetGeoReference(rast, '10 0.75 0.25 -10 1 2', 'GDAL')),
+	ST_AsBinary(num) = ST_AsBinary(ST_SetGeoReference(rast, '10 0.75 0.25 -10 6 -3', 'ESRI'))
+FROM g;
+
+-----------------------------------------------------------------------
+-- ST_SetGeoTransform preserves bands, pixel values, and handles NULL
+-----------------------------------------------------------------------
+
+SELECT 'setgeotransform_null',
+	ST_SetGeoTransform(NULL::raster, 2, 3, 0, -pi()/2, 123, 456) IS NULL;
+
+WITH src AS (
+	SELECT 0 AS nbands,
+		ST_MakeEmptyRaster(8, 8, 0, 0, 1, -1, 0, 0, 4326) AS rast
+	UNION ALL
+	SELECT 1,
+		ST_AddBand(ST_MakeEmptyRaster(8, 8, 0, 0, 1, -1, 0, 0, 4326), 1, '32BF', 2, -1)
+	UNION ALL
+	SELECT 2,
+		ST_AddBand(
+			ST_AddBand(ST_MakeEmptyRaster(8, 8, 0, 0, 1, -1, 0, 0, 4326), 1, '32BF', 2, -1),
+			2, '32BF', 4, -1
+		)
+), transformed AS (
+	SELECT nbands,
+		rast AS orig,
+		ST_SetGeoTransform(rast, 2, 3, 0, -pi()/2, 123, 456) AS res
+	FROM src
+)
+SELECT 'setgeotransform_bands',
+	nbands,
+	ST_NumBands(res) = nbands,
+	ST_UpperLeftX(res) = 123,
+	ST_UpperLeftY(res) = 456,
+	ST_SRID(res) = 4326,
+	COALESCE((
+		SELECT bool_and(
+			ST_DumpValues(orig, b) IS NOT DISTINCT FROM ST_DumpValues(res, b)
+			AND (SELECT z FROM ST_BandMetadata(orig, b) z) IS NOT DISTINCT FROM (SELECT z FROM ST_BandMetadata(res, b) z)
+		)
+		FROM generate_series(1, nbands) AS b
+	), true)
+FROM transformed
+ORDER BY nbands;
+
 DROP TABLE rt_properties_test;
