@@ -45674,9 +45674,9 @@ msgid "Code"
 msgstr ""
 
 #. Tag: para
-#, fuzzy, no-c-format
+#, no-c-format
 msgid "Output"
-msgstr "래스터 출력"
+msgstr "결과"
 
 #. Tag: para
 #, no-c-format

@@ -41762,7 +41762,7 @@ msgid ""
 "is performed relative to the origin point (0,0,0)."
 msgstr ""
 "Met à l'échelle la géométrie d'entrée <parameter>geom</parameter> par un "
-"facteur d'échelle uniforme <parameter></parameter> dans toutes les "
+"facteur uniforme <parameter>factor</parameter> dans toutes les "
 "dimensions (X, Y et Z). La mise à l'échelle est effectuée par rapport au "
 "point d'origine (0,0,0)."
 
@@ -52025,9 +52025,9 @@ msgid "Code"
 msgstr ""
 
 #. Tag: para
-#, fuzzy, no-c-format
+#, no-c-format
 msgid "Output"
-msgstr "Export de raster"
+msgstr "Sortie"
 
 #. Tag: para
 #, no-c-format
