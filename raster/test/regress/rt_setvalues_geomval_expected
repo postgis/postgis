@@ -33,6 +33,8 @@ keepnodata_all_nodata_mixed|0
 NOTICE:  First argument (geom) of geomval at index 0 is NULL. Skipping
 NOTICE:  First argument (geom) of geomval at index 1 is an empty geometry. Skipping
 ERROR:  rt_raster_new: Dimensions requested exceed the maximum (65535 x 65535) permitted for a raster
+NOTICE:  Point is outside raster extent. Skipping
+multipoint_empty_member|(1,"{{11,NULL,NULL,NULL,NULL},{NULL,22,NULL,NULL,NULL},{NULL,NULL,NULL,NULL,NULL},{NULL,NULL,NULL,NULL,NULL},{NULL,NULL,NULL,NULL,NULL}}")
 NOTICE:  First argument (geom) of geomval at index 0 is NULL. Skipping
 NOTICE:  First argument (geom) of geomval at index 1 is an empty geometry. Skipping
 NOTICE:  Geometry provided for geomval at index 3 does not have the same SRID as the raster: 0. Returning original raster

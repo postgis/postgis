@@ -200,6 +200,20 @@ SELECT
 	)
 FROM raster_setvalues_rast;
 
+-- Empty member inside MULTIPOINT must not reuse previous point coordinates
+SELECT
+	'multipoint_empty_member',
+	ST_DumpValues(
+		ST_SetValues(
+			rast, 1,
+			ARRAY[
+				ROW('SRID=0;MULTIPOINT((100000.5 -0.5),(0.5 -0.5))'::geometry, 11),
+				ROW('SRID=0;MULTIPOINT(EMPTY,(1.5 -1.5))'::geometry, 22)
+			]::geomval[]
+		)
+	)
+FROM raster_setvalues_rast;
+
 -- Mixed-array SRID mismatch reports original index
 SELECT
 	'mixed_srid_mismatch',

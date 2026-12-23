@@ -334,3 +334,26 @@ LATERAL (
 		NULL
 	) AS r
 ) AS out_r;
+
+-- Verify UNION nodata1expr/nodata2expr bind NULL for the absent raster.
+WITH grids AS (
+	SELECT
+		ST_AddBand(ST_MakeEmptyRaster(2, 1, 0, 0, 1, -1, 0, 0, 0), 1, '32BF', 4, -1) AS a,
+		ST_AddBand(ST_MakeEmptyRaster(2, 1, 1, 0, 1, -1, 0, 0, 0), 1, '32BF', 7, -1) AS b
+)
+SELECT
+	'union_absent_null',
+	ST_Value(r, 1, 1, 1) AS left_only,
+	ST_Value(r, 1, 2, 1) AS overlap,
+	ST_Value(r, 1, 3, 1) AS right_only
+FROM grids,
+LATERAL (
+	SELECT ST_MapAlgebraExpr(
+		a, 1, b, 1,
+		'[rast1.val] + [rast2.val]',
+		'32BF', 'UNION',
+		'COALESCE([rast1.val], 100) + COALESCE([rast1], 20) + [rast2]',
+		'COALESCE([rast2.val], 200) + COALESCE([rast2], 30) + [rast1]',
+		NULL
+	) AS r
+) AS out_r;
