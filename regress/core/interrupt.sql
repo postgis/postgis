@@ -77,6 +77,23 @@ SELECT _timecheck('3D substring');
 SELECT ST_AsText(ST_3DLineSubstring('LINESTRING Z (0 0 0,0 0 4)', 0.25, 0.75));
 DROP TABLE _substring_input;
 
+-- #6098: cancel while homogenizing a large polygon collection, then reuse the same backend.
+CREATE TEMP TABLE _homogenize_input AS
+SELECT ST_Collect(ST_MakeEnvelope(i * 2, 0, i * 2 + 1, 1) ORDER BY i) AS geom
+FROM generate_series(1, 5000) AS i;
+
+SELECT _timecheck_start();
+BEGIN;
+SET LOCAL statement_timeout TO 100;
+SELECT bool_and(ST_CollectionHomogenize(geom) IS NOT NULL)
+FROM _homogenize_input CROSS JOIN generate_series(1, 10000);
+ROLLBACK;
+
+SELECT _timecheck('collection homogenize');
+SELECT GeometryType(ST_CollectionHomogenize(
+  ST_Collect(ST_MakeEnvelope(0, 0, 2, 2), ST_MakeEnvelope(3, 0, 5, 2))));
+DROP TABLE _homogenize_input;
+
 DROP FUNCTION _timecheck(text);
 DROP FUNCTION _timecheck_start();
 DROP TABLE _segmentize_input;

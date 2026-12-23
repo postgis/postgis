@@ -37,6 +37,7 @@
 #include "liblwgeom.h"
 #include "liblwgeom_internal.h"
 #include "lwgeom_pg.h"
+#include "lwgeom_geos.h"
 
 #include <math.h>
 #include <float.h>
@@ -1255,11 +1256,23 @@ LWGEOM_inside_circle_point(PG_FUNCTION_ARGS)
 }
 
 /**
- *  @brief collect( geom, geom ) returns a geometry which contains
+ * Return the collection type used by ST_Collect for an atomic input type.
+ * Polygons always produce a GeometryCollection so ST_Collect stays O(n)
+ * without risking an invalid MultiPolygon from overlapping or adjacent inputs.
+ */
+static uint8_t
+lwtype_get_collect_outtype(uint8_t intype)
+{
+	if (intype == POLYGONTYPE)
+		return COLLECTIONTYPE;
+	return lwtype_get_collectiontype(intype);
+}
+
+/**
+ *  @brief collect ( GEOMETRY, GEOMETRY ) returns a geometry which contains
  *  		all the sub_objects from both of the argument geometries
  *  @return geometry is the simplest possible, based on the types
- *  	of the collected objects
- *  	ie. if all are of either X or multiX, then a multiX is returned.
+ *  	of the collected objects; polygons always produce a GeometryCollection.
  */
 PG_FUNCTION_INFO_V1(LWGEOM_collect);
 Datum
@@ -1310,7 +1323,7 @@ LWGEOM_collect(PG_FUNCTION_ARGS)
 	type2 = lwgeoms[1]->type;
 
 	if ((type1 == type2) && (!lwgeom_is_collection(lwgeoms[0])))
-		outtype = lwtype_get_collectiontype(type1);
+		outtype = lwtype_get_collect_outtype(type1);
 	else
 		outtype = COLLECTIONTYPE;
 
@@ -1440,11 +1453,11 @@ LWGEOM_collect_garray(PG_FUNCTION_ARGS)
 		/* Output type not initialized */
 		if (!outtype)
 		{
-			outtype = lwtype_get_collectiontype(intype);
+			outtype = lwtype_get_collect_outtype(intype);
 		}
 		/* Input type not compatible with output */
 		/* make output type a collection */
-		else if (outtype != COLLECTIONTYPE && lwtype_get_collectiontype(intype) != outtype)
+		else if (outtype != COLLECTIONTYPE && lwtype_get_collect_outtype(intype) != outtype)
 		{
 			outtype = COLLECTIONTYPE;
 		}
@@ -3657,6 +3670,55 @@ ST_CollectionExtract(PG_FUNCTION_ARGS)
 	PG_RETURN_POINTER(gser_out);
 }
 
+/* Test the proposed container in XY. Never round-trip the coordinates
+ * through GEOS: the original polygons carry their own Z and M values. */
+static bool
+can_form_multipolygon(const LWCOLLECTION *polygons)
+{
+	GEOSContextHandle_t ctx;
+	GEOSGeometry *candidate;
+	uint32_t i, j;
+	char valid;
+
+	/* GEOS cannot construct a linear ring from a short or open ring.
+	 * Leave such inputs available to callers that intend to repair them. */
+	for (i = 0; i < polygons->ngeoms; i++)
+	{
+		const LWPOLY *poly = lwgeom_as_lwpoly(polygons->geoms[i]);
+		CHECK_FOR_INTERRUPTS();
+		for (j = 0; j < poly->nrings; j++)
+		{
+			const POINTARRAY *ring = poly->rings[j];
+			CHECK_FOR_INTERRUPTS();
+			/* GEOS compares endpoint coordinates numerically. PostGIS
+			 * also treats identical NaN bit patterns as closed. */
+			if (ring->npoints < 4 ||
+			    !p2d_same(getPoint2d_cp(ring, 0), getPoint2d_cp(ring, ring->npoints - 1)))
+				return false;
+		}
+	}
+
+	lwgeom_geos_init(lwpgnotice);
+	ctx = lwgeom_geos_context();
+	candidate = lwmpoly_to_geos_checked(polygons);
+	if (!candidate)
+	{
+		/* Clear the library interrupt flag before CHECK_FOR_INTERRUPTS()
+		 * can longjmp out with a PostgreSQL ERROR. */
+		lwgeom_cancel_interrupt();
+		CHECK_FOR_INTERRUPTS();
+		lwpgerror("ST_CollectionHomogenize: %s", lwgeom_geos_errmsg);
+	}
+
+	/* An overlap is an ordinary result. Avoid a NOTICE for each one. */
+	valid = GEOSisValidDetail_r(ctx, candidate, 0, NULL, NULL);
+	GEOSGeom_destroy_r(ctx, candidate);
+	CHECK_FOR_INTERRUPTS();
+	if (valid == 2)
+		lwpgerror("ST_CollectionHomogenize: %s", lwgeom_geos_errmsg);
+	return valid == 1;
+}
+
 PG_FUNCTION_INFO_V1(ST_CollectionHomogenize);
 Datum
 ST_CollectionHomogenize(PG_FUNCTION_ARGS)
@@ -3666,7 +3728,7 @@ ST_CollectionHomogenize(PG_FUNCTION_ARGS)
 	LWGEOM *lwgeom = lwgeom_from_gserialized(input);
 	LWGEOM *lwoutput = NULL;
 
-	lwoutput = lwgeom_homogenize(lwgeom);
+	lwoutput = lwgeom_homogenize_checked(lwgeom, can_form_multipolygon);
 	lwgeom_free(lwgeom);
 
 	if (!lwoutput)

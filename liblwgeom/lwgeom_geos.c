@@ -435,6 +435,173 @@ GBOX2GEOS(const GBOX *box)
 	return envelope;
 }
 
+static inline bool
+lwgeom_geos_interrupt_pending(void)
+{
+	if (_lwgeom_interrupt_callback)
+		(*_lwgeom_interrupt_callback)();
+	return _lwgeom_interrupt_requested != 0;
+}
+
+static GEOSGeometry *
+ptarray_to_GEOSLinearRing_nofail(GEOSContextHandle_t ctx, const POINTARRAY *pa)
+{
+	GEOSCoordSeq sq = GEOSCoordSeq_copyFromBuffer_r(
+	    ctx, (const double *)pa->serialized_pointlist, pa->npoints, FLAGS_GET_Z(pa->flags), FLAGS_GET_M(pa->flags));
+	if (!sq)
+		return NULL;
+	return GEOSGeom_createLinearRing_r(ctx, sq);
+}
+
+static void
+lwmpoly_cleanup_geos(uint32_t npolys, GEOSGeometry **poly_geoms, GEOSGeometry **hole_geoms)
+{
+	geos_destroy_array(npolys, poly_geoms);
+	if (hole_geoms)
+		lwfree(hole_geoms);
+	lwfree(poly_geoms);
+}
+
+/* Convert a flat collection of polygons without allocating or longjmping while
+ * any native GEOS object is live. Scratch arrays are allocated once up front
+ * with lwalloc(), before GEOS construction begins. */
+GEOSGeometry *
+lwmpoly_to_geos_checked(const LWCOLLECTION *polygons)
+{
+	GEOSContextHandle_t ctx;
+	GEOSGeometry **poly_geoms;
+	GEOSGeometry **hole_geoms = NULL;
+	GEOSGeometry *result;
+	uint32_t max_holes = 0;
+	uint32_t i;
+
+	if (!polygons)
+	{
+		lwgeom_geos_error("Expected Polygon collection");
+		return NULL;
+	}
+	ctx = lwgeom_geos_context();
+	if (!ctx)
+		return NULL;
+	if (polygons->ngeoms == 0)
+	{
+		result = GEOSGeom_createEmptyCollection_r(ctx, GEOS_MULTIPOLYGON);
+		if (result)
+			GEOSSetSRID_r(ctx, result, polygons->srid);
+		return result;
+	}
+
+	/* Pass 1: validate member types and find max hole count before creating
+	 * any native GEOS objects. */
+	for (i = 0; i < polygons->ngeoms; i++)
+	{
+		const LWPOLY *poly;
+		if (lwgeom_geos_interrupt_pending())
+		{
+			lwgeom_geos_error("Interrupted");
+			return NULL;
+		}
+		poly = lwgeom_as_lwpoly(polygons->geoms[i]);
+		if (!poly)
+		{
+			lwgeom_geos_error("Expected Polygon member");
+			return NULL;
+		}
+		if (!lwpoly_is_empty(poly) && poly->nrings > 1)
+		{
+			uint32_t nholes = poly->nrings - 1;
+			if (nholes > max_holes)
+				max_holes = nholes;
+		}
+	}
+
+	/* Allocate both scratch arrays up front while zero GEOS objects exist. */
+	poly_geoms = lwalloc(sizeof(GEOSGeometry *) * polygons->ngeoms);
+	if (!poly_geoms)
+	{
+		lwgeom_geos_error("Out of memory");
+		return NULL;
+	}
+	if (max_holes > 0)
+	{
+		hole_geoms = lwalloc(sizeof(GEOSGeometry *) * max_holes);
+		if (!hole_geoms)
+		{
+			lwfree(poly_geoms);
+			lwgeom_geos_error("Out of memory");
+			return NULL;
+		}
+	}
+
+	/* Pass 2: build GEOS objects with zero lwalloc() or lwerror() calls. */
+	for (i = 0; i < polygons->ngeoms; i++)
+	{
+		const LWPOLY *poly = lwgeom_as_lwpoly(polygons->geoms[i]);
+		if (lwgeom_geos_interrupt_pending())
+		{
+			lwgeom_geos_error("Interrupted");
+			lwmpoly_cleanup_geos(i, poly_geoms, hole_geoms);
+			return NULL;
+		}
+		if (lwpoly_is_empty(poly))
+		{
+			poly_geoms[i] = GEOSGeom_createEmptyPolygon_r(ctx);
+			if (!poly_geoms[i])
+			{
+				lwmpoly_cleanup_geos(i, poly_geoms, hole_geoms);
+				return NULL;
+			}
+		}
+		else
+		{
+			GEOSGeometry *shell;
+			uint32_t nholes = poly->nrings - 1;
+			uint32_t j;
+
+			shell = ptarray_to_GEOSLinearRing_nofail(ctx, poly->rings[0]);
+			if (!shell)
+			{
+				lwmpoly_cleanup_geos(i, poly_geoms, hole_geoms);
+				return NULL;
+			}
+			for (j = 0; j < nholes; j++)
+			{
+				if (lwgeom_geos_interrupt_pending())
+				{
+					lwgeom_geos_error("Interrupted");
+					geos_destroy_array(j, hole_geoms);
+					GEOSGeom_destroy_r(ctx, shell);
+					lwmpoly_cleanup_geos(i, poly_geoms, hole_geoms);
+					return NULL;
+				}
+				hole_geoms[j] = ptarray_to_GEOSLinearRing_nofail(ctx, poly->rings[j + 1]);
+				if (!hole_geoms[j])
+				{
+					geos_destroy_array(j, hole_geoms);
+					GEOSGeom_destroy_r(ctx, shell);
+					lwmpoly_cleanup_geos(i, poly_geoms, hole_geoms);
+					return NULL;
+				}
+			}
+			poly_geoms[i] = GEOSGeom_createPolygon_r(ctx, shell, nholes > 0 ? hole_geoms : NULL, nholes);
+			if (!poly_geoms[i])
+			{
+				lwmpoly_cleanup_geos(i, poly_geoms, hole_geoms);
+				return NULL;
+			}
+		}
+	}
+
+	result = GEOSGeom_createCollection_r(ctx, GEOS_MULTIPOLYGON, poly_geoms, polygons->ngeoms);
+	if (hole_geoms)
+		lwfree(hole_geoms);
+	lwfree(poly_geoms);
+	if (!result)
+		return NULL;
+	GEOSSetSRID_r(ctx, result, polygons->srid);
+	return result;
+}
+
 GEOSGeometry *
 LWGEOM2GEOS(const LWGEOM *lwgeom, uint8_t autofix)
 {
@@ -2626,38 +2793,96 @@ lwgeom_voronoi_diagram(const LWGEOM *g, const GBOX *env, double tolerance, int f
 }
 
 #if POSTGIS_GEOS_VERSION >= 31100
+static int
+lwgeom_is_polygonal_only(const LWGEOM *geom)
+{
+	const LWCOLLECTION *col;
+	uint32_t i;
+
+	if (!geom)
+		return LW_FALSE;
+
+	if (geom->type == POLYGONTYPE || geom->type == MULTIPOLYGONTYPE)
+		return LW_TRUE;
+
+	if (geom->type != COLLECTIONTYPE)
+		return LW_FALSE;
+
+	col = lwgeom_as_lwcollection(geom);
+	if (!col || col->ngeoms == 0)
+		return LW_FALSE;
+
+	for (i = 0; i < col->ngeoms; i++)
+	{
+		if (!lwgeom_is_polygonal_only(col->geoms[i]))
+			return LW_FALSE;
+	}
+	return LW_TRUE;
+}
+
 LWGEOM *
 lwgeom_concavehull(const LWGEOM *geom, double ratio, uint32_t allow_holes)
 {
 	LWGEOM *result;
 	int32_t srid = RESULT_SRID(geom);
 	uint8_t is3d = FLAGS_GET_Z(geom->flags);
+	GEOSContextHandle_t ctx;
 	GEOSGeometry *g1, *g3;
 	int geosGeomType;
+	int normalized_collection = LW_FALSE;
 
 	lwgeom_geos_init(lwnotice);
+	ctx = lwgeom_geos_context();
 
 	if (!(g1 = LWGEOM2GEOS(geom, AUTOFIX)))
 		return GEOS_FAIL();
 
-	geosGeomType = GEOSGeomTypeId_r(lwgeom_geos_context(), g1);
-	if (geosGeomType == GEOS_POLYGON || geosGeomType == GEOS_MULTIPOLYGON)
+	geosGeomType = GEOSGeomTypeId_r(ctx, g1);
+	if (ratio == 1.0 && geom->type == COLLECTIONTYPE && lwgeom_is_polygonal_only(geom) && !lwgeom_is_empty(geom))
 	{
-		int is_tight = LW_FALSE;
-		g3 = GEOSConcaveHullOfPolygons_r(lwgeom_geos_context(), g1, ratio, is_tight, allow_holes);
+		/* GEOSConcaveHullOfPolygons at ratio=1 can return a non-convex hull
+		 * for disjoint polygons; match the documented convex-hull guarantee. */
+		g3 = GEOSConvexHull_r(ctx, g1);
 	}
 	else
 	{
-		g3 = GEOSConcaveHull_r(lwgeom_geos_context(), g1, ratio, allow_holes);
+		if (geom->type == COLLECTIONTYPE && lwgeom_is_polygonal_only(geom))
+		{
+			/* ST_Collect returns a GeometryCollection for Polygon inputs.
+			 * Union polygon-only collections so overlapping or adjacent
+			 * members remain valid input to GEOSConcaveHullOfPolygons.
+			 * Classify on LWGEOM so TIN/PolyhedralSurface are untouched. */
+			GEOSGeometry *poly_input = GEOSUnaryUnion_r(ctx, g1);
+			if (!poly_input)
+				return GEOS_FREE_AND_FAIL(g1);
+			GEOSGeom_destroy_r(ctx, g1);
+			g1 = poly_input;
+			geosGeomType = GEOSGeomTypeId_r(ctx, g1);
+			normalized_collection = LW_TRUE;
+		}
+
+		if (geosGeomType == GEOS_POLYGON || geosGeomType == GEOS_MULTIPOLYGON)
+		{
+			int is_tight = LW_FALSE;
+			g3 = GEOSConcaveHullOfPolygons_r(ctx, g1, ratio, is_tight, allow_holes);
+		}
+		else
+		{
+			g3 = GEOSConcaveHull_r(ctx, g1, ratio, allow_holes);
+		}
 	}
 
 	if (!g3)
 		return GEOS_FREE_AND_FAIL(g1);
 
-	GEOSSetSRID_r(lwgeom_geos_context(), g3, srid);
+	GEOSSetSRID_r(ctx, g3, srid);
 
 	if (!(result = GEOS2LWGEOM(g3, is3d)))
 		return GEOS_FREE_AND_FAIL(g1, g3);
+
+	/* Unary union can create interior rings that survive allow_holes=false. */
+	if (normalized_collection && !allow_holes)
+		lwgeom_remove_holes_in_place(result, INFINITY, NULL);
 
 	GEOS_FREE(g1, g3);
 	return result;

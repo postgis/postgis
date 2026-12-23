@@ -616,6 +616,11 @@ LWGEOM *lwgeom_split_with_tolerance(const LWGEOM *lwgeom_in, const LWGEOM *blade
 /** Ensure the collection can hold at least up to ngeoms geometries */
 void lwcollection_reserve(LWCOLLECTION *col, uint32_t ngeoms);
 
+/* Only the SQL editor asks to check MultiPolygon groups. Internal users
+ * such as the KML reader only need structural normalization. */
+typedef bool (*lwmpoly_check)(const LWCOLLECTION *polygons);
+LWGEOM *lwgeom_homogenize_checked(const LWGEOM *geom, lwmpoly_check can_group);
+
 /** Check if subtype is allowed in collectiontype */
 int lwcollection_allows_subtype(int collectiontype, int subtype);
 

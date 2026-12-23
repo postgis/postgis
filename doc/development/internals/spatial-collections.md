@@ -34,10 +34,15 @@ main implementation and SQL entry points are:
 
 `ST_Collect` is intentionally a container operation, not an overlay operation.
 It aggregates geometries without changing their coordinate content. If all
-inputs are compatible atomic types, the result can be a `MULTI*` geometry. If
-the inputs are heterogeneous or already collections, the result has to be a
-`GEOMETRYCOLLECTION`, because only a geometry collection can contain nested or
-mixed-type components.
+inputs are compatible atomic non-polygon types, the result can be a `MULTI*`
+geometry. For `POLYGON` inputs, `ST_Collect` emits a `GEOMETRYCOLLECTION` so it
+stays O(n) without risking an invalid `MULTIPOLYGON` from overlapping or
+adjacent members. If the inputs are heterogeneous or already collections, the
+result is also a `GEOMETRYCOLLECTION`, because only a geometry collection can
+contain nested or mixed-type components. The aggregate variant implements
+parallel `COMBINEFUNC`/`SERIALFUNC`/`DESERIALFUNC` support by concatenating
+partial element lists flatly rather than wrapping partial results in nested
+collections.
 
 That differs from `ST_Union`, which can dissolve boundaries, split lines at
 intersections, and return a different geometry because it performs topology.
@@ -87,11 +92,19 @@ the matching `MULTI*` type, flatten heterogeneous nested collections into one
 `GEOMETRYCOLLECTION`, or return a single atomic geometry when the collection
 contains only one atomic element.
 
-Neither function validates polygon topology after recombining components.
-Adjacent or overlapping polygon members can produce an invalid `MULTIPOLYGON`.
-Callers that need valid polygonal output must check with `ST_IsValid` and
-repair with `ST_MakeValid` or use an overlay operation where dissolving is the
-intended behavior.
+`ST_CollectionExtract` can return an invalid `MULTIPOLYGON` when polygons
+share an edge or overlap. `ST_CollectionHomogenize` checks the whole polygon
+group once. If the group is invalid, each polygon goes directly into the
+outer `GEOMETRYCOLLECTION`. This also applies to a `MULTIPOLYGON` supplied
+as input. The check never changes or repairs the member geometries.
+
+The SQL editor supplies the polygon check. Internal callers of
+`lwgeom_homogenize` retain structural grouping without a GEOS validity test.
+Callers migrating from `ST_Multi(ST_Collect(poly))` should use
+`ST_Multi(ST_CollectionHomogenize(ST_Collect(poly)))`.
+For incremental collection, keep the individual members until the final
+step. Repeatedly applying the two-argument `ST_Collect` to a previous result
+adds a level of nesting each time.
 
 ## Empty Collection Cases
 

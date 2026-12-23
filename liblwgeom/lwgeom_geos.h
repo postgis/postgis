@@ -43,6 +43,7 @@ typedef void (*GEOSMessageHandler)(const char *fmt, ...) __attribute__ (( format
 */
 LWGEOM* GEOS2LWGEOM(const GEOSGeometry* geom, uint8_t want3d);
 GEOSGeometry* LWGEOM2GEOS(const LWGEOM* g, uint8_t autofix);
+GEOSGeometry *lwmpoly_to_geos_checked(const LWCOLLECTION *polygons);
 GEOSGeometry* GBOX2GEOS(const GBOX* g);
 GEOSGeometry* make_geos_point(double x, double y);
 GEOSGeometry* make_geos_segment(double x1, double y1, double x2, double y2);

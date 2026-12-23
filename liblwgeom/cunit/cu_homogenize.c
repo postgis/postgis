@@ -35,6 +35,41 @@ static void do_geom_test(char * in, char * out)
 	lwgeom_free(h);
 }
 
+/* A rejected group transfers the polygons themselves to the parent.
+ * This stub also checks that the decision sees the whole group. */
+static bool
+reject_polygon_group(const LWCOLLECTION *polygons)
+{
+	CU_ASSERT_EQUAL(polygons->type, MULTIPOLYGONTYPE);
+	CU_ASSERT_EQUAL(polygons->ngeoms, 2);
+	return false;
+}
+
+static void
+test_polygon_group(void)
+{
+	LWGEOM *g = lwgeom_from_wkt(
+	    "GEOMETRYCOLLECTION(POINT(0 0),"
+	    "MULTIPOLYGON(((0 0,1 0,0 1,0 0))),"
+	    "POLYGON((3 0,4 0,3 1,3 0)))",
+	    LW_PARSER_CHECK_NONE);
+	LWGEOM *checked = lwgeom_homogenize_checked(g, reject_polygon_group);
+	LWGEOM *unchecked = lwgeom_homogenize(g);
+	LWCOLLECTION *mixed = lwgeom_as_lwcollection(checked);
+	LWCOLLECTION *grouped = lwgeom_as_lwcollection(unchecked);
+
+	lwgeom_free(g);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(mixed);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(grouped);
+	CU_ASSERT_EQUAL_FATAL(mixed->ngeoms, 3);
+	CU_ASSERT_EQUAL(mixed->geoms[0]->type, POINTTYPE);
+	CU_ASSERT_EQUAL(mixed->geoms[1]->type, POLYGONTYPE);
+	CU_ASSERT_EQUAL(mixed->geoms[2]->type, POLYGONTYPE);
+	CU_ASSERT_EQUAL_FATAL(grouped->ngeoms, 2);
+	CU_ASSERT_EQUAL(grouped->geoms[1]->type, MULTIPOLYGONTYPE);
+	lwgeom_free(checked);
+	lwgeom_free(unchecked);
+}
 
 static void test_coll_point(void)
 {
@@ -257,6 +292,7 @@ void homogenize_suite_setup(void)
 	PG_ADD_TEST(suite, test_coll_point);
 	PG_ADD_TEST(suite, test_coll_line);
 	PG_ADD_TEST(suite, test_coll_poly);
+	PG_ADD_TEST(suite, test_polygon_group);
 	PG_ADD_TEST(suite, test_coll_coll);
 	PG_ADD_TEST(suite, test_geom);
 	PG_ADD_TEST(suite, test_coll_curve);

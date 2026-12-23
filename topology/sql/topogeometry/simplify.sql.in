@@ -80,7 +80,9 @@ BEGIN
       'UNION ALL '
       'SELECT g FROM parts '
       'WHERE ST_GeometryType(g) = ''ST_LineString'' AND ST_Length(g) = 0 ) '
-      'SELECT ST_Multi(ST_Collect(g)) FROM merged '
+      'SELECT CASE WHEN bool_and(GeometryType(g) = ''POLYGON'') '
+      'THEN ST_Multi(ST_CollectionHomogenize(ST_Collect(g))) '
+      'ELSE ST_Multi(ST_Collect(g)) END FROM merged '
       'WHERE g IS NOT NULL AND NOT ST_IsEmpty(g)',
       topology_info.name,
       child_layer_info.feature_type,
@@ -195,7 +197,9 @@ BEGIN
       'AND r.element_id = n.node_id ), '
       'un AS ( SELECT g FROM areas UNION ALL SELECT g FROM lines '
       'UNION ALL SELECT g FROM points ) '
-      'SELECT ST_Multi(ST_Collect(g)) FROM un '
+      'SELECT CASE WHEN bool_and(GeometryType(g) = ''POLYGON'') '
+      'THEN ST_Multi(ST_CollectionHomogenize(ST_Collect(g))) '
+      'ELSE ST_Multi(ST_Collect(g)) END FROM un '
       'WHERE g IS NOT NULL AND NOT ST_IsEmpty(g)',
       topology_info.name
     );
