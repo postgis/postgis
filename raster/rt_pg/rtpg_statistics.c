@@ -2217,6 +2217,7 @@ Datum RASTER_valueCountCoverage(PG_FUNCTION_ARGS) {
 		/* process resultset */
 		SPI_cursor_fetch(portal, TRUE, 1);
 		while (SPI_processed == 1 && SPI_tuptable != NULL) {
+			bool band_isnodata = false;
 			tupdesc = SPI_tuptable->tupdesc;
 			if (getBaseType(SPI_gettypeid(tupdesc, 1)) != raster_type_oid)
 			{
@@ -2269,6 +2270,15 @@ Datum RASTER_valueCountCoverage(PG_FUNCTION_ARGS) {
 				SRF_RETURN_DONE(funcctx);
 			}
 
+			/* Skip zero-area/empty tiles before band lookup so bandless empties
+			 * do not discard valid tiles in the coverage. */
+			if (rt_raster_is_empty(raster))
+			{
+				rt_raster_destroy(raster);
+				SPI_cursor_fetch(portal, TRUE, 1);
+				continue;
+			}
+
 			/* inspect number of bands*/
 			num_bands = rt_raster_get_num_bands(raster);
 			if (bandindex < 1 || bandindex > num_bands) {
@@ -2306,10 +2316,17 @@ Datum RASTER_valueCountCoverage(PG_FUNCTION_ARGS) {
 			}
 
 			/* get counts of values */
+			band_isnodata = rt_band_get_isnodata_flag(band);
 			vcnts = rt_band_get_value_count(band, (int) exclude_nodata_value, search_values, search_values_count, roundto, &total, &count);
 			rt_band_destroy(band);
 			rt_raster_destroy(raster);
 			if (NULL == vcnts || !count) {
+				if (total == 0 && !band_isnodata)
+				{
+					/* Unflagged empty/all-NODATA tile contributes no samples; keep other tiles. */
+					SPI_cursor_fetch(portal, TRUE, 1);
+					continue;
+				}
 				elog(NOTICE, "Cannot count the values for band at index %d", bandindex);
 
 				SPI_freetuptable(SPI_tuptable);

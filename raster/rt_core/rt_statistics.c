@@ -2250,6 +2250,7 @@ rt_band_get_masked_value_count(rt_band band,
 	bool isnodata = false;
 	double rpxlval;
 	uint32_t total = 0;
+	uint32_t weight = 1;
 	uint32_t vcnts_count = 0;
 	uint32_t new_valuecount = 0;
 
@@ -2265,6 +2266,9 @@ rt_band_get_masked_value_count(rt_band band,
 
 	assert(NULL != band);
 	assert(NULL != rtn_count);
+	*rtn_count = 0;
+	if (rtn_total)
+		*rtn_total = 0;
 
 	xmax = band->width;
 	ymax = band->height;
@@ -2322,7 +2326,8 @@ rt_band_get_masked_value_count(rt_band band,
 	}
 	/* ones, tens, hundreds, etc */
 	else {
-		for (scale = 0; scale >= -20; scale--) {
+		for (scale = 0; scale >= -20; scale--)
+		{
 			tmpd = roundto * pow(10, scale);
 			if (tmpd < 1 || FLT_EQ(tmpd, 1.0)) {
 				if (scale == 0) doround = 1;
@@ -2361,52 +2366,20 @@ rt_band_get_masked_value_count(rt_band band,
 		search_values_count = 0;
 	RASTER_DEBUGF(3, "search_values_count = %d", search_values_count);
 
-	/* A partial mask can select any number of pixels, even when every
-	 * source value is NoData. Only the unmasked case knows its area. */
-	if (!mask && rt_band_get_isnodata_flag(band) != FALSE)
+	/* An unmasked, all-NODATA band contributes a single weighted sample.
+	 * Use the regular rounding, first-match and percentage logic below. */
+	if (!mask && rt_band_get_isnodata_flag(band))
 	{
-		if (exclude_nodata_value) {
+		if (exclude_nodata_value)
+		{
+			if (vcnts)
+				rtdealloc(vcnts);
 			rtwarn("All pixels of band have the NODATA value");
 			return NULL;
 		}
-		else {
-			if (search_values_count > 0) {
-				/* check for nodata match */
-				for (i = 0; i < search_values_count; i++) {
-					if (!doround)
-						tmpd = nodata;
-					else
-						tmpd = ROUND(nodata, scale);
-
-					if (FLT_NEQ(tmpd, vcnts[i].value))
-						continue;
-
-					vcnts[i].count = band->width * band->height;
-					if (NULL != rtn_total) *rtn_total = vcnts[i].count;
-					vcnts->percent = 1.0;
-				}
-
-				*rtn_count = vcnts_count;
-			}
-			/* no defined search values */
-			else {
-				vcnts = (rt_valuecount) rtalloc(sizeof(struct rt_valuecount_t));
-				if (NULL == vcnts) {
-					rterror("Could not allocate memory for value counts");
-					*rtn_count = 0;
-					return NULL;
-				}
-
-				vcnts->value = nodata;
-				vcnts->count = band->width * band->height;
-				if (NULL != rtn_total) *rtn_total = vcnts[i].count;
-				vcnts->percent = 1.0;
-
-				*rtn_count = 1;
-			}
-
-			return vcnts;
-		}
+		weight = xmax * ymax;
+		if (weight)
+			xmax = ymax = 1;
 	}
 
 	if (mask)
@@ -2434,9 +2407,11 @@ rt_band_get_masked_value_count(rt_band band,
 			if (!success)
 				continue;
 
-			if (!exclude_nodata_value || (exclude_nodata_value && !isnodata)) {
-				total++;
-				if (doround) {
+			if (!exclude_nodata_value || !isnodata)
+			{
+				total += weight;
+				if (doround)
+				{
 					rpxlval = ROUND(pxlval, scale);
 				}
 				else
@@ -2448,7 +2423,7 @@ rt_band_get_masked_value_count(rt_band band,
 				for (i = 0; i < vcnts_count; i++) {
 					/* match found */
 					if (FLT_EQ(vcnts[i].value, rpxlval)) {
-						vcnts[i].count++;
+						vcnts[i].count += weight;
 						new_valuecount = 0;
 						RASTER_DEBUGF(5, "(value, count) => (%0.6f, %d)", vcnts[i].value, vcnts[i].count);
 						break;
@@ -2463,15 +2438,21 @@ rt_band_get_masked_value_count(rt_band band,
 				if (!new_valuecount || search_values_count > 0) continue;
 
 				/* add new valuecount */
-				vcnts = rtrealloc(vcnts, sizeof(struct rt_valuecount_t) * (vcnts_count + 1));
-				if (NULL == vcnts) {
-					rterror("Could not allocate memory for value counts");
-					*rtn_count = 0;
-					return NULL;
+				{
+					rt_valuecount tmp =
+					    rtrealloc(vcnts, sizeof(struct rt_valuecount_t) * (vcnts_count + 1));
+					if (NULL == tmp)
+					{
+						if (vcnts)
+							rtdealloc(vcnts);
+						rterror("Could not allocate memory for value counts");
+						return NULL;
+					}
+					vcnts = tmp;
 				}
 
 				vcnts[vcnts_count].value = rpxlval;
-				vcnts[vcnts_count].count = 1;
+				vcnts[vcnts_count].count = weight;
 				vcnts[vcnts_count].percent = 0;
 				RASTER_DEBUGF(5, "(value, count) => (%0.6f, %d)", vcnts[vcnts_count].value, vcnts[vcnts_count].count);
 				vcnts_count++;
@@ -2486,7 +2467,7 @@ rt_band_get_masked_value_count(rt_band band,
 #endif
 
 	/* No requested value has a defined fraction of an empty selection. */
-	if (mask && !total)
+	if (!total)
 	{
 		if (vcnts)
 			rtdealloc(vcnts);

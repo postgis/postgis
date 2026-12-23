@@ -244,3 +244,20 @@ SELECT round(ST_ValuePercent('test', 'rast', 1, -1)::numeric, 3);
 SELECT round(ST_ValuePercent('test', 'rast', 3.1, 0.1)::numeric, 3);
 SELECT round(ST_ValuePercent('test', 'rast', -9.)::numeric, 3);
 ROLLBACK;
+
+-- All-NODATA bands must compute percentages per entry and write total for coverages.
+WITH r AS (
+	SELECT ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1), '8BUI'::text, 7, 7) AS rast
+)
+SELECT 'all-nd-pct', value, percent
+FROM r, LATERAL ST_ValuePercent(rast, 1, FALSE, ARRAY[5, 7]::float8[], 0)
+ORDER BY value;
+
+BEGIN;
+CREATE TEMP TABLE vc_probe (rast raster) ON COMMIT DROP;
+INSERT INTO vc_probe VALUES
+	(ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1), '8BUI'::text, 7, 7)),
+	(ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1), '8BUI'::text, 5, 7));
+SELECT 'all-nd-cov', value, round(percent::numeric, 3)
+FROM ST_ValuePercent('vc_probe', 'rast', 1, FALSE, ARRAY[5]::float8[], 0);
+ROLLBACK;

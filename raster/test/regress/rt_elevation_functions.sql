@@ -636,3 +636,21 @@ BEGIN
 		NULL;
 	END;
 END $$;
+
+-- Near-NODATA values treated as NODATA by ST_Value must match in ST_Slope.
+WITH src AS (
+	SELECT pt, ST_SetBandNoDataValue(
+		ST_SetValue(
+			ST_SetValue(
+				ST_AddBand(ST_MakeEmptyRaster(3, 3, 0, 0, 1, -1, 0, 0, 0), 1, pt, 5, NULL),
+				1, 2, 2, 5.9604644775390625e-8),
+			1, 3, 2, 9),
+		1, 0, false) AS r
+	FROM (VALUES ('16BF'::text), ('32BF'), ('64BF')) AS types(pt)
+)
+SELECT 'slope-near-nd', pt,
+	ST_Value(r, 1, 2, 2, true) IS NULL AS src_missing,
+	ST_Value(ST_Slope(r, 1, '32BF', 'DEGREES', 1.0, false), 1, 2, 2, true) IS NULL AS slope_missing,
+	ST_Value(ST_Slope(r, 1, '32BF', 'DEGREES', 1.0, true), 1, 2, 2, true) IS NULL AS slope_interp_missing
+FROM src
+ORDER BY pt;

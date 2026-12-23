@@ -150,6 +150,7 @@ rtpg_union_arg_destroy(rtpg_union_arg arg)
 
 typedef struct {
 	rtpg_union_type type;
+	rt_pixtype band_pixtype;
 	rt_pixtype result_pixtype;
 	bool hasnodata;
 	double nodataval;
@@ -342,7 +343,9 @@ rtpg_union_callback(rt_iterator_arg arg, void *userarg, double *value, int *noda
 		if (pixel->final && pixel->type != UT_MEAN && stored != *value && isfinite(*value))
 			pixel->promote = true;
 		*value = stored;
-		if (pixel->hasnodata && !pixel->collision && FLT_EQ(*value, pixel->nodataval))
+		if (pixel->hasnodata && !pixel->collision &&
+		    (FLT_EQ(*value, pixel->nodataval) ||
+		     rt_pixtype_compare_clamped_values(pixel->band_pixtype, *value, pixel->nodataval)))
 			pixel->collision = true;
 	}
 	return 1;
@@ -394,6 +397,7 @@ rtpg_union_iterator(rt_iterator inputs,
 
 		/* Compare against the marker as stored in this pass. A wider retry
 		 * can still use the original value without narrow conversion. */
+		pixel.band_pixtype = pixtype;
 		pixel.nodataval = pixel.hasnodata ? rtpg_union_convert(pixtype, nodataval) : nodataval;
 		pixel.collision = pixel.missing = false;
 		pixel.dst_index = -1;
@@ -1787,7 +1791,9 @@ rtpg_union_same_nodata(bool h1, double nd1, bool h2, double nd2)
 		return false;
 	if (!h1)
 		return true;
-	return (isnan(nd1) && isnan(nd2)) || FLT_EQ(nd1, nd2);
+	/* The aligned merge tests both inputs against nd1. Two markers
+	 * within FLT_EPSILON can classify the same pixel differently. */
+	return nd1 == nd2 || (isnan(nd1) && isnan(nd2));
 }
 
 static inline int64_t

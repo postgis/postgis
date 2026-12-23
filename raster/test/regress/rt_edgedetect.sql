@@ -78,3 +78,20 @@ SELECT ST_EdgeDetect(ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1), 1, '32BF', 1)
 SELECT ST_EdgeDetect(ST_SetValue(ST_AddBand(ST_MakeEmptyRaster(2, 1, 0, 0, 1), 1, '8BUI', 10, 0), 1, 1, NULL), 'Canny', ARRAY['pixeltype=1BB']);
 SELECT ST_EdgeDetect(ST_SetValues(ST_AddBand(ST_MakeEmptyRaster(3, 3, 0, 0, 1), 1, '64BF', 0),
 	1, 1, 1, ARRAY[[0,0,1e308],[0,0,1e308],[0,0,1e308]]::float8[][]), 'Sobel', ARRAY['pixeltype=64BF']);
+
+-- Near-NODATA values treated as NODATA by ST_Value must match in ST_EdgeDetect.
+WITH src AS (
+	SELECT pt, ST_SetBandNoDataValue(
+		ST_SetValue(
+			ST_SetValue(
+				ST_AddBand(ST_MakeEmptyRaster(3, 3, 0, 0, 1, -1, 0, 0, 0), 1, pt, 5, NULL),
+				1, 2, 2, 5.9604644775390625e-8),
+			1, 3, 2, 9),
+		1, 0, false) AS r
+	FROM (VALUES ('16BF'::text), ('32BF'), ('64BF')) AS types(pt)
+)
+SELECT 'edge-near-nd', pt,
+	ST_Value(r, 1, 2, 2, true) IS NULL AS src_missing,
+	ST_Value(ST_EdgeDetect(r), 1, 2, 2, true) IS NULL AS edge_missing
+FROM src
+ORDER BY pt;

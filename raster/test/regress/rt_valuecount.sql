@@ -310,3 +310,52 @@ ROLLBACK;
 CREATE TEMP TABLE valuecount_nonraster (i integer);
 INSERT INTO valuecount_nonraster VALUES (1);
 SELECT * FROM ST_ValueCount('valuecount_nonraster', 'i');
+
+-- All-NODATA bands must follow regular duplicate-key, rounding, and mask rules.
+WITH r AS (
+	SELECT ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1), '8BUI'::text, 7, 7) AS rast
+)
+SELECT 'all-nd-dup', sum(count)
+FROM r, LATERAL ST_ValueCount(rast, 1, FALSE, ARRAY[7, 7]::float8[], 0);
+WITH r AS (
+	SELECT ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1), '64BF'::text, 7.25, 7.25) AS rast
+)
+SELECT 'all-nd-round', value, count
+FROM r, LATERAL ST_ValueCount(rast, 1, FALSE, NULL::float8[], 1);
+WITH r AS (
+	SELECT ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1), '8BUI'::text, 7, 7) AS rast
+)
+SELECT src, value, count, percent
+FROM (
+	SELECT 'all-nd-unmasked' AS src, v.* FROM r, LATERAL _ST_ValueCount(rast, 1, FALSE, ARRAY[5, 7, 7]::float8[], 0) v
+	UNION ALL
+	SELECT 'all-nd-masked' AS src, v.* FROM r, LATERAL _ST_ValueCount(rast, ST_Envelope(rast), 1, FALSE, FALSE, ARRAY[5, 7, 7]::float8[], 0) v
+) s
+ORDER BY src, value, count DESC, percent DESC;
+
+-- Zero-area tiles (including bandless empties) must not discard valid tiles.
+BEGIN;
+CREATE TEMP TABLE vc_zero_area (rast raster) ON COMMIT DROP;
+INSERT INTO vc_zero_area VALUES
+	(ST_MakeEmptyRaster(0, 0, 0, 0, 1)),
+	(ST_AddBand(ST_MakeEmptyRaster(0, 1, 0, 0, 1), '8BUI'::text, 7, 7)),
+	(ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1), '8BUI'::text, 5, 7));
+SELECT 'cov-zero-area', value, count, percent
+FROM _ST_ValueCount('vc_zero_area', 'rast', 1, FALSE, ARRAY[5]::float8[], 0);
+ROLLBACK;
+
+-- Unflagged all-NODATA band with excluded NODATA and search keys must return no rows (not NaN),
+-- and must not discard valid tiles when part of a coverage.
+WITH r AS (
+	SELECT ST_SetBandNoDataValue(ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1), '8BUI'::text, 7, 7), 1, 7, FALSE) AS rast
+)
+SELECT 'unflagged-all-nd-excl', count(*)
+FROM r, LATERAL ST_ValueCount(rast, 1, TRUE, ARRAY[5]::float8[], 0);
+BEGIN;
+CREATE TEMP TABLE vc_unflagged_all_nd (rast raster) ON COMMIT DROP;
+INSERT INTO vc_unflagged_all_nd VALUES
+	(ST_SetBandNoDataValue(ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1), '8BUI'::text, 7, 7), 1, 7, FALSE)),
+	(ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1), '8BUI'::text, 5, 7));
+SELECT 'cov-unflagged-all-nd', value, count, percent
+FROM _ST_ValueCount('vc_unflagged_all_nd', 'rast', 1, TRUE, ARRAY[5]::float8[], 0);
+ROLLBACK;

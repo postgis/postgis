@@ -3049,9 +3049,18 @@ rt_band_read_samples(rt_band src,
 		const uint8_t *data = rt_band_get_data(src);
 		bool hasnodata = rt_band_get_hasnodata_flag(src) != 0;
 		double nd = 0.0;
+		float nd_f = 0.0f;
+		bool nd_f_ok = false;
 
 		if (hasnodata)
+		{
 			rt_band_get_nodata(src, &nd);
+			if (pt == PT_32BF && isfinite(nd) && fabs(nd) <= (double)FLT_MAX)
+			{
+				nd_f = (float)nd;
+				nd_f_ok = true;
+			}
+		}
 
 		for (size_t idx = 0; idx < ncells; idx++)
 		{
@@ -3084,7 +3093,14 @@ rt_band_read_samples(rt_band src,
 			default:
 				break;
 			}
-			missing = hasnodata && (isnan(nd) ? isnan(v) : (v == nd));
+			if (!hasnodata)
+				missing = false;
+			else if (pt == PT_64BF)
+				missing = FLT_EQ(v, nd);
+			else if (pt == PT_32BF && nd_f_ok && isfinite(v))
+				missing = FLT_EQ(v, nd) || FLT_EQ((float)v, nd_f);
+			else
+				missing = rt_band_clamped_value_is_nodata(src, v);
 			_rt_band_accum_sample(
 			    v, missing, &vals[idx], &valid[idx], &any_missing, &any_valid, &all_finite, &bmin, &bmax);
 		}

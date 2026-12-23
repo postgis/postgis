@@ -1020,3 +1020,49 @@ SELECT '#2281-touched-nan',
 	ST_DumpValues(rast, 2),
 	ST_DumpValues(rast, 3)
 FROM datacube;
+
+-- Close but distinct NODATA markers must not share the aligned merge fast path.
+BEGIN;
+SET LOCAL max_parallel_workers_per_gather = 0;
+CREATE TEMP TABLE union_marker_probe (k int, rast raster) PARTITION BY LIST (k);
+CREATE TEMP TABLE union_marker_probe_a PARTITION OF union_marker_probe FOR VALUES IN (1);
+CREATE TEMP TABLE union_marker_probe_b PARTITION OF union_marker_probe FOR VALUES IN (2);
+INSERT INTO union_marker_probe VALUES
+	(1, ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1), '64BF'::text, 2, 1)),
+	(2, ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1), '64BF'::text, 1 - 2.0^(-23), 1 + 2.0^(-23)));
+SET LOCAL enable_partitionwise_aggregate = off;
+SELECT 'union-close-markers', 'off', ST_Value(ST_Union(rast, 'MIN'), 1, 1) = 1 - 2.0^(-23) FROM union_marker_probe;
+SET LOCAL enable_partitionwise_aggregate = on;
+DO $$
+DECLARE
+	line text;
+	plan_text text := '';
+BEGIN
+	FOR line IN EXPLAIN (COSTS OFF) SELECT ST_Value(ST_Union(rast, 'MIN'), 1, 1) FROM union_marker_probe LOOP
+		plan_text := plan_text || line || E'\n';
+	END LOOP;
+	IF plan_text NOT LIKE '%Partial Aggregate%' THEN
+		RAISE EXCEPTION 'Expected partitionwise partial aggregate plan, got: %', plan_text;
+	END IF;
+END $$;
+SELECT 'union-close-markers', 'on', ST_Value(ST_Union(rast, 'MIN'), 1, 1) = 1 - 2.0^(-23) FROM union_marker_probe;
+CREATE TEMP TABLE union_marker_probe_rev (k int, rast raster) PARTITION BY LIST (k);
+CREATE TEMP TABLE union_marker_probe_rev_a PARTITION OF union_marker_probe_rev FOR VALUES IN (1);
+CREATE TEMP TABLE union_marker_probe_rev_b PARTITION OF union_marker_probe_rev FOR VALUES IN (2);
+INSERT INTO union_marker_probe_rev VALUES
+	(1, ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1), '64BF'::text, 1 - 2.0^(-23), 1 + 2.0^(-23))),
+	(2, ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1), '64BF'::text, 2, 1));
+SELECT 'union-close-markers-rev', 'on', ST_Value(ST_Union(rast, 'MIN'), 1, 1) = 1 - 2.0^(-23) FROM union_marker_probe_rev;
+ROLLBACK;
+
+-- Aligned 32BF close-marker fallback must not shift a valid pixel on float32 collision.
+WITH inputs (ord, rast) AS (
+	VALUES
+		(1, ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1), '32BF'::text, 2, -(2.0^(-24)) + 2.0^(-48))),
+		(2, ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1), '32BF'::text, -3 * (2.0^(-24)), 0)),
+		(3, ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1), '32BF'::text, -4 * (2.0^(-24)), 0))
+)
+SELECT 'union-32bf-collision',
+	ST_Value(ST_Union(rast, 'MIN' ORDER BY ord), 1, 1) = (-4 * (2.0^(-24)))::float4,
+	ST_Value(ST_Union(rast, 'MIN' ORDER BY ord DESC), 1, 1) = (-4 * (2.0^(-24)))::float4
+FROM inputs;
