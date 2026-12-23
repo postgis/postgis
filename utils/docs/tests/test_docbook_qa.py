@@ -5,9 +5,13 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 
@@ -809,6 +813,42 @@ class DocBookRefIndexTest(_DocBookQATestCase):
         index = build_index(path)
         self.assertEqual("CG_Foo", index["functions"]["ST_FOO"]["id"])
         self.assertEqual("CG_Foo.html", index["functions"]["ST_FOO"]["href"])
+
+    def test_plv8_mapalgebra_manual_callback_javascript(self):
+        node = shutil.which("node")
+        if node is None:
+            self.skipTest("node is not installed")
+        doc_xml = Path(__file__).resolve().parents[3] / "doc" / "using_raster_dataman.xml"
+        root = ET.parse(doc_xml).getroot()
+        ns = {"db": "http://docbook.org/ns/docbook", "xml": "http://www.w3.org/XML/1998/namespace"}
+        sec = root.find(".//db:section[@xml:id='RT_PLV8_MapAlgebra']", ns)
+        self.assertIsNotNone(sec)
+        sql = "".join(sec.find("db:programlisting", ns).itertext())
+        match = re.search(r"AS \$\$(.*?)\$\$ LANGUAGE plv8", sql, re.S)
+        self.assertIsNotNone(match)
+        js_body = match.group(1)
+        script = f"""
+const assert = require('assert');
+function plv8_scale_pixel(value, positions, userargs) {{
+{js_body}
+}}
+assert.strictEqual(plv8_scale_pixel([null], [[1, 1]], ['1.5', '0']), null);
+assert.strictEqual(plv8_scale_pixel([0], [[2, 1]], ['1.5', '0']), 1);
+assert.strictEqual(plv8_scale_pixel([3], [[3, 1]], ['1.5', '0']), 5);
+assert.strictEqual(plv8_scale_pixel([200], [[4, 1]], ['1.5', '0']), 255);
+assert.strictEqual(plv8_scale_pixel([200], [[4, 1]], ['1.5', '255']), 254);
+assert.strictEqual(plv8_scale_pixel([6], [[4, 1]], ['1.5', '9']), 10);
+assert.strictEqual(plv8_scale_pixel([NaN], [[2, 1]], ['1.5', '0']), 1);
+assert.strictEqual(plv8_scale_pixel([NaN], [[1, 1]], ['1.5', null]), 0);
+assert.strictEqual(plv8_scale_pixel([0], [[2, 1]], ['1.5', null]), 0);
+assert.strictEqual(plv8_scale_pixel([1.5e308], [[2, 1]], ['1.5', '0']), 255);
+assert.strictEqual(plv8_scale_pixel([-1.5e308], [[3, 1]], ['1.5', '0']), 1);
+assert.strictEqual(plv8_scale_pixel([0.49999999999999994], [[2, 1]], ['1', '10']), 0);
+assert.strictEqual(plv8_scale_pixel([0.5], [[3, 1]], ['1', '10']), 1);
+assert.strictEqual(plv8_scale_pixel([1e-200], [[2, 1]], ['1e-200', '0']), 1);
+assert.strictEqual(plv8_scale_pixel([1e200], [[4, 1]], ['1e-200', '0']), 1);
+"""
+        subprocess.run([node, "-e", script], check=True)
 
 
 if __name__ == "__main__":
