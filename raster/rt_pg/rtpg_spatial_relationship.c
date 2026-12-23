@@ -309,115 +309,59 @@ Datum
 RASTER_dfullywithin(PG_FUNCTION_ARGS)
 { return raster_spatial_relationship(fcinfo, RT_SPATIAL_DFULLYWITHIN, "RASTER_dfullywithin"); }
 
-/**
- * See if two rasters are aligned
- */
-PG_FUNCTION_INFO_V1(RASTER_sameAlignment);
-Datum RASTER_sameAlignment(PG_FUNCTION_ARGS)
+/* Both SQL entry points compare only the two raster headers. */
+static bool
+rtpg_alignment(FunctionCallInfo fcinfo, const char *caller, char **reason)
 {
-	const uint32_t set_count = 2;
-	rt_pgraster *pgrast[2];
-	int pgrastpos[2] = {-1, -1};
-	rt_raster rast[2] = {NULL};
+	rt_raster rast[2];
+	bool aligned;
 
-	uint32_t i;
-	uint32_t j;
-	uint32_t k;
-	bool aligned = false;
+	for (int i = 0; i < 2; i++)
+	{
+		rt_pgraster *slice =
+		    (rt_pgraster *)PG_DETOAST_DATUM_SLICE(PG_GETARG_DATUM(i), 0, sizeof(struct rt_raster_serialized_t));
+
+		rast[i] = rt_raster_deserialize(slice, TRUE);
+		PG_FREE_IF_COPY(slice, i);
+		if (!rast[i])
+		{
+			if (i)
+				rt_raster_destroy(rast[0]);
+			elog(ERROR, "%s: Could not deserialize the %s raster", caller, i ? "second" : "first");
+		}
+	}
+
+	aligned = rt_raster_same_alignment(rast[0], rast[1], reason);
+	rt_raster_destroy(rast[0]);
+	rt_raster_destroy(rast[1]);
+	return aligned;
+}
+
+PG_FUNCTION_INFO_V1(RASTER_sameAlignment);
+Datum
+RASTER_sameAlignment(PG_FUNCTION_ARGS)
+{
+	bool aligned;
 	char *reason = NULL;
 
-	for (i = 0, j = 0; i < set_count; i++) {
-		/* pgrast is null, return null */
-		if (PG_ARGISNULL(j)) {
-			for (k = 0; k < i; k++) {
-				rt_raster_destroy(rast[k]);
-				PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-			}
-			PG_RETURN_NULL();
-		}
-		pgrast[i] = (rt_pgraster *) PG_DETOAST_DATUM_SLICE(PG_GETARG_DATUM(j), 0, sizeof(struct rt_raster_serialized_t));
-		pgrastpos[i] = j;
-		j++;
-
-		/* raster */
-		rast[i] = rt_raster_deserialize(pgrast[i], TRUE);
-		if (!rast[i]) {
-			for (k = 0; k <= i; k++) {
-				if (k < i)
-					rt_raster_destroy(rast[k]);
-				PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-			}
-			elog(ERROR, "RASTER_sameAlignment: Could not deserialize the %s raster", i < 1 ? "first" : "second");
-			PG_RETURN_NULL();
-		}
-	}
-
-	aligned = rt_raster_same_alignment(rast[0], rast[1], &reason);
-	for (k = 0; k < set_count; k++) {
-		rt_raster_destroy(rast[k]);
-		PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-	}
-
-	/* only output reason if not aligned */
-	if (reason != NULL && !aligned)
+	if (PG_ARGISNULL(0) || PG_ARGISNULL(1))
+		PG_RETURN_NULL();
+	aligned = rtpg_alignment(fcinfo, "RASTER_sameAlignment", &reason);
+	if (reason && !aligned)
 		elog(NOTICE, "%s", reason);
-
 	PG_RETURN_BOOL(aligned);
 }
 
-/**
- * Return a reason why two rasters are not aligned
- */
 PG_FUNCTION_INFO_V1(RASTER_notSameAlignmentReason);
 Datum RASTER_notSameAlignmentReason(PG_FUNCTION_ARGS)
 {
-	const uint32_t set_count = 2;
-	rt_pgraster *pgrast[2];
-	int pgrastpos[2] = {-1, -1};
-	rt_raster rast[2] = {NULL};
-
-	uint32_t i;
-	uint32_t j;
-	uint32_t k;
 	char *reason = NULL;
-	text *result = NULL;
 
-	for (i = 0, j = 0; i < set_count; i++) {
-		/* pgrast is null, return null */
-		if (PG_ARGISNULL(j)) {
-			for (k = 0; k < i; k++) {
-				rt_raster_destroy(rast[k]);
-				PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-			}
-			PG_RETURN_NULL();
-		}
-		pgrast[i] = (rt_pgraster *) PG_DETOAST_DATUM_SLICE(PG_GETARG_DATUM(j), 0, sizeof(struct rt_raster_serialized_t));
-		pgrastpos[i] = j;
-		j++;
-
-		/* raster */
-		rast[i] = rt_raster_deserialize(pgrast[i], TRUE);
-		if (!rast[i]) {
-			for (k = 0; k <= i; k++) {
-				if (k < i)
-					rt_raster_destroy(rast[k]);
-				PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-			}
-			elog(ERROR, "RASTER_notSameAlignmentReason: Could not deserialize the %s raster", i < 1 ? "first" : "second");
-			PG_RETURN_NULL();
-		}
-	}
-
-	rt_raster_same_alignment(rast[0], rast[1], &reason);
-	for (k = 0; k < set_count; k++) {
-		rt_raster_destroy(rast[k]);
-		PG_FREE_IF_COPY(pgrast[k], pgrastpos[k]);
-	}
-
-	result = cstring_to_text(reason);
-	PG_RETURN_TEXT_P(result);
+	if (PG_ARGISNULL(0) || PG_ARGISNULL(1))
+		PG_RETURN_NULL();
+	rtpg_alignment(fcinfo, "RASTER_notSameAlignmentReason", &reason);
+	PG_RETURN_TEXT_P(cstring_to_text(reason));
 }
-
 
 /* calculate the proportion of each cell in a grid covered */
 /* by an input geometry */
