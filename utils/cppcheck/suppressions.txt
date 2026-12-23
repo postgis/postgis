@@ -34,5 +34,5 @@ invalidPointerCast:raster/rt_core/rt_mapalgebra.c
 *:postgis/*.pb-c.c
 
 # Third-party public-domain / AT&T code kept untouched (inline suppressions used elsewhere):
-noStatementMacro:liblwgeom/lookup3.c
-noStatementMacro:loader/getopt.c
+postgis-noStatementMacro:liblwgeom/lookup3.c
+postgis-noStatementMacro:loader/getopt.c

@@ -20,7 +20,7 @@ jobs:
       matrix:
         include:
           - tool: cppcheck
-            extra_packages: cppcheck
+            extra_packages: cppcheck python3
             prep: |
               make -j"${jobs}" postgis_revision.h
               make -j"${jobs}" -C liblwgeom lwin_wkt_parse.h lwin_wkt_lex.c

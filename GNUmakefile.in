@@ -367,12 +367,12 @@ endif
 
 .PHONY: check-cppcheck check-clang-tidy check-static-analysis
 check-cppcheck: postgis_revision.h
-	@if command -v cppcheck >/dev/null 2>&1; then \
+	@if command -v cppcheck >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; then \
 		$(MAKE) -C liblwgeom lwin_wkt_parse.h lwin_wkt_lex.c && \
 		$(MAKE) -C postgis vector_tile.pb-c.h geobuf.pb-c.h && \
 		$(top_srcdir)/utils/check_cppcheck.sh --repo $(top_srcdir); \
 	else \
-		echo "SKIP: cppcheck is not installed"; \
+		echo "SKIP: cppcheck or python3 is not installed"; \
 	fi
 
 check-clang-tidy:

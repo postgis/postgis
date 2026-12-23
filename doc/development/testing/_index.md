@@ -148,9 +148,9 @@ Other useful targets:
 * `make installcheck` runs tests against an installed copy after
   `sudo make install`.
 * `make check-cppcheck` runs `utils/check_cppcheck.sh` (`cppcheck` with
-  `utils/cppcheck/postgis.cfg`, `utils/cppcheck/no_goto.xml`,
-  `utils/cppcheck/no_function_macro.xml`, and `utils/cppcheck/suppressions.txt`),
-  skipping cleanly when `cppcheck` is not installed.
+  `utils/cppcheck/postgis.cfg`, `utils/cppcheck/postgis.py`,
+  and `utils/cppcheck/suppressions.txt`),
+  skipping cleanly when `cppcheck` or `python3` is not installed.
 * `make check-clang-tidy` runs `utils/check_clang_tidy.sh` (`run-clang-tidy`
   against `.clang-tidy`, including macro hygiene checks, generating a temporary
   `compile_commands.json` via `intercept-build` if needed), skipping cleanly when

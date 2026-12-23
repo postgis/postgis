@@ -1,9 +1,0 @@
-<rule version="1">
-  <tokenlist>define</tokenlist>
-  <pattern># define [A-Za-z_][A-Za-z0-9_]* \([^)#]*\) (?:do \{|if \(|for \(|while \(|switch \(|\{ (?:[^;#&quot;&apos;]++|#(?! define )|&quot;(?:[^&quot;\\]++|\\.)*+&quot;|&apos;(?:[^&apos;\\]++|\\.)*+&apos;)*+;)</pattern>
-  <message>
-    <id>noStatementMacro</id>
-    <severity>error</severity>
-    <summary>Avoid function-like statement or control-flow macros; use a static inline helper function instead.</summary>
-  </message>
-</rule>
