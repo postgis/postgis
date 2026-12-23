@@ -151,16 +151,14 @@ rtpg_clip_intersection(rt_raster raster, const GSERIALIZED *gser)
 	return intersection;
 }
 
-/* Share the exact GDAL selection rule between clipping and statistics. */
+/* Rasterize on the supplied grid. The caller assigns the SRID and handles empty masks. */
 rt_raster
-rtpg_clip_mask(rt_raster raster, const LWGEOM *geom, bool touched)
+rtpg_geometry_mask(double gt[6], const LWGEOM *geom, bool touched)
 {
-	double gt[6];
 	char *options[] = {"ALL_TOUCHED=TRUE", NULL};
 	lwvarlena_t *wkb = lwgeom_to_wkb_varlena(geom, WKB_SFSQL);
 	rt_raster mask;
 
-	rt_raster_get_geotransform_matrix(raster, gt);
 	mask = rt_raster_gdal_rasterize((unsigned char *)wkb->data,
 					LWSIZE_GET(wkb->size) - LWVARHDRSZ,
 					NULL,
@@ -182,6 +180,18 @@ rtpg_clip_mask(rt_raster raster, const LWGEOM *geom, bool touched)
 					&gt[4],
 					touched ? options : NULL);
 	pfree(wkb);
+	return mask;
+}
+
+/* Share the exact GDAL selection rule between clipping and statistics. */
+rt_raster
+rtpg_clip_mask(rt_raster raster, const LWGEOM *geom, bool touched)
+{
+	double gt[6];
+	rt_raster mask;
+
+	rt_raster_get_geotransform_matrix(raster, gt);
+	mask = rtpg_geometry_mask(gt, geom, touched);
 	if (!mask)
 		elog(ERROR, "Could not rasterize intersection geometry");
 	rt_raster_set_srid(mask, clamp_srid(rt_raster_get_srid(raster)));
