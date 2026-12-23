@@ -2701,6 +2701,36 @@ bool rt_band_sky_view_factor(rt_band src,
 			     double scale,
 			     bool *nodata_exhausted);
 
+typedef struct rt_ortho_camera_t {
+	double cam_x;
+	double cam_y;
+	double cam_z;
+	double yaw_deg;        /* clockwise from North (+Y) */
+	double pitch_deg;      /* elevation from horizontal: -90 nadir, 0 horizon */
+	double roll_deg;       /* clockwise around optical forward axis */
+	double focal_px;       /* focal length in source pixels (> 0) */
+	double max_pixel_size; /* max tangent-plane GSD per source pixel (0 = disable) */
+	double out_pixel_size; /* output pixel size in DSM units (0 = DSM native grid) */
+	rt_resample_type resample;
+	bool check_occlusion;
+	bool include_quality_bands; /* append PT_32BF gsd_perp_m, gsd_para_m, off_normal_deg, and slant_range
+				       (NODATA=-1) */
+	bool flip_x;                /* reflect the image horizontally after roll */
+} rt_ortho_camera;
+
+/**
+ * Orthorectify a perspective camera raster onto a DSM using inverse projection,
+ * optional terrain occlusion raymarching, and a ground-sampling-distance
+ * threshold (max_pixel_size) that masks grazing/horizon pixels.
+ */
+rt_raster rt_raster_orthorectify(rt_raster src,
+				 rt_raster dsm,
+				 int dsm_band_idx,
+				 const rt_ortho_camera *cam,
+				 bool *failed,
+				 char *err_msg,
+				 size_t err_msg_sz);
+
 #if POSTGIS_GEOS_VERSION >= 31400
 /**
  * Calculates the fraction of each raster cell that is covered by a given geometry.

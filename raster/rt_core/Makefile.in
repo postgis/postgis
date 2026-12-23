@@ -44,6 +44,7 @@ RT_OBJS = \
 	rt_elevation.o \
 	rt_horizon.o \
 	rt_dequantize.o \
+	rt_ortho.o \
 	rt_geometry.o \
 	rt_statistics.o \
 	rt_pixel.o \

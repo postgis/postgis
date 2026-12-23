@@ -1,0 +1,49 @@
+nadir-flat|32635|10|10|5|15|1|100
+quality-bands|5|32BF|32BF|32BF|32BF|1.0|1.0|4.04|t|10.025
+quality-oblique|1.414|2.000|45.0|14.142|t
+quality-slant-range-tilt|5|-1|141.421|141.421|t
+oblique-gsd-cutoff|t|t|t
+occlusion-check|t
+custom-pixel-size|1|1|20|20
+null-inputs|t|t
+sky-empty|t|32635
+srid-transform-z-preserved|32635|t
+jsonb-dji-pix4d|32635|32635|t|t|t|t
+bilinear-midpoint-nd0|1
+horizon-seed-match|t|t
+jsonb-default-dom-override|t|t|t
+jsonb-flat-override|t|t|t
+jsonb-mixed-override|t|t|t
+orientation-heic|{{1,5},{2,6},{3,7},{4,8}}
+orientation-jpeg|{{5,1},{6,2},{7,3},{8,4}}
+orientation-raw-ccw|{{4,8},{3,7},{2,6},{1,5}}
+orientation-raw-transpose|{{1,5},{2,6},{3,7},{4,8}}
+orientation-raw-transverse|{{8,4},{7,3},{6,2},{5,1}}
+nadir-3d-cap|400
+rolled-horizon-bbox|4
+bilinear-edge-tol|256
+bilinear-intra-cell-ridge|t
+jsonb-dji-gpslongtitude|32635|t|t|t
+epsg6933-geodesic-yaw|77|77
+bilinear-ridge-cam-y7|t
+16bf-midpoint-nd1|1
+sloped-edge-translation|250|250
+native-vs-unit-slope-parity|t|t|t
+high-ray-small-ridge|t|t|t
+metadata-foot-vs-metric-units|3.281|1.000
+antimeridian-yaw|t|t|t
+antimeridian-exact-north|t|t|t
+xmp-namespace-scope|{"drone-dji:GpsLatitude": "53.86", "drone-dji:AbsoluteAltitude": "120.0"}|{"drone-dji:RelativeAltitude": "100"}
+cam-meta-null|t|t|t|t|t|t
+cam-meta-dji-only|4326|POINT Z (27.58 53.86 120)|45|-60|2.5|2500.0|f
+cam-meta-f35-null-vs-fp|t|4.00|t|f
+cam-meta-with-rast|5.000|-90|t|0|f
+cam-meta-with-dsm-and-overrides|32635|125.0|-60|1.5|1000|f|t|32635|200.0|12|-45|3
+ERROR:  ST_Orthorectify: DSM must use a projected CRS with linear horizontal units matching altitude
+ERROR:  ST_Orthorectify: camera_pos must be a non-empty 3D POINT Z
+ERROR:  ST_Orthorectify: DSM must use a projected CRS with linear horizontal units matching altitude
+ERROR:  ST_Orthorectify: focal_length must be finite and greater than zero
+ERROR:  ST_Orthorectify: algorithm must be 'bilinear' or 'nearest'
+ERROR:  ST_Orthorectify: metadata is missing GPS latitude/longitude
+ERROR:  ST_Orthorectify: metadata is missing camera yaw/pitch angles
+ERROR:  ST_Orthorectify: metadata is missing usable focal length
