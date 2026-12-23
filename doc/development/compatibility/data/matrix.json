@@ -117,14 +117,14 @@
         "versions": ["14", "13", "12"],
         "status": "feature-limited",
         "note": "Supported build range, but GiST bulk index build sort support is only installed in the default opclass on PostgreSQL 15 and later.",
-        "source": "tag:3.6.4:postgis/postgis.sql.in:POSTGIS_PGSQL_VERSION >= 150"
+        "source": "tag:3.6.5:postgis/postgis.sql.in:POSTGIS_PGSQL_VERSION >= 150"
       },
       {
         "postgis": "3.5",
         "versions": ["14", "13", "12"],
         "status": "feature-limited",
         "note": "Supported build range, but GiST bulk index build sort support is only installed in the default opclass on PostgreSQL 15 and later.",
-        "source": "tag:3.5.7:postgis/postgis.sql.in:POSTGIS_PGSQL_VERSION >= 150"
+        "source": "tag:3.5.8:postgis/postgis.sql.in:POSTGIS_PGSQL_VERSION >= 150"
       },
       {
         "postgis": "3.5",
@@ -138,7 +138,7 @@
         "versions": ["14", "13", "12"],
         "status": "feature-limited",
         "note": "Supported build range, but GiST bulk index build sort support is only installed in the default opclass on PostgreSQL 15 and later.",
-        "source": "tag:3.4.6:postgis/postgis.sql.in:POSTGIS_PGSQL_VERSION >= 150"
+        "source": "tag:3.4.7:postgis/postgis.sql.in:POSTGIS_PGSQL_VERSION >= 150"
       },
       {
         "postgis": "3.3",
@@ -1011,7 +1011,7 @@
     {
       "minor": "3.6",
       "branch": "stable-3.6",
-      "latest": "3.6.4",
+      "latest": "3.6.5",
       "status": "supported",
       "first_release_date": "2025-09-02",
       "lifecycle": "stable",
@@ -1020,40 +1020,40 @@
         "default_summary": "PostgreSQL 12-18",
         "feature_complete": "15",
         "feature_note": "Works on PostgreSQL 12-14, but GiST bulk index build sort support is only installed in the default opclass on PostgreSQL 15 and later.",
-        "feature_source": "tag:3.6.4:postgis/postgis.sql.in:POSTGIS_PGSQL_VERSION >= 150",
+        "feature_source": "tag:3.6.5:postgis/postgis.sql.in:POSTGIS_PGSQL_VERSION >= 150",
         "minor_overrides": [],
-        "source": "postgis_series.supported curated; tag:3.6.4:configure.ac minimum"
+        "source": "postgis_series.supported curated; tag:3.6.5:configure.ac minimum"
       },
       "dependencies": {
         "geos": {
           "minimum": "3.8.0",
           "feature_complete": "3.12.0",
           "recommended": "3.12 and later for all features",
-          "source": "tag:3.6.4:configure.ac"
+          "source": "tag:3.6.5:configure.ac"
         },
         "proj": {
           "minimum": "6.1.0",
-          "source": "tag:3.6.4:configure.ac"
+          "source": "tag:3.6.5:configure.ac"
         },
         "gdal": {
           "minimum": "2.4.0",
           "scope": "raster",
-          "source": "tag:3.6.4:configure.ac"
+          "source": "tag:3.6.5:configure.ac"
         },
         "sfcgal": {
           "minimum": "1.3.1",
-          "source": "tag:3.6.4:configure.ac"
+          "source": "tag:3.6.5:configure.ac"
         },
         "protobuf-c": {
           "minimum": "1.1.0",
-          "source": "tag:3.6.4:configure.ac"
+          "source": "tag:3.6.5:configure.ac"
         }
       }
     },
     {
       "minor": "3.5",
       "branch": "stable-3.5",
-      "latest": "3.5.7",
+      "latest": "3.5.8",
       "status": "supported",
       "first_release_date": "2024-09-26",
       "lifecycle": "stable",
@@ -1062,7 +1062,7 @@
         "default_summary": "PostgreSQL 12-17",
         "feature_complete": "15",
         "feature_note": "Works on PostgreSQL 12-14, but GiST bulk index build sort support is only installed in the default opclass on PostgreSQL 15 and later.",
-        "feature_source": "tag:3.5.7:postgis/postgis.sql.in:POSTGIS_PGSQL_VERSION >= 150",
+        "feature_source": "tag:3.5.8:postgis/postgis.sql.in:POSTGIS_PGSQL_VERSION >= 150",
         "minor_overrides": [
           {
             "versions": ["18"],
@@ -1070,36 +1070,36 @@
             "note": "PostgreSQL 18 should be treated as newer-than-release metadata until explicit branch coverage is recorded."
           }
         ],
-        "source": "postgis_series.supported curated; tag:3.5.7:configure.ac minimum"
+        "source": "postgis_series.supported curated; tag:3.5.8:configure.ac minimum"
       },
       "dependencies": {
         "geos": {
           "minimum": "3.8.0",
-          "source": "tag:3.5.7:configure.ac"
+          "source": "tag:3.5.8:configure.ac"
         },
         "proj": {
           "minimum": "6.1.0",
-          "source": "tag:3.5.7:configure.ac"
+          "source": "tag:3.5.8:configure.ac"
         },
         "gdal": {
           "minimum": "2.4.0",
           "scope": "raster",
-          "source": "tag:3.5.7:configure.ac"
+          "source": "tag:3.5.8:configure.ac"
         },
         "sfcgal": {
           "minimum": "1.3.1",
-          "source": "tag:3.5.7:configure.ac"
+          "source": "tag:3.5.8:configure.ac"
         },
         "protobuf-c": {
           "minimum": "1.1.0",
-          "source": "tag:3.5.7:configure.ac"
+          "source": "tag:3.5.8:configure.ac"
         }
       }
     },
     {
       "minor": "3.4",
       "branch": "stable-3.4",
-      "latest": "3.4.6",
+      "latest": "3.4.7",
       "status": "supported",
       "first_release_date": "2023-08-15",
       "lifecycle": "stable",
@@ -1108,7 +1108,7 @@
         "default_summary": "PostgreSQL 12-16",
         "feature_complete": "15",
         "feature_note": "Works on PostgreSQL 12-14, but GiST bulk index build sort support is only installed in the default opclass on PostgreSQL 15 and later.",
-        "feature_source": "tag:3.4.6:postgis/postgis.sql.in:POSTGIS_PGSQL_VERSION >= 150",
+        "feature_source": "tag:3.4.7:postgis/postgis.sql.in:POSTGIS_PGSQL_VERSION >= 150",
         "minor_overrides": [
           {
             "versions": ["17", "18"],
@@ -1116,36 +1116,36 @@
             "note": "Newer PostgreSQL minors may build in downstreams, but are outside the default supported summary for this series."
           }
         ],
-        "source": "postgis_series.supported curated; tag:3.4.6:configure.ac minimum"
+        "source": "postgis_series.supported curated; tag:3.4.7:configure.ac minimum"
       },
       "dependencies": {
         "geos": {
           "minimum": "3.6.0",
-          "source": "tag:3.4.6:configure.ac"
+          "source": "tag:3.4.7:configure.ac"
         },
         "proj": {
           "minimum": "6.1.0",
-          "source": "tag:3.4.6:configure.ac"
+          "source": "tag:3.4.7:configure.ac"
         },
         "gdal": {
           "minimum": "2.0.0",
           "scope": "raster",
-          "source": "tag:3.4.6:configure.ac"
+          "source": "tag:3.4.7:configure.ac"
         },
         "sfcgal": {
           "minimum": "1.3.1",
-          "source": "tag:3.4.6:configure.ac"
+          "source": "tag:3.4.7:configure.ac"
         },
         "protobuf-c": {
           "minimum": "1.1.0",
-          "source": "tag:3.4.6:configure.ac"
+          "source": "tag:3.4.7:configure.ac"
         }
       }
     },
     {
       "minor": "3.3",
       "branch": "stable-3.3",
-      "latest": "3.3.10",
+      "latest": "3.3.11",
       "status": "supported",
       "first_release_date": "2022-08-27",
       "lifecycle": "stable",
@@ -1162,42 +1162,43 @@
             "note": "Collapsed out of the default row until explicit support metadata is added."
           }
         ],
-        "source": "postgis_series.supported curated; tag:3.3.10:configure.ac minimum"
+        "source": "postgis_series.supported curated; tag:3.3.11:configure.ac minimum"
       },
       "dependencies": {
         "geos": {
           "minimum": "3.6.0",
-          "source": "tag:3.3.10:configure.ac"
+          "source": "tag:3.3.11:configure.ac"
         },
         "proj": {
           "minimum": "4.9.0",
-          "source": "tag:3.3.10:configure.ac"
+          "source": "tag:3.3.11:configure.ac"
         },
         "gdal": {
           "minimum": "2.0.0",
           "scope": "raster",
-          "source": "tag:3.3.10:configure.ac"
+          "source": "tag:3.3.11:configure.ac"
         },
         "sfcgal": {
           "minimum": "1.3.1",
-          "source": "tag:3.3.10:configure.ac"
+          "source": "tag:3.3.11:configure.ac"
         },
         "protobuf-c": {
           "minimum": "1.1.0",
-          "source": "tag:3.3.10:configure.ac"
+          "source": "tag:3.3.11:configure.ac"
         }
       }
     },
     {
       "minor": "3.2",
       "branch": "stable-3.2",
-      "latest": "3.2.10",
-      "status": "supported",
+      "latest": "3.2.11",
+      "status": "historical",
       "first_release_date": "2021-12-18",
-      "lifecycle": "stable",
+      "lifecycle": "eol",
+      "eol": true,
       "postgresql": {
         "supported": "9.6-15",
-        "default_summary": "PostgreSQL 9.6-15",
+        "default_summary": "historical PostgreSQL 9.6-15",
         "feature_complete": "12",
         "feature_note": "PostgreSQL 12 and later has the planner support function API used by PostGIS 3.x index-aware predicates; PostGIS 3.2 keeps GiST bulk sort support disabled by default.",
         "feature_source": "news-postgresql-feature-gates",
@@ -1208,29 +1209,29 @@
             "note": "Visible only when minor-detail expansion is enabled."
           }
         ],
-        "source": "tag:3.2.10:configure.ac"
+        "source": "tag:3.2.11:configure.ac"
       },
       "dependencies": {
         "geos": {
           "minimum": "3.6.0",
-          "source": "tag:3.2.10:configure.ac"
+          "source": "tag:3.2.11:configure.ac"
         },
         "proj": {
           "minimum": "4.9.0",
-          "source": "tag:3.2.10:configure.ac"
+          "source": "tag:3.2.11:configure.ac"
         },
         "gdal": {
           "minimum": "2.0.0",
           "scope": "raster",
-          "source": "tag:3.2.10:configure.ac"
+          "source": "tag:3.2.11:configure.ac"
         },
         "sfcgal": {
           "minimum": "1.3.1",
-          "source": "tag:3.2.10:configure.ac"
+          "source": "tag:3.2.11:configure.ac"
         },
         "protobuf-c": {
           "minimum": "1.1.0",
-          "source": "tag:3.2.10:configure.ac"
+          "source": "tag:3.2.11:configure.ac"
         }
       }
     },
