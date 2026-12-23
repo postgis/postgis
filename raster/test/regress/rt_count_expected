@@ -22,3 +22,5 @@ NOTICE:  Invalid band index (must use 1-based). Returning NULL
 NOTICE:  Invalid band index (must use 1-based). Returning NULL
 NOTICE:  Invalid band index (must use 1-based). Returning NULL
 ERROR:  Sample percent must be between zero and one
+2500000000
+2500000000

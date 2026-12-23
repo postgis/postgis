@@ -190,3 +190,15 @@ SELECT 'png_hole_and_fallback_rgba',
 	ST_DumpValues(lr.rast, 4)
 FROM shaded s
 CROSS JOIN lit_rgba lr;
+
+-- 2-band (8BUI, 32BF) raster auto-selecting band 1 must match explicit ARRAY[1]
+WITH r AS (
+	SELECT ST_AddBand(
+		ST_AddBand(ST_MakeEmptyRaster(8, 8, 0, 0, 1, -1, 0, 0, 0), 1, '8BUI', 1, NULL),
+		2, '32BF', 1, NULL
+	) AS rast
+)
+SELECT 'aspng_2band_auto_matches_band1',
+	length(ST_AsPNG(rast)) > 0
+	AND ST_AsPNG(rast) = ST_AsPNG(rast, ARRAY[1])
+FROM r;
