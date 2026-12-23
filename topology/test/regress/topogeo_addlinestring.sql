@@ -825,6 +825,17 @@ ORDER BY event, old_edge NULLS FIRST, edge, signed_edge;
 SELECT '#5848.trigger_nested_inner', event, old_edge, edge, signed_edge
 FROM inner373_details
 ORDER BY event, old_edge NULLS FIRST, edge, signed_edge;
+CREATE OR REPLACE FUNCTION public.trig_nested_details373() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM * FROM topology.TopoGeo_AddLineStringDetails('inner373', 'LINESTRING(2 -1, 2 3)', 0, 0);
+  RETURN NULL;
+END;
+$$;
+SELECT '#5848.trigger_nested_uncaught', event, old_edge, edge, signed_edge
+FROM topology.TopoGeo_AddLineStringDetails('outer373', 'LINESTRING(2 -5, 2 5)');
+SELECT '#5848.trigger_nested_uncaught_after', event, old_edge, edge, signed_edge
+FROM topology.TopoGeo_AddLineStringDetails('inner373', 'LINESTRING(7 -1, 7 3)')
+ORDER BY event, old_edge NULLS FIRST, edge, signed_edge;
 DROP TRIGGER trig_nested_details373 ON outer373.edge_data;
 DROP FUNCTION public.trig_nested_details373();
 DROP TABLE inner373_details;

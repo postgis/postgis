@@ -2842,6 +2842,7 @@ rtpg_draw_burn(rt_raster rast, FunctionCallInfo fcinfo, bool keep_nodata, bool t
 	bool *nulls = NULL;
 	int n = 0;
 	bool heap_vals = false;
+	bool is_empty;
 	bool ok;
 
 	if (PG_ARGISNULL(2))
@@ -2971,7 +2972,7 @@ rtpg_draw_burn(rt_raster rast, FunctionCallInfo fcinfo, bool keep_nodata, bool t
 		elog(ERROR, "ST_Draw: Could not deserialize geometry");
 	}
 
-	bool is_empty = lwgeom_is_empty(geom);
+	is_empty = lwgeom_is_empty(geom);
 	if (!is_empty)
 	{
 		if (lwgeom_ndims(geom) > 2)

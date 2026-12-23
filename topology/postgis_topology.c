@@ -85,6 +85,14 @@ typedef struct TOPOGEO_SPLIT_TRACKER {
 	uint32_t nsplits;
 } TOPOGEO_SPLIT_TRACKER;
 
+typedef struct TopoStateGuard {
+	MemoryContextCallback cb;
+	struct TopoStateGuard *prev;
+	SubTransactionId subid;
+	void (*restore)(struct TopoStateGuard *guard);
+	bool active;
+} TopoStateGuard;
+
 #define MAXERRLEN 256
 struct LWT_BE_DATA_T {
 	char lastErrorMsg[MAXERRLEN];
@@ -101,6 +109,7 @@ struct LWT_BE_DATA_T {
 
 	int topoLoadFailMessageFlavor; /* 0:sql, 1:AddPoint */
 	TOPOGEO_SPLIT_TRACKER *split_tracker;
+	TopoStateGuard *state_guards;
 	const LWT_BE_TOPOLOGY *last_loaded_topo;
 };
 
@@ -140,6 +149,24 @@ lwt_be_uint64_to_str(uint64 value, char *buf)
 	int len = pg_ulltoa_n(value, buf);
 	buf[len] = '\0';
 	return buf;
+}
+
+static void
+split_tracker_unlink(TOPOGEO_SPLIT_TRACKER *tracker)
+{
+	TOPOGEO_SPLIT_TRACKER **pp;
+
+	if (!tracker)
+		return;
+	for (pp = &be_data.split_tracker; *pp; pp = &(*pp)->prev_tracker)
+	{
+		if (*pp == tracker)
+		{
+			*pp = tracker->prev_tracker;
+			break;
+		}
+	}
+	tracker->prev_tracker = NULL;
 }
 
 static void
@@ -761,27 +788,93 @@ read_topology_table_prefix(FunctionCallInfo fcinfo, int arg)
 	return prefix;
 }
 
+static void
+topo_state_guard_unlink(TopoStateGuard *guard)
+{
+	TopoStateGuard **pp;
+
+	for (pp = &be_data.state_guards; *pp; pp = &(*pp)->prev)
+	{
+		if (*pp == guard)
+		{
+			*pp = guard->prev;
+			guard->prev = NULL;
+			return;
+		}
+	}
+}
+
+static void
+topo_state_guard_cancel(TopoStateGuard *guard)
+{
+	if (!guard->active)
+		return;
+	guard->active = false;
+	topo_state_guard_unlink(guard);
+}
+
+static void
+topo_state_guard_finish(TopoStateGuard *guard)
+{
+	if (!guard->active)
+		return;
+	guard->active = false;
+	topo_state_guard_unlink(guard);
+	guard->restore(guard);
+}
+
+static void
+topo_state_guard_mem_cleanup(void *arg)
+{ topo_state_guard_finish((TopoStateGuard *)arg); }
+
+static void
+topo_state_guard_push(TopoStateGuard *guard, MemoryContext ctx, void (*restore)(TopoStateGuard *))
+{
+	guard->cb.func = topo_state_guard_mem_cleanup;
+	guard->cb.arg = guard;
+	guard->prev = be_data.state_guards;
+	guard->subid = GetCurrentSubTransactionId();
+	guard->restore = restore;
+	guard->active = true;
+	be_data.state_guards = guard;
+	MemoryContextRegisterResetCallback(ctx, &guard->cb);
+}
+
+typedef struct {
+	TopoStateGuard base;
+	const LWT_BE_TOPOLOGY *previous_topo;
+	int previous_flavor;
+} LoadTopologyArgGuard;
+
+static void
+load_topology_arg_restore(TopoStateGuard *base)
+{
+	LoadTopologyArgGuard *guard = (LoadTopologyArgGuard *)base;
+
+	be_data.topoLoadFailMessageFlavor = guard->previous_flavor;
+	be_data.last_loaded_topo = guard->previous_topo;
+}
+
 /* These read-only entry points do not publish a loaded topology to the split tracker. */
 static LWT_TOPOLOGY *
 load_read_topology_arg(FunctionCallInfo fcinfo, bool topology_record, int prefix_arg, int fail_flavor)
 {
-	char *volatile prefix = topology_record ? read_topology_table_prefix(fcinfo, prefix_arg) : NULL;
+	char *prefix = topology_record ? read_topology_table_prefix(fcinfo, prefix_arg) : NULL;
 	const LWT_BE_TOPOLOGY *previous_topo = be_data.last_loaded_topo;
 	int previous_flavor = be_data.topoLoadFailMessageFlavor;
-	LWT_TOPOLOGY *volatile topo = NULL;
+	LWT_TOPOLOGY *topo = NULL;
+	LoadTopologyArgGuard *guard;
 
-	PG_TRY();
-	{
-		if (!topology_record)
-			be_data.topoLoadFailMessageFlavor = fail_flavor;
-		topo = lwt_LoadTopologyArg(fcinfo, topology_record);
-	}
-	PG_FINALLY();
-	{
-		be_data.topoLoadFailMessageFlavor = previous_flavor;
-		be_data.last_loaded_topo = previous_topo;
-	}
-	PG_END_TRY();
+	guard = palloc(sizeof(*guard));
+	guard->previous_topo = previous_topo;
+	guard->previous_flavor = previous_flavor;
+	topo_state_guard_push(&guard->base, CurrentMemoryContext, load_topology_arg_restore);
+
+	if (!topology_record)
+		be_data.topoLoadFailMessageFlavor = fail_flavor;
+	topo = lwt_LoadTopologyArg(fcinfo, topology_record);
+
+	topo_state_guard_finish(&guard->base);
 
 	if (topo && prefix)
 	{
@@ -5781,15 +5874,44 @@ xact_callback(XactEvent event, void *arg)
 {
 	LWT_BE_DATA *data = (LWT_BE_DATA *)arg;
 	POSTGIS_DEBUGF(1, "xact_callback called with event %d", event);
+	while (data->state_guards)
+		topo_state_guard_finish(data->state_guards);
 	data->data_changed = false;
 	data->topoLoadFailMessageFlavor = 0;
 	while (data->split_tracker)
 	{
-		TOPOGEO_SPLIT_TRACKER *prev = data->split_tracker->prev_tracker;
-		split_tracker_destroy(data->split_tracker);
-		data->split_tracker = prev;
+		TOPOGEO_SPLIT_TRACKER *tracker = data->split_tracker;
+		split_tracker_unlink(tracker);
+		split_tracker_destroy(tracker);
 	}
 	data->last_loaded_topo = NULL;
+}
+
+static void
+subxact_callback(SubXactEvent event, SubTransactionId mySubid, SubTransactionId parentSubid, void *arg)
+{
+	LWT_BE_DATA *data = (LWT_BE_DATA *)arg;
+
+	if (event == SUBXACT_EVENT_ABORT_SUB)
+	{
+		TopoStateGuard **pp = &data->state_guards;
+		while (*pp)
+		{
+			if ((*pp)->subid == mySubid)
+				topo_state_guard_finish(*pp);
+			else
+				pp = &(*pp)->prev;
+		}
+	}
+	else if (event == SUBXACT_EVENT_COMMIT_SUB)
+	{
+		TopoStateGuard *g;
+		for (g = data->state_guards; g; g = g->prev)
+		{
+			if (g->subid == mySubid)
+				g->subid = parentSubid;
+		}
+	}
 }
 
 /*
@@ -5815,10 +5937,12 @@ _PG_init(void)
 	be_data.data_changed = false;
 	be_data.topoLoadFailMessageFlavor = 0;
 	be_data.split_tracker = NULL;
+	be_data.state_guards = NULL;
 	be_data.last_loaded_topo = NULL;
 
 	/* hook on transaction end to reset data_changed */
 	RegisterXactCallback(xact_callback, &be_data);
+	RegisterSubXactCallback(subxact_callback, &be_data);
 
 	/* register callbacks against liblwgeom-topo */
 	be_iface = lwt_CreateBackendIface(&be_data);
@@ -5841,6 +5965,7 @@ _PG_fini(void)
 {
 	elog(NOTICE, "Goodbye from PostGIS Topology %s", POSTGIS_VERSION);
 
+	UnregisterSubXactCallback(subxact_callback, &be_data);
 	UnregisterXactCallback(xact_callback, &be_data);
 	lwt_FreeBackendIface(be_iface);
 }
@@ -7466,60 +7591,130 @@ typedef struct {
 	TOPOGEO_SPLIT_TRACKER *prev_tracker;
 } TOPOGEO_ADDLINE_EXEC_CTX;
 
+typedef struct TopogeoAddLineGuard TopogeoAddLineGuard;
+
+typedef struct {
+	MemoryContextCallback cb;
+	TOPOGEO_SPLIT_TRACKER *tracker;
+	TopogeoAddLineGuard *owner;
+} TrackerCtxGuard;
+
+struct TopogeoAddLineGuard {
+	TopoStateGuard base;
+	int pre_flavor;
+	TOPOGEO_SPLIT_TRACKER *prev_tracker;
+	TOPOGEO_SPLIT_TRACKER *tracker;
+	TrackerCtxGuard *tguard;
+};
+
+static void
+topogeo_tracker_ctx_cleanup(void *arg)
+{
+	TrackerCtxGuard *tguard = (TrackerCtxGuard *)arg;
+	TOPOGEO_SPLIT_TRACKER *tracker = tguard->tracker;
+
+	tguard->tracker = NULL;
+	if (tguard->owner)
+	{
+		tguard->owner->tracker = NULL;
+		tguard->owner->tguard = NULL;
+		tguard->owner = NULL;
+	}
+	if (tracker)
+	{
+		split_tracker_unlink(tracker);
+		split_tracker_destroy(tracker);
+	}
+}
+
+static void
+topogeo_addlinestring_restore(TopoStateGuard *base)
+{
+	TopogeoAddLineGuard *guard = (TopogeoAddLineGuard *)base;
+	TOPOGEO_SPLIT_TRACKER *tracker = guard->tracker;
+
+	be_data.topoLoadFailMessageFlavor = guard->pre_flavor;
+	if (guard->tguard)
+	{
+		guard->tguard->tracker = NULL;
+		guard->tguard->owner = NULL;
+		guard->tguard = NULL;
+	}
+	if (tracker)
+	{
+		guard->tracker = NULL;
+		split_tracker_unlink(tracker);
+		split_tracker_destroy(tracker);
+	}
+}
+
 static LWT_ELEMID *
 topogeo_addlinestring_exec(const TOPOGEO_ADDLINE_EXEC_CTX *ctx)
 {
-	const TOPOGEO_ADDLINE_EXEC_CTX *volatile vctx = ctx;
-	LWT_ELEMID *volatile elems = NULL;
-	char *volatile topo_name = NULL;
+	LWT_ELEMID *elems = NULL;
+	char *topo_name = NULL;
+	TOPOGEO_SPLIT_TRACKER *tracker = ctx->tracker;
+	TopogeoAddLineGuard *guard;
+	TrackerCtxGuard *tguard = NULL;
 
-	PG_TRY();
-	{
-		TOPOGEO_SPLIT_TRACKER *tracker = vctx->tracker;
-		MemoryContextSwitchTo(vctx->result_ctx);
-		if (tracker)
-		{
-			tracker->target_topo = be_data.last_loaded_topo;
-			tracker->target_topo_id =
-			    be_data.last_loaded_topo ? be_data.last_loaded_topo->id : 0;
-			if (tracker->target_topo && tracker->target_topo->name)
-				topo_name = MemoryContextStrdup(vctx->oldcontext, tracker->target_topo->name);
-			be_data.split_tracker = tracker;
-		}
-		POSTGIS_DEBUG(1, "Calling lwt_AddLine");
-		elems = _lwt_AddLineSnapExistingWithSplits(vctx->topo,
-							   vctx->ln,
-							   vctx->tol,
-							   vctx->nelems_out,
-							   vctx->max_new_edges,
-							   vctx->automatic,
-							   vctx->snap_existing_edges,
-							   tracker ? &tracker->splits : NULL,
-							   tracker ? &tracker->nsplits : NULL);
-		POSTGIS_DEBUG(1, "lwt_AddLine returned");
-		if (tracker && *vctx->nelems_out >= 0)
-		{
-			MemoryContextSwitchTo(vctx->oldcontext);
-			topogeo_check_edges_exist(topo_name, elems, *vctx->nelems_out, tracker);
-		}
-		if (topo_name)
-			pfree(topo_name);
-	}
-	PG_CATCH();
-	{
-		TOPOGEO_SPLIT_TRACKER *tracker = vctx->tracker;
-		be_data.topoLoadFailMessageFlavor = vctx->pre_flavor;
-		be_data.split_tracker = tracker ? tracker->prev_tracker : vctx->prev_tracker;
-		if (tracker)
-			split_tracker_destroy(tracker);
-		MemoryContextSwitchTo(vctx->oldcontext);
-		PG_RE_THROW();
-	}
-	PG_END_TRY();
+	guard = MemoryContextAlloc(ctx->oldcontext, sizeof(*guard));
+	if (tracker)
+		tguard = MemoryContextAlloc(ctx->result_ctx, sizeof(*tguard));
 
-	be_data.topoLoadFailMessageFlavor = vctx->pre_flavor;
-	be_data.split_tracker = vctx->tracker ? vctx->tracker->prev_tracker : vctx->prev_tracker;
-	MemoryContextSwitchTo(vctx->oldcontext);
+	guard->pre_flavor = ctx->pre_flavor;
+	guard->prev_tracker = ctx->prev_tracker;
+	guard->tracker = tracker;
+	guard->tguard = tguard;
+	topo_state_guard_push(&guard->base, ctx->oldcontext, topogeo_addlinestring_restore);
+
+	if (tracker)
+	{
+		tguard->cb.func = topogeo_tracker_ctx_cleanup;
+		tguard->cb.arg = tguard;
+		tguard->tracker = tracker;
+		tguard->owner = guard;
+		MemoryContextRegisterResetCallback(ctx->result_ctx, &tguard->cb);
+	}
+
+	MemoryContextSwitchTo(ctx->result_ctx);
+	if (tracker)
+	{
+		tracker->target_topo = be_data.last_loaded_topo;
+		tracker->target_topo_id = be_data.last_loaded_topo ? be_data.last_loaded_topo->id : 0;
+		if (tracker->target_topo && tracker->target_topo->name)
+			topo_name = MemoryContextStrdup(ctx->oldcontext, tracker->target_topo->name);
+		be_data.split_tracker = tracker;
+	}
+	POSTGIS_DEBUG(1, "Calling lwt_AddLine");
+	elems = _lwt_AddLineSnapExistingWithSplits(ctx->topo,
+						   ctx->ln,
+						   ctx->tol,
+						   ctx->nelems_out,
+						   ctx->max_new_edges,
+						   ctx->automatic,
+						   ctx->snap_existing_edges,
+						   tracker ? &tracker->splits : NULL,
+						   tracker ? &tracker->nsplits : NULL);
+	POSTGIS_DEBUG(1, "lwt_AddLine returned");
+	if (tracker && *ctx->nelems_out >= 0)
+	{
+		MemoryContextSwitchTo(ctx->oldcontext);
+		topogeo_check_edges_exist(topo_name, elems, *ctx->nelems_out, tracker);
+	}
+	if (topo_name)
+		pfree(topo_name);
+
+	if (tguard)
+	{
+		tguard->tracker = NULL;
+		tguard->owner = NULL;
+	}
+	guard->tguard = NULL;
+	topo_state_guard_cancel(&guard->base);
+	be_data.topoLoadFailMessageFlavor = ctx->pre_flavor;
+	if (tracker)
+		split_tracker_unlink(tracker);
+	MemoryContextSwitchTo(ctx->oldcontext);
 
 	return elems;
 }
@@ -7760,13 +7955,14 @@ TopoGeo_AddLineStringDetails_common(PG_FUNCTION_ARGS, bool topology_record, bool
 
 	if (SRF_IS_FIRSTCALL())
 	{
-		TOPOGEO_SPLIT_TRACKER tracker = {0};
+		TOPOGEO_SPLIT_TRACKER *tracker;
 		LWT_ELEMID *elems = NULL;
 		int nelems = 0;
 		bool ok;
 
 		funcctx = SRF_FIRSTCALL_INIT();
 		newcontext = funcctx->multi_call_memory_ctx;
+		tracker = MemoryContextAllocZero(newcontext, sizeof(*tracker));
 
 		oldcontext = MemoryContextSwitchTo(newcontext);
 		if (get_call_result_type(fcinfo, NULL, &funcctx->tuple_desc) != TYPEFUNC_COMPOSITE)
@@ -7780,22 +7976,22 @@ TopoGeo_AddLineStringDetails_common(PG_FUNCTION_ARGS, bool topology_record, bool
 		MemoryContextSwitchTo(oldcontext);
 
 		ok = topogeo_addlinestring_run(
-		    fcinfo, newcontext, &tracker, topology_record, allow_snap_edges, false, &elems, &nelems);
+		    fcinfo, newcontext, tracker, topology_record, allow_snap_edges, false, &elems, &nelems);
 
 		oldcontext = MemoryContextSwitchTo(newcontext);
 		state = palloc0(sizeof(TOPOGEO_LINESTRING_DETAILS_STATE));
-		if (ok && (nelems > 0 || tracker.nsplits > 0))
+		if (ok && (nelems > 0 || tracker->nsplits > 0))
 		{
 			state->elems = elems;
 			state->nelems = nelems;
-			state->splits = tracker.splits;
-			state->nsplits = tracker.nsplits;
+			state->splits = tracker->splits;
+			state->nsplits = tracker->nsplits;
 			state->input_label = cstring_to_text("input");
 			state->split_label = cstring_to_text("split");
 		}
 		else
 		{
-			split_tracker_destroy(&tracker);
+			split_tracker_destroy(tracker);
 			if (nelems > 0 && elems)
 				lwfree(elems);
 		}

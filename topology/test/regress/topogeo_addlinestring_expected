@@ -348,6 +348,14 @@ ERROR:  _lwt_AddLine: Adding line to topology requires creating more edges than 
 #5848.trigger_nested_inner|split|1|3|
 #5848.trigger_nested_inner|split|2|2|
 #5848.trigger_nested_inner|split|2|5|
+ERROR:  _lwt_AddLine: Adding line to topology requires creating more edges than the requested limit of 0
+#5848.trigger_nested_uncaught_after|input||13|13
+#5848.trigger_nested_uncaught_after|input||15|15
+#5848.trigger_nested_uncaught_after|input||16|16
+#5848.trigger_nested_uncaught_after|split|3|3|
+#5848.trigger_nested_uncaught_after|split|3|12|
+#5848.trigger_nested_uncaught_after|split|5|5|
+#5848.trigger_nested_uncaught_after|split|5|14|
 ERROR:  lwt_NewEdgesSplit: Backend error: Re-entrant modification of topology "same373" during TopoGeo_AddLineStringDetails is not supported
 #5848.trigger_reentrant_after_err_edges|1
 #5848.trigger_reentrant_caught|input||4|4

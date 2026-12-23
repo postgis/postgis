@@ -37,6 +37,7 @@
 #include "utils/array.h"
 #include "utils/builtins.h"
 #include "utils/lsyscache.h"
+#include "utils/memutils.h"
 #include "utils/numeric.h"
 #include "access/htup_details.h"
 
@@ -2294,6 +2295,23 @@ clusterintersecting_garray(PG_FUNCTION_ARGS)
 	PG_RETURN_POINTER(result);
 }
 
+typedef struct {
+	MemoryContextCallback cb;
+	struct DBSCANIndex *index;
+} DBSCANIndexGuard;
+
+static void
+dbscan_index_guard_cleanup(void *arg)
+{
+	DBSCANIndexGuard *guard = (DBSCANIndexGuard *)arg;
+
+	if (guard->index)
+	{
+		dbscan_index_destroy(guard->index);
+		guard->index = NULL;
+	}
+}
+
 PG_FUNCTION_INFO_V1(cluster_within_distance_garray);
 Datum
 cluster_within_distance_garray(PG_FUNCTION_ARGS)
@@ -2305,7 +2323,8 @@ cluster_within_distance_garray(PG_FUNCTION_ARGS)
 	LWGEOM **lw_inputs;
 	LWGEOM **lw_results;
 	struct DBSCANIndex *index;
-	volatile int success;
+	DBSCANIndexGuard *guard;
+	int success;
 	double tolerance;
 	int32_t srid = SRID_UNKNOWN;
 
@@ -2342,17 +2361,18 @@ cluster_within_distance_garray(PG_FUNCTION_ARGS)
 		PG_RETURN_NULL();
 	}
 
+	guard = palloc(sizeof(*guard));
+	guard->cb.func = dbscan_index_guard_cleanup;
+	guard->cb.arg = guard;
+	guard->index = NULL;
+	MemoryContextRegisterResetCallback(CurrentMemoryContext, &guard->cb);
+
 	index = dbscan_index_create();
-	PG_TRY();
-	{
-		success =
-		    cluster_within_distance_with_index(index, lw_inputs, nelems, tolerance, &lw_results, &nclusters);
-	}
-	PG_FINALLY();
-	{
-		dbscan_index_destroy(index);
-	}
-	PG_END_TRY();
+	guard->index = index;
+
+	success = cluster_within_distance_with_index(index, lw_inputs, nelems, tolerance, &lw_results, &nclusters);
+	guard->index = NULL;
+	dbscan_index_destroy(index);
 
 	if (success != LW_SUCCESS)
 	{

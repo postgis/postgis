@@ -48,6 +48,7 @@
 #include <utils/builtins.h>    /* for cstring_to_text */
 #include <utils/float.h>       /* for float8in */
 #include <utils/fmgrprotos.h>  /* for exact arithmetic on distant line endpoints */
+#include <utils/memutils.h>    /* for MemoryContextRegisterResetCallback */
 #include <utils/plancache.h>
 #include <utils/snapmgr.h>
 #include <catalog/pg_type.h>   /* for INT2OID, INT4OID, FLOAT4OID, FLOAT8OID and TEXTOID */
@@ -738,10 +739,44 @@ rtpg_clip_scan_rows(rtpg_clip_scan *scan)
 	pfree(active);
 }
 
+typedef struct {
+	MemoryContextCallback cb;
+	rtpg_clip_scan *scan;
+} rtpg_clip_scan_guard;
+
+static void
+rtpg_clip_scan_clear(rtpg_clip_scan *scan)
+{
+	uint32_t i;
+
+	for (i = 0; i < scan->count; i++)
+		mpq_clears(scan->edges[i].crossing, scan->edges[i].step, NULL);
+	mpq_clears(scan->vertices[0][0],
+		   scan->vertices[0][1],
+		   scan->vertices[1][0],
+		   scan->vertices[1][1],
+		   scan->half,
+		   scan->work,
+		   NULL);
+	mpz_clear(scan->index);
+}
+
+static void
+rtpg_clip_scan_cleanup(void *arg)
+{
+	rtpg_clip_scan_guard *guard = (rtpg_clip_scan_guard *)arg;
+
+	if (!guard->scan)
+		return;
+	rtpg_clip_scan_clear(guard->scan);
+	guard->scan = NULL;
+}
+
 static void
 rtpg_clip_burn_polygon(rt_raster mask, POINTARRAY *const *rings, uint32_t nrings, const rtpg_clip_grid *grid)
 {
 	rtpg_clip_scan *scan = palloc0(sizeof(*scan));
+	rtpg_clip_scan_guard *guard;
 	size_t capacity = 0;
 
 	for (uint32_t i = 0; i < nrings; i++)
@@ -754,6 +789,13 @@ rtpg_clip_burn_polygon(rt_raster mask, POINTARRAY *const *rings, uint32_t nrings
 	scan->width = rt_raster_get_width(mask);
 	scan->height = rt_raster_get_height(mask);
 	scan->data = rt_band_get_data(rt_raster_get_band(mask, 0));
+
+	guard = palloc(sizeof(*guard));
+	guard->cb.func = rtpg_clip_scan_cleanup;
+	guard->cb.arg = guard;
+	guard->scan = NULL;
+	MemoryContextRegisterResetCallback(CurrentMemoryContext, &guard->cb);
+
 	mpq_inits(scan->vertices[0][0],
 		  scan->vertices[0][1],
 		  scan->vertices[1][0],
@@ -763,49 +805,35 @@ rtpg_clip_burn_polygon(rt_raster mask, POINTARRAY *const *rings, uint32_t nrings
 		  NULL);
 	mpq_set_ui(scan->half, 1, 2);
 	mpz_init(scan->index);
+	guard->scan = scan;
 
-	PG_TRY();
+	for (uint32_t i = 0; i < nrings; i++)
 	{
-		for (uint32_t i = 0; i < nrings; i++)
+		const POINTARRAY *ring = rings[i];
+		bool clockwise;
+
+		if (ring->npoints < 4)
+			continue;
+		clockwise = rtpg_clip_ring_clockwise(ring);
+
+		for (uint32_t j = 0; j < ring->npoints; j++)
 		{
-			const POINTARRAY *ring = rings[i];
-			bool clockwise;
+			const POINT2D *p = getPoint2d_cp(ring, j);
+			mpq_t *current = scan->vertices[j % 2];
 
-			if (ring->npoints < 4)
-				continue;
-			clockwise = rtpg_clip_ring_clockwise(ring);
-
-			for (uint32_t j = 0; j < ring->npoints; j++)
-			{
-				const POINT2D *p = getPoint2d_cp(ring, j);
-				mpq_t *current = scan->vertices[j % 2];
-
-				CHECK_FOR_INTERRUPTS();
-				if (!isfinite(p->x) || !isfinite(p->y) ||
-				    !rtpg_clip_rational_pixel(grid, p->x, p->y, current[0], current[1]))
-					elog(ERROR,
-					     "RASTER_clip: Could not transform polygon vertex to raster coordinates");
-				if (j)
-					rtpg_clip_scan_edge(scan, scan->vertices[1 - j % 2], current, clockwise);
-			}
+			CHECK_FOR_INTERRUPTS();
+			if (!isfinite(p->x) || !isfinite(p->y) ||
+			    !rtpg_clip_rational_pixel(grid, p->x, p->y, current[0], current[1]))
+				elog(ERROR, "RASTER_clip: Could not transform polygon vertex to raster coordinates");
+			if (j)
+				rtpg_clip_scan_edge(scan, scan->vertices[1 - j % 2], current, clockwise);
 		}
-		if (scan->count)
-			rtpg_clip_scan_rows(scan);
 	}
-	PG_FINALLY();
-	{
-		for (uint32_t i = 0; i < scan->count; i++)
-			mpq_clears(scan->edges[i].crossing, scan->edges[i].step, NULL);
-		mpq_clears(scan->vertices[0][0],
-			   scan->vertices[0][1],
-			   scan->vertices[1][0],
-			   scan->vertices[1][1],
-			   scan->half,
-			   scan->work,
-			   NULL);
-		mpz_clear(scan->index);
-	}
-	PG_END_TRY();
+	if (scan->count)
+		rtpg_clip_scan_rows(scan);
+
+	guard->scan = NULL;
+	rtpg_clip_scan_clear(scan);
 	pfree(scan->edges);
 	pfree(scan);
 }

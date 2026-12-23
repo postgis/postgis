@@ -991,14 +991,14 @@ test_raster_geom_coords_basic_and_precision(void)
 	lwgeom_add_bbox(poly_in);
 	CU_ASSERT_TRUE(rt_raster_raster_to_world(rast, poly_in, &poly_w, reason, sizeof(reason)));
 	CU_ASSERT_PTR_NOT_NULL_FATAL(poly_w);
-	CU_ASSERT_PTR_NOT_NULL(poly_w->bbox);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(poly_w->bbox);
 	CU_ASSERT_DOUBLE_EQUAL(poly_w->bbox->xmin, 95.5, 1e-12);
 	CU_ASSERT_DOUBLE_EQUAL(poly_w->bbox->xmax, 109.5, 1e-12);
 	CU_ASSERT_DOUBLE_EQUAL(poly_w->bbox->ymin, 189.0, 1e-12);
 	CU_ASSERT_DOUBLE_EQUAL(poly_w->bbox->ymax, 207.0, 1e-12);
 	CU_ASSERT_TRUE(rt_raster_world_to_raster(rast, poly_w, &poly_r, reason, sizeof(reason)));
 	CU_ASSERT_PTR_NOT_NULL_FATAL(poly_r);
-	CU_ASSERT_PTR_NOT_NULL(poly_r->bbox);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(poly_r->bbox);
 	CU_ASSERT_DOUBLE_EQUAL(poly_r->bbox->xmin, -1.0, 1e-12);
 	CU_ASSERT_DOUBLE_EQUAL(poly_r->bbox->xmax, 5.0, 1e-12);
 	CU_ASSERT_DOUBLE_EQUAL(poly_r->bbox->ymin, 0.0, 1e-12);

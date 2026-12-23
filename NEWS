@@ -563,6 +563,12 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
+ - GT-1646, #6165, Remove the 5 remaining PG_TRY cleanup blocks using memory
+          context reset and subtransaction callbacks to prevent Windows
+          stack-unwind crashes across those topology, raster clip, and DBSCAN
+          paths, and fix C90 declaration order, cppcheck macro bracing,
+          clang-tidy null-dereference checks, and SVG rasterization
+          (Darafei Praliaskouski)
  - GT-1643, [raster] Fix use-after-free of detoasted short-varlena geometry
           inputs in ST_Draw and ST_MakeEmptyRaster(geom, ...) /
           ST_MakeEmptyRaster(rast, geom) by keeping the backing GSERIALIZED
