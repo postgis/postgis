@@ -37,7 +37,7 @@ Use the coverage workflow in [Testing and debugging](testing/_index.md#coverage)
 
 ## Static Analysis
 
-Run `cppcheck` (including the `noGoto` rule from `utils/cppcheck/no_goto.xml`)
+Run `cppcheck` (including the `postgis-noGoto` and `postgis-noStatementMacro` rules from `utils/cppcheck/postgis.py`)
 and `clang-tidy` / Clang Static Analyzer checks after `./configure`:
 
 ```sh
@@ -54,7 +54,7 @@ make check-static-analysis
 ```
 
 `utils/check_cppcheck.sh` loads `utils/cppcheck/postgis.cfg`,
-`utils/cppcheck/no_goto.xml`, and `utils/cppcheck/suppressions.txt`.
+`utils/cppcheck/postgis.py`, and `utils/cppcheck/suppressions.txt`.
 `utils/check_clang_tidy.sh` reads `.clang-tidy` and builds a temporary
 `compile_commands.json` via `intercept-build` when one is not supplied with
 `--cdb`.

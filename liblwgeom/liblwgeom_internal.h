@@ -630,7 +630,7 @@ extern uint8_t MULTITYPE[NUMTYPES];
 
 extern lwinterrupt_callback *_lwgeom_interrupt_callback;
 extern int _lwgeom_interrupt_requested;
-/* cppcheck-suppress noStatementMacro */
+/* cppcheck-suppress postgis-noStatementMacro */
 #define LW_ON_INTERRUPT(x) \
 	{ \
 		if (_lwgeom_interrupt_callback) \

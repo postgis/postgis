@@ -9,12 +9,12 @@ usage() {
 	cat <<EOF
 Usage: $(basename "$0") [--repo PATH] [-j JOBS|--jobs JOBS] [--help]
 
-Run cppcheck static analysis (including the noGoto and noStatementMacro rules) across PostGIS C sources.
+Run cppcheck static analysis (including the postgis-noGoto and postgis-noStatementMacro addon rules) across PostGIS C sources.
 EOF
 }
 
 sa_parse_args 0 usage "$@"
-sa_init_env cppcheck
+sa_init_env cppcheck python3
 
 CFG_DIR="${SCRIPT_DIR}/cppcheck"
 pb_defs=()
@@ -37,8 +37,7 @@ exec cppcheck \
 	--quiet \
 	--max-configs=12 \
 	--library="${CFG_DIR}/postgis.cfg" \
-	--rule-file="${CFG_DIR}/no_goto.xml" \
-	--rule-file="${CFG_DIR}/no_function_macro.xml" \
+	--addon="${CFG_DIR}/postgis.py" \
 	--enable=warning,performance,portability,information \
 	--inline-suppr \
 	--suppressions-list="${CFG_DIR}/suppressions.txt" \

@@ -133,7 +133,7 @@ Math constants, interrupts, and C file organization:
   `utils/check_cppcheck.sh`.
 - Do not define function-like statement or control-flow `#define` macros
   when a `static inline` helper function can be used. `utils/check_cppcheck.sh`
-  (`utils/cppcheck/no_function_macro.xml`) rejects function-like macros whose
+  (`utils/cppcheck/postgis.py`) rejects function-like macros whose
   body begins with `do { ... } while`, `if (`, `for (`, `while (`, `switch (`,
   or a `{ ... ; ... }` statement block (while allowing brace initializers without
   top-level semicolons; the regex ignores `;` inside quoted string/character
@@ -143,7 +143,7 @@ Math constants, interrupts, and C file organization:
   `bugprone-multiple-statement-macro` (catching multi-statement macros expanded
   in unbraced conditionals, such as `if (cond) F(x);` for `#define F(x) f(x); g(x)`).
   For genuine preprocessor-only macros that cannot be `static inline`, place
-  `/* cppcheck-suppress noStatementMacro */` directly above the `#define`.
+  `/* cppcheck-suppress postgis-noStatementMacro */` directly above the `#define`.
 - Place new self-contained engines or algorithms in dedicated `.c` files rather
   than appending unrelated subsystems to large multi-purpose files, and keep
   file-move refactors separate from feature changes.
