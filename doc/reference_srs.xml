@@ -308,6 +308,79 @@ CREATE INDEX idx_geom_26986_parcels
   WHERE geom IS NOT NULL;
     </programlisting>
 
+    <para>Because tectonic plates move a few centimeters per year, coordinates
+      in dynamic reference frames (such as ITRF2014) depend on the time at
+      which they are valid. That reference time is the coordinate epoch,
+      expressed per ISO 19111 and PROJ as a decimal year
+      (<type>double precision</type>, such as <literal>2021.25</literal> for
+      early April 2021—any fractional year is valid, not a calendar
+      <type>date</type> or <type>timestamptz</type>). Store the epoch alongside
+      each geometry when rows in the same SRID come from different times.</para>
+    <para>Use authority codes for both text arguments so PROJ can identify the
+      reference frames. With a text source and an integer destination, PostGIS uses the
+      <varname>proj4text</varname> column of <varname>spatial_ref_sys</varname>,
+      which can omit the datum information needed for the shift.
+      Since a text destination returns SRID 0, label the transformed geometry
+      with <xref linkend="ST_SetSRID"/>.</para>
+    <note>
+      <para>Coordinate epoch transformations with authority codes require PROJ 9.9.1 or later.</para>
+    </note>
+    <programlisting language="sql" role="requires-proj-9.9.1">WITH observations(geom, epoch) AS (
+  VALUES
+    (ST_PointZ(151.2077, -33.8623, 0, 7912), 2010.0::double precision),
+    (ST_PointZ(151.2077, -33.8623, 0, 7912), 2026.5::double precision)
+)
+SELECT
+  epoch,
+  ST_AsEWKT(
+    ST_SetSRID(
+      ST_Transform(geom, format('EPSG:7912@%s', epoch), 'EPSG:7843'),
+      7843
+    ),
+    8
+  ) AS geom_gda2020
+FROM observations
+ORDER BY epoch;</programlisting>
+    <screen>2010 | SRID=7843;POINT(151.20770197 -33.86229509 -0.00168879)
+2026.5 | SRID=7843;POINT(151.20769872 -33.86230319 0.00109774)</screen>
+
+    <para>If your table stores the time at which the coordinates are valid as a
+      <type>timestamptz</type> column, convert it to a leap-year-accurate UTC
+      decimal year in SQL. Note that a coordinate epoch can differ from a
+      feature's observation, ingest, or edit timestamp.</para>
+    <programlisting language="sql" role="requires-proj-9.9.1">WITH observations(geom, epoch_at) AS (
+  VALUES
+    (ST_PointZ(151.2077, -33.8623, 0, 7912), '2010-01-01 00:00:00+00'::timestamptz),
+    (ST_PointZ(151.2077, -33.8623, 0, 7912), '2026-07-02 12:00:00+00'::timestamptz)
+),
+epochs AS (
+  SELECT
+    o.geom,
+    (
+      y.yr
+      + EXTRACT(EPOCH FROM o.epoch_at - make_timestamptz(y.yr, 1, 1, 0, 0, 0, 'UTC'))
+        / EXTRACT(EPOCH FROM make_timestamptz(y.yr + 1, 1, 1, 0, 0, 0, 'UTC')
+                             - make_timestamptz(y.yr, 1, 1, 0, 0, 0, 'UTC'))
+    )::double precision AS epoch
+  FROM observations AS o
+  CROSS JOIN LATERAL (
+    SELECT EXTRACT(YEAR FROM o.epoch_at AT TIME ZONE 'UTC')::integer AS yr
+  ) AS y
+)
+SELECT
+  epoch,
+  ST_AsEWKT(
+    ST_SetSRID(
+      ST_Transform(geom, format('EPSG:7912@%s', epoch), 'EPSG:7843'),
+      7843
+    ),
+    8
+  ) AS geom_gda2020
+FROM epochs
+ORDER BY epoch;</programlisting>
+    <screen>2010 | SRID=7843;POINT(151.20770197 -33.86229509 -0.00168879)
+2026.5 | SRID=7843;POINT(151.20769872 -33.86230319 0.00109774)</screen>
+
     <para>Examples of using PROJ.4 text to transform with custom spatial references.</para>
     <para>Find intersection of two polygons near the North pole, using a custom Gnomic projection. See http://boundlessgeo.com/2012/02/flattening-the-peel/.</para>
     <programlisting language="sql">
