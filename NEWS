@@ -567,6 +567,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
+ - GT-1652, [raster] Fix ST_SetValues overwriting the previous pixel on empty
+          MULTIPOINT members; recompute stored results, REINDEX expression and
+          partial indexes using ST_SetValues, and refresh dependent
+          materialized views after upgrading (Darafei Praliaskouski)
  - GT-1649, [raster] Fix ST_SetGeoTransform band loss, ST_MakeEmptyCoverage
           edge tiles, ST_Count and ST_CountAgg overflow, ST_AsJPEG and
           ST_AsPNG band checks, and numeric ST_SetGeoReference scientific-
