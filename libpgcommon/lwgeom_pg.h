@@ -123,44 +123,23 @@ static inline int
 postgis_debug_elevel(int level)
 { return (level < 1 || level > 5) ? DEBUG5 : (LOG - level); }
 
-static inline void __attribute__((format(printf, 5, 6)))
-postgis_debug(int level, const char *file, const char *func, int line, const char *fmt, ...)
-{
-	StringInfoData buf;
-	initStringInfo(&buf);
-	for (;;)
-	{
-		va_list ap;
-		int needed;
-		va_start(ap, fmt);
-		needed = appendStringInfoVA(&buf, fmt, ap);
-		va_end(ap);
-		if (needed == 0)
-			break;
-		enlargeStringInfo(&buf, needed);
-	}
-	ereport(postgis_debug_elevel(level), (errmsg_internal("[%s:%s:%d] %s", file, func, line, buf.data)));
-	pfree(buf.data);
-}
+static inline bool
+postgis_debug_start(int level)
+{ return POSTGIS_DEBUG_LEVEL >= level && errstart(postgis_debug_elevel(level), TEXTDOMAIN); }
 
 /* Display a simple message at NOTICE level */
 /* from PgSQL utils/elog.h, LOG is 15, and DEBUG5 is 10 and everything else is in between */
 #define POSTGIS_DEBUG(level, msg) \
-	(__extension__({ \
-		const int dbg_lvl_ = (level); \
-		((POSTGIS_DEBUG_LEVEL >= dbg_lvl_ && message_level_is_interesting(postgis_debug_elevel(dbg_lvl_))) \
-		     ? postgis_debug(dbg_lvl_, __FILE__, __func__, __LINE__, "%s", (msg)) \
-		     : (void)0); \
-	}))
+	(postgis_debug_start((level)) ? (errmsg_internal("[%s:%s:%d] %s", __FILE__, __func__, __LINE__, (msg)), \
+					 errfinish(__FILE__, __LINE__, __func__)) \
+				      : (void)0)
 
 /* Display a formatted message at NOTICE level (like printf, with variadic arguments) */
 #define POSTGIS_DEBUGF(level, msg, ...) \
-	(__extension__({ \
-		const int dbg_lvl_ = (level); \
-		((POSTGIS_DEBUG_LEVEL >= dbg_lvl_ && message_level_is_interesting(postgis_debug_elevel(dbg_lvl_))) \
-		     ? postgis_debug(dbg_lvl_, __FILE__, __func__, __LINE__, (msg), __VA_ARGS__) \
-		     : (void)0); \
-	}))
+	(postgis_debug_start((level)) \
+	     ? (errmsg_internal("[%s:%s:%d] " msg, __FILE__, __func__, __LINE__, __VA_ARGS__), \
+		errfinish(__FILE__, __LINE__, __func__)) \
+	     : (void)0)
 
 #else /* POSTGIS_DEBUG_LEVEL */
 
