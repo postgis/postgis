@@ -185,7 +185,7 @@ _lwt_segment_mpq_set(LWT_SEGMENT_MPQ *ws, const POINT2D *a, const POINT2D *b)
 	mpq_add(ws->ab_len_sqr, ws->ab_len_sqr, ws->num);
 }
 
-static void
+void
 _lwt_segment_mpq_dot(LWT_SEGMENT_MPQ *ws, const mpq_t x, const mpq_t y)
 {
 	mpq_sub(ws->ca_x, x, ws->ax);

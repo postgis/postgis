@@ -170,6 +170,7 @@ TESTS += \
 	$(top_srcdir)/topology/test/regress/topology_shadow.sql \
 	$(top_srcdir)/topology/test/regress/topology_error_location.sql \
 	$(top_srcdir)/topology/test/regress/topologysummary.sql \
+	$(top_srcdir)/topology/test/regress/toposnap.sql \
 	$(top_srcdir)/topology/test/regress/totaltopologysize.sql \
 	$(top_srcdir)/topology/test/regress/totopogeom.sql \
 	$(top_srcdir)/topology/test/regress/totopogeom_existing.sql \

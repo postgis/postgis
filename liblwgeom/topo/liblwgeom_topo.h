@@ -1582,4 +1582,23 @@ int lwt_edgeEnd_compareDirections(const POINT2D *a0, const POINT2D *a1, const PO
  */
 int lwt_LineHaveNonBoundary2DIntersection(const LWLINE *line1, const LWLINE *line2);
 
+/**
+ * Snap linear components of a geometry to topology edge vertices and
+ * optionally remove internal vertices within removal tolerance.
+ * Inserted vertices take X/Y from the topology edge vertex and linearly
+ * interpolate any Z/M ordinates along the split input segment.
+ *
+ * @param topo topology to snap against
+ * @param gin input geometry
+ * @param tolerance_snap snap distance tolerance, or -1 to use topology
+ *        precision (or automatic minimum tolerance when precision is 0)
+ * @param tolerance_removal internal vertex removal tolerance, or -1 to
+ *        disable vertex removal
+ * @param iterate true to repeat snapping recursively until convergence
+ *
+ * @return snapped geometry (caller owns), or NULL on error or interrupt
+ */
+LWGEOM *
+lwt_TopoSnap(LWT_TOPOLOGY *topo, const LWGEOM *gin, double tolerance_snap, double tolerance_removal, bool iterate);
+
 #endif /* LIBLWGEOM_TOPO_H */

@@ -1911,6 +1911,9 @@ LANGUAGE 'plpgsql' VOLATILE STRICT;
 #include "sql/populate.sql.in"
 #include "sql/polygonize.sql.in"
 
+--  Processing
+#include "sql/process/TopoSnap.sql.in"
+
 --  TopoElement
 #include "sql/topoelement/topoelement_agg.sql.in"
 

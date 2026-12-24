@@ -6010,6 +6010,69 @@ are expanded to include merged faces (upon removing edges) or healed edges
 		  </refsection>
 	</refentry>
 
+		<refentry xml:id="TopoSnap">
+			<refnamediv>
+				<refname>TopoSnap</refname>
+				<refpurpose>Snaps linear components of a geometry to vertices of topology edges.</refpurpose>
+			</refnamediv>
+
+			<refsynopsisdiv>
+				<funcsynopsis>
+					<funcprototype>
+						<funcdef>geometry <function>TopoSnap</function></funcdef>
+						<paramdef><type>varchar </type> <parameter>topology_name</parameter></paramdef>
+						<paramdef><type>geometry </type> <parameter>geom</parameter></paramdef>
+						<paramdef choice="opt"><type>float8 </type> <parameter>snap_tolerance=-1</parameter></paramdef>
+						<paramdef choice="opt"><type>float8 </type> <parameter>removal_tolerance=-1</parameter></paramdef>
+						<paramdef choice="opt"><type>boolean </type> <parameter>recursive=true</parameter></paramdef>
+					</funcprototype>
+				</funcsynopsis>
+			</refsynopsisdiv>
+
+			<refsection>
+				<title>Description</title>
+				<para>
+Snaps linear components (<varname>LINESTRING</varname>, <varname>POLYGON</varname> rings, linear segments of <varname>COMPOUNDCURVE</varname> and <varname>CURVEPOLYGON</varname> rings, and collections thereof) of <varname>geom</varname> to vertices of edges in topology <varname>topology_name</varname> within <varname>snap_tolerance</varname> distance, returning the snapped geometry without modifying the topology. Circular arc components (<varname>CIRCULARSTRING</varname>) are preserved unchanged.
+				</para>
+				<para>
+During the vertex-addition phase, edge vertices within <varname>snap_tolerance</varname> of a geometry segment are inserted into the closest segment unless the projection already matches an endpoint of that segment or the segment is covered by an existing topology edge. Inserted vertices take X and Y coordinates from the edge vertex and linearly interpolate any Z and M ordinates along the input segment.
+				</para>
+				<para>
+Passing <literal>-1</literal> (the default) for <varname>snap_tolerance</varname> uses the topology's <varname>precision</varname> if non-zero, or an automatic minimum floating-point tolerance derived independently for each linear component or polygon ring when <varname>precision</varname> is <literal>0</literal>. Pass <literal>0</literal> to snap only to edge vertices already lying on input segments.
+				</para>
+				<para>
+When <varname>removal_tolerance</varname> is non-negative, a vertex-removal phase deletes internal vertices of each linear component that lie within <varname>removal_tolerance</varname> of the interior of an existing topology edge segment (excluding vertices whose closest projection on that edge is a segment endpoint). Passing <literal>-1</literal> (the default) disables vertex removal.
+				</para>
+				<para>
+Snapping and vertex removal operate independently on each linear component and polygon ring without validating or repairing output geometry, so they may introduce self-intersections or collapse a polygon ring to zero area.
+				</para>
+				<para>
+When <varname>recursive</varname> is <literal>true</literal> (the default), vertex addition and removal repeat until convergence; when <literal>false</literal>, at most one snap pass (and one removal pass if enabled) is performed.
+				</para>
+				<para>
+The input geometry SRID must match the SRID of the topology.
+				</para>
+				<para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+			</refsection>
+
+			<refsection>
+				<title>Examples</title>
+				<programlisting language="sql"><![CDATA[SELECT ST_AsText(
+  topology.TopoSnap('city_data', 'LINESTRING(0 0, 50 50)', 10)
+);]]></programlisting>
+<screen>LINESTRING(0 0,9 6,9 14,9 22,21 22,17 30,25 30,31 30,31 40,36 38,38 35,41 34,41 40,45 40,47 42,50 50)</screen>
+			</refsection>
+
+			<refsection>
+				<title>See Also</title>
+				<para>
+<xref linkend="TopoGeo_LoadGeometry"/>,
+<xref linkend="ST_Snap"/>,
+<xref linkend="CreateTopology"/>
+				</para>
+			</refsection>
+		</refentry>
+
 
 	</section>
 

@@ -3662,6 +3662,215 @@ test_lwt_GetByPoint_topology_precision(void)
 	me_ctx_free(&ctx);
 }
 
+static void
+cu_topo_init_mock(MockTopologyBackend *backend,
+		  MockMaxEdgesCtx *ctx,
+		  LWT_TOPOLOGY *topo,
+		  const char *const *edge_wkts,
+		  uint64_t nedges)
+{
+	me_setup_legacy_topo(backend, ctx, topo);
+	for (uint64_t i = 0; i < nedges; ++i)
+	{
+		ctx->edges[i].edge_id = (LWT_ELEMID)(i + 1);
+		ctx->edges[i].geom = lwgeom_as_lwline(lwgeom_from_text(edge_wkts[i]));
+	}
+	ctx->nedges = nedges;
+}
+
+static void
+test_lwt_TopoSnap(void)
+{
+	static const struct {
+		double snap, removal;
+		bool recursive;
+		const char *edges[2], *input, *expected;
+	} cases[] = {
+	    /* Only the closest vertex is inserted without recursion. */
+	    {3,
+	     -1,
+	     false,
+	     {"LINESTRING(0 0,5 2,10 0)", "LINESTRING(10 0,15 2,20 0)"},
+	     "LINESTRING(0 0,20 0)",
+	     "LINESTRING(0 0,10 0,20 0)"},
+	    {3,
+	     -1,
+	     true,
+	     {"LINESTRING(0 0,5 2,10 0)", "LINESTRING(10 0,15 2,20 0)"},
+	     "LINESTRING(0 0,20 0)",
+	     "LINESTRING(0 0,5 2,10 0,15 2,20 0)"},
+	    /* Expanding the search must find a previously out-of-range edge. */
+	    {5,
+	     -1,
+	     true,
+	     {"LINESTRING(0 0,5 4)", "LINESTRING(5 4,8 7)"},
+	     "LINESTRING(0 0,10 0)",
+	     "LINESTRING(0 0,5 4,8 7,10 0)"},
+	    /* Preserve arcs and interpolate from the unsplit segment. */
+	    {2,
+	     -1,
+	     true,
+	     {"LINESTRING(0 0,5 1,10 0)"},
+	     "MULTICURVE((0 0,10 0),CIRCULARSTRING(0 0,5 5,10 0))",
+	     "MULTICURVE((0 0,5 1,10 0),CIRCULARSTRING(0 0,5 5,10 0))"},
+	    {1,
+	     -1,
+	     true,
+	     {"LINESTRING(1 0,3 1)"},
+	     "LINESTRING M(0 0 1e16,6 0 -1e16)",
+	     "LINESTRING M(0 0 1e16,1 0 6666666666666667,3 1 0,6 0 -1e16)"},
+	    /* A raised V never covers its chord, even if squared lengths overflow or underflow. */
+	    {1e-200,
+	     -1,
+	     true,
+	     {"LINESTRING(0 0,1e-200 1e-200,2e-200 0)"},
+	     "LINESTRING(0 0,2e-200 0)",
+	     "LINESTRING(0 0,1e-200 1e-200,2e-200 0)"},
+	    {1e200,
+	     -1,
+	     true,
+	     {"LINESTRING(0 0,1e200 1e200,2e200 0)"},
+	     "LINESTRING(0 0,2e200 0)",
+	     "LINESTRING(0 0,1e200 1e200,2e200 0)"},
+	    /* A single edge can cover the whole segment across its closing point. */
+	    {0, -1, true, {"LINESTRING(1 0,0 0,0 1,2 1,2 0,1 0)"}, "LINESTRING(0 0,2 0)", "LINESTRING(0 0,2 0)"},
+	    /* On a tie a projected endpoint blocks removal in either edge order. */
+	    {0,
+	     1,
+	     true,
+	     {"LINESTRING(0 0,10 0)", "LINESTRING(5 2,5 4)"},
+	     "LINESTRING(1 0,5 1,9 3)",
+	     "LINESTRING(1 0,5 1,9 3)"},
+	    {0,
+	     1,
+	     true,
+	     {"LINESTRING(5 2,5 4)", "LINESTRING(0 0,10 0)"},
+	     "LINESTRING(1 0,5 1,9 3)",
+	     "LINESTRING(1 0,5 1,9 3)"},
+	    /* Opposite sides of a tolerance obscured by cancellation. */
+	    {0,
+	     1e-8,
+	     true,
+	     {"LINESTRING(0 0,200000005 200000003)"},
+	     "LINESTRING(0 0,100000002 100000001,200000005 200000003)",
+	     "LINESTRING(0 0,200000005 200000003)"},
+	    {0,
+	     1e-9,
+	     true,
+	     {"LINESTRING(0 0,200000005 200000003)"},
+	     "LINESTRING(0 0,100000002 100000001,200000005 200000003)",
+	     "LINESTRING(0 0,100000002 100000001,200000005 200000003)"},
+	    {0,
+	     -1,
+	     true,
+	     {"LINESTRING(100000000 99999999,100000000 100000005)"},
+	     "LINESTRING(0 0,200000001 199999999)",
+	     "LINESTRING(0 0,200000001 199999999)"},
+	    /* Squaring this offset underflows. It must survive zero-tolerance removal. */
+	    {1.25,
+	     0,
+	     true,
+	     {"LINESTRING(-2 0,12 0,12 3,5 3,5 1e-200)"},
+	     "LINESTRING(0 -1,10 -1)",
+	     "LINESTRING(0 -1,5 1e-200,10 -1)"},
+	    /* The shell must not inflate the hole's automatic tolerance. */
+	    {-1,
+	     -1,
+	     true,
+	     {"LINESTRING(5 1,5 2)"},
+	     "POLYGON((-1 -1,1e16 -1,1e16 1e16,-1 1e16,-1 -1),(0 0,10 0,10 10,0 10,0 0))",
+	     "POLYGON((-1 -1,5 1,1e16 -1,1e16 1e16,-1 1e16,-1 -1),(0 0,10 0,10 10,0 10,0 0))"},
+	    /* Keep four ring points and choose the same survivor in both directions. */
+	    {0, 0, true, {"LINESTRING(-1 2,3 2)"}, "POLYGON((0 0,2 0,2 2,0 2,0 0))", "POLYGON((0 0,2 0,2 2,0 0))"},
+	    {0, 0, true, {"LINESTRING(-1 2,3 2)"}, "POLYGON((0 0,0 2,2 2,2 0,0 0))", "POLYGON((0 0,2 2,2 0,0 0))"},
+	};
+	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i)
+	{
+		MockMaxEdgesCtx ctx;
+		MockTopologyBackend backend;
+		LWT_TOPOLOGY topo;
+		cu_topo_init_mock(&backend, &ctx, &topo, cases[i].edges, cases[i].edges[1] ? 2 : 1);
+		LWGEOM *in = lwgeom_from_text(cases[i].input);
+		LWGEOM *out = lwt_TopoSnap(&topo, in, cases[i].snap, cases[i].removal, cases[i].recursive);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(out);
+		LWGEOM *expected = lwgeom_from_text(cases[i].expected);
+		ASSERT_LWGEOM_EQUAL(out, expected);
+		lwgeom_free(expected);
+		lwgeom_free(out);
+		lwgeom_free(in);
+		me_ctx_free(&ctx);
+	}
+}
+
+static void
+test_lwt_TopoSnap_bounds(void)
+{
+	const char *const edges[] = {"LINESTRING(5 0,5 1)"};
+	const char *const inputs[] = {"GEOMETRYCOLLECTION(POINT(100 100),LINESTRING Z(0 0 1,10 0 2))",
+				      "GEOMETRYCOLLECTION(LINESTRING Z(0 0 1,10 0 2),POINT(100 100))"};
+	MockMaxEdgesCtx ctx;
+	MockTopologyBackend backend;
+	LWT_TOPOLOGY topo;
+	cu_topo_init_mock(&backend, &ctx, &topo, edges, 1);
+	for (uint32_t i = 0; i < 2; ++i)
+	{
+		LWGEOM *in = lwgeom_from_text(inputs[i]);
+		LWGEOM *out = lwt_TopoSnap(&topo, in, 0, -1, true);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(out);
+		const GBOX *bounds = lwgeom_get_bbox(out);
+		CU_ASSERT_EQUAL(lwgeom_count_vertices(out), 4);
+		CU_ASSERT_EQUAL(bounds->xmin, 0);
+		CU_ASSERT_EQUAL(bounds->ymin, 0);
+		CU_ASSERT_EQUAL(bounds->xmax, 100);
+		CU_ASSERT_EQUAL(bounds->ymax, 100);
+		lwgeom_free(out);
+		lwgeom_free(in);
+	}
+	me_ctx_free(&ctx);
+}
+
+static void
+test_lwt_TopoSnap_tree_and_interrupt(void)
+{
+	static const char *const edges[] = {"LINESTRING(0 0,5 0.5,10 0)", "LINESTRING(150 0,155 0.5,160 0)"};
+	MockMaxEdgesCtx ctx;
+	MockTopologyBackend backend;
+	LWT_TOPOLOGY topo;
+	LWGEOM *out[2];
+
+	cu_topo_init_mock(&backend, &ctx, &topo, edges, 2);
+	for (uint32_t n = 17; n <= 18; ++n)
+	{
+		POINTARRAY *pa = ptarray_construct(0, 0, n);
+		for (uint32_t i = 0; i < n; ++i)
+		{
+			POINT4D p = {i * 10.0, 0, 0, 0};
+			ptarray_set_point4d(pa, i, &p);
+		}
+		LWGEOM *in = lwline_as_lwgeom(lwline_construct(SRID_UNKNOWN, NULL, pa));
+		out[n - 17] = lwt_TopoSnap(&topo, in, 1, -1, true);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(out[n - 17]);
+		CU_ASSERT_EQUAL(lwgeom_as_lwline(out[n - 17])->points->npoints, n + 2);
+		lwgeom_free(in);
+	}
+	for (uint32_t i = 0; i < 19; ++i)
+	{
+		const POINT2D *a = getPoint2d_cp(lwgeom_as_lwline(out[0])->points, i);
+		const POINT2D *b = getPoint2d_cp(lwgeom_as_lwline(out[1])->points, i);
+		CU_ASSERT_EQUAL(a->x, b->x);
+		CU_ASSERT_EQUAL(a->y, b->y);
+	}
+	lwgeom_free(out[0]);
+	lwgeom_free(out[1]);
+	LWGEOM *in = lwgeom_from_text("LINESTRING(0 0,10 0)");
+	lwgeom_request_interrupt();
+	out[0] = lwt_TopoSnap(&topo, in, 1, -1, true);
+	lwgeom_cancel_interrupt();
+	CU_ASSERT_PTR_NULL(out[0]);
+	lwgeom_free(in);
+	me_ctx_free(&ctx);
+}
+
 void
 topo_suite_setup(void)
 {
@@ -3694,4 +3903,7 @@ topo_suite_setup(void)
 	PG_ADD_TEST(suite, test_lwt_AddLine_3d_split_preserves_edge_z);
 	PG_ADD_TEST(suite, test_lwt_sqlmm_precision_endpoint_snap);
 	PG_ADD_TEST(suite, test_lwt_GetByPoint_topology_precision);
+	PG_ADD_TEST(suite, test_lwt_TopoSnap);
+	PG_ADD_TEST(suite, test_lwt_TopoSnap_bounds);
+	PG_ADD_TEST(suite, test_lwt_TopoSnap_tree_and_interrupt);
 }

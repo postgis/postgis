@@ -97,6 +97,21 @@ uint32_t _lwt_segment_contacts(const POINT4D *start,
 			       LWT_SEGMENT_CONTACT contacts[2],
 			       bool *exact);
 int lwt_pt_on_segment_exact(const POINT2D *a, const POINT2D *b, const POINT2D *p);
+int _lwt_dot_sign_robust(const POINT2D *a, const POINT2D *b, const POINT2D *c);
+void _lwt_segment_dist_sqr_bounds(const POINT2D *c,
+				  const POINT2D *a,
+				  const POINT2D *b,
+				  double *dist_sqr_out,
+				  double *lo_out,
+				  double *hi_out);
+GBOX _lwt_segment_box(const POINT2D *a, const POINT2D *b);
+bool _lwt_box_meets_segment(const GBOX *box, const POINT2D *a, const POINT2D *b);
+bool _lwt_finite_xy(const POINTARRAY *pa, GBOX *box);
+
+static inline bool
+_lwt_IsValidTopoSnapTolerance(double tol)
+{ return isfinite(tol) && (tol >= 0.0 || tol == -1.0); }
+
 int _lwt_compare_elemid(const void *a, const void *b);
 
 const char *lwt_be_lastErrorMessage(const LWT_BE_IFACE *be);

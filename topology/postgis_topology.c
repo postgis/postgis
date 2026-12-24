@@ -1097,7 +1097,6 @@ load_topology_for_geom_check(LWT_TOPOLOGY *topo, const GSERIALIZED *geom, LWGEOM
 		if (lwgeom)
 			lwgeom_free(lwgeom);
 		lwt_FreeTopology(topo);
-		be_data.last_loaded_topo = NULL;
 		SPI_finish();
 		lwpgerror("Geometry SRID (%d) does not match topology SRID (%d)", geom_srid, topo_srid);
 	}
@@ -5971,8 +5970,17 @@ cb_getEdgeWithinBox2D(const LWT_BE_TOPOLOGY *topo, const GBOX *box, uint64_t *nu
 
 	if (box)
 	{
+		char *schema = get_namespace_name(postgis_oid(POSTGISNSPOID));
+		const char *ident;
+
+		if (!schema)
+			lwpgerror("Cannot determine PostGIS schema");
+		ident = quote_identifier(schema);
 		hexbox = _box2d_to_hexwkb(box, topo->srid);
-		appendStringInfo(sql, " WHERE geom && '%s'::geometry", hexbox);
+		appendStringInfo(sql, " WHERE geom OPERATOR(%s.&&) '%s'::%s.geometry", ident, hexbox, ident);
+		if (ident != schema)
+			pfree(unconstify(char *, ident));
+		pfree(schema);
 		lwfree(hexbox);
 	}
 
@@ -6004,6 +6012,7 @@ cb_getEdgeWithinBox2D(const LWT_BE_TOPOLOGY *topo, const GBOX *box, uint64_t *nu
 	*numelems = SPI_processed;
 	if (!SPI_processed)
 	{
+		SPI_freetuptable(SPI_tuptable);
 		return NULL;
 	}
 
@@ -6019,6 +6028,14 @@ cb_getEdgeWithinBox2D(const LWT_BE_TOPOLOGY *topo, const GBOX *box, uint64_t *nu
 			SPI_freetuptable(SPI_tuptable);
 			POSTGIS_DEBUGF(1, "cb_getEdgeWithinBox2D: exists ? " UINT64_FORMAT, *numelems);
 		}
+		return NULL;
+	}
+
+	if (*numelems > MaxAllocSize / sizeof(*edges))
+	{
+		SPI_freetuptable(SPI_tuptable);
+		cberror(topo->be_data, "Too many topology edges in working extent (" UINT64_FORMAT ")", *numelems);
+		*numelems = UINT64_MAX;
 		return NULL;
 	}
 
@@ -6214,6 +6231,21 @@ subxact_callback(SubXactEvent event, SubTransactionId mySubid, SubTransactionId 
 	}
 }
 
+static lwinterrupt_callback *prev_topo_interrupt_callback = NULL;
+
+static void
+topology_interrupt_callback(void)
+{
+#ifdef WIN32
+	if (UNBLOCKED_SIGNAL_QUEUE())
+		pgwin32_dispatch_queued_signals();
+#endif
+	if (QueryCancelPending || ProcDiePending)
+		lwgeom_request_interrupt();
+	else
+		lwgeom_cancel_interrupt();
+}
+
 /*
  * Module load callback
  */
@@ -6228,6 +6260,7 @@ _PG_init(void)
 	 * NOTE: they may be already in place!
 	 */
 	pg_install_lwgeom_handlers();
+	prev_topo_interrupt_callback = lwgeom_register_interrupt_callback(topology_interrupt_callback);
 
 	/* Switch to the top memory context so that the backend interface
 	 * is valid for the whole backend lifetime */
@@ -6267,6 +6300,7 @@ _PG_fini(void)
 
 	UnregisterSubXactCallback(subxact_callback, &be_data);
 	UnregisterXactCallback(xact_callback, &be_data);
+	lwgeom_register_interrupt_callback(prev_topo_interrupt_callback);
 	lwt_FreeBackendIface(be_iface);
 }
 
@@ -8997,6 +9031,66 @@ PG_FUNCTION_INFO_V1(TopoGeo_LoadGeometryTopology);
 Datum
 TopoGeo_LoadGeometryTopology(PG_FUNCTION_ARGS)
 { return TopoGeo_LoadGeometry_impl(fcinfo, true); }
+
+/* TopoSnap(topology_name, geom, snap_tolerance, removal_tolerance, recursive) */
+Datum TopoSnap(PG_FUNCTION_ARGS);
+PG_FUNCTION_INFO_V1(TopoSnap);
+Datum
+TopoSnap(PG_FUNCTION_ARGS)
+{
+	/* A writer's data_changed flag would give this STABLE function a new snapshot. */
+	LWT_BE_DATA data = {.topoLoadFailMessageFlavor = 1};
+	LWT_BE_IFACE iface = {.data = &data, .cb = &be_callbacks};
+	double snap = PG_GETARG_FLOAT8(2);
+	double removal = PG_GETARG_FLOAT8(3);
+	MemoryContext caller = CurrentMemoryContext;
+	MemoryContext spicontext;
+	LWT_TOPOLOGY *topo;
+	GSERIALIZED *geom;
+	LWGEOM *input, *snapped;
+	char *name;
+
+	if (!_lwt_IsValidTopoSnapTolerance(snap) || !_lwt_IsValidTopoSnapTolerance(removal))
+		lwpgerror("Tolerance must be -1 or >=0");
+
+	geom = PG_GETARG_GSERIALIZED_P(1);
+	if (SPI_connect() != SPI_OK_CONNECT)
+		lwpgerror("Could not connect to SPI");
+
+	name = TextDatumGetCString(PG_GETARG_DATUM(0));
+	topo = lwt_LoadTopology(&iface, name);
+	pfree(name);
+	if (!load_topology_for_geom_check(topo, geom, NULL))
+	{
+		PG_FREE_IF_COPY(geom, 1);
+		PG_RETURN_NULL();
+	}
+	if (gserialized_is_empty(geom))
+	{
+		lwt_FreeTopology(topo);
+		SPI_finish();
+		PG_RETURN_POINTER(geom);
+	}
+
+	input = lwgeom_from_gserialized(geom);
+	snapped = lwt_TopoSnap(topo, input, snap, removal, PG_GETARG_BOOL(4));
+	lwgeom_free(input);
+	PG_FREE_IF_COPY(geom, 1);
+	lwt_FreeTopology(topo);
+	if (!snapped)
+	{
+		SPI_finish();
+		CHECK_FOR_INTERRUPTS();
+		PG_RETURN_NULL();
+	}
+
+	spicontext = MemoryContextSwitchTo(caller);
+	geom = geometry_serialize(snapped);
+	MemoryContextSwitchTo(spicontext);
+	lwgeom_free(snapped);
+	SPI_finish();
+	PG_RETURN_POINTER(geom);
+}
 
 /*  TopoRingIsCCW(areal geometry) */
 Datum TopoRingIsCCW(PG_FUNCTION_ARGS);

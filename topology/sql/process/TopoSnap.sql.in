@@ -1,0 +1,19 @@
+-- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+--
+-- PostGIS - Spatial Types for PostgreSQL
+-- http://postgis.net
+--
+-- Copyright (C) 2026 Sandro Santilli <strk@kbt.io>
+--
+-- This is free software; you can redistribute and/or modify it under
+-- the terms of the GNU General Public Licence. See the COPYING file.
+--
+-- Author: Sandro Santilli <strk@kbt.io>
+--
+-- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology.TopoSnap(topology_name varchar, geom geometry, snap_tolerance float8 DEFAULT -1, removal_tolerance float8 DEFAULT -1, recursive boolean DEFAULT true)
+  RETURNS geometry AS
+  'MODULE_PATHNAME', 'TopoSnap'
+  LANGUAGE 'c' STABLE STRICT;
