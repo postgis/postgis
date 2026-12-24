@@ -450,8 +450,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Enhancements *
 
- - [doc] Fix broken inline markup and output captions in localized manual builds
-          (Darafei Praliaskouski)
+ - GT-1659, [doc] Fix broken inline markup and output captions in localized
+          manual builds (Darafei Praliaskouski)
  - #4911, GT-1411, Document coordinate epoch transformations in ST_Transform
           (Darafei Praliaskouski)
  - GT-1650, [raster] Skip unnecessary masks in ST_SetValues for point arrays

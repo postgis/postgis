@@ -256,7 +256,8 @@ exampletest-run: exampletest-server exampletest-unit
 	fi; \
 	if test x"@RASTER@" != x && test -z "$(filter --visual-only,$(EXAMPLETEST_RUN_FLAGS))"; then \
 		$(MAKE) -C ../raster/loader raster2pgsql@EXESUFFIX@; \
-		../raster/loader/raster2pgsql@EXESUFFIX@ --warp -s 0:3857 \
+		LD_LIBRARY_PATH="$$("$(PGSQL_BINDIR)/pg_config" --libdir)$${LD_LIBRARY_PATH:+:$$LD_LIBRARY_PATH}" \
+			../raster/loader/raster2pgsql@EXESUFFIX@ --warp -s 0:3857 \
 			--resolution 15000,12000 --target-aligned-pixels -F -Y -t 3x4 \
 			"$(top_srcdir)/raster/test/regress/loader/WarpGridWest.tif" \
 			"$(top_srcdir)/raster/test/regress/loader/WarpGridEast.tif" \

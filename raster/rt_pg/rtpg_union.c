@@ -645,7 +645,7 @@ rtpg_union_noarg(rtpg_union_arg arg, rt_raster raster)
 			elog(ERROR, "rtpg_union_noarg: Could not allocate memory for working rasters");
 			return 0;
 		}
-		memset(arg->bandarg[i].raster, 0, sizeof(rt_raster) * arg->bandarg[i].numraster);
+		memset(arg->bandarg[i].raster, 0, sizeof(*arg->bandarg[i].raster) * arg->bandarg[i].numraster);
 
 		/* add new working rt_raster but only if working raster already exists */
 		if (!rt_raster_is_empty(arg->bandarg[0].raster[0]))
@@ -995,7 +995,7 @@ RASTER_union_transfn(PG_FUNCTION_ARGS)
 				PG_RETURN_NULL();
 			}
 
-			memset(iwr->bandarg[i].raster, 0, sizeof(rt_raster) * iwr->bandarg[i].numraster);
+			memset(iwr->bandarg[i].raster, 0, sizeof(*iwr->bandarg[i].raster) * iwr->bandarg[i].numraster);
 
 			/* add new working rt_raster but only if working raster already exists */
 			if (i > 0 && !rt_raster_is_empty(iwr->bandarg[0].raster[0]))

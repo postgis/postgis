@@ -825,7 +825,7 @@ test_lwmpoly_to_geos_checked_cancel(void)
 	lwreallocator saved_realloc = lwrealloc_var;
 	lwfreeor saved_free = lwfree_var;
 	lwinterrupt_callback *saved_cb;
-	int delay;
+	volatile int delay;
 	volatile int aborted;
 
 	g = lwgeom_from_wkt(
