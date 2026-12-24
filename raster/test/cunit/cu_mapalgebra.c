@@ -2178,6 +2178,34 @@ test_horizon_large_block_skip_and_skew(void)
 	cu_free_raster(dst_rast);
 }
 
+/* Fast sample reads must apply the same NODATA rule as single-pixel reads. */
+static void
+test_elevation_nodata_tolerance(void)
+{
+	const rt_pixtype types[] = {PT_16BF, PT_32BF, PT_64BF};
+	const rt_elevation_params params = {.op = RT_ELEV_SLOPE, .scale = 1.0};
+
+	for (size_t i = 0; i < sizeof(types) / sizeof(types[0]); i++)
+	{
+		rt_raster rast = rt_raster_new(3, 3);
+		rt_band src = cu_add_band(rast, types[i], 0, 0.0);
+		rt_band dst = cu_add_band(rast, PT_32BF, 0, 0.0);
+		double value;
+		bool missing;
+
+		rt_band_init_value(src, 5.0);
+		CU_ASSERT_TRUE(rt_band_set_pixel(src, 1, 1, 0x1p-24, NULL));
+		CU_ASSERT_TRUE(rt_band_set_pixel(src, 2, 1, 0x1p-22, NULL));
+		CU_ASSERT_TRUE(rt_band_set_nodata(src, 0.0, NULL));
+		CU_ASSERT_TRUE(rt_band_get_pixel(src, 1, 1, &value, &missing) && missing);
+		CU_ASSERT_TRUE(rt_band_get_pixel(src, 2, 1, &value, &missing) && !missing);
+		CU_ASSERT_TRUE(rt_band_elevation(src, dst, NULL, &params, NULL, NULL));
+		CU_ASSERT_TRUE(rt_band_get_pixel(dst, 1, 1, &value, &missing) && missing);
+		CU_ASSERT_TRUE(rt_band_get_pixel(dst, 2, 1, &value, &missing) && !missing);
+		cu_free_raster(rast);
+	}
+}
+
 /* register tests */
 void mapalgebra_suite_setup(void);
 void mapalgebra_suite_setup(void)
@@ -2196,6 +2224,7 @@ void mapalgebra_suite_setup(void)
 	PG_ADD_TEST(suite, test_band_convolve_centered);
 	PG_ADD_TEST(suite, test_band_edge_detect);
 	PG_ADD_TEST(suite, test_band_elevation);
+	PG_ADD_TEST(suite, test_elevation_nodata_tolerance);
 	PG_ADD_TEST(suite, test_band_cast_shadow);
 	PG_ADD_TEST(suite, test_band_sky_view_factor);
 	PG_ADD_TEST(suite, test_horizon_large_block_skip_and_skew);

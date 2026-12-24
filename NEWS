@@ -586,6 +586,18 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
+ - GT-1669, [raster] Fix ST_Union NODATA marker comparison across close float
+          values and 32BF fallback collisions; recompute stored results and
+          REINDEX affected indexes after upgrading (Darafei Praliaskouski)
+ - GT-1669, [raster] Fix ST_ValueCount and ST_ValuePercent on all-NODATA bands
+          and zero-area coverage tiles; recompute stored results and REINDEX
+          affected indexes after upgrading (Darafei Praliaskouski)
+ - GT-1669, [raster] Fix near-NODATA detection in rt_band_read_samples
+          (ST_Slope, ST_Aspect, ST_HillShade, ST_TPI, ST_TRI, ST_Roughness,
+          ST_Blur, ST_Sharpen, ST_EdgeDetect, ST_CastShadow, ST_SkyViewFactor,
+          ST_Convolution, ST_Wedge, ST_Annulus, ST_Circle); recompute stored
+          results and REINDEX affected indexes after upgrading
+          (Darafei Praliaskouski)
  - GT-1595, [raster] Clarify ST_AsPNG band-selection fallback (including
           ST_Band returning the original raster on invalid indexes), add
           regression tests, and remove the duplicate ST_Within reference

@@ -8,3 +8,6 @@ ERROR:  ST_EdgeDetect low_threshold (20) must not exceed high_threshold (10)
 ERROR:  Unknown ST_EdgeDetect option "band=0". Supported options: band=<number>, pixeltype=<pixel type>, low_threshold=<number>, high_threshold=<number>
 ERROR:  ST_EdgeDetect cannot preserve NODATA pixels with pixeltype 1BB; use 2BUI or wider, or omit NODATA pixels
 ERROR:  value out of range: overflow
+edge-near-nd|16BF|t|t
+edge-near-nd|32BF|t|t
+edge-near-nd|64BF|t|t

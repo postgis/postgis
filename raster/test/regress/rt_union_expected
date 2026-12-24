@@ -756,3 +756,7 @@ union-64bf-collision|arr-ba|529|528|-9999|t|5|NaN|t|777
 union-64bf-collision|pair-ab|529|528|6|t|5|NaN|t|777
 #2281-datacube|4|4|32BUI|32BF|{{1,1,1,1},{1,2,2,2},{1,2,1,1},{0,1,1,1}}|{{10.5,10.5,-4,-4},{10.5,30.75,16.25,16.25},{10.5,30.75,20.25,20.25},{NULL,20.25,20.25,20.25}}|t|{{10.5,10.5,-4,-4},{10.5,10.5,-4,-4},{10.5,10.5,20.25,20.25},{NULL,20.25,20.25,20.25}}|{{10.5,10.5,-4,-4},{10.5,20.25,20.25,20.25},{10.5,20.25,20.25,20.25},{NULL,20.25,20.25,20.25}}|{{0,0,0,0},{0,9.75,24.25,24.25},{0,9.75,0,0},{NULL,0,0,0}}
 #2281-touched-nan|32BUI|64BF|{{0,0,0,0,0},{0,1,2,0,0},{0,0,0,1,0},{0,0,0,0,0}}|{{NULL,NULL,NULL,NULL,NULL},{NULL,2.5,8,NULL,NULL},{NULL,NULL,NULL,5.5,NULL},{NULL,NULL,NULL,NULL,NULL}}|{{NULL,NULL,NULL,NULL,NULL},{NULL,2.5,4,NULL,NULL},{NULL,NULL,NULL,5.5,NULL},{NULL,NULL,NULL,NULL,NULL}}
+union-close-markers|off|t
+union-close-markers|on|t
+union-close-markers-rev|on|t
+union-32bf-collision|t|t
