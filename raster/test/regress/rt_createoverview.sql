@@ -344,6 +344,14 @@ DROP TABLE overview_factor_max;
 DROP TABLE overview_factor_large;
 DROP TABLE overview_factor_ref;
 
+-- Return the same quoted relation created by the overview.
+CREATE TABLE "OverviewGrid" AS
+  SELECT :schema ST_AddBand(:schema ST_MakeEmptyRaster(4,4,0,0,1,-1,0,0,0),1,'8BUI',1,0) AS rast;
+SELECT :schema AddRasterConstraints('OverviewGrid','rast');
+SELECT :schema ST_CreateOverview('"OverviewGrid"','rast',2)::text = '"o_2_OverviewGrid"';
+DROP TABLE "o_2_OverviewGrid";
+DROP TABLE "OverviewGrid";
+
 -- Reset the session environment
 -- possibly a bit harsh, but we had to set the search_path
 -- and need to reset it back to default.

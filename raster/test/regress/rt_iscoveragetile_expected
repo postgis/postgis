@@ -427,3 +427,5 @@ NOTICE:  Raster width/height is invalid for bottom-most tile of coverage
 53|t
 53|t
 53|t
+NOTICE:  Raster width/height is invalid for right-most tile of coverage
+54|f|t

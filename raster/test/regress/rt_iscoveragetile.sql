@@ -198,3 +198,10 @@ FROM foo
 CROSS JOIN raster_iscoveragetile ict;
 
 DROP TABLE IF EXISTS raster_iscoveragetile;
+
+-- A one-pixel tile width must not move the last column past the grid.
+WITH c AS (SELECT ST_MakeEmptyRaster(3,7,0,0,1,-1,0,0,0) AS coverage)
+SELECT 54,
+  ST_IsCoverageTile(ST_MakeEmptyRaster(1,3,2,0,1,-1,0,0,0),coverage,1,4),
+  ST_IsCoverageTile(ST_MakeEmptyRaster(1,3,2,-4,1,-1,0,0,0),coverage,1,4)
+FROM c;

@@ -616,6 +616,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           reusing ST_Union's C accumulator (fixes MEAN, COUNT, RANGE, and
           single-row groups; switches STYPE to internal and rejects changing
           uniontype within a group). (Darafei Praliaskouski)
+ - GT-1664, [raster] Fix ST_Clip band selection on full-cover shortcut,
+          ST_IsCoverageTile 1-pixel edge check, and ST_CreateOverview identifier
+          quoting; REINDEX affected ST_Clip/ST_IsCoverageTile indexes after
+          upgrading (Darafei Praliaskouski)
  - GT-1595, [raster] Clarify ST_AsPNG band-selection fallback (including
           ST_Band returning the original raster on invalid indexes), add
           regression tests, and remove the duplicate ST_Within reference
