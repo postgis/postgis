@@ -90,6 +90,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
  * New Features *
 
+ - GT-1675, [topology] Add AsTopoJSONAgg to export named TopoGeometries as one
+          TopoJSON document with shared arcs (Darafei Praliaskouski)
  - #5873, GT-1574, [topology] Add topology.FindLayers(regclass, name) and
           support workflow for partitioned feature tables backed by multiple
           disconnected topologies (requested by Lars Aksel Opsahl;

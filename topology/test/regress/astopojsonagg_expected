@@ -1,0 +1,23 @@
+P1|{"arcs": [[6, 5, 4, -4, -3, -2]], "type": "Polygon"}
+P2|{"arcs": [[2, 3, 10, -10, -9, -8]], "type": "Polygon"}
+R3|{"arcs": [0], "type": "LineString"}
+arcs|[[[9, 35], [13, 35]], [[9, 6], [21, 6]], [[21, 6], [21, 14]], [[21, 14], [21, 22]], [[9, 22], [21, 22]], [[9, 14], [9, 22]], [[9, 6], [9, 14]], [[21, 6], [35, 6]], [[35, 6], [35, 14]], [[35, 14], [35, 22]], [[21, 22], [35, 22]]]
+border|{"arcs": [2], "type": "LineString"}
+both|{"arcs": [0, -1], "type": "LineString"}
+reverse|{"arcs": [-1], "type": "LineString"}
+sign "S2"|{"type": "Point", "coordinates": [35, 14]}
+type|"Topology"
+empty group|{"arcs": [], "type": "Topology", "objects": {}}
+null input|{"arcs": [], "type": "Topology", "objects": {}}
+empty geometries|{"line": {"arcs": [], "type": "MultiLineString"}, "point": {"type": "MultiPoint", "coordinates": []}, "polygon": {"arcs": [], "type": "MultiPolygon"}}
+ERROR:  AsTopoJSONAgg: duplicate object name "duplicate"
+ERROR:  AsTopoJSONAgg: object name must not be null or empty
+ERROR:  AsTopoJSONAgg: object name must not be null or empty
+ERROR:  AsTopoJSONAgg: cannot mix topologies
+ERROR:  AsTopoJSONAgg: collection TopoGeometries are not supported
+point only|{"arcs": [], "type": "Topology", "objects": {"p": {"type": "Point", "coordinates": [0.1234567890123456, 7]}}}
+split|4|2|2
+joined|{"arcs": [[[-1, 1], [0, 1]], [[0, 1], [1, 1]]], "type": "Topology", "objects": {"h": {"arcs": [0, 1], "type": "LineString"}}}
+hole|8|{"arcs": [[-4, -3, -2, -1], [-8, -7, -6, -5]], "type": "Polygon"}
+Topology 'topojsonagg_other' dropped
+Topology 'large_city_data' dropped
