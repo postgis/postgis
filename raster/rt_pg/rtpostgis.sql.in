@@ -8400,47 +8400,21 @@ CREATE OR REPLACE FUNCTION st_union(rast1 raster, rast2 raster)
 
 -----------------------------------------------------------------------
 -- ST_AsRasterAgg aggregate
-----------------------------------------------------------------------{
+-----------------------------------------------------------------------
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _st_asrasteragg_transfn(internal, geometry, double precision, raster, text, double precision, text, boolean)
+	RETURNS internal
+	AS 'MODULE_PATHNAME', 'RASTER_asRasterAgg_transfn'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
 
 -- Availability: 3.6.0
-CREATE OR REPLACE FUNCTION _ST_AsRasterAgg_transfn(staterast raster, geom geometry, val float8, rast raster, pixeltype text, nodataval float8, uniontype text, touched boolean)
-RETURNS raster AS $BODY$
-DECLARE
-  tmprast RASTER;
-BEGIN
-  tmprast := @extschema@.ST_AsRaster(geom, rast,
-    pixeltype => pixeltype,
-    value => val,
-    nodataval => nodataval,
-    touched => touched
-  );
-
-  IF staterast IS NULL THEN
-    staterast = tmprast;
-  ELSE
-    SELECT @extschema@.ST_Union(r, uniontype)
-    FROM ( VALUES (staterast), (tmprast) ) AS foo(r)
-    INTO staterast;
-  END IF;
-
-  RETURN staterast;
-END;
-$BODY$ LANGUAGE 'plpgsql';
-
--- Availability: 3.6.0
-CREATE OR REPLACE FUNCTION _ST_AsRasterAgg_finalfn(rast raster)
-RETURNS raster AS $BODY$
-BEGIN
-	RETURN rast;
-END;
-$BODY$ LANGUAGE 'plpgsql';
-
--- Availability: 3.6.0
-CREATE AGGREGATE ST_AsRasterAgg(geom geometry, val float8, ref raster, pixeltype text, nodataval float8, uniontype text, touched boolean) (
-	SFUNC = _ST_AsRasterAgg_transfn,
-	STYPE = raster,
+-- Changed: 3.8.0 reuse ST_Union accumulator state
+CREATE AGGREGATE st_asrasteragg(geom geometry, val float8, ref raster, pixeltype text, nodataval float8, uniontype text, touched boolean) (
+	SFUNC = _st_asrasteragg_transfn,
+	STYPE = internal,
 	parallel = safe,
-	FINALFUNC = _ST_AsRasterAgg_finalfn
+	FINALFUNC = _st_union_finalfn
 );
 
 -----------------------------------------------------------------------

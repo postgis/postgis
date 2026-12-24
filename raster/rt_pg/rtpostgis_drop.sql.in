@@ -144,3 +144,7 @@ SELECT _postgis_drop_function_by_identity('st_clip','rast raster, geom geometry,
 -- Replaced with streaming aggregate overloads in 3.8.0
 SELECT _postgis_drop_function_by_signature('st_astiffpages(raster[])', '3.8.0');
 
+-- Replaced with C accumulator reusing ST_Union state in 3.8.0
+SELECT _postgis_drop_function_by_signature('_st_asrasteragg_transfn(raster, geometry, double precision, raster, text, double precision, text, boolean)', '3.8.0');
+SELECT _postgis_drop_function_by_signature('_st_asrasteragg_finalfn(raster)', '3.8.0');
+

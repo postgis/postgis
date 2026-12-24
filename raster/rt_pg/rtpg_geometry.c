@@ -31,6 +31,7 @@
 #include <fmgr.h>
 #include <funcapi.h>
 #include <miscadmin.h>
+#include <executor/spi.h>
 #include <utils/lsyscache.h> /* for get_typlenbyvalalign */
 #include <utils/array.h> /* for ArrayType */
 #include <catalog/pg_type.h> /* for INT2OID, INT4OID, FLOAT4OID, FLOAT8OID and TEXTOID */
@@ -1610,6 +1611,235 @@ Datum RASTER_asRaster(PG_FUNCTION_ARGS)
 
 	SET_VARSIZE(pgrast, pgrast->size);
 	PG_RETURN_POINTER(pgrast);
+}
+
+static GSERIALIZED *
+rtpg_transform_geom(GSERIALIZED *gser, int32_t target_srid)
+{
+	MemoryContext caller_ctx = CurrentMemoryContext;
+	Oid argtypes[2];
+	Datum values[2];
+	char *sql;
+	int spi_result;
+	GSERIALIZED *result = NULL;
+
+	postgis_initialize_cache();
+	if (!POSTGIS_CONSTANTS || !POSTGIS_CONSTANTS->install_nsp || POSTGIS_CONSTANTS->geometry_oid == InvalidOid)
+		elog(ERROR, "rtpg_transform_geom: Could not determine PostGIS installation schema");
+
+	argtypes[0] = POSTGIS_CONSTANTS->geometry_oid;
+	argtypes[1] = INT4OID;
+	values[0] = PointerGetDatum(gser);
+	values[1] = Int32GetDatum(target_srid);
+	sql = psprintf("SELECT %s.st_transform($1, $2)", quote_identifier(POSTGIS_CONSTANTS->install_nsp));
+
+	spi_result = SPI_connect();
+	if (spi_result != SPI_OK_CONNECT)
+	{
+		pfree(sql);
+		elog(ERROR, "rtpg_transform_geom: Could not connect to database using SPI");
+	}
+
+	spi_result = SPI_execute_with_args(sql, 2, argtypes, values, NULL, true, 1);
+	pfree(sql);
+	if (spi_result != SPI_OK_SELECT || SPI_tuptable == NULL || SPI_processed != 1)
+	{
+		if (SPI_tuptable)
+			SPI_freetuptable(SPI_tuptable);
+		SPI_finish();
+		elog(ERROR, "rtpg_transform_geom: Could not transform geometry to SRID (%d)", target_srid);
+	}
+
+	{
+		bool isnull = false;
+		Datum d = SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 1, &isnull);
+		if (!isnull)
+		{
+			MemoryContext old_ctx = MemoryContextSwitchTo(caller_ctx);
+			result = (GSERIALIZED *)PG_DETOAST_DATUM_COPY(d);
+			MemoryContextSwitchTo(old_ctx);
+		}
+	}
+
+	SPI_freetuptable(SPI_tuptable);
+	SPI_finish();
+	return result;
+}
+
+/* Single-band ST_AsRaster(geom, ref, pixeltype, val, nodataval, touched)
+ * returning an unserialized rt_raster for streaming aggregation. */
+rt_raster
+rtpg_asraster_from_ref(GSERIALIZED *gser,
+		       bool has_ref,
+		       double scale_x,
+		       double scale_y,
+		       double ul_x,
+		       double ul_y,
+		       double skew_x,
+		       double skew_y,
+		       int32_t ref_srid,
+		       const char *pixeltype,
+		       bool has_val,
+		       double val,
+		       bool has_nodata,
+		       double nodataval,
+		       bool touched)
+{
+	GSERIALIZED *src = gser;
+	GSERIALIZED *transformed = NULL;
+	LWGEOM *geom = NULL;
+	lwvarlena_t *wkb = NULL;
+	rt_raster rast = NULL;
+	int32_t g_srid;
+	int32_t srid;
+	char *srs = NULL;
+	rt_pixtype pixtype = PT_64BF;
+	rt_pixtype *pixtypes = NULL;
+	uint32_t num_bands = 0;
+	double initval = 0.0;
+	double burnval = has_val ? val : 1.0;
+	uint8_t hasnodata = has_nodata ? 1 : 0;
+	double ndval = has_nodata ? nodataval : 0.0;
+	double *sx = (has_ref && FLT_NEQ(scale_x, 0.0)) ? &scale_x : NULL;
+	double *sy = (has_ref && FLT_NEQ(scale_y, 0.0)) ? &scale_y : NULL;
+	double *kx = (has_ref && FLT_NEQ(skew_x, 0.0)) ? &skew_x : NULL;
+	double *ky = (has_ref && FLT_NEQ(skew_y, 0.0)) ? &skew_y : NULL;
+	char *touched_opts[] = {"ALL_TOUCHED=TRUE", NULL};
+
+	if (has_ref)
+	{
+		g_srid = clamp_srid(gserialized_get_srid(src));
+		ref_srid = clamp_srid(ref_srid);
+		if (g_srid != ref_srid)
+		{
+			elog(
+			    NOTICE,
+			    "The geometry's SRID (%d) is not the same as the raster's SRID (%d).  The geometry will be transformed to the raster's projection",
+			    g_srid,
+			    ref_srid);
+			transformed = rtpg_transform_geom(src, ref_srid);
+			if (!transformed)
+				return NULL;
+			src = transformed;
+		}
+	}
+
+	geom = lwgeom_from_gserialized(src);
+	if (lwgeom_ndims(geom) > 2)
+	{
+		LWGEOM *geom2d = lwgeom_force_2d(geom);
+		lwgeom_free(geom);
+		geom = geom2d;
+	}
+
+	if (rtpg_lwgeom_needs_curve_linearize(geom))
+	{
+		LWGEOM *linearized = lwcurve_linearize(geom, 32, LW_LINEARIZE_TOLERANCE_TYPE_SEGS_PER_QUAD, 0);
+		if (linearized == NULL)
+		{
+			lwgeom_free(geom);
+			if (transformed)
+				pfree(transformed);
+			elog(ERROR, "RASTER_asRaster: Could not linearize geometry");
+		}
+		lwgeom_free(geom);
+		geom = linearized;
+	}
+
+	if (lwgeom_is_empty(geom))
+	{
+		lwgeom_free(geom);
+		if (transformed)
+			pfree(transformed);
+		return rt_raster_new(0, 0);
+	}
+
+	if (pixeltype == NULL)
+	{
+		pixtype = PT_64BF;
+		pixtypes = &pixtype;
+		num_bands = 1;
+	}
+	else if (pixeltype[0] != '\0')
+	{
+		pixtype = rt_pixtype_index_from_name(pixeltype);
+		if (pixtype == PT_END)
+		{
+			lwgeom_free(geom);
+			if (transformed)
+				pfree(transformed);
+			elog(ERROR, "RASTER_asRaster: Invalid pixel type provided: %s", pixeltype);
+		}
+		pixtypes = &pixtype;
+		num_bands = 1;
+	}
+
+	if (sx == NULL && sy == NULL)
+	{
+		elog(NOTICE, "Values must be provided for X and Y of scale or width and height");
+		lwgeom_free(geom);
+		if (transformed)
+			pfree(transformed);
+		return NULL;
+	}
+	if (sx == NULL || sy == NULL)
+	{
+		elog(NOTICE, "Values must be provided for both X and Y of scale if one is specified");
+		lwgeom_free(geom);
+		if (transformed)
+			pfree(transformed);
+		return NULL;
+	}
+
+	srid = gserialized_get_srid(src);
+	if (clamp_srid(srid) != SRID_UNKNOWN)
+	{
+		srs = rtpg_getSR(srid);
+		if (srs == NULL)
+		{
+			lwgeom_free(geom);
+			if (transformed)
+				pfree(transformed);
+			elog(ERROR, "RASTER_asRaster: Could not find srtext for SRID (%d)", srid);
+		}
+	}
+
+	initval = ndval;
+	wkb = lwgeom_to_wkb_varlena(geom, WKB_SFSQL);
+	lwgeom_free(geom);
+	if (transformed)
+		pfree(transformed);
+
+	rast = rt_raster_gdal_rasterize((unsigned char *)wkb->data,
+					LWSIZE_GET(wkb->size) - LWVARHDRSZ,
+					srs,
+					num_bands,
+					pixtypes,
+					num_bands ? &initval : NULL,
+					num_bands ? &burnval : NULL,
+					num_bands ? &ndval : NULL,
+					num_bands ? &hasnodata : NULL,
+					NULL,
+					NULL,
+					sx,
+					sy,
+					NULL,
+					NULL,
+					&ul_x,
+					&ul_y,
+					kx,
+					ky,
+					touched ? touched_opts : NULL);
+
+	pfree(wkb);
+	if (srs)
+		pfree(srs);
+
+	if (!rast)
+		elog(ERROR, "RASTER_asRaster: Could not rasterize geometry");
+
+	rt_raster_set_srid(rast, srid);
+	return rast;
 }
 
 /* ---------------------------------------------------------------- */
