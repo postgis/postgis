@@ -201,17 +201,22 @@ SELECT * FROM check_edges('RM(4)/edges');
 SELECT * FROM check_faces('RM(4)/faces');
 SELECT save_edges(); SELECT save_faces(); SELECT save_nodes();
 
--- Heal faces 1 and 9 -- should drop them and create a new face
--- New face has the same mbr as old one
+-- Face 1's MBR already covers face 9's MBR.
 SELECT 'RM(26)', topology.ST_RemEdgeModFace('city_data', 26);
+SELECT 'RM(26)/mbr preserved', ST_Equals(f.mbr, orig.mbr)
+  FROM city_data.face f JOIN orig_face_summary orig USING (face_id)
+  WHERE face_id = 1;
 SELECT * FROM check_nodes('RM(26)/nodes');
 SELECT * FROM check_edges('RM(26)/edges');
 SELECT * FROM check_faces('RM(26)/faces');
 SELECT save_edges(); SELECT save_faces(); SELECT save_nodes();
 
--- Heal faces 3 and 6 -- should drop them and create a new face
--- New face has a mbr being the union of the dropped faces
+-- Face 6 needs a larger MBR to cover face 3.
 SELECT 'RM(9)', topology.ST_RemEdgeModFace('city_data', 9);
+SELECT 'RM(9)/mbr expanded', ST_Equals(mbr, (
+  SELECT ST_Envelope(ST_Collect(mbr)) FROM orig_face_summary WHERE face_id IN (3, 6)
+))
+  FROM city_data.face WHERE face_id = 6;
 SELECT * FROM check_nodes('RM(9)/nodes');
 SELECT * FROM check_edges('RM(9)/edges');
 SELECT * FROM check_faces('RM(9)/faces');
@@ -486,6 +491,83 @@ SELECT edge_id, 1, 1, 1, 1, -1, 1, 0, 0,
        ST_GeomFromText(format('LINESTRING(0 0,%s 0,0 %s,0 0)', edge_id, edge_id), 0)
 FROM generate_series(2, 41) AS edge_id;
 SELECT topology.ST_RemEdgeModFace('t050', 1);
+ROLLBACK;
+
+-- Removing one edge of a two-edge ring rewires both links of the survivor.
+BEGIN;
+SELECT topology.CreateTopology('remedge_cache') AS old_topology_id \gset
+SELECT topology.ST_AddIsoNode('remedge_cache', NULL, 'POINT(0 0)') AS node_a \gset
+SELECT topology.ST_AddIsoNode('remedge_cache', NULL, 'POINT(10 0)') AS node_b \gset
+SELECT topology.ST_AddEdgeModFace('remedge_cache', :node_a, :node_b,
+  'LINESTRING(0 0,10 0)') AS remove_edge \gset
+SELECT topology.ST_AddEdgeModFace('remedge_cache', :node_b, :node_a,
+  'LINESTRING(10 0,5 5,0 0)') AS keep_edge \gset
+
+-- RenameTopology stores the full name even when PostgreSQL truncates the schema.
+SAVEPOINT before_long_name;
+SELECT topology.RenameTopology('remedge_cache',
+  repeat('x', current_setting('max_identifier_length')::int + 1)) AS long_name \gset
+SELECT 'long name removal', topology.ST_RemEdgeModFace(:'long_name', :remove_edge);
+SELECT 'long name edge absent', NOT EXISTS
+  (SELECT FROM :"long_name".edge_data WHERE edge_id = :remove_edge);
+ROLLBACK TO SAVEPOINT before_long_name;
+
+SAVEPOINT before_remove;
+-- A bigint lookup must not wrap to an existing int4 edge.
+SELECT topology.ST_RemEdgeModFace('remedge_cache', :remove_edge + 4294967296);
+ROLLBACK TO SAVEPOINT before_remove;
+
+-- Allow either both old links or neither, even between row updates.
+SET CONSTRAINTS remedge_cache.next_left_edge_exists, remedge_cache.next_right_edge_exists IMMEDIATE;
+ALTER TABLE remedge_cache.edge_data ADD CONSTRAINT both_links_rewired
+  CHECK (edge_id <> :keep_edge OR ((next_left_edge = :remove_edge) = (next_right_edge = -:remove_edge)));
+SET CONSTRAINTS remedge_cache.next_left_edge_exists, remedge_cache.next_right_edge_exists DEFERRED;
+SELECT 'ring edge removal', topology.ST_RemEdgeModFace('remedge_cache', :remove_edge);
+SELECT 'two links rewired', next_left_edge = -:keep_edge AND next_right_edge = :keep_edge
+  AND abs_next_left_edge = :keep_edge AND abs_next_right_edge = :keep_edge
+  FROM remedge_cache.edge_data WHERE edge_id = :keep_edge;
+SELECT 'ring removed valid', NOT EXISTS (SELECT FROM topology.ValidateTopology('remedge_cache'));
+ROLLBACK TO SAVEPOINT before_remove;
+
+SELECT 'savepoint restored',
+  (SELECT count(*) = 2 FROM remedge_cache.edge_data)
+  AND (SELECT count(*) = 2 FROM remedge_cache.face)
+  AND EXISTS (SELECT FROM remedge_cache.edge_data WHERE edge_id = :keep_edge
+    AND next_left_edge = :remove_edge AND next_right_edge = -:remove_edge)
+  AND NOT EXISTS (SELECT FROM topology.ValidateTopology('remedge_cache'));
+SELECT 'savepoint retry', topology.ST_RemEdgeModFace('remedge_cache', :remove_edge);
+SET CONSTRAINTS ALL IMMEDIATE;
+SELECT topology.DropTopology('remedge_cache') AS dropped_topology \gset
+
+-- Reuse the topology name and ID with wider primitive IDs.
+SELECT topology.CreateTopology('remedge_cache', topoid => :old_topology_id,
+  usesLargeIDs => true) AS recreated_topology \gset
+SELECT setval('remedge_cache.edge_data_edge_id_seq', 3000000000) AS seed \gset
+SELECT topology.TopoGeo_AddLineString('remedge_cache', 'LINESTRING(0 0,5 0)') AS wide_edge \gset
+
+SAVEPOINT before_layer;
+SELECT 'recreated topology removal', :recreated_topology = :old_topology_id AND :wide_edge > 2147483647,
+  topology.ST_RemEdgeModFace('remedge_cache', :wide_edge);
+ROLLBACK TO SAVEPOINT before_layer;
+
+-- Adding the layer and rolling back its drop both protect the edge.
+CREATE TABLE public.remedge_feature ();
+SELECT topology.AddTopoGeometryColumn('remedge_cache', 'public', 'remedge_feature',
+  'tg', 'LINE') AS layer_id \gset
+INSERT INTO public.remedge_feature VALUES
+  (topology.CreateTopoGeom('remedge_cache', 2, :layer_id,
+     ARRAY[ARRAY[-:wide_edge, 2]]::topology.topoelementarray));
+SAVEPOINT protected_edge;
+SELECT topology.ST_RemEdgeModFace('remedge_cache', :wide_edge);
+ROLLBACK TO SAVEPOINT protected_edge;
+SELECT 'layer feature preserved', ST_Equals(tg::geometry, 'LINESTRING(0 0,5 0)')
+  FROM public.remedge_feature;
+SAVEPOINT before_layer_drop;
+SELECT topology.DropTopoGeometryColumn('public', 'remedge_feature', 'tg') AS dropped_layer \gset
+SELECT 'layer dropped removal', topology.ST_RemEdgeModFace('remedge_cache', :wide_edge);
+SELECT 'layer dropped edge absent', NOT EXISTS (SELECT FROM remedge_cache.edge_data);
+ROLLBACK TO SAVEPOINT before_layer_drop;
+SELECT topology.ST_RemEdgeModFace('remedge_cache', :wide_edge);
 ROLLBACK;
 
 ----------------------------

@@ -10,6 +10,8 @@ edge|8
 TABLE(kind text, edge_id bigint, old_face bigint, new_face bigint, left_face bigint, right_face bigint, role text, reason text, mbr geometry)
 valid|lineage||1|1|||keep|||
 valid|lineage||2|2|||keep|||
+pg_temp|lineage|1|1|keep
+pg_temp|lineage|2|2|keep
 unsplit|face|||-1|||create||POLYGON((5 0,5 10,10 10,10 0,5 0))|4326
 unsplit|face|||1|||update||POLYGON((0 0,0 10,5 10,5 0,0 0))|4326
 unsplit|edge|2|||-1|0||||

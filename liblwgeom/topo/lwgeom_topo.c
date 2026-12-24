@@ -9678,11 +9678,6 @@ _lwt_RemEdge(LWT_TOPOLOGY *topo, LWT_ELEMID edge_id, int modFace)
 {
 	uint64_t i, nedges, nfaces, fields;
 	LWT_ISO_EDGE *edge = NULL;
-	LWT_ISO_EDGE *upd_edge = NULL;
-	LWT_ISO_EDGE *upd_edge_left = NULL;
-	int nedge_left = 0;
-	LWT_ISO_EDGE *upd_edge_right = NULL;
-	int nedge_right = 0;
 	LWT_ISO_NODE upd_node[2];
 	int nnode = 0;
 	LWT_ISO_FACE *faces = NULL;
@@ -9741,84 +9736,77 @@ _lwt_RemEdge(LWT_TOPOLOGY *topo, LWT_ELEMID edge_id, int modFace)
 	}
 	fields = LWT_COL_EDGE_EDGE_ID | LWT_COL_EDGE_START_NODE | LWT_COL_EDGE_END_NODE | LWT_COL_EDGE_NEXT_LEFT |
 		 LWT_COL_EDGE_NEXT_RIGHT;
-	upd_edge = lwt_be_getEdgeByNode(topo, &(node_ids[0]), &nedges, fields);
+	LWT_ISO_EDGE *incident = lwt_be_getEdgeByNode(topo, node_ids, &nedges, fields);
 	if (nedges == UINT64_MAX)
 	{
 		PGTOPO_BE_ERROR();
 		return -1;
 	}
-	nedge_left = nedge_right = 0;
 	/*
-	 * Every incident edge can contribute one entry to either set. Size for
-	 * the number returned by the backend instead of assuming a valid topology.
+	 * Keep separate batches for each field mask. Size the one-sided batches
+	 * for every incident edge, and compact the two-sided batch in place.
 	 */
-	upd_edge_left = lwalloc(sizeof(LWT_ISO_EDGE) * (nedges ? nedges : 1));
-	upd_edge_right = lwalloc(sizeof(LWT_ISO_EDGE) * (nedges ? nedges : 1));
-	for (i = 0; i < nedges; ++i)
+	LWT_ISO_EDGE *upd_edge_left = lwalloc(sizeof(*incident) * (nedges ? nedges : 1));
+	LWT_ISO_EDGE *upd_edge_right = lwalloc(sizeof(*incident) * (nedges ? nedges : 1));
+	int nedge_left = 0, nedge_right = 0, nedge_both = 0;
+	const LWT_ELEMID next_pos = edge->next_right != -edge_id ? edge->next_right : edge->next_left;
+	const LWT_ELEMID next_neg = edge->next_left != edge_id ? edge->next_left : edge->next_right;
+	for (uint64_t j = 0; j < nedges; ++j)
 	{
-		LWT_ISO_EDGE *e = &(upd_edge[i]);
+		const LWT_ISO_EDGE *e = &incident[j];
 		if (e->edge_id == edge_id)
 			continue;
 		if (e->start_node == edge->start_node || e->end_node == edge->start_node)
-		{
 			++fnode_edges;
-		}
 		if (e->start_node == edge->end_node || e->end_node == edge->end_node)
-		{
 			++lnode_edges;
-		}
-		if (e->next_left == -edge_id)
-		{
-			upd_edge_left[nedge_left].edge_id = e->edge_id;
-			upd_edge_left[nedge_left++].next_left =
-			    edge->next_left != edge_id ? edge->next_left : edge->next_right;
-		}
-		else if (e->next_left == edge_id)
-		{
-			upd_edge_left[nedge_left].edge_id = e->edge_id;
-			upd_edge_left[nedge_left++].next_left =
-			    edge->next_right != -edge_id ? edge->next_right : edge->next_left;
-		}
 
-		if (e->next_right == -edge_id)
-		{
-			upd_edge_right[nedge_right].edge_id = e->edge_id;
-			upd_edge_right[nedge_right++].next_right =
-			    edge->next_left != edge_id ? edge->next_left : edge->next_right;
-		}
-		else if (e->next_right == edge_id)
-		{
-			upd_edge_right[nedge_right].edge_id = e->edge_id;
-			upd_edge_right[nedge_right++].next_right =
-			    edge->next_right != -edge_id ? edge->next_right : edge->next_left;
-		}
+		const bool update_left = e->next_left == edge_id || e->next_left == -edge_id;
+		const bool update_right = e->next_right == edge_id || e->next_right == -edge_id;
+		LWT_ISO_EDGE *update;
+		if (update_left && update_right)
+			update = &incident[nedge_both++];
+		else if (update_left)
+			update = &upd_edge_left[nedge_left++];
+		else if (update_right)
+			update = &upd_edge_right[nedge_right++];
+		else
+			continue;
+
+		update->edge_id = e->edge_id;
+		if (update_left)
+			update->next_left = e->next_left == -edge_id ? next_neg : next_pos;
+		if (update_right)
+			update->next_right = e->next_right == -edge_id ? next_neg : next_pos;
 	}
 
 	int update_result = 0;
 	if (nedge_left)
 	{
 		LWDEBUGF(1, "updating %d 'next_left' edges", nedge_left);
-		/* update edges in upd_edge_left set next_left */
-		update_result = lwt_be_updateEdgesById(topo, &(upd_edge_left[0]), nedge_left, LWT_COL_EDGE_NEXT_LEFT);
+		update_result = lwt_be_updateEdgesById(topo, upd_edge_left, nedge_left, LWT_COL_EDGE_NEXT_LEFT);
 	}
 	if (update_result != -1 && nedge_right)
 	{
 		LWDEBUGF(1, "updating %d 'next_right' edges", nedge_right);
-		/* update edges in upd_edge_right set next_right */
-		update_result =
-		    lwt_be_updateEdgesById(topo, &(upd_edge_right[0]), nedge_right, LWT_COL_EDGE_NEXT_RIGHT);
+		update_result = lwt_be_updateEdgesById(topo, upd_edge_right, nedge_right, LWT_COL_EDGE_NEXT_RIGHT);
+	}
+	if (update_result != -1 && nedge_both)
+	{
+		LWDEBUGF(1, "updating %d edges with both next links", nedge_both);
+		update_result = lwt_be_updateEdgesById(
+		    topo, incident, nedge_both, LWT_COL_EDGE_NEXT_LEFT | LWT_COL_EDGE_NEXT_RIGHT);
 	}
 	lwfree(upd_edge_left);
 	lwfree(upd_edge_right);
+	LWDEBUGF(1, "releasing %" PRIu64 " updateable edges in %p", nedges, incident);
+	lwfree(incident);
 	if (update_result == -1)
 	{
 		_lwt_release_edges(edge, 1);
-		lwfree(upd_edge);
 		PGTOPO_BE_ERROR();
 		return -1;
 	}
-	LWDEBUGF(1, "releasing %" PRIu64 " updateable edges in %p", nedges, upd_edge);
-	lwfree(upd_edge);
 
 	/* Id of face that will take up all the space previously
 	 * taken by left and right faces of the edge */
@@ -9926,44 +9914,27 @@ _lwt_RemEdge(LWT_TOPOLOGY *topo, LWT_ELEMID edge_id, int modFace)
 			}
 			gbox_merge(box2, box1); /* box1 is now the union of the two */
 			newface.mbr = box1;
-			if (modFace)
+			newface.face_id = modFace ? floodface : -1;
+			/* Write the survivor even when its MBR is unchanged. A row lock alone
+			 * lets a REPEATABLE READ writer recompute it from pre-merge edges. */
+			int result =
+			    modFace ? lwt_be_updateFacesById(topo, &newface, 1) : lwt_be_insertFaces(topo, &newface, 1);
+			_lwt_release_faces(faces, nfaces);
+			if (result == -1)
 			{
-				newface.face_id = floodface;
-				int result = lwt_be_updateFacesById(topo, &newface, 1);
-				_lwt_release_faces(faces, 2);
-				if (result == -1)
-				{
-					_lwt_release_edges(edge, 1);
-					PGTOPO_BE_ERROR();
-					return -1;
-				}
-				if (result != 1)
-				{
-					_lwt_release_edges(edge, 1);
-					lwerror("Unexpected error: %d faces updated when expecting 1", result);
-					return -1;
-				}
+				_lwt_release_edges(edge, 1);
+				PGTOPO_BE_ERROR();
+				return -1;
 			}
-			else
+			if (result != 1)
 			{
-				/* New face replaces the old two faces */
-				newface.face_id = -1;
-				int result = lwt_be_insertFaces(topo, &newface, 1);
-				_lwt_release_faces(faces, 2);
-				if (result == -1)
-				{
-					_lwt_release_edges(edge, 1);
-					PGTOPO_BE_ERROR();
-					return -1;
-				}
-				if (result != 1)
-				{
-					_lwt_release_edges(edge, 1);
-					lwerror("Unexpected error: %d faces inserted when expecting 1", result);
-					return -1;
-				}
-				floodface = newface.face_id;
+				_lwt_release_edges(edge, 1);
+				lwerror("Unexpected error: %d faces %s when expecting 1",
+					result,
+					modFace ? "updated" : "inserted");
+				return -1;
 			}
+			floodface = newface.face_id;
 		}
 
 		/* Update face references for edges and nodes still referencing
