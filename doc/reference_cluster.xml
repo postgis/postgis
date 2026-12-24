@@ -523,9 +523,14 @@ excluded_edges    | MULTILINESTRING((1 1,1 0),(0 0,1 1),(1 0,0 1))</screen>
               <parameter>k</parameter>
             </paramdef>
 
-            <paramdef>
+            <paramdef choice="opt">
               <type>float8 </type>
-              <parameter>max_radius</parameter>
+              <parameter>max_radius = NULL</parameter>
+            </paramdef>
+
+            <paramdef choice="opt">
+              <type>float8 </type>
+              <parameter>weight = NULL</parameter>
             </paramdef>
 		  </funcprototype>
 		</funcsynopsis>
@@ -537,11 +542,25 @@ excluded_edges    | MULTILINESTRING((1 1,1 0),(0 0,1 1),(1 0,0 1))</screen>
       <para>Returns <link xlink:href="https://en.wikipedia.org/wiki/K-means_clustering">K-means</link>
         cluster number for each input geometry. The distance used for clustering is the
         distance between the centroids for 2D geometries, and distance between bounding box centers for 3D geometries.
-        For POINT inputs, M coordinate will be treated as weight of input and has to be larger than 0.
+        NULL and empty geometries receive cluster ID <literal>-1</literal>.
       </para>
-      <para><varname>max_radius</varname>, if set, will cause ST_ClusterKMeans to generate more clusters than
-        <varname>k</varname> ensuring that no cluster in output has radius larger than <varname>max_radius</varname>.
-        This is useful in reachability analysis. </para>
+      <para>The first row of each partition supplies <varname>k</varname> and
+        <varname>max_radius</varname>. If <varname>k</varname> is NULL or less
+        than 1, the function returns NULL for the entire partition.</para>
+      <para>A positive <varname>max_radius</varname> can produce more than <varname>k</varname>
+        clusters to keep each cluster within the specified radius. This is useful
+        in reachability analysis. NULL leaves the radius unrestricted.</para>
+      <para>If <varname>weight</varname> is omitted or NULL throughout the partition,
+        each geometry has weight 1, except that a measured <type>Point</type> uses
+        its M coordinate as the weight. This value must be greater than 0.</para>
+      <para>Explicit weights override the M coordinate and apply to all geometry
+        types (using centroids for 2D geometries and bounding box centers for 3D
+        geometries).
+        If any row supplies a weight, every row in the partition
+        must supply a positive, finite weight, even for NULL or empty geometries.
+        Use <code>ST_ClusterKMeans(geom, k, weight =&gt; w)</code> to supply
+        weights without a radius limit.</para>
+      <para role="enhanced" conformance="3.8.0">Enhanced: 3.8.0 Support for an explicit <varname>weight</varname></para>
       <para role="enhanced" conformance="3.2.0">Enhanced: 3.2.0 Support for <varname>max_radius</varname></para>
       <para role="enhanced" conformance="3.1.0">Enhanced: 3.1.0 Support for 3D geometries and weights</para>
       <para role="availability" conformance="2.3.0">Availability: 2.3.0</para>
@@ -634,7 +653,9 @@ clusters span the antimeridian, and cluster edges follow the Earth's curvature.<
     </mediaobject>
 </informalfigure>
 
-	<para>Cluster weighted city populations on the Earth in geocentric coordinates. The maximum radius is specified in meters, while the returned geometries stay in WGS 84 for display.</para>
+	<para>Cluster weighted city populations on the Earth in geocentric coordinates.
+	The maximum radius is a chord distance in meters. The returned geometries
+	stay in WGS 84 for display.</para>
 	<programlisting language="sql" role="example-test">WITH population(place, population, geom) AS (
   VALUES
     ('Boston', 5.0, ST_SetSRID(ST_Point(-71.06, 42.36), 4326)),
@@ -649,12 +670,10 @@ clusters span the antimeridian, and cluster edges follow the Earth's curvature.<
   SELECT place,
          geom,
          ST_ClusterKMeans(
-           ST_Force4D(
-             ST_Transform(ST_Force3D(geom), 4978),
-             mvalue =&gt; population
-           ),
+           ST_Transform(ST_Force3D(geom), 4978),
            4,
-           max_radius =&gt; 3000000
+           max_radius =&gt; 3000000,
+           weight =&gt; population
          ) OVER (ORDER BY place) AS cid
   FROM population
 )
@@ -669,6 +688,27 @@ ORDER BY cid;</programlisting>
 2 | Osaka, Tokyo | MULTIPOINT((135.5 34.69),(139.69 35.68))
 3 | London, Paris | MULTIPOINT((-0.13 51.51),(2.35 48.86))</screen>
 
+        <para>Increasing the weight of the point at X = 11 moves the point at
+          X = 6 into the cluster with X = 0 and X = 4.</para>
+        <programlisting language="sql" role="example-test">WITH clustered AS (
+  SELECT x, weight_at_11,
+         ST_ClusterKMeans(
+           ST_Point(x, 0), 2, weight =&gt; CASE WHEN x = 11 THEN weight_at_11 ELSE 1 END
+         ) OVER (PARTITION BY weight_at_11 ORDER BY x) AS cid
+  FROM (VALUES (0), (4), (6), (11)) AS points(x)
+  CROSS JOIN (VALUES (1), (20)) AS scenarios(weight_at_11)
+)
+SELECT weight_at_11, array_agg(x ORDER BY x) AS members
+FROM clustered
+GROUP BY weight_at_11, cid
+ORDER BY weight_at_11, min(x);</programlisting>
+        <screen> weight_at_11 | members
+--------------+---------
+            1 | {0,4}
+            1 | {6,11}
+           20 | {0,4,6}
+           20 | {11}
+(4 rows)</screen>
     </refsection>
 
     <refsection>

@@ -5550,10 +5550,13 @@ CREATE OR REPLACE FUNCTION ST_CoverageEdges (geom geometry, edgetype integer def
 -- Availability: 2.3.0
 -- Changed: 3.2.0 added max_radius parameter
 -- Replaces ST_ClusterKMeans(geometry, integer) deprecated in 3.2.0
-CREATE OR REPLACE FUNCTION ST_ClusterKMeans(geom geometry, k integer, max_radius float8 default null)
+-- Changed: 3.8.0 to add optional weight argument
+-- Replaces ST_ClusterKMeans(geometry, integer, float8) deprecated in 3.8.0
+CREATE OR REPLACE FUNCTION ST_ClusterKMeans(
+	geom geometry, k integer, max_radius float8 DEFAULT NULL, weight float8 DEFAULT NULL)
 	RETURNS integer
 	AS 'MODULE_PATHNAME', 'ST_ClusterKMeans'
-	LANGUAGE 'c' VOLATILE STRICT WINDOW
+	LANGUAGE 'c' VOLATILE WINDOW
 	_COST_HIGH;
 
 -- Availability: 1.2.2
