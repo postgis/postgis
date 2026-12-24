@@ -90,6 +90,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
  * New Features *
 
+ - GT-1673, [raster] Create a raster on a reference grid with ST_RastFromArray.
+          ST_SummaryStatsAgg(rast) and ST_CountAgg(rast) use band 1 and exclude
+          NODATA pixels. (Darafei Praliaskouski)
  - GT-1641, [raster] Add bound expression parameters (params record)
           with [p.<field>] placeholders across all expression-mode
           ST_MapAlgebra overloads (Darafei Praliaskouski)

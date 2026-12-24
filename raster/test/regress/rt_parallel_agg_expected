@@ -1,12 +1,12 @@
-countagg_catalog|4|4
-summarystatsagg_catalog|4|4
+countagg_catalog|5|5
+summarystatsagg_catalog|5|5
 countagg_null_parameter_mismatch|t
 countagg_plan|Finalize Aggregate,Gather,Partial Aggregate,Parallel Seq Scan
 summarystatsagg_plan|Finalize Aggregate,Gather,Partial Aggregate,Parallel Seq Scan
 masked_stats_plan|Finalize Aggregate,Gather,Partial Aggregate,Parallel Seq Scan
 rasterextent_plan|Finalize Aggregate,Gather,Partial Aggregate,Parallel Seq Scan
-parallel_results|POLYGON((0 79996,40008 79996,40008 -10,0 -10,0 79996))|t|t|t|t|t|t|t|t|t|t|t|t|t|t|t|t|t|t
-parallel_empty_states|t|t|t
+parallel_results|POLYGON((0 79996,40008 79996,40008 -10,0 -10,0 79996))|t|t|t|t|t|t|t|t|t|t|t|t|t|t|t|t|t|t|t|t
+parallel_empty_states|t|t|t|t|t
 sampled_nodata_orders|t|t
 sampled_nodata_plan|Finalize Aggregate,Gather,Partial Aggregate,Parallel Seq Scan
 sampled_nodata_parallel|t|t|t|t|t|t

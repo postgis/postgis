@@ -490,6 +490,53 @@ CREATE OR REPLACE FUNCTION st_addband(
 	AS $$ SELECT @extschema@.ST_AddBand($1, $4, $2, $3, $5) $$
 	LANGUAGE 'sql' IMMUTABLE PARALLEL SAFE;
 
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_RastFromArray(
+	vals double precision[][], ref raster,
+	pixeltype text DEFAULT '64BF', nodataval double precision DEFAULT NULL
+)
+	RETURNS raster
+	AS $$
+	DECLARE
+		result @extschema@.raster;
+	BEGIN
+		IF vals IS NULL OR ref IS NULL THEN
+			RETURN NULL;
+		END IF;
+		IF array_ndims(vals) IS DISTINCT FROM 2 THEN
+			RAISE EXCEPTION 'ST_RastFromArray: vals must be a nonempty two-dimensional array';
+		END IF;
+		IF array_length(vals, 1) <> @extschema@.ST_Height(ref) OR
+		   array_length(vals, 2) <> @extschema@.ST_Width(ref) THEN
+			RAISE EXCEPTION 'ST_RastFromArray: array dimensions must match the height and width of the reference raster';
+		END IF;
+
+		-- Without a marker ST_SetValues writes NULL as the pixel type's minimum.
+		-- Keep unnest in the SELECT list to avoid materializing the entire grid.
+		IF nodataval IS NULL AND EXISTS (
+			SELECT FROM (SELECT unnest(vals) AS val) AS pixels WHERE val IS NULL
+		) THEN
+			RAISE EXCEPTION 'ST_RastFromArray: nodataval is required for NULL array elements';
+		END IF;
+
+		result := @extschema@.ST_SetValues(
+			@extschema@.ST_AddBand(@extschema@.ST_MakeEmptyRaster(ref), pixeltype, 0, nodataval),
+			1, 1, 1, vals);
+
+		-- Reject markers whose clamped or FLT_EPSILON NODATA mask hides valid inputs.
+		IF nodataval IS NOT NULL AND EXISTS (
+			SELECT FROM unnest(vals) WITH ORDINALITY AS src(val, ord)
+			JOIN unnest(@extschema@.ST_DumpValues(result, 1)) WITH ORDINALITY AS dst(val, ord)
+			  USING (ord)
+			WHERE (src.val IS NULL OR src.val = nodataval) IS DISTINCT FROM (dst.val IS NULL)
+		) THEN
+			RAISE EXCEPTION 'ST_RastFromArray: nodataval % collides with array elements', nodataval;
+		END IF;
+
+		RETURN result;
+	END;
+	$$ LANGUAGE 'plpgsql' IMMUTABLE PARALLEL SAFE;
+
 -----------------------------------------------------------------------
 -- Constructor ST_Band
 -----------------------------------------------------------------------
@@ -679,6 +726,23 @@ CREATE OR REPLACE FUNCTION _st_summarystats_transfn(
 -- Changed: 2.4.0 marked parallel safe
 -- Changed: 3.8.0 support parallel aggregation
 CREATE AGGREGATE st_summarystatsagg(raster, int, boolean) (
+	SFUNC = _st_summarystats_transfn,
+	STYPE = internal,
+	parallel = safe,
+	COMBINEFUNC = _st_summarystats_combinefn,
+	SERIALFUNC = _st_summarystats_serialfn,
+	DESERIALFUNC = _st_summarystats_deserialfn,
+	FINALFUNC = _st_summarystats_finalfn
+);
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _st_summarystats_transfn(internal, raster)
+	RETURNS internal
+	AS 'MODULE_PATHNAME', 'RASTER_summaryStats_transfn'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE AGGREGATE st_summarystatsagg(raster) (
 	SFUNC = _st_summarystats_transfn,
 	STYPE = internal,
 	parallel = safe,
@@ -943,6 +1007,21 @@ CREATE OR REPLACE FUNCTION _st_countagg_transfn(
 -- Changed: Mark parallel safe
 -- Changed: 3.8.0 support parallel aggregation
 CREATE AGGREGATE st_countagg(raster, boolean) (
+	SFUNC = _st_countagg_transfn,
+	STYPE = agg_count,
+	parallel = safe,
+	COMBINEFUNC = _st_countagg_combinefn,
+	FINALFUNC = _st_countagg_finalfn
+);
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _st_countagg_transfn(agg_count, raster)
+	RETURNS agg_count
+	AS $$ SELECT @extschema@.__st_countagg_transfn($1, $2) $$
+	LANGUAGE 'sql' IMMUTABLE PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE AGGREGATE st_countagg(raster) (
 	SFUNC = _st_countagg_transfn,
 	STYPE = agg_count,
 	parallel = safe,

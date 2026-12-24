@@ -105,10 +105,12 @@ SET max_parallel_workers_per_gather = 4;
 SET parallel_leader_participation = off;
 
 SELECT 'countagg_plan',
-	qnodes('SELECT ST_CountAgg(rast, 1, TRUE, 1) FROM raster_parallel_agg_test');
+	qnodes('SELECT ST_CountAgg(rast, 1, TRUE, 1), ST_CountAgg(rast)
+		FROM raster_parallel_agg_test');
 
 SELECT 'summarystatsagg_plan',
-	qnodes('SELECT ST_SummaryStatsAgg(rast, 1, TRUE, 1) FROM raster_parallel_agg_test');
+	qnodes('SELECT ST_SummaryStatsAgg(rast, 1, TRUE, 1), ST_SummaryStatsAgg(rast)
+		FROM raster_parallel_agg_test');
 
 SELECT 'masked_stats_plan',
 	qnodes('SELECT ST_CountAgg(rast, ST_MakeEnvelope(0, 9, 2, 10), 1, TRUE, FALSE),
@@ -126,9 +128,11 @@ WITH parallel_result AS (
 		ST_CountAgg(rast, 1, TRUE, 1) AS count_full,
 		ST_CountAgg(rast, 1, TRUE) AS count_default_sample,
 		ST_CountAgg(rast, TRUE) AS count_default_band,
+		ST_CountAgg(rast) AS count_default,
 		ST_SummaryStatsAgg(rast, 1, TRUE, 1) AS stats_full,
 		ST_SummaryStatsAgg(rast, TRUE, 1) AS stats_default_band,
 		ST_SummaryStatsAgg(rast, 1, TRUE) AS stats_default_sample,
+		ST_SummaryStatsAgg(rast) AS stats_default,
 		ST_CountAgg(rast, ST_MakeEnvelope(0, 9, 2, 10), 1, TRUE, FALSE)
 			FILTER (WHERE id % 100 = 0) AS masked_count,
 		ST_SummaryStatsAgg(rast, ST_MakeEnvelope(0, 9, 2, 10), 1, TRUE, FALSE)
@@ -140,6 +144,7 @@ SELECT 'parallel_results',
 	p.count_full = s.count_full,
 	p.count_default_sample = s.count_default_sample,
 	p.count_default_band = s.count_default_band,
+	p.count_default = s.count_full,
 	(p.stats_full).count = (s.stats_full).count,
 	round((p.stats_full).sum::numeric, 3) = round((s.stats_full).sum::numeric, 3),
 	round((p.stats_full).mean::numeric, 3) = round((s.stats_full).mean::numeric, 3),
@@ -148,6 +153,7 @@ SELECT 'parallel_results',
 	(p.stats_full).max = (s.stats_full).max,
 	p.stats_default_band = p.stats_full,
 	p.stats_default_sample = p.stats_full,
+	p.stats_default = p.stats_full,
 	p.masked_count = 400 AND p.masked_count = s.masked_count,
 	(p.masked).count = 400 AND (p.masked).count = (s.masked).count,
 	(p.masked).sum = 2008000 AND (p.masked).sum = (s.masked).sum,
@@ -161,9 +167,11 @@ SET client_min_messages = warning;
 SELECT 'parallel_empty_states',
 	ST_CountAgg(NULL::raster, TRUE) = 0,
 	(ST_SummaryStatsAgg(NULL::raster, TRUE, 1)).count = 0,
-	(ST_SummaryStatsAgg(ST_AddBand(ST_MakeEmptyRaster(rast),
-		'64BF'::text, 0, 0), TRUE, 1)).count = 0
-FROM raster_parallel_agg_test;
+	(ST_SummaryStatsAgg(nd, TRUE, 1)).count = 0,
+	ST_CountAgg(nd) = 0,
+	(ST_SummaryStatsAgg(nd)).count = 0
+FROM (SELECT ST_AddBand(ST_MakeEmptyRaster(rast), '64BF'::text, 0, 0) AS nd
+	FROM raster_parallel_agg_test) AS tiles;
 
 -- Each column is constant, so sampling either row selects exactly [1,3].
 -- Included NODATA contributes [0,0], giving count=4, mean=1 and sample Q=6.

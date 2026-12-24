@@ -119,6 +119,7 @@ RASTER_TEST_UTILITY = \
 	$(top_srcdir)/raster/test/regress/rt_kerneldensity \
 	$(top_srcdir)/raster/test/regress/rt_asrasteragg \
 	$(top_srcdir)/raster/test/regress/rt_dumpvalues \
+	$(top_srcdir)/raster/test/regress/rt_rast_from_array \
 	$(top_srcdir)/raster/test/regress/rt_makeemptycoverage \
 	$(top_srcdir)/raster/test/regress/rt_makeemptyraster_geom \
 	$(top_srcdir)/raster/test/regress/rt_createoverview
