@@ -760,3 +760,17 @@ union-close-markers|off|t
 union-close-markers|on|t
 union-close-markers-rev|on|t
 union-32bf-collision|t|t
+union-stats-even-classic|64BF|4.5|64BF|2|4.5|2
+union-stats-odd-outlier|101|131.0|101|t
+union-stats-foreground-welford|3|64BF|64BF|32BUI|10|0|10|t|50|50|1000000002|t|{{4,4},{4,3}}
+union-stats-single-nodata|42|t|0|t|42|0
+NOTICE:  All pixels of band have the NODATA value
+NOTICE:  All pixels of band have the NODATA value
+union-stats-all-nodata|t|0|t|0|t|t|t|t
+union-stats-mixed-bands|3|2|{{15,NULL,7}}|{{1.5,NULL,NULL}}|{{5,NULL,0}}|{{0,NULL,NULL}}
+union-stats-midpoint-no-overflow|t
+union-stats-valid-nan-gap|t|t|5|t|t|t|0
+union-stats-window|1|10|0
+union-stats-window|2|15|5
+union-stats-window|3|20|8.16496580927726
+union-stats-stddev-extreme|t|t|t

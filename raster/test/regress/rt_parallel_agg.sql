@@ -302,9 +302,16 @@ SELECT
 	ST_Union(rast, 1, 'MAX') AS u_max,
 	ST_Union(rast, 1, 'MEAN') AS u_mean,
 	ST_Union(rast, 1, 'RANGE') AS u_range,
+	ST_Union(rast, 1, 'MEDIAN') AS u_median,
+	ST_Union(rast, 1, 'STDDEV') AS u_stddev,
+	ST_Union(rast, 'MEDIAN'::text) AS u_all_median,
+	ST_Union(rast, 'STDDEV'::text) AS u_all_stddev,
 	(SELECT ST_Union(s.rast,
 		ARRAY[ROW(1, 'MEAN')::unionarg, ROW(2, 'RANGE')::unionarg, ROW(1, 'COUNT')::unionarg])
-		FROM raster_parallel_union_test s WHERE s.id % 5 <> 1) AS u_args
+		FROM raster_parallel_union_test s WHERE s.id % 5 <> 1) AS u_args,
+	(SELECT ST_Union(s.rast,
+		ARRAY[ROW(1, 'MEDIAN')::unionarg, ROW(2, 'STDDEV')::unionarg, ROW(1, 'COUNT')::unionarg])
+		FROM raster_parallel_union_test s WHERE s.id % 5 <> 1) AS u_stats_args
 FROM raster_parallel_union_test;
 
 CALL p_force_parallel_mode('on');
@@ -316,6 +323,8 @@ SET parallel_leader_participation = off;
 
 SELECT 'union_plan_count', qnodes('SELECT ST_Union(rast, 1, ''COUNT'') FROM raster_parallel_union_test');
 SELECT 'union_plan_mean', qnodes('SELECT ST_Union(rast, 1, ''MEAN'') FROM raster_parallel_union_test');
+SELECT 'union_plan_median', qnodes('SELECT ST_Union(rast, 1, ''MEDIAN'') FROM raster_parallel_union_test');
+SELECT 'union_plan_stddev', qnodes('SELECT ST_Union(rast, 1, ''STDDEV'') FROM raster_parallel_union_test');
 SELECT 'union_plan_all', qnodes('SELECT ST_Union(rast) FROM raster_parallel_union_test');
 SELECT 'union_plan_orderby',
 	qnodes('SELECT ST_Union(rast, 1, ''FIRST'' ORDER BY id) FROM raster_parallel_union_test')
@@ -332,6 +341,19 @@ CREATE FUNCTION rast_pixels_equal(a raster, c raster) RETURNS boolean LANGUAGE s
 		);
 $$;
 
+CREATE FUNCTION rast_pixels_close(a raster, c raster, tol float8) RETURNS boolean LANGUAGE sql AS $$
+	SELECT ST_Metadata(a) IS NOT DISTINCT FROM ST_Metadata(c)
+		AND NOT EXISTS (
+			SELECT 1
+			FROM generate_series(1, ST_NumBands(a)) b,
+				generate_series(1, ST_Width(a)) x,
+				generate_series(1, ST_Height(a)) y
+			WHERE (ST_Value(a, b, x, y) IS NULL) <> (ST_Value(c, b, x, y) IS NULL)
+				OR (ST_Value(a, b, x, y) IS NOT NULL
+					AND abs(ST_Value(a, b, x, y) - ST_Value(c, b, x, y)) > tol)
+		);
+$$;
+
 WITH parallel_u AS (
 	SELECT
 		ST_Union(rast) AS u_all,
@@ -343,9 +365,16 @@ WITH parallel_u AS (
 		ST_Union(rast, 1, 'MAX') AS u_max,
 		ST_Union(rast, 1, 'MEAN') AS u_mean,
 		ST_Union(rast, 1, 'RANGE') AS u_range,
+		ST_Union(rast, 1, 'MEDIAN') AS u_median,
+		ST_Union(rast, 1, 'STDDEV') AS u_stddev,
+		ST_Union(rast, 'MEDIAN'::text) AS u_all_median,
+		ST_Union(rast, 'STDDEV'::text) AS u_all_stddev,
 		(SELECT ST_Union(s.rast,
 			ARRAY[ROW(1, 'MEAN')::unionarg, ROW(2, 'RANGE')::unionarg, ROW(1, 'COUNT')::unionarg])
-			FROM raster_parallel_union_test s WHERE s.id % 5 <> 1) AS u_args
+			FROM raster_parallel_union_test s WHERE s.id % 5 <> 1) AS u_args,
+		(SELECT ST_Union(s.rast,
+			ARRAY[ROW(1, 'MEDIAN')::unionarg, ROW(2, 'STDDEV')::unionarg, ROW(1, 'COUNT')::unionarg])
+			FROM raster_parallel_union_test s WHERE s.id % 5 <> 1) AS u_stats_args
 	FROM raster_parallel_union_test
 )
 SELECT 'union_parallel_parity',
@@ -359,6 +388,15 @@ SELECT 'union_parallel_parity',
 	rast_pixels_equal(p.u_args, s.u_args),
 	ST_Width(p.u_all) = ST_Width(s.u_all) AND ST_Height(p.u_all) = ST_Height(s.u_all)
 		AND ST_NumBands(p.u_all) = 2 AND ST_NumBands(p.u_band1) = 1
+FROM parallel_u p, raster_parallel_union_serial s
+UNION ALL
+SELECT 'union_parallel_stats_parity',
+	rast_pixels_equal(p.u_median, s.u_median),
+	rast_pixels_close(p.u_stddev, s.u_stddev, 1e-9),
+	rast_pixels_equal(p.u_all_median, s.u_all_median),
+	rast_pixels_close(p.u_all_stddev, s.u_all_stddev, 1e-9),
+	rast_pixels_close(p.u_stats_args, s.u_stats_args, 1e-9),
+	true, true, true, true
 FROM parallel_u p, raster_parallel_union_serial s;
 
 -- Scaled SUM/MEAN overflow above DBL_MAX + NULL/empty states across workers.
@@ -410,7 +448,9 @@ SELECT
 	ST_Union(rast, 1, 'COUNT') AS u_count,
 	ST_Union(rast, 1, 'SUM') AS u_sum,
 	ST_Union(rast, 1, 'MEAN') AS u_mean,
-	ST_Union(rast, 1, 'RANGE') AS u_range
+	ST_Union(rast, 1, 'RANGE') AS u_range,
+	ST_Union(rast, 1, 'MEDIAN') AS u_median,
+	ST_Union(rast, 1, 'STDDEV') AS u_stddev
 FROM raster_parallel_union_mosaic;
 
 CALL p_force_parallel_mode('on');
@@ -429,7 +469,9 @@ WITH p AS (
 		ST_Union(rast, 1, 'COUNT') AS u_count,
 		ST_Union(rast, 1, 'SUM') AS u_sum,
 		ST_Union(rast, 1, 'MEAN') AS u_mean,
-		ST_Union(rast, 1, 'RANGE') AS u_range
+		ST_Union(rast, 1, 'RANGE') AS u_range,
+		ST_Union(rast, 1, 'MEDIAN') AS u_median,
+		ST_Union(rast, 1, 'STDDEV') AS u_stddev
 	FROM raster_parallel_union_mosaic
 )
 SELECT 'union_mosaic_parity',
@@ -440,6 +482,8 @@ SELECT 'union_mosaic_parity',
 	ST_AsBinary(p.u_sum) = ST_AsBinary(s.u_sum),
 	ST_AsBinary(p.u_mean) = ST_AsBinary(s.u_mean),
 	ST_AsBinary(p.u_range) = ST_AsBinary(s.u_range),
+	ST_AsBinary(p.u_median) = ST_AsBinary(s.u_median),
+	ST_AsBinary(p.u_stddev) = ST_AsBinary(s.u_stddev),
 	ST_Width(p.u_last), ST_Height(p.u_last)
 FROM p, raster_parallel_mosaic_serial s;
 
@@ -448,6 +492,7 @@ DROP TABLE raster_parallel_union_mosaic;
 DROP TABLE raster_parallel_union_scale;
 DROP TABLE raster_parallel_union_serial;
 DROP TABLE raster_parallel_union_test;
+DROP FUNCTION rast_pixels_close(raster, raster, float8);
 DROP FUNCTION rast_pixels_equal(raster, raster);
 
 RESET client_min_messages;
