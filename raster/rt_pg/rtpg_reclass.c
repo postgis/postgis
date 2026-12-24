@@ -65,6 +65,41 @@ Datum RASTER_reclass_exact(PG_FUNCTION_ARGS);
 Datum RASTER_reclass_grayscale(PG_FUNCTION_ARGS);
 Datum RASTER_colorMap(PG_FUNCTION_ARGS);
 
+/* A previous reclassarg may already have replaced a band. */
+static Datum
+rtpg_reclass_return_raster(FunctionCallInfo fcinfo, rt_pgraster *pgraster, rt_raster raster)
+{
+	rt_pgraster *pgrtn = rt_raster_serialize(raster);
+
+	rt_raster_destroy(raster);
+	PG_FREE_IF_COPY(pgraster, 0);
+	if (!pgrtn)
+		PG_RETURN_NULL();
+
+	SET_VARSIZE(pgrtn, pgrtn->size);
+	PG_RETURN_POINTER(pgrtn);
+}
+
+static Datum
+rtpg_reclass_return_invalid_expr(FunctionCallInfo fcinfo,
+				 rt_pgraster *pgraster,
+				 rt_raster raster,
+				 rt_reclassexpr *exprset,
+				 int j,
+				 int i)
+{
+	int k;
+
+	elog(
+	    NOTICE,
+	    "Invalid argument for reclassargset. Invalid expression of reclassexpr for reclassarg of index %d . Returning original raster",
+	    i);
+	for (k = 0; k < j; k++)
+		pfree(exprset[k]);
+	pfree(exprset);
+	return rtpg_reclass_return_raster(fcinfo, pgraster, raster);
+}
+
 PG_FUNCTION_INFO_V1(RASTER_reclass);
 Datum
 RASTER_reclass(PG_FUNCTION_ARGS)
@@ -147,14 +182,7 @@ RASTER_reclass(PG_FUNCTION_ARGS)
 	{
 		elog(NOTICE, "Invalid argument for reclassargset. Returning original raster");
 
-		pgrtn = rt_raster_serialize(raster);
-		rt_raster_destroy(raster);
-		PG_FREE_IF_COPY(pgraster, 0);
-		if (!pgrtn)
-			PG_RETURN_NULL();
-
-		SET_VARSIZE(pgrtn, pgrtn->size);
-		PG_RETURN_POINTER(pgrtn);
+		return rtpg_reclass_return_raster(fcinfo, pgraster, raster);
 	}
 
 	/*
@@ -173,14 +201,7 @@ RASTER_reclass(PG_FUNCTION_ARGS)
 		{
 			elog(NOTICE, "Invalid argument for reclassargset. Returning original raster");
 
-			pgrtn = rt_raster_serialize(raster);
-			rt_raster_destroy(raster);
-			PG_FREE_IF_COPY(pgraster, 0);
-			if (!pgrtn)
-				PG_RETURN_NULL();
-
-			SET_VARSIZE(pgrtn, pgrtn->size);
-			PG_RETURN_POINTER(pgrtn);
+			return rtpg_reclass_return_raster(fcinfo, pgraster, raster);
 		}
 
 		/* band index (1-based) */
@@ -192,14 +213,7 @@ RASTER_reclass(PG_FUNCTION_ARGS)
 			    "Invalid argument for reclassargset. Missing value of nband for reclassarg of index %d . Returning original raster",
 			    i);
 
-			pgrtn = rt_raster_serialize(raster);
-			rt_raster_destroy(raster);
-			PG_FREE_IF_COPY(pgraster, 0);
-			if (!pgrtn)
-				PG_RETURN_NULL();
-
-			SET_VARSIZE(pgrtn, pgrtn->size);
-			PG_RETURN_POINTER(pgrtn);
+			return rtpg_reclass_return_raster(fcinfo, pgraster, raster);
 		}
 		nband = DatumGetInt32(tupv);
 		POSTGIS_RT_DEBUGF(3, "RASTER_reclass: expression for band %d", nband);
@@ -212,14 +226,7 @@ RASTER_reclass(PG_FUNCTION_ARGS)
 			    "Invalid argument for reclassargset. Invalid band index (must use 1-based) for reclassarg of index %d . Returning original raster",
 			    i);
 
-			pgrtn = rt_raster_serialize(raster);
-			rt_raster_destroy(raster);
-			PG_FREE_IF_COPY(pgraster, 0);
-			if (!pgrtn)
-				PG_RETURN_NULL();
-
-			SET_VARSIZE(pgrtn, pgrtn->size);
-			PG_RETURN_POINTER(pgrtn);
+			return rtpg_reclass_return_raster(fcinfo, pgraster, raster);
 		}
 
 		/* reclass expr */
@@ -231,14 +238,7 @@ RASTER_reclass(PG_FUNCTION_ARGS)
 			    "Invalid argument for reclassargset. Missing value of reclassexpr for reclassarg of index %d . Returning original raster",
 			    i);
 
-			pgrtn = rt_raster_serialize(raster);
-			rt_raster_destroy(raster);
-			PG_FREE_IF_COPY(pgraster, 0);
-			if (!pgrtn)
-				PG_RETURN_NULL();
-
-			SET_VARSIZE(pgrtn, pgrtn->size);
-			PG_RETURN_POINTER(pgrtn);
+			return rtpg_reclass_return_raster(fcinfo, pgraster, raster);
 		}
 		exprtext = (text *)DatumGetPointer(tupv);
 		if (NULL == exprtext)
@@ -248,14 +248,7 @@ RASTER_reclass(PG_FUNCTION_ARGS)
 			    "Invalid argument for reclassargset. Missing value of reclassexpr for reclassarg of index %d . Returning original raster",
 			    i);
 
-			pgrtn = rt_raster_serialize(raster);
-			rt_raster_destroy(raster);
-			PG_FREE_IF_COPY(pgraster, 0);
-			if (!pgrtn)
-				PG_RETURN_NULL();
-
-			SET_VARSIZE(pgrtn, pgrtn->size);
-			PG_RETURN_POINTER(pgrtn);
+			return rtpg_reclass_return_raster(fcinfo, pgraster, raster);
 		}
 		expr = text_to_cstring(exprtext);
 		POSTGIS_RT_DEBUGF(4, "RASTER_reclass: expr (raw) %s", expr);
@@ -273,14 +266,7 @@ RASTER_reclass(PG_FUNCTION_ARGS)
 			    "Invalid argument for reclassargset. Invalid expression of reclassexpr for reclassarg of index %d . Returning original raster",
 			    i);
 
-			pgrtn = rt_raster_serialize(raster);
-			rt_raster_destroy(raster);
-			PG_FREE_IF_COPY(pgraster, 0);
-			if (!pgrtn)
-				PG_RETURN_NULL();
-
-			SET_VARSIZE(pgrtn, pgrtn->size);
-			PG_RETURN_POINTER(pgrtn);
+			return rtpg_reclass_return_raster(fcinfo, pgraster, raster);
 		}
 
 		/* set of reclass expressions */
@@ -294,24 +280,7 @@ RASTER_reclass(PG_FUNCTION_ARGS)
 			/* colon (:) separating range "src" and "dst" */
 			colon_set = rtpg_strsplit(comma_set[a], ":", &colon_n);
 			if (colon_n != 2)
-			{
-				elog(
-				    NOTICE,
-				    "Invalid argument for reclassargset. Invalid expression of reclassexpr for reclassarg of index %d . Returning original raster",
-				    i);
-				for (k = 0; k < j; k++)
-					pfree(exprset[k]);
-				pfree(exprset);
-
-				pgrtn = rt_raster_serialize(raster);
-				rt_raster_destroy(raster);
-				PG_FREE_IF_COPY(pgraster, 0);
-				if (!pgrtn)
-					PG_RETURN_NULL();
-
-				SET_VARSIZE(pgrtn, pgrtn->size);
-				PG_RETURN_POINTER(pgrtn);
-			}
+				return rtpg_reclass_return_invalid_expr(fcinfo, pgraster, raster, exprset, j, i);
 
 			/* allocate mem for reclass expression */
 			exprset[j] = palloc(sizeof(struct rt_reclassexpr_t));
@@ -323,24 +292,8 @@ RASTER_reclass(PG_FUNCTION_ARGS)
 				/* dash (-) separating "min" and "max" */
 				dash_set = rtpg_strsplit(colon_set[b], "-", &dash_n);
 				if (dash_n < 1 || dash_n > 3)
-				{
-					elog(
-					    NOTICE,
-					    "Invalid argument for reclassargset. Invalid expression of reclassexpr for reclassarg of index %d . Returning original raster",
-					    i);
-					for (k = 0; k < j; k++)
-						pfree(exprset[k]);
-					pfree(exprset);
-
-					pgrtn = rt_raster_serialize(raster);
-					rt_raster_destroy(raster);
-					PG_FREE_IF_COPY(pgraster, 0);
-					if (!pgrtn)
-						PG_RETURN_NULL();
-
-					SET_VARSIZE(pgrtn, pgrtn->size);
-					PG_RETURN_POINTER(pgrtn);
-				}
+					return rtpg_reclass_return_invalid_expr(
+					    fcinfo, pgraster, raster, exprset, j, i);
 
 				for (c = 0; c < dash_n; c++)
 				{
@@ -385,24 +338,8 @@ RASTER_reclass(PG_FUNCTION_ARGS)
 
 					/* there shouldn't be more than two in dash_n */
 					if (c < 1 && dash_n > 2)
-					{
-						elog(
-						    NOTICE,
-						    "Invalid argument for reclassargset. Invalid expression of reclassexpr for reclassarg of index %d . Returning original raster",
-						    i);
-						for (k = 0; k < j; k++)
-							pfree(exprset[k]);
-						pfree(exprset);
-
-						pgrtn = rt_raster_serialize(raster);
-						rt_raster_destroy(raster);
-						PG_FREE_IF_COPY(pgraster, 0);
-						if (!pgrtn)
-							PG_RETURN_NULL();
-
-						SET_VARSIZE(pgrtn, pgrtn->size);
-						PG_RETURN_POINTER(pgrtn);
-					}
+						return rtpg_reclass_return_invalid_expr(
+						    fcinfo, pgraster, raster, exprset, j, i);
 
 					/* check interval flags */
 					exc_val = 0;
@@ -457,24 +394,8 @@ RASTER_reclass(PG_FUNCTION_ARGS)
 					errno = 0;
 					val = strtod(dash_set[c], &junk);
 					if (errno != 0 || dash_set[c] == junk)
-					{
-						elog(
-						    NOTICE,
-						    "Invalid argument for reclassargset. Invalid expression of reclassexpr for reclassarg of index %d . Returning original raster",
-						    i);
-						for (k = 0; k < j; k++)
-							pfree(exprset[k]);
-						pfree(exprset);
-
-						pgrtn = rt_raster_serialize(raster);
-						rt_raster_destroy(raster);
-						PG_FREE_IF_COPY(pgraster, 0);
-						if (!pgrtn)
-							PG_RETURN_NULL();
-
-						SET_VARSIZE(pgrtn, pgrtn->size);
-						PG_RETURN_POINTER(pgrtn);
-					}
+						return rtpg_reclass_return_invalid_expr(
+						    fcinfo, pgraster, raster, exprset, j, i);
 					POSTGIS_RT_DEBUGF(4, "RASTER_reclass: min/max (double) %f", val);
 
 					/* strsplit removes dash (a.k.a. negative sign), compare now to restore */
@@ -568,14 +489,7 @@ RASTER_reclass(PG_FUNCTION_ARGS)
 			    "Invalid argument for reclassargset. Missing value of pixeltype for reclassarg of index %d . Returning original raster",
 			    i);
 
-			pgrtn = rt_raster_serialize(raster);
-			rt_raster_destroy(raster);
-			PG_FREE_IF_COPY(pgraster, 0);
-			if (!pgrtn)
-				PG_RETURN_NULL();
-
-			SET_VARSIZE(pgrtn, pgrtn->size);
-			PG_RETURN_POINTER(pgrtn);
+			return rtpg_reclass_return_raster(fcinfo, pgraster, raster);
 		}
 		pixeltypetext = (text *)DatumGetPointer(tupv);
 		if (NULL == pixeltypetext)
@@ -585,14 +499,7 @@ RASTER_reclass(PG_FUNCTION_ARGS)
 			    "Invalid argument for reclassargset. Missing value of pixeltype for reclassarg of index %d . Returning original raster",
 			    i);
 
-			pgrtn = rt_raster_serialize(raster);
-			rt_raster_destroy(raster);
-			PG_FREE_IF_COPY(pgraster, 0);
-			if (!pgrtn)
-				PG_RETURN_NULL();
-
-			SET_VARSIZE(pgrtn, pgrtn->size);
-			PG_RETURN_POINTER(pgrtn);
+			return rtpg_reclass_return_raster(fcinfo, pgraster, raster);
 		}
 		pixeltype = text_to_cstring(pixeltypetext);
 		POSTGIS_RT_DEBUGF(3, "RASTER_reclass: pixeltype %s", pixeltype);
@@ -622,14 +529,7 @@ RASTER_reclass(PG_FUNCTION_ARGS)
 				pfree(exprset[k]);
 			pfree(exprset);
 
-			pgrtn = rt_raster_serialize(raster);
-			rt_raster_destroy(raster);
-			PG_FREE_IF_COPY(pgraster, 0);
-			if (!pgrtn)
-				PG_RETURN_NULL();
-
-			SET_VARSIZE(pgrtn, pgrtn->size);
-			PG_RETURN_POINTER(pgrtn);
+			return rtpg_reclass_return_raster(fcinfo, pgraster, raster);
 		}
 		newband = rt_band_reclass(band, pixtype, hasnodata, nodataval, exprset, j);
 		if (!newband)
@@ -1112,16 +1012,12 @@ RASTER_colorMap(PG_FUNCTION_ARGS)
 		/* each entry */
 		for (i = 0; i < arg->nentry; i++)
 		{
-			/* substitute space for other delimiters */
-			tmp = rtpg_strreplace(arg->entry[i], ":", " ", NULL);
-			_entry = rtpg_strreplace(tmp, ",", " ", NULL);
-			pfree(tmp);
-			tmp = rtpg_strreplace(_entry, "\t", " ", NULL);
-			pfree(_entry);
-			_entry = rtpg_trim(tmp);
-			pfree(tmp);
-
 			POSTGIS_RT_DEBUGF(4, "Processing entry[%d] = %s", i, arg->entry[i]);
+			/* rtpg_strsplit owns a writable copy of each line. */
+			for (char *p = arg->entry[i]; *p; p++)
+				if (*p == ':' || *p == ',' || *p == '\t')
+					*p = ' ';
+			_entry = rtpg_trim(arg->entry[i]);
 			POSTGIS_RT_DEBUGF(4, "Cleaned entry[%d] = %s", i, _entry);
 
 			/* empty entry, continue */

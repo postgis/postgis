@@ -76,32 +76,42 @@ Datum RASTER_setUpperLeftXY(PG_FUNCTION_ARGS);
 Datum RASTER_setRotation(PG_FUNCTION_ARGS);
 Datum RASTER_setGeotransform(PG_FUNCTION_ARGS);
 
+/* Header-only deserialization owns its copy and never borrows band data. */
+static rt_raster
+rtpg_read_header(FunctionCallInfo fcinfo, const char *caller)
+{
+	rt_pgraster *slice;
+	rt_raster raster;
+
+	if (PG_ARGISNULL(0))
+		return NULL;
+
+	slice = (rt_pgraster *)PG_DETOAST_DATUM_SLICE(PG_GETARG_DATUM(0), 0, sizeof(struct rt_raster_serialized_t));
+	raster = rt_raster_deserialize(slice, TRUE);
+	PG_FREE_IF_COPY(slice, 0);
+	if (!raster)
+		elog(ERROR, "%s: Could not deserialize raster", caller);
+
+	return raster;
+}
+
 /**
  * Return the SRID associated with the raster.
  */
 PG_FUNCTION_INFO_V1(RASTER_getSRID);
 Datum RASTER_getSRID(PG_FUNCTION_ARGS)
 {
-    rt_pgraster *pgraster;
-    rt_raster raster;
-    int32_t srid;
+	rt_raster raster = rtpg_read_header(fcinfo, "RASTER_getSRID");
+	int32_t srid;
 
-    if (PG_ARGISNULL(0)) PG_RETURN_NULL();
-    pgraster = (rt_pgraster *) PG_DETOAST_DATUM_SLICE(PG_GETARG_DATUM(0), 0, sizeof(struct rt_raster_serialized_t));
+	if (!raster)
+		PG_RETURN_NULL();
 
-    raster = rt_raster_deserialize(pgraster, TRUE);
-    if ( ! raster ) {
-        PG_FREE_IF_COPY(pgraster, 0);
-        elog(ERROR, "RASTER_getSRID: Could not deserialize raster");
-        PG_RETURN_NULL();
-    }
+	srid = rt_raster_get_srid(raster);
 
-    srid = rt_raster_get_srid(raster);
+	rt_raster_destroy(raster);
 
-    rt_raster_destroy(raster);
-    PG_FREE_IF_COPY(pgraster, 0);
-
-    PG_RETURN_INT32(srid);
+	PG_RETURN_INT32(srid);
 }
 
 /**
@@ -110,26 +120,17 @@ Datum RASTER_getSRID(PG_FUNCTION_ARGS)
 PG_FUNCTION_INFO_V1(RASTER_getWidth);
 Datum RASTER_getWidth(PG_FUNCTION_ARGS)
 {
-    rt_pgraster *pgraster;
-    rt_raster raster;
-    uint16_t width;
+	rt_raster raster = rtpg_read_header(fcinfo, "RASTER_getWidth");
+	uint16_t width;
 
-    if (PG_ARGISNULL(0)) PG_RETURN_NULL();
-    pgraster = (rt_pgraster *) PG_DETOAST_DATUM_SLICE(PG_GETARG_DATUM(0), 0, sizeof(struct rt_raster_serialized_t));
+	if (!raster)
+		PG_RETURN_NULL();
 
-    raster = rt_raster_deserialize(pgraster, TRUE);
-    if ( ! raster ) {
-        PG_FREE_IF_COPY(pgraster, 0);
-        elog(ERROR, "RASTER_getWidth: Could not deserialize raster");
-        PG_RETURN_NULL();
-    }
+	width = rt_raster_get_width(raster);
 
-    width = rt_raster_get_width(raster);
+	rt_raster_destroy(raster);
 
-    rt_raster_destroy(raster);
-    PG_FREE_IF_COPY(pgraster, 0);
-
-    PG_RETURN_INT32(width);
+	PG_RETURN_INT32(width);
 }
 
 /**
@@ -138,26 +139,17 @@ Datum RASTER_getWidth(PG_FUNCTION_ARGS)
 PG_FUNCTION_INFO_V1(RASTER_getHeight);
 Datum RASTER_getHeight(PG_FUNCTION_ARGS)
 {
-    rt_pgraster *pgraster;
-    rt_raster raster;
-    uint16_t height;
+	rt_raster raster = rtpg_read_header(fcinfo, "RASTER_getHeight");
+	uint16_t height;
 
-    if (PG_ARGISNULL(0)) PG_RETURN_NULL();
-    pgraster = (rt_pgraster *) PG_DETOAST_DATUM_SLICE(PG_GETARG_DATUM(0), 0, sizeof(struct rt_raster_serialized_t));
+	if (!raster)
+		PG_RETURN_NULL();
 
-    raster = rt_raster_deserialize(pgraster, TRUE);
-    if ( ! raster ) {
-        PG_FREE_IF_COPY(pgraster, 0);
-        elog(ERROR, "RASTER_getHeight: Could not deserialize raster");
-        PG_RETURN_NULL();
-    }
+	height = rt_raster_get_height(raster);
 
-    height = rt_raster_get_height(raster);
+	rt_raster_destroy(raster);
 
-    rt_raster_destroy(raster);
-    PG_FREE_IF_COPY(pgraster, 0);
-
-    PG_RETURN_INT32(height);
+	PG_RETURN_INT32(height);
 }
 
 /**
@@ -166,26 +158,17 @@ Datum RASTER_getHeight(PG_FUNCTION_ARGS)
 PG_FUNCTION_INFO_V1(RASTER_getNumBands);
 Datum RASTER_getNumBands(PG_FUNCTION_ARGS)
 {
-    rt_pgraster *pgraster;
-    rt_raster raster;
-    int32_t num_bands;
+	rt_raster raster = rtpg_read_header(fcinfo, "RASTER_getNumBands");
+	int32_t num_bands;
 
-    if (PG_ARGISNULL(0)) PG_RETURN_NULL();
-    pgraster = (rt_pgraster *) PG_DETOAST_DATUM_SLICE(PG_GETARG_DATUM(0), 0, sizeof(struct rt_raster_serialized_t));
+	if (!raster)
+		PG_RETURN_NULL();
 
-    raster = rt_raster_deserialize(pgraster, TRUE);
-    if ( ! raster ) {
-        PG_FREE_IF_COPY(pgraster, 0);
-        elog(ERROR, "RASTER_getNumBands: Could not deserialize raster");
-        PG_RETURN_NULL();
-    }
+	num_bands = rt_raster_get_num_bands(raster);
 
-    num_bands = rt_raster_get_num_bands(raster);
+	rt_raster_destroy(raster);
 
-    rt_raster_destroy(raster);
-    PG_FREE_IF_COPY(pgraster, 0);
-
-    PG_RETURN_INT32(num_bands);
+	PG_RETURN_INT32(num_bands);
 }
 
 /**
@@ -194,26 +177,17 @@ Datum RASTER_getNumBands(PG_FUNCTION_ARGS)
 PG_FUNCTION_INFO_V1(RASTER_getXScale);
 Datum RASTER_getXScale(PG_FUNCTION_ARGS)
 {
-    rt_pgraster *pgraster;
-    rt_raster raster;
-    double xsize;
+	rt_raster raster = rtpg_read_header(fcinfo, "RASTER_getXScale");
+	double xsize;
 
-    if (PG_ARGISNULL(0)) PG_RETURN_NULL();
-    pgraster = (rt_pgraster *) PG_DETOAST_DATUM_SLICE(PG_GETARG_DATUM(0), 0, sizeof(struct rt_raster_serialized_t));
+	if (!raster)
+		PG_RETURN_NULL();
 
-    raster = rt_raster_deserialize(pgraster, TRUE);
-    if ( ! raster ) {
-        PG_FREE_IF_COPY(pgraster, 0);
-        elog(ERROR, "RASTER_getXScale: Could not deserialize raster");
-        PG_RETURN_NULL();
-    }
+	xsize = rt_raster_get_x_scale(raster);
 
-    xsize = rt_raster_get_x_scale(raster);
+	rt_raster_destroy(raster);
 
-    rt_raster_destroy(raster);
-    PG_FREE_IF_COPY(pgraster, 0);
-
-    PG_RETURN_FLOAT8(xsize);
+	PG_RETURN_FLOAT8(xsize);
 }
 
 /**
@@ -222,26 +196,17 @@ Datum RASTER_getXScale(PG_FUNCTION_ARGS)
 PG_FUNCTION_INFO_V1(RASTER_getYScale);
 Datum RASTER_getYScale(PG_FUNCTION_ARGS)
 {
-    rt_pgraster *pgraster;
-    rt_raster raster;
-    double ysize;
+	rt_raster raster = rtpg_read_header(fcinfo, "RASTER_getYScale");
+	double ysize;
 
-    if (PG_ARGISNULL(0)) PG_RETURN_NULL();
-    pgraster = (rt_pgraster *) PG_DETOAST_DATUM_SLICE(PG_GETARG_DATUM(0), 0, sizeof(struct rt_raster_serialized_t));
+	if (!raster)
+		PG_RETURN_NULL();
 
-    raster = rt_raster_deserialize(pgraster, TRUE);
-    if ( ! raster ) {
-        PG_FREE_IF_COPY(pgraster, 0);
-        elog(ERROR, "RASTER_getYScale: Could not deserialize raster");
-        PG_RETURN_NULL();
-    }
+	ysize = rt_raster_get_y_scale(raster);
 
-    ysize = rt_raster_get_y_scale(raster);
+	rt_raster_destroy(raster);
 
-    rt_raster_destroy(raster);
-    PG_FREE_IF_COPY(pgraster, 0);
-
-    PG_RETURN_FLOAT8(ysize);
+	PG_RETURN_FLOAT8(ysize);
 }
 
 /**
@@ -250,26 +215,17 @@ Datum RASTER_getYScale(PG_FUNCTION_ARGS)
 PG_FUNCTION_INFO_V1(RASTER_getXSkew);
 Datum RASTER_getXSkew(PG_FUNCTION_ARGS)
 {
-    rt_pgraster *pgraster;
-    rt_raster raster;
-    double xskew;
+	rt_raster raster = rtpg_read_header(fcinfo, "RASTER_getXSkew");
+	double xskew;
 
-    if (PG_ARGISNULL(0)) PG_RETURN_NULL();
-    pgraster = (rt_pgraster *) PG_DETOAST_DATUM_SLICE(PG_GETARG_DATUM(0), 0, sizeof(struct rt_raster_serialized_t));
+	if (!raster)
+		PG_RETURN_NULL();
 
-    raster = rt_raster_deserialize(pgraster, TRUE);
-    if ( ! raster ) {
-        PG_FREE_IF_COPY(pgraster, 0);
-        elog(ERROR, "RASTER_getXSkew: Could not deserialize raster");
-        PG_RETURN_NULL();
-    }
+	xskew = rt_raster_get_x_skew(raster);
 
-    xskew = rt_raster_get_x_skew(raster);
+	rt_raster_destroy(raster);
 
-    rt_raster_destroy(raster);
-    PG_FREE_IF_COPY(pgraster, 0);
-
-    PG_RETURN_FLOAT8(xskew);
+	PG_RETURN_FLOAT8(xskew);
 }
 
 /**
@@ -278,26 +234,17 @@ Datum RASTER_getXSkew(PG_FUNCTION_ARGS)
 PG_FUNCTION_INFO_V1(RASTER_getYSkew);
 Datum RASTER_getYSkew(PG_FUNCTION_ARGS)
 {
-    rt_pgraster *pgraster;
-    rt_raster raster;
-    double yskew;
+	rt_raster raster = rtpg_read_header(fcinfo, "RASTER_getYSkew");
+	double yskew;
 
-    if (PG_ARGISNULL(0)) PG_RETURN_NULL();
-    pgraster = (rt_pgraster *) PG_DETOAST_DATUM_SLICE(PG_GETARG_DATUM(0), 0, sizeof(struct rt_raster_serialized_t));
+	if (!raster)
+		PG_RETURN_NULL();
 
-    raster = rt_raster_deserialize(pgraster, TRUE);
-    if ( ! raster ) {
-        PG_FREE_IF_COPY(pgraster, 0);
-        elog(ERROR, "RASTER_getYSkew: Could not deserialize raster");
-        PG_RETURN_NULL();
-    }
+	yskew = rt_raster_get_y_skew(raster);
 
-    yskew = rt_raster_get_y_skew(raster);
+	rt_raster_destroy(raster);
 
-    rt_raster_destroy(raster);
-    PG_FREE_IF_COPY(pgraster, 0);
-
-    PG_RETURN_FLOAT8(yskew);
+	PG_RETURN_FLOAT8(yskew);
 }
 
 /**
@@ -306,26 +253,17 @@ Datum RASTER_getYSkew(PG_FUNCTION_ARGS)
 PG_FUNCTION_INFO_V1(RASTER_getXUpperLeft);
 Datum RASTER_getXUpperLeft(PG_FUNCTION_ARGS)
 {
-    rt_pgraster *pgraster;
-    rt_raster raster;
-    double xul;
+	rt_raster raster = rtpg_read_header(fcinfo, "RASTER_getXUpperLeft");
+	double xul;
 
-    if (PG_ARGISNULL(0)) PG_RETURN_NULL();
-    pgraster = (rt_pgraster *) PG_DETOAST_DATUM_SLICE(PG_GETARG_DATUM(0), 0, sizeof(struct rt_raster_serialized_t));
+	if (!raster)
+		PG_RETURN_NULL();
 
-    raster = rt_raster_deserialize(pgraster, TRUE);
-    if ( ! raster ) {
-        PG_FREE_IF_COPY(pgraster, 0);
-        elog(ERROR, "RASTER_getXUpperLeft: Could not deserialize raster");
-        PG_RETURN_NULL();
-    }
+	xul = rt_raster_get_x_offset(raster);
 
-    xul = rt_raster_get_x_offset(raster);
+	rt_raster_destroy(raster);
 
-    rt_raster_destroy(raster);
-    PG_FREE_IF_COPY(pgraster, 0);
-
-    PG_RETURN_FLOAT8(xul);
+	PG_RETURN_FLOAT8(xul);
 }
 
 /**
@@ -334,26 +272,17 @@ Datum RASTER_getXUpperLeft(PG_FUNCTION_ARGS)
 PG_FUNCTION_INFO_V1(RASTER_getYUpperLeft);
 Datum RASTER_getYUpperLeft(PG_FUNCTION_ARGS)
 {
-    rt_pgraster *pgraster;
-    rt_raster raster;
-    double yul;
+	rt_raster raster = rtpg_read_header(fcinfo, "RASTER_getYUpperLeft");
+	double yul;
 
-    if (PG_ARGISNULL(0)) PG_RETURN_NULL();
-    pgraster = (rt_pgraster *) PG_DETOAST_DATUM_SLICE(PG_GETARG_DATUM(0), 0, sizeof(struct rt_raster_serialized_t));
+	if (!raster)
+		PG_RETURN_NULL();
 
-    raster = rt_raster_deserialize(pgraster, TRUE);
-    if ( ! raster ) {
-        PG_FREE_IF_COPY(pgraster, 0);
-        elog(ERROR, "RASTER_getYUpperLeft: Could not deserialize raster");
-        PG_RETURN_NULL();
-    }
+	yul = rt_raster_get_y_offset(raster);
 
-    yul = rt_raster_get_y_offset(raster);
+	rt_raster_destroy(raster);
 
-    rt_raster_destroy(raster);
-    PG_FREE_IF_COPY(pgraster, 0);
-
-    PG_RETURN_FLOAT8(yul);
+	PG_RETURN_FLOAT8(yul);
 }
 
 /**
@@ -366,30 +295,21 @@ Datum RASTER_getYUpperLeft(PG_FUNCTION_ARGS)
 PG_FUNCTION_INFO_V1(RASTER_getPixelWidth);
 Datum RASTER_getPixelWidth(PG_FUNCTION_ARGS)
 {
-    rt_pgraster *pgraster;
-    rt_raster raster;
-    double xscale;
-    double yskew;
-    double pwidth;
+	rt_raster raster = rtpg_read_header(fcinfo, "RASTER_getPixelWidth");
+	double xscale;
+	double yskew;
+	double pwidth;
 
-    if (PG_ARGISNULL(0)) PG_RETURN_NULL();
-    pgraster = (rt_pgraster *)PG_DETOAST_DATUM_SLICE(PG_GETARG_DATUM(0), 0, sizeof(struct rt_raster_serialized_t));
+	if (!raster)
+		PG_RETURN_NULL();
 
-    raster = rt_raster_deserialize(pgraster, TRUE);
-    if (!raster) {
-        PG_FREE_IF_COPY(pgraster, 0);
-        elog(ERROR, "RASTER_getPixelWidth: Could not deserialize raster");
-        PG_RETURN_NULL();
-    }
+	xscale = rt_raster_get_x_scale(raster);
+	yskew = rt_raster_get_y_skew(raster);
+	pwidth = sqrt(xscale * xscale + yskew * yskew);
 
-    xscale = rt_raster_get_x_scale(raster);
-    yskew = rt_raster_get_y_skew(raster);
-    pwidth = sqrt(xscale*xscale + yskew*yskew);
+	rt_raster_destroy(raster);
 
-    rt_raster_destroy(raster);
-    PG_FREE_IF_COPY(pgraster, 0);
-
-    PG_RETURN_FLOAT8(pwidth);
+	PG_RETURN_FLOAT8(pwidth);
 }
 
 /**
@@ -402,30 +322,21 @@ Datum RASTER_getPixelWidth(PG_FUNCTION_ARGS)
 PG_FUNCTION_INFO_V1(RASTER_getPixelHeight);
 Datum RASTER_getPixelHeight(PG_FUNCTION_ARGS)
 {
-    rt_pgraster *pgraster;
-    rt_raster raster;
-    double yscale;
-    double xskew;
-    double pheight;
+	rt_raster raster = rtpg_read_header(fcinfo, "RASTER_getPixelHeight");
+	double yscale;
+	double xskew;
+	double pheight;
 
-    if (PG_ARGISNULL(0)) PG_RETURN_NULL();
-    pgraster = (rt_pgraster *)PG_DETOAST_DATUM_SLICE(PG_GETARG_DATUM(0), 0, sizeof(struct rt_raster_serialized_t));
+	if (!raster)
+		PG_RETURN_NULL();
 
-    raster = rt_raster_deserialize(pgraster, TRUE);
-    if (!raster) {
-        PG_FREE_IF_COPY(pgraster, 0);
-        elog(ERROR, "RASTER_getPixelHeight: Could not deserialize raster");
-        PG_RETURN_NULL();
-    }
+	yscale = rt_raster_get_y_scale(raster);
+	xskew = rt_raster_get_x_skew(raster);
+	pheight = sqrt(yscale * yscale + xskew * xskew);
 
-    yscale = rt_raster_get_y_scale(raster);
-    xskew = rt_raster_get_x_skew(raster);
-    pheight = sqrt(yscale*yscale + xskew*xskew);
+	rt_raster_destroy(raster);
 
-    rt_raster_destroy(raster);
-    PG_FREE_IF_COPY(pgraster, 0);
-
-    PG_RETURN_FLOAT8(pheight);
+	PG_RETURN_FLOAT8(pheight);
 }
 
 #define VALUES_LENGTH 6
