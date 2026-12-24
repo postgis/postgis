@@ -605,6 +605,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
+ - GT-1688, [topology] Fix ValidateTopology(toponame, bbox) missing
+          invalid edge linking on edges whose endpoints lie outside bbox
+          (Darafei Praliaskouski)
  - GT-1686, [topology] Fix ST_ChangeEdgeGeom and edge snapping missing
           spiral edge motion collisions when signed winding number changes
           (Darafei Praliaskouski)

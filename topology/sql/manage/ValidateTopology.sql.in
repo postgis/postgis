@@ -1133,7 +1133,8 @@ BEGIN
   -- Validate edge linking
   -- NOTE: relies on correct start_node/end_node on edges
   FOR error, id1, id2 IN
-    SELECT * FROM topology._ValidateTopologyEdgeLinking(toponame, bbox)
+    -- A long edge can intersect the box without either endpoint inside.
+    SELECT * FROM topology._ValidateTopologyEdgeLinking(toponame, bbox, '', true)
   LOOP
     RETURN NEXT;
     -- Only the signed link is used when walking rings. A stale absolute

@@ -813,3 +813,12 @@ SELECT 'negzero.sign', ST_X(ST_EndPoint(geom))::text FROM t_negzero.edge WHERE S
 SELECT 'negzero', * FROM topology.ValidateTopology('t_negzero');
 SELECT 'negzero.face', ST_AsText(topology.ST_GetFaceGeometry('t_negzero', 1));
 SELECT NULL FROM topology.DropTopology('t_negzero');
+
+-- A cell boundary crosses the edge, but neither endpoint is in the box.
+BEGIN;
+SELECT NULL FROM topology.CreateTopology('t_box_link');
+SELECT NULL FROM topology.TopoGeo_AddLineString('t_box_link', 'LINESTRING(0 0,10 0)');
+UPDATE t_box_link.edge_data SET next_left_edge = edge_id;
+SELECT 'box.link', * FROM topology.ValidateTopology('t_box_link', ST_MakeEnvelope(4,-1,6,1));
+SELECT 'box.away', count(*) FROM topology.ValidateTopology('t_box_link', ST_MakeEnvelope(4,2,6,3));
+ROLLBACK;
