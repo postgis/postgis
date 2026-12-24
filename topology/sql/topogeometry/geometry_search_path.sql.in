@@ -4,6 +4,7 @@
 DO $BODY$
 DECLARE
   postgis_schema name;
+  signature text;
 BEGIN
   SELECT n.nspname
     INTO STRICT postgis_schema
@@ -12,9 +13,22 @@ BEGIN
     JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace
     WHERE p.oid = 'topology.Geometry(topology.TopoGeometry)'::pg_catalog.regprocedure;
 
-  EXECUTE pg_catalog.format(
-    'ALTER FUNCTION topology.Geometry(topology.TopoGeometry) SET search_path = pg_catalog, %I, pg_temp',
-    postgis_schema
-  );
+  FOREACH signature IN ARRAY ARRAY[
+    'Geometry(topology.TopoGeometry)',
+    '_Geometry(topology.TopoGeometry)',
+    '_intersects_bbox(%1$I.geometry, %1$I.geometry)',
+    '_topogeometry_overlaps_geom(topology.TopoGeometry, %1$I.geometry)',
+    '_geom_overlaps_topogeometry(%1$I.geometry, topology.TopoGeometry)',
+    'ST_Intersects(topology.TopoGeometry, %1$I.geometry)',
+    'ST_Intersects(%1$I.geometry, topology.TopoGeometry)',
+    'ST_Intersects(topology.TopoGeometry, topology.TopoGeometry)',
+    'ST_Intersects(topology.TopoGeometry, text)',
+    'ST_Intersects(text, topology.TopoGeometry)'
+  ] LOOP
+    EXECUTE pg_catalog.format(
+      'ALTER FUNCTION topology.' || signature || ' SET search_path = pg_catalog, %1$I, pg_temp',
+      postgis_schema
+    );
+  END LOOP;
 END;
 $BODY$ LANGUAGE 'plpgsql';

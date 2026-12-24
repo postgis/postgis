@@ -161,6 +161,7 @@ TESTS += \
 	$(top_srcdir)/topology/test/regress/topogeometry_envelope.sql \
 	$(top_srcdir)/topology/test/regress/topogeometry_extent.sql \
 	$(top_srcdir)/topology/test/regress/topogeometry_overlap.sql \
+	$(top_srcdir)/topology/test/regress/topogeometry_intersects.sql \
 	$(top_srcdir)/topology/test/regress/topogeometry_srid.sql \
 	$(top_srcdir)/topology/test/regress/topogeometry_type.sql \
 	$(top_srcdir)/topology/test/regress/topojson.sql \

@@ -1,0 +1,46 @@
+t
+t
+t
+t
+t
+t
+t
+t
+t
+mixed|empty|f|f|f|f
+mixed|inside|t|t|t|t
+mixed|notch|t|t|f|f
+mixed|outside|f|f|f|f
+empty_or_null|empty|f|f|f|f|f
+empty_or_null|null|||||
+text|t|f|t|t
+collection|t|t|t|f|t
+named_args|t|t
+cross_topology|inside|t|t|t|t
+cross_topology|notch|t|t|f|f
+no_mbr|t|t
+stale_mbr|face has wrong mbr
+ERROR:  ST_Intersects: Operation on mixed SRID geometries (0 != 3857)
+ERROR:  ST_Intersects: Operation on mixed SRID geometries (3857 != 0)
+ERROR:  ST_Intersects: Operation on mixed SRID geometries (3857 != 0)
+ERROR:  ST_Intersects: Operation on mixed SRID geometries (0 != 3857)
+indexed_tg_geom|inside
+indexed_geom_tg|inside
+plans|t|t
+pick_once|t|1
+prepared|inside
+indexed_disjoint_srid|0
+ERROR:  ST_Intersects: Operation on mixed SRID geometries (3857 != 0)
+savepoint_plan|f
+prepared|notch
+join_create|notch
+before_move|POINT(20 20)
+cleared_not_taken|t|t|f
+writable_move|{notch}
+move_in_cte|t|POINT(7 7)|t|t|f
+clear_in_case|clear|f
+clear_in_case|keep|t
+valid_topology|0
+t
+t
+t

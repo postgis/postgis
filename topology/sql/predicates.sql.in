@@ -16,6 +16,9 @@
 --  Overloaded spatial predicates for TopoGeometry inputs
 --
 --   OPERATOR &&(TopoGeometry, TopoGeometry)
+--   OPERATOR &&(TopoGeometry, geometry) and its commutator
+--   FUNCTION ST_Intersects(TopoGeometry, TopoGeometry)
+--   FUNCTION ST_Intersects(TopoGeometry, geometry or text) in either order
 --   FUNCTION overlaps(TopoGeometry, TopoGeometry)
 --   FUNCTION intersects(TopoGeometry, TopoGeometry)
 --   FUNCTION InteriorsIntersect(TopoGeometry, TopoGeometry)
@@ -55,14 +58,21 @@ END;
 $$ LANGUAGE plpgsql STABLE STRICT;
 --} _stats_bbox(TopoGeometry)
 
+-- Read both sets of primitives on one snapshot, like Envelope.
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology._overlaps(tg1 topology.TopoGeometry, tg2 topology.TopoGeometry)
+  RETURNS bool
+  AS 'MODULE_PATHNAME', 'TopoGeometry_overlaps'
+  LANGUAGE 'c' STABLE STRICT;
+
 --{
 -- overlaps(TopoGeometry, TopoGeometry)
 --
 -- Availability: 3.8.0
 CREATE OR REPLACE FUNCTION topology.overlaps(tg1 topology.TopoGeometry, tg2 topology.TopoGeometry)
   RETURNS bool
-  AS 'MODULE_PATHNAME', 'TopoGeometry_overlaps'
-  LANGUAGE 'c' STABLE STRICT;
+AS $$ SELECT topology._overlaps($1, $2) $$
+LANGUAGE SQL VOLATILE STRICT SET search_path = pg_catalog, pg_temp;
 --} overlaps(TopoGeometry, TopoGeometry)
 
 --{
@@ -79,6 +89,118 @@ CREATE OPERATOR topology.&& (
   JOIN = pg_catalog.contjoinsel
 );
 --} &&(TopoGeometry, TopoGeometry)
+
+-- The public predicates take a fresh snapshot after argument evaluation,
+-- just like Envelope. The STABLE box and geometry readers share it.
+-- geometry_search_path.sql.in binds the PostGIS schema and prevents
+-- inlining across this snapshot boundary.
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology._predicate_bbox(tg topology.TopoGeometry)
+  RETURNS geometry
+  AS 'MODULE_PATHNAME', 'TopoGeometry_predicate_bbox'
+  LANGUAGE 'c' STABLE STRICT;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology._index_bbox(tg topology.TopoGeometry)
+  RETURNS geometry
+  AS 'MODULE_PATHNAME', 'TopoGeometry_index_bbox'
+  LANGUAGE 'c' STABLE STRICT;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology._topogeometry_overlaps_geom(tg topology.TopoGeometry, geom geometry)
+  RETURNS boolean
+AS $$ SELECT topology._predicate_bbox($1) && $2 $$
+LANGUAGE SQL VOLATILE STRICT;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology._geom_overlaps_topogeometry(geom geometry, tg topology.TopoGeometry)
+  RETURNS boolean
+AS $$ SELECT $1 && topology._predicate_bbox($2) $$
+LANGUAGE SQL VOLATILE STRICT;
+
+-- Availability: 3.8.0
+CREATE OPERATOR topology.&& (
+  LEFTARG = topology.TopoGeometry,
+  RIGHTARG = geometry,
+  PROCEDURE = topology._topogeometry_overlaps_geom,
+  COMMUTATOR = OPERATOR(topology.&&),
+  RESTRICT = pg_catalog.contsel,
+  JOIN = pg_catalog.contjoinsel
+);
+
+-- Availability: 3.8.0
+CREATE OPERATOR topology.&& (
+  LEFTARG = geometry,
+  RIGHTARG = topology.TopoGeometry,
+  PROCEDURE = topology._geom_overlaps_topogeometry,
+  COMMUTATOR = OPERATOR(topology.&&),
+  RESTRICT = pg_catalog.contsel,
+  JOIN = pg_catalog.contjoinsel
+);
+
+-- Check SRIDs before rejecting empty and disjoint inputs.
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology._intersects_bbox(geom1 geometry, geom2 geometry)
+  RETURNS boolean
+AS $$
+DECLARE
+  srid1 integer := ST_SRID(geom1);
+  srid2 integer := ST_SRID(geom2);
+BEGIN
+  IF srid1 <> srid2 THEN
+    RAISE EXCEPTION 'ST_Intersects: Operation on mixed SRID geometries (% != %)', srid1, srid2;
+  END IF;
+  RETURN geom1 && geom2;
+END;
+$$ LANGUAGE plpgsql IMMUTABLE STRICT;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology._topogeometry_index_supportfn(internal)
+  RETURNS internal
+  AS 'MODULE_PATHNAME', 'TopoGeometry_index_supportfn'
+  LANGUAGE 'c' STABLE STRICT;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology.ST_Intersects(tg topology.TopoGeometry, geom geometry)
+  RETURNS boolean
+  SUPPORT topology._topogeometry_index_supportfn
+AS $$
+  SELECT CASE WHEN topology._intersects_bbox(topology._predicate_bbox($1), $2)
+              THEN ST_Intersects(topology._Geometry($1), $2) ELSE false END
+$$
+LANGUAGE SQL VOLATILE STRICT;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology.ST_Intersects(geom1 geometry, tg2 topology.TopoGeometry)
+  RETURNS boolean
+  SUPPORT topology._topogeometry_index_supportfn
+AS $$
+  SELECT CASE WHEN topology._intersects_bbox($1, topology._predicate_bbox($2))
+              THEN ST_Intersects($1, topology._Geometry($2)) ELSE false END
+$$
+LANGUAGE SQL VOLATILE STRICT;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology.ST_Intersects(tg1 topology.TopoGeometry, tg2 topology.TopoGeometry)
+  RETURNS boolean
+AS $$
+  SELECT CASE WHEN topology._intersects_bbox(topology._predicate_bbox($1), topology._predicate_bbox($2))
+              THEN ST_Intersects(topology._Geometry($1), topology._Geometry($2)) ELSE false END
+$$
+LANGUAGE SQL VOLATILE STRICT;
+
+-- Resolve untyped WKT/EWKT and NULL next to a TopoGeometry.
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology.ST_Intersects(tg1 topology.TopoGeometry, wkt2 text)
+  RETURNS boolean
+AS $$ SELECT topology.ST_Intersects($1, $2::geometry) $$
+LANGUAGE SQL VOLATILE STRICT;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology.ST_Intersects(wkt1 text, tg2 topology.TopoGeometry)
+  RETURNS boolean
+AS $$ SELECT topology.ST_Intersects($1::geometry, $2) $$
+LANGUAGE SQL VOLATILE STRICT;
 
 --{
 -- intersects(TopoGeometry, TopoGeometry)
