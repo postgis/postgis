@@ -500,6 +500,44 @@ test_cleanup_tolerance(void)
 }
 
 static void
+test_snap_segment_preserves_ordinates(void)
+{
+	const struct {
+		const char *input;
+		const char *expected;
+	} fixtures[] = {
+	    {"LINESTRING Z (0 0 11, 0.5 0 22)", "LINESTRING Z (0.125 0.125 11, 0.625 0.125 22)"},
+	    {"LINESTRING M (0 0 33, 0.5 0 44)", "LINESTRING M (0.125 0.125 33, 0.625 0.125 44)"},
+	    {"LINESTRING ZM (0 0 11 33, 0.5 0 22 44)", "LINESTRING ZM (0.125 0.125 11 33, 0.625 0.125 22 44)"}};
+	LWGEOM *target = lwgeom_from_wkt("LINESTRING ZM (0.125 0.125 91 92, 0.625 0.125 93 94)", LW_PARSER_CHECK_ALL);
+	LWT_ISO_EDGE edge = {.geom = lwgeom_as_lwline(target)};
+	LWT_ISO_EDGE *edges[] = {&edge};
+	const LWT_ADDLINE_NEARBY_STATE state = {.nearbyedgecount = 1, .nearby_edges = edges};
+
+	for (uint32_t i = 0; i < sizeof(fixtures) / sizeof(fixtures[0]); i++)
+	{
+		LWGEOM *input = lwgeom_from_wkt(fixtures[i].input, LW_PARSER_CHECK_ALL);
+		LWGEOM *original = lwgeom_clone_deep(input);
+		LWGEOM *expected = lwgeom_from_wkt(fixtures[i].expected, LW_PARSER_CHECK_ALL);
+		LWGEOM *candidate;
+
+		CU_ASSERT_TRUE(_lwt_SnapSegmentToVertices(lwgeom_as_lwline(input), &state, 1.0, &candidate));
+		CU_ASSERT_TRUE(candidate && lwgeom_same(candidate, expected));
+		CU_ASSERT_TRUE(lwgeom_same(input, original));
+		lwgeom_free(candidate);
+		lwgeom_free(expected);
+		lwgeom_free(original);
+		lwgeom_free(input);
+	}
+	LWGEOM *trial;
+	lwgeom_request_interrupt();
+	CU_ASSERT_FALSE(_lwt_SnapSegmentToVertices(edge.geom, &state, 1.0, &trial));
+	lwgeom_cancel_interrupt();
+	CU_ASSERT_PTR_NULL(trial);
+	lwgeom_free(target);
+}
+
+static void
 test_robust_point_in_ring(void)
 {
 	LWLINE *ring = lwgeom_as_lwline(lwgeom_from_wkt(
@@ -718,6 +756,7 @@ topo_internal_suite_setup(void)
 	PG_ADD_TEST(suite, test_contact_attachment_status);
 	PG_ADD_TEST(suite, test_cleanup_tolerance);
 	PG_ADD_TEST(suite, test_component_cleanup_certificate);
+	PG_ADD_TEST(suite, test_snap_segment_preserves_ordinates);
 	PG_ADD_TEST(suite, test_robust_point_in_ring);
 	PG_ADD_TEST(suite, test_orient_lines_from_reference);
 }

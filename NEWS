@@ -611,6 +611,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
+ - GT-1691, [topology] Keep segment endpoint contacts when whole-edge
+          snapping exceeds tolerance in TopoGeo_AddLineString (Darafei
+          Praliaskouski)
  - GT-1687, [topology] Fix ST_RemoveIsoEdge allowing removal of edges
           referenced with negative orientation by TopoGeometry objects
           (Darafei Praliaskouski)

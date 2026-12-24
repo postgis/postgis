@@ -18973,6 +18973,62 @@ _lwt_AddLineCollectNearbyEdges(LWT_ADDLINE_NEARBY_STATE *state,
 	return success && !interrupted;
 }
 
+/**
+ * A whole-edge snap can chain through vertices beyond tolerance. Move each
+ * end of a single segment directly to its nearest vertex, keeping its Z/M.
+ * Leave the trial NULL if nothing moves. Return false on interruption or error.
+ */
+static bool
+_lwt_SnapSegmentToVertices(const LWLINE *line, const LWT_ADDLINE_NEARBY_STATE *state, double tol, LWGEOM **trial)
+{
+	const POINT2D *src[2] = {getPoint2d_cp(line->points, 0), getPoint2d_cp(line->points, 1)};
+	const POINT2D *dest[2] = {src[0], src[1]};
+	double best[2] = {tol, tol};
+
+	*trial = NULL;
+	for (int i = 0; i < state->nearbyedgecount; i++)
+	{
+		const POINTARRAY *pa = state->nearby_edges[i]->geom->points;
+		for (uint32_t j = 0; j < pa->npoints; j++)
+		{
+			LW_ON_INTERRUPT(return false);
+			const POINT2D *v = getPoint2d_cp(pa, j);
+			const POINT2D *prev = j ? getPoint2d_cp(pa, j - 1) : NULL;
+			for (uint32_t end = 0; end < 2; end++)
+			{
+				/* Leave existing contacts for exact overlay, even inside a segment. */
+				if (prev && lwt_pt_in_extent(prev, v, src[end]) &&
+				    lwt_segment_side_robust(prev, v, src[end]) == 0)
+				{
+					best[end] = 0;
+					dest[end] = src[end];
+					continue;
+				}
+				const POINT2D *p = dest[end];
+				double d = distance2d_pt_pt(src[end], v);
+				if (d < best[end] ||
+				    (d == best[end] && d < tol && (v->x < p->x || (v->x == p->x && v->y < p->y))))
+				{
+					best[end] = d;
+					dest[end] = v;
+				}
+			}
+		}
+	}
+
+	/* Keep the closer contact (the start on a tie) instead of collapsing
+	 * the segment. A vertex already at an endpoint always wins. */
+	if (p2d_same(dest[0], dest[1]))
+	{
+		uint32_t keep = best[0] <= best[1] ? 0 : 1;
+		dest[1 - keep] = src[1 - keep];
+	}
+	if (p2d_same(dest[0], src[0]) && p2d_same(dest[1], src[1]))
+		return true;
+	*trial = lwline_as_lwgeom(_lwt_SnapLineEndpointsToNodes(line, true, dest[0], true, dest[1], false));
+	return !!*trial;
+}
+
 static bool
 _lwt_LineNodingScaleSupported(const LWGEOM *geom)
 {
@@ -19759,6 +19815,18 @@ _lwt_AddLine(LWT_TOPOLOGY *topo,
 					accepted++;
 				}
 				lwfree(targets);
+				if (!accepted && !automatic && !snapExistingEdges && !input_was_closed &&
+				    line->points->npoints == 2 && load.state.nearbyedgecount)
+				{
+					LWGEOM *retry;
+					if (!_lwt_SnapSegmentToVertices(line, &load.state, snapTol, &retry))
+						return _lwt_FinishAddLine(&load, NULL);
+					if (retry &&
+					    _lwt_LineworkWithinTolerance(input, retry, tol, maxSnapSegmentPairs))
+						load.noded = retry;
+					else if (retry)
+						lwgeom_free(retry);
+				}
 				if (load.noded != beforeSnap)
 				{
 					partial_snap = !lwgeom_same(load.noded, input);
