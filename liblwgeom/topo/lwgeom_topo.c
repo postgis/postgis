@@ -11084,6 +11084,7 @@ _lwt_UpdateCollapsedEdgeNeighbour(LWT_TOPOLOGY *topo, const LWT_ISO_EDGE *update
 typedef struct {
 	int split_faces;
 	LWT_EdgeHistory *history;
+	bool nearest_only; /* Repair a line endpoint without co-snapping other edges. */
 } LWT_SnapContext;
 
 typedef struct {
@@ -13140,6 +13141,8 @@ _lwt_SplitAllEdgesToNewNode(LWT_TOPOLOGY *topo,
 
 	num = j;
 	qsort(sorted, num, sizeof(scored_edge), compare_scored_edge);
+	if (snap->nearest_only)
+		num = 1;
 	LWT_ISO_EDGE *participants = lwalloc(sizeof(*participants) * num);
 	for (uint64_t i = 0; i < num; ++i)
 		participants[i] = *sorted[i].edge;
@@ -13364,6 +13367,11 @@ _lwt_AddPoint(LWT_TOPOLOGY *topo,
 	LWDEBUGF(1, "New point is within %.15g units of %" PRIu64 " edges", edgeTol, num);
 	if (num && edges)
 	{
+		/* At explicit zero, a cluster of nearby edges is ambiguous.
+		 * Only split at the endpoint itself. Keep the single-edge
+		 * rounding repair for an unambiguous projection. */
+		if (num > 1 && snap->nearest_only && nodeTol == 0.0)
+			edgeTol = 0.0;
 		id = _lwt_SplitAllEdgesToNewNode(
 		    topo, edges, num, point, edgeTol, use_point_z, preOverlayCrossing, snap, moved, numSplitEdges);
 		_lwt_release_edges(edges, num);
@@ -13635,12 +13643,28 @@ _lwt_NodedEndpointsFree(_lwt_NodedEndpoints *seen)
 	seen->capacity = 0;
 }
 
+/* The rounded crossing can put one of the two input pieces across
+ * a neighbour missed by the original segment (#5930). */
+static bool
+_lwt_RoundedSplitHitsEdge(const POINT2D *a, const POINT2D *pt, const POINT2D *b, const POINTARRAY *edge)
+{
+	for (uint32_t i = 1; i < edge->npoints; ++i)
+	{
+		const POINT2D *p = getPoint2d_cp(edge, i - 1);
+		const POINT2D *q = getPoint2d_cp(edge, i);
+		POINT2D tmp;
+		if (lwt_segment_intersection_exact(a, pt, p, q, &tmp) != LWSEG_INTERSECT_NONE ||
+		    lwt_segment_intersection_exact(pt, b, p, q, &tmp) != LWSEG_INTERSECT_NONE)
+			return true;
+	}
+	return false;
+}
+
 /*
  * Add a noded endpoint that GEOS may have computed with drift relative to
  * the input segment it lies on, by splitting crossing edges within maxTol
- * of the endpoint.  This repair is limited to source crossings; the separate
- * crossing-corner noder also considers nearby non-crossing segments when it
- * checks the rounded output.  Returns
+ * of the endpoint. Include neighbours hit by a rounded half of that
+ * segment, but only a source crossing can establish a repair radius. Returns
  * the node id, -1 on error, or 0 when this repair does not apply (the
  * caller then adds the point with its local tolerance).
  *
@@ -13730,8 +13754,8 @@ _lwt_AddCrossingPoint(LWT_TOPOLOGY *topo,
 	segline = lwline_construct(0, NULL, segpa);
 
 	/*
-	 * Keep only the edges that cross this input segment and, of those, the
-	 * closest ones: a farther crossing edge belongs to another crossing.
+	 * Use the closest source crossing to bound the repair radius. A
+	 * farther crossing edge belongs to another crossing.
 	 */
 	dist = lwalloc(sizeof(double) * num);
 	for (uint64_t i = 0; i < num; ++i)
@@ -13739,14 +13763,22 @@ _lwt_AddCrossingPoint(LWT_TOPOLOGY *topo,
 		/* Use the same projection distance for membership and split order. */
 		ptarray_closest_segment_2d(edges[i].geom->points, pt, &dist[i]);
 		if (lwgeom_mindistance2d(lwline_as_lwgeom(edges[i].geom), lwline_as_lwgeom(segline)) > 0)
+		{
+			/* Distance alone does not make this edge a participant. */
+			if (!_lwt_RoundedSplitHitsEdge(getPoint2d_cp(inputPoints, segment - 1),
+						       pt,
+						       getPoint2d_cp(inputPoints, segment),
+						       edges[i].geom->points))
+				dist[i] = -1;
 			continue;
+		}
 		if (best < 0 || dist[i] < best)
 			best = dist[i];
 	}
 	lwline_free(segline);
 	for (uint64_t i = 0; best >= 0 && i < num; ++i)
 	{
-		if (dist[i] > best + localTol)
+		if (dist[i] < 0 || dist[i] > best + localTol)
 			continue;
 		if (found != i)
 		{
@@ -13933,7 +13965,7 @@ _lwt_AddLineEndpointRepairBudget(const POINTARRAY *points,
  * get a radius scaled by the input segment they lie on, because GEOS
  * intersection drift follows the segment coordinates, not the (possibly
  * near-zero) intersection coordinates.  That wider radius is only given to
- * the existing edges crossing that input segment (_lwt_AddCrossingPoint),
+ * the edges hit by that segment or its rounded halves (_lwt_AddCrossingPoint),
  * never to the general node and edge search, and only when
  * the endpoint does not exactly touch an existing node or edge: an exact
  * contact is already correct and must not be traded for a nearby node or
@@ -14481,6 +14513,7 @@ static LWT_ELEMID
 _lwt_SplitEdgeAtContactSegment(LWT_TOPOLOGY *topo,
 			       const LWT_NodedContact *contact,
 			       double localTol,
+			       bool exact_only,
 			       LWT_EdgeHistory *history,
 			       int *num_new_edges,
 			       bool *changed)
@@ -14496,6 +14529,20 @@ _lwt_SplitEdgeAtContactSegment(LWT_TOPOLOGY *topo,
 	fetch_ret = _lwt_FetchContactEdge(topo, contact, history, &oldedge, &target_seg);
 	if (fetch_ret <= 0)
 		return fetch_ret < 0 ? -1 : 0;
+
+	/* A neighbouring edge is within the repair radius. Accept just the
+	 * specified crossing, with no displacement on either input. */
+	if (exact_only)
+	{
+		const POINTARRAY *pa = oldedge->geom->points;
+		if (target_seg >= pa->npoints - 1 || !lwt_pt_on_segment_exact(getPoint2d_cp(pa, target_seg),
+									      getPoint2d_cp(pa, target_seg + 1),
+									      &contact->coord))
+		{
+			_lwt_release_edges(oldedge, 1);
+			return 0;
+		}
+	}
 
 	pt4d = (POINT4D){contact->coord.x, contact->coord.y, 0.0, 0.0};
 
@@ -14540,7 +14587,8 @@ _lwt_SplitEdgeAtContactSegment(LWT_TOPOLOGY *topo,
 		    _lwt_SplitLineAtSegmentPoint(oldedge->geom, &pt4d, target_seg, localTol, &snapped_node_pt);
 		if (split_col)
 		{
-			new_nid = _lwt_ApplyContactSplit(topo, oldedge, snapped_node_pt, split_col, history);
+			if (!exact_only || P2D_SAME_STRICT(&contact->coord, getPoint2d_cp(snapped_node_pt->point, 0)))
+				new_nid = _lwt_ApplyContactSplit(topo, oldedge, snapped_node_pt, split_col, history);
 			lwpoint_free(snapped_node_pt);
 			lwcollection_free(split_col);
 		}
@@ -15897,7 +15945,7 @@ _lwt_ResplitAgainstTopology(LWT_TOPOLOGY *topo,
 						continue;
 
 					LWT_ELEMID node = _lwt_SplitEdgeAtContactSegment(
-					    topo, contact, 0.0, snap->history, num_new_edges, &topology_changed);
+					    topo, contact, 0.0, false, snap->history, num_new_edges, &topology_changed);
 					err = node < 0;
 					if (topology_changed)
 						contact->resolved_node = node;
@@ -16293,6 +16341,7 @@ _lwt_AddLineEdge_split(LWT_TOPOLOGY *topo,
 
 			LWT_ELEMID resolved_nid = seen_nid;
 			bool multi_edge_cluster = false;
+			bool exact_contact = false;
 			if (!resolved_nid)
 			{
 				uint64_t ncluster = 0;
@@ -16309,7 +16358,19 @@ _lwt_AddLineEdge_split(LWT_TOPOLOGY *topo,
 					return res;
 				}
 				if (ncluster > 1)
-					multi_edge_cluster = true;
+				{
+					/* A single exactly representable proper crossing has its own
+					 * contact, even if another edge is within the repair radius.
+					 * Check the current target segment again after resolving its
+					 * history. Keep rounded and joint contacts on the co-snap path. */
+					exact_contact =
+					    head->is_proper_cross && head->next_same_pt < 0 &&
+					    P2D_SAME_STRICT(&head->coord, pt) &&
+					    lwt_pt_on_segment_exact(getPoint2d_cp(inputPoints, segment[end] - 1),
+								    getPoint2d_cp(inputPoints, segment[end]),
+								    pt);
+					multi_edge_cluster = !exact_contact;
+				}
 			}
 
 			bool contactChanged = false;
@@ -16326,13 +16387,14 @@ _lwt_AddLineEdge_split(LWT_TOPOLOGY *topo,
 				{
 					int rsplits = 0;
 					bool rchanged = false;
-					LWT_ELEMID rnid =
-					    _lwt_SplitEdgeAtContactSegment(topo,
-									   c,
-									   keep_distinct ? 0.0 : localTol[end],
-									   snap->history,
-									   &rsplits,
-									   &rchanged);
+					LWT_ELEMID rnid = _lwt_SplitEdgeAtContactSegment(
+					    topo,
+					    c,
+					    (keep_distinct || exact_contact) ? 0.0 : localTol[end],
+					    exact_contact,
+					    snap->history,
+					    &rsplits,
+					    &rchanged);
 					if (rnid < 0)
 					{
 						err_ret = -1;
@@ -16435,8 +16497,13 @@ _lwt_AddLineEdge_split(LWT_TOPOLOGY *topo,
 		if (!nid[end])
 		{
 			nodeTol = keep_distinct || exactNodeSnap[end] ? 0.0 : localTol[end];
+			/* A line endpoint (including one already projected during overlay)
+			 * may attach to the nearest edge. Proximity alone does not make
+			 * other edges participants in this split. */
+			LWT_SnapContext endpoint = *snap;
+			endpoint.nearest_only = cidx < 0;
 			nid[end] = _lwt_AddPoint(
-			    topo, point, nodeTol, localTol[end], snap, false, NULL, &mm, &pointSplitEdges);
+			    topo, point, nodeTol, localTol[end], &endpoint, false, NULL, &mm, &pointSplitEdges);
 		}
 		lwpoint_free(point);
 		if (nid[end] == -1)
@@ -19087,7 +19154,7 @@ _lwt_AddLine(LWT_TOPOLOGY *topo,
 	uint32_t ngeoms;
 	LWGEOM *tmp;
 	LWT_AddLineState load = {0};
-	const LWT_SnapContext snap = {handleFaceSplit, &load.history};
+	const LWT_SnapContext snap = {.split_faces = handleFaceSplit, .history = &load.history};
 	LWCOLLECTION *col;
 	LWT_ELEMID *ids;
 	uint64_t num;
