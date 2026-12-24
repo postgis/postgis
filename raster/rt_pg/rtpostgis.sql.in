@@ -3599,155 +3599,23 @@ CREATE OR REPLACE FUNCTION _st_convertarray4ma(value double precision[][])
 	END;
 	$$ LANGUAGE 'plpgsql' IMMUTABLE STRICT PARALLEL SAFE;
 
+-- Changed: 3.8.0 - implemented in C
 CREATE OR REPLACE FUNCTION st_max4ma(value double precision[][][], pos integer[][], VARIADIC userargs text[] DEFAULT NULL)
 	RETURNS double precision
-	AS $$
-	DECLARE
-		_value double precision[][][];
-		max double precision;
-		x int;
-		y int;
-		z int;
-		ndims int;
-	BEGIN
-		max := '-Infinity'::double precision;
+	AS 'MODULE_PATHNAME', 'RASTER_max4ma'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
 
-		ndims := array_ndims(value);
-		-- add a third dimension if 2-dimension
-		IF ndims = 2 THEN
-			_value := @extschema@._ST_convertarray4ma(value);
-		ELSEIF ndims != 3 THEN
-			RAISE EXCEPTION 'First parameter of function must be a 3-dimension array';
-		ELSE
-			_value := value;
-		END IF;
-
-		-- raster
-		FOR z IN array_lower(_value, 1)..array_upper(_value, 1) LOOP
-			-- row
-			FOR y IN array_lower(_value, 2)..array_upper(_value, 2) LOOP
-				-- column
-				FOR x IN array_lower(_value, 3)..array_upper(_value, 3) LOOP
-					IF _value[z][y][x] IS NULL THEN
-						IF array_length(userargs, 1) > 0 THEN
-							_value[z][y][x] = userargs[array_lower(userargs, 1)]::double precision;
-						ELSE
-							CONTINUE;
-						END IF;
-					END IF;
-
-					IF _value[z][y][x] > max THEN
-						max := _value[z][y][x];
-					END IF;
-				END LOOP;
-			END LOOP;
-		END LOOP;
-
-		IF max = '-Infinity'::double precision THEN
-			RETURN NULL;
-		END IF;
-
-		RETURN max;
-	END;
-	$$ LANGUAGE 'plpgsql' IMMUTABLE PARALLEL SAFE;
-
+-- Changed: 3.8.0 - implemented in C
 CREATE OR REPLACE FUNCTION st_min4ma(value double precision[][][], pos integer[][], VARIADIC userargs text[] DEFAULT NULL)
 	RETURNS double precision
-	AS $$
-	DECLARE
-		_value double precision[][][];
-		min double precision;
-		x int;
-		y int;
-		z int;
-		ndims int;
-	BEGIN
-		min := 'Infinity'::double precision;
+	AS 'MODULE_PATHNAME', 'RASTER_min4ma'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
 
-		ndims := array_ndims(value);
-		-- add a third dimension if 2-dimension
-		IF ndims = 2 THEN
-			_value := @extschema@._ST_convertarray4ma(value);
-		ELSEIF ndims != 3 THEN
-			RAISE EXCEPTION 'First parameter of function must be a 3-dimension array';
-		ELSE
-			_value := value;
-		END IF;
-
-		-- raster
-		FOR z IN array_lower(_value, 1)..array_upper(_value, 1) LOOP
-			-- row
-			FOR y IN array_lower(_value, 2)..array_upper(_value, 2) LOOP
-				-- column
-				FOR x IN array_lower(_value, 3)..array_upper(_value, 3) LOOP
-					IF _value[z][y][x] IS NULL THEN
-						IF array_length(userargs, 1) > 0 THEN
-							_value[z][y][x] = userargs[array_lower(userargs, 1)]::double precision;
-						ELSE
-							CONTINUE;
-						END IF;
-					END IF;
-
-					IF _value[z][y][x] < min THEN
-						min := _value[z][y][x];
-					END IF;
-				END LOOP;
-			END LOOP;
-		END LOOP;
-
-		IF min = 'Infinity'::double precision THEN
-			RETURN NULL;
-		END IF;
-
-		RETURN min;
-	END;
-	$$ LANGUAGE 'plpgsql' IMMUTABLE PARALLEL SAFE;
-
+-- Changed: 3.8.0 - implemented in C
 CREATE OR REPLACE FUNCTION st_sum4ma(value double precision[][][], pos integer[][], VARIADIC userargs text[] DEFAULT NULL)
 	RETURNS double precision
-	AS $$
-	DECLARE
-		_value double precision[][][];
-		sum double precision;
-		x int;
-		y int;
-		z int;
-		ndims int;
-	BEGIN
-		sum := 0;
-
-		ndims := array_ndims(value);
-		-- add a third dimension if 2-dimension
-		IF ndims = 2 THEN
-			_value := @extschema@._ST_convertarray4ma(value);
-		ELSEIF ndims != 3 THEN
-			RAISE EXCEPTION 'First parameter of function must be a 3-dimension array';
-		ELSE
-			_value := value;
-		END IF;
-
-		-- raster
-		FOR z IN array_lower(_value, 1)..array_upper(_value, 1) LOOP
-			-- row
-			FOR y IN array_lower(_value, 2)..array_upper(_value, 2) LOOP
-				-- column
-				FOR x IN array_lower(_value, 3)..array_upper(_value, 3) LOOP
-					IF _value[z][y][x] IS NULL THEN
-						IF array_length(userargs, 1) > 0 THEN
-							_value[z][y][x] = userargs[array_lower(userargs, 1)]::double precision;
-						ELSE
-							CONTINUE;
-						END IF;
-					END IF;
-
-					sum := sum + _value[z][y][x];
-				END LOOP;
-			END LOOP;
-		END LOOP;
-
-		RETURN sum;
-	END;
-	$$ LANGUAGE 'plpgsql' IMMUTABLE PARALLEL SAFE;
+	AS 'MODULE_PATHNAME', 'RASTER_sum4ma_3d'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
 
 -- Availability: 3.8.0
 CREATE OR REPLACE FUNCTION st_convolution(
@@ -3791,125 +3659,29 @@ CREATE OR REPLACE FUNCTION ST_Blur(
 	AS 'MODULE_PATHNAME', 'RASTER_blur'
 	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE _COST_HIGH;
 
+-- Changed: 3.8.0 - implemented in C
 CREATE OR REPLACE FUNCTION st_mean4ma(value double precision[][][], pos integer[][], VARIADIC userargs text[] DEFAULT NULL)
 	RETURNS double precision
-	AS $$
-	DECLARE
-		_value double precision[][][];
-		sum double precision;
-		count int;
-		x int;
-		y int;
-		z int;
-		ndims int;
-	BEGIN
-		sum := 0;
-		count := 0;
+	AS 'MODULE_PATHNAME', 'RASTER_mean4ma'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
 
-		ndims := array_ndims(value);
-		-- add a third dimension if 2-dimension
-		IF ndims = 2 THEN
-			_value := @extschema@._ST_convertarray4ma(value);
-		ELSEIF ndims != 3 THEN
-			RAISE EXCEPTION 'First parameter of function must be a 3-dimension array';
-		ELSE
-			_value := value;
-		END IF;
-
-		-- raster
-		FOR z IN array_lower(_value, 1)..array_upper(_value, 1) LOOP
-			-- row
-			FOR y IN array_lower(_value, 2)..array_upper(_value, 2) LOOP
-				-- column
-				FOR x IN array_lower(_value, 3)..array_upper(_value, 3) LOOP
-					IF _value[z][y][x] IS NULL THEN
-						IF array_length(userargs, 1) > 0 THEN
-							_value[z][y][x] = userargs[array_lower(userargs, 1)]::double precision;
-						ELSE
-							CONTINUE;
-						END IF;
-					END IF;
-
-					sum := sum + _value[z][y][x];
-					count := count + 1;
-				END LOOP;
-			END LOOP;
-		END LOOP;
-
-		IF count < 1 THEN
-			RETURN NULL;
-		END IF;
-
-		RETURN sum / count::double precision;
-	END;
-	$$ LANGUAGE 'plpgsql' IMMUTABLE PARALLEL SAFE;
-
+-- Changed: 3.8.0 - implemented in C
 CREATE OR REPLACE FUNCTION st_range4ma(value double precision[][][], pos integer[][], VARIADIC userargs text[] DEFAULT NULL)
 	RETURNS double precision
-	AS $$
-	DECLARE
-		_value double precision[][][];
-		min double precision;
-		max double precision;
-		x int;
-		y int;
-		z int;
-		ndims int;
-	BEGIN
-		min := 'Infinity'::double precision;
-		max := '-Infinity'::double precision;
+	AS 'MODULE_PATHNAME', 'RASTER_range4ma'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
 
-		ndims := array_ndims(value);
-		-- add a third dimension if 2-dimension
-		IF ndims = 2 THEN
-			_value := @extschema@._ST_convertarray4ma(value);
-		ELSEIF ndims != 3 THEN
-			RAISE EXCEPTION 'First parameter of function must be a 3-dimension array';
-		ELSE
-			_value := value;
-		END IF;
-
-		-- raster
-		FOR z IN array_lower(_value, 1)..array_upper(_value, 1) LOOP
-			-- row
-			FOR y IN array_lower(_value, 2)..array_upper(_value, 2) LOOP
-				-- column
-				FOR x IN array_lower(_value, 3)..array_upper(_value, 3) LOOP
-					IF _value[z][y][x] IS NULL THEN
-						IF array_length(userargs, 1) > 0 THEN
-							_value[z][y][x] = userargs[array_lower(userargs, 1)]::double precision;
-						ELSE
-							CONTINUE;
-						END IF;
-					END IF;
-
-					IF _value[z][y][x] < min THEN
-						min := _value[z][y][x];
-					END IF;
-					IF _value[z][y][x] > max THEN
-						max := _value[z][y][x];
-					END IF;
-				END LOOP;
-			END LOOP;
-		END LOOP;
-
-		IF max = '-Infinity'::double precision OR min = 'Infinity'::double precision THEN
-			RETURN NULL;
-		END IF;
-
-		RETURN max - min;
-	END;
-	$$ LANGUAGE 'plpgsql' IMMUTABLE PARALLEL SAFE;
-
+-- Changed: 3.8.0 - implemented in C
 CREATE OR REPLACE FUNCTION st_distinct4ma(value double precision[][][], pos integer[][], VARIADIC userargs text[] DEFAULT NULL)
 	RETURNS double precision
-	AS $$ SELECT COUNT(DISTINCT unnest)::double precision FROM unnest($1) $$
-	LANGUAGE 'sql' IMMUTABLE PARALLEL SAFE;
+	AS 'MODULE_PATHNAME', 'RASTER_distinct4ma'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
 
+-- Changed: 3.8.0 - implemented in C
 CREATE OR REPLACE FUNCTION st_stddev4ma(value double precision[][][], pos integer[][], VARIADIC userargs text[] DEFAULT NULL)
 	RETURNS double precision
-	AS $$ SELECT stddev(unnest) FROM unnest($1) $$
-	LANGUAGE 'sql' IMMUTABLE PARALLEL SAFE;
+	AS 'MODULE_PATHNAME', 'RASTER_stddev4ma'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE;
 
 -----------------------------------------------------------------------
 -- Focal-statistics mask helpers

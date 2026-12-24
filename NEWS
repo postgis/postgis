@@ -380,6 +380,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Performance *
 
+ - #1058, GT-1554, [raster] Add rt_raster_pixel_op C callback driver and
+          move built-in st_*4ma callbacks to C (Darafei Praliaskouski)
  - GT-1692, [topology] Reuse SPI plans and batch edge updates in
           ST_RemEdgeModFace (Darafei Praliaskouski)
  - GT-1611, [raster] Avoid redundant ZLEVEL=9 and dual delta passes in

@@ -18,3 +18,38 @@ NOTICE:  table "raster_value_arrays" does not exist, skipping
 sum4ma.nodata|t|4|-4
 sum4ma.mode.no-null|6|6
 sum4ma.runtime-3d|21
+2d-bounds|13|1|28|7|12|3|4.000000
+3d-bounds|9|1|15|5|8|3|4.000000
+all-null-empty-args|||0|||0|
+all-null-replaced|13|13|26|13|0|0|
+both-infinities|inf|-inf|NaN|NaN|inf|2|NaN
+nan-and-zero|NaN|-0|NaN|NaN|NaN|2|NaN
+nan-only|NaN||NaN|NaN||1|NaN
+negative-infinity||-inf|-inf|-inf||1|NaN
+null-replacement|9|1|||8|3|4.000000
+positive-infinity|inf||inf|inf||1|NaN
+unused-invalid-arg|9|1|15|5|8|3|4.000000
+1d|3|4
+4d|3|4
+empty|0|
+null|0|
+ERROR:  First parameter of function must be a 3-dimension array
+ERROR:  First parameter of function must be a 3-dimension array
+ERROR:  First parameter of function must be a 3-dimension array
+ERROR:  First parameter of function must be a 3-dimension array
+ERROR:  First parameter of function must be a 3-dimension array
+ERROR:  First parameter of function must be a 3-dimension array
+ERROR:  First parameter of function must be a 3-dimension array
+ERROR:  First parameter of function must be a 3-dimension array
+ERROR:  invalid input syntax for type double precision: "invalid"
+distinct|{{1,1,1,0}}|{{2,2}}|{{1,2,1,1}}|{{1,2,1,1}}
+max|{{9,9,9,9}}|{{7,7}}|{{1,5,5,5}}|{{0,0.5,0,2.5}}
+mean|{{5,6,7,9}}|{{5,6}}|{{1,3,5,5}}|{{0,-4.75,0,2.5}}
+min|{{1,3,5,9}}|{{3,5}}|{{1,1,5,5}}|{{0,-10,0,2.5}}
+range|{{8,6,4,0}}|{{4,2}}|{{0,4,0,0}}|{{0,10.5,0,0}}
+stddev|{{NULL,NULL,NULL,NULL}}|{{2.82842712474619,1.4142135623731}}|{{NULL,2.82842712474619,NULL,NULL}}|{{NULL,7.42462120245875,NULL,NULL}}
+sum|{{10,12,14,18}}|{{10,12}}|{{1,6,5,5}}|{{0,-9.5,0,2.5}}
+32bf-tie|t|{{NULL}}
+missing-row|t
+ERROR:  RASTER_nMapAlgebra: Callback returned NULL but output raster has no NODATA value
+fmgr|{{NULL,3,NULL,5}}

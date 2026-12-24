@@ -2452,6 +2452,32 @@ bool rt_raster_grid_init(rt_iterator itrset,
 
 void rt_raster_grid_destroy(rt_raster_grid grid);
 
+/** Return false to abort. Missing samples have value zero and a true NODATA flag. */
+typedef bool (*rt_pixel_callback)(const double *vals,
+				  const bool *nodata,
+				  uint16_t count,
+				  uint32_t x,
+				  uint32_t y,
+				  void *userarg,
+				  double *out_val,
+				  bool *out_nodata);
+
+/**
+ * Apply a callback in row order at zero-based output coordinates. If the callback
+ * returns NODATA without a predefined marker, select one after writing all rows.
+ * The caller owns the result. Return false and set *rtnraster to NULL on error.
+ */
+bool rt_raster_pixel_op(rt_iterator itrset,
+			uint16_t itrcount,
+			rt_extenttype extenttype,
+			rt_raster customextent,
+			rt_pixtype pixtype,
+			uint8_t hasnodata,
+			double nodataval,
+			void *userarg,
+			rt_pixel_callback callback,
+			rt_raster *rtnraster);
+
 /**
  * Returns a new raster with up to four 8BUI bands (RGBA) from
  * applying a colormap to the user-specified band of the
