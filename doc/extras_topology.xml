@@ -7498,13 +7498,24 @@ Returns true if the 2D bounding boxes of two topogeometries overlap.
 
           <para>This assumes each stored <code>face.mbr</code> matches the envelope of its face geometry reconstructed from boundary edges. <xref linkend="ValidateTopology"/> checks that consistency for real faces.</para>
 
-          <para>The operator does not use a spatial index for TopoGeometry inputs.</para>
+          <para>In a read-only <literal>REPEATABLE READ</literal> or <literal>SERIALIZABLE</literal> transaction,
+          <code>&amp;&amp;</code> and <xref linkend="TG_ST_Intersects"/> can use a B-tree index on a column registered
+          with <xref linkend="AddTopoGeometryColumn"/>. The query uses the GiST indexes on live topology
+          primitives and the relation table to find candidate features, then rechecks the predicate.
+          The B-tree stores only TopoGeometry values, so editing a primitive leaves no cached box to update.</para>
 
         <para role="availability" conformance="3.8.0">Availability: 3.8.0 </para>
         </refsection>
 
         <refsection>
           <title>Examples</title>
+
+          <para>This example assumes a registered column <varname>tg</varname> with SRID 0 and <literal>topology</literal> in the search path.</para>
+          <programlisting language="sql" role="requires-external-state">CREATE INDEX ON features (tg);
+BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SELECT * FROM features WHERE tg &amp;&amp; ST_MakeEnvelope(0, 0, 10, 10);
+SELECT * FROM features WHERE ST_Intersects(tg, ST_MakeEnvelope(0, 0, 10, 10));
+COMMIT;</programlisting>
 
           <para>The following example uses the <varname>nei_topo</varname> table created in the <xref linkend="toTopoGeom"/> examples.</para>
           <programlisting language="sql" role="requires-external-state">SELECT topology.Overlaps(a.topo, b.topo),
@@ -7770,7 +7781,7 @@ WHERE a.gid = 1;</programlisting>
 
           <para>Returns true if the inputs share any point in 2D space. The function first compares bounding boxes using the same primitive bounds and <code>face.mbr</code> assumptions as <link linkend="TG_Overlaps">&amp;&amp;</link>. Only overlapping boxes require conversion to <type>geometry</type> and an exact <xref linkend="ST_Intersects"/> test.</para>
 
-          <para>In a read-only <literal>REPEATABLE READ</literal> or <literal>SERIALIZABLE</literal> transaction, either mixed argument order can use a 2D <literal>GiST</literal>, <literal>SP-GiST</literal>, or <literal>BRIN</literal> index on the <type>geometry</type> column. The index skips disjoint boxes and the function rechecks candidates.</para>
+          <para>In a read-only <literal>REPEATABLE READ</literal> or <literal>SERIALIZABLE</literal> transaction, the function can use a <link linkend="TG_Overlaps">B-tree on a registered TopoGeometry column</link>. Either mixed argument order can also use a 2D <literal>GiST</literal>, <literal>SP-GiST</literal>, or <literal>BRIN</literal> index on the <type>geometry</type> column. The function rechecks candidates.</para>
 
           <para>In other transactions a topology edit can move a feature outside its initial box during a scan. The function still checks the bounding boxes for each pair, but the planner cannot safely use a fixed box to exclude rows.</para>
 
