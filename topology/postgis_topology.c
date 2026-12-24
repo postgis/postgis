@@ -22,9 +22,14 @@
 #include "utils/memutils.h"  /* for transaction contexts */
 #include "utils/hsearch.h"   /* for HTAB */
 #include "utils/array.h"     /* for ArrayType */
+#include "utils/acl.h"
+#include "utils/fmgroids.h"
+#include "utils/rls.h"
 #include "utils/jsonb.h"
 #include "utils/typcache.h"  /* for lookup_rowtype_tupdesc */
 #include "catalog/namespace.h" /* for get_namespace_oid */
+#include "catalog/pg_am_d.h"
+#include "catalog/pg_operator_d.h"
 #include "catalog/pg_type.h"   /* for INT4OID, TEXTOID, REGCLASSOID */
 #include "lib/stringinfo.h"
 #include "access/htup_details.h" /* for heap_form_tuple() */
@@ -38,6 +43,7 @@
 #include "nodes/supportnodes.h"
 #include "optimizer/clauses.h"
 #include "optimizer/optimizer.h"
+#include "parser/parsetree.h"
 #include "parser/parse_func.h"
 #include "utils/syscache.h"      /* for GetSysCacheOid2 */
 #include "utils/guc.h"           /* for NewGUCNestLevel, set_config_option, AtEOXact_GUC */
@@ -10670,13 +10676,61 @@ topo_bbox_to_lwgeom(const GBOX *box, int32_t srid)
 	}
 }
 
+/* A row policy can depend on search_path or change between the index
+ * probe and the predicate. Require unrestricted reads on both sides. */
+static bool
+topo_index_readable(Oid relid)
+{
+	return OidIsValid(relid) && pg_class_aclcheck(relid, GetUserId(), ACL_SELECT) == ACLCHECK_OK &&
+	       check_enable_rls(relid, InvalidOid, true) == RLS_NONE;
+}
+
+static bool
+topo_index_sources(PlannerInfo *root, const char *toponame)
+{
+	const char *catalogs[] = {"topology", "layer", NULL};
+	const char *primitives[] = {"node", "edge_data", "face", "relation", NULL};
+	const char **tables = toponame ? primitives : catalogs;
+	Oid schema;
+
+	if (toponame && strlen(toponame) >= NAMEDATALEN)
+		return false;
+	schema = get_namespace_oid(toponame ? toponame : "topology", true);
+	if (!OidIsValid(schema) || !DatumGetBool(DirectFunctionCall3(has_schema_privilege_id_id,
+								     ObjectIdGetDatum(GetUserId()),
+								     ObjectIdGetDatum(schema),
+								     CStringGetTextDatum("USAGE"))))
+		return false;
+	for (; *tables; tables++)
+	{
+		Oid table = get_relname_relid(*tables, schema);
+		if (!topo_index_readable(table))
+			return false;
+		if (root)
+			root->glob->relationOids = list_append_unique_oid(root->glob->relationOids, table);
+	}
+	return true;
+}
+
+static const GBOX topo_index_world = {.xmin = -FLT_MAX, .ymin = -FLT_MAX, .xmax = FLT_MAX, .ymax = FLT_MAX};
+
+typedef enum
+{
+	TOPO_BBOX_STATS,
+	TOPO_BBOX_PREDICATE,
+	TOPO_BBOX_INDEX,
+	TOPO_BBOX_ENVELOPE
+} TopoBBoxUse;
+
 /*
  * Read all primitives on the caller's snapshot. Statistics need NULL for
  * empty features, while predicates need their SRID even for an empty box.
  */
 static Datum
-topo_bbox_geometry(FunctionCallInfo fcinfo, bool exact, bool null_on_empty)
+topo_bbox_geometry(FunctionCallInfo fcinfo, TopoBBoxUse use)
 {
+	const bool exact = use == TOPO_BBOX_ENVELOPE;
+	const bool null_on_empty = use == TOPO_BBOX_STATS;
 	HeapTupleHeader tg = PG_GETARG_HEAPTUPLEHEADER(0);
 	MemoryContext oldcontext = CurrentMemoryContext;
 	TopoBBoxCache *cache;
@@ -10711,7 +10765,13 @@ topo_bbox_geometry(FunctionCallInfo fcinfo, bool exact, bool null_on_empty)
 	topo_geom_extract_info(tg, &info);
 	cache = topo_bbox_get_cache(fcinfo);
 	topo_bbox_validate_meta(cache, &info, &topo_idx, &level);
-	has_box = topo_bbox_compute_from_meta(cache, topo_idx, level, &info, &box, exact);
+	if (use == TOPO_BBOX_INDEX && !topo_index_sources(NULL, cache->topos[topo_idx].name))
+	{
+		box = topo_index_world;
+		has_box = true;
+	}
+	else
+		has_box = topo_bbox_compute_from_meta(cache, topo_idx, level, &info, &box, exact);
 
 	if (!has_box && null_on_empty)
 	{
@@ -10743,13 +10803,13 @@ Datum TopoGeometry_bbox(PG_FUNCTION_ARGS);
 PG_FUNCTION_INFO_V1(TopoGeometry_bbox);
 Datum
 TopoGeometry_bbox(PG_FUNCTION_ARGS)
-{ return topo_bbox_geometry(fcinfo, false, true); }
+{ return topo_bbox_geometry(fcinfo, TOPO_BBOX_STATS); }
 
 Datum TopoGeometry_predicate_bbox(PG_FUNCTION_ARGS);
 PG_FUNCTION_INFO_V1(TopoGeometry_predicate_bbox);
 Datum
 TopoGeometry_predicate_bbox(PG_FUNCTION_ARGS)
-{ return topo_bbox_geometry(fcinfo, false, false); }
+{ return topo_bbox_geometry(fcinfo, TOPO_BBOX_PREDICATE); }
 
 /* A fixed scan key needs a read-only transaction snapshot. A cursor
  * can outlive a read-only savepoint in a writable transaction. */
@@ -10762,16 +10822,15 @@ PG_FUNCTION_INFO_V1(TopoGeometry_index_bbox);
 Datum
 TopoGeometry_index_bbox(PG_FUNCTION_ARGS)
 {
-	GBOX all = {.xmin = -FLT_MAX, .ymin = -FLT_MAX, .xmax = FLT_MAX, .ymax = FLT_MAX};
 	LWGEOM *geom;
 	GSERIALIZED *result;
 
-	if (topo_index_snapshot_safe())
-		return topo_bbox_geometry(fcinfo, false, false);
+	if (topo_index_snapshot_safe() && topo_index_sources(NULL, NULL))
+		return topo_bbox_geometry(fcinfo, TOPO_BBOX_INDEX);
 
 	/* A prepared plan can outlive the transaction that built it.
 	 * Recheck the entire index if the snapshot guarantee is gone. */
-	geom = topo_bbox_to_lwgeom(&all, SRID_UNKNOWN);
+	geom = topo_bbox_to_lwgeom(&topo_index_world, SRID_UNKNOWN);
 	result = geometry_serialize(geom);
 	lwgeom_free(geom);
 	PG_RETURN_POINTER(result);
@@ -10781,7 +10840,7 @@ Datum TopoGeometry_envelope(PG_FUNCTION_ARGS);
 PG_FUNCTION_INFO_V1(TopoGeometry_envelope);
 Datum
 TopoGeometry_envelope(PG_FUNCTION_ARGS)
-{ return topo_bbox_geometry(fcinfo, true, false); }
+{ return topo_bbox_geometry(fcinfo, TOPO_BBOX_ENVELOPE); }
 
 /* Result columns: kind, edge_id, old_face, new_face, left_face, right_face, role, reason, mbr */
 #define RP_NCOLS 9
@@ -11044,54 +11103,313 @@ TopoGeometry_overlaps(PG_FUNCTION_ARGS)
 	PG_RETURN_BOOL(gbox_overlaps_2d(&box1, &box2) == LW_TRUE);
 }
 
-/* Derive geom && topology._index_bbox(tg) on the geometry side. */
+/*
+ * Look up candidates at scan time, never at index build time. A feature's
+ * box can span a gap between primitives. Check multipart extents too, and
+ * keep parents with multiple children even when none hits individually.
+ */
+Datum TopoGeometry_index_topogeoms(PG_FUNCTION_ARGS);
+PG_FUNCTION_INFO_V1(TopoGeometry_index_topogeoms);
+Datum
+TopoGeometry_index_topogeoms(PG_FUNCTION_ARGS)
+{
+	int32_t topology_id = PG_GETARG_INT32(0);
+	int32_t layer_id = PG_GETARG_INT32(1);
+	GSERIALIZED *box = PG_GETARG_GSERIALIZED_P(2);
+	Oid types[] = {INT4OID, INT4OID, get_fn_expr_argtype(fcinfo->flinfo, 2)};
+	Datum values[] = {Int32GetDatum(topology_id), Int32GetDatum(layer_id), PointerGetDatum(box)};
+	TopoBBoxCache *cache;
+	TopoBBoxTopoEntry *topo;
+	uint32_t idx;
+	char *query;
+	Datum result;
+	bool isnull;
+
+	if (SPI_connect() != SPI_OK_CONNECT)
+		elog(ERROR, "Could not connect to SPI");
+	cache = topo_bbox_get_cache(fcinfo);
+	idx = topo_bbox_get_topo_idx(cache, topology_id);
+	topo_bbox_validate_layer(cache, idx, layer_id);
+	topo = &cache->topos[idx];
+	if (strlen(topo->name) >= NAMEDATALEN)
+		topo_spi_error("Invalid metadata for topology %d in topology.topology", topology_id);
+
+	if (!topo_index_snapshot_safe() || topo->srid != gserialized_get_srid(box) ||
+	    !topo_index_sources(NULL, topo->name))
+	{
+		/* A prepared plan can outlive its snapshot. Recheck every key,
+		 * including empty features with no relation rows. This also leaves
+		 * SRID checks to ST_Intersects (&& ignores the SRID). */
+		const char *lookup =
+		    "SELECT format('SELECT ARRAY(SELECT DISTINCT %I FROM %I.%I)',"
+		    " feature_column, schema_name, table_name) FROM topology.layer"
+		    " WHERE topology_id = $1 AND layer_id = $2"
+		    " AND greatest(octet_length(schema_name), octet_length(table_name),"
+		    " octet_length(feature_column)) <= current_setting('max_identifier_length')::integer";
+		if (SPI_execute_with_args(lookup, 2, types, values, NULL, true, 1) != SPI_OK_SELECT || !SPI_processed)
+			topo_spi_error("Invalid layer %d in topology %d", layer_id, topology_id);
+		query = SPI_getvalue(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 1);
+	}
+	else if (gserialized_is_empty(box))
+	{
+		SPI_finish();
+		PG_FREE_IF_COPY(box, 2);
+		PG_RETURN_ARRAYTYPE_P(
+		    construct_empty_array(get_element_type(get_func_rettype(fcinfo->flinfo->fn_oid))));
+	}
+	else
+	{
+		/* Inline primitives so GiST can satisfy both && and IS NULL.
+		 * A NULL face box falls back to its boundary in the recheck.
+		 * Expand both edge signs to keep relation.element_id indexable.
+		 * Count members in layer key order before fetching multipart boxes. */
+		query = psprintf(
+		    "WITH RECURSIVE layers AS ("
+		    " SELECT layer_id, child_id, level, feature_type FROM topology.layer"
+		    " WHERE topology_id = $1 AND layer_id = $2"
+		    " UNION"
+		    " SELECT l.layer_id, l.child_id, l.level, l.feature_type"
+		    " FROM layers p JOIN topology.layer l ON l.layer_id = p.child_id"
+		    " WHERE l.topology_id = $1 AND p.level > 0"
+		    "), primitives(kind, id, geom) AS NOT MATERIALIZED ("
+		    " SELECT 1, node_id, geom FROM %1$s.node"
+		    " WHERE (SELECT feature_type FROM layers WHERE level = 0) IN (1, 4)"
+		    " UNION ALL"
+		    " SELECT 2, e.id, geom FROM %1$s.edge_data"
+		    " CROSS JOIN LATERAL (VALUES (edge_id), (-edge_id)) e(id)"
+		    " WHERE (SELECT feature_type FROM layers WHERE level = 0) IN (2, 4)"
+		    " UNION ALL"
+		    " SELECT 3, face_id, mbr FROM %1$s.face WHERE face_id <> 0"
+		    " AND (SELECT feature_type FROM layers WHERE level = 0) IN (3, 4)"
+		    "), multipart AS ("
+		    " SELECT l.layer_id, l.level, m.* FROM layers l"
+		    " CROSS JOIN LATERAL ("
+		    "  SELECT topogeo_id, element_type, element_id, count(*) OVER (PARTITION BY topogeo_id) AS n"
+		    "  FROM %1$s.relation WHERE layer_id = l.layer_id"
+		    " ) m"
+		    "), hits(layer_id, topogeo_id) AS ("
+		    " SELECT r.layer_id, r.topogeo_id FROM primitives p"
+		    " JOIN %1$s.relation r ON r.element_id = p.id AND r.element_type = p.kind"
+		    " JOIN layers l ON l.layer_id = r.layer_id AND l.level = 0"
+		    " WHERE p.geom && $3 OR p.geom IS NULL"
+		    " UNION"
+		    " SELECT m.layer_id, m.topogeo_id FROM multipart m"
+		    " LEFT JOIN primitives p ON p.kind = m.element_type AND p.id = m.element_id AND m.level = 0"
+		    " WHERE m.n > 1"
+		    " GROUP BY m.layer_id, m.topogeo_id, m.level"
+		    " HAVING m.level > 0 OR ST_Extent(p.geom, false)::geometry && $3"
+		    " UNION"
+		    " SELECT r.layer_id, r.topogeo_id FROM hits h"
+		    " JOIN layers l ON l.level > 0 AND l.child_id = h.layer_id"
+		    " JOIN %1$s.relation r ON r.layer_id = l.layer_id AND r.element_id = h.topogeo_id AND r.element_type = h.layer_id"
+		    ") SELECT ARRAY(SELECT ROW($1, $2, topogeo_id, feature_type)::topology.TopoGeometry"
+		    " FROM hits JOIN layers USING (layer_id) WHERE layer_id = $2)",
+		    topo->quoted_name);
+	}
+
+	if (SPI_execute_with_args(query, 3, types, values, NULL, true, 1) != SPI_OK_SELECT || SPI_processed != 1 ||
+	    SPI_gettypeid(SPI_tuptable->tupdesc, 1) != get_func_rettype(fcinfo->flinfo->fn_oid))
+		topo_spi_error("Could not read candidates for layer %d in topology %d", layer_id, topology_id);
+	result = SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 1, &isnull);
+	result = SPI_datumTransfer(result, false, -1);
+	SPI_finish();
+	PG_FREE_IF_COPY(box, 2);
+	PG_RETURN_DATUM(result);
+}
+
+/* A registration can outlive a dropped table. Require the validated
+ * AddTopoGeometryColumn check on the actual indexed column as well. */
+static bool
+topo_index_check(const char *definition, const Var *key, Datum *fields)
+{
+	const AttrNumber numbers[] = {1, 2, 4};
+	List *clauses = make_ands_implicit(stringToNode(definition));
+	if (list_length(clauses) != lengthof(numbers))
+		return false;
+	for (uint32_t i = 0; i < lengthof(numbers); i++)
+	{
+		FieldSelect *field = makeNode(FieldSelect);
+		Const *value = makeConst(INT4OID, -1, InvalidOid, sizeof(int32_t), fields[i], false, true);
+		field->arg = (Expr *)makeVar(1, key->varattno, key->vartype, -1, InvalidOid, 0);
+		field->fieldnum = numbers[i];
+		field->resulttype = INT4OID;
+		field->resulttypmod = -1;
+		if (!equal(
+			list_nth(clauses, i),
+			make_opclause(
+			    Int4EqualOperator, BOOLOID, false, (Expr *)field, (Expr *)value, InvalidOid, InvalidOid)))
+			return false;
+	}
+	return true;
+}
+
+/* Resolve a partition's own layer or a registration inherited from its
+ * partitioned parent. A cached lookup by layer ID relies on the trigger
+ * that prevents a registration from being reassigned to another table. */
+static bool
+topo_index_layer(SupportRequestIndexCondition *req, Var *key, Datum *fields)
+{
+	Oid relid = planner_rt_fetch(req->index->rel->relid, req->root)->relid;
+	Oid types[] = {REGCLASSOID, INT2OID};
+	Datum args[] = {ObjectIdGetDatum(relid), Int16GetDatum(key->varattno)};
+	char schema[NAMEDATALEN];
+	const char *sql =
+	    "SELECT l.topology_id, l.layer_id, l.feature_type, t.name, c.oid, k.conbin"
+	    " FROM topology.layer l JOIN topology.topology t ON t.id = l.topology_id"
+	    " JOIN pg_namespace n ON n.nspname::text = l.schema_name COLLATE \"C\""
+	    " JOIN pg_class c ON c.relnamespace = n.oid AND c.relname::text = l.table_name COLLATE \"C\""
+	    " JOIN pg_attribute a ON a.attrelid = $1 AND a.attnum = $2"
+	    " JOIN pg_constraint k ON k.conrelid = $1 AND k.contype = 'c' AND k.convalidated AND k.conkey = ARRAY[$2]"
+	    " WHERE l.feature_column = a.attname::text COLLATE \"C\" AND t.srid IS NOT NULL"
+	    " AND has_schema_privilege(c.relnamespace, 'USAGE')"
+	    " AND EXISTS (SELECT FROM pg_trigger WHERE tgrelid = 'topology.layer'::regclass"
+	    " AND tgname = 'layer_integrity_checks' AND tgenabled IN ('O', 'A'))"
+	    " AND (c.oid = $1 OR c.oid IN (SELECT pg_partition_ancestors($1)))";
+	bool found = false;
+
+	if (!topo_index_readable(relid) || !topo_index_sources(req->root, NULL))
+		return false;
+	if (SPI_connect() != SPI_OK_CONNECT)
+		return false;
+	if (SPI_execute_with_args(sql, 2, types, args, NULL, true, 0) == SPI_OK_SELECT)
+	{
+		TupleDesc desc = SPI_tuptable->tupdesc;
+		for (uint64_t i = 0; i < SPI_processed && !found; i++)
+		{
+			HeapTuple row = SPI_tuptable->vals[i];
+			char *name = SPI_getvalue(row, desc, 4);
+			bool isnull;
+			for (uint32_t j = 0; j < 3; j++)
+				fields[j] = SPI_getbinval(row, desc, j + 1, &isnull);
+			if (!name || strlen(name) >= NAMEDATALEN ||
+			    !topo_index_check(SPI_getvalue(row, desc, 6), key, fields))
+				continue;
+			strlcpy(schema, name, sizeof(schema));
+			found = topo_index_readable(DatumGetObjectId(SPI_getbinval(row, desc, 5, &isnull)));
+		}
+	}
+	SPI_finish();
+	if (!found)
+		return false;
+
+	/* Replan when the snapshot horizon advances or permissions change.
+	 * The scan still checks its own snapshot in _index_topogeoms. */
+	req->root->glob->transientPlan = true;
+	req->root->glob->dependsOnRole = true;
+	return topo_index_sources(req->root, schema);
+}
+
+static Expr *
+topo_index_condition(SupportRequestIndexCondition *req, Node *key, Expr *box)
+{
+	Oid types[] = {INT4OID, INT4OID, exprType((Node *)box)};
+	Oid arraytype = get_array_type(exprType(key));
+	Oid fn;
+	Datum fields[3];
+	List *args = NIL;
+	Expr *candidates;
+	RowExpr *legacy;
+	ScalarArrayOpExpr *any;
+
+	if (req->index->relam != BTREE_AM_OID || !IsA(key, Var) ||
+	    ((Var *)key)->varattno != req->index->indexkeys[req->indexcol] ||
+	    get_opfamily_member(req->opfamily, RECORDOID, RECORDOID, BTEqualStrategyNumber) != RECORD_EQ_OP)
+		return NULL;
+	fn = LookupFuncName(list_make2(makeString("topology"), makeString("_index_topogeoms")), 3, types, true);
+	if (!OidIsValid(fn) || get_func_rettype(fn) != arraytype || !topo_index_layer(req, (Var *)key, fields))
+		return NULL;
+
+	for (uint32_t i = 0; i < 2; i++)
+		args = lappend(args, makeConst(INT4OID, -1, InvalidOid, sizeof(int32_t), fields[i], false, true));
+	candidates =
+	    (Expr *)makeFuncExpr(fn, arraytype, lappend(args, box), InvalidOid, InvalidOid, COERCE_EXPLICIT_CALL);
+
+	/* Old pgtopo_import placeholders pass the CHECK but have no relation
+	 * rows. Probe their key so the original predicate still diagnoses them. */
+	legacy = makeNode(RowExpr);
+	legacy->row_typeid = exprType(key);
+	legacy->row_format = COERCE_EXPLICIT_CAST;
+	legacy->args = list_make4(linitial(args),
+				  makeNullConst(INT4OID, -1, InvalidOid),
+				  makeNullConst(INT8OID, -1, InvalidOid),
+				  makeNullConst(INT4OID, -1, InvalidOid));
+	legacy->location = -1;
+	candidates = (Expr *)makeFuncExpr(
+	    F_ARRAY_APPEND, arraytype, list_make2(candidates, legacy), InvalidOid, InvalidOid, COERCE_EXPLICIT_CALL);
+	any = makeNode(ScalarArrayOpExpr);
+	any->opno = RECORD_EQ_OP;
+	any->opfuncid = get_opcode(any->opno);
+	any->useOr = true;
+	any->args = list_make2(key, candidates);
+	any->location = -1;
+	return (Expr *)any;
+}
+
+/* Derive a spatial index condition on geometry or a B-tree probe on
+ * TopoGeometry, in either argument order, for both && and ST_Intersects. */
 Datum TopoGeometry_index_supportfn(PG_FUNCTION_ARGS);
 PG_FUNCTION_INFO_V1(TopoGeometry_index_supportfn);
 Datum
 TopoGeometry_index_supportfn(PG_FUNCTION_ARGS)
 {
 	SupportRequestIndexCondition *req = (SupportRequestIndexCondition *)PG_GETARG_POINTER(0);
-	FuncExpr *call;
-	Node *geom, *tg;
-	Oid geomtype, tgtype, overlap, bboxfn;
-	FuncExpr *bbox;
-	Expr *condition;
+	List *args;
+	Node *key, *other;
+	Oid geomtype, othertype;
+	Expr *box, *condition;
 
-	if (!IsA(req, SupportRequestIndexCondition) || !is_funcclause(req->node) || !topo_index_snapshot_safe())
+	if (!IsA(req, SupportRequestIndexCondition) || !topo_index_snapshot_safe())
 		PG_RETURN_POINTER(NULL);
 
-	call = (FuncExpr *)req->node;
-	if (list_length(call->args) != 2 || req->indexarg < 0 || req->indexarg > 1)
+	if (is_funcclause(req->node))
+		args = ((FuncExpr *)req->node)->args;
+	else if (is_opclause(req->node))
+		args = ((OpExpr *)req->node)->args;
+	else
+		PG_RETURN_POINTER(NULL);
+	if (list_length(args) != 2 || req->indexarg < 0 || req->indexarg > 1)
 		PG_RETURN_POINTER(NULL);
 
-	geom = list_nth(call->args, req->indexarg);
-	tg = list_nth(call->args, 1 - req->indexarg);
-	geomtype = exprType(geom);
-	tgtype = exprType(tg);
-	postgis_initialize_cache();
+	key = list_nth(args, req->indexarg);
+	other = list_nth(args, 1 - req->indexarg);
 	/* The recheck repeats the argument. A correlated SubPlan can hide a
 	 * volatile expression from is_pseudo_constant_for_index(). */
-	if (geomtype != postgis_oid(GEOMETRYOID) || contain_subplans(tg))
+	if (contain_subplans(other) || !is_pseudo_constant_for_index(req->root, other, req->index))
 		PG_RETURN_POINTER(NULL);
 
-	/* Require the actual 2D geometry operator, not just a strategy number. */
-	overlap = get_opfamily_member(req->opfamily, geomtype, geomtype, RTOverlapStrategyNumber);
-	if (!OidIsValid(overlap) ||
-	    overlap != OpernameGetOprid(
-			   list_make2(makeString(get_namespace_name(postgis_oid(POSTGISNSPOID))), makeString("&&")),
-			   geomtype,
-			   geomtype))
-		PG_RETURN_POINTER(NULL);
+	postgis_initialize_cache();
+	geomtype = postgis_oid(GEOMETRYOID);
+	othertype = exprType(other);
+	box = (Expr *)other;
+	if (othertype != geomtype)
+	{
+		Oid bboxfn =
+		    LookupFuncName(list_make2(makeString("topology"), makeString("_index_bbox")), 1, &othertype, true);
+		if (!OidIsValid(bboxfn) || get_func_rettype(bboxfn) != geomtype)
+			PG_RETURN_POINTER(NULL);
+		box = (Expr *)makeFuncExpr(
+		    bboxfn, geomtype, list_make1(other), InvalidOid, InvalidOid, COERCE_EXPLICIT_CALL);
+	}
 
-	bboxfn = LookupFuncName(list_make2(makeString("topology"), makeString("_index_bbox")), 1, &tgtype, true);
-	if (!OidIsValid(bboxfn) || get_func_rettype(bboxfn) != geomtype)
-		PG_RETURN_POINTER(NULL);
+	if (exprType(key) == geomtype)
+	{
+		/* Require the actual 2D geometry operator, not just a strategy number. */
+		Oid overlap = get_opfamily_member(req->opfamily, geomtype, geomtype, RTOverlapStrategyNumber);
+		if (!OidIsValid(overlap) ||
+		    overlap != OpernameGetOprid(list_make2(makeString(get_namespace_name(postgis_oid(POSTGISNSPOID))),
+							   makeString("&&")),
+						geomtype,
+						geomtype))
+			PG_RETURN_POINTER(NULL);
+		condition = make_opclause(overlap, BOOLOID, false, (Expr *)key, box, InvalidOid, InvalidOid);
+	}
+	else
+	{
+		condition = topo_index_condition(req, key, box);
+		if (!condition)
+			PG_RETURN_POINTER(NULL);
+	}
 
-	bbox = makeFuncExpr(bboxfn, geomtype, list_make1(tg), InvalidOid, InvalidOid, COERCE_EXPLICIT_CALL);
-	if (!is_pseudo_constant_for_index(req->root, (Node *)bbox, req->index))
-		PG_RETURN_POINTER(NULL);
-
-	condition = make_opclause(overlap, BOOLOID, false, (Expr *)geom, (Expr *)bbox, InvalidOid, InvalidOid);
 	req->lossy = true;
 	PG_RETURN_POINTER(list_make1(condition));
 }

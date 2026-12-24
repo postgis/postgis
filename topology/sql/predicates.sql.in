@@ -65,12 +65,25 @@ CREATE OR REPLACE FUNCTION topology._overlaps(tg1 topology.TopoGeometry, tg2 top
   AS 'MODULE_PATHNAME', 'TopoGeometry_overlaps'
   LANGUAGE 'c' STABLE STRICT;
 
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology._topogeometry_index_supportfn(internal)
+  RETURNS internal
+  AS 'MODULE_PATHNAME', 'TopoGeometry_index_supportfn'
+  LANGUAGE 'c' STABLE STRICT SET search_path = pg_catalog, pg_temp;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology._index_topogeoms(topology_id integer, layer_id integer, bbox geometry)
+  RETURNS topology.TopoGeometry[]
+  AS 'MODULE_PATHNAME', 'TopoGeometry_index_topogeoms'
+  LANGUAGE 'c' STABLE STRICT;
+
 --{
 -- overlaps(TopoGeometry, TopoGeometry)
 --
 -- Availability: 3.8.0
 CREATE OR REPLACE FUNCTION topology.overlaps(tg1 topology.TopoGeometry, tg2 topology.TopoGeometry)
   RETURNS bool
+  SUPPORT topology._topogeometry_index_supportfn
 AS $$ SELECT topology._overlaps($1, $2) $$
 LANGUAGE SQL VOLATILE STRICT SET search_path = pg_catalog, pg_temp;
 --} overlaps(TopoGeometry, TopoGeometry)
@@ -109,12 +122,14 @@ CREATE OR REPLACE FUNCTION topology._index_bbox(tg topology.TopoGeometry)
 -- Availability: 3.8.0
 CREATE OR REPLACE FUNCTION topology._topogeometry_overlaps_geom(tg topology.TopoGeometry, geom geometry)
   RETURNS boolean
+  SUPPORT topology._topogeometry_index_supportfn
 AS $$ SELECT topology._predicate_bbox($1) && $2 $$
 LANGUAGE SQL VOLATILE STRICT;
 
 -- Availability: 3.8.0
 CREATE OR REPLACE FUNCTION topology._geom_overlaps_topogeometry(geom geometry, tg topology.TopoGeometry)
   RETURNS boolean
+  SUPPORT topology._topogeometry_index_supportfn
 AS $$ SELECT $1 && topology._predicate_bbox($2) $$
 LANGUAGE SQL VOLATILE STRICT;
 
@@ -155,12 +170,6 @@ END;
 $$ LANGUAGE plpgsql IMMUTABLE STRICT;
 
 -- Availability: 3.8.0
-CREATE OR REPLACE FUNCTION topology._topogeometry_index_supportfn(internal)
-  RETURNS internal
-  AS 'MODULE_PATHNAME', 'TopoGeometry_index_supportfn'
-  LANGUAGE 'c' STABLE STRICT;
-
--- Availability: 3.8.0
 CREATE OR REPLACE FUNCTION topology.ST_Intersects(tg topology.TopoGeometry, geom geometry)
   RETURNS boolean
   SUPPORT topology._topogeometry_index_supportfn
@@ -183,6 +192,7 @@ LANGUAGE SQL VOLATILE STRICT;
 -- Availability: 3.8.0
 CREATE OR REPLACE FUNCTION topology.ST_Intersects(tg1 topology.TopoGeometry, tg2 topology.TopoGeometry)
   RETURNS boolean
+  SUPPORT topology._topogeometry_index_supportfn
 AS $$
   SELECT CASE WHEN topology._intersects_bbox(topology._predicate_bbox($1), topology._predicate_bbox($2))
               THEN ST_Intersects(topology._Geometry($1), topology._Geometry($2)) ELSE false END

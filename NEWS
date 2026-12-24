@@ -139,6 +139,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
  - GT-1599, [raster] Add ST_CastShadow and ST_SkyViewFactor for horizon-based
           cast shadow and sky-view factor analysis on elevation rasters
           (Darafei Praliaskouski)
+ - #2124, GT-1576, [topology] Let && and ST_Intersects use a B-tree on a
+          registered TopoGeometry column with the existing spatial indexes
+          on topology primitives (Darafei Praliaskouski)
  - GT-1572, #2124, [topology] Add && between TopoGeometry and geometry in
           both orders. ST_Intersects checks bounding boxes first and can
           use a 2D geometry index in read-only REPEATABLE READ and
