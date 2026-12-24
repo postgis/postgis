@@ -18,3 +18,41 @@ batch-before-commit|3
 ERROR:  insert or update on table "edge_data" violates foreign key constraint "left_face_exists"
 batch-rolled-back|1
 batch-committed|3
+pop-counts|7|0|0
+pop-tg1-eq|t|t
+pop-iso-nodes|t|t
+z-cross|10
+z-valid|0
+tol-counts|1|0
+nested-check|3|t|0
+z-lead-pt|99
+z-lead-edge|99|10
+z-lead-valid|0
+collapse-iso|1|0|0
+WARNING:  caught: boom-in-call
+batch-exc-after|3|0|0
+ERROR:  insert or update on table "edge_data" violates foreign key constraint "left_face_exists"
+batch-rb-after|1|0|0
+lead-close-area|1|6.000000|0
+auto-lead-pt|1|0
+ro-ok|2
+ro-dup-ok|1
+deg2-endpoints|3|2|0
+grid-counts|26|0
+reuse-close-area|1|12.000000|0
+closed-anchor-batch|3|3|0
+WARNING:  pre-pivot: rejected
+WARNING:  post-pivot: rejected
+WARNING:  lead-pt-foreign: rejected
+WARNING:  trail-pt-foreign: rejected
+preexist-unlab-ok|2
+WARNING:  pt-empty-match: t t t
+nearest-batch-bent|4|1|0
+nearest-batch-straight|4|1|0
+nearest-batch-poly|{1,2}|1|79.996|0
+tol-snap-reuse|2|1|0
+WARNING:  trail-pt-pivot-only: rejected
+trail-pt-pivot-leftover|0
+nested-spur|3|4|1|0
+collapsed-on-edge|5|3|1|0
+collapsed-isolated|1|1|0

@@ -33,6 +33,7 @@
 #include "liblwgeom_topo_internal.h"
 #include "lwt_node_edges.h"
 #include "lwt_edgeend_star.h"
+#include "lwt_repair.h"
 #include "lwt_tolerance.h"
 #include "lwgeom_geos.h"
 #include "measures.h"
@@ -11084,9 +11085,29 @@ _lwt_UpdateCollapsedEdgeNeighbour(LWT_TOPOLOGY *topo, const LWT_ISO_EDGE *update
 }
 
 typedef struct {
+	LWT_ELEMID *ids;
+	uint32_t count;
+	uint32_t cap;
+} LWT_BATCH_NODE_LIST;
+
+static void
+_lwt_BatchNodeListPush(LWT_BATCH_NODE_LIST *list, LWT_ELEMID nid)
+{
+	if (list->count == list->cap)
+	{
+		list->cap = list->cap ? list->cap * 2 : 16;
+		list->ids = list->ids ? lwrealloc(list->ids, list->cap * sizeof(LWT_ELEMID))
+				      : lwalloc(list->cap * sizeof(LWT_ELEMID));
+	}
+	list->ids[list->count++] = nid;
+}
+
+typedef struct {
 	int split_faces;
 	LWT_EdgeHistory *history;
 	bool nearest_only; /* Repair a line endpoint without co-snapping other edges. */
+	LWT_BATCH_NODE_LIST *pending_nodes;
+	LWT_BATCH_NODE_LIST *pending_edges;
 } LWT_SnapContext;
 
 typedef struct {
@@ -11683,6 +11704,13 @@ _lwt_ApplySnapEdgeWithState(LWT_TOPOLOGY *topo,
 			if (_lwt_UpdateFaceMBRs(topo, face_ids, 2) < 0)
 				return -1;
 		}
+		else if (snap->pending_edges)
+		{
+			/* Record both surviving edges so batch resolution refreshes
+			 * affected face MBRs even when incoming lines reuse existing edges. */
+			_lwt_BatchNodeListPush(snap->pending_edges, edge->edge_id);
+			_lwt_BatchNodeListPush(snap->pending_edges, existingEdge->edge_id);
+		}
 
 		/************
 		 *
@@ -11988,10 +12016,20 @@ _lwt_ApplySnapEdgeWithState(LWT_TOPOLOGY *topo,
 			if (_lwt_UpdateFaceMBRs(topo, refresh_faces, 2) < 0)
 				return -1;
 		}
-		else if (!lwt_be_updateTopoGeomEdgeSplit(topo, edge->edge_id, newEdge.edge_id, -1))
+		else
 		{
-			PGTOPO_BE_ERROR();
-			return -1;
+			if (!lwt_be_updateTopoGeomEdgeSplit(topo, edge->edge_id, newEdge.edge_id, -1))
+			{
+				PGTOPO_BE_ERROR();
+				return -1;
+			}
+			/* Record snapped existing edges so batch resolution still sees
+			 * newly closed rings even when incoming lines reuse existing edges. */
+			if (snap->pending_edges)
+			{
+				_lwt_BatchNodeListPush(snap->pending_edges, edge->edge_id);
+				_lwt_BatchNodeListPush(snap->pending_edges, newEdge.edge_id);
+			}
 		}
 
 		if (history)
@@ -12013,8 +12051,41 @@ _lwt_ApplySnapEdgeWithState(LWT_TOPOLOGY *topo,
 	}
 	else if (replacedBy[0] != 0 && replacedBy[1] != 0)
 	{
+		const LWT_NODE_EDGES *ends[] = {firstNodeEdges, lastNodeEdges};
+		bool unresolved_collapse = false;
+		LWT_ELEMID collapsedFace = -1;
+		LWT_ELEMID replacingFace = -1;
+
+		/* Both snapped halves match existing edges. In batch mode
+		 * (!snap->split_faces), the swept sliver has no registered face yet
+		 * when the original edge still shares one label on both sides OR when
+		 * either replacement half is still unlabelled (-1). */
+		if (!snap->split_faces)
+		{
+			if (edge->face_right == edge->face_left)
+				unresolved_collapse = true;
+			else
+			{
+				uint32_t end;
+				for (end = 0; !unresolved_collapse && end < 2; ++end)
+				{
+					uint64_t i;
+					for (i = 0; i < ends[end]->numEdges; ++i)
+					{
+						const LWT_ISO_EDGE *rep = &ends[end]->edges[i];
+						if ((rep->edge_id == replacedBy[0] || rep->edge_id == replacedBy[1]) &&
+						    (rep->face_left < 0 || rep->face_right < 0))
+						{
+							unresolved_collapse = true;
+							break;
+						}
+					}
+				}
+			}
+		}
+
 		/* Both snapped halves match existing edges. */
-		if (edge->face_right == edge->face_left)
+		if (edge->face_right == edge->face_left && !unresolved_collapse)
 		{
 			lwerror("Unexpectedly, dangling edge %" LWTFMT_ELEMID
 				" was replaced by "
@@ -12026,22 +12097,24 @@ _lwt_ApplySnapEdgeWithState(LWT_TOPOLOGY *topo,
 			return -1;
 		}
 
-		/* Both sides can link to the same replacement at a degree-two node.
-		 * The winding from old to snapped line identifies the face being swept
-		 * away, independently of the direction of either replacement. */
-		POINTARRAY *ring = _lwt_BuildOpenEdgeMotionRing(edge->geom, new_line);
-		double area = ring ? ptarray_signed_area(ring) : 0;
-		if (ring)
-			ptarray_free(ring);
-		LWT_ELEMID collapsedFace = area < 0 ? edge->face_left : edge->face_right;
-		LWT_ELEMID replacingFace = area < 0 ? edge->face_right : edge->face_left;
-		if (!area || !collapsedFace)
+		if (!unresolved_collapse)
 		{
-			lwerror("Could not identify collapsed face of edge %" LWTFMT_ELEMID, edge->edge_id);
-			return -1;
+			/* Both sides can link to the same replacement at a degree-two node.
+			 * The winding from old to snapped line identifies the face being swept
+			 * away, independently of the direction of either replacement. */
+			POINTARRAY *ring = _lwt_BuildOpenEdgeMotionRing(edge->geom, new_line);
+			double area = ring ? ptarray_signed_area(ring) : 0;
+			if (ring)
+				ptarray_free(ring);
+			collapsedFace = area < 0 ? edge->face_left : edge->face_right;
+			replacingFace = area < 0 ? edge->face_right : edge->face_left;
+			if (!area || !collapsedFace)
+			{
+				lwerror("Could not identify collapsed face of edge %" LWTFMT_ELEMID, edge->edge_id);
+				return -1;
+			}
 		}
 
-		const LWT_NODE_EDGES *ends[] = {firstNodeEdges, lastNodeEdges};
 		for (uint32_t end = 0; end < 2; ++end)
 		{
 			LWT_ELEMID old_link = end ? -edge->edge_id : edge->edge_id;
@@ -12062,7 +12135,8 @@ _lwt_ApplySnapEdgeWithState(LWT_TOPOLOGY *topo,
 				{
 					update.next_right = new_link;
 					fields = LWT_COL_EDGE_NEXT_RIGHT;
-					if (snap->split_faces && in->face_right == collapsedFace)
+					if ((snap->split_faces || (collapsedFace >= 0 && replacingFace >= 0)) &&
+					    in->face_right == collapsedFace)
 					{
 						update.face_right = replacingFace;
 						fields |= LWT_COL_EDGE_FACE_RIGHT;
@@ -12072,7 +12146,8 @@ _lwt_ApplySnapEdgeWithState(LWT_TOPOLOGY *topo,
 				{
 					update.next_left = new_link;
 					fields = LWT_COL_EDGE_NEXT_LEFT;
-					if (snap->split_faces && in->face_left == collapsedFace)
+					if ((snap->split_faces || (collapsedFace >= 0 && replacingFace >= 0)) &&
+					    in->face_left == collapsedFace)
 					{
 						update.face_left = replacingFace;
 						fields |= LWT_COL_EDGE_FACE_LEFT;
@@ -12084,7 +12159,7 @@ _lwt_ApplySnapEdgeWithState(LWT_TOPOLOGY *topo,
 			}
 		}
 
-		if (snap->split_faces && collapsedFace >= 0)
+		if ((snap->split_faces || (collapsedFace >= 0 && replacingFace >= 0)) && collapsedFace >= 0)
 		{
 			/* The predecessor updates cover one side of each endpoint.
 			 * Relabel the remaining side on the collapsed face's successor. */
@@ -12115,7 +12190,7 @@ _lwt_ApplySnapEdgeWithState(LWT_TOPOLOGY *topo,
 			return -1;
 		}
 
-		if (snap->split_faces && collapsedFace >= 0)
+		if ((snap->split_faces || (collapsedFace >= 0 && replacingFace >= 0)) && collapsedFace >= 0)
 		{
 			/* Delete collapsed face */
 			LWDEBUGF(1, "Deleting collapsed face %" LWTFMT_ELEMID, collapsedFace);
@@ -12136,6 +12211,56 @@ _lwt_ApplySnapEdgeWithState(LWT_TOPOLOGY *topo,
 
 			if (replacingFace > 0 && _lwt_UpdateFaceMBRs(topo, &replacingFace, 1) < 0)
 				return -1;
+		}
+		else if (snap->pending_edges)
+		{
+			/* When an existing boundary edge between two distinct faces
+			 * collapses onto unlabelled (-1/-1) replacement halves in batch
+			 * mode, propagate its oriented face labels onto those halves so
+			 * batch face resolution does not merge the two sides across -1. */
+			if (edge->face_left >= 0 && edge->face_right >= 0 && edge->face_left != edge->face_right)
+			{
+				uint32_t k;
+				for (k = 0; k < 2; ++k)
+				{
+					LWT_ELEMID rid = replacedBy[k];
+					const LWT_ISO_EDGE *rep = NULL;
+					uint32_t end;
+					if (k == 1 && rid == replacedBy[0])
+						continue;
+					for (end = 0; !rep && end < 2; ++end)
+					{
+						uint64_t i;
+						for (i = 0; i < ends[end]->numEdges; ++i)
+						{
+							if (ends[end]->edges[i].edge_id == rid)
+							{
+								rep = &ends[end]->edges[i];
+								break;
+							}
+						}
+					}
+					if (rep && rep->face_left < 0 && rep->face_right < 0)
+					{
+						LWT_ISO_EDGE rsel = {.edge_id = rid};
+						LWT_ISO_EDGE rupd = {0};
+						rupd.face_left =
+						    signed_replacements[k] > 0 ? edge->face_left : edge->face_right;
+						rupd.face_right =
+						    signed_replacements[k] > 0 ? edge->face_right : edge->face_left;
+						if (!_lwt_UpdateSplitEdge(topo,
+									  &rsel,
+									  &rupd,
+									  LWT_COL_EDGE_FACE_LEFT |
+									      LWT_COL_EDGE_FACE_RIGHT))
+							return -1;
+					}
+				}
+			}
+			/* Record both replacement edges so batch resolution still sees
+			 * surviving edges whose faces were deferred across the collapse. */
+			_lwt_BatchNodeListPush(snap->pending_edges, replacedBy[0]);
+			_lwt_BatchNodeListPush(snap->pending_edges, replacedBy[1]);
 		}
 
 		if (history)
@@ -13398,6 +13523,8 @@ _lwt_AddPoint(LWT_TOPOLOGY *topo,
 			lwerror("lwt_AddIsoNode failed");
 			return -1;
 		}
+		if (id > 0 && snap->pending_nodes)
+			_lwt_BatchNodeListPush(snap->pending_nodes, id);
 	}
 
 	return id;
@@ -19207,12 +19334,17 @@ _lwt_AddLine(LWT_TOPOLOGY *topo,
 	     bool automatic,
 	     bool snapExistingEdges,
 	     LWT_EDGE_SPLIT_DETAIL **splits_out,
-	     uint32_t *nsplits_out)
+	     uint32_t *nsplits_out,
+	     LWT_BATCH_NODE_LIST *pending_nodes,
+	     LWT_BATCH_NODE_LIST *pending_edges)
 {
 	uint32_t ngeoms;
 	LWGEOM *tmp;
 	LWT_AddLineState load = {0};
-	const LWT_SnapContext snap = {.split_faces = handleFaceSplit, .history = &load.history};
+	const LWT_SnapContext snap = {.split_faces = handleFaceSplit,
+				      .history = &load.history,
+				      .pending_nodes = pending_nodes,
+				      .pending_edges = pending_edges};
 	LWCOLLECTION *col;
 	LWT_ELEMID *ids;
 	uint64_t num;
@@ -20297,7 +20429,10 @@ _lwt_AddLineSnapExistingWithSplits(LWT_TOPOLOGY *topo,
 				   bool snap_existing_edges,
 				   LWT_EDGE_SPLIT_DETAIL **splits_out,
 				   uint32_t *nsplits_out)
-{ return _lwt_AddLine(topo, line, tol, nedges, 1, max_edges, automatic, snap_existing_edges, splits_out, nsplits_out); }
+{
+	return _lwt_AddLine(
+	    topo, line, tol, nedges, 1, max_edges, automatic, snap_existing_edges, splits_out, nsplits_out, NULL, NULL);
+}
 
 LWT_ELEMID *
 lwt_AddLine(LWT_TOPOLOGY *topo, LWLINE *line, double tol, int *nedges, int max_new_edges)
@@ -20315,11 +20450,23 @@ lwt_AddLineSnapExisting(LWT_TOPOLOGY *topo,
 			int max_new_edges,
 			bool automatic,
 			bool snap_existing_edges)
-{ return _lwt_AddLine(topo, line, tol, nedges, 1, max_new_edges, automatic, snap_existing_edges, NULL, NULL); }
+{
+	return _lwt_AddLine(
+	    topo, line, tol, nedges, 1, max_new_edges, automatic, snap_existing_edges, NULL, NULL, NULL, NULL);
+}
+
+static LWT_ELEMID *
+_lwt_AddLineNoFaceWithPending(LWT_TOPOLOGY *topo,
+			      LWLINE *line,
+			      double tol,
+			      int *nedges,
+			      LWT_BATCH_NODE_LIST *pending_nodes,
+			      LWT_BATCH_NODE_LIST *pending_edges)
+{ return _lwt_AddLine(topo, line, tol, nedges, 0, -1, tol == -1, false, NULL, NULL, pending_nodes, pending_edges); }
 
 LWT_ELEMID *
 lwt_AddLineNoFace(LWT_TOPOLOGY *topo, LWLINE *line, double tol, int *nedges)
-{ return _lwt_AddLine(topo, line, tol, nedges, 0, -1, tol == -1, false, NULL, NULL); }
+{ return _lwt_AddLineNoFaceWithPending(topo, line, tol, nedges, NULL, NULL); }
 
 static void
 lwt_LoadPoint(LWT_TOPOLOGY *topo, LWPOINT *point, double tol)
@@ -21838,44 +21985,1210 @@ lwt_GetFaceContainingPoint(LWT_TOPOLOGY *topo, const LWPOINT *pt)
 	return containingFace;
 }
 
-void
-_lwt_LoadGeometryRecursive(LWT_TOPOLOGY *topo, LWGEOM *geom, double tol)
+#define LWT_BATCH_SQL_CHUNK 4096
+
+typedef struct {
+	LWGEOM **lines;
+	uint32_t nlines;
+	uint32_t lines_cap;
+	LWPOINT **points;
+	uint32_t npoints;
+	uint32_t points_cap;
+	bool point_before_line;
+} LWT_LOAD_BATCH;
+
+static void
+_lwt_LoadBatchPushLine(LWT_LOAD_BATCH *b, LWGEOM *line_geom)
 {
+	if (b->nlines == b->lines_cap)
+	{
+		b->lines_cap = b->lines_cap ? b->lines_cap * 2 : 16;
+		b->lines = b->lines ? lwrealloc(b->lines, b->lines_cap * sizeof(LWGEOM *))
+				    : lwalloc(b->lines_cap * sizeof(LWGEOM *));
+	}
+	if (b->npoints > 0)
+		b->point_before_line = true;
+	b->lines[b->nlines++] = line_geom;
+}
+
+static void
+_lwt_LoadBatchPushPoint(LWT_LOAD_BATCH *b, LWPOINT *pt)
+{
+	if (b->npoints == b->points_cap)
+	{
+		b->points_cap = b->points_cap ? b->points_cap * 2 : 16;
+		b->points = b->points ? lwrealloc(b->points, b->points_cap * sizeof(LWPOINT *))
+				      : lwalloc(b->points_cap * sizeof(LWPOINT *));
+	}
+	b->points[b->npoints++] = pt;
+}
+
+static void
+_lwt_LoadBatchFreeLines(LWT_LOAD_BATCH *b)
+{
+	uint32_t i;
+
+	if (b->lines)
+	{
+		for (i = 0; i < b->nlines; i++)
+			lwgeom_free(b->lines[i]);
+		lwfree(b->lines);
+		b->lines = NULL;
+	}
+	b->nlines = 0;
+	b->lines_cap = 0;
+}
+
+static void
+_lwt_LoadBatchFree(LWT_LOAD_BATCH *b)
+{
+	_lwt_LoadBatchFreeLines(b);
+	if (b->points)
+	{
+		lwfree(b->points);
+		b->points = NULL;
+	}
+	b->npoints = 0;
+	b->points_cap = 0;
+}
+
+static bool
+_lwt_LoadBatchCollectWalk(const LWGEOM *geom,
+			  LWT_LOAD_BATCH *b,
+			  int32_t srid,
+			  uint32_t *line_count,
+			  uint32_t line_limit)
+{
+	if (!geom)
+		return true;
+
 	switch (geom->type)
 	{
-	case POINTTYPE:
-		lwt_LoadPoint(topo, lwgeom_as_lwpoint(geom), tol);
+	case POINTTYPE: {
+		if (b)
+			_lwt_LoadBatchPushPoint(b, lwgeom_as_lwpoint(geom));
+		return true;
+	}
+	case LINETYPE: {
+		LWLINE *ln = lwgeom_as_lwline(geom);
+		if (!lwline_is_empty(ln))
+		{
+			if (b)
+			{
+				POINTARRAY *pa = ptarray_clone(ln->points);
+				_lwt_LoadBatchPushLine(b, lwline_as_lwgeom(lwline_construct(srid, NULL, pa)));
+			}
+			(*line_count)++;
+		}
+		return true;
+	}
+	case POLYGONTYPE: {
+		const LWPOLY *poly = lwgeom_as_lwpoly(geom);
+		uint32_t i;
+		if (!lwpoly_is_empty(poly))
+		{
+			for (i = 0; i < poly->nrings; i++)
+			{
+				if (!poly->rings[i] || poly->rings[i]->npoints < 2)
+					continue;
+				if (b)
+				{
+					POINTARRAY *pa = ptarray_clone(poly->rings[i]);
+					_lwt_LoadBatchPushLine(b, lwline_as_lwgeom(lwline_construct(srid, NULL, pa)));
+				}
+				if (++(*line_count) >= line_limit)
+					return true;
+			}
+		}
+		return true;
+	}
+	case MULTIPOINTTYPE:
+	case MULTILINETYPE:
+	case MULTIPOLYGONTYPE:
+	case COLLECTIONTYPE: {
+		const LWCOLLECTION *coll = (const LWCOLLECTION *)geom;
+		uint32_t i;
+		if (!b && geom->type == MULTIPOINTTYPE)
+			return true;
+		for (i = 0; i < coll->ngeoms; i++)
+		{
+			if (!_lwt_LoadBatchCollectWalk(coll->geoms[i], b, srid, line_count, line_limit))
+				return false;
+			if (*line_count >= line_limit)
+				return true;
+		}
+		return true;
+	}
+	default:
+		if (!b)
+			return true;
+		lwerror("%s: Unsupported geometry type: %s", __func__, lwtype_name(geom->type));
+		return false;
+	}
+}
+
+uint32_t
+_lwt_CountLoadGeometryLinework(const LWGEOM *geom, uint32_t limit)
+{
+	uint32_t count = 0;
+	if (!geom || lwgeom_is_empty(geom) || limit == 0)
+		return 0;
+	_lwt_LoadBatchCollectWalk(geom, NULL, SRID_UNKNOWN, &count, limit);
+	return count < limit ? count : limit;
+}
+
+static bool
+_lwt_LoadBatchCollect(const LWGEOM *geom, LWT_LOAD_BATCH *b, int32_t srid)
+{
+	uint32_t count = 0;
+	return _lwt_LoadBatchCollectWalk(geom, b, srid, &count, UINT32_MAX);
+}
+
+static bool
+_lwt_LoadBatchExtractNodedLines(const LWGEOM *geom, LWT_LOAD_BATCH *b, int32_t srid)
+{
+	if (!geom || lwgeom_is_empty(geom))
+		return true;
+
+	switch (geom->type)
+	{
+	case LINETYPE: {
+		LWLINE *ln = lwgeom_as_lwline(geom);
+		if (!lwline_is_empty(ln))
+		{
+			POINTARRAY *pa = ptarray_clone_deep(ln->points);
+			_lwt_LoadBatchPushLine(b, lwline_as_lwgeom(lwline_construct(srid, NULL, pa)));
+		}
+		return true;
+	}
+	case MULTILINETYPE:
+	case COLLECTIONTYPE: {
+		const LWCOLLECTION *coll = (const LWCOLLECTION *)geom;
+		uint32_t i;
+		for (i = 0; i < coll->ngeoms; i++)
+		{
+			if (!_lwt_LoadBatchExtractNodedLines(coll->geoms[i], b, srid))
+				return false;
+		}
+		return true;
+	}
+	default:
+		return false;
+	}
+}
+
+static bool _lwt_ResolveBatchFaces(LWT_TOPOLOGY *topo, const LWT_BATCH_NODE_LIST *pending_edges);
+static bool _lwt_ResolvePendingIsoNodes(LWT_TOPOLOGY *topo, const LWT_BATCH_NODE_LIST *pending_nodes);
+
+static void
+_lwt_LoadGeometryRecursive(LWT_TOPOLOGY *topo,
+			   LWGEOM *geom,
+			   double tol,
+			   bool no_face,
+			   LWT_BATCH_NODE_LIST *pending_nodes,
+			   LWT_BATCH_NODE_LIST *pending_edges,
+			   bool *saw_line,
+			   bool *failed)
+{
+	if (failed && *failed)
 		return;
 
-	case LINETYPE:
-		lwt_LoadLine(topo, lwgeom_as_lwline(geom), tol, tol == -1);
+	switch (geom->type)
+	{
+	case POINTTYPE: {
+		LWPOINT *pt = lwgeom_as_lwpoint(geom);
+		if (!no_face || lwpoint_is_empty(pt))
+			lwt_LoadPoint(topo, pt, tol);
+		else
+		{
+			/* Flush any pending -1 or snapped edges before calling lwt_LoadPoint
+			 * so snapping a point onto existing edges can split newly closed
+			 * rings and update face MBRs normally. */
+			if (saw_line && *saw_line)
+			{
+				if (!_lwt_ResolveBatchFaces(topo, pending_edges))
+				{
+					if (failed)
+						*failed = true;
+					return;
+				}
+				if (pending_edges)
+					pending_edges->count = 0;
+				if (pending_nodes)
+				{
+					if (!_lwt_ResolvePendingIsoNodes(topo, pending_nodes))
+					{
+						if (failed)
+							*failed = true;
+						return;
+					}
+					pending_nodes->count = 0;
+				}
+				*saw_line = false;
+			}
+			lwt_LoadPoint(topo, pt, tol);
+		}
 		return;
-
-	case POLYGONTYPE:
-		lwt_LoadPolygon(topo, lwgeom_as_lwpoly(geom), tol, tol == -1);
+	}
+	case LINETYPE: {
+		LWLINE *line = lwgeom_as_lwline(geom);
+		if (!no_face)
+			lwt_LoadLine(topo, line, tol, tol == -1);
+		else
+		{
+			int nedges = 0;
+			LWT_ELEMID *ids;
+			if (!lwline_is_empty(line) && saw_line)
+				*saw_line = true;
+			ids = _lwt_AddLineNoFaceWithPending(topo, line, tol, &nedges, pending_nodes, pending_edges);
+			if (ids)
+				lwfree(ids);
+			if (nedges < 0 && failed)
+				*failed = true;
+		}
 		return;
-
+	}
+	case POLYGONTYPE: {
+		LWPOLY *poly = lwgeom_as_lwpoly(geom);
+		uint32_t i;
+		if (!no_face)
+			lwt_LoadPolygon(topo, poly, tol, tol == -1);
+		else
+		{
+			for (i = 0; i < poly->nrings; i++)
+			{
+				POINTARRAY *pa;
+				LWLINE *line;
+				int nedges = 0;
+				LWT_ELEMID *ids;
+				if (!poly->rings[i] || poly->rings[i]->npoints < 2)
+					continue;
+				if (saw_line)
+					*saw_line = true;
+				pa = ptarray_clone(poly->rings[i]);
+				line = lwline_construct(topo->srid, NULL, pa);
+				ids = _lwt_AddLineNoFaceWithPending(
+				    topo, line, tol, &nedges, pending_nodes, pending_edges);
+				lwline_free(line);
+				if (ids)
+					lwfree(ids);
+				if (nedges < 0)
+				{
+					if (failed)
+						*failed = true;
+					return;
+				}
+			}
+		}
+		return;
+	}
 	case MULTILINETYPE:
 	case MULTIPOLYGONTYPE:
 	case MULTIPOINTTYPE:
 	case COLLECTIONTYPE: {
-		LWCOLLECTION *coll;
+		LWCOLLECTION *coll = (LWCOLLECTION *)geom;
 		uint32_t i;
-		coll = (LWCOLLECTION *)geom;
 		for (i = 0; i < coll->ngeoms; i++)
-			_lwt_LoadGeometryRecursive(topo, coll->geoms[i], tol);
+		{
+			_lwt_LoadGeometryRecursive(
+			    topo, coll->geoms[i], tol, no_face, pending_nodes, pending_edges, saw_line, failed);
+			if (failed && *failed)
+				return;
+		}
 		return;
 	}
-
-	default: {
+	default:
 		lwerror("Unsupported geometry type: %s", lwtype_name(geom->type));
 		return;
 	}
+}
+
+typedef struct {
+	LWT_ELEMID old_face;
+	const GBOX *box;
+} LWT_BATCH_FACE_BOX;
+
+static int
+_lwt_BatchFaceBoxCmp(const void *a, const void *b)
+{
+	const LWT_BATCH_FACE_BOX *fa = (const LWT_BATCH_FACE_BOX *)a;
+	const LWT_BATCH_FACE_BOX *fb = (const LWT_BATCH_FACE_BOX *)b;
+	return (fa->old_face > fb->old_face) - (fa->old_face < fb->old_face);
+}
+
+static inline bool
+_lwt_ResolveSymFace(LWT_ELEMID face_id, const LWT_ELEMID *sym_to_actual, uint64_t n_new_faces, LWT_ELEMID *out)
+{
+	uint64_t idx;
+
+	if (face_id >= 0)
+	{
+		*out = face_id;
+		return true;
 	}
+	idx = (uint64_t)(-(face_id + 1));
+	if (!sym_to_actual || idx >= n_new_faces)
+		return false;
+	*out = sym_to_actual[idx];
+	return true;
+}
+
+static bool
+_lwt_ResolveBatchFaces(LWT_TOPOLOGY *topo, const LWT_BATCH_NODE_LIST *pending_edges)
+{
+	LWT_ELEMID minus_one = -1;
+	uint64_t nseeds = 1;
+	LWT_ISO_EDGE *seed_edges = lwt_be_getEdgeByFace(topo, &minus_one, &nseeds, LWT_COL_EDGE_EDGE_ID, NULL);
+	LWT_ISO_EDGE *extra_edges = NULL;
+	uint64_t nextra = 0;
+	uint64_t total_seeds = 0;
+	uint64_t nuniq = 0;
+	LWT_ELEMID *seeds;
+	LWT_REPAIR_PLAN *plan;
+	uint64_t n_new_faces = 0, n_upd_faces = 0, n_extra_ins = 0;
+	LWT_ELEMID *sym_to_actual = NULL;
+	GBOX *new_face_boxes = NULL;
+	LWT_ISO_FACE *new_faces = NULL;
+	LWT_ISO_FACE *upd_faces = NULL;
+	LWT_ISO_EDGE *upd_edges = NULL;
+	LWT_ISO_NODE *upd_nodes = NULL;
+	uint64_t n_upd_nodes = 0, upd_nodes_cap = 0;
+	LWT_BATCH_FACE_BOX *node_boxes = NULL;
+	uint64_t n_node_boxes = 0;
+	uint64_t i, k, off;
+	bool ok = true;
+
+	if (nseeds == UINT64_MAX)
+	{
+		if (seed_edges)
+			_lwt_release_edges(seed_edges, 0);
+		PGTOPO_BE_ERROR();
+		return false;
+	}
+	if (pending_edges && pending_edges->count)
+	{
+		nextra = pending_edges->count;
+		extra_edges = lwt_be_getEdgeById(topo, pending_edges->ids, &nextra, LWT_COL_EDGE_EDGE_ID);
+		if (nextra == UINT64_MAX)
+		{
+			if (seed_edges)
+				_lwt_release_edges(seed_edges, nseeds);
+			if (extra_edges)
+				_lwt_release_edges(extra_edges, 0);
+			PGTOPO_BE_ERROR();
+			return false;
+		}
+	}
+	total_seeds = nseeds + nextra;
+	if (!total_seeds)
+	{
+		if (seed_edges)
+			_lwt_release_edges(seed_edges, 0);
+		if (extra_edges)
+			_lwt_release_edges(extra_edges, 0);
+		return true;
+	}
+
+	seeds = lwalloc(total_seeds * sizeof(LWT_ELEMID));
+	for (i = 0; i < nseeds; i++)
+		seeds[nuniq++] = seed_edges[i].edge_id;
+	for (i = 0; i < nextra; i++)
+		seeds[nuniq++] = extra_edges[i].edge_id;
+	if (seed_edges)
+		_lwt_release_edges(seed_edges, nseeds);
+	if (extra_edges)
+		_lwt_release_edges(extra_edges, nextra);
+
+	_lwt_sort_unique_elemids(seeds, &nuniq);
+	plan = _lwt_RepairPlanFacesForBatch(topo, seeds, nuniq, 0);
+	lwfree(seeds);
+	if (!plan)
+		return false;
+
+	if (plan->num_refusals)
+	{
+		LWT_REPAIR_REFUSAL ref = plan->refusals[0];
+		_lwt_RepairPlanFree(plan);
+		lwerror("Batch face registration failed (reason %d, face %" LWTFMT_ELEMID ", edge %" LWTFMT_ELEMID ")",
+			(int)ref.reason,
+			ref.face_id,
+			ref.edge_id);
+		return false;
+	}
+
+	/* Batch loading only supports creating or splitting faces; reject any
+	 * merge/retirement plan before applying face or edge updates. */
+	if (plan->num_retired > 0)
+	{
+		_lwt_RepairPlanFree(plan);
+		lwerror("Batch face registration does not support face retirement");
+		return false;
+	}
+	for (i = 0; i < plan->num_lineage; i++)
+	{
+		LWT_REPAIR_ROLE role = plan->lineage[i].role;
+		if (role != LWT_REPAIR_KEEP && role != LWT_REPAIR_SPLIT && role != LWT_REPAIR_CREATE)
+		{
+			_lwt_RepairPlanFree(plan);
+			lwerror("Batch face registration does not support face lineage role %d", (int)role);
+			return false;
+		}
+	}
+
+	for (i = 0; i < plan->num_faces; i++)
+	{
+		if (plan->faces[i].insert)
+		{
+			if (plan->faces[i].face_id < 0)
+			{
+				uint64_t sym_idx = (uint64_t)(-plan->faces[i].face_id - 1);
+				if (sym_idx + 1 > n_new_faces)
+					n_new_faces = sym_idx + 1;
+			}
+			else
+			{
+				n_extra_ins++;
+			}
+		}
+		else
+		{
+			n_upd_faces++;
+		}
+	}
+
+	if (n_new_faces)
+	{
+		uint64_t *sym_indices = lwalloc(n_new_faces * sizeof(uint64_t));
+		uint64_t count = 0;
+
+		sym_to_actual = lwalloc0(n_new_faces * sizeof(LWT_ELEMID));
+		new_face_boxes = lwalloc0(n_new_faces * sizeof(GBOX));
+		new_faces = lwalloc(n_new_faces * sizeof(LWT_ISO_FACE));
+
+		for (i = 0; i < plan->num_faces; i++)
+		{
+			uint64_t sym_idx;
+			if (!plan->faces[i].insert || plan->faces[i].face_id >= 0)
+				continue;
+			sym_idx = (uint64_t)(-(plan->faces[i].face_id + 1));
+			new_face_boxes[sym_idx] = plan->faces[i].mbr;
+			new_faces[count].face_id = -1;
+			new_faces[count].mbr = &new_face_boxes[sym_idx];
+			sym_indices[count] = sym_idx;
+			count++;
+		}
+
+		for (off = 0; off < count; off += LWT_BATCH_SQL_CHUNK)
+		{
+			uint64_t chunk = count - off < LWT_BATCH_SQL_CHUNK ? count - off : LWT_BATCH_SQL_CHUNK;
+			int ret = lwt_be_insertFaces(topo, new_faces + off, chunk);
+			if (ret != (int)chunk)
+			{
+				lwfree(sym_indices);
+				lwfree(new_faces);
+				lwfree(new_face_boxes);
+				lwfree(sym_to_actual);
+				_lwt_RepairPlanFree(plan);
+				PGTOPO_BE_ERROR();
+				return false;
+			}
+		}
+		for (k = 0; k < count; k++)
+			sym_to_actual[sym_indices[k]] = new_faces[k].face_id;
+
+		lwfree(sym_indices);
+		lwfree(new_faces);
+		new_faces = NULL;
+	}
+
+	if (n_extra_ins)
+	{
+		LWT_ISO_FACE *extra = lwalloc(n_extra_ins * sizeof(LWT_ISO_FACE));
+		uint64_t count = 0;
+		for (i = 0; i < plan->num_faces; i++)
+		{
+			if (!plan->faces[i].insert || plan->faces[i].face_id < 0)
+				continue;
+			extra[count].face_id = plan->faces[i].face_id;
+			extra[count].mbr = &plan->faces[i].mbr;
+			count++;
+		}
+		for (off = 0; off < count; off += LWT_BATCH_SQL_CHUNK)
+		{
+			uint64_t chunk = count - off < LWT_BATCH_SQL_CHUNK ? count - off : LWT_BATCH_SQL_CHUNK;
+			int ret = lwt_be_insertFaces(topo, extra + off, chunk);
+			if (ret != (int)chunk)
+			{
+				lwfree(extra);
+				if (new_face_boxes)
+					lwfree(new_face_boxes);
+				if (sym_to_actual)
+					lwfree(sym_to_actual);
+				_lwt_RepairPlanFree(plan);
+				PGTOPO_BE_ERROR();
+				return false;
+			}
+		}
+		lwfree(extra);
+	}
+
+	if (n_upd_faces)
+	{
+		uint64_t count = 0;
+		upd_faces = lwalloc(n_upd_faces * sizeof(LWT_ISO_FACE));
+		for (i = 0; i < plan->num_faces; i++)
+		{
+			if (plan->faces[i].insert)
+				continue;
+			upd_faces[count].face_id = plan->faces[i].face_id;
+			upd_faces[count].mbr = &plan->faces[i].mbr;
+			count++;
+		}
+		for (off = 0; off < count; off += LWT_BATCH_SQL_CHUNK)
+		{
+			uint64_t chunk = count - off < LWT_BATCH_SQL_CHUNK ? count - off : LWT_BATCH_SQL_CHUNK;
+			uint64_t ret = lwt_be_updateFacesById(topo, upd_faces + off, chunk);
+			if (ret != chunk)
+			{
+				lwfree(upd_faces);
+				if (new_face_boxes)
+					lwfree(new_face_boxes);
+				if (sym_to_actual)
+					lwfree(sym_to_actual);
+				_lwt_RepairPlanFree(plan);
+				PGTOPO_BE_ERROR();
+				return false;
+			}
+		}
+		lwfree(upd_faces);
+		upd_faces = NULL;
+	}
+
+	if (plan->num_edges)
+	{
+		upd_edges = lwalloc(plan->num_edges * sizeof(LWT_ISO_EDGE));
+		for (i = 0; i < plan->num_edges; i++)
+		{
+			LWT_ELEMID fl = plan->edges[i].face_left;
+			LWT_ELEMID fr = plan->edges[i].face_right;
+			upd_edges[i].edge_id = plan->edges[i].edge_id;
+			if (!_lwt_ResolveSymFace(fl, sym_to_actual, n_new_faces, &upd_edges[i].face_left) ||
+			    !_lwt_ResolveSymFace(fr, sym_to_actual, n_new_faces, &upd_edges[i].face_right))
+			{
+				lwfree(upd_edges);
+				if (new_face_boxes)
+					lwfree(new_face_boxes);
+				if (sym_to_actual)
+					lwfree(sym_to_actual);
+				_lwt_RepairPlanFree(plan);
+				lwerror("Batch face plan referenced missing symbolic face");
+				return false;
+			}
+		}
+		for (off = 0; off < plan->num_edges; off += LWT_BATCH_SQL_CHUNK)
+		{
+			uint64_t chunk =
+			    plan->num_edges - off < LWT_BATCH_SQL_CHUNK ? plan->num_edges - off : LWT_BATCH_SQL_CHUNK;
+			int ret = lwt_be_updateEdgesById(
+			    topo, upd_edges + off, (int)chunk, LWT_COL_EDGE_FACE_LEFT | LWT_COL_EDGE_FACE_RIGHT);
+			if (ret != (int)chunk)
+			{
+				lwfree(upd_edges);
+				if (new_face_boxes)
+					lwfree(new_face_boxes);
+				if (sym_to_actual)
+					lwfree(sym_to_actual);
+				_lwt_RepairPlanFree(plan);
+				PGTOPO_BE_ERROR();
+				return false;
+			}
+		}
+		lwfree(upd_edges);
+		upd_edges = NULL;
+	}
+
+	/* Update TopoGeometries for split existing faces. */
+	for (i = 0; i < plan->num_lineage; i++)
+	{
+		LWT_ELEMID old_face = plan->lineage[i].old_face;
+		LWT_ELEMID new_face = plan->lineage[i].new_face;
+		LWT_ELEMID actual_new;
+		if (plan->lineage[i].role != LWT_REPAIR_SPLIT || old_face <= 0)
+			continue;
+		if (!_lwt_ResolveSymFace(new_face, sym_to_actual, n_new_faces, &actual_new))
+		{
+			if (new_face_boxes)
+				lwfree(new_face_boxes);
+			if (sym_to_actual)
+				lwfree(sym_to_actual);
+			_lwt_RepairPlanFree(plan);
+			lwerror("Batch face plan referenced missing symbolic face");
+			return false;
+		}
+		if (actual_new == old_face)
+			continue;
+		if (!lwt_be_updateTopoGeomFaceSplit(topo, old_face, actual_new, -1))
+		{
+			if (new_face_boxes)
+				lwfree(new_face_boxes);
+			if (sym_to_actual)
+				lwfree(sym_to_actual);
+			_lwt_RepairPlanFree(plan);
+			PGTOPO_BE_ERROR();
+			return false;
+		}
+	}
+
+	/* Update isolated nodes that previously belonged to an old face (including
+	 * universe 0) and now lie inside a newly created face. Group lineage
+	 * entries by old_face first because plan->lineage is not sorted by old_face. */
+	if (plan->num_lineage && new_face_boxes)
+	{
+		node_boxes = lwalloc(plan->num_lineage * sizeof(LWT_BATCH_FACE_BOX));
+		for (i = 0; i < plan->num_lineage; i++)
+		{
+			LWT_REPAIR_ROLE role = plan->lineage[i].role;
+			LWT_ELEMID nf = plan->lineage[i].new_face;
+			if ((role == LWT_REPAIR_CREATE || role == LWT_REPAIR_SPLIT) && nf < 0)
+			{
+				node_boxes[n_node_boxes].old_face = plan->lineage[i].old_face;
+				node_boxes[n_node_boxes].box = &new_face_boxes[-nf - 1];
+				n_node_boxes++;
+			}
+		}
+		if (n_node_boxes > 1)
+			qsort(node_boxes, n_node_boxes, sizeof(LWT_BATCH_FACE_BOX), _lwt_BatchFaceBoxCmp);
+	}
+	for (i = 0; ok && i < n_node_boxes;)
+	{
+		LWT_ELEMID old_face = node_boxes[i].old_face;
+		GBOX union_box = *node_boxes[i].box;
+		uint64_t j = i + 1;
+		uint64_t nnodes = 1;
+		LWT_ISO_NODE *nodes;
+
+		while (j < n_node_boxes && node_boxes[j].old_face == old_face)
+		{
+			gbox_merge(node_boxes[j].box, &union_box);
+			j++;
+		}
+		i = j;
+
+		nodes = lwt_be_getNodeByFace(
+		    topo, &old_face, &nnodes, LWT_COL_NODE_NODE_ID | LWT_COL_NODE_GEOM, &union_box);
+		if (nnodes == UINT64_MAX)
+		{
+			if (nodes)
+				_lwt_release_nodes(nodes, 0);
+			ok = false;
+			PGTOPO_BE_ERROR();
+			break;
+		}
+		for (k = 0; k < nnodes; k++)
+		{
+			LWT_ELEMID cf = lwt_GetFaceContainingPoint(topo, nodes[k].geom);
+			if (cf < 0)
+			{
+				ok = false;
+				break;
+			}
+			if (cf != old_face)
+			{
+				if (n_upd_nodes == upd_nodes_cap)
+				{
+					upd_nodes_cap = upd_nodes_cap ? upd_nodes_cap * 2 : 16;
+					upd_nodes = upd_nodes
+							? lwrealloc(upd_nodes, upd_nodes_cap * sizeof(LWT_ISO_NODE))
+							: lwalloc(upd_nodes_cap * sizeof(LWT_ISO_NODE));
+				}
+				upd_nodes[n_upd_nodes].node_id = nodes[k].node_id;
+				upd_nodes[n_upd_nodes].containing_face = cf;
+				n_upd_nodes++;
+			}
+		}
+		if (nodes)
+			_lwt_release_nodes(nodes, nnodes);
+	}
+	if (node_boxes)
+		lwfree(node_boxes);
+
+	if (ok && n_upd_nodes)
+	{
+		for (off = 0; off < n_upd_nodes; off += LWT_BATCH_SQL_CHUNK)
+		{
+			uint64_t chunk =
+			    n_upd_nodes - off < LWT_BATCH_SQL_CHUNK ? n_upd_nodes - off : LWT_BATCH_SQL_CHUNK;
+			int ret =
+			    lwt_be_updateNodesById(topo, upd_nodes + off, (int)chunk, LWT_COL_NODE_CONTAINING_FACE);
+			if (ret != (int)chunk)
+			{
+				ok = false;
+				PGTOPO_BE_ERROR();
+				break;
+			}
+		}
+	}
+
+	if (upd_nodes)
+		lwfree(upd_nodes);
+	if (new_face_boxes)
+		lwfree(new_face_boxes);
+	if (sym_to_actual)
+		lwfree(sym_to_actual);
+	_lwt_RepairPlanFree(plan);
+	return ok;
+}
+
+static bool
+_lwt_ResolvePendingIsoNodes(LWT_TOPOLOGY *topo, const LWT_BATCH_NODE_LIST *pending_nodes)
+{
+	LWT_ISO_NODE *fetched;
+	LWT_ISO_NODE *updates = NULL;
+	uint64_t n = pending_nodes->count;
+	uint64_t nupd = 0;
+	uint64_t i, off;
+
+	if (!pending_nodes->count)
+		return true;
+
+	fetched = lwt_be_getNodeById(topo, pending_nodes->ids, &n, LWT_COL_NODE_ALL);
+	if (n == UINT64_MAX)
+	{
+		if (fetched)
+			_lwt_release_nodes(fetched, 0);
+		PGTOPO_BE_ERROR();
+		return false;
+	}
+	if (!n || !fetched)
+	{
+		if (fetched)
+			_lwt_release_nodes(fetched, 0);
+		return true;
+	}
+
+	updates = lwalloc(n * sizeof(LWT_ISO_NODE));
+	for (i = 0; i < n; i++)
+	{
+		uint64_t nedges = 1;
+		LWT_ISO_EDGE *inc;
+		LWT_ELEMID cf;
+
+		if (fetched[i].containing_face != -1)
+			continue;
+		/* Only isolated nodes (no incident edges) need a containing_face. */
+		inc = lwt_be_getEdgeByNode(topo, &fetched[i].node_id, &nedges, LWT_COL_EDGE_EDGE_ID);
+		if (nedges == UINT64_MAX)
+		{
+			if (inc)
+				_lwt_release_edges(inc, 0);
+			lwfree(updates);
+			_lwt_release_nodes(fetched, n);
+			PGTOPO_BE_ERROR();
+			return false;
+		}
+		if (inc)
+			_lwt_release_edges(inc, nedges);
+		if (nedges > 0)
+			continue;
+
+		cf = lwt_GetFaceContainingPoint(topo, fetched[i].geom);
+		if (cf < 0)
+		{
+			lwfree(updates);
+			_lwt_release_nodes(fetched, n);
+			return false;
+		}
+		updates[nupd].node_id = fetched[i].node_id;
+		updates[nupd].containing_face = cf;
+		nupd++;
+	}
+	_lwt_release_nodes(fetched, n);
+
+	for (off = 0; off < nupd; off += LWT_BATCH_SQL_CHUNK)
+	{
+		uint64_t chunk = nupd - off < LWT_BATCH_SQL_CHUNK ? nupd - off : LWT_BATCH_SQL_CHUNK;
+		int ret = lwt_be_updateNodesById(topo, updates + off, (int)chunk, LWT_COL_NODE_CONTAINING_FACE);
+		if (ret != (int)chunk)
+		{
+			lwfree(updates);
+			PGTOPO_BE_ERROR();
+			return false;
+		}
+	}
+	lwfree(updates);
+	return true;
+}
+
+static int
+_lwt_Point2DCmp(const void *a, const void *b)
+{
+	const POINT2D *pa = (const POINT2D *)a;
+	const POINT2D *pb = (const POINT2D *)b;
+	if (pa->x != pb->x)
+		return (pa->x > pb->x) - (pa->x < pb->x);
+	return (pa->y > pb->y) - (pa->y < pb->y);
+}
+
+/* Unary union drops collapsed lines, but loading them individually still
+ * creates a node or splits an existing edge at the repeated point. */
+static bool
+_lwt_LoadBatchCanNode(const LWT_LOAD_BATCH *batch)
+{
+	for (uint32_t i = 0; i < batch->nlines; i++)
+	{
+		const LWGEOM *line = batch->lines[i];
+		const POINTARRAY *pa = lwgeom_as_lwline(line)->points;
+		POINT2D distinct;
+
+		if (!_lwt_FirstDistinctVertex2D(pa, getPoint2d_cp(pa, 0), 0, 1, &distinct) ||
+		    !_lwt_LineNodingScaleSupported(line))
+			return false;
+	}
+	return true;
+}
+
+static POINT2D *
+_lwt_LoadBatchCollectEndpoints(const LWT_LOAD_BATCH *b, uint32_t *npts_out)
+{
+	POINT2D *pts;
+	uint32_t i, w, n = 0;
+
+	*npts_out = 0;
+	if (!b->nlines)
+		return NULL;
+
+	pts = lwalloc(2 * (size_t)b->nlines * sizeof(POINT2D));
+	for (i = 0; i < b->nlines; i++)
+	{
+		const LWLINE *ln = lwgeom_as_lwline(b->lines[i]);
+		POINT2D p0, p1;
+		if (!ln || !ln->points || ln->points->npoints < 2)
+			continue;
+		getPoint2d_p(ln->points, 0, &p0);
+		getPoint2d_p(ln->points, ln->points->npoints - 1, &p1);
+		/* Retain closed-ring start anchors as well so line merging cannot
+		 * drop an original node when a closed ring shares a junction. */
+		pts[n++] = p0;
+		if (p0.x != p1.x || p0.y != p1.y)
+			pts[n++] = p1;
+	}
+	if (!n)
+	{
+		lwfree(pts);
+		return NULL;
+	}
+	if (n > 1)
+	{
+		qsort(pts, n, sizeof(POINT2D), _lwt_Point2DCmp);
+		w = 1;
+		for (i = 1; i < n; i++)
+		{
+			if (pts[i].x != pts[w - 1].x || pts[i].y != pts[w - 1].y)
+				pts[w++] = pts[i];
+		}
+		n = w;
+	}
+	*npts_out = n;
+	return pts;
+}
+
+static POINTARRAY *
+_lwt_PtarraySlice(const POINTARRAY *src, uint32_t start, uint32_t count)
+{
+	size_t ptsize = ptarray_point_size(src);
+	POINTARRAY *dst = ptarray_construct(FLAGS_GET_Z(src->flags), FLAGS_GET_M(src->flags), count);
+	memcpy(dst->serialized_pointlist, getPoint_internal(src, start), (size_t)count * ptsize);
+	return dst;
+}
+
+static POINTARRAY *
+_lwt_PtarrayWrapSlice(const POINTARRAY *src, uint32_t start, uint32_t end_wrapped)
+{
+	/* Copy src[start .. npts-1] followed by src[1 .. end_wrapped] for closed rings. */
+	uint32_t npts = src->npoints;
+	uint32_t head = npts - start;
+	size_t ptsize = ptarray_point_size(src);
+	POINTARRAY *dst = ptarray_construct(FLAGS_GET_Z(src->flags), FLAGS_GET_M(src->flags), head + end_wrapped);
+	memcpy(dst->serialized_pointlist, getPoint_internal(src, start), (size_t)head * ptsize);
+	if (end_wrapped > 0)
+		memcpy(dst->serialized_pointlist + (size_t)head * ptsize,
+		       getPoint_internal(src, 1),
+		       (size_t)end_wrapped * ptsize);
+	return dst;
+}
+
+static void
+_lwt_LoadBatchSplitAtEndpoints(LWT_LOAD_BATCH *batch, int32_t srid, const POINT2D *endpoints, uint32_t nendpoints)
+{
+	LWT_LOAD_BATCH split = {0};
+	uint32_t i, k;
+
+	if (!endpoints || !nendpoints || !batch->nlines)
+		return;
+
+	for (i = 0; i < batch->nlines; i++)
+	{
+		const LWLINE *ln = lwgeom_as_lwline(batch->lines[i]);
+		uint32_t npts = ln && ln->points ? ln->points->npoints : 0;
+		uint32_t start = 0;
+		POINT2D p0, p1;
+		POINTARRAY *pa;
+
+		if (npts < 2)
+			continue;
+
+		getPoint2d_p(ln->points, 0, &p0);
+		getPoint2d_p(ln->points, npts - 1, &p1);
+
+		/* For closed rings, distinguish a single anchor (preserve as one closed
+		 * edge, rotating back if merging moved the start) from multiple anchors
+		 * (split into arcs between consecutive original endpoints). */
+		if (npts >= 4 && p0.x == p1.x && p0.y == p1.y)
+		{
+			uint32_t *cuts = lwalloc((size_t)(npts - 1) * sizeof(uint32_t));
+			uint32_t ncuts = 0;
+			uint32_t c;
+
+			for (k = 0; k + 1 < npts; k++)
+			{
+				POINT2D pt;
+				getPoint2d_p(ln->points, k, &pt);
+				if (bsearch(&pt, endpoints, nendpoints, sizeof(POINT2D), _lwt_Point2DCmp))
+					cuts[ncuts++] = k;
+			}
+			if (ncuts == 0 || (ncuts == 1 && cuts[0] == 0))
+			{
+				pa = ptarray_clone_deep(ln->points);
+				_lwt_LoadBatchPushLine(&split, lwline_as_lwgeom(lwline_construct(srid, NULL, pa)));
+			}
+			else if (ncuts == 1)
+			{
+				pa = _lwt_PtarrayWrapSlice(ln->points, cuts[0], cuts[0]);
+				_lwt_LoadBatchPushLine(&split, lwline_as_lwgeom(lwline_construct(srid, NULL, pa)));
+			}
+			else
+			{
+				for (c = 0; c + 1 < ncuts; c++)
+				{
+					pa = _lwt_PtarraySlice(ln->points, cuts[c], cuts[c + 1] - cuts[c] + 1);
+					_lwt_LoadBatchPushLine(&split,
+							       lwline_as_lwgeom(lwline_construct(srid, NULL, pa)));
+				}
+				pa = _lwt_PtarrayWrapSlice(ln->points, cuts[ncuts - 1], cuts[0]);
+				_lwt_LoadBatchPushLine(&split, lwline_as_lwgeom(lwline_construct(srid, NULL, pa)));
+			}
+			lwfree(cuts);
+			continue;
+		}
+
+		for (k = 1; k + 1 < npts; k++)
+		{
+			POINT2D pt;
+			getPoint2d_p(ln->points, k, &pt);
+			if (bsearch(&pt, endpoints, nendpoints, sizeof(POINT2D), _lwt_Point2DCmp))
+			{
+				pa = _lwt_PtarraySlice(ln->points, start, k - start + 1);
+				_lwt_LoadBatchPushLine(&split, lwline_as_lwgeom(lwline_construct(srid, NULL, pa)));
+				start = k;
+			}
+		}
+
+		pa = start == 0 ? ptarray_clone_deep(ln->points) : _lwt_PtarraySlice(ln->points, start, npts - start);
+		_lwt_LoadBatchPushLine(&split, lwline_as_lwgeom(lwline_construct(srid, NULL, pa)));
+	}
+
+	_lwt_LoadBatchFreeLines(batch);
+	batch->lines = split.lines;
+	batch->nlines = split.nlines;
+	batch->lines_cap = split.lines_cap;
+}
+
+void
+_lwt_LoadGeometryWithBatch(LWT_TOPOLOGY *topo, LWGEOM *geom, double tol, bool allow_batch)
+{
+	LWT_LOAD_BATCH batch = {0};
+	LWT_BATCH_NODE_LIST pending_nodes = {0};
+	LWT_BATCH_NODE_LIST pending_edges = {0};
+	LWT_ELEMID minus_one = -1;
+	uint64_t pre_n = 1;
+	LWT_ISO_EDGE *pre_edges;
+	uint32_t i;
+	bool preserve_point_order;
+
+	if (!geom || lwgeom_is_empty(geom))
+		return;
+
+	if (!allow_batch || _lwt_CountLoadGeometryLinework(geom, 2) < 2)
+	{
+		_lwt_LoadGeometryRecursive(topo, geom, tol, false, NULL, NULL, NULL, NULL);
+		return;
+	}
+
+	if (!_lwt_LoadBatchCollect(geom, &batch, topo->srid))
+	{
+		_lwt_LoadBatchFree(&batch);
+		return;
+	}
+
+	/* Preserve caller-managed unlabelled edges in an open deferred transaction. */
+	pre_edges = lwt_be_getEdgeByFace(topo, &minus_one, &pre_n, LWT_COL_EDGE_EDGE_ID, NULL);
+	if (pre_n == UINT64_MAX)
+	{
+		if (pre_edges)
+			_lwt_release_edges(pre_edges, 0);
+		_lwt_LoadBatchFree(&batch);
+		PGTOPO_BE_ERROR();
+		return;
+	}
+	if (pre_edges)
+		_lwt_release_edges(pre_edges, pre_n);
+	if (pre_n > 0)
+	{
+		_lwt_LoadBatchFree(&batch);
+		_lwt_LoadGeometryRecursive(topo, geom, tol, false, NULL, NULL, NULL, NULL);
+		return;
+	}
+
+	preserve_point_order = batch.point_before_line && (topo->hasZ || tol != 0.0);
+	if (preserve_point_order)
+	{
+		bool saw_line = false;
+		bool failed = false;
+		_lwt_LoadBatchFree(&batch);
+		_lwt_LoadGeometryRecursive(topo, geom, tol, true, &pending_nodes, &pending_edges, &saw_line, &failed);
+		if (!failed && saw_line && _lwt_ResolveBatchFaces(topo, &pending_edges))
+			(void)_lwt_ResolvePendingIsoNodes(topo, &pending_nodes);
+		if (pending_edges.ids)
+			lwfree(pending_edges.ids);
+		if (pending_nodes.ids)
+			lwfree(pending_nodes.ids);
+		return;
+	}
+
+	/* Pre-node and deduplicate 2D batch linework so shared boundaries are loaded once.
+	 * Skip GEOS unary union when segment lengths fall below sqrt(DBL_MIN), leaving
+	 * the per-line numerical safeguards in _lwt_AddLine to handle them.
+	 * Also skip pre-noding when tolerance is non-zero (or automatic, tol == -1) so
+	 * incoming lines snap to existing topology edges before noding against each other;
+	 * otherwise unary union can introduce junctions that prevent snapping reuse. */
+	if (!topo->hasZ && tol == 0.0)
+	{
+		LWCOLLECTION *col = lwcollection_construct(MULTILINETYPE, topo->srid, NULL, batch.nlines, batch.lines);
+		LWGEOM *col_geom = lwcollection_as_lwgeom(col);
+		if (_lwt_LoadBatchCanNode(&batch))
+		{
+			LWGEOM *u = lwgeom_unaryunion(col_geom);
+			lwcollection_release(col);
+			if (!u)
+			{
+				_lwt_LoadBatchFree(&batch);
+				lwerror("Failed to node batch linework");
+				return;
+			}
+			if (!_lwt_LineNodingScaleSupported(u))
+			{
+				/* Unary union introduced a sub-sqrt(DBL_MIN) segment; fall back
+				 * to per-line loading so existing numerical safeguards apply. */
+				lwgeom_free(u);
+			}
+			else
+			{
+				uint32_t nendpoints = 0;
+				POINT2D *endpoints;
+				if (!lwgeom_is_empty(u) && u->type == MULTILINETYPE)
+				{
+					/* Re-merge degree-2 bends split by unary union so duplicate
+					 * multi-vertex lines can still reuse existing edges intact,
+					 * while preserving original non-closed input endpoints. */
+					LWGEOM *merged = lwgeom_linemerge(u);
+					if (!merged)
+					{
+						lwgeom_free(u);
+						_lwt_LoadBatchFree(&batch);
+						lwerror("Failed to merge noded batch linework");
+						return;
+					}
+					lwgeom_free(u);
+					u = merged;
+				}
+				/* Collect original endpoints unconditionally because GEOSUnaryUnion
+				 * itself can merge touching lines into a single LINESTRING. */
+				endpoints = _lwt_LoadBatchCollectEndpoints(&batch, &nendpoints);
+				_lwt_LoadBatchFreeLines(&batch);
+				if (!_lwt_LoadBatchExtractNodedLines(u, &batch, topo->srid))
+				{
+					if (endpoints)
+						lwfree(endpoints);
+					lwgeom_free(u);
+					_lwt_LoadBatchFree(&batch);
+					lwerror("Unexpected geometry returned by batch noding");
+					return;
+				}
+				lwgeom_free(u);
+				if (endpoints)
+				{
+					_lwt_LoadBatchSplitAtEndpoints(&batch, topo->srid, endpoints, nendpoints);
+					lwfree(endpoints);
+				}
+			}
+		}
+		else
+		{
+			lwcollection_release(col);
+		}
+	}
+
+	for (i = 0; i < batch.nlines; i++)
+	{
+		int nedges = 0;
+		LWT_ELEMID *ids;
+		LW_ON_INTERRUPT({
+			if (pending_edges.ids)
+				lwfree(pending_edges.ids);
+			if (pending_nodes.ids)
+				lwfree(pending_nodes.ids);
+			_lwt_LoadBatchFree(&batch);
+			return;
+		});
+		ids = _lwt_AddLineNoFaceWithPending(
+		    topo, lwgeom_as_lwline(batch.lines[i]), tol, &nedges, &pending_nodes, &pending_edges);
+		if (ids)
+			lwfree(ids);
+		if (nedges < 0)
+		{
+			if (pending_edges.ids)
+				lwfree(pending_edges.ids);
+			if (pending_nodes.ids)
+				lwfree(pending_nodes.ids);
+			_lwt_LoadBatchFree(&batch);
+			return;
+		}
+	}
+	_lwt_LoadBatchFreeLines(&batch);
+
+	if (_lwt_ResolveBatchFaces(topo, &pending_edges) && _lwt_ResolvePendingIsoNodes(topo, &pending_nodes))
+	{
+		for (i = 0; i < batch.npoints; i++)
+		{
+			LW_ON_INTERRUPT({
+				if (pending_edges.ids)
+					lwfree(pending_edges.ids);
+				if (pending_nodes.ids)
+					lwfree(pending_nodes.ids);
+				_lwt_LoadBatchFree(&batch);
+				return;
+			});
+			lwt_LoadPoint(topo, batch.points[i], tol);
+		}
+	}
+
+	if (pending_edges.ids)
+		lwfree(pending_edges.ids);
+	if (pending_nodes.ids)
+		lwfree(pending_nodes.ids);
+	_lwt_LoadBatchFree(&batch);
 }
 
 void
 lwt_LoadGeometry(LWT_TOPOLOGY *topo, LWGEOM *geom, double tol)
-{
-	_lwt_LoadGeometryRecursive(topo, geom, tol);
-}
+{ _lwt_LoadGeometryWithBatch(topo, geom, tol, true); }

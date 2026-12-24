@@ -256,6 +256,9 @@ int _lwt_orient_acc_finish(const LWT_ORIENT_ACC *acc);
 
 int _lwt_ptarray_winding_robust(const POINTARRAY *pa, const POINT2D *pt, int *wn);
 
+uint32_t _lwt_CountLoadGeometryLinework(const LWGEOM *geom, uint32_t limit);
+void _lwt_LoadGeometryWithBatch(LWT_TOPOLOGY *topo, LWGEOM *geom, double tol, bool allow_batch);
+
 /************************************************************************
  *
  * Internal objects

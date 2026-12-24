@@ -14,6 +14,7 @@
 
 #include "liblwgeom_internal.h"
 #include "liblwgeom_topo_internal.h"
+#include "lwgeom_geos.h"
 #include "lwt_repair.h"
 #include "lwunionfind.h"
 
@@ -157,6 +158,7 @@ typedef struct {
 typedef struct {
 	LWT_TOPOLOGY *topo;
 	uint32_t max_edges;
+	bool allow_unlabelled;
 	LWT_REPAIR_ARRAY edges, rings, cells, faces, queue;
 	LWT_REPAIR_MAP edge_map, face_map, external_map;
 	uint32_t fetched; /* faces before this one had their edges read */
@@ -437,9 +439,10 @@ static bool
 _lwt_repair_cache(LWT_REPAIR_STATE *s, LWT_ISO_EDGE *edge)
 {
 	LWT_REPAIR_CEDGE *c;
+	LWT_ELEMID min_face = s->allow_unlabelled ? -1 : 0;
 
-	/* Negative identifiers are directions and new faces here */
-	if (edge->edge_id <= 0 || edge->face_left < 0 || edge->face_right < 0)
+	/* Negative identifiers are directions and new faces here (except -1 in batch mode). */
+	if (edge->edge_id <= 0 || edge->face_left < min_face || edge->face_right < min_face)
 		return _lwt_repair_refuse_all(s, LWT_REPAIR_BAD_RING, edge->edge_id > 0 ? edge->edge_id : 0);
 	if (_lwt_repair_half(s, edge->edge_id))
 		return true;
@@ -617,7 +620,7 @@ _lwt_repair_walk(LWT_REPAIR_STATE *s, LWT_ELEMID start, bool frontier)
 			gbox_merge(&c->box, &ring->box);
 		if (_lwt_repair_key(h) < _lwt_repair_key(ring->canon))
 			ring->canon = h;
-		if (!frontier && _lwt_repair_label(c, h))
+		if (!frontier && _lwt_repair_label(c, h) > 0)
 			_lwt_repair_note(s, _lwt_repair_label(c, h));
 		node = _lwt_repair_node(c, h, true);
 		h = _lwt_repair_next(c, h);
@@ -747,24 +750,38 @@ _lwt_repair_ray(const POINT2D *p, double xmax)
 	return box;
 }
 
-/* Winding of face g around p, from the edges crossing the ray to the right of p */
+/* Test the face using the edges crossing the ray to the right of p. */
 static bool
-_lwt_repair_face_winding(LWT_REPAIR_STATE *s, const LWT_ISO_FACE *g, const POINT2D *p, int *wn, bool *on)
+_lwt_repair_face_contains(LWT_REPAIR_STATE *s, const LWT_ISO_FACE *g, uint32_t ring, const POINT2D *p, bool *contains)
 {
 	GBOX ray = _lwt_repair_ray(p, g->mbr->xmax);
 	uint64_t n = 1;
 	LWT_ISO_EDGE *edges = lwt_be_getEdgeByFace(s->topo, &g->face_id, &n, LWT_COL_EDGE_ALL, &ray);
+	int wn = 0;
+	bool on = false, shared = false;
 
 	if (n == UINT64_MAX)
 		return _lwt_repair_be_error(s);
-	for (uint64_t i = 0; i < n; i++)
+	for (uint64_t i = 0; i < n && !shared; i++)
 	{
 		const LWT_ISO_EDGE *e = &edges[i];
-		if (e->face_left != e->face_right && e->geom)
-			*on |= _lwt_repair_add_winding(e->geom->points, p, e->face_left != g->face_id, wn);
+		bool backward = e->face_left != g->face_id;
+
+		if (e->face_left == e->face_right || !e->geom ||
+		    !_lwt_repair_add_winding(e->geom->points, p, backward, &wn))
+			continue;
+		on = true;
+		/* Batch loading preserves the old face boundaries. A shared
+		 * directed side lies in this face, even when p is on its boundary. */
+		if (s->allow_unlabelled)
+		{
+			const LWT_REPAIR_CEDGE *c = _lwt_repair_half(s, e->edge_id);
+			shared = c && c->ring[backward] == ring;
+		}
 	}
 	if (edges)
 		_lwt_release_edges(edges, n);
+	*contains = shared || (!on && wn == 1);
 	return true;
 }
 
@@ -773,8 +790,8 @@ static bool
 _lwt_repair_box_inside(const GBOX *a, const GBOX *b)
 { return gbox_contains_2d(a, b) && !gbox_same_2d(a, b); }
 
-/* Innermost walked shell around a hole starting at p, 0 without one. A
- * hole never touches its container, so boundary points are outside. */
+/* Innermost walked shell around a hole starting at p, 0 without one.
+ * A point on a walked shell does not establish containment. */
 static uint32_t
 _lwt_repair_shell_around(const LWT_REPAIR_STATE *s, const LWT_REPAIR_RING *hole, const POINT2D *p)
 {
@@ -798,8 +815,9 @@ _lwt_repair_shell_around(const LWT_REPAIR_STATE *s, const LWT_REPAIR_RING *hole,
 /* Cell of the innermost unread face around a hole starting at p, 0
  * without one, NONE on backend error */
 static uint32_t
-_lwt_repair_face_around(LWT_REPAIR_STATE *s, const LWT_REPAIR_RING *hole, const POINT2D *p)
+_lwt_repair_face_around(LWT_REPAIR_STATE *s, uint32_t ring, const POINT2D *p)
 {
+	const LWT_REPAIR_RING *hole = (const LWT_REPAIR_RING *)s->rings.items + ring;
 	GBOX box = _lwt_repair_ray(p, p->x);
 	uint64_t n = 0;
 	LWT_ISO_FACE *found = lwt_be_getFaceWithinBox2D(s->topo, &box, &n, LWT_COL_FACE_ALL, 0);
@@ -815,15 +833,14 @@ _lwt_repair_face_around(LWT_REPAIR_STATE *s, const LWT_REPAIR_RING *hole, const 
 	for (uint64_t i = 0; ok && i < n; i++)
 	{
 		const LWT_ISO_FACE *g = &found[i];
-		bool on = false;
-		int wn = 0;
+		bool contains;
 
 		/* The shells of read faces are walked */
 		if (!g->face_id || !g->mbr || _lwt_repair_get(&s->face_map, g->face_id) < s->fetched ||
 		    !gbox_contains_2d(g->mbr, &hole->box) || (in && !_lwt_repair_box_inside(in->mbr, g->mbr)))
 			continue;
-		ok = _lwt_repair_face_winding(s, g, p, &wn, &on);
-		if (ok && !on && wn == 1)
+		ok = _lwt_repair_face_contains(s, g, ring, p, &contains);
+		if (ok && contains)
 			in = g;
 	}
 	if (!ok)
@@ -871,7 +888,7 @@ _lwt_repair_cells(LWT_REPAIR_STATE *s)
 		if (!best && hole->frontier)
 			continue;
 		if (hole->outer == LWT_REPAIR_NONE)
-			hole->outer = _lwt_repair_face_around(s, hole, p);
+			hole->outer = _lwt_repair_face_around(s, r, p);
 		if (hole->outer == LWT_REPAIR_NONE)
 			return false;
 		cells = s->cells.items;
@@ -958,7 +975,7 @@ _lwt_repair_groups(LWT_REPAIR_STATE *s)
 		if (cells[c].used && cells[c].shell == LWT_REPAIR_NONE)
 			_lwt_repair_note(s, cells[c].id);
 	for (uint32_t i = 0; i < 2 * s->edges.count; i++)
-		if (_lwt_repair_describe(s, i, &x))
+		if (_lwt_repair_describe(s, i, &x) && x.old >= 0)
 			_lwt_repair_note(s, x.old);
 	faces = s->faces.items;
 	nl = s->faces.count;
@@ -989,7 +1006,7 @@ _lwt_repair_groups(LWT_REPAIR_STATE *s)
 		uint32_t l;
 		LWT_REPAIR_OLD *f;
 
-		if (!_lwt_repair_describe(s, side, &x))
+		if (!_lwt_repair_describe(s, side, &x) || x.old < 0)
 			continue;
 		l = _lwt_repair_get(&s->face_map, x.old);
 		f = &faces[l];
@@ -1056,7 +1073,7 @@ _lwt_repair_groups(LWT_REPAIR_STATE *s)
 
 		/* Where a region leaks: an edge joining two cells, or a label
 		 * put on the universe or on an unread face that is another */
-		if (cells[x.cell].group == LWT_REPAIR_NONE ||
+		if (cells[x.cell].group == LWT_REPAIR_NONE || (x.old < 0 && !_lwt_repair_joins(&x)) ||
 		    (_lwt_repair_joins(&x) ? x.cell == x.twin_cell
 					   : cells[x.cell].shell != LWT_REPAIR_NONE || x.old == cells[x.cell].id))
 			continue;
@@ -1077,6 +1094,28 @@ _lwt_repair_group(const LWT_REPAIR_STATE *s, uint32_t cell)
 	return cells[cell].group == LWT_REPAIR_NONE ? &idle : &s->groups[cells[cell].group];
 }
 
+#define LWT_REPAIR_SCAN_COMBINED_LIMIT 65536
+
+typedef struct {
+	uint32_t group;
+	const GBOX *box;
+} LWT_REPAIR_SCAN_CELL;
+
+typedef struct {
+	uint32_t group;
+	const GBOX *e_box;
+	bool hit;
+} LWT_REPAIR_SCAN_QUERY;
+
+static void
+_lwt_repair_scan_hit(void *item, void *userdata)
+{
+	const LWT_REPAIR_SCAN_CELL *sc = item;
+	LWT_REPAIR_SCAN_QUERY *q = userdata;
+	if (!q->hit && sc->group == q->group && gbox_overlaps_2d(q->e_box, sc->box))
+		q->hit = true;
+}
+
 /*
  * A shell that was a part of the universe or of an unread face gets
  * another face. The rings lying directly in it are not known by their
@@ -1089,22 +1128,209 @@ _lwt_repair_scan(LWT_REPAIR_STATE *s, bool *found)
 	const LWT_REPAIR_OLD *faces = s->faces.items;
 	uint32_t rings = s->rings.count;
 	bool ok = true;
+	uint32_t *scan_ids = lwalloc((s->cells.count + 1) * sizeof(uint32_t));
+	uint32_t nscan = 0;
+	GBOX union_box = {0};
+	double sum_area = 0.0;
+	double union_area;
+	uint32_t c, k;
+	bool try_combined;
 
-	for (uint32_t c = 1; ok && c < s->cells.count; c++)
+	for (c = 1; c < s->cells.count; c++)
 	{
-		LWT_REPAIR_CELL *cell = (LWT_REPAIR_CELL *)s->cells.items + c;
+		const LWT_REPAIR_CELL *cell = (const LWT_REPAIR_CELL *)s->cells.items + c;
 		const LWT_REPAIR_GROUP *g = _lwt_repair_group(s, c);
-		uint64_t n = 0;
-		LWT_ISO_EDGE *edges;
+		double dx, dy;
 
 		if (cell->shell == LWT_REPAIR_NONE || cell->scanned ||
 		    !(g->mode == LWT_REPAIR_NEW || (g->mode == LWT_REPAIR_WEIGH && g->universe) ||
 		      (g->mode == LWT_REPAIR_OWN && g->unread && (g->cells > 1 || g->anchor != LWT_REPAIR_NONE))))
 			continue;
+		if (!nscan)
+			union_box = cell->box;
+		else
+			gbox_merge(&cell->box, &union_box);
+		dx = cell->box.xmax - cell->box.xmin;
+		dy = cell->box.ymax - cell->box.ymin;
+		if (dx > 0.0 && dy > 0.0)
+			sum_area += dx * dy;
+		scan_ids[nscan++] = c;
+	}
+
+	union_area = nscan ? (union_box.xmax - union_box.xmin) * (union_box.ymax - union_box.ymin) : 0.0;
+	try_combined = nscan >= 2 && isfinite(union_area) && isfinite(sum_area) &&
+		       (union_area == 0.0 || (sum_area > 0.0 && union_area <= 4.0 * sum_area));
+
+	if (try_combined)
+	{
+		uint64_t combined_limit =
+		    s->max_edges < LWT_REPAIR_SCAN_COMBINED_LIMIT ? s->max_edges : LWT_REPAIR_SCAN_COMBINED_LIMIT;
+		uint64_t n = 0;
+		LWT_ISO_EDGE *edges =
+		    lwt_be_getEdgeWithinBox2D(s->topo, &union_box, &n, LWT_COL_EDGE_ALL, (int)(combined_limit + 1));
+		if (n == UINT64_MAX)
+		{
+			lwfree(scan_ids);
+			return _lwt_repair_be_error(s);
+		}
+		if (n <= combined_limit)
+		{
+			LWT_REPAIR_SCAN_CELL *scells = lwalloc(nscan * sizeof(LWT_REPAIR_SCAN_CELL));
+			uint8_t *hit_flags = n ? lwalloc0(2 * n * sizeof(uint8_t)) : NULL;
+			GEOSGeometry **sgeoms = nscan > 16 ? lwalloc0(nscan * sizeof(GEOSGeometry *)) : NULL;
+			GEOSSTRtree *tree = NULL;
+			uint64_t i;
+
+			for (k = 0; k < nscan; k++)
+			{
+				LWT_REPAIR_CELL *cell = (LWT_REPAIR_CELL *)s->cells.items + scan_ids[k];
+				cell->scanned = true;
+				scells[k].group = cell->group;
+				scells[k].box = &cell->box;
+			}
+
+			/* Zero PostgreSQL allocations while GEOS objects are live so an
+			 * allocation error cannot bypass GEOSSTRtree/envelope cleanup. */
+			if (sgeoms)
+			{
+				lwgeom_geos_init(lwnotice);
+				tree = GEOSSTRtree_create_r(lwgeom_geos_context(), 10);
+				if (tree)
+				{
+					for (k = 0; k < nscan; k++)
+					{
+						sgeoms[k] = GBOX2GEOS(scells[k].box);
+						if (!sgeoms[k])
+						{
+							GEOSSTRtree_destroy_r(lwgeom_geos_context(), tree);
+							tree = NULL;
+							break;
+						}
+						lwgeom_geos_errmsg[0] = '\0';
+						GEOSSTRtree_insert_r(
+						    lwgeom_geos_context(), tree, sgeoms[k], &scells[k]);
+						if (lwgeom_geos_errmsg[0] != '\0')
+						{
+							GEOSSTRtree_destroy_r(lwgeom_geos_context(), tree);
+							tree = NULL;
+							break;
+						}
+					}
+				}
+			}
+
+			/* Match both sides before transferring edge ownership in
+			 * _lwt_repair_cache(), and release all GEOS resources before
+			 * any backend/SPI call during ring walks. */
+			for (i = 0; i < 2 * n; i++)
+			{
+				LWT_ISO_EDGE *e = &edges[i / 2];
+				LWT_ELEMID label = i % 2 ? e->face_right : e->face_left;
+				uint32_t l = _lwt_repair_get(&s->face_map, label);
+				GBOX e_box;
+				bool match = false;
+				uint8_t kind = 2;
+
+				if (l == LWT_REPAIR_NONE || (label && l < s->fetched) ||
+				    faces[l].group == LWT_REPAIR_NONE)
+					continue;
+				if (!e->geom || !e->geom->points || e->geom->points->npoints < 2)
+				{
+					match = true;
+					kind = 1;
+				}
+				else
+				{
+					bool used_tree = false;
+					ptarray_calculate_gbox_cartesian(e->geom->points, &e_box);
+					e_box.flags = lwflags(0, 0, 0);
+
+					if (tree)
+					{
+						GEOSGeometry *eg = GBOX2GEOS(&e_box);
+						if (eg)
+						{
+							LWT_REPAIR_SCAN_QUERY q = {faces[l].group, &e_box, false};
+							lwgeom_geos_errmsg[0] = '\0';
+							GEOSSTRtree_query_r(
+							    lwgeom_geos_context(), tree, eg, _lwt_repair_scan_hit, &q);
+							GEOSGeom_destroy_r(lwgeom_geos_context(), eg);
+							if (lwgeom_geos_errmsg[0] != '\0')
+							{
+								GEOSSTRtree_destroy_r(lwgeom_geos_context(), tree);
+								tree = NULL;
+							}
+							else
+							{
+								match = q.hit;
+								used_tree = true;
+							}
+						}
+					}
+					if (!used_tree)
+					{
+						for (k = 0; k < nscan; k++)
+						{
+							if (scells[k].group == faces[l].group &&
+							    gbox_overlaps_2d(&e_box, scells[k].box))
+							{
+								match = true;
+								break;
+							}
+						}
+					}
+				}
+				if (match)
+					hit_flags[i] = kind;
+			}
+
+			if (tree)
+				GEOSSTRtree_destroy_r(lwgeom_geos_context(), tree);
+			if (sgeoms)
+			{
+				for (k = 0; k < nscan; k++)
+					if (sgeoms[k])
+						GEOSGeom_destroy_r(lwgeom_geos_context(), sgeoms[k]);
+				lwfree(sgeoms);
+			}
+			lwfree(scells);
+
+			for (i = 0; ok && i < 2 * n; i++)
+			{
+				LWT_ISO_EDGE *e;
+				if (!hit_flags[i])
+					continue;
+				e = &edges[i / 2];
+				ok = _lwt_repair_cache(s, e);
+				if (ok && hit_flags[i] == 2)
+					ok = _lwt_repair_walk(s, i % 2 ? -e->edge_id : e->edge_id, true);
+			}
+
+			if (hit_flags)
+				lwfree(hit_flags);
+			if (edges)
+				_lwt_release_edges(edges, n);
+			lwfree(scan_ids);
+			*found = s->rings.count > rings;
+			return ok;
+		}
+		if (edges)
+			_lwt_release_edges(edges, n);
+	}
+
+	for (k = 0; ok && k < nscan; k++)
+	{
+		LWT_REPAIR_CELL *cell = (LWT_REPAIR_CELL *)s->cells.items + scan_ids[k];
+		uint64_t n = 0;
+		LWT_ISO_EDGE *edges;
+
 		cell->scanned = true;
 		edges = lwt_be_getEdgeWithinBox2D(s->topo, &cell->box, &n, LWT_COL_EDGE_ALL, s->max_edges + 1);
 		if (n == UINT64_MAX)
+		{
+			lwfree(scan_ids);
 			return _lwt_repair_be_error(s);
+		}
 		if (n > s->max_edges)
 			ok = _lwt_repair_refuse_all(s, LWT_REPAIR_EDGE_LIMIT, 0);
 		for (uint64_t i = 0; ok && i < 2 * n; i++)
@@ -1120,6 +1346,7 @@ _lwt_repair_scan(LWT_REPAIR_STATE *s, bool *found)
 		if (edges)
 			_lwt_release_edges(edges, n);
 	}
+	lwfree(scan_ids);
 	*found = s->rings.count > rings;
 	return ok;
 }
@@ -1144,7 +1371,7 @@ _lwt_repair_evidence(LWT_REPAIR_STATE *s)
 			continue;
 		l = _lwt_repair_get(&s->face_map, x.old);
 
-		if (!x.shell || !x.old || x.cell == x.twin_cell || faces[l].group != cells[x.cell].group ||
+		if (!x.shell || x.old <= 0 || x.cell == x.twin_cell || faces[l].group != cells[x.cell].group ||
 		    _lwt_repair_group(s, x.cell)->mode != LWT_REPAIR_WEIGH)
 			continue;
 		w[n++] = (LWT_REPAIR_WEIGHT){ptarray_length_2d(_lwt_repair_half(s, x.h)->edge.geom->points),
@@ -1378,7 +1605,7 @@ _lwt_repair_rows(LWT_REPAIR_STATE *s)
 		LWT_ELEMID right = _lwt_repair_side_face(s, c, -c->edge.edge_id);
 		LWT_REPAIR_FACE_EDGE *row;
 
-		if (left == c->edge.face_left && right == c->edge.face_right)
+		if (left >= 0 && left == c->edge.face_left && right >= 0 && right == c->edge.face_right)
 			continue;
 		row = _lwt_repair_push(&s->out_edges, sizeof(LWT_REPAIR_FACE_EDGE));
 		row->edge_id = c->edge.edge_id;
@@ -1422,13 +1649,14 @@ _lwt_repair_clear(LWT_REPAIR_STATE *s)
 	_lwt_repair_forget(s);
 }
 
-LWT_REPAIR_PLAN *
-_lwt_RepairPlanFaces(LWT_TOPOLOGY *topo,
-		     const LWT_ELEMID *seed_edges,
-		     uint64_t num_seed_edges,
-		     const LWT_ELEMID *unreferenced_faces,
-		     uint64_t num_unreferenced_faces,
-		     uint64_t max_edges)
+static LWT_REPAIR_PLAN *
+_lwt_plan_faces(LWT_TOPOLOGY *topo,
+		const LWT_ELEMID *seed_edges,
+		uint64_t num_seed_edges,
+		const LWT_ELEMID *unreferenced_faces,
+		uint64_t num_unreferenced_faces,
+		uint64_t max_edges,
+		bool allow_unlabelled)
 {
 	LWT_REPAIR_STATE s;
 	LWT_REPAIR_PLAN *plan = NULL;
@@ -1437,6 +1665,7 @@ _lwt_RepairPlanFaces(LWT_TOPOLOGY *topo,
 	memset(&s, 0, sizeof(s));
 	s.topo = topo;
 	s.max_edges = max_edges && max_edges < LWT_REPAIR_MOST_EDGES ? max_edges : LWT_REPAIR_MOST_EDGES;
+	s.allow_unlabelled = allow_unlabelled;
 	ok = _lwt_repair_close(&s, seed_edges, num_seed_edges);
 	for (uint64_t i = 0; ok && i < num_unreferenced_faces; i++)
 	{
@@ -1492,6 +1721,25 @@ _lwt_RepairPlanFaces(LWT_TOPOLOGY *topo,
 	_lwt_repair_clear(&s);
 	return plan;
 }
+
+LWT_REPAIR_PLAN *
+_lwt_RepairPlanFaces(LWT_TOPOLOGY *topo,
+		     const LWT_ELEMID *seed_edges,
+		     uint64_t num_seed_edges,
+		     const LWT_ELEMID *unreferenced_faces,
+		     uint64_t num_unreferenced_faces,
+		     uint64_t max_edges)
+{
+	return _lwt_plan_faces(
+	    topo, seed_edges, num_seed_edges, unreferenced_faces, num_unreferenced_faces, max_edges, false);
+}
+
+LWT_REPAIR_PLAN *
+_lwt_RepairPlanFacesForBatch(LWT_TOPOLOGY *topo,
+			     const LWT_ELEMID *seed_edges,
+			     uint64_t num_seed_edges,
+			     uint64_t max_edges)
+{ return _lwt_plan_faces(topo, seed_edges, num_seed_edges, NULL, 0, max_edges, true); }
 
 void
 _lwt_RepairPlanFree(LWT_REPAIR_PLAN *plan)
