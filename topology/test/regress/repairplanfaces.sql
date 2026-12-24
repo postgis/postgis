@@ -33,6 +33,20 @@ SELECT pg_get_function_result('topology._RepairPlanFaces(varchar, bigint[], bigi
 -- Valid topology: faces are kept
 SELECT 'valid', * FROM pg_temp.plan(ARRAY[7]);
 
+-- The unprefixed topology record can name the current session's temp schema.
+BEGIN;
+CREATE TEMP TABLE edge_data AS TABLE rp.edge_data;
+CREATE TEMP TABLE face AS TABLE rp.face;
+SELECT 'pg_temp', p.kind, p.old_face, p.new_face, p.role
+FROM topology.topology t
+CROSS JOIN LATERAL topology._RepairPlanFaces(
+	ROW(t.id, 'pg_temp', t.srid, t.precision, t.hasz, t.useslargeids)::topology.topology,
+	ARRAY[7]::bigint[]
+) p
+WHERE t.name = 'rp'
+ORDER BY p.old_face, p.new_face, p.kind;
+ROLLBACK;
+
 -- Both sides of the chord name the same face, faces 1 and 2 merged by labels
 BEGIN;
 UPDATE rp.edge_data SET left_face = 1 WHERE left_face = 2;

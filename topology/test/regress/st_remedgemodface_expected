@@ -16,11 +16,13 @@ RM(4)/edges|-|4|-5|4|0|0
 RM(4)/edges|+|5|-5|5|0|0
 RM(4)/edges|-|5|-4|5|0|0
 RM(26)|1
+RM(26)/mbr preserved|t
 RM(26)/nodes|+|20|1
 RM(26)/nodes|-|20|
 RM(26)/edges|-|26|26|-26|9|1
 RM(26)/faces|-|9|SRID=4326;POLYGON((4 31,4 34,7 34,7 31,4 31))
 RM(9)|6
+RM(9)/mbr expanded|t
 RM(9)/edges|+|6|7|-21|0|6
 RM(9)/edges|-|6|7|-21|0|3
 RM(9)/edges|-|9|19|-22|3|6
@@ -197,3 +199,17 @@ Topology 'city_data' dropped
 ERROR:  #5106 threw: _lwt_RemEdge: corrupted topology: no face have face_id=1 (left face for edge 1)
 t
 0
+long name removal|0
+long name edge absent|t
+ERROR:  _lwt_RemEdge: SQL/MM Spatial exception - non-existent edge 4294967297
+ring edge removal|0
+two links rewired|t
+ring removed valid|t
+savepoint restored|t
+savepoint retry|0
+recreated topology removal|t|0
+ERROR:  _lwt_RemEdge: TopoGeom 1 in layer 1 (public.remedge_feature.tg) cannot be represented dropping edge 3000000001
+layer feature preserved|t
+layer dropped removal|0
+layer dropped edge absent|t
+ERROR:  _lwt_RemEdge: TopoGeom 1 in layer 1 (public.remedge_feature.tg) cannot be represented dropping edge 3000000001

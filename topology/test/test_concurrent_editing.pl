@@ -541,5 +541,54 @@ die "Case 9 expected one point at (77 77)\n" if $nodes ne 't';
 my $errs = psql_scalar("SELECT count(*) FROM topology.ValidateTopology('topo_snap');");
 die "Case 9 ValidateTopology errors=$errs\n" if $errs ne '0';
 
+
+# 10. REPEATABLE READ must detect a concurrent survivor face change even
+# when the survivor MBR initially covers the removed face's MBR.
+for my $case ('10a', '10b') {
+    psql_exec(<<'SQL');
+SELECT topology.CreateTopology('topo_remedge');
+SELECT topology.TopoGeo_AddLineString('topo_remedge',
+  'LINESTRING(6 4,4 5,3 7,2 5,2 0,4 0,0 -2,10 -2,10 5)');
+SELECT topology.TopoGeo_AddLineString('topo_remedge', 'LINESTRING(10 5,8 8,6 4)');
+SELECT topology.TopoGeo_AddLineString('topo_remedge', 'LINESTRING(4 0,4 5)');
+SQL
+    my $divider = psql_scalar(<<'SQL');
+SELECT e.edge_id, r.face_id FROM topo_remedge.edge_data e
+JOIN topo_remedge.face l ON l.face_id = e.left_face
+JOIN topo_remedge.face r ON r.face_id = e.right_face
+WHERE e.geom = 'LINESTRING(4 0,4 5)'::geometry AND ST_Covers(r.mbr, l.mbr);
+SQL
+    die "Case $case expected the right face MBR to cover the left face MBR\n"
+        unless $divider =~ /^\d+\|\d+$/;
+    my ($edge, $face) = split /\|/, $divider;
+
+    # Shrink the right face by editing an edge away from the divider.
+    my $shrink = <<'SQL';
+SELECT topology.ST_ChangeEdgeGeom('topo_remedge', edge_id, 'LINESTRING(10 5,8 4,6 4)')
+FROM topo_remedge.edge_data WHERE geom = 'LINESTRING(10 5,8 8,6 4)'::geometry;
+SQL
+    my $merge = "SELECT topology.ST_RemEdgeModFace('topo_remedge', $edge);";
+    # In 10a the merge sees an old MBR. In 10b the shrink sees old face membership.
+    my ($first_edit, $stale_edit) = $case eq '9a' ? ($shrink, $merge) : ($merge, $shrink);
+    my $read_ymax = "SELECT ST_YMax(mbr) FROM topo_remedge.face WHERE face_id = $face;";
+
+    my ($pa, $a_out, $a_in) = open_session(1);
+    print {$a_in} "BEGIN ISOLATION LEVEL REPEATABLE READ;\n"
+        . "SELECT count(*) FROM topo_remedge.face;\nSELECT 'A_READY';\n";
+    read_until($a_out, 'A_READY');
+
+    psql_exec("$first_edit\n");
+    print {$a_in} "$stale_edit\n\\echo SQLSTATE :SQLSTATE\nCOMMIT;\n";
+    my ($rca, $ra) = close_session($pa, $a_out, $a_in);
+    die "Case $case expected SQLSTATE 40001 and rollback (rc=$rca, ymax="
+        . psql_scalar($read_ymax) . "):\n$ra\n"
+        unless $rca == 0 && $ra =~ /^SQLSTATE 40001\r?\nROLLBACK\r?$/m;
+
+    psql_exec("$stale_edit\n");
+    my $ymax = psql_scalar($read_ymax);
+    die "Case $case merged face ymax='$ymax', expected 7\n" if $ymax ne '7';
+    psql_exec("SELECT topology.DropTopology('topo_remedge');\n");
+}
+
 print "concurrent topology editing tests passed\n";
 exit 0;
