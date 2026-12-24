@@ -330,7 +330,7 @@ kmeans(POINT4D *objs,
 }
 
 int *
-lwgeom_cluster_kmeans(const LWGEOM **geoms, uint32_t n, uint32_t k, double max_radius)
+lwgeom_cluster_kmeans_weighted(const LWGEOM **geoms, uint32_t n, uint32_t k, const double *weights, double max_radius)
 {
 	uint32_t num_non_empty = 0;
 
@@ -384,7 +384,7 @@ lwgeom_cluster_kmeans(const LWGEOM **geoms, uint32_t n, uint32_t k, double max_r
 			out.y = lwpoint_get_y(lwgeom_as_lwpoint(geom));
 			if (lwgeom_has_z(geom))
 				out.z = lwpoint_get_z(lwgeom_as_lwpoint(geom));
-			if (lwgeom_has_m(geom))
+			if (!weights && lwgeom_has_m(geom))
 			{
 				out.m = lwpoint_get_m(lwgeom_as_lwpoint(geom));
 				if (out.m <= 0)
@@ -416,6 +416,8 @@ lwgeom_cluster_kmeans(const LWGEOM **geoms, uint32_t n, uint32_t k, double max_r
 			out.y = (box->ymax + box->ymin) / 2;
 			out.z = (box->zmax + box->zmin) / 2;
 		}
+		if (weights)
+			out.m = weights[i];
 		geom_valid[i] = LW_TRUE;
 		objs_dense[num_non_empty++] = out;
 	}
@@ -424,7 +426,7 @@ lwgeom_cluster_kmeans(const LWGEOM **geoms, uint32_t n, uint32_t k, double max_r
 	{
 		lwnotice(
 		    "%s: number of non-empty geometries (%d) is less than the number of clusters (%d) requested, not all clusters will get data",
-		    __func__,
+		    weights ? __func__ : "lwgeom_cluster_kmeans",
 		    num_non_empty,
 		    k);
 		k = num_non_empty;
@@ -461,3 +463,7 @@ lwgeom_cluster_kmeans(const LWGEOM **geoms, uint32_t n, uint32_t k, double max_r
 	lwfree(clusters);
 	return NULL;
 }
+
+int *
+lwgeom_cluster_kmeans(const LWGEOM **geoms, uint32_t n, uint32_t k, double max_radius)
+{ return lwgeom_cluster_kmeans_weighted(geoms, n, k, NULL, max_radius); }

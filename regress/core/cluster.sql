@@ -132,3 +132,49 @@ FROM cluster_toasted
 ORDER BY id;
 
 DROP TABLE cluster_toasted;
+
+-- Explicit weights apply to points (overriding M), 2D lines/polygons, and 3D geometries.
+WITH items AS (
+  SELECT n, geom, is_heavy FROM (VALUES
+    (1, ST_MakePointM(2, 0, -1), false),
+    (2, ST_MakePointM(3, 0, 'NaN'::float8), false),
+    (3, ST_MakePoint(6, 0), false),
+    (4, ST_MakePoint(7, 0), false),
+    (5, 'LINESTRING(9 0,11 0)'::geometry, false),
+    (6, 'POLYGON((10 -1,12 -1,12 1,10 1,10 -1))'::geometry, true)
+  ) v(n, geom, is_heavy)
+), clustered AS (
+  SELECT n, w,
+         ST_ClusterKMeans(geom, 2,
+             max_radius => NULL, weight => CASE WHEN is_heavy THEN w ELSE 1 END)
+           OVER (PARTITION BY w ORDER BY n) AS cid
+  FROM items
+  CROSS JOIN (VALUES (1), (100)) weights(w)
+)
+SELECT 'weight-geom', w, array_agg(n ORDER BY n)
+FROM clustered GROUP BY w, cid ORDER BY w, min(n);
+
+-- All-NULL weights keep M-coordinate weighting; non-NULL weights override M.
+SELECT 'weight-source', use_m, count(DISTINCT cid) FROM (
+  SELECT use_m,
+         ST_ClusterKMeans(ST_MakePointM(x, 0, CASE WHEN x = 2 THEN 100 ELSE 1 END), 1, 1,
+             CASE WHEN use_m THEN NULL ELSE 1 END) OVER (PARTITION BY use_m ORDER BY x) AS cid
+  FROM (VALUES (0), (1), (2)) p(x)
+  CROSS JOIN (VALUES (true), (false)) mode(use_m)
+) q GROUP BY use_m ORDER BY use_m;
+
+SELECT 'weight-3d', count(DISTINCT cid) FROM (
+  SELECT ST_ClusterKMeans(g, 1, max_radius => 1, weight => 2) OVER () AS cid
+  FROM (VALUES ('LINESTRING Z (0 0 0,0 0 2)'::geometry), ('POLYGON Z ((0 0 10,2 0 10,2 2 10,0 2 10,0 0 10))')) v(g)
+) q;
+
+SELECT 'weight-skip', n, ST_ClusterKMeans(g, 1, NULL, w) OVER (ORDER BY n)
+FROM (VALUES (1, NULL::geometry, 1), (2, 'POLYGON EMPTY', 1), (3, 'POINT(3 0)', 1)) p(n, g, w)
+ORDER BY n;
+
+SELECT ST_ClusterKMeans(ST_Point(x, 0), 1, weight => w) OVER (ORDER BY x)
+FROM (VALUES (0, NULL), (1, 1)) p(x, w);
+SELECT ST_ClusterKMeans('POINT EMPTY'::geometry, 1, weight => 0) OVER ();
+SELECT ST_ClusterKMeans(ST_Point(0, 0), 1, weight => -1) OVER ();
+SELECT ST_ClusterKMeans(ST_Point(0, 0), 1, weight => 'NaN') OVER ();
+SELECT ST_ClusterKMeans(ST_Point(0, 0), 1, weight => 'Infinity') OVER ();

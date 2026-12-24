@@ -2031,6 +2031,50 @@ test_kmeans_overflowed_radius(void)
 }
 
 static void
+test_kmeans_explicit_weights(void)
+{
+	/* Point M values are ignored when explicit weights are supplied. */
+	const char *wkts[6] = {
+	    "POINTM(2 0 100)",
+	    "POINTM(3 0 100)",
+	    "POINTM(6 0 1)",
+	    "POINTM(7 0 1)",
+	    "LINESTRING(9 0,11 0)",
+	    "POLYGON((10 -1,12 -1,12 1,10 1,10 -1))",
+	};
+	const double unit_w[6] = {1, 1, 1, 1, 1, 1};
+	const double heavy_w[6] = {1, 1, 1, 1, 1, 100};
+	LWGEOM *geoms[6];
+
+	for (uint32_t i = 0; i < 6; i++)
+		geoms[i] = lwgeom_from_wkt(wkts[i], LW_PARSER_CHECK_NONE);
+
+	int *c_unit = lwgeom_cluster_kmeans_weighted((const LWGEOM **)geoms, 6, 2, unit_w, 0.0);
+	int *c_heavy = lwgeom_cluster_kmeans_weighted((const LWGEOM **)geoms, 6, 2, heavy_w, 0.0);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(c_unit);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(c_heavy);
+	CU_ASSERT_NOT_EQUAL(c_unit[2], c_unit[3]);
+	CU_ASSERT_EQUAL(c_heavy[2], c_heavy[3]);
+	lwfree(c_unit);
+	lwfree(c_heavy);
+
+	/* 3D non-point geometry accepts explicit weights using its bbox center. */
+	LWGEOM *g3d[2] = {
+	    lwgeom_from_wkt("LINESTRING Z (0 0 0,0 0 2)", LW_PARSER_CHECK_NONE),
+	    lwgeom_from_wkt("LINESTRING Z (0 0 10,0 0 12)", LW_PARSER_CHECK_NONE),
+	};
+	const double w3d[2] = {1, 5};
+	int *c3d = lwgeom_cluster_kmeans_weighted((const LWGEOM **)g3d, 2, 1, w3d, 1.0);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(c3d);
+	CU_ASSERT_NOT_EQUAL(c3d[0], c3d[1]);
+	lwfree(c3d);
+	for (uint32_t i = 0; i < 2; i++)
+		lwgeom_free(g3d[i]);
+	for (uint32_t i = 0; i < 6; i++)
+		lwgeom_free(geoms[i]);
+}
+
+static void
 test_trim_bits_empty(void)
 {
 	LWPOINT point = {.type = POINTTYPE};
@@ -2237,6 +2281,7 @@ algorithms_suite_setup(void)
 	PG_ADD_TEST(suite, test_point_density);
 	PG_ADD_TEST(suite, test_kmeans);
 	PG_ADD_TEST(suite, test_kmeans_overflowed_radius);
+	PG_ADD_TEST(suite, test_kmeans_explicit_weights);
 	PG_ADD_TEST(suite, test_median_handles_3d_correctly);
 	PG_ADD_TEST(suite, test_centroid_3d);
 	PG_ADD_TEST(suite, test_median_robustness);

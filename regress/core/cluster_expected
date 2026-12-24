@@ -72,3 +72,18 @@ cluster_toasted_win|2|0|0
 cluster_toasted_win|3|1|1
 cluster_toasted_win|4||
 cluster_toasted_win|5|3|3
+weight-geom|1|{1,2,3}
+weight-geom|1|{4,5,6}
+weight-geom|100|{1,2,3,4}
+weight-geom|100|{5,6}
+weight-source|f|1
+weight-source|t|2
+weight-3d|2
+weight-skip|1|-1
+weight-skip|2|-1
+weight-skip|3|0
+ERROR:  ST_ClusterKMeans cannot mix NULL and non-NULL weights
+ERROR:  ST_ClusterKMeans weight must be positive and finite
+ERROR:  ST_ClusterKMeans weight must be positive and finite
+ERROR:  ST_ClusterKMeans weight must be positive and finite
+ERROR:  ST_ClusterKMeans weight must be positive and finite

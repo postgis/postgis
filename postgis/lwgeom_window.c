@@ -567,88 +567,98 @@ Datum ST_ClusterRelateWin(PG_FUNCTION_ARGS)
 }
 
 
-extern Datum ST_ClusterKMeans(PG_FUNCTION_ARGS);
 PG_FUNCTION_INFO_V1(ST_ClusterKMeans);
-Datum ST_ClusterKMeans(PG_FUNCTION_ARGS)
+Datum
+ST_ClusterKMeans(PG_FUNCTION_ARGS)
 {
 	WindowObject winobj = PG_WINDOW_OBJECT();
 	kmeans_context *context;
-	int64 curpos, rowcount;
+	int64_t curpos, rowcount;
 
 	rowcount = WinGetPartitionRowCount(winobj);
+	/* Bound the coordinate array before narrowing the row count. */
+	if (rowcount > (int64_t)(MaxAllocSize / sizeof(POINT4D)))
+		lwpgerror("K-means partition is too large");
 	context = (kmeans_context *)
 		WinGetPartitionLocalMemory(winobj,
 			sizeof(kmeans_context) + sizeof(int) * rowcount);
 
 	if (!context->isdone)
 	{
-		int       i, k, N;
-		bool      isnull, isout;
+		int k;
+		uint32_t n;
+		bool read_weight = PG_NARGS() > 3;
+		bool first_weight_is_null = false;
+		bool isnull;
 		double max_radius = 0.0;
-		LWGEOM    **geoms;
-		int       *r;
+		double *weights = NULL;
+		LWGEOM **geoms;
+		int *r;
 		Datum argdatum;
 
 		/* What is K? If it's NULL or invalid, we can't proceed */
 		argdatum = WinGetFuncArgCurrent(winobj, 1, &isnull);
-		k = DatumGetInt32(argdatum);
-		if (isnull || k <= 0)
+		k = isnull ? 0 : DatumGetInt32(argdatum);
+		if (k <= 0 || rowcount <= 0)
 		{
 			context->isdone = true;
 			context->isnull = true;
 			PG_RETURN_NULL();
 		}
+		n = rowcount;
 
-		/* We also need a non-zero N */
-		N = (int) WinGetPartitionRowCount(winobj);
-		if (N <= 0)
+		/* Views can still call the two- and three-argument signatures after an upgrade. */
+		if (PG_NARGS() > 2)
 		{
-			context->isdone = true;
-			context->isnull = true;
-			PG_RETURN_NULL();
+			argdatum = WinGetFuncArgCurrent(winobj, 2, &isnull);
+			if (!isnull)
+				max_radius = fmax(0.0, DatumGetFloat8(argdatum));
 		}
 
-		/* Maximum cluster radius. 0 if not set*/
-		argdatum = WinGetFuncArgCurrent(winobj, 2, &isnull);
-		if (!isnull)
+		if (rowcount < k)
+			lwpgerror("K (%d) must be smaller than the number of rows in the group (%u)", k, n);
+
+		geoms = palloc(sizeof(LWGEOM *) * n);
+		for (uint32_t i = 0; i < n; i++)
 		{
-			max_radius = DatumGetFloat8(argdatum);
-			if (max_radius < 0)
-				max_radius = 0.0;
-		}
-
-		/* Error out if N < K */
-		if (N<k)
-			lwpgerror("K (%d) must be smaller than the number of rows in the group (%d)", k, N);
-
-		/* Read all the geometries from the partition window into a list */
-		geoms = palloc(sizeof(LWGEOM*) * N);
-		for (i = 0; i < N; i++)
-		{
-			GSERIALIZED *g;
-			Datum arg = WinGetFuncArgInPartition(winobj, 0, i,
-						WINDOW_SEEK_HEAD, false, &isnull, &isout);
-
-			/* Null geometries are entered as NULL pointers */
-			if (isnull)
+			/* All NULL weights select the original M-coordinate behavior. */
+			if (read_weight)
 			{
-				geoms[i] = NULL;
-				continue;
+				argdatum =
+				    WinGetFuncArgInPartition(winobj, 3, i, WINDOW_SEEK_HEAD, false, &isnull, NULL);
+				if (i == 0)
+				{
+					first_weight_is_null = isnull;
+					if (!isnull)
+						weights = palloc(sizeof(double) * n);
+					else if (get_fn_expr_arg_stable(fcinfo->flinfo, 3))
+						read_weight = false; /* Includes the default NULL. */
+				}
+				else if (isnull != first_weight_is_null)
+					lwpgerror("ST_ClusterKMeans cannot mix NULL and non-NULL weights");
+
+				if (weights)
+				{
+					weights[i] = DatumGetFloat8(argdatum);
+					if (!isfinite(weights[i]) || weights[i] <= 0)
+						lwpgerror("ST_ClusterKMeans weight must be positive and finite");
+				}
 			}
 
-			g = (GSERIALIZED*)PG_DETOAST_DATUM_COPY(arg);
-			geoms[i] = lwgeom_from_gserialized(g);
+			geoms[i] = read_lwgeom_from_partition(winobj, i, &isnull);
 		}
 
 		/* Calculate k-means on the list! */
-		r = lwgeom_cluster_kmeans((const LWGEOM **)geoms, N, k, max_radius);
+		r = lwgeom_cluster_kmeans_weighted((const LWGEOM **)geoms, n, k, weights, max_radius);
 
 		/* Clean up */
-		for (i = 0; i < N; i++)
+		for (uint32_t i = 0; i < n; i++)
 			if (geoms[i])
 				lwgeom_free(geoms[i]);
 
 		pfree(geoms);
+		if (weights)
+			pfree(weights);
 
 		if (!r)
 		{
@@ -657,8 +667,8 @@ Datum ST_ClusterKMeans(PG_FUNCTION_ARGS)
 			PG_RETURN_NULL();
 		}
 
-		/* Safe the result */
-		memcpy(context->result, r, sizeof(int) * N);
+		/* Save the result */
+		memcpy(context->result, r, sizeof(int) * n);
 		lwfree(r);
 		context->isdone = true;
 	}

@@ -2816,6 +2816,15 @@ LWGEOM* lwgeom_triangulate_polygon(const LWGEOM* geom);
 */
 int * lwgeom_cluster_kmeans(const LWGEOM **geoms, uint32_t n, uint32_t k, double max_radius);
 
+/**
+ * Cluster with one optional weight per geometry. When weights is provided,
+ * positive finite weights override any M coordinate and apply to all geometry
+ * types (centroids for 2D geometries, bounding box centers for 3D non-points).
+ * NULL and empty inputs are skipped. When weights is NULL, behavior matches
+ * lwgeom_cluster_kmeans.
+ */
+int *lwgeom_cluster_kmeans_weighted(const LWGEOM **geoms, uint32_t n, uint32_t k, const double *weights, double max_radius);
+
 /* NURBS */
 extern POINTARRAY* lwnurbscurve_get_control_points(const LWNURBSCURVE *curve);
 extern LWPOINT* lwnurbscurve_evaluate(const LWNURBSCURVE *curve, double t);
