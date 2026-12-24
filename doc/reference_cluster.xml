@@ -41,6 +41,11 @@
 		  uses the desired <link linkend="ST_Distance">distance</link> (<varname>eps</varname>) and density (<varname>minpoints</varname>) parameters to determine each cluster.
 	  </para>
 
+      <para>Use the same <varname>eps</varname> and <varname>minpoints</varname>
+      for every row in a window partition. The function reads both values
+      from the first row. To compare different settings, evaluate each
+      setting in a separate partition containing the full input.</para>
+
       <para>The distance parameter <varname>eps</varname> uses the
       coordinate units of the input geometry. To cluster longitude/latitude
       data in meters, transform the input to a suitable metric projection
@@ -120,15 +125,21 @@ noise | N2 | POLYGON((556.418 -436.784,555.12 -425.108,559.03 -417.248,559.031 -
 </screen>
 
 
-        <para>
-            A example showing combining parcels with the same cluster number into geometry collections.
-        </para>
-		    <programlisting language="sql">
-SELECT cid, ST_Collect(geom) AS cluster_geom, array_agg(parcel_id) AS ids_in_cluster FROM (
-    SELECT parcel_id, ST_ClusterDBSCAN(geom, eps =&gt; 0.5, minpoints =&gt; 5) over () AS cid, geom
-    FROM parcels) sq
-GROUP BY cid;
-    </programlisting>
+        <para>Combine parcels by cluster. Order the input by a unique parcel
+        identifier to make border assignments reproducible. Exclude noise
+        before grouping, since all unclustered parcels have a NULL cluster
+        number and would otherwise form a single group.</para>
+<programlisting language="sql" role="requires-external-state">WITH clustered AS (
+  SELECT parcel_id, geom,
+         ST_ClusterDBSCAN(geom, eps =&gt; 0.5, minpoints =&gt; 5)
+           OVER (ORDER BY parcel_id) AS cid
+  FROM parcels
+)
+SELECT cid, ST_Collect(geom ORDER BY parcel_id) AS cluster_geom,
+       array_agg(parcel_id ORDER BY parcel_id) AS ids_in_cluster
+FROM clustered
+WHERE cid IS NOT NULL
+GROUP BY cid ORDER BY cid;</programlisting>
 
         <para>Cluster in meters and return the original longitude/latitude geometries.</para>
         <programlisting language="sql">WITH input(id, geom) AS (

@@ -96,33 +96,27 @@ WHERE bbox && ST_SetSRID('BOX3D(0 0,1 1)'::box3d,4326);
   </section>
 
   <section xml:id="avoiding_dimension_conversion">
-    <title>Avoiding dimension conversion</title>
+    <title>Exporting only the dimensions you need</title>
 
-    <para>Sometimes, you happen to have 3D or 4D data in your table, but
-    always access it using OpenGIS compliant ST_AsText() or ST_AsBinary()
-    functions that only output 2D geometries. They do this by internally
-    calling the ST_Force2D() function, which introduces a significant
-    overhead for large geometries. To avoid this overhead, it may be feasible
-    to pre-drop those additional dimensions once and forever:</para>
+    <para><xref linkend="ST_AsText"/> and <xref linkend="ST_AsBinary"/> preserve
+    Z and M coordinates. If a client accepts only XY coordinates, use
+    <xref linkend="ST_Force2D"/> in the export query. This leaves the original
+    coordinates available to other clients.</para>
 
-    <programlisting>UPDATE mytable SET geom = ST_Force2D(geom);
-VACUUM FULL ANALYZE mytable;</programlisting>
+    <programlisting language="sql">WITH sample(g) AS (VALUES (ST_PointZM(1, 2, 3, 4, 4326)))
+SELECT ST_AsText(g) AS original,
+       ST_AsText(ST_Force2D(g)) AS exported,
+       ST_NDims(ST_GeomFromWKB(ST_AsBinary(g))) AS wkb_dims
+FROM sample;</programlisting>
+<screen role="text-primary">original | exported | wkb_dims
+---------+----------+---------
+POINT ZM (1 2 3 4) | POINT(1 2) | 4</screen>
 
-    <para>Note that if you added your geometry column using
-    AddGeometryColumn() there'll be a constraint on geometry dimension. To
-    bypass it you will need to drop the constraint. Remember to update the
-    entry in the geometry_columns table and recreate the constraint
-    afterwards.</para>
-
-    <para>In case of large tables, it may be wise to divide this UPDATE into
-    smaller portions by constraining the UPDATE to a part of the table via a
-    WHERE clause and your primary key or another feasible criteria, and
-    running a simple "VACUUM;" between your UPDATEs. This drastically reduces
-    the need for temporary disk space. Additionally, if you have mixed
-    dimension geometries, restricting the UPDATE by "WHERE
-    dimension(geom)&gt;2" skips re-writing of geometries that already are
-    in 2D.</para>
-
+    <para>Use <xref linkend="ST_NDims"/> to count coordinate dimensions.
+    <xref linkend="ST_Dimension"/> reports the topological dimension,
+    which is zero for a point even when it has four ordinates.
+    To include the SRID, use <xref linkend="ST_AsEWKT"/> or
+    <xref linkend="ST_AsEWKB"/>.</para>
   </section>
 
 </chapter>

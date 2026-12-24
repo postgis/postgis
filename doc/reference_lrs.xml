@@ -296,7 +296,7 @@ FROM data;</programlisting>
 				<funcdef>geometry <function>ST_LineInterpolatePoints</function></funcdef>
 				<paramdef><type>geometry </type> <parameter>a_linestring</parameter></paramdef>
 				<paramdef><type>float8 </type> <parameter>a_fraction</parameter></paramdef>
-				<paramdef><type>boolean </type> <parameter>repeat</parameter></paramdef>
+				<paramdef choice="opt"><type>boolean </type> <parameter>repeat = true</parameter></paramdef>
 			  </funcprototype>
 
               <funcprototype>
@@ -317,8 +317,11 @@ FROM data;</programlisting>
             The first argument
 			must be a LineString. The second argument is a float8 between 0 and 1
 			representing the spacing between the points as a fraction of
-			line length. If the third argument is false, at most one point
-			will be constructed (which is equivalent to <xref linkend="ST_LineInterpolatePoint"/>.)
+			line length. To return at most one point, use
+            <code>repeat =&gt; false</code> or <xref linkend="ST_LineInterpolatePoint"/>.
+            For geometry, <varname>repeat</varname> is the third argument.
+            For geography, the third argument selects spheroidal or spherical
+            measurement and <varname>repeat</varname> is the fourth argument.
 		</para>
 
 		<para>

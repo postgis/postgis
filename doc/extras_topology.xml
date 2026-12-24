@@ -2370,21 +2370,10 @@ disk space used by all its tables, including indexes and TOAST data.
 
 			<refsection>
 				<title>Examples</title>
-				<programlisting>SELECT topology.TopologySummary('city_data');</programlisting>
-<screen>Topology city_data (329), SRID 4326, precision: 0
-22 nodes, 24 edges, 10 faces, 29 topogeoms in 5 layers
-Layer 1, type Polygonal (3), 9 topogeoms
- Deploy: features.land_parcels.feature
-Layer 2, type Puntal (1), 8 topogeoms
- Deploy: features.traffic_signs.feature
-Layer 3, type Lineal (2), 8 topogeoms
- Deploy: features.city_streets.feature
-Layer 4, type Polygonal (3), 3 topogeoms
- Hierarchy level 1, child layer 1
- Deploy: features.big_parcels.feature
-Layer 5, type Puntal (1), 1 topogeoms
- Hierarchy level 1, child layer 2
- Deploy: features.big_signs.feature</screen>
+				<para>Show the disk space used by each registered topology.</para>
+<programlisting language="sql" role="requires-external-state">SELECT name, pg_size_pretty(topology.TotalTopologySize(name)) AS size
+FROM topology.topology
+ORDER BY name;</programlisting>
 			</refsection>
 		</refentry>
 
@@ -6667,14 +6656,24 @@ only the geometry is wanted. Keep the result, or remove it later with
 			</refsection>
 			<refsection>
 				<title>Examples</title>
-				<para>Store one TopoGeometry per region, built from parcel
-TopoGeometries. The results belong to the parcels' layer, so they are kept in
-a table of their own rather than in a column registered for another layer.</para>
-				<programlisting>CREATE TABLE region_unions AS
-SELECT region_id, topology.ST_Union(topo ORDER BY parcel_id) AS topo
+				<para>Build one regional total per group in a layer of parcels.
+Assume that <varname>parcel_id</varname> is generated automatically and
+<varname>is_total</varname> is a non-null boolean initially set to false.
+Run this insert once. The totals belong to the same layer as the inputs,
+so store them in its registered TopoGeometry column.</para>
+<programlisting language="sql" role="requires-external-state">INSERT INTO parcels (region_id, is_total, topo)
+SELECT region_id, true, topology.ST_Union(topo ORDER BY parcel_id)
 FROM parcels
-GROUP BY region_id;
-				</programlisting>
+WHERE NOT is_total AND topo IS NOT NULL
+GROUP BY region_id;</programlisting>
+                <para>A reference in an unregistered table alone will not protect
+a TopoGeometry from <xref linkend="DropOrphanedTopoGeometries"/>. If you
+only need a snapshot for a map, aggregate the geometries instead.</para>
+<programlisting language="sql" role="requires-external-state">CREATE TABLE region_map AS
+SELECT region_id, ST_Union(topo::geometry) AS geom
+FROM parcels
+WHERE NOT is_total
+GROUP BY region_id;</programlisting>
 			</refsection>
 
 			<refsection>

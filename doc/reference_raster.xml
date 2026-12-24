@@ -9773,7 +9773,9 @@ ORDER BY value, quantile, rid
 
                 <note><para>By default only considers pixel values not equal to the <varname>nodata</varname> value. Set <varname>exclude_nodata_value</varname> to false to get count of all pixels.</para></note>
 
-                <note><para>By default will sample all pixels. To get faster response, set <varname>sample_percent</varname> to lower than 1</para></note>
+                <note><para>This function examines all selected pixels. To sample
+                a fraction of the pixels in a coverage, use
+                <xref linkend="RT_ST_SummaryStatsAgg"/> with a sample percentage.</para></note>
 
                 <para>With a geometry, only pixels selected by the geometry mask contribute.
                 The geometry and raster must use the same SRID. Polygon masks select pixel
@@ -9806,86 +9808,60 @@ FROM (SELECT ST_SummaryStats(rast, geom) AS stats FROM src) AS masked;</programl
                 <screen role="text-primary"> count | sum | mean  | stddev | min | max
 -------+-----+-------+--------+-----+-----
      3 |   1 | 0.333 |  0.471 |   0 |   1</screen>
-                <para>Single raster tile.</para>
-                <programlisting language="sql">
-SELECT rid, band, (stats).*
-FROM (SELECT rid, band, ST_SummaryStats(rast, band) As stats
-    FROM dummy_rast CROSS JOIN generate_series(1, 3) As band
-     WHERE rid=2) As foo;</programlisting>
-<screen role="text-primary"> rid | band | count | sum  |    mean    |  stddev   | min | max
------+------+-------+------+------------+-----------+-----+-----
-   2 |    1 |    23 | 5821 | 253.086957 |  1.248061 | 250 | 254
-   2 |    2 |    25 | 3682 |     147.28 | 59.862188 |  78 | 254
-   2 |    3 |    25 | 3290 |      131.6 | 61.647384 |  62 | 254</screen>
+                <para>In band 1 of the sample tile, two pixels have value 249.
+                Compare all pixels with the result when 249 is treated as NoData.
+                The query leaves the original tile unchanged.</para>
+<programlisting language="sql" role="requires-external-state">SELECT (all_pixels).count AS total, (all_pixels).sum AS total_sum,
+       (valid_pixels).count AS valid, (valid_pixels).sum AS valid_sum
+FROM (
+    SELECT ST_SummaryStats(rast, 1, false) AS all_pixels,
+           ST_SummaryStats(ST_SetBandNoDataValue(rast, 1, 249), 1, true) AS valid_pixels
+    FROM dummy_rast WHERE rid = 2
+) AS stats;</programlisting>
+<screen role="text-primary">total | total_sum | valid | valid_sum
+------+-----------+-------+----------
+   25 |      6319 |    23 |      5821</screen>
 
-                <para>Summarize pixels that intersect buildings of interest.</para>
-                <para>This example selects the target buildings, clips band 2 of
-                the raster tiles to each building boundary, computes statistics
-                for each clipped region, and then summarizes those statistics by
-                building. It took 574ms on PostGIS Windows 64-bit with all of
-                Boston Buildings and aerial Tiles (tiles each 150x150 pixels
-                ~ 134,000 tiles), ~102,000 building records.</para>
-                <programlisting language="sql"><![CDATA[WITH
--- our features of interest
-feat AS (
-    SELECT gid AS building_id, geom_26986 AS geom
+                <para>For each building, compute statistics on band 2 across
+                non-overlapping tiles in the same coordinate system. In PostGIS
+                3.8 or later, pass the building geometry directly to the aggregate.
+                The last two arguments exclude NoData values and select pixels
+                by their centers. Omit buildings with no selected data pixels.</para>
+<programlisting language="sql" role="requires-external-state">WITH per_building AS (
+    SELECT b.gid, ST_SummaryStatsAgg(t.rast, b.geom_26986, 2, true, false) AS s
     FROM buildings AS b
-    WHERE gid IN (100, 103, 150)
-),
--- clip band 2 of raster tiles to boundaries of builds
--- then get stats for these clipped regions
-b_stats AS (
-    SELECT building_id, (stats).*
-    FROM (
-        SELECT
-            building_id,
-            ST_SummaryStats(ST_Clip(rast, 2, geom)) AS stats
-        FROM aerials.boston
-        INNER JOIN feat
-            ON ST_Intersects(feat.geom, rast)
-    ) AS foo
+    JOIN aerials.boston AS t ON ST_Intersects(t.rast, b.geom_26986)
+    WHERE b.gid IN (100, 103, 150)
+    GROUP BY b.gid
 )
--- finally summarize stats
-SELECT
-    building_id,
-    SUM(count) AS num_pixels,
-    MIN(min) AS min_pval,
-    MAX(max) AS max_pval,
-    SUM(mean * count) / SUM(count) AS avg_pval
-FROM b_stats
-WHERE count > 0
-GROUP BY building_id
-ORDER BY building_id;]]></programlisting>
-<screen role="text-primary"> building_id | num_pixels | min_pval | max_pval |     avg_pval
--------------+------------+----------+----------+------------------
-         100 |       1090 |        1 |      255 | 61.0697247706422
-         103 |        655 |        7 |      182 | 70.5038167938931
-         150 |        895 |        2 |      252 | 185.642458100559
-</screen>
+SELECT gid, (s).count, (s).min, (s).max, (s).mean
+FROM per_building
+WHERE (s).count &gt; 0
+ORDER BY gid;</programlisting>
 
-                <para>Raster coverage.</para>
-                <para>This example returns statistics for each band.</para>
-                <programlisting language="sql">
-SELECT band, (stats).*
-FROM (SELECT band, ST_SummaryStats('o_4_boston', 'rast', band) As stats
-    FROM generate_series(1, 3) As band) As foo;</programlisting>
-<screen role="text-primary"> band |  count  |  sum   |       mean       |      stddev      | min | max
-------+---------+--------+------------------+------------------+-----+-----
-    1 | 8450000 | 725799 | 82.7064349112426 | 45.6800222638537 |   0 | 255
-    2 | 8450000 | 700487 | 81.4197705325444 | 44.2161184161765 |   0 | 255
-    3 | 8450000 | 575943 |  74.682739408284 | 44.2143885481407 |   0 | 255</screen>
-<para>For a table, sampling less than 100% can improve speed. Here the
-sampling is set to 25%.</para>
-<programlisting language="sql">
-SELECT band, (stats).*
-FROM (SELECT band, ST_SummaryStats('o_4_boston', 'rast', band, true, 0.25) As stats
-    FROM generate_series(1, 3) As band) As foo;</programlisting>
-<screen role="text-primary"> band |  count  |  sum   |       mean       |      stddev      | min | max
-------+---------+--------+------------------+------------------+-----+-----
-    1 | 2112500 | 180686 | 82.6890480473373 | 45.6961043857248 |   0 | 255
-    2 | 2112500 | 174571 |  81.448503668639 | 44.2252623171821 |   0 | 255
-    3 | 2112500 | 144364 | 74.6765884023669 | 44.2014869384578 |   0 | 255
-                </screen>
+                <para>For a table of tiles, use <xref linkend="RT_ST_SummaryStatsAgg"/>.
+                The first tile has two pixels of value 3 and the second has one
+                pixel of value 9. The mean across all three pixels is 5.
+                Averaging the two tile means would give 6.</para>
+<programlisting language="sql">WITH tiles(rast) AS (
+  VALUES (ST_AddBand(ST_MakeEmptyRaster(2,1,0,1,1), '8BUI'::text, 3, NULL)),
+         (ST_AddBand(ST_MakeEmptyRaster(1,1,2,1,1), '8BUI'::text, 9, NULL))
+), stats AS (
+  SELECT band, ST_SummaryStatsAgg(rast, band, true) AS s
+  FROM tiles CROSS JOIN LATERAL generate_series(1, ST_NumBands(rast)) AS b(band)
+  GROUP BY band
+)
+SELECT band, (s).count, (s).sum, (s).mean FROM stats ORDER BY band;</programlisting>
+<screen role="text-primary"> band | count | sum | mean
+------+-------+-----+------
+    1 |     3 |  15 |    5</screen>
+                <para>To estimate distribution statistics (<literal>mean</literal>,
+                <literal>stddev</literal>, <literal>min</literal>, <literal>max</literal>)
+                at a requested 25% sampling rate on a large coverage, use
+                <code>ST_SummaryStatsAgg(rast, band, true, 0.25)</code>. The actual
+                sample may be larger on tiles with few rows because the sampler visits at
+                least one pixel per column, and the returned <literal>count</literal>
+                and <literal>sum</literal> describe only the sampled pixels.</para>
             </refsection>
 
             <refsection>

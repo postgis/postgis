@@ -1028,7 +1028,9 @@ FROM (SELECT line, ST_ClosestPoint(line, 'POINT(1 1)') AS pt
 
     <para>Given two linestrings returns an integer between -3 and 3
       indicating what kind of crossing behavior exists between them.
-      0 indicates no crossing.
+      0 indicates <literal>LINE NO CROSS</literal> (no crossing, or multiple
+      crossings whose left and right counts differ by two or more, such as two
+      same-direction crossings).
       This is only supported for <varname>LINESTRING</varname>s.
       </para>
     <para>The crossing number has the following meaning:
@@ -1104,17 +1106,17 @@ FROM (SELECT
 -----------+-----------
         -2 |         2</screen>
 
-<para><emphasis role="bold">Example:</emphasis>
-      Finds all streets that cross
-      </para>
-<programlisting language="sql"><![CDATA[
-
-SELECT s1.gid, s2.gid, ST_LineCrossingDirection(s1.geom, s2.geom)
-  FROM streets s1 CROSS JOIN streets s2
-         ON (s1.gid != s2.gid AND s1.geom && s2.geom )
-WHERE ST_LineCrossingDirection(s1.geom, s2.geom) > 0;
-
-]]></programlisting>
+    <para>For streets stored as LineStrings with a unique <varname>gid</varname>,
+    report each pair with a non-zero crossing direction code once. Use the street
+    with the lower ID as the first argument and keep both positive and negative
+    crossing codes. Use <xref linkend="ST_Crosses"/> when you need all crossing
+    pairs, including multi-crossings where <function>ST_LineCrossingDirection</function>
+    returns zero.</para>
+<programlisting language="sql" role="requires-external-state"><![CDATA[SELECT s1.gid AS gid1, s2.gid AS gid2,
+       ST_LineCrossingDirection(s1.geom, s2.geom) AS direction
+FROM streets AS s1
+JOIN streets AS s2 ON s1.gid < s2.gid AND s1.geom && s2.geom
+WHERE ST_LineCrossingDirection(s1.geom, s2.geom) <> 0;]]></programlisting>
   </refsection>
 
   <refsection>

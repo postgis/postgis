@@ -50,16 +50,12 @@
 <programlisting language="sql">SELECT ST_AddPoint('LINESTRING(0 0 1,1 1 1)', ST_MakePoint(1, 2, 3));</programlisting>
 <screen role="visual-primary text-primary geometry-as-text">LINESTRING(0 0 1,1 1 1,1 2 3)</screen>
 
-<para>Guarantee all lines in a table are closed
-by adding the start point of each line to the end of the line
-only for those that are not closed.
-</para>
-<programlisting language="sql">
-UPDATE sometable
+<para>Close each open LineString by appending its start point.
+Assumes <varname>geom</varname> contains only LineStrings.</para>
+<programlisting language="sql" role="requires-external-state">UPDATE sometable
 SET geom = ST_AddPoint(geom, ST_StartPoint(geom))
-FROM sometable
-WHERE ST_IsClosed(geom) = false;
-</programlisting>
+WHERE NOT ST_IsClosed(geom) AND NOT ST_IsEmpty(geom)
+  AND ST_GeometryType(geom) = 'ST_LineString';</programlisting>
 
 		  </refsection>
 		  <refsection>
@@ -1623,14 +1619,12 @@ FROM test, generate_series(15, -15, -1) AS digits;</programlisting>
 
 	  <refsection>
 		<title>Examples</title>
-<para>Guarantees no lines are closed by removing the end point of closed lines (rings).
-Assumes geom is of type LINESTRING</para>
-<programlisting language="sql">
-UPDATE sometable
-    SET geom = ST_RemovePoint(geom, ST_NPoints(geom) - 1)
-    FROM sometable
-    WHERE ST_IsClosed(geom);
-</programlisting>
+<para>Remove the last point of each closed LineString, leaving at least two points.
+Assumes <varname>geom</varname> contains only LineStrings.</para>
+<programlisting language="sql" role="requires-external-state">UPDATE sometable
+SET geom = ST_RemovePoint(geom, ST_NPoints(geom) - 1)
+WHERE ST_IsClosed(geom) AND ST_NPoints(geom) &gt; 2
+  AND ST_GeometryType(geom) = 'ST_LineString';</programlisting>
 	  </refsection>
 	  <refsection>
 		<title>See Also</title>
