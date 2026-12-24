@@ -24,6 +24,142 @@
 #include "CUnit/Basic.h"
 #include "cu_tester.h"
 
+/* Trac #1058: pixel callbacks see aligned values and missing pixels. */
+typedef struct pixel_op_context_t {
+	uint16_t count;
+	rt_extenttype extent;
+	int origin;
+	uint16_t width;
+	double first;
+	uint32_t calls;
+} pixel_op_context;
+
+static bool
+pixel_op_check(const double *vals,
+	       const bool *nodata,
+	       uint16_t count,
+	       uint32_t x,
+	       uint32_t y,
+	       void *userarg,
+	       double *out_val,
+	       bool *out_nodata)
+{
+	pixel_op_context *ctx = userarg;
+	double sum = 0;
+	if (!ctx)
+		return false;
+	int world_x = ctx->origin + (int)x;
+	CU_ASSERT_EQUAL(count, ctx->count);
+	CU_ASSERT_EQUAL(ctx->calls, y * ctx->width + x);
+	for (uint16_t i = 0; i < count; i++)
+	{
+		bool missing = world_x < i || world_x >= i + 2 || (i == 0 && world_x == 1);
+		CU_ASSERT_EQUAL(nodata[i], missing);
+		CU_ASSERT_DOUBLE_EQUAL(vals[i], missing ? 0 : 10 + i, DBL_EPSILON);
+		sum += vals[i];
+	}
+	ctx->calls++;
+	*out_val = sum;
+	*out_nodata = false;
+	return true;
+}
+
+static bool
+pixel_op_nodata(const double *vals,
+		const bool *nodata,
+		uint16_t count,
+		uint32_t x,
+		uint32_t y,
+		void *userarg,
+		double *out_val,
+		bool *out_nodata)
+{
+	*out_val = 0;
+	*out_nodata = x == 1;
+	return true;
+}
+
+static void
+test_raster_pixel_op(void)
+{
+	struct rt_iterator_t inputs[3];
+	rt_raster rasters[3], custom = rt_raster_new(3, 2), result = NULL;
+	pixel_op_context cases[] = {
+	    {1, ET_FIRST, 0, 2, 10, 0},
+	    {2, ET_INTERSECTION, 1, 1, 11, 0},
+	    {3, ET_UNION, 0, 4, 10, 0},
+	    {3, ET_FIRST, 0, 2, 10, 0},
+	    {3, ET_SECOND, 1, 2, 11, 0},
+	    {3, ET_LAST, 2, 2, 23, 0},
+	    {3, ET_CUSTOM, -1, 3, 0, 0},
+	};
+
+	for (int i = 0; i < 3; i++)
+	{
+		rt_band band;
+		rasters[i] = rt_raster_new(2, 2);
+		rt_raster_set_offsets(rasters[i], i, 0);
+		rt_raster_set_scale(rasters[i], 1, -1);
+		band = cu_add_band(rasters[i], PT_32BF, 1, 99);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(band);
+		for (int y = 0; y < 2; y++)
+		{
+			CU_ASSERT_TRUE(rt_band_set_pixel(band, 0, y, 10 + i, NULL));
+			CU_ASSERT_TRUE(rt_band_set_pixel(band, 1, y, i == 0 ? 99 : 10 + i, NULL));
+		}
+		inputs[i] = (struct rt_iterator_t){.raster = rasters[i], .nband = 0, .nbnodata = 1};
+	}
+	rt_raster_set_offsets(custom, -1, 0);
+	rt_raster_set_scale(custom, 1, -1);
+	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
+	{
+		pixel_op_context *ctx = &cases[i];
+		double value;
+		CU_ASSERT_TRUE(rt_raster_pixel_op(
+		    inputs, ctx->count, ctx->extent, custom, PT_32BF, 1, 99, ctx, pixel_op_check, &result));
+		CU_ASSERT_PTR_NOT_NULL_FATAL(result);
+		CU_ASSERT_EQUAL(rt_raster_get_width(result), ctx->width);
+		CU_ASSERT_EQUAL(rt_raster_get_x_offset(result), ctx->origin);
+		CU_ASSERT_EQUAL(ctx->calls, 2 * ctx->width);
+		CU_ASSERT_TRUE(rt_band_get_pixel(rt_raster_get_band(result, 0), 0, 1, &value, NULL));
+		CU_ASSERT_DOUBLE_EQUAL(value, ctx->first, DBL_EPSILON);
+		cu_free_raster(result);
+		result = NULL;
+	}
+	CU_ASSERT_TRUE(rt_raster_pixel_op(inputs, 1, ET_FIRST, NULL, PT_32BF, 0, 0, NULL, pixel_op_nodata, &result));
+	CU_ASSERT_PTR_NOT_NULL_FATAL(result);
+	{
+		double value;
+		bool missing;
+		rt_band band = rt_raster_get_band(result, 0);
+		CU_ASSERT_TRUE(rt_band_get_pixel(band, 0, 1, &value, &missing));
+		CU_ASSERT_FALSE(missing);
+		CU_ASSERT_DOUBLE_EQUAL(value, 0, DBL_EPSILON);
+		CU_ASSERT_TRUE(rt_band_get_pixel(band, 1, 1, &value, &missing));
+		CU_ASSERT_TRUE(missing);
+	}
+	cu_free_raster(result);
+	result = NULL;
+	rt_raster_set_offsets(rasters[1], 10, 0);
+	CU_ASSERT_TRUE(
+	    rt_raster_pixel_op(inputs, 2, ET_INTERSECTION, NULL, PT_32BF, 1, 99, NULL, pixel_op_check, &result));
+	CU_ASSERT_PTR_NOT_NULL_FATAL(result);
+	CU_ASSERT_TRUE(rt_raster_is_empty(result));
+	cu_free_raster(result);
+	result = NULL;
+	inputs[0].nband = 9;
+	inputs[0].nbnodata = 0;
+	CU_ASSERT_FALSE(rt_raster_pixel_op(inputs, 3, ET_FIRST, NULL, PT_32BF, 1, 99, NULL, pixel_op_check, &result));
+	CU_ASSERT_PTR_NULL(result);
+	inputs[0].nband = 0;
+	inputs[0].nbnodata = 1;
+	CU_ASSERT_FALSE(rt_raster_pixel_op(inputs, 1, ET_FIRST, NULL, PT_32BF, 1, 99, NULL, pixel_op_check, &result));
+	CU_ASSERT_PTR_NULL(result);
+	for (int i = 0; i < 3; i++)
+		cu_free_raster(rasters[i]);
+	cu_free_raster(custom);
+}
+
 static uint32_t iterator_allocations;
 
 static void *
@@ -45,7 +181,7 @@ iterator_count_callback(rt_iterator_arg arg, void *userarg, double *value, int *
 { return 1; }
 
 static uint32_t
-iterator_allocations_for_size(uint16_t size, uint16_t raster_count)
+iterator_allocations_for_size(uint16_t size, uint16_t raster_count, bool pixel_op)
 {
 	rt_raster raster = rt_raster_new(size, size);
 	rt_band band;
@@ -63,19 +199,27 @@ iterator_allocations_for_size(uint16_t size, uint16_t raster_count)
 			default_rt_error_handler,
 			default_rt_info_handler,
 			default_rt_warning_handler);
-	CU_ASSERT_TRUE(rt_raster_iterator(iterators,
-					  raster_count,
-					  ET_FIRST,
-					  NULL,
-					  PT_32BF,
-					  1,
-					  0,
-					  0,
-					  0,
-					  NULL,
-					  NULL,
-					  iterator_count_callback,
-					  &result));
+	if (pixel_op)
+	{
+		CU_ASSERT_TRUE(rt_raster_pixel_op(
+		    iterators, raster_count, ET_FIRST, NULL, PT_32BF, 1, 0, NULL, pixel_op_nodata, &result));
+	}
+	else
+	{
+		CU_ASSERT_TRUE(rt_raster_iterator(iterators,
+						  raster_count,
+						  ET_FIRST,
+						  NULL,
+						  PT_32BF,
+						  1,
+						  0,
+						  0,
+						  0,
+						  NULL,
+						  NULL,
+						  iterator_count_callback,
+						  &result));
+	}
 	allocations = iterator_allocations;
 	cu_install_raster_handlers();
 	cu_free_raster(result);
@@ -158,8 +302,11 @@ test_single_pixel_iterator_allocation_count(void)
 {
 	for (uint16_t raster_count = 1; raster_count <= 2; raster_count++)
 	{
-		uint32_t small = iterator_allocations_for_size(8, raster_count);
-		uint32_t large = iterator_allocations_for_size(64, raster_count);
+		uint32_t small = iterator_allocations_for_size(8, raster_count, false);
+		uint32_t large = iterator_allocations_for_size(64, raster_count, false);
+		CU_ASSERT_EQUAL(small, large);
+		small = iterator_allocations_for_size(8, raster_count, true);
+		large = iterator_allocations_for_size(64, raster_count, true);
 		CU_ASSERT_EQUAL(small, large);
 	}
 }
@@ -2212,6 +2359,7 @@ void mapalgebra_suite_setup(void)
 {
 	CU_pSuite suite = CU_add_suite("mapalgebra", NULL, NULL);
 	PG_ADD_TEST(suite, test_raster_iterator);
+	PG_ADD_TEST(suite, test_raster_pixel_op);
 	PG_ADD_TEST(suite, test_single_pixel_iterator_allocation_count);
 	PG_ADD_TEST(suite, test_single_pixel_iterator_nodata_value);
 	PG_ADD_TEST(suite, test_iterator_dynamic_nodata_collision_free);

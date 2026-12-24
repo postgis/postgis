@@ -169,6 +169,266 @@ RASTER_sum4ma(PG_FUNCTION_ARGS)
 	PG_RETURN_FLOAT8(sum);
 }
 
+/* Shared by direct SQL calls, aligned pixels and iterator windows. */
+static Datum rtpg_4ma_sql(FunctionCallInfo fcinfo, PGFunction fn);
+
+PG_FUNCTION_INFO_V1(RASTER_max4ma);
+Datum
+RASTER_max4ma(PG_FUNCTION_ARGS)
+{ return rtpg_4ma_sql(fcinfo, RASTER_max4ma); }
+
+PG_FUNCTION_INFO_V1(RASTER_min4ma);
+Datum
+RASTER_min4ma(PG_FUNCTION_ARGS)
+{ return rtpg_4ma_sql(fcinfo, RASTER_min4ma); }
+
+PG_FUNCTION_INFO_V1(RASTER_sum4ma_3d);
+Datum
+RASTER_sum4ma_3d(PG_FUNCTION_ARGS)
+{ return rtpg_4ma_sql(fcinfo, RASTER_sum4ma_3d); }
+
+PG_FUNCTION_INFO_V1(RASTER_mean4ma);
+Datum
+RASTER_mean4ma(PG_FUNCTION_ARGS)
+{ return rtpg_4ma_sql(fcinfo, RASTER_mean4ma); }
+
+PG_FUNCTION_INFO_V1(RASTER_range4ma);
+Datum
+RASTER_range4ma(PG_FUNCTION_ARGS)
+{ return rtpg_4ma_sql(fcinfo, RASTER_range4ma); }
+
+PG_FUNCTION_INFO_V1(RASTER_distinct4ma);
+Datum
+RASTER_distinct4ma(PG_FUNCTION_ARGS)
+{ return rtpg_4ma_sql(fcinfo, RASTER_distinct4ma); }
+
+PG_FUNCTION_INFO_V1(RASTER_stddev4ma);
+Datum
+RASTER_stddev4ma(PG_FUNCTION_ARGS)
+{ return rtpg_4ma_sql(fcinfo, RASTER_stddev4ma); }
+
+typedef struct {
+	PGFunction fn;
+	Datum userargs;
+	bool hasnodata;
+	bool replace;
+	bool nullarg;
+	double replacement;
+	double *distinct;
+} rtpg_4ma_args;
+
+typedef struct {
+	size_t count;
+	double min, max, sum, sxx;
+	bool nullsum;
+} rtpg_4ma_state;
+
+/* Preserve the PL/pgSQL sentinels, even for windows containing only infinities. */
+static const rtpg_4ma_state rtpg_4ma_empty = {.min = INFINITY, .max = -INFINITY};
+
+static int
+rtpg_4ma_compare(const void *a, const void *b)
+{ return float8_cmp_internal(*(const double *)a, *(const double *)b); }
+
+/* Only the first missing cell needs the text cast. Cache it across windows. */
+static void
+rtpg_4ma_replacement(rtpg_4ma_args *cb)
+{
+	ArrayType *args = DatumGetArrayTypeP(cb->userargs);
+	if (ARR_NDIM(args))
+	{
+		Datum d = array_ref(args, 1, ARR_LBOUND(args), -1, -1, false, TYPALIGN_INT, &cb->nullarg);
+		cb->replace = true;
+		if (!cb->nullarg)
+		{
+			char *str = TextDatumGetCString(d);
+			cb->replacement = DatumGetFloat8(DirectFunctionCall1(float8in, CStringGetDatum(str)));
+			pfree(str);
+		}
+	}
+	if (PointerGetDatum(args) != cb->userargs)
+		pfree(args);
+	cb->userargs = (Datum)0;
+}
+
+static inline void
+rtpg_4ma_accumulate(rtpg_4ma_args *cb, rtpg_4ma_state *s, double v, bool isnull)
+{
+	if (isnull)
+	{
+		if (cb->fn == RASTER_distinct4ma || cb->fn == RASTER_stddev4ma)
+			return;
+		if (cb->userargs)
+			rtpg_4ma_replacement(cb);
+		if (!cb->replace)
+			return;
+		if (cb->nullarg)
+		{
+			/* A NULL addend propagates, while comparisons with NULL are skipped. */
+			s->nullsum = true;
+			return;
+		}
+		v = cb->replacement;
+	}
+	s->count++;
+	if (cb->fn == RASTER_distinct4ma)
+		cb->distinct[s->count - 1] = v;
+	else if (cb->fn == RASTER_stddev4ma)
+	{
+		/* Youngs-Cramer form of online variance, as in PostgreSQL float8_accum. */
+		double n = s->count;
+		s->sum = float8_pl(s->sum, v);
+		if (!isfinite(s->sum))
+			s->sxx = get_float8_nan();
+		else if (n > 1)
+		{
+			double delta = v * n - s->sum;
+			s->sxx += delta * delta / (n * (n - 1));
+			if (isinf(s->sxx))
+				float_overflow_error();
+		}
+	}
+	else if (cb->fn == RASTER_sum4ma_3d || cb->fn == RASTER_mean4ma)
+	{
+		if (!s->nullsum)
+			s->sum = float8_pl(s->sum, v);
+	}
+	else
+	{
+		if (float8_lt(v, s->min))
+			s->min = v;
+		if (float8_gt(v, s->max))
+			s->max = v;
+	}
+}
+
+/** Return false for a SQL NULL result. */
+static bool
+rtpg_4ma_result(rtpg_4ma_args *cb, const rtpg_4ma_state *s, double *value)
+{
+	if (cb->fn == RASTER_distinct4ma)
+	{
+		size_t count = s->count > 0;
+		if (s->count > 1)
+			qsort(cb->distinct, s->count, sizeof(double), rtpg_4ma_compare);
+		for (size_t i = 1; i < s->count; i++)
+			count += float8_ne(cb->distinct[i - 1], cb->distinct[i]);
+		*value = count;
+	}
+	else if (cb->fn == RASTER_stddev4ma)
+	{
+		if (s->count <= 1)
+			return false;
+		*value = sqrt(s->sxx / (s->count - 1));
+	}
+	else if (cb->fn == RASTER_sum4ma_3d || cb->fn == RASTER_mean4ma)
+	{
+		if (s->nullsum || (!s->count && cb->fn == RASTER_mean4ma))
+			return false;
+		*value = cb->fn == RASTER_mean4ma ? float8_div(s->sum, s->count) : s->sum;
+	}
+	else
+	{
+		if ((cb->fn != RASTER_max4ma && s->min == INFINITY) || (cb->fn != RASTER_min4ma && s->max == -INFINITY))
+			return false;
+		if (cb->fn == RASTER_range4ma)
+			*value = float8_mi(s->max, s->min);
+		else
+			*value = cb->fn == RASTER_max4ma ? s->max : s->min;
+	}
+	return true;
+}
+
+static Datum
+rtpg_4ma_sql(FunctionCallInfo fcinfo, PGFunction fn)
+{
+	ArrayType *array = PG_ARGISNULL(0) ? NULL : PG_GETARG_ARRAYTYPE_P(0);
+	rtpg_4ma_args cb = {.fn = fn, .userargs = PG_ARGISNULL(2) ? (Datum)0 : PG_GETARG_DATUM(2)};
+	rtpg_4ma_state s = rtpg_4ma_empty;
+	double value;
+	bool valid;
+
+	if (fn != RASTER_distinct4ma && fn != RASTER_stddev4ma &&
+	    (!array || (ARR_NDIM(array) != 2 && ARR_NDIM(array) != 3)))
+		ereport(ERROR,
+			(errcode(ERRCODE_RAISE_EXCEPTION),
+			 errmsg("First parameter of function must be a 3-dimension array")));
+	if (array)
+	{
+		ArrayIterator iter = array_create_iterator(array, 0, NULL);
+		Datum d;
+		bool isnull;
+		/* Only non-NULL float8 values occupy space in the array data. */
+		if (fn == RASTER_distinct4ma)
+			cb.distinct = palloc(VARSIZE(array) - ARR_DATA_OFFSET(array));
+		while (array_iterate(iter, &d, &isnull))
+		{
+			CHECK_FOR_INTERRUPTS();
+			rtpg_4ma_accumulate(&cb, &s, isnull ? 0 : DatumGetFloat8(d), isnull);
+		}
+		array_free_iterator(iter);
+		PG_FREE_IF_COPY(array, 0);
+	}
+	valid = rtpg_4ma_result(&cb, &s, &value);
+	if (cb.distinct)
+		pfree(cb.distinct);
+	if (!valid)
+		PG_RETURN_NULL();
+	PG_RETURN_FLOAT8(value);
+}
+
+static int
+rtpg_nmapalgebra_nodata(bool hasnodata, bool missing)
+{
+	if (hasnodata)
+		return 1;
+	if (missing)
+		return RT_ITERATOR_ENABLE_NODATA;
+	elog(ERROR, "RASTER_nMapAlgebra: Callback returned NULL but output raster has no NODATA value");
+	return 0;
+}
+
+static bool
+rtpg_4ma_pixel(const double *vals,
+	       const bool *nodata,
+	       uint16_t count,
+	       uint32_t x,
+	       uint32_t y,
+	       void *userarg,
+	       double *value,
+	       bool *out_nodata)
+{
+	rtpg_4ma_args *cb = userarg;
+	rtpg_4ma_state s = rtpg_4ma_empty;
+	bool missing = false;
+
+	for (uint16_t i = 0; i < count; i++)
+	{
+		missing |= nodata[i];
+		rtpg_4ma_accumulate(cb, &s, vals[i], nodata[i]);
+	}
+	*out_nodata = !rtpg_4ma_result(cb, &s, value);
+	if (*out_nodata)
+		rtpg_nmapalgebra_nodata(cb->hasnodata, missing);
+	return true;
+}
+
+static int
+rtpg_4ma_window(rt_iterator_arg arg, void *userarg, double *value, int *nodata)
+{
+	rtpg_4ma_args *cb = userarg;
+	rtpg_4ma_state s = rtpg_4ma_empty;
+
+	CHECK_FOR_INTERRUPTS();
+	for (uint16_t z = 0; z < arg->rasters; z++)
+		for (uint32_t y = 0; y < arg->rows; y++)
+			for (uint32_t x = 0; x < arg->columns; x++)
+				rtpg_4ma_accumulate(cb, &s, arg->values[z][y][x], arg->nodata[z][y][x]);
+	*nodata =
+	    rtpg_4ma_result(cb, &s, value) ? 0 : rtpg_nmapalgebra_nodata(cb->hasnodata, arg->missing_source_pixel);
+	return 1;
+}
+
 rtpg_nmapalgebra_arg
 rtpg_nmapalgebra_arg_init(void)
 {
@@ -669,7 +929,8 @@ rtpg_nmapalgebra_callback(rt_iterator_arg arg, void *userarg, double *value, int
 	callback->ufc_info->args[0].value = PointerGetDatum(mdValues);
 	callback->ufc_info->args[1].value = PointerGetDatum(mdPos);
 
-	/* call user callback function */
+	/* A previous invocation may have returned NULL using this same call frame. */
+	callback->ufc_info->isnull = false;
 	datum = FunctionCallInvoke(callback->ufc_info);
 	pfree(mdValues);
 	pfree(mdPos);
@@ -693,15 +954,8 @@ rtpg_nmapalgebra_callback(rt_iterator_arg arg, void *userarg, double *value, int
 			break;
 		}
 	}
-	else if (callback->hasnodata)
-		*nodata = 1;
-	else if (arg->missing_source_pixel)
-		*nodata = RT_ITERATOR_ENABLE_NODATA;
 	else
-	{
-		elog(ERROR, "RASTER_nMapAlgebra: Callback returned NULL but output raster has no NODATA value");
-		return 0;
-	}
+		*nodata = rtpg_nmapalgebra_nodata(callback->hasnodata, arg->missing_source_pixel);
 
 	return 1;
 }
@@ -833,6 +1087,8 @@ RASTER_nMapAlgebra(PG_FUNCTION_ARGS)
 	rtpg_nmapalgebra_arg arg = NULL;
 	rt_iterator itrset;
 	ArrayType *maskArray;
+	rtpg_4ma_args cb = {0};
+	bool builtin;
 	bool anchored_mask = PG_NARGS() == 11;
 
 	bool success = false;
@@ -1215,20 +1471,47 @@ RASTER_nMapAlgebra(PG_FUNCTION_ARGS)
 		itrset[iterator_index].nbnodata = 1;
 	}
 
-	/* pass everything to iterator */
-	success = rt_raster_iterator(itrset,
-				     arg->numraster,
-				     arg->extenttype,
-				     arg->cextent,
-				     arg->pixtype,
-				     arg->hasnodata,
-				     arg->nodataval,
-				     arg->distance[0],
-				     arg->distance[1],
-				     arg->mask,
-				     &(arg->callback),
-				     rtpg_nmapalgebra_callback,
-				     &raster);
+	cb.fn = arg->callback.ufl_info.fn_addr;
+	builtin = cb.fn == RASTER_max4ma || cb.fn == RASTER_min4ma || cb.fn == RASTER_sum4ma_3d ||
+		  cb.fn == RASTER_mean4ma || cb.fn == RASTER_range4ma || cb.fn == RASTER_distinct4ma ||
+		  cb.fn == RASTER_stddev4ma;
+	cb.hasnodata = arg->hasnodata;
+	if (!PG_ARGISNULL(9))
+		cb.userargs = PG_GETARG_DATUM(9);
+	if (cb.fn == RASTER_distinct4ma)
+	{
+		size_t width = arg->mask ? arg->mask->dimx : 2 * arg->distance[0] + 1;
+		size_t height = arg->mask ? arg->mask->dimy : 2 * arg->distance[1] + 1;
+		cb.distinct = palloc(mul_size(mul_size(width, height), sizeof(double) * arg->numraster));
+	}
+
+	if (builtin && !arg->distance[0] && !arg->distance[1] && !arg->mask)
+		success = rt_raster_pixel_op(itrset,
+					     arg->numraster,
+					     arg->extenttype,
+					     arg->cextent,
+					     arg->pixtype,
+					     arg->hasnodata,
+					     arg->nodataval,
+					     &cb,
+					     rtpg_4ma_pixel,
+					     &raster);
+	else
+		success = rt_raster_iterator(itrset,
+					     arg->numraster,
+					     arg->extenttype,
+					     arg->cextent,
+					     arg->pixtype,
+					     arg->hasnodata,
+					     arg->nodataval,
+					     arg->distance[0],
+					     arg->distance[1],
+					     arg->mask,
+					     builtin ? (void *)&cb : (void *)&arg->callback,
+					     builtin ? rtpg_4ma_window : rtpg_nmapalgebra_callback,
+					     &raster);
+	if (cb.distinct)
+		pfree(cb.distinct);
 
 	/* cleanup */
 	pfree(itrset);
