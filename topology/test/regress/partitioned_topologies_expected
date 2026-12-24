@@ -1,0 +1,57 @@
+t
+t
+1
+1
+findlayers_parent|1|t5873_a|1|s5873|parcels_a|tg|3
+findlayers_parent|2|t5873_b|1|s5873|parcels_b|tg|3
+findlayers_leaf|t5873_a|1|parcels_a
+findlayers_missing|0
+findlayers_null|0
+findlayer_parent_singular_is_null|t
+findlayers_regular_same_stmt|1
+findlayers_regular|t5873_a|2|regular_parcels
+Layer 2 (s5873.regular_parcels.tg) dropped
+t
+findlayers_registered_parent|1|reg_parent
+findlayer_registered_parent|reg_parent
+Layer 3 (s5873.reg_parent.tg) dropped
+parent_geom|1|10|t5873_a|MULTIPOLYGON(((0 0,0 10,10 10,10 0,0 0)))
+parent_geom|2|20|t5873_b|MULTIPOLYGON(((100 0,100 10,110 10,110 0,100 0)))
+parent_envelope|1|10|POLYGON((0 0,0 10,10 10,10 0,0 0))
+parent_envelope|2|20|POLYGON((100 0,100 10,110 10,110 0,100 0))
+parent_findlayer_tg|1|10|parcels_a
+parent_findlayer_tg|2|20|parcels_b
+parent_extent|POLYGON((0 0,0 10,110 10,110 0,0 0))
+parent_union|MULTIPOLYGON(((100 0,100 10,110 10,110 0,100 0)),((0 0,0 10,10 10,10 0,0 0)))
+shard_pruned|2|20|t5873_b|MULTIPOLYGON(((100 0,100 10,110 10,110 0,100 0)))
+t
+t
+t
+t
+mixed_dim_force2d_union|MULTIPOLYGON(((10 0,10 5,15 5,15 0,10 0)),((0 0,0 5,5 5,5 0,0 0)))
+Layer 1 (s5873.dim_xy.tg) dropped
+Layer 1 (s5873.dim_xyz.tg) dropped
+Topology 't5873_xy' dropped
+Topology 't5873_z' dropped
+4
+5
+findlayers_subpartition|1|t5873_a|4|sub_leaf_2
+findlayers_subpartition|2|t5873_a|5|sub_leaf_1
+Layer 5 (s5873.sub_leaf_1.tg) dropped
+Layer 4 (s5873.sub_leaf_2.tg) dropped
+all_faces|t5873_a|1|POLYGON((0 0,0 10,10 10,10 0,0 0))
+all_faces|t5873_b|1|POLYGON((100 0,100 10,110 10,110 0,100 0))
+all_faces_composite_unique|2|1|2
+t5873_a_renamed
+t
+all_faces_after_rename|t5873_a_renamed|t|t|1|POLYGON((0 0,0 10,10 10,10 0,0 0))
+all_faces_after_rename|t5873_b|f|t|1|POLYGON((100 0,100 10,110 10,110 0,100 0))
+Topology 't5873_a' dropped
+t5873_a
+findlayers_after_detach_a|t5873_b|1|parcels_b
+findlayers_after_detach_all|0
+findlayers_temp_oid_shadow|0
+Layer 1 (s5873.parcels_a.tg) dropped
+Layer 1 (s5873.parcels_b.tg) dropped
+Topology 't5873_a' dropped
+Topology 't5873_b' dropped

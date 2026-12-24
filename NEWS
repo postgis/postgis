@@ -90,6 +90,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
  * New Features *
 
+ - #5873, GT-1574, [topology] Add topology.FindLayers(regclass, name) and
+          support workflow for partitioned feature tables backed by multiple
+          disconnected topologies (requested by Lars Aksel Opsahl;
+          implemented by Darafei Praliaskouski)
  - GT-1673, [raster] Create a raster on a reference grid with ST_RastFromArray.
           ST_SummaryStatsAgg(rast) and ST_CountAgg(rast) use band 1 and exclude
           NODATA pixels. (Darafei Praliaskouski)

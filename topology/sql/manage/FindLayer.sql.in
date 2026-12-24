@@ -43,6 +43,32 @@ $$ LANGUAGE 'sql';
 --}
 
 --{
+--  FindLayers(layerRegclass, layerColumn)
+--
+-- Return all topology.layer records for a table or partition tree
+--
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology.FindLayers(layer_table regclass, feature_column name)
+RETURNS SETOF topology.layer
+AS $$
+    SELECT l.*
+    FROM (
+        SELECT $1 AS relid
+        UNION
+        SELECT pt.relid
+        FROM pg_catalog.pg_partition_tree($1) pt
+    ) rels
+    JOIN pg_catalog.pg_class c ON c.oid = rels.relid
+    JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+    JOIN topology.layer l
+      ON l.schema_name = n.nspname
+     AND l.table_name = c.relname
+     AND l.feature_column = $2 COLLATE pg_catalog."C"
+    ORDER BY l.topology_id, l.layer_id
+$$ LANGUAGE 'sql' VOLATILE STRICT;
+--}
+
+--{
 --  FindLayer(layerSchema, layerTable, layerColumn)
 --
 -- Return a topology.layer record from a layer schema/table/column

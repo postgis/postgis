@@ -181,6 +181,7 @@ TESTS += \
 	$(top_srcdir)/topology/test/regress/fix_topogeometry_columns.sql \
 	$(top_srcdir)/topology/test/regress/findvertexsegmentpairsbelowdistance.sql \
 	$(top_srcdir)/topology/test/regress/repairtopology_close_pairs.sql \
+	$(top_srcdir)/topology/test/regress/partitioned_topologies.sql \
 	$(top_srcdir)/topology/test/regress/shp2pgsql_topology \
 	$(top_srcdir)/topology/test/regress/shp2pgsql_topology_prepare \
 	$(top_srcdir)/topology/test/regress/shp2pgsql_topology_append \
