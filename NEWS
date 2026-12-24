@@ -470,6 +470,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Enhancements *
 
+ - GT-1689, [topology] Skip redundant face MBR recomputation in
+          ST_ChangeEdgeGeom for internal same-face edges
+          (Darafei Praliaskouski)
  - GT-1690, [topology] Allow index scans on relation.element_id during
           TopoGeometry edge removal and healing checks
           (Darafei Praliaskouski)

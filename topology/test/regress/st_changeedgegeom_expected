@@ -59,3 +59,5 @@ t785.chg.valid|0
 wind.before|0
 ERROR:  _lwt_ChangeEdgeGeom_apply: Edge motion collision at POINT(1.08 0)
 wind.after|0
+sameface.mbr|POLYGON((0 0,0 10,10 10,10 0,0 0))
+sameface.valid|0
