@@ -332,38 +332,34 @@ rt_composite_blend_pixel(rt_blend_mode mode, double d, double s, double a, doubl
 	double sn;
 	double f;
 
+	if (mode == RT_BLEND_OVER)
+		return d * (1.0 - a) + s * a;
+	if (mode == RT_BLEND_ADD)
+		return d + s * a;
+
+	dn = rt_composite_clamp01(d / dst_scale);
+	sn = rt_composite_clamp01(s / src_scale);
 	switch (mode)
 	{
-	case RT_BLEND_OVER:
-		return d * (1.0 - a) + s * a;
-	case RT_BLEND_ADD:
-		return d + s * a;
 	case RT_BLEND_MULTIPLY:
-		dn = rt_composite_clamp01(d / dst_scale);
-		sn = rt_composite_clamp01(s / src_scale);
 		f = dn * sn;
-		return (dn * (1.0 - a) + f * a) * dst_scale;
+		break;
 	case RT_BLEND_SCREEN:
-		dn = rt_composite_clamp01(d / dst_scale);
-		sn = rt_composite_clamp01(s / src_scale);
 		f = dn + sn - dn * sn;
-		return (dn * (1.0 - a) + f * a) * dst_scale;
+		break;
 	case RT_BLEND_OVERLAY:
-		dn = rt_composite_clamp01(d / dst_scale);
-		sn = rt_composite_clamp01(s / src_scale);
 		f = (dn < 0.5) ? (2.0 * dn * sn) : (1.0 - 2.0 * (1.0 - dn) * (1.0 - sn));
-		return (dn * (1.0 - a) + f * a) * dst_scale;
+		break;
 	case RT_BLEND_SOFT_LIGHT: {
 		double d_lum;
-		dn = rt_composite_clamp01(d / dst_scale);
-		sn = rt_composite_clamp01(s / src_scale);
 		d_lum = (dn <= 0.25) ? (((16.0 * dn - 12.0) * dn + 4.0) * dn) : sqrt(dn);
 		f = (sn <= 0.5) ? (dn - (1.0 - 2.0 * sn) * dn * (1.0 - dn)) : (dn + (2.0 * sn - 1.0) * (d_lum - dn));
-		return (dn * (1.0 - a) + f * a) * dst_scale;
+		break;
 	}
 	default:
 		return d;
 	}
+	return (dn * (1.0 - a) + f * a) * dst_scale;
 }
 
 /*
@@ -482,32 +478,24 @@ rt_composite_compute_edt_2d(const uint8_t *valid_mask, uint16_t w, uint16_t h, d
 		return false;
 	}
 
-	/* Initialize padded border to 0 and interior pixels from validity mask. */
+	/* Pass 1: transform each padded mask row directly into the grid. */
 	for (size_t x = 0; x < pw; x++)
 	{
 		grid[x] = 0.0;
 		grid[(ph - 1) * pw + x] = 0.0;
 	}
+	col_in[0] = col_in[pw - 1] = 0.0;
 	for (uint16_t sy = 0; sy < h; sy++)
 	{
 		double *row = grid + (size_t)(sy + 1) * pw;
 		const uint8_t *mrow = valid_mask + (size_t)sy * w;
-		row[0] = 0.0;
-		row[pw - 1] = 0.0;
-		for (uint16_t sx = 0; sx < w; sx++)
-			row[sx + 1] = mrow[sx] ? RT_DT_INF : 0.0;
-	}
-
-	/* Pass 1: horizontal 1D EDT across each row. */
-	for (size_t py = 1; py < ph - 1; py++)
-	{
-		double *row = grid + py * pw;
 		LW_ON_INTERRUPT({
 			rt_composite_free_edt_scratch(grid, col_in, col_out, z, v);
 			return false;
 		});
-		rt_composite_edt_1d(row, col_out, (int)pw, v, z);
-		memcpy(row, col_out, sizeof(double) * pw);
+		for (uint16_t sx = 0; sx < w; sx++)
+			col_in[sx + 1] = mrow[sx] ? RT_DT_INF : 0.0;
+		rt_composite_edt_1d(col_in, row, (int)pw, v, z);
 	}
 
 	/* Pass 2: vertical 1D EDT down each interior column. */
@@ -529,7 +517,7 @@ rt_composite_compute_edt_2d(const uint8_t *valid_mask, uint16_t w, uint16_t h, d
 	return true;
 }
 
-static bool
+static void
 rt_composite_build_validity_mask(const rt_composite_band_view *src_view,
 				 const rt_composite_band_view *alpha_view,
 				 uint16_t w,
@@ -541,13 +529,13 @@ rt_composite_build_validity_mask(const rt_composite_band_view *src_view,
 	if (src_view->isnodata || (alpha_view && alpha_view->isnodata))
 	{
 		memset(mask, 0, n);
-		return true;
+		return;
 	}
 
 	if (!src_view->hasnodata && (!alpha_view || !alpha_view->hasnodata))
 	{
 		memset(mask, 1, n);
-		return true;
+		return;
 	}
 
 	for (size_t i = 0; i < n; i++)
@@ -571,7 +559,6 @@ rt_composite_build_validity_mask(const rt_composite_band_view *src_view,
 		}
 		mask[i] = 1;
 	}
-	return true;
 }
 
 static bool
@@ -824,6 +811,7 @@ rt_composite_band_pair(rt_composite_band_view *dst_view,
 		       const rt_composite_band_view *src_view,
 		       const rt_composite_band_view *alpha_view,
 		       const double *dist2,
+		       const uint8_t *valid_mask,
 		       uint16_t dst_w,
 		       uint16_t src_w,
 		       int64_t dx,
@@ -837,11 +825,14 @@ rt_composite_band_pair(rt_composite_band_view *dst_view,
 		       double feather)
 {
 	bool wrote_valid = false;
-	bool materialized_nodata = false;
 	size_t dt_stride = (size_t)src_w + 2;
 
 	if (src_view->isnodata || (alpha_view && alpha_view->isnodata))
+	{
+		if (feather > 0.0 && !dist2)
+			LW_ON_INTERRUPT(return false);
 		return true;
+	}
 
 	for (int64_t sy = sy_min; sy < sy_max; sy++)
 	{
@@ -858,11 +849,15 @@ rt_composite_band_pair(rt_composite_band_view *dst_view,
 			size_t doff = drow_off + (size_t)(dx + sx);
 			bool s_nd = false;
 			bool d_nd = false;
-			double s_val = rt_composite_read_value(src_view, soff, &s_nd);
+			double s_val;
 			double d_val;
 			double alpha = opacity;
 			double out_val;
 
+			if (valid_mask && !valid_mask[soff])
+				continue;
+
+			s_val = rt_composite_read_value(src_view, soff, &s_nd);
 			if (s_nd)
 				continue;
 
@@ -887,13 +882,12 @@ rt_composite_band_pair(rt_composite_band_view *dst_view,
 			if (alpha <= 0.0)
 				continue;
 
-			if (dst_view->isnodata && !materialized_nodata)
+			if (dst_view->isnodata)
 			{
 				if (dst_view->hasnodata)
 					rt_band_init_value(dst_view->band, dst_view->nodataval);
 				dst_view->isnodata = false;
 				rt_band_set_isnodata_flag(dst_view->band, 0);
-				materialized_nodata = true;
 			}
 
 			d_val = rt_composite_read_value(dst_view, doff, &d_nd);
@@ -1004,7 +998,14 @@ rt_raster_composite(rt_raster dst, rt_raster src, rt_blend_mode mode, double opa
 			return true;
 	}
 
-	if (feather > 0.0)
+	bool use_mask = (feather > 0.0);
+	bool use_edt = use_mask && (feather > 0.5);
+
+	/* Valid pixels are at least one pixel from the nearest invalid
+	 * pixel or padded border. For 0 < feather <= 0.5 their weight is 1,
+	 * so skip EDT and keep only a pre-write validity mask snapshot.
+	 * Allocate validity masks before the band loop. */
+	if (use_mask)
 	{
 		size_t mask_bytes;
 		if (!rt_util_size_mul(src_w, src_h, &mask_bytes))
@@ -1013,8 +1014,9 @@ rt_raster_composite(rt_raster dst, rt_raster src, rt_blend_mode mode, double opa
 			return false;
 		}
 		cur_mask = rtalloc(mask_bytes);
-		prev_mask = rtalloc(mask_bytes);
-		if (!cur_mask || !prev_mask)
+		if (use_edt)
+			prev_mask = rtalloc(mask_bytes);
+		if (!cur_mask || (use_edt && !prev_mask))
 		{
 			rt_composite_free_feather_state(cur_mask, prev_mask, dist2);
 			rterror("rt_raster_composite: Out of memory allocating validity masks");
@@ -1026,6 +1028,7 @@ rt_raster_composite(rt_raster dst, rt_raster src, rt_blend_mode mode, double opa
 	{
 		rt_composite_band_view dst_view;
 		rt_composite_band_view src_view;
+		const uint8_t *band_mask = NULL;
 		uint16_t src_b = broadcast ? 0 : b;
 		bool ok;
 
@@ -1036,32 +1039,46 @@ rt_raster_composite(rt_raster dst, rt_raster src, rt_blend_mode mode, double opa
 			return false;
 		}
 
-		if (cur_mask && prev_mask && (!broadcast || b == 0))
+		if (use_edt)
 		{
-			size_t mask_bytes = (size_t)src_w * src_h;
-			rt_composite_build_validity_mask(
-			    &src_view, has_alpha ? &alpha_view : NULL, src_w, src_h, cur_mask);
-
-			if (!dist2 || memcmp(cur_mask, prev_mask, mask_bytes) != 0)
+			if (!broadcast || b == 0)
 			{
-				if (dist2)
+				size_t mask_bytes = (size_t)src_w * src_h;
+				rt_composite_build_validity_mask(
+				    &src_view, has_alpha ? &alpha_view : NULL, src_w, src_h, cur_mask);
+
+				if (!dist2 || memcmp(cur_mask, prev_mask, mask_bytes) != 0)
 				{
-					rtdealloc(dist2);
-					dist2 = NULL;
+					if (dist2)
+					{
+						rtdealloc(dist2);
+						dist2 = NULL;
+					}
+					if (!rt_composite_compute_edt_2d(cur_mask, src_w, src_h, &dist2))
+					{
+						rt_composite_free_feather_state(cur_mask, prev_mask, dist2);
+						return false;
+					}
+					/* Keep the mask paired with dist2. Refill the old buffer next. */
+					uint8_t *tmp = prev_mask;
+					prev_mask = cur_mask;
+					cur_mask = tmp;
 				}
-				if (!rt_composite_compute_edt_2d(cur_mask, src_w, src_h, &dist2))
-				{
-					rt_composite_free_feather_state(cur_mask, prev_mask, dist2);
-					return false;
-				}
-				memcpy(prev_mask, cur_mask, mask_bytes);
 			}
+		}
+		else if (use_mask)
+		{
+			if (!broadcast || b == 0)
+				rt_composite_build_validity_mask(
+				    &src_view, has_alpha ? &alpha_view : NULL, src_w, src_h, cur_mask);
+			band_mask = cur_mask;
 		}
 
 		ok = rt_composite_band_pair(&dst_view,
 					    &src_view,
 					    has_alpha ? &alpha_view : NULL,
 					    dist2,
+					    band_mask,
 					    dst_w,
 					    src_w,
 					    dx,
