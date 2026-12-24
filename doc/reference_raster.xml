@@ -761,26 +761,26 @@ NOTICE:  Adding blocksize-Y constraint</screen>
             <paramdef><type>name </type>
             <parameter>rastcolumn</parameter></paramdef>
 
-            <paramdef><type>boolean </type>
-            <parameter>srid</parameter></paramdef>
+            <paramdef choice="opt"><type>boolean </type>
+            <parameter>srid=true</parameter></paramdef>
 
-            <paramdef><type>boolean </type>
-            <parameter>scale_x</parameter></paramdef>
+            <paramdef choice="opt"><type>boolean </type>
+            <parameter>scale_x=true</parameter></paramdef>
 
-            <paramdef><type>boolean </type>
-            <parameter>scale_y</parameter></paramdef>
+            <paramdef choice="opt"><type>boolean </type>
+            <parameter>scale_y=true</parameter></paramdef>
 
-            <paramdef><type>boolean </type>
-            <parameter>blocksize_x</parameter></paramdef>
+            <paramdef choice="opt"><type>boolean </type>
+            <parameter>blocksize_x=true</parameter></paramdef>
 
-            <paramdef><type>boolean </type>
-            <parameter>blocksize_y</parameter></paramdef>
+            <paramdef choice="opt"><type>boolean </type>
+            <parameter>blocksize_y=true</parameter></paramdef>
 
-            <paramdef><type>boolean </type>
-            <parameter>same_alignment</parameter></paramdef>
+            <paramdef choice="opt"><type>boolean </type>
+            <parameter>same_alignment=true</parameter></paramdef>
 
-            <paramdef><type>boolean </type>
-            <parameter>regular_blocking</parameter></paramdef>
+            <paramdef choice="opt"><type>boolean </type>
+            <parameter>regular_blocking=true</parameter></paramdef>
 
             <paramdef choice="opt"><type>boolean </type>
             <parameter>num_bands=true</parameter></paramdef>
@@ -811,7 +811,7 @@ NOTICE:  Adding blocksize-Y constraint</screen>
             <paramdef choice="opt"><type>boolean </type>
             <parameter>srid=true</parameter></paramdef>
 
-            <paramdef><type>boolean </type>
+            <paramdef choice="opt"><type>boolean </type>
             <parameter>scale_x=true</parameter></paramdef>
 
             <paramdef choice="opt"><type>boolean </type>
@@ -827,7 +827,7 @@ NOTICE:  Adding blocksize-Y constraint</screen>
             <parameter>same_alignment=true</parameter></paramdef>
 
             <paramdef choice="opt"><type>boolean </type>
-            <parameter>regular_blocking=false</parameter></paramdef>
+            <parameter>regular_blocking=true</parameter></paramdef>
 
             <paramdef choice="opt"><type>boolean </type>
             <parameter>num_bands=true</parameter></paramdef>
@@ -855,9 +855,19 @@ NOTICE:  Adding blocksize-Y constraint</screen>
 
             <paramdef><type>name </type>
             <parameter>rastcolumn</parameter></paramdef>
-            <paramdef><type>text[] </type>
+            <paramdef><type>VARIADIC text[] </type>
             <parameter>constraints</parameter></paramdef>
+          </funcprototype>
 
+          <funcprototype>
+            <funcdef>boolean <function>DropRasterConstraints</function></funcdef>
+            <paramdef><type>name </type>
+            <parameter>rasttable</parameter></paramdef>
+
+            <paramdef><type>name </type>
+            <parameter>rastcolumn</parameter></paramdef>
+            <paramdef><type>VARIADIC text[] </type>
+            <parameter>constraints</parameter></paramdef>
           </funcprototype>
 
         </funcsynopsis>
@@ -1186,8 +1196,8 @@ will be used.
             <paramdef><type>integer </type> <parameter>OUT idx</parameter></paramdef>
             <paramdef><type>text </type> <parameter>OUT short_name</parameter></paramdef>
             <paramdef><type>text </type> <parameter>OUT long_name</parameter></paramdef>
-            <paramdef><type>text </type> <parameter>OUT can_read</parameter></paramdef>
-            <paramdef><type>text </type> <parameter>OUT can_write</parameter></paramdef>
+            <paramdef><type>boolean </type> <parameter>OUT can_read</parameter></paramdef>
+            <paramdef><type>boolean </type> <parameter>OUT can_write</parameter></paramdef>
             <paramdef><type>text </type> <parameter>OUT create_options</parameter></paramdef>
           </funcprototype>
         </funcsynopsis>
@@ -1376,7 +1386,7 @@ ORDER BY option_name;</programlisting>
                 <funcsynopsis>
 
                     <funcprototype>
-                        <funcdef>raster <function>UpdateRasterSRID</function></funcdef>
+                        <funcdef>boolean <function>UpdateRasterSRID</function></funcdef>
                         <paramdef><type>name </type> <parameter>schema_name</parameter></paramdef>
                         <paramdef><type>name </type> <parameter>table_name</parameter></paramdef>
                         <paramdef><type>name </type> <parameter>column_name</parameter></paramdef>
@@ -1384,7 +1394,7 @@ ORDER BY option_name;</programlisting>
                     </funcprototype>
 
                     <funcprototype>
-                        <funcdef>raster <function>UpdateRasterSRID</function></funcdef>
+                        <funcdef>boolean <function>UpdateRasterSRID</function></funcdef>
                         <paramdef><type>name </type> <parameter>table_name</parameter></paramdef>
                         <paramdef><type>name </type> <parameter>column_name</parameter></paramdef>
                         <paramdef><type>integer </type> <parameter>new_srid</parameter></paramdef>
@@ -2089,7 +2099,7 @@ FROM (SELECT :visual_fixture_apple AS rast) AS source;</programlisting>
                   <refsynopsisdiv>
                     <funcsynopsis>
                       <funcprototype>
-                        <funcdef>raster <function>ST_MakeEmptyCoverage</function></funcdef>
+                        <funcdef>SETOF raster <function>ST_MakeEmptyCoverage</function></funcdef>
                         <paramdef><type>integer </type> <parameter>tilewidth</parameter></paramdef>
                         <paramdef><type>integer </type> <parameter>tileheight</parameter></paramdef>
                         <paramdef><type>integer </type> <parameter>width</parameter></paramdef>
@@ -2100,7 +2110,7 @@ FROM (SELECT :visual_fixture_apple AS rast) AS source;</programlisting>
                         <paramdef><type>double precision </type> <parameter>scaley</parameter></paramdef>
                         <paramdef><type>double precision </type> <parameter>skewx</parameter></paramdef>
                         <paramdef><type>double precision </type> <parameter>skewy</parameter></paramdef>
-                        <paramdef choice="opt"><type>integer </type> <parameter>srid=unknown</parameter></paramdef>
+                        <paramdef choice="opt"><type>integer </type> <parameter>srid=0</parameter></paramdef>
                       </funcprototype>
                     </funcsynopsis>
                   </refsynopsisdiv>
@@ -4564,7 +4574,7 @@ WHERE rid = 2;</programlisting>
                   <funcprototype>
                         <funcdef>boolean <function>ST_HasNoBand</function></funcdef>
                         <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
-                        <paramdef><type>integer </type> <parameter>bandnum=1</parameter></paramdef>
+                        <paramdef choice="opt"><type>integer </type> <parameter>bandnum=1</parameter></paramdef>
                   </funcprototype>
                 </funcsynopsis>
             </refsynopsisdiv>
@@ -8375,10 +8385,10 @@ ORDER BY rid</programlisting>
                     <funcdef>raster <function>ST_Transform</function></funcdef>
                     <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
                     <paramdef><type>integer </type> <parameter>srid</parameter></paramdef>
-                    <paramdef choice="opt"><type>text </type> <parameter>algorithm=NearestNeighbor</parameter></paramdef>
+                    <paramdef choice="opt"><type>text </type> <parameter>algorithm='NearestNeighbour'</parameter></paramdef>
                     <paramdef choice="opt"><type>double precision </type> <parameter>maxerr=0.125</parameter></paramdef>
-                    <paramdef choice="opt"><type>double precision </type> <parameter>scalex</parameter></paramdef>
-                    <paramdef choice="opt"><type>double precision </type> <parameter>scaley</parameter></paramdef>
+                    <paramdef choice="opt"><type>double precision </type> <parameter>scalex=0</parameter></paramdef>
+                    <paramdef choice="opt"><type>double precision </type> <parameter>scaley=0</parameter></paramdef>
                   </funcprototype>
 
                   <funcprototype>
@@ -8387,7 +8397,7 @@ ORDER BY rid</programlisting>
                     <paramdef><type>integer </type> <parameter>srid</parameter></paramdef>
                     <paramdef><type>double precision </type> <parameter>scalex</parameter></paramdef>
                     <paramdef><type>double precision </type> <parameter>scaley</parameter></paramdef>
-                    <paramdef choice="opt"><type>text </type> <parameter>algorithm=NearestNeighbor</parameter></paramdef>
+                    <paramdef choice="opt"><type>text </type> <parameter>algorithm='NearestNeighbour'</parameter></paramdef>
                     <paramdef choice="opt"><type>double precision </type> <parameter>maxerr=0.125</parameter></paramdef>
                   </funcprototype>
 
@@ -8395,7 +8405,16 @@ ORDER BY rid</programlisting>
                     <funcdef>raster <function>ST_Transform</function></funcdef>
                     <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
                     <paramdef><type>raster </type> <parameter>alignto</parameter></paramdef>
-                    <paramdef choice="opt"><type>text </type> <parameter>algorithm=NearestNeighbor</parameter></paramdef>
+                    <paramdef choice="opt"><type>text </type> <parameter>algorithm='NearestNeighbour'</parameter></paramdef>
+                    <paramdef choice="opt"><type>double precision </type> <parameter>maxerr=0.125</parameter></paramdef>
+                  </funcprototype>
+
+                  <funcprototype>
+                    <funcdef>raster <function>ST_Transform</function></funcdef>
+                    <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                    <paramdef><type>integer </type> <parameter>srid</parameter></paramdef>
+                    <paramdef><type>double precision </type> <parameter>scalexy</parameter></paramdef>
+                    <paramdef choice="opt"><type>text </type> <parameter>algorithm='NearestNeighbour'</parameter></paramdef>
                     <paramdef choice="opt"><type>double precision </type> <parameter>maxerr=0.125</parameter></paramdef>
                   </funcprototype>
                 </funcsynopsis>
@@ -8415,6 +8434,8 @@ ORDER BY rid</programlisting>
                 <para>
                     Unlike the other variants, Variant 3 requires a reference raster as <varname>alignto</varname>. The transformed raster will be transformed to the spatial reference system (SRID) of the reference raster and be aligned (ST_SameAlignment = TRUE) to the reference raster.
                 </para>
+                <para>Variant 4 passes <varname>scalexy</varname> as both
+                    <varname>scalex</varname> and <varname>scaley</varname>.</para>
 
                 <note>
                     <para>
@@ -18147,10 +18168,17 @@ FROM image;</programlisting>
                         <funcprototype>
                             <funcdef>raster <function>ST_Roughness</function></funcdef>
                             <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                            <paramdef choice="opt"><type>integer </type> <parameter>nband=1</parameter></paramdef>
+                            <paramdef choice="opt"><type>text </type> <parameter>pixeltype='32BF'</parameter></paramdef>
+                            <paramdef choice="opt"><type>boolean </type> <parameter>interpolate_nodata=FALSE</parameter></paramdef>
+                        </funcprototype>
+                        <funcprototype>
+                            <funcdef>raster <function>ST_Roughness</function></funcdef>
+                            <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
                             <paramdef><type>integer </type> <parameter>nband</parameter></paramdef>
                             <paramdef><type>raster </type> <parameter>customextent</parameter></paramdef>
-                            <paramdef choice="opt"><type>text </type> <parameter>pixeltype="32BF"</parameter> </paramdef>
-                            <paramdef choice="opt"><type>boolean </type> <parameter> interpolate_nodata=FALSE </parameter> </paramdef>
+                            <paramdef choice="opt"><type>text </type> <parameter>pixeltype='32BF'</parameter></paramdef>
+                            <paramdef choice="opt"><type>boolean </type> <parameter>interpolate_nodata=FALSE</parameter></paramdef>
                         </funcprototype>
                     </funcsynopsis>
                 </refsynopsisdiv>
@@ -18487,10 +18515,17 @@ GROUP BY t1.rast;
                         <funcprototype>
                             <funcdef>raster <function>ST_TPI</function></funcdef>
                             <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                            <paramdef choice="opt"><type>integer </type> <parameter>nband=1</parameter></paramdef>
+                            <paramdef choice="opt"><type>text </type> <parameter>pixeltype='32BF'</parameter></paramdef>
+                            <paramdef choice="opt"><type>boolean </type> <parameter>interpolate_nodata=FALSE</parameter></paramdef>
+                        </funcprototype>
+                        <funcprototype>
+                            <funcdef>raster <function>ST_TPI</function></funcdef>
+                            <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
                             <paramdef><type>integer </type> <parameter>nband</parameter></paramdef>
                             <paramdef><type>raster </type> <parameter>customextent</parameter></paramdef>
-                            <paramdef choice="opt"><type>text </type> <parameter>pixeltype="32BF"</parameter> </paramdef>
-                            <paramdef choice="opt"><type>boolean </type> <parameter> interpolate_nodata=FALSE </parameter> </paramdef>
+                            <paramdef choice="opt"><type>text </type> <parameter>pixeltype='32BF'</parameter></paramdef>
+                            <paramdef choice="opt"><type>boolean </type> <parameter>interpolate_nodata=FALSE</parameter></paramdef>
                         </funcprototype>
                     </funcsynopsis>
                 </refsynopsisdiv>
@@ -18631,10 +18666,17 @@ FROM foo;</programlisting>
                         <funcprototype>
                             <funcdef>raster <function>ST_TRI</function></funcdef>
                             <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                            <paramdef choice="opt"><type>integer </type> <parameter>nband=1</parameter></paramdef>
+                            <paramdef choice="opt"><type>text </type> <parameter>pixeltype='32BF'</parameter></paramdef>
+                            <paramdef choice="opt"><type>boolean </type> <parameter>interpolate_nodata=FALSE</parameter></paramdef>
+                        </funcprototype>
+                        <funcprototype>
+                            <funcdef>raster <function>ST_TRI</function></funcdef>
+                            <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
                             <paramdef><type>integer </type> <parameter>nband</parameter></paramdef>
                             <paramdef><type>raster </type> <parameter>customextent</parameter></paramdef>
-                            <paramdef choice="opt"><type>text </type> <parameter>pixeltype="32BF"</parameter> </paramdef>
-                            <paramdef choice="opt"><type>boolean </type> <parameter> interpolate_nodata=FALSE </parameter> </paramdef>
+                            <paramdef choice="opt"><type>text </type> <parameter>pixeltype='32BF'</parameter></paramdef>
+                            <paramdef choice="opt"><type>boolean </type> <parameter>interpolate_nodata=FALSE</parameter></paramdef>
                         </funcprototype>
                     </funcsynopsis>
                 </refsynopsisdiv>
