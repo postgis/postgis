@@ -311,4 +311,302 @@ SELECT 'err_band_mismatch',
 		) r(z, rast)
 	$$);
 
+-- 10. Quality-guided seam compositing ('min_band' / 'max_band')
+WITH a AS (
+	SELECT ST_SetValue(
+		ST_SetValue(
+			ST_AddBand(
+				ST_MakeEmptyRaster(4, 1, 0, 0, 1, -1, 0, 0, 0),
+				ARRAY[ROW(1, '64BF', 100, -9999), ROW(2, '64BF', 2.0, -9999)]::addbandarg[]
+			),
+			2, 2, 1, 0.5
+		),
+		2, 3, 1, NULL
+	) AS rast
+), b AS (
+	SELECT ST_SetValue(
+		ST_SetValue(
+			ST_SetValue(
+				ST_AddBand(
+					ST_MakeEmptyRaster(4, 1, 0, 0, 1, -1, 0, 0, 0),
+					ARRAY[ROW(1, '64BF', 200, -9999), ROW(2, '64BF', 0.5, -9999)]::addbandarg[]
+				),
+				2, 2, 1, 2.0
+			),
+			2, 3, 1, 1.5
+		),
+		2, 4, 1, 'NaN'::float8
+	) AS rast
+), ab AS (
+	SELECT ST_Composite(r.rast, 'min_band' ORDER BY r.z) AS rast
+	FROM (VALUES (1, (SELECT rast FROM a)), (2, (SELECT rast FROM b))) r(z, rast)
+), ba AS (
+	SELECT ST_Composite(r.rast, 'MIN_BAND' ORDER BY r.z) AS rast
+	FROM (VALUES (1, (SELECT rast FROM b)), (2, (SELECT rast FROM a))) r(z, rast)
+)
+SELECT 'min_band_order_invariant',
+	ST_DumpValues(ab.rast, 1, false),
+	ST_DumpValues(ab.rast, 2, false),
+	ST_DumpValues(ab.rast, 1, false) = ST_DumpValues(ba.rast, 1, false),
+	ST_DumpValues(ab.rast, 2, false) = ST_DumpValues(ba.rast, 2, false)
+FROM ab, ba;
+
+WITH a AS (
+	SELECT ST_SetValue(
+		ST_AddBand(
+			ST_MakeEmptyRaster(2, 1, 0, 0, 1, -1, 0, 0, 0),
+			ARRAY[ROW(1, '64BF', 10, -1), ROW(2, '64BF', 100, -1), ROW(3, '64BF', 0.4, -1)]::addbandarg[]
+		),
+		3, 2, 1, 0.9
+	) AS rast
+), b AS (
+	SELECT ST_SetValue(
+		ST_AddBand(
+			ST_MakeEmptyRaster(2, 1, 0, 0, 1, -1, 0, 0, 0),
+			ARRAY[ROW(1, '64BF', 20, -1), ROW(2, '64BF', 200, -1), ROW(3, '64BF', 0.8, -1)]::addbandarg[]
+		),
+		3, 2, 1, 0.2
+	) AS rast
+), ab AS (
+	SELECT ST_Composite(r.rast, 'max_band' ORDER BY r.z) AS rast
+	FROM (VALUES (1, (SELECT rast FROM a)), (2, (SELECT rast FROM b))) r(z, rast)
+), ba AS (
+	SELECT ST_Composite(r.rast, 'Max_Band' ORDER BY r.z) AS rast
+	FROM (VALUES (1, (SELECT rast FROM b)), (2, (SELECT rast FROM a))) r(z, rast)
+)
+SELECT 'max_band_clarity',
+	ST_DumpValues(ab.rast, 1, false),
+	ST_DumpValues(ab.rast, 2, false),
+	ST_DumpValues(ab.rast, 3, false),
+	ST_DumpValues(ab.rast, 1, false) = ST_DumpValues(ba.rast, 1, false)
+FROM ab, ba;
+
+WITH bg AS (
+	SELECT ST_AddBand(
+		ST_MakeEmptyRaster(9, 5, 0, 0, 1, -1, 0, 0, 0),
+		ARRAY[ROW(1, '64BF', 0.0, -1), ROW(2, '64BF', 2.0, -1)]::addbandarg[]
+	) AS rast
+), fg AS (
+	SELECT ST_MapAlgebra(
+		ST_AddBand(
+			ST_MakeEmptyRaster(9, 5, 0, 0, 1, -1, 0, 0, 0),
+			ARRAY[ROW(1, '64BF', 100.0, -1), ROW(2, '64BF', 3.0, -1)]::addbandarg[]
+		),
+		2, '64BF', 'CASE WHEN [rast.x] >= 6 THEN 1.0 ELSE 3.0 END'
+	) AS rast2,
+	ST_AddBand(ST_MakeEmptyRaster(9, 5, 0, 0, 1, -1, 0, 0, 0), 1, '64BF', 100.0, -1) AS data1
+), fg_full AS (
+	SELECT ST_AddBand(data1, rast2, 1, 2) AS rast FROM fg
+), comp AS (
+	SELECT ST_Composite(r.rast, 'min_band', 1.0, 2.0 ORDER BY r.z) AS rast
+	FROM (VALUES (1, (SELECT rast FROM bg)), (2, (SELECT rast FROM fg_full))) r(z, rast)
+)
+SELECT 'score_feather_seam',
+	round(ST_Value(rast, 1, 5, 3)::numeric, 4),
+	round(ST_Value(rast, 1, 6, 3)::numeric, 4),
+	round(ST_Value(rast, 1, 7, 3)::numeric, 4),
+	round(ST_Value(rast, 1, 8, 3)::numeric, 4),
+	round(ST_Value(rast, 1, 9, 3)::numeric, 4),
+	ST_Value(rast, 2, 5, 3),
+	ST_Value(rast, 2, 6, 3)
+FROM comp;
+
+SELECT 'err_min_band_1band',
+	_rt_comp_err($$ SELECT ST_Composite(ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1, -1, 0, 0, 0), 1, '8BUI', 1, 0), 'min_band') $$);
+
+SELECT 'err_max_band_1band',
+	_rt_comp_err($$
+		SELECT ST_Composite(r.rast, 'max_band' ORDER BY r.z) FROM (VALUES
+			(1, ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1, -1, 0, 0, 0), ARRAY[ROW(1,'64BF',1,-1), ROW(2,'64BF',0.5,-1)]::addbandarg[])),
+			(2, ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1, -1, 0, 0, 0), 1, '64BF', 2, -1))
+		) r(z, rast)
+	$$);
+
+-- 11. Undeclared-NODATA 8BUI expansion preserves valid 0 imagery and valid score 0
+WITH layers(z, rast) AS (
+	VALUES
+		(1, ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1, -1, 0, 0, 0), ARRAY[ROW(1, '8BUI', 50, NULL), ROW(2, '8BUI', 10, NULL)]::addbandarg[])),
+		(2, ST_AddBand(ST_MakeEmptyRaster(1, 1, 1, 0, 1, -1, 0, 0, 0), ARRAY[ROW(1, '8BUI', 0, NULL), ROW(2, '8BUI', 1, NULL)]::addbandarg[])),
+		(3, ST_AddBand(ST_MakeEmptyRaster(1, 1, 1, 0, 1, -1, 0, 0, 0), ARRAY[ROW(1, '8BUI', 99, NULL), ROW(2, '8BUI', 3, NULL)]::addbandarg[]))
+), comp AS (
+	SELECT ST_Composite(rast, 'min_band' ORDER BY z) AS rast FROM layers
+)
+SELECT 'min_band_zero_imagery_no_nodata',
+	ST_Value(rast, 1, 1, 1),
+	ST_Value(rast, 2, 1, 1),
+	ST_Value(rast, 1, 2, 1),
+	ST_Value(rast, 2, 2, 1)
+FROM comp;
+
+WITH layers(z, rast) AS (
+	VALUES
+		(1, ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1, -1, 0, 0, 0), ARRAY[ROW(1, '8BUI', 50, NULL), ROW(2, '8BUI', 10, NULL)]::addbandarg[])),
+		(2, ST_AddBand(ST_MakeEmptyRaster(1, 1, 1, 0, 1, -1, 0, 0, 0), ARRAY[ROW(1, '8BUI', 42, NULL), ROW(2, '8BUI', 0, NULL)]::addbandarg[])),
+		(3, ST_AddBand(ST_MakeEmptyRaster(1, 1, 1, 0, 1, -1, 0, 0, 0), ARRAY[ROW(1, '8BUI', 99, NULL), ROW(2, '8BUI', 3, NULL)]::addbandarg[]))
+), comp AS (
+	SELECT ST_Composite(rast, 'min_band' ORDER BY z) AS rast FROM layers
+)
+SELECT 'min_band_zero_score_no_nodata',
+	ST_Value(rast, 1, 1, 1),
+	ST_Value(rast, 2, 1, 1),
+	ST_Value(rast, 1, 2, 1),
+	ST_Value(rast, 2, 2, 1)
+FROM comp;
+
+WITH layers(z, rast) AS (
+	VALUES
+		(1, ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1, -1, 0, 0, 0), ARRAY[ROW(1, '8BUI', 50, NULL), ROW(2, '8BUI', 10, NULL)]::addbandarg[])),
+		(2, ST_AddBand(ST_MakeEmptyRaster(1, 1, 1, 0, 1, -1, 0, 0, 0), ARRAY[ROW(1, '8BUI', 25, NULL), ROW(2, '8BUI', 5, NULL)]::addbandarg[])),
+		(3, ST_AddBand(ST_MakeEmptyRaster(1, 1, 1, 0, 1, -1, 0, 0, 0), ARRAY[ROW(1, '8BUI', 0, NULL), ROW(2, '8BUI', 0, NULL)]::addbandarg[])),
+		(4, ST_AddBand(ST_MakeEmptyRaster(1, 1, 1, 0, 1, -1, 0, 0, 0), ARRAY[ROW(1, '8BUI', 99, NULL), ROW(2, '8BUI', 3, NULL)]::addbandarg[]))
+), comp AS (
+	SELECT ST_Composite(rast, 'min_band' ORDER BY z) AS rast FROM layers
+)
+SELECT 'min_band_late_zero_no_nodata',
+	ST_Value(rast, 1, 1, 1),
+	ST_Value(rast, 2, 1, 1),
+	ST_Value(rast, 1, 2, 1),
+	ST_Value(rast, 2, 2, 1)
+FROM comp;
+
+-- 12. Preserved intensity scale on promoted 8BUI->16BSI blend + 64BF -DBL_MAX
+WITH layers(z, rast) AS (
+	VALUES
+		(1, ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1, -1, 0, 0, 0), 1, '8BUI', 100, NULL)),
+		(2, ST_AddBand(ST_MakeEmptyRaster(3, 2, 0, 0, 1, -1, 0, 0, 0), 1, '8BUI', 200, NULL))
+), comp AS (
+	SELECT ST_Composite(rast, 'multiply', 0.5 ORDER BY z) AS rast FROM layers
+)
+SELECT 'multiply_expanded_no_nodata',
+	ST_Value(rast, 1, 1, 1),
+	ST_Value(rast, 1, 3, 1)
+FROM comp;
+
+WITH layers(z, rast) AS (
+	VALUES
+		(1, ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1, -1, 0, 0, 0), ARRAY[ROW(1, '64BF', 50, NULL), ROW(2, '64BF', 10, NULL)]::addbandarg[])),
+		(2, ST_AddBand(ST_MakeEmptyRaster(1, 1, 1, 0, 1, -1, 0, 0, 0), ARRAY[ROW(1, '64BF', ST_MinPossibleValue('64BF'), NULL), ROW(2, '64BF', 1, NULL)]::addbandarg[])),
+		(3, ST_AddBand(ST_MakeEmptyRaster(1, 1, 1, 0, 1, -1, 0, 0, 0), ARRAY[ROW(1, '64BF', 99, NULL), ROW(2, '64BF', 3, NULL)]::addbandarg[]))
+), comp AS (
+	SELECT ST_Composite(rast, 'min_band' ORDER BY z) AS rast FROM layers
+)
+SELECT 'min_band_64bf_minval_no_nodata',
+	ST_Value(rast, 1, 2, 1) = ST_MinPossibleValue('64BF'),
+	ST_Value(rast, 2, 2, 1)
+FROM comp;
+
+-- 13. Round-3 regressions: mixed-type multiply scale and later-layer NODATA collisions
+WITH layers(z, rast) AS (
+	VALUES
+		(1, ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1, -1, 0, 0, 0), 1, '8BUI', 100, NULL)),
+		(2, ST_AddBand(ST_MakeEmptyRaster(3, 2, 0, 0, 1, -1, 0, 0, 0), 1, '4BUI', 15, NULL))
+), comp AS (
+	SELECT ST_Composite(rast, 'multiply', 0.5 ORDER BY z) AS rast FROM layers
+)
+SELECT 'multiply_expanded_mixed_4bui',
+	ST_Value(rast, 1, 1, 1),
+	ST_Value(rast, 1, 3, 1)
+FROM comp;
+
+WITH layers(z, rast) AS (
+	VALUES
+		(1, ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1, -1, 0, 0, 0), ARRAY[ROW(1, '8BUI', 50, NULL), ROW(2, '8BUI', 10, NULL)]::addbandarg[])),
+		(2, ST_AddBand(ST_MakeEmptyRaster(1, 1, 1, 0, 1, -1, 0, 0, 0), ARRAY[ROW(1, '8BUI', 25, NULL), ROW(2, '8BUI', 5, NULL)]::addbandarg[])),
+		(3, ST_AddBand(ST_MakeEmptyRaster(1, 1, 1, 0, 1, -1, 0, 0, 0), ARRAY[ROW(1, '16BSI', -32768, NULL), ROW(2, '8BUI', 0, NULL)]::addbandarg[])),
+		(4, ST_AddBand(ST_MakeEmptyRaster(1, 1, 1, 0, 1, -1, 0, 0, 0), ARRAY[ROW(1, '8BUI', 99, NULL), ROW(2, '8BUI', 3, NULL)]::addbandarg[]))
+), comp AS (
+	SELECT ST_Composite(rast, 'min_band' ORDER BY z) AS rast FROM layers
+)
+SELECT 'min_band_late_16bsi_min_no_nodata',
+	ST_Value(rast, 1, 2, 1),
+	ST_Value(rast, 2, 2, 1)
+FROM comp;
+
+WITH layers(z, rast) AS (
+	VALUES
+		(1, ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1, -1, 0, 0, 0), ARRAY[ROW(1, '64BF', 50, NULL), ROW(2, '64BF', 'NaN'::float8, NULL)]::addbandarg[])),
+		(2, ST_AddBand(ST_MakeEmptyRaster(1, 1, 1, 0, 1, -1, 0, 0, 0), ARRAY[ROW(1, '64BF', 25, NULL), ROW(2, '64BF', 5, NULL)]::addbandarg[])),
+		(3, ST_AddBand(ST_MakeEmptyRaster(1, 1, 1, 0, 1, -1, 0, 0, 0), ARRAY[ROW(1, '64BF', 42, NULL), ROW(2, '64BF', ST_MinPossibleValue('64BF'), NULL)]::addbandarg[])),
+		(4, ST_AddBand(ST_MakeEmptyRaster(1, 1, 1, 0, 1, -1, 0, 0, 0), ARRAY[ROW(1, '64BF', 99, NULL), ROW(2, '64BF', 3, NULL)]::addbandarg[]))
+), comp AS (
+	SELECT ST_Composite(rast, 'min_band' ORDER BY z) AS rast FROM layers
+)
+SELECT 'min_band_64bf_nan_then_minval',
+	ST_Value(rast, 1, 2, 1),
+	ST_Value(rast, 2, 2, 1) = ST_MinPossibleValue('64BF')
+FROM comp;
+
+-- 14. Round-4 regressions: add saturation + ST_AsPNG, declared-0 base, 32BSI clamp, 64BF gap
+SET postgis.gdal_enabled_drivers = 'PNG';
+WITH layers(z, rast) AS (
+	VALUES
+		(1, ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1, -1, 0, 0, 0), 1, '8BUI', 100, NULL)),
+		(2, ST_AddBand(ST_MakeEmptyRaster(3, 2, 0, 0, 1, -1, 0, 0, 0), 1, '8BUI', 200, NULL))
+), comp AS (
+	SELECT ST_Composite(rast, 'add', 1.0 ORDER BY z) AS rast FROM layers
+)
+SELECT 'add_expanded_no_nodata_saturates_png',
+	ST_BandPixelType(rast, 1),
+	ST_Value(rast, 1, 1, 1),
+	ST_Value(rast, 1, 3, 1),
+	octet_length(ST_AsPNG(rast)) > 0
+FROM comp;
+RESET postgis.gdal_enabled_drivers;
+
+WITH layers(z, rast) AS (
+	VALUES
+		(1, ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1, -1, 0, 0, 0), ARRAY[ROW(1, '8BUI', 50, 0), ROW(2, '8BUI', 10, 0)]::addbandarg[])),
+		(2, ST_AddBand(ST_MakeEmptyRaster(1, 1, 1, 0, 1, -1, 0, 0, 0), ARRAY[ROW(1, '8BUI', 0, NULL), ROW(2, '8BUI', 1, NULL)]::addbandarg[])),
+		(3, ST_AddBand(ST_MakeEmptyRaster(1, 1, 1, 0, 1, -1, 0, 0, 0), ARRAY[ROW(1, '8BUI', 99, NULL), ROW(2, '8BUI', 3, NULL)]::addbandarg[]))
+), comp AS (
+	SELECT ST_Composite(rast, 'min_band' ORDER BY z) AS rast FROM layers
+)
+SELECT 'min_band_declared_zero_base_valid_zero',
+	ST_Value(rast, 1, 1, 1),
+	ST_Value(rast, 2, 1, 1),
+	ST_Value(rast, 1, 2, 1),
+	ST_Value(rast, 2, 2, 1)
+FROM comp;
+
+WITH layers(z, rast) AS (
+	VALUES
+		(1, ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1, -1, 0, 0, 0), ARRAY[ROW(1, '16BSI', 50, NULL), ROW(2, '16BSI', 10, NULL)]::addbandarg[])),
+		(2, ST_AddBand(ST_MakeEmptyRaster(1, 1, 1, 0, 1, -1, 0, 0, 0), ARRAY[ROW(1, '32BSI', -40000, NULL), ROW(2, '16BSI', 0, NULL)]::addbandarg[])),
+		(3, ST_AddBand(ST_MakeEmptyRaster(1, 1, 1, 0, 1, -1, 0, 0, 0), ARRAY[ROW(1, '16BSI', 99, NULL), ROW(2, '16BSI', 3, NULL)]::addbandarg[]))
+), comp AS (
+	SELECT ST_Composite(rast, 'min_band' ORDER BY z) AS rast FROM layers
+)
+SELECT 'min_band_32bsi_clamp_16bsi_valid',
+	ST_Value(rast, 1, 2, 1),
+	ST_Value(rast, 2, 2, 1)
+FROM comp;
+
+WITH layers(z, rast) AS (
+	VALUES
+		(1, ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 0, 1, -1, 0, 0, 0), ARRAY[ROW(1, '64BF', 50, NULL), ROW(2, '64BF', 'NaN'::float8, NULL)]::addbandarg[])),
+		(2, ST_AddBand(ST_MakeEmptyRaster(1, 1, 2, 0, 1, -1, 0, 0, 0), ARRAY[ROW(1, '64BF', 25, NULL), ROW(2, '64BF', 5, NULL)]::addbandarg[])),
+		(3, ST_AddBand(ST_MakeEmptyRaster(1, 1, 2, 0, 1, -1, 0, 0, 0), ARRAY[ROW(1, '64BF', 42, NULL), ROW(2, '64BF', ST_MinPossibleValue('64BF'), NULL)]::addbandarg[])),
+		(4, ST_AddBand(ST_MakeEmptyRaster(1, 1, 2, 0, 1, -1, 0, 0, 0), ARRAY[ROW(1, '64BF', 99, NULL), ROW(2, '64BF', 3, NULL)]::addbandarg[]))
+), comp AS (
+	SELECT ST_Composite(rast, 'min_band' ORDER BY z) AS rast FROM layers
+)
+SELECT 'min_band_64bf_nan_gap_then_minval',
+	ST_Value(rast, 2, 2, 1) IS NULL,
+	ST_Value(rast, 1, 3, 1),
+	ST_Value(rast, 2, 3, 1) = ST_MinPossibleValue('64BF')
+FROM comp;
+
+-- 15. Round-5 regression: 16BF NODATA=65504 with raw +Infinity pixel stays NULL
+WITH wkb AS (
+	SELECT ST_RastFromWKB(decode(
+		'0100000100000000000000f03f000000000000f0bf000000000000000000'
+		|| '0000000000f03f000000000000000000000000000000000000000001000100'
+		|| '49ff7b007c', 'hex')) AS rast
+), comp AS (
+	SELECT ST_Composite(rast, 'over') AS rast FROM wkb
+)
+SELECT '16bf_inf_nodata_65504',
+	ST_Value(rast, 1, 1, 1) IS NULL
+FROM comp;
+
 DROP FUNCTION _rt_comp_err(text);

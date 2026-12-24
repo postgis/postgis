@@ -11,10 +11,28 @@ window_over|2|{{20,20},{20,20}}
 null_and_empty_only|t|t|t
 parallel_catalog|4|4|4
 parallel_plan_checks|t|t|t|t
-err_blend_mode|ST_Composite: Unknown blend mode 'bogus' (expected 'over', 'multiply', 'screen', 'overlay', 'soft_light', or 'add')
+err_blend_mode|ST_Composite: Unknown blend mode 'bogus' (expected 'over', 'multiply', 'screen', 'overlay', 'soft_light', 'add', 'min_band', or 'max_band')
 err_opacity_high|ST_Composite: opacity must be finite and between 0.0 and 1.0
 err_opacity_nan|ST_Composite: opacity must be finite and between 0.0 and 1.0
 err_feather_neg|ST_Composite: feather must be finite and >= 0.0
 err_srid_mismatch|rt_raster_composite: Rasters do not have the same alignment: The rasters have different SRIDs
 err_alignment_mismatch|rt_raster_composite: Rasters do not have the same alignment: The rasters (pixel corner coordinates) are not aligned
 err_band_mismatch|rt_raster_composite: Incompatible band counts (dst has 3, src has 2)
+min_band_order_invariant|{{200,100,200,100}}|{{0.5,0.5,1.5,2}}|t|t
+max_band_clarity|{{20,10}}|{{200,100}}|{{0.8,0.9}}|t
+score_feather_seam|0.0000|15.6250|84.3750|100.0000|100.0000|2|1
+err_min_band_1band|ST_Composite: Blend mode 'min_band' requires at least 2 bands (data band(s) and score band)
+err_max_band_1band|rt_raster_composite: Blend mode 'max_band' requires at least 2 bands (data band(s) and score band)
+min_band_zero_imagery_no_nodata|50|10|0|1
+min_band_zero_score_no_nodata|50|10|42|0
+min_band_late_zero_no_nodata|50|10|0|0
+multiply_expanded_no_nodata|89|200
+min_band_64bf_minval_no_nodata|t|1
+multiply_expanded_mixed_4bui|100|15
+min_band_late_16bsi_min_no_nodata|0|0
+min_band_64bf_nan_then_minval|42|t
+add_expanded_no_nodata_saturates_png|8BUI|255|200|t
+min_band_declared_zero_base_valid_zero|50|10|0|1
+min_band_32bsi_clamp_16bsi_valid|-32768|0
+min_band_64bf_nan_gap_then_minval|t|42|t
+16bf_inf_nodata_65504|t
