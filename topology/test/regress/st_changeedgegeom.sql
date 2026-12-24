@@ -248,3 +248,11 @@ SELECT topology.ST_ChangeEdgeGeom('t_wind', edge_id, ST_SimplifyPreserveTopology
 FROM t_wind.edge_data WHERE edge_id = 1;
 SELECT 'wind.after', count(*) FROM topology.ValidateTopology('t_wind');
 SELECT NULL FROM topology.DropTopology('t_wind');
+-- Reshaping a dangling edge inside a single face leaves its face MBR intact.
+SELECT NULL FROM topology.CreateTopology('t_sameface_mbr');
+SELECT NULL FROM topology.TopoGeo_AddPolygon('t_sameface_mbr', 'POLYGON((0 0,10 0,10 10,0 10,0 0))');
+SELECT NULL FROM topology.TopoGeo_AddLineString('t_sameface_mbr', 'LINESTRING(2 2,4 2)');
+SELECT NULL FROM topology.ST_ChangeEdgeGeom('t_sameface_mbr', 2, 'LINESTRING(2 2,6 6,4 2)');
+SELECT 'sameface.mbr', ST_AsText(mbr) FROM t_sameface_mbr.face WHERE face_id = 1;
+SELECT 'sameface.valid', count(*) FROM topology.ValidateTopology('t_sameface_mbr');
+SELECT NULL FROM topology.DropTopology('t_sameface_mbr');

@@ -9223,7 +9223,8 @@ _lwt_ChangeEdgeGeom_apply(LWT_TOPOLOGY *topo,
 	lwgeom_refresh_bbox(newgeom); /* Ensure we use a fit mbr, see #5709 -- TODO: fix this at lower level */
 	const GBOX *oldbox = lwgeom_get_bbox(oldgeom);
 	const GBOX *newbox = lwgeom_get_bbox(newgeom);
-	if (!gbox_same(oldbox, newbox))
+	/* Same-face edges do not participate in computeFaceMBR. */
+	if (oldedge->face_left != oldedge->face_right && !gbox_same(oldbox, newbox))
 	{
 		LWT_ELEMID face_ids[2] = {oldedge->face_left, oldedge->face_right};
 		if (_lwt_UpdateFaceMBRs(topo, face_ids, 2) < 0)
@@ -9234,7 +9235,7 @@ _lwt_ChangeEdgeGeom_apply(LWT_TOPOLOGY *topo,
 	}
 	else
 	{
-		LWDEBUG(1, "BBOX of changed edge did not change");
+		LWDEBUG(1, "No face MBR refresh needed");
 	}
 
 	LWDEBUG(1, "all done, cleaning up edges");
