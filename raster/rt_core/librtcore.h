@@ -2816,6 +2816,38 @@ rt_raster rt_raster_orthorectify(rt_raster src,
 				 char *err_msg,
 				 size_t err_msg_sz);
 
+typedef struct rt_correlate_result_t {
+	double dx;
+	double dy;
+	double score;
+	int64_t overlap_pixels;
+	bool has_result;
+} rt_correlate_result;
+
+/**
+ * Compute masked Normalized Cross-Correlation (NCC) between two raster bands
+ * over integer pixel shifts in [-max_shift, +max_shift] in X and Y, with 2D
+ * parabolic subpixel refinement around the best interior shift.
+ *
+ * Shift convention: positive (dx, dy) means features at (x, y) in rast1 appear
+ * at (x + dx, y + dy) in rast2.
+ *
+ * @param rast1 : reference raster
+ * @param rast2 : moving raster
+ * @param max_shift : maximum absolute pixel shift (>= 0)
+ * @param band1 : 0-based band index into rast1
+ * @param band2 : 0-based band index into rast2
+ * @param result : output correlation peak and overlap count
+ * @return true on success (inspect result->has_result for valid peak), false
+ *         on invalid arguments, OOM, or interrupt
+ */
+bool rt_raster_correlate(rt_raster rast1,
+			 rt_raster rast2,
+			 int32_t max_shift,
+			 uint16_t band1,
+			 uint16_t band2,
+			 rt_correlate_result *result);
+
 #if POSTGIS_GEOS_VERSION >= 31400
 /**
  * Calculates the fraction of each raster cell that is covered by a given geometry.

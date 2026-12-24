@@ -116,6 +116,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           and libheif HEIC HDR gain maps in raster2pgsql with ST_Dequantize
           and Display P3 to linear sRGB by default; add --hdr[=32BF|16BUI],
           --hdr-raw, --no-hdr, and --fast integration (Darafei Praliaskouski)
+ - GT-1696, [raster] Add ST_Correlate for masked subpixel normalized
+          cross-correlation between two raster bands with parabolic peak
+          refinement (Darafei Praliaskouski)
  - GT-1694, [raster] Add MEDIAN and STDDEV union types to ST_Union for exact
           per-pixel median compositing and O(1)-memory streaming population
           standard deviation via Welford's algorithm with Chan's parallel

@@ -55,6 +55,7 @@ OBJS = \
 	rtpg_horizon.o \
 	rtpg_dequantize.o \
 	rtpg_ortho.o \
+	rtpg_correlate.o \
 	rtpg_utility.o \
 	rtpg_inout.o \
 	rtpg_wkb.o \

@@ -5694,6 +5694,27 @@ END;
 $$ LANGUAGE 'plpgsql' IMMUTABLE PARALLEL RESTRICTED _COST_HIGH;
 
 -----------------------------------------------------------------------
+-- ST_Correlate
+-----------------------------------------------------------------------
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_Correlate(
+	rast1 raster,
+	rast2 raster,
+	max_shift integer DEFAULT 16,
+	band1 integer DEFAULT 1,
+	band2 integer DEFAULT 1
+)
+	RETURNS TABLE(
+		dx double precision,
+		dy double precision,
+		score double precision,
+		overlap_pixels bigint
+	)
+	AS 'MODULE_PATHNAME', 'RASTER_correlate'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE _COST_HIGH;
+
+-----------------------------------------------------------------------
 -- ST_TPI
 -----------------------------------------------------------------------
 
