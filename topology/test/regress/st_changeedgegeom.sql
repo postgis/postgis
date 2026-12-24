@@ -233,3 +233,18 @@ SELECT 't785.chg.geom', ST_AsText(geom) FROM t785_chg.edge WHERE edge_id = 1;
 SELECT 't785.chg.fail', topology.ST_ChangeEdgeGeom('t785_chg', 1, 'LINESTRING(0.6 0, 5 2, 10 0)');
 SELECT 't785.chg.valid', count(*) FROM topology.ValidateTopology('t785_chg');
 SELECT NULL FROM topology.DropTopology('t785_chg');
+
+-- A local simplification of an open spiral edge changes the winding
+-- about a disconnected ring from 2 to 1. It must not absorb the ring.
+SELECT NULL FROM topology.CreateTopology('t_wind');
+SELECT NULL FROM topology.TopoGeo_AddLineString('t_wind',
+  'LINESTRING(5 -2,5 5,-5 5,-5 -5,1 -5,1.2 0,1 3,-3 3)', 0);
+SELECT NULL FROM topology.TopoGeo_AddLineString('t_wind',
+  'LINESTRING(-3 3,-3 4,2 4,2 -6,-6 -6,-6 6,6 6,6 -2,5 -2)', 0);
+SELECT NULL FROM topology.TopoGeo_AddLineString('t_wind',
+  'LINESTRING(1.08 0,1.1 0.01,1.12 0,1.08 0)', 0);
+SELECT 'wind.before', count(*) FROM topology.ValidateTopology('t_wind');
+SELECT topology.ST_ChangeEdgeGeom('t_wind', edge_id, ST_SimplifyPreserveTopology(geom, 0.3))
+FROM t_wind.edge_data WHERE edge_id = 1;
+SELECT 'wind.after', count(*) FROM topology.ValidateTopology('t_wind');
+SELECT NULL FROM topology.DropTopology('t_wind');

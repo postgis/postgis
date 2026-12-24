@@ -2932,11 +2932,10 @@ _lwt_CheckEdgeMotionSweep(LWT_TOPOLOGY *topo,
 		}
 		else
 		{
-			int old_contains =
-			    _lwt_ptarray_contains_point_robust(oldedge->points, pt, isclosed) == LW_INSIDE;
-			int new_contains =
-			    _lwt_ptarray_contains_point_robust(newedge->points, pt, isclosed) == LW_INSIDE;
-			if (old_contains != new_contains ||
+			/* An open edge can wind around a node more than once. */
+			int old_wn = 0, new_wn = 0;
+			if (_lwt_ptarray_winding_robust(oldedge->points, pt, &old_wn) ||
+			    _lwt_ptarray_winding_robust(newedge->points, pt, &new_wn) || old_wn != new_wn ||
 			    (motion_range && node->containing_face != -1 &&
 			     _lwt_ptarray_contains_point_robust(motion_range, pt, true) != LW_OUTSIDE))
 				hit = 1;
@@ -9034,9 +9033,11 @@ _lwt_ChangeEdgeGeom_apply(LWT_TOPOLOGY *topo,
 		if (isolated_in_universal_face && n->containing_face == 0)
 			continue;
 		const POINT2D *npt = getPoint2d_cp(n->geom->point, 0);
-		int ocont = _lwt_ptarray_contains_point_robust(oldedge->geom->points, npt, isclosed) == LW_INSIDE;
-		int ncont = _lwt_ptarray_contains_point_robust(geom->points, npt, isclosed) == LW_INSIDE;
-		if (ocont != ncont)
+		/* An open edge can wind around a node more than once. Only the
+		 * signed difference gives the winding of old + reverse(new). */
+		int old_wn = 0, new_wn = 0;
+		if (_lwt_ptarray_winding_robust(oldedge->geom->points, npt, &old_wn) ||
+		    _lwt_ptarray_winding_robust(geom->points, npt, &new_wn) || old_wn != new_wn)
 		{
 			size_t sz;
 			char *wkt = lwgeom_to_wkt(lwpoint_as_lwgeom(n->geom), WKT_ISO, 15, &sz);

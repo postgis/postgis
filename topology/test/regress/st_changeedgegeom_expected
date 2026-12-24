@@ -56,3 +56,6 @@ t785.chg.ok|Edge 1 changed
 t785.chg.geom|LINESTRING(0 0,5 2,10 0)
 ERROR:  _lwt_ChangeEdgeGeom_internal: SQL/MM Spatial exception - start node not geometry start point.
 t785.chg.valid|0
+wind.before|0
+ERROR:  _lwt_ChangeEdgeGeom_apply: Edge motion collision at POINT(1.08 0)
+wind.after|0
