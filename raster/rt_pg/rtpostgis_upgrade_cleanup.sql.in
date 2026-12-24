@@ -542,7 +542,6 @@ SELECT _postgis_drop_function_by_signature('st_resample(raster, integer, integer
 -- function signatures changed
 SELECT _postgis_drop_function_by_signature('_st_tile(raster, integer, integer, int[])', 'xxx');
 SELECT _postgis_drop_function_by_signature('st_tile(raster, integer[], integer, integer)', 'xxx');
-SELECT _postgis_drop_function_by_signature('st_tile(raster, integer, integer, integer)', 'xxx');
 SELECT _postgis_drop_function_by_signature('st_tile(raster, integer, integer)', 'xxx');
 
 -- function no longer exists
