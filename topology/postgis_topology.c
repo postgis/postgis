@@ -4608,7 +4608,7 @@ cb_checkTopoGeomRemEdge(const LWT_BE_TOPOLOGY *topo, LWT_ELEMID rem_edge, LWT_EL
 				 " INNER JOIN %s.relation r ON (l.layer_id = r.layer_id) "
 				 "WHERE l.level = 0 and l.feature_type IN (3, 4) "
 				 "AND l.topology_id = %d"
-				 " AND r.element_type = 3 AND r.element_id::int8 = ANY (ARRAY[%" LWTFMT_ELEMID
+				 " AND r.element_type = 3 AND r.element_id = ANY (ARRAY[%" LWTFMT_ELEMID
 				 ",%" LWTFMT_ELEMID
 				 "]::int8[]) group by r.topogeo_id, r.layer_id, l.schema_name, "
 				 "l.table_name, l.feature_column ) t WHERE NOT t.elems @> ARRAY[%" LWTFMT_ELEMID
@@ -4763,7 +4763,7 @@ cb_checkTopoGeomRemNode(const LWT_BE_TOPOLOGY *topo, LWT_ELEMID rem_node, LWT_EL
 			 " INNER JOIN %s.relation r ON (l.layer_id = r.layer_id) "
 			 "WHERE l.level = 0 and l.feature_type in ( 2, 4 ) "
 			 "AND l.topology_id = %d"
-			 " AND r.element_type = 2 AND r.element_id::int8 = ANY (ARRAY[%" LWTFMT_ELEMID
+			 " AND r.element_type = 2 AND r.element_id = ANY (ARRAY[%" LWTFMT_ELEMID
 			 ", -%" LWTFMT_ELEMID ", %" LWTFMT_ELEMID ", -%" LWTFMT_ELEMID
 			 "]::int8[]) group by r.topogeo_id, r.layer_id, l.schema_name, "
 			 "l.table_name, l.feature_column ) t WHERE NOT t.elems @> ARRAY[%" LWTFMT_ELEMID

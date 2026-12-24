@@ -470,6 +470,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Enhancements *
 
+ - GT-1690, [topology] Allow index scans on relation.element_id during
+          TopoGeometry edge removal and healing checks
+          (Darafei Praliaskouski)
  - GT-1681, ST_ClusterKMeans accepts an optional weight parameter
           independent of the M coordinate (Darafei Praliaskouski)
  - GT-1659, [doc] Fix broken inline markup and output captions in localized
