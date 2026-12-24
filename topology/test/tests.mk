@@ -118,6 +118,7 @@ TESTS += \
 	$(top_srcdir)/topology/test/regress/topogeo_addlinestring_noding_failures.sql \
 	$(top_srcdir)/topology/test/regress/topogeo_addlinestring_face_sliver.sql \
 	$(top_srcdir)/topology/test/regress/topogeo_addlinestring_close_crossings.sql \
+	$(top_srcdir)/topology/test/regress/topogeo_addlinestring_crossing_plan.sql \
 	$(top_srcdir)/topology/test/regress/topogeo_tiny_offsets.sql \
 	$(top_srcdir)/topology/test/regress/topogeo_addlinestring_projection.sql \
 	$(top_srcdir)/topology/test/regress/topogeo_addlinestring_robust.sql \

@@ -2198,6 +2198,7 @@ _lwt_SnapAndSplitEdge(const LWLINE *geom,
 		      double tol,
 		      bool primary,
 		      bool insertExactTarget,
+		      bool report_errors,
 		      LWCOLLECTION **split,
 		      bool *splitMiss)
 {
@@ -2214,7 +2215,8 @@ _lwt_SnapAndSplitEdge(const LWLINE *geom,
 		{
 			if (snapped)
 				lwgeom_free(snapped);
-			lwerror("Could not snap edge to split point");
+			if (report_errors)
+				lwerror("Could not snap edge to split point");
 			return -1;
 		}
 		POINTARRAY *points = snapline->points;
@@ -2265,7 +2267,7 @@ _lwt_SnapAndSplitEdge(const LWLINE *geom,
 			lwgeom_free(parts);
 		if (splitMiss && count == 1)
 			*splitMiss = true;
-		else
+		else if (report_errors)
 			lwerror("Split of edge resulted in %u components", count);
 		return -1;
 	}
@@ -3615,6 +3617,7 @@ _lwt_SplitLineAtSegmentPoint(const LWLINE *line,
 			     const POINT4D *pt_in,
 			     uint32_t seg,
 			     double snap_tol,
+			     double max_offset,
 			     LWPOINT **out_node_pt)
 {
 	const POINTARRAY *ipa = line ? line->points : NULL;
@@ -3633,7 +3636,22 @@ _lwt_SplitLineAtSegmentPoint(const LWLINE *line,
 	hasm = FLAGS_GET_M(ipa->flags);
 	getPoint4d_p(ipa, seg, &p1);
 	getPoint4d_p(ipa, seg + 1, &p2);
-	closest_point_on_segment(pt_in, &p1, &p2, &pt_interp);
+	/* closest_point_on_segment treats sub-tolerance segments as points.
+	 * A proper crossing can still be interior to such a segment. */
+	if (max_offset > 0.0 || (FP_EQUALS(p1.x, p2.x) && FP_EQUALS(p1.y, p2.y)))
+	{
+		double offset = lw_pt_seg_project_2d(pt_in, &p1, &p2, &pt_interp, NULL);
+		/* Interpolate Z/M without collapsing two ordered cuts back to one XY. */
+		if (max_offset > 0.0)
+		{
+			if (!(offset <= max_offset))
+				return NULL;
+			pt_interp.x = pt_in->x;
+			pt_interp.y = pt_in->y;
+		}
+	}
+	else
+		closest_point_on_segment(pt_in, &p1, &p2, &pt_interp);
 	if (!hasz)
 		pt_interp.z = pt_in->z;
 	if (!hasm)
@@ -3734,7 +3752,8 @@ _lwt_ModEdgeSplitApply(LWT_TOPOLOGY *topo,
 		       LWCOLLECTION *split_col,
 		       bool use_point_z,
 		       LWT_EdgeHistory *history,
-		       LWT_ELEMID *new_edge_id)
+		       LWT_ELEMID *new_edge_id,
+		       LWT_ELEMID isolated_node)
 {
 	LWT_ISO_NODE node;
 	const LWGEOM *oldedge_geom;
@@ -3769,16 +3788,17 @@ _lwt_ModEdgeSplitApply(LWT_TOPOLOGY *topo,
 		}
 	}
 
-	/* Add new node, getting new id back */
-	node.node_id = -1;
+	/* A split at an existing isolated node only changes its face reference. */
+	node.node_id = isolated_node ? isolated_node : -1;
 	node.containing_face = -1; /* means not-isolated */
 	node.geom = use_point_z || !snapped_pt ? pt : snapped_pt;
 	if (use_point_z && snapped_pt)
 		_lwt_SetSplitNode(split_col, node.geom);
-	ret = lwt_be_insertNodes(topo, &node, 1);
+	ret = isolated_node ? lwt_be_updateNodesById(topo, &node, 1, LWT_COL_NODE_CONTAINING_FACE)
+			    : lwt_be_insertNodes(topo, &node, 1);
 	if (snapped_pt)
 		lwpoint_free(snapped_pt);
-	if (!ret)
+	if (ret != 1)
 	{
 		PGTOPO_BE_ERROR();
 		return -1;
@@ -3874,7 +3894,7 @@ _lwt_ModEdgeSplit_internal(LWT_TOPOLOGY *topo,
 	if (!split_col)
 		return -1; /* should have raised an exception */
 
-	node_id = _lwt_ModEdgeSplitApply(topo, oldedge, pt, snapped_pt, split_col, false, history, NULL);
+	node_id = _lwt_ModEdgeSplitApply(topo, oldedge, pt, snapped_pt, split_col, false, history, NULL, 0);
 	_lwt_release_edges(oldedge, 1);
 	lwcollection_free(split_col);
 	return node_id;
@@ -4885,6 +4905,11 @@ _lwt_RingWindingWithReplacement(LWT_TOPOLOGY *topo,
 	return 0;
 }
 
+typedef struct {
+	LWT_ELEMID *ids[2];
+	size_t count[2];
+} LWT_EdgeEndSkips;
+
 static int
 _lwt_FindEdgeAdjacentEnds(LWT_TOPOLOGY *topo,
 			  LWT_ELEMID start_node,
@@ -4895,35 +4920,37 @@ _lwt_FindEdgeAdjacentEnds(LWT_TOPOLOGY *topo,
 			  POINT2D *p1,
 			  POINT2D *p2,
 			  edgeend *span,
-			  edgeend *epan)
+			  edgeend *epan,
+			  const LWT_EdgeEndSkips *skip)
 {
 	edgeend *other_span = isclosed ? epan : NULL;
 	edgeend *other_epan = isclosed ? span : NULL;
 
 	if (_lwt_InitEdgeEndByLine(span, epan, edge, p1, p2))
 		return -1;
-	if (_lwt_FindAdjacentEdges(topo, start_node, span, other_span, edge_id) < 0)
+	if (_lwt_FindAdjacentEdges_skip(topo, start_node, span, other_span, edge_id, skip->ids[0], skip->count[0]) < 0)
 		return -1;
-	if (_lwt_FindAdjacentEdges(topo, end_node, epan, other_epan, edge_id) < 0)
+	if (_lwt_FindAdjacentEdges_skip(topo, end_node, epan, other_epan, edge_id, skip->ids[1], skip->count[1]) < 0)
 		return -1;
 	return 0;
 }
 
 static int
 _lwt_EdgeMoveWillChangeAdjacentEdges(LWT_TOPOLOGY *topo,
-				     LWT_ELEMID edge_id,
-				     LWT_ELEMID start_node,
-				     LWT_ELEMID end_node,
-				     LWT_ELEMID face_left,
-				     LWT_ELEMID face_right,
+				     const LWT_ISO_EDGE *edge,
 				     LWLINE *oldedge,
-				     LWLINE *newedge)
+				     LWLINE *newedge,
+				     const LWT_EdgeEndSkips *skip)
 {
+	const LWT_EdgeEndSkips none = {0};
+	LWT_ELEMID edge_id = edge->edge_id, start_node = edge->start_node, end_node = edge->end_node;
 	POINT2D p1, p2, pt;
 	int isclosed = start_node == end_node;
 	edgeend span_pre, epan_pre;
 	edgeend span_post, epan_post;
 
+	if (!skip)
+		skip = &none;
 	getPoint2d_p(oldedge->points, 0, &p1);
 	getPoint2d_p(oldedge->points, oldedge->points->npoints - 1, &p2);
 
@@ -4940,11 +4967,14 @@ _lwt_EdgeMoveWillChangeAdjacentEdges(LWT_TOPOLOGY *topo,
 	}
 
 	if (_lwt_FindEdgeAdjacentEnds(
-		topo, start_node, end_node, isclosed, edge_id, oldedge, &p1, &p2, &span_pre, &epan_pre) < 0)
+		topo, start_node, end_node, isclosed, edge_id, oldedge, &p1, &p2, &span_pre, &epan_pre, skip) < 0)
 		return -1;
 
-	if (!isclosed && face_left != face_right && span_pre.nextCW == span_pre.nextCCW &&
-	    epan_pre.nextCW == epan_pre.nextCCW)
+	/* As in ChangeEdgeGeom, only a surviving ring has a winding.
+	 * A reused half can consume the only neighbour at an end. */
+	if (!isclosed && edge->face_left != edge->face_right && span_pre.nextCW == span_pre.nextCCW &&
+	    epan_pre.nextCW == epan_pre.nextCCW && (!skip->count[0] || span_pre.nextCW) &&
+	    (!skip->count[1] || epan_pre.nextCW))
 	{
 		uint64_t num_signed_edge_ids;
 		LWT_ELEMID *signed_edge_ids;
@@ -4973,7 +5003,7 @@ _lwt_EdgeMoveWillChangeAdjacentEdges(LWT_TOPOLOGY *topo,
 	}
 
 	if (_lwt_FindEdgeAdjacentEnds(
-		topo, start_node, end_node, isclosed, edge_id, newedge, &p1, &p2, &span_post, &epan_post) < 0)
+		topo, start_node, end_node, isclosed, edge_id, newedge, &p1, &p2, &span_post, &epan_post, skip) < 0)
 		return -1;
 
 	if (span_pre.nextCW != span_post.nextCW || span_pre.nextCCW != span_post.nextCCW ||
@@ -10991,7 +11021,8 @@ _lwt_SnapEdgeMotionIsInvalid(LWT_TOPOLOGY *topo,
 			     LWT_ELEMID snap_node_id,
 			     const POINT2D *snap_pt,
 			     const LWT_ELEMID *cosnap_ids,
-			     size_t n_cosnap)
+			     size_t n_cosnap,
+			     bool report_errors)
 {
 	LWT_ELEMID bad_id = 0;
 	bool bad_is_node = false;
@@ -11012,10 +11043,11 @@ _lwt_SnapEdgeMotionIsInvalid(LWT_TOPOLOGY *topo,
 					       &bad_is_node);
 	if (status > 0)
 	{
-		lwerror("snapping edge %" LWTFMT_ELEMID " to new node moves it past %s %" LWTFMT_ELEMID,
-			edge->edge_id,
-			bad_is_node ? "node" : "edge",
-			bad_id);
+		if (report_errors)
+			lwerror("snapping edge %" LWTFMT_ELEMID " to new node moves it past %s %" LWTFMT_ELEMID,
+				edge->edge_id,
+				bad_is_node ? "node" : "edge",
+				bad_id);
 		return true;
 	}
 	return status < 0;
@@ -11074,11 +11106,25 @@ _lwt_BatchNodeListPush(LWT_BATCH_NODE_LIST *list, LWT_ELEMID nid)
 }
 
 typedef struct {
+	uint32_t input_seg;
+	LWT_ELEMID edge_id;
+	uint32_t edge_node_idx;
+	uint32_t edge_seg;
+	POINT2D coord;
+	bool is_proper_cross;
+	bool keep_distinct;
+	bool preserve_xy;
+	LWT_ELEMID resolved_node;
+	int32_t next_same_pt;
+} LWT_NodedContact;
+
+typedef struct {
 	int split_faces;
 	LWT_EdgeHistory *history;
 	bool nearest_only; /* Repair a line endpoint without co-snapping other edges. */
 	LWT_BATCH_NODE_LIST *pending_nodes;
 	LWT_BATCH_NODE_LIST *pending_edges;
+	const LWT_NodedContact *crossing; /* A single proper crossing from the line overlay. */
 } LWT_SnapContext;
 
 typedef struct {
@@ -11275,9 +11321,16 @@ _lwt_ApplySnapEdgeWithState(LWT_TOPOLOGY *topo,
 		replacedBy[n] = existingEdgeId;
 	}
 
-	if (!reuse &&
-	    _lwt_SnapEdgeMotionIsInvalid(
-		topo, new_line, edge, (const LWT_ISO_EDGE *const *)existingEdges, 2, node->node_id, NULL, NULL, 0))
+	if (!reuse && _lwt_SnapEdgeMotionIsInvalid(topo,
+						   new_line,
+						   edge,
+						   (const LWT_ISO_EDGE *const *)existingEdges,
+						   2,
+						   node->node_id,
+						   NULL,
+						   NULL,
+						   0,
+						   true))
 		return -1;
 
 	/* The co-snap plan has already checked reuse before its first write. */
@@ -12395,7 +12448,7 @@ _lwt_SplitEdgeAtVertex(LWT_TOPOLOGY *topo,
 		lwpoint_free(pt);
 		return -1;
 	}
-	LWT_ELEMID nid = _lwt_ModEdgeSplitApply(topo, oldedge, pt, NULL, split_col, false, history, new_edge_id);
+	LWT_ELEMID nid = _lwt_ModEdgeSplitApply(topo, oldedge, pt, NULL, split_col, false, history, new_edge_id, 0);
 	_lwt_release_edges(oldedge, 1);
 	lwcollection_free(split_col);
 	lwpoint_free(pt);
@@ -12572,7 +12625,8 @@ _lwt_SnapEdgeToExistingNode(LWT_TOPOLOGY *topo,
 	if (_lwt_AnyMultiVisitEdges(edge, 1, getPoint2d_cp(node->geom->point, 0), tol))
 		return _lwt_SnapMultiVisitEdgeToExistingNode(topo, node, edge, tol, snap, changed);
 	LWCOLLECTION *split;
-	int status = _lwt_SnapAndSplitEdge(edge->geom, lwpoint_as_lwgeom(node->geom), tol, false, false, &split, NULL);
+	int status =
+	    _lwt_SnapAndSplitEdge(edge->geom, lwpoint_as_lwgeom(node->geom), tol, false, false, true, &split, NULL);
 	if (status <= 0)
 		return status;
 	/* An existing node supplies the Z of the cut in both halves. */
@@ -12610,8 +12664,6 @@ static bool
 _lwt_CheckCosnapPairs(const LWT_ISO_EDGE *edges,
 		      LWT_COSNAP_EDGE *plan,
 		      uint64_t num,
-		      LWT_ELEMID *skip[2],
-		      size_t n_skip[2],
 		      bool report_errors)
 {
 	for (uint64_t i = 1; i < num; ++i)
@@ -12646,8 +12698,6 @@ _lwt_CheckCosnapPairs(const LWT_ISO_EDGE *edges,
 						piece->reverse = !P2D_SAME_STRICT(getPoint2d_cp(first->points, 0),
 										  getPoint2d_cp(second->points, 0));
 					}
-					if (j == 0)
-						skip[b][n_skip[b]++] = a ? -edges[i].edge_id : edges[i].edge_id;
 				}
 			}
 		}
@@ -12655,22 +12705,61 @@ _lwt_CheckCosnapPairs(const LWT_ISO_EDGE *edges,
 	return true;
 }
 
+typedef struct {
+	LWT_COSNAP_EDGE *entries;
+	uint64_t num;
+	LWT_ELEMID *ids;
+	size_t n_ids;
+	LWT_EdgeEndSkips skip;
+} LWT_COSNAP_PLAN;
+
+static const LWT_ELEMID *
+_lwt_CosnapHalf(const LWT_COSNAP_EDGE *entry, uint32_t part)
+{
+	const LWT_ELEMID *replacement = entry->pieces[part].replacement;
+	return replacement ? replacement : &entry->result[part];
+}
+
+/* Ends which become the same half are one neighbour in the final
+ * embedding. Omit only the other copies when comparing cyclic order,
+ * exactly as when applying the change to the primary edge. */
+static void
+_lwt_CosnapSkips(LWT_COSNAP_PLAN *ctx, const LWT_ISO_EDGE *edges, uint64_t i)
+{
+	for (uint32_t a = 0; a < 2; ++a)
+	{
+		const LWT_ELEMID *half = _lwt_CosnapHalf(&ctx->entries[i], a);
+		ctx->skip.count[a] = 0;
+		for (uint64_t j = 0; j < ctx->num; ++j)
+		{
+			if (i == j || !ctx->entries[j].split)
+				continue;
+			for (uint32_t b = 0; b < 2; ++b)
+			{
+				if (_lwt_CosnapHalf(&ctx->entries[j], b) != half)
+					continue;
+				ctx->skip.ids[a][ctx->skip.count[a]++] = b ? -edges[j].edge_id : edges[j].edge_id;
+				break;
+			}
+		}
+	}
+}
+
 static bool
 _lwt_CheckCosnapNeighbours(LWT_TOPOLOGY *topo,
 			   const LWT_ISO_EDGE *edges,
-			   const LWT_COSNAP_EDGE *plan,
-			   uint64_t num,
+			   LWT_COSNAP_PLAN *ctx,
 			   const POINT2D *target,
-			   const LWT_ELEMID *ids,
-			   size_t n_ids)
+			   bool report_errors)
 {
-	for (uint64_t i = 0; i < num; ++i)
+	const LWT_COSNAP_EDGE *plan = ctx->entries;
+	const LWT_ELEMID *ids = ctx->ids;
+	size_t n_ids = ctx->n_ids;
+	for (uint64_t i = 0; i < ctx->num; ++i)
 	{
 		if (!plan[i].split)
 			continue;
 		const LWT_ISO_EDGE *edge = &edges[i];
-		if (_lwt_SnapEdgeMotionIsInvalid(topo, plan[i].line, edge, NULL, 0, 0, target, ids, n_ids))
-			return false;
 		/* The joined line bounds both halves. Test them independently
 		 * so the new node is a boundary point of each half. */
 		const GBOX *box = lwgeom_get_bbox(lwline_as_lwgeom(plan[i].line));
@@ -12701,23 +12790,36 @@ _lwt_CheckCosnapNeighbours(LWT_TOPOLOGY *topo,
 			_lwt_release_edges(candidates, n_candidates);
 		if (status < 0)
 			return false;
-		if (status > 0)
+		/* Preserve the first diagnostic of ChangeEdgeGeom for a
+		 * single edge, and of the motion sweep for a co-snap. */
+		if ((!status || ctx->num > 1) &&
+		    _lwt_SnapEdgeMotionIsInvalid(
+			topo, plan[i].line, edge, NULL, 0, 0, target, ids, n_ids, report_errors))
+			return false;
+		if (status)
 		{
-			_lwt_ReportEdgeCrossing(crossing, locinfo);
+			if (report_errors)
+				_lwt_ReportEdgeCrossing(crossing, locinfo);
+			return false;
+		}
+	}
+	/* Leave the primary edge's skip lists in the plan for application. */
+	for (uint64_t i = ctx->num; i-- > 0;)
+	{
+		if (!plan[i].split)
+			continue;
+		const LWT_ISO_EDGE *edge = &edges[i];
+		_lwt_CosnapSkips(ctx, edges, i);
+		if (_lwt_EdgeMoveWillChangeAdjacentEdges(topo, edge, edge->geom, plan[i].line, &ctx->skip))
+		{
+			if (report_errors)
+				lwerror("Snapping edge %" LWTFMT_ELEMID " would change edge order or ring winding",
+					edge->edge_id);
 			return false;
 		}
 	}
 	return true;
 }
-
-typedef struct {
-	LWT_COSNAP_EDGE *entries;
-	uint64_t num;
-	LWT_ELEMID *ids;
-	size_t n_ids;
-	LWT_ELEMID *skip[2];
-	size_t n_skip[2];
-} LWT_COSNAP_PLAN;
 
 static void
 _lwt_FreeCosnapPlan(LWT_COSNAP_PLAN *ctx)
@@ -12734,8 +12836,8 @@ _lwt_FreeCosnapPlan(LWT_COSNAP_PLAN *ctx)
 		lwfree(ctx->entries);
 	}
 	lwfree(ctx->ids);
-	lwfree(ctx->skip[0]);
-	lwfree(ctx->skip[1]);
+	lwfree(ctx->skip.ids[0]);
+	lwfree(ctx->skip.ids[1]);
 }
 
 static bool
@@ -12756,10 +12858,10 @@ _lwt_BuildAndCheckCosnapPlan(LWT_TOPOLOGY *topo,
 	ctx->entries = lwalloc0(num * sizeof(*ctx->entries));
 	ctx->num = num;
 	ctx->ids = lwalloc(num * sizeof(*ctx->ids));
-	ctx->skip[0] = lwalloc(num * sizeof(*ctx->ids));
-	ctx->skip[1] = lwalloc(num * sizeof(*ctx->ids));
-	ctx->n_skip[0] = 0;
-	ctx->n_skip[1] = 0;
+	ctx->skip.ids[0] = lwalloc(num * sizeof(*ctx->ids));
+	ctx->skip.ids[1] = lwalloc(num * sizeof(*ctx->ids));
+	ctx->skip.count[0] = 0;
+	ctx->skip.count[1] = 0;
 	ctx->n_ids = 0;
 	if (defer_out)
 		*defer_out = false;
@@ -12768,8 +12870,14 @@ _lwt_BuildAndCheckCosnapPlan(LWT_TOPOLOGY *topo,
 	for (uint64_t i = 0; i < num; ++i)
 	{
 		bool is_primary = !existing_node && (i == 0);
-		int status = _lwt_SnapAndSplitEdge(
-		    edges[i].geom, point, tol, is_primary, insertExactTarget, &ctx->entries[i].split, splitMiss);
+		int status = _lwt_SnapAndSplitEdge(edges[i].geom,
+						   point,
+						   tol,
+						   is_primary,
+						   insertExactTarget,
+						   !silent_fallback,
+						   &ctx->entries[i].split,
+						   splitMiss);
 		if (status < 0)
 			return false;
 		if (status == 0)
@@ -12820,10 +12928,22 @@ _lwt_BuildAndCheckCosnapPlan(LWT_TOPOLOGY *topo,
 		ctx->ids[ctx->n_ids++] = edges[i].edge_id;
 	}
 
-	if (num > 1 && (!_lwt_CheckCosnapPairs(edges, ctx->entries, num, ctx->skip, ctx->n_skip, !silent_fallback) ||
-			!_lwt_CheckCosnapNeighbours(
-			    topo, edges, ctx->entries, num, getPoint2d_cp(target->point, 0), ctx->ids, ctx->n_ids)))
+	if (num > 1 && !_lwt_CheckCosnapPairs(edges, ctx->entries, num, !silent_fallback))
 		return false;
+
+	/* A single snapped edge can move past a node or cross a
+	 * stationary edge too. Defer speculative start repairs to overlay. */
+	if (!_lwt_CheckCosnapNeighbours(
+		topo, edges, ctx, getPoint2d_cp(target->point, 0), !silent_fallback && !preOverlayCrossing))
+	{
+		if (preOverlayCrossing)
+		{
+			*preOverlayCrossing = true;
+			if (defer_out)
+				*defer_out = true;
+		}
+		return false;
+	}
 
 	/* Check the entire plan before applying writes. Legacy backends
 	 * can refuse a later reuse and need not roll back earlier writes. */
@@ -12954,16 +13074,23 @@ _lwt_ApplyCosnapPlan(LWT_TOPOLOGY *topo,
 						 ctx->entries[0].line,
 						 ctx->ids,
 						 ctx->n_ids,
-						 ctx->skip[0],
-						 ctx->n_skip[0],
-						 ctx->skip[1],
-						 ctx->n_skip[1]) < 0)
+						 ctx->skip.ids[0],
+						 ctx->skip.count[0],
+						 ctx->skip.ids[1],
+						 ctx->skip.count[1]) < 0)
 			return -1;
 	}
 
 	ctx->entries[0].result[0] = edges[0].edge_id;
-	node->node_id = _lwt_ModEdgeSplitApply(
-	    topo, edges, node->geom, NULL, ctx->entries[0].split, use_point_z, snap->history, &ctx->entries[0].result[1]);
+	node->node_id = _lwt_ModEdgeSplitApply(topo,
+					       edges,
+					       node->geom,
+					       NULL,
+					       ctx->entries[0].split,
+					       use_point_z,
+					       snap->history,
+					       &ctx->entries[0].result[1],
+					       0);
 	if (node->node_id < 0)
 	{
 		/* Keep the operation context for backends whose error handler returns. */
@@ -12979,6 +13106,19 @@ _lwt_ApplyCosnapPlan(LWT_TOPOLOGY *topo,
 		*numSplitEdges = 1 + extra;
 	return node->node_id;
 }
+
+static bool _lwt_ClosestSegmentWithinToleranceExact(const POINTARRAY *points,
+						    const POINT2D *point,
+						    double tolerance,
+						    uint32_t *segment);
+
+static bool _lwt_TryCrossingTargets(LWT_TOPOLOGY *topo,
+				    LWT_ISO_EDGE *edges,
+				    uint64_t num,
+				    LWPOINT *target,
+				    double tol,
+				    const LWT_SnapContext *snap,
+				    LWT_COSNAP_PLAN *plan);
 
 static LWT_ELEMID
 _lwt_CosnapEdgesCore(LWT_TOPOLOGY *topo,
@@ -12996,12 +13136,19 @@ _lwt_CosnapEdgesCore(LWT_TOPOLOGY *topo,
 {
 	const POINTARRAY *primary = edges[0].geom->points;
 	if (num == 1 && primary->npoints == 2 &&
-	    ptarray_contains_point_partial(primary, getPoint2d_cp(target->point, 0), 0, NULL) == LW_BOUNDARY)
+	    lwt_pt_on_segment_exact(
+		getPoint2d_cp(primary, 0), getPoint2d_cp(primary, 1), getPoint2d_cp(target->point, 0)))
 	{
 		/* Splitting the existing segment cannot introduce a self-intersection. */
 		LWCOLLECTION *split;
-		if (_lwt_SnapAndSplitEdge(
-			edges[0].geom, lwpoint_as_lwgeom(target), tol, true, insertExactTarget, &split, splitMiss) < 0)
+		if (_lwt_SnapAndSplitEdge(edges[0].geom,
+					  lwpoint_as_lwgeom(target),
+					  tol,
+					  true,
+					  insertExactTarget,
+					  true,
+					  &split,
+					  splitMiss) < 0)
 			return -1;
 		if (FLAGS_GET_Z(target->flags) && FLAGS_GET_Z(split->flags))
 		{
@@ -13018,7 +13165,7 @@ _lwt_CosnapEdgesCore(LWT_TOPOLOGY *topo,
 			}
 		}
 		LWT_ELEMID id =
-		    _lwt_ModEdgeSplitApply(topo, edges, target, NULL, split, use_point_z, snap->history, NULL);
+		    _lwt_ModEdgeSplitApply(topo, edges, target, NULL, split, use_point_z, snap->history, NULL, 0);
 		lwcollection_free(split);
 		if (id >= 0 && numSplitEdges)
 			*numSplitEdges = 1;
@@ -13026,30 +13173,35 @@ _lwt_CosnapEdgesCore(LWT_TOPOLOGY *topo,
 	}
 
 	LWT_COSNAP_PLAN plan = {0};
+	bool trial = snap->crossing && !silent_fallback && !preOverlayCrossing;
 	bool defer = false;
-	LWT_ELEMID id = -1;
-	if (_lwt_BuildAndCheckCosnapPlan(topo,
-					 edges,
-					 num,
-					 target,
-					 tol,
-					 false,
-					 insertExactTarget,
-					 use_point_z,
-					 preOverlayCrossing,
-					 splitMiss,
-					 silent_fallback,
-					 &defer,
-					 &plan))
+	while (!_lwt_BuildAndCheckCosnapPlan(topo,
+					     edges,
+					     num,
+					     target,
+					     tol,
+					     false,
+					     insertExactTarget,
+					     use_point_z,
+					     preOverlayCrossing,
+					     splitMiss,
+					     silent_fallback || trial,
+					     &defer,
+					     &plan))
 	{
-		LWT_ISO_NODE node = {.geom = target, .containing_face = -1};
-		id = _lwt_ApplyCosnapPlan(
-		    topo, edges, &plan, &node, snap, use_point_z, preOverlayCrossing, numSplitEdges);
+		_lwt_FreeCosnapPlan(&plan);
+		if (!trial || (splitMiss && *splitMiss))
+			return defer ? 0 : -1;
+
+		/* The trial has made no writes. If no alternative is safe,
+		 * validate the original plan again to report its failure. */
+		if (_lwt_TryCrossingTargets(topo, edges, num, target, tol, snap, &plan))
+			break;
+		trial = false;
 	}
-	else if (defer)
-	{
-		id = 0;
-	}
+	LWT_ISO_NODE node = {.geom = target, .containing_face = -1};
+	LWT_ELEMID id =
+	    _lwt_ApplyCosnapPlan(topo, edges, &plan, &node, snap, use_point_z, preOverlayCrossing, numSplitEdges);
 	_lwt_FreeCosnapPlan(&plan);
 	return id;
 }
@@ -13071,6 +13223,18 @@ _lwt_CosnapEdges(LWT_TOPOLOGY *topo,
 	{
 		if (preOverlayCrossing)
 			return 0;
+		if (snap->crossing && !p2d_same(&snap->crossing->coord, getPoint2d_cp(target->point, 0)))
+		{
+			LWT_COSNAP_PLAN plan = {0};
+			if (_lwt_TryCrossingTargets(topo, edges, num, target, tol, snap, &plan))
+			{
+				LWT_ISO_NODE node = {.geom = target, .containing_face = -1};
+				LWT_ELEMID id = _lwt_ApplyCosnapPlan(
+				    topo, edges, &plan, &node, snap, use_point_z, NULL, numSplitEdges);
+				_lwt_FreeCosnapPlan(&plan);
+				return id;
+			}
+		}
 		lwerror("SQL/MM Spatial exception - coincident node");
 		return -1;
 	}
@@ -13225,6 +13389,10 @@ _lwt_SplitAllEdgesToNewNode(LWT_TOPOLOGY *topo,
 		/* must be closer than tolerated, unless distance is zero */
 		if (dist && dist >= tol)
 			continue;
+		if (!tol && (snap->nearest_only || preOverlayCrossing) &&
+		    _lwt_ptarray_contains_point_robust(e->geom->points, getPoint2d_cp(point->point, 0), false) !=
+			LW_BOUNDARY)
+			continue;
 		/* before overlay, an edge the point lies on needs no repair */
 		if (!dist && preOverlayCrossing)
 			continue;
@@ -13348,7 +13516,8 @@ _lwt_SplitAllEdgesToNewNode(LWT_TOPOLOGY *topo,
 				      NULL);
 	}
 	if (moved)
-		*moved = snapped;
+		*moved = snap->crossing ? !p2d_same(getPoint2d_cp(target->point, 0), getPoint2d_cp(point->point, 0))
+					: snapped;
 
 	lwgeom_free(prj);
 	lwfree(participants);
@@ -13465,11 +13634,18 @@ _lwt_AddPoint(LWT_TOPOLOGY *topo,
 	LWDEBUGF(1, "New point is within %.15g units of %" PRIu64 " edges", edgeTol, num);
 	if (num && edges)
 	{
-		/* At explicit zero, a cluster of nearby edges is ambiguous.
-		 * Only split at the endpoint itself. Keep the single-edge
-		 * rounding repair for an unambiguous projection. */
-		if (num > 1 && snap->nearest_only && nodeTol == 0.0)
-			edgeTol = 0.0;
+		/* An explicit-zero line endpoint has already failed the exact node
+		 * search. Only repair its projection to a single edge if the two
+		 * repair disks (input and stored endpoint) are disjoint. Otherwise
+		 * require actual contact, including before the line overlay. */
+		if (nodeTol == 0.0 && edgeTol > 0.0 && (snap->nearest_only || preOverlayCrossing))
+		{
+			const POINTARRAY *pa = edges[0].geom->points;
+			const POINT2D *p = getPoint2d_cp(point->point, 0);
+			if (num > 1 || distance2d_pt_pt(p, getPoint2d_cp(pa, 0)) <= 2 * edgeTol ||
+			    distance2d_pt_pt(p, getPoint2d_cp(pa, pa->npoints - 1)) <= 2 * edgeTol)
+				edgeTol = 0.0;
+		}
 		id = _lwt_SplitAllEdgesToNewNode(
 		    topo, edges, num, point, edgeTol, use_point_z, preOverlayCrossing, snap, moved, numSplitEdges);
 		_lwt_release_edges(edges, num);
@@ -14094,18 +14270,6 @@ _lwt_AddLineEndpointRepairBudget(const POINTARRAY *points,
  *   LWCOLLECTION of LINESTRING pieces and must process and free it.
  */
 typedef struct {
-	uint32_t input_seg;
-	LWT_ELEMID edge_id;
-	uint32_t edge_node_idx;
-	uint32_t edge_seg;
-	POINT2D coord;
-	bool is_proper_cross;
-	bool keep_distinct;
-	LWT_ELEMID resolved_node;
-	int32_t next_same_pt;
-} LWT_NodedContact;
-
-typedef struct {
 	LWGEOM *geom;
 	int32_t contact_idx[2];
 } LWT_NodedPiece;
@@ -14117,6 +14281,7 @@ typedef struct {
 	LWT_NodedContact *contacts;
 	uint32_t ncontacts;
 	uint32_t contacts_cap;
+	bool preserve_crossings;
 } LWT_NodedResult;
 
 typedef struct {
@@ -14452,6 +14617,7 @@ static int
 _lwt_FetchContactEdge(LWT_TOPOLOGY *topo,
 		      const LWT_NodedContact *contact,
 		      const LWT_EdgeHistory *history,
+		      bool require_unique,
 		      LWT_ISO_EDGE **out_edge,
 		      uint32_t *out_seg)
 {
@@ -14492,6 +14658,7 @@ _lwt_FetchContactEdge(LWT_TOPOLOGY *topo,
 	double best_sqr = DBL_MAX;
 	int best_idx = -1;
 	uint32_t best_seg = 0;
+	bool tied = false;
 	double tol;
 
 	if (nleaves <= 0)
@@ -14540,11 +14707,14 @@ _lwt_FetchContactEdge(LWT_TOPOLOGY *topo,
 				best_sqr = d2;
 				best_idx = (int)ci;
 				best_seg = j;
+				tied = false;
 			}
+			else if (d2 == best_sqr)
+				tied = true;
 		}
 	}
 	tol = _lwt_minToleranceDouble(FP_MAX(fabs(contact->coord.x), fabs(contact->coord.y))) * 4.0;
-	if (best_idx < 0 || best_sqr > tol * tol)
+	if (best_idx < 0 || best_sqr > tol * tol || (require_unique && tied))
 	{
 		_lwt_release_edges(cands, npos);
 		return 0;
@@ -14557,14 +14727,152 @@ _lwt_FetchContactEdge(LWT_TOPOLOGY *topo,
 	return 1;
 }
 
+typedef struct {
+	POINT2D pt;
+	double distance;
+} LWT_CrossingTarget;
+
+/* Rank by geometry alone. Edge IDs and the direction of traversal can
+ * both change when loading the very same ring. */
+static int
+_lwt_CompareCrossingTargets(const void *a, const void *b)
+{
+	const LWT_CrossingTarget *p = a, *q = b;
+	if (p->distance != q->distance)
+		return p->distance < q->distance ? -1 : 1;
+	if (p->pt.x != q->pt.x)
+		return p->pt.x < q->pt.x ? -1 : 1;
+	return (p->pt.y > q->pt.y) - (p->pt.y < q->pt.y);
+}
+
+/* Hold one rounded ordinate fixed and solve for the other on the
+ * segment. The grids along X and Y can be many ulps apart. Interpolate
+ * from the nearer end, breaking ties the same way for a reversed edge. */
+static size_t
+_lwt_CrossingTargets(const POINT2D *p, const POINTARRAY *pa, LWT_CrossingTarget *out)
+{
+	uint32_t seg = ptarray_closest_segment_2d(pa, p, NULL);
+	const POINT2D *a = getPoint2d_cp(pa, seg), *b = getPoint2d_cp(pa, seg + 1);
+	double da = distance2d_pt_pt(p, a), db = distance2d_pt_pt(p, b);
+	if (da > db || (da == db && (a->x > b->x || (a->x == b->x && a->y > b->y))))
+	{
+		const POINT2D *tmp = a;
+		a = b;
+		b = tmp;
+	}
+	size_t n = 0;
+	if (a->y != b->y && p->y >= FP_MIN(a->y, b->y) && p->y <= FP_MAX(a->y, b->y))
+	{
+		double x = fma((p->y - a->y) / (b->y - a->y), b->x - a->x, a->x);
+		if (isfinite(x))
+			out[n++] = (LWT_CrossingTarget){{x, p->y}, fabs(x - p->x)};
+	}
+	if (a->x != b->x && p->x >= FP_MIN(a->x, b->x) && p->x <= FP_MAX(a->x, b->x))
+	{
+		double y = fma((p->x - a->x) / (b->x - a->x), b->y - a->y, a->y);
+		if (isfinite(y))
+			out[n++] = (LWT_CrossingTarget){{p->x, y}, fabs(y - p->y)};
+	}
+	return n;
+}
+
+/**
+ * Find a safe representation of an isolated proper crossing, without
+ * changing topology. First try the complete co-snap. If its participants
+ * lie on opposite sides of a node, split just the crossed segment, treating
+ * every other edge as a stationary neighbour. Never do this for a joint
+ * contact or a caller-supplied point.
+ */
+static bool
+_lwt_TryCrossingTargets(LWT_TOPOLOGY *topo,
+			LWT_ISO_EDGE *edges,
+			uint64_t num,
+			LWPOINT *target,
+			double tol,
+			const LWT_SnapContext *snap,
+			LWT_COSNAP_PLAN *plan)
+{
+	const POINT2D *source = &snap->crossing->coord;
+	if (num > (LW_MAX_ALLOC_SIZE / sizeof(LWT_CrossingTarget) - 1) / 2)
+		return false;
+	LWT_ISO_EDGE *crossed = NULL;
+	uint32_t seg;
+	if (_lwt_FetchContactEdge(topo, snap->crossing, snap->history, true, &crossed, &seg) <= 0)
+		return false;
+	LWT_ISO_EDGE *primary = NULL;
+	for (uint64_t i = 0; i < num; ++i)
+	{
+		if (edges[i].edge_id == crossed->edge_id &&
+		    ptarray_closest_segment_2d(edges[i].geom->points, source, NULL) == seg)
+			primary = &edges[i];
+	}
+	_lwt_release_edges(crossed, 1);
+	if (!primary)
+		return false;
+
+	/* Always use the leaf containing this contact as the primary,
+	 * irrespective of equal-distance ties between participants. */
+	LWT_ISO_EDGE saved_primary = edges[0];
+	edges[0] = *primary;
+	*primary = saved_primary;
+	LWT_CrossingTarget *candidates = lwalloc((1 + 2 * num) * sizeof(*candidates));
+	size_t count = 1;
+	candidates[0] = (LWT_CrossingTarget){*source, 0};
+	for (uint64_t i = 0; i < num; ++i)
+		count += _lwt_CrossingTargets(source, edges[i].geom->points, candidates + count);
+	qsort(candidates, count, sizeof(*candidates), _lwt_CompareCrossingTargets);
+
+	POINT4D saved;
+	getPoint4d_p(target->point, 0, &saved);
+	bool interrupted = false;
+	for (uint64_t nmove = num; nmove && !interrupted; nmove = nmove > 1 ? 1 : 0)
+	{
+		for (size_t i = 0; i < count && candidates[i].distance <= tol; ++i)
+		{
+			LW_ON_INTERRUPT({
+				interrupted = true;
+				break;
+			});
+			uint32_t closest;
+			const POINT2D *p = &candidates[i].pt;
+			if ((i && p2d_same(p, &candidates[i - 1].pt)) ||
+			    ptarray_closest_segment_2d(edges[0].geom->points, p, NULL) != seg ||
+			    !_lwt_ClosestSegmentWithinToleranceExact(edges[0].geom->points, p, tol, &closest) ||
+			    closest != seg || !_lwt_PointWithinToleranceAllEdges(edges + 1, nmove - 1, p, tol))
+				continue;
+			POINT4D candidate = {p->x, p->y, saved.z, saved.m};
+			if (FLAGS_GET_Z(target->flags))
+				candidate.z = _lwt_InterpolateLineZ(edges[0].geom, p);
+			ptarray_set_point4d(target->point, 0, &candidate);
+			lwgeom_drop_bbox(lwpoint_as_lwgeom(target));
+			if (lwt_be_ExistsCoincidentNode(topo, target))
+				continue;
+			if (_lwt_BuildAndCheckCosnapPlan(
+				topo, edges, nmove, target, tol, false, true, false, NULL, NULL, true, NULL, plan))
+			{
+				lwfree(candidates);
+				return true;
+			}
+			_lwt_FreeCosnapPlan(plan);
+		}
+	}
+	*primary = edges[0];
+	edges[0] = saved_primary;
+	ptarray_set_point4d(target->point, 0, &saved);
+	lwgeom_drop_bbox(lwpoint_as_lwgeom(target));
+	lwfree(candidates);
+	return false;
+}
+
 static LWT_ELEMID
 _lwt_ApplyContactSplit(LWT_TOPOLOGY *topo,
 		       LWT_ISO_EDGE *oldedge,
 		       LWPOINT *snapped_node_pt,
 		       LWCOLLECTION *split_col,
-		       LWT_EdgeHistory *history)
+		       const LWT_SnapContext *snap,
+		       LWT_ISO_NODE *existing)
 {
-	if (lwt_be_ExistsCoincidentNode(topo, snapped_node_pt))
+	if (!existing && lwt_be_ExistsCoincidentNode(topo, snapped_node_pt))
 		return 0;
 
 	LWLINE *split0 = lwgeom_as_lwline(split_col->geoms[0]);
@@ -14582,7 +14890,7 @@ _lwt_ApplyContactSplit(LWT_TOPOLOGY *topo,
 						     oldedge->end_node,
 						     oldedge->geom,
 						     new_line,
-						     0,
+						     existing ? existing->node_id : 0,
 						     getPoint2d_cp(snapped_node_pt->point, 0),
 						     NULL,
 						     0,
@@ -14591,15 +14899,44 @@ _lwt_ApplyContactSplit(LWT_TOPOLOGY *topo,
 						     true,
 						     NULL,
 						     NULL);
+	if (!sweep_status && _lwt_ptarray_contains_point_robust(
+				 oldedge->geom->points, getPoint2d_cp(snapped_node_pt->point, 0), false) != LW_BOUNDARY)
+		sweep_status = _lwt_EdgeMoveWillChangeAdjacentEdges(topo, oldedge, oldedge->geom, new_line, NULL);
+	if (!sweep_status)
+		sweep_status = _lwt_HasSplitCrossingEdge(topo, split0, split1, oldedge->edge_id);
+	if (!sweep_status && existing && existing->containing_face < 0)
+	{
+		/* Connect the halves into the existing node's edge star. */
+		bool changed = false;
+		int ret = _lwt_ApplySnapEdge(topo, existing, oldedge, split_col, new_line, NULL, NULL, snap, &changed);
+		lwline_free(new_line);
+		return ret < 0 ? -1 : changed ? existing->node_id : 0;
+	}
 	lwline_free(new_line);
 	if (sweep_status)
 		return sweep_status < 0 ? -1 : 0;
+	return _lwt_ModEdgeSplitApply(topo,
+				      oldedge,
+				      snapped_node_pt,
+				      NULL,
+				      split_col,
+				      false,
+				      snap->history,
+				      NULL,
+				      existing ? existing->node_id : 0);
+}
 
-	int cross_hit = _lwt_HasSplitCrossingEdge(topo, split0, split1, oldedge->edge_id);
-	if (cross_hit != 0)
-		return cross_hit < 0 ? -1 : 0;
-
-	return _lwt_ModEdgeSplitApply(topo, oldedge, snapped_node_pt, NULL, split_col, false, history, NULL);
+/* AddNode can leave containing_face NULL even for an isolated node. */
+static int
+_lwt_NodeHasIncidentEdges(LWT_TOPOLOGY *topo, LWT_ELEMID id)
+{
+	uint64_t count = 1;
+	LWT_ISO_EDGE *edges = lwt_be_getEdgeByNode(topo, &id, &count, LWT_COL_EDGE_EDGE_ID);
+	if (count == UINT64_MAX)
+		return -1;
+	if (edges)
+		lwfree(edges);
+	return count != 0;
 }
 
 /*
@@ -14614,7 +14951,7 @@ _lwt_SplitEdgeAtContactSegment(LWT_TOPOLOGY *topo,
 			       const LWT_NodedContact *contact,
 			       double localTol,
 			       bool exact_only,
-			       LWT_EdgeHistory *history,
+			       const LWT_SnapContext *snap,
 			       int *num_new_edges,
 			       bool *changed)
 {
@@ -14626,12 +14963,12 @@ _lwt_SplitEdgeAtContactSegment(LWT_TOPOLOGY *topo,
 	LWPOINT *node_pt;
 	uint64_t nnear = 0;
 
-	fetch_ret = _lwt_FetchContactEdge(topo, contact, history, &oldedge, &target_seg);
+	fetch_ret = _lwt_FetchContactEdge(topo, contact, snap->history, false, &oldedge, &target_seg);
 	if (fetch_ret <= 0)
 		return fetch_ret < 0 ? -1 : 0;
 
-	/* A neighbouring edge is within the repair radius. Accept just the
-	 * specified crossing, with no displacement on either input. */
+	/* A neighbouring edge is within the repair radius. Split only
+	 * if this contact lies exactly on the current stored segment. */
 	if (exact_only)
 	{
 		const POINTARRAY *pa = oldedge->geom->points;
@@ -14655,8 +14992,7 @@ _lwt_SplitEdgeAtContactSegment(LWT_TOPOLOGY *topo,
 	 * non-incident to oldedge, or an endpoint of target_seg itself; ignore
 	 * oldedge's remote endpoint if a non-adjacent segment passes near it.
 	 */
-	LWT_ISO_NODE *nodes = lwt_be_getNodeWithinDistance2D(
-	    topo, node_pt, localTol, &nnear, LWT_COL_NODE_NODE_ID | LWT_COL_NODE_GEOM, 0);
+	LWT_ISO_NODE *nodes = lwt_be_getNodeWithinDistance2D(topo, node_pt, localTol, &nnear, LWT_COL_NODE_ALL, 0);
 	lwpoint_free(node_pt);
 	if (nnear == UINT64_MAX)
 	{
@@ -14667,6 +15003,7 @@ _lwt_SplitEdgeAtContactSegment(LWT_TOPOLOGY *topo,
 		return -1;
 	}
 	bool defer = false;
+	LWT_ISO_NODE *existing = NULL;
 	for (uint64_t ni = 0; ni < nnear && nodes && !defer; ni++)
 	{
 		LWT_ELEMID nnid = nodes[ni].node_id;
@@ -14674,25 +15011,66 @@ _lwt_SplitEdgeAtContactSegment(LWT_TOPOLOGY *topo,
 		    (nnid == oldedge->start_node && target_seg == 0) ||
 		    (nnid == oldedge->end_node && target_seg + 1 == oldedge->geom->points->npoints - 1);
 		bool coincident = nodes[ni].geom && p2d_same(getPoint2d_cp(nodes[ni].geom->point, 0), &contact->coord);
+		if (contact->preserve_xy && coincident && nnear == 1)
+		{
+			if (at_target_seg_end)
+			{
+				_lwt_release_nodes(nodes, nnear);
+				_lwt_release_edges(oldedge, 1);
+				return nnid;
+			}
+			/* Reuse the node only at the specified XY. An isolated node
+			 * must belong to an incident face of the edge being split. */
+			int incident = nodes[ni].containing_face < 0 ? _lwt_NodeHasIncidentEdges(topo, nnid) : 0;
+			if (!incident && nodes[ni].containing_face < 0)
+				nodes[ni].containing_face = lwt_GetFaceContainingPoint(topo, nodes[ni].geom);
+			LWT_ELEMID face = nodes[ni].containing_face;
+			if (incident < 0 || (!incident && face < 0))
+			{
+				_lwt_release_nodes(nodes, nnear);
+				_lwt_release_edges(oldedge, 1);
+				if (incident < 0)
+					PGTOPO_BE_ERROR();
+				return -1;
+			}
+			if ((incident && snap->split_faces) ||
+			    (!incident && (face == oldedge->face_left || face == oldedge->face_right)))
+			{
+				existing = &nodes[ni];
+				continue;
+			}
+		}
 		if (coincident || (nnid != oldedge->start_node && nnid != oldedge->end_node) || at_target_seg_end)
 			defer = true;
 	}
-	if (nodes)
-		_lwt_release_nodes(nodes, nnear);
 	LWT_ELEMID new_nid = 0;
 	LWPOINT *snapped_node_pt = NULL;
 	if (!defer)
 	{
-		LWCOLLECTION *split_col =
-		    _lwt_SplitLineAtSegmentPoint(oldedge->geom, &pt4d, target_seg, localTol, &snapped_node_pt);
+		LWCOLLECTION *split_col = _lwt_SplitLineAtSegmentPoint(
+		    oldedge->geom,
+		    &pt4d,
+		    target_seg,
+		    localTol,
+		    contact->preserve_xy ? _lwt_minToleranceDouble(FP_MAX(fabs(pt4d.x), fabs(pt4d.y))) : 0,
+		    &snapped_node_pt);
 		if (split_col)
 		{
+			if (existing)
+				_lwt_SetSplitNode(split_col, existing->geom);
 			if (!exact_only || P2D_SAME_STRICT(&contact->coord, getPoint2d_cp(snapped_node_pt->point, 0)))
-				new_nid = _lwt_ApplyContactSplit(topo, oldedge, snapped_node_pt, split_col, history);
+				new_nid = _lwt_ApplyContactSplit(topo,
+								 oldedge,
+								 existing ? existing->geom : snapped_node_pt,
+								 split_col,
+								 snap,
+								 existing);
 			lwpoint_free(snapped_node_pt);
 			lwcollection_free(split_col);
 		}
 	}
+	if (nodes)
+		_lwt_release_nodes(nodes, nnear);
 	if (new_nid > 0)
 	{
 		if (num_new_edges)
@@ -14730,7 +15108,7 @@ _lwt_EnsureContactEdgeSplitAtNode(LWT_TOPOLOGY *topo,
 	if (node_id <= 0 || !contact || !contact->is_proper_cross || contact->edge_id <= 0)
 		return 0;
 
-	ret = _lwt_FetchContactEdge(topo, contact, snap->history, &edge, &seg);
+	ret = _lwt_FetchContactEdge(topo, contact, snap->history, false, &edge, &seg);
 	if (ret <= 0)
 		return ret;
 	if (edge->start_node == node_id || edge->end_node == node_id)
@@ -15918,6 +16296,7 @@ _lwt_ResplitAgainstTopology(LWT_TOPOLOGY *topo,
 			    LWLINE *edge,
 			    const LWT_ELEMID nid[2],
 			    const double repairTol[2],
+			    bool preserve_crossings,
 			    const LWT_SnapContext *snap,
 			    uint64_t topo_rev,
 			    GBOX *edited_box,
@@ -15965,7 +16344,7 @@ _lwt_ResplitAgainstTopology(LWT_TOPOLOGY *topo,
 		bool err = false;
 		if (ncross > 0)
 		{
-			LWT_NodedResult nr = {0};
+			LWT_NodedResult nr = {.preserve_crossings = preserve_crossings};
 			bool micro_split[2] = {false, false};
 			bool topology_changed = false;
 
@@ -16045,7 +16424,7 @@ _lwt_ResplitAgainstTopology(LWT_TOPOLOGY *topo,
 						continue;
 
 					LWT_ELEMID node = _lwt_SplitEdgeAtContactSegment(
-					    topo, contact, 0.0, false, snap->history, num_new_edges, &topology_changed);
+					    topo, contact, 0.0, false, snap, num_new_edges, &topology_changed);
 					err = node < 0;
 					if (topology_changed)
 						contact->resolved_node = node;
@@ -16442,7 +16821,7 @@ _lwt_AddLineEdge_split(LWT_TOPOLOGY *topo,
 			LWT_ELEMID resolved_nid = seen_nid;
 			bool multi_edge_cluster = false;
 			bool exact_contact = false;
-			if (!resolved_nid)
+			if (!resolved_nid && !head->preserve_xy)
 			{
 				uint64_t ncluster = 0;
 				LWPOINT *probe = lwline_get_lwpoint(edge, endpoints[end]);
@@ -16459,16 +16838,16 @@ _lwt_AddLineEdge_split(LWT_TOPOLOGY *topo,
 				}
 				if (ncluster > 1)
 				{
-					/* A single exactly representable proper crossing has its own
-					 * contact, even if another edge is within the repair radius.
-					 * Check the current target segment again after resolving its
-					 * history. Keep rounded and joint contacts on the co-snap path. */
+					/* At explicit zero, a rounded proper crossing can
+					 * still be exact on the stored edge alone. Check
+					 * that segment after resolving its split history. */
 					exact_contact =
 					    head->is_proper_cross && head->next_same_pt < 0 &&
 					    P2D_SAME_STRICT(&head->coord, pt) &&
-					    lwt_pt_on_segment_exact(getPoint2d_cp(inputPoints, segment[end] - 1),
-								    getPoint2d_cp(inputPoints, segment[end]),
-								    pt);
+					    (inputTol == 0.0 ||
+					     lwt_pt_on_segment_exact(getPoint2d_cp(inputPoints, segment[end] - 1),
+								     getPoint2d_cp(inputPoints, segment[end]),
+								     pt));
 					multi_edge_cluster = !exact_contact;
 				}
 			}
@@ -16492,7 +16871,7 @@ _lwt_AddLineEdge_split(LWT_TOPOLOGY *topo,
 					    c,
 					    (keep_distinct || exact_contact) ? 0.0 : localTol[end],
 					    exact_contact,
-					    snap->history,
+					    snap,
 					    &rsplits,
 					    &rchanged);
 					if (rnid < 0)
@@ -16529,6 +16908,11 @@ _lwt_AddLineEdge_split(LWT_TOPOLOGY *topo,
 				}
 			}
 
+			if (!err_ret && head->preserve_xy && !resolved_nid)
+			{
+				lwerror("Could not separate crossings on edge %" LWTFMT_ELEMID, head->edge_id);
+				err_ret = -1;
+			}
 			if (err_ret < 0)
 			{
 				res.edge_id = -1;
@@ -16582,6 +16966,10 @@ _lwt_AddLineEdge_split(LWT_TOPOLOGY *topo,
 		mm = 0;
 		pointSplitEdges = 0;
 		nid[end] = 0;
+		LWT_SnapContext endpoint = *snap;
+		if (!exactNodeSnap[end] && cidx >= 0 && queue && queue->contacts[cidx].is_proper_cross &&
+		    queue->contacts[cidx].next_same_pt < 0 && p2d_same(pt, &queue->contacts[cidx].coord))
+			endpoint.crossing = &queue->contacts[cidx];
 		if (!keep_distinct && edgeTol[end] > localTol[end])
 			nid[end] = _lwt_AddCrossingPoint(topo,
 							 inputPoints,
@@ -16590,7 +16978,7 @@ _lwt_AddLineEdge_split(LWT_TOPOLOGY *topo,
 							 point,
 							 localTol[end],
 							 edgeTol[end],
-							 snap,
+							 &endpoint,
 							 &mm,
 							 &pointSplitEdges,
 							 &crossingChanged);
@@ -16600,7 +16988,6 @@ _lwt_AddLineEdge_split(LWT_TOPOLOGY *topo,
 			/* A line endpoint (including one already projected during overlay)
 			 * may attach to the nearest edge. Proximity alone does not make
 			 * other edges participants in this split. */
-			LWT_SnapContext endpoint = *snap;
 			endpoint.nearest_only = cidx < 0;
 			nid[end] = _lwt_AddPoint(
 			    topo, point, nodeTol, localTol[end], &endpoint, false, NULL, &mm, &pointSplitEdges);
@@ -16771,6 +17158,7 @@ _lwt_AddLineEdge_split(LWT_TOPOLOGY *topo,
 							  edge,
 							  nid,
 							  repairTol,
+							  inputTol == 0.0,
 							  snap,
 							  topo_rev,
 							  edited_box,
@@ -17152,7 +17540,9 @@ typedef struct
 	LWT_ELEMID edge_id;
 	uint32_t edge_node_idx;
 	uint32_t edge_seg;
-	bool is_proper_cross;
+	const POINTARRAY *crossed; /* Borrowed. NULL for a touch or overlap. */
+	double alternate;          /* Other rounding of the dominant ordinate for a proper crossing. */
+	bool preserve_xy;
 } lwt_exact_split;
 
 typedef struct
@@ -17705,6 +18095,78 @@ _lwt_compare_exact_split(const void *a, const void *b)
 	return mpq_cmp(sa->t, sb->t);
 }
 
+/* Two cuts can be well separated along the input, yet each be
+ * within the repair radius of the other stored segment. Avoid pulling
+ * disjoint segments together. Keep the ordinary co-snap for offsets
+ * below the resolution of the input segment (#5722). */
+static bool
+_lwt_distinct_crossings(const POINTARRAY *pa, const lwt_exact_split *a, const lwt_exact_split *b)
+{
+	if (!a->crossed || !b->crossed || a->edge_id == b->edge_id || mpq_equal(a->t, b->t))
+		return false;
+	const POINT2D *p = getPoint2d_cp(pa, a->seg), *q = getPoint2d_cp(pa, a->seg + 1);
+	if (distance2d_pt_pt(&a->pt, &b->pt) <= DBL_EPSILON * distance2d_pt_pt(p, q))
+		return false;
+	const POINT2D *a0 = getPoint2d_cp(a->crossed, a->edge_seg), *a1 = getPoint2d_cp(a->crossed, a->edge_seg + 1);
+	const POINT2D *b0 = getPoint2d_cp(b->crossed, b->edge_seg), *b1 = getPoint2d_cp(b->crossed, b->edge_seg + 1);
+	double tol = _lwt_AddLineEndpointRepairTol(&a->pt, &b->pt, 0, false);
+	POINT2D unused;
+	return distance2d_sqr_pt_seg(&a->pt, b0, b1) < tol * tol && distance2d_sqr_pt_seg(&b->pt, a0, a1) < tol * tol &&
+	       lwt_segment_intersection_exact(a0, a1, b0, b1, &unused) == LWSEG_INTERSECT_NONE;
+}
+
+/* Distinct cuts through a thin face can round to the same XY. In exact
+ * parameter order choose the outer bracketing doubles, without passing
+ * another cut. At most one more event fits at the original point. */
+static void
+_lwt_separate_crossings(const POINTARRAY *pa, lwt_exact_split *splits, size_t count)
+{
+	lwt_exact_split *previous = NULL;
+	for (size_t i = 0; i < count;)
+	{
+		lwt_exact_split *a = &splits[i++];
+		while (i < count && splits[i].seg == a->seg && p2d_same(&a->pt, &splits[i].pt))
+			++i;
+		lwt_exact_split *b = &splits[i - 1];
+		if (a == b)
+		{
+			if (previous && previous->seg == a->seg && _lwt_distinct_crossings(pa, previous, a))
+				previous->preserve_xy = a->preserve_xy = true;
+			previous = a;
+			continue;
+		}
+		previous = NULL;
+		if (b - a > 2 || !a->crossed || !b->crossed || a->edge_id == b->edge_id || mpq_equal(a->t, b->t))
+			continue;
+		if (b - a == 2 && (!a[1].crossed || a[1].edge_id == a->edge_id || a[1].edge_id == b->edge_id ||
+				   mpq_equal(a[1].t, a->t) || mpq_equal(a[1].t, b->t)))
+			continue;
+		const POINT2D *p0 = getPoint2d_cp(pa, a->seg), *p1 = getPoint2d_cp(pa, a->seg + 1);
+		const POINT2D *prev = a > splits && a[-1].seg == a->seg ? &a[-1].pt : p0;
+		const POINT2D *next = i < count && b[1].seg == a->seg ? &b[1].pt : p1;
+		bool x = fabs(p1->x - p0->x) >= fabs(p1->y - p0->y);
+		bool increasing = x ? p0->x < p1->x : p0->y < p1->y;
+		double start = x ? prev->x : prev->y, end = x ? next->x : next->y;
+		double *first = x ? &a->pt.x : &a->pt.y, *last = x ? &b->pt.x : &b->pt.y;
+		double first_cut = increasing ? FP_MIN(*first, a->alternate) : FP_MAX(*first, a->alternate);
+		double last_cut = increasing ? FP_MAX(*last, b->alternate) : FP_MIN(*last, b->alternate);
+		if (increasing ? !(start <= first_cut && first_cut < last_cut && last_cut <= end)
+			       : !(start >= first_cut && first_cut > last_cut && last_cut >= end))
+			continue;
+		/* A cut can share XY with a fixed touch at an existing node. */
+		if ((start == first_cut &&
+		     (prev == p0 || a[-1].crossed || (x ? prev->y != a->pt.y : prev->x != a->pt.x))) ||
+		    (end == last_cut && (next == p1 || b[1].crossed || (x ? next->y != b->pt.y : next->x != b->pt.x))))
+			continue;
+		if (b - a == 2 && (first_cut == *first || last_cut == *last))
+			continue;
+		*first = first_cut;
+		*last = last_cut;
+		for (lwt_exact_split *cut = a; cut <= b; ++cut)
+			cut->preserve_xy = true;
+	}
+}
+
 static int
 _lwt_compare_edge_seg_pair(const void *a, const void *b)
 {
@@ -17732,7 +18194,7 @@ _lwt_push_exact_split(lwt_exact_split **splits,
 		      LWT_ELEMID edge_id,
 		      uint32_t edge_node_idx,
 		      uint32_t edge_seg,
-		      bool is_proper_cross)
+		      const POINTARRAY *crossed)
 {
 	if (*nsplits == *cap)
 	{
@@ -17749,7 +18211,8 @@ _lwt_push_exact_split(lwt_exact_split **splits,
 	sp->edge_id = edge_id;
 	sp->edge_node_idx = edge_node_idx;
 	sp->edge_seg = edge_seg;
-	sp->is_proper_cross = is_proper_cross;
+	sp->crossed = crossed;
+	sp->preserve_xy = false;
 }
 
 static void
@@ -17904,7 +18367,7 @@ _lwt_handle_seg_overlap_or_point(const POINT2D *p0,
 				mpq_t t_val;
 				mpq_init(t_val);
 				_lwt_point_param_exact(p0, p1, q0, t_val);
-				_lwt_push_exact_split(splits, nsplits, splits_cap, s, t_val, q0, 0, 0, 0, false);
+				_lwt_push_exact_split(splits, nsplits, splits_cap, s, t_val, q0, 0, 0, 0, NULL);
 				mpq_clear(t_val);
 			}
 		}
@@ -17916,7 +18379,7 @@ _lwt_handle_seg_overlap_or_point(const POINT2D *p0,
 				mpq_t t_val;
 				mpq_init(t_val);
 				_lwt_point_param_exact(p0, p1, q1, t_val);
-				_lwt_push_exact_split(splits, nsplits, splits_cap, s, t_val, q1, 0, 0, 0, false);
+				_lwt_push_exact_split(splits, nsplits, splits_cap, s, t_val, q1, 0, 0, 0, NULL);
 				mpq_clear(t_val);
 			}
 		}
@@ -17929,7 +18392,7 @@ _lwt_handle_seg_overlap_or_point(const POINT2D *p0,
 		mpq_t t_val;
 		mpq_init(t_val);
 		_lwt_point_param_exact(p0, p1, ipoint, t_val);
-		_lwt_push_exact_split(splits, nsplits, splits_cap, s, t_val, ipoint, 0, 0, 0, false);
+		_lwt_push_exact_split(splits, nsplits, splits_cap, s, t_val, ipoint, 0, 0, 0, NULL);
 		mpq_clear(t_val);
 	}
 	else
@@ -17948,7 +18411,8 @@ _lwt_AttachContactToSlot(LWT_NodedResult *nr,
 			 uint32_t edge_node_idx,
 			 uint32_t edge_seg,
 			 const POINT2D *coord,
-			 bool is_proper_cross)
+			 bool is_proper_cross,
+			 bool preserve_xy)
 {
 	int32_t cidx;
 	if (!nr || !is_proper_cross || edge_id <= 0)
@@ -17956,6 +18420,8 @@ _lwt_AttachContactToSlot(LWT_NodedResult *nr,
 	cidx = _lwt_NodedResultAddContact(nr, input_seg, edge_id, edge_node_idx, edge_seg, coord, is_proper_cross);
 	if (cidx < 0)
 		return;
+	nr->contacts[cidx].preserve_xy = preserve_xy;
+	nr->contacts[cidx].keep_distinct = preserve_xy;
 	if (*slot < 0)
 		*slot = cidx;
 	else
@@ -18246,12 +18712,14 @@ _lwt_node_comp_with_edges_ex(const LWLINE *comp,
 								 enode_idx,
 								 cross_segs[ci].seg,
 								 &ipoint,
-								 true);
+								 true,
+								 false);
 					if (vertex > 0 && vertex + 1 < npts)
 						split_vertex[vertex] = true;
 				}
 				else
 				{
+					const LWLINE *crossed = lwgeom_as_lwline(edges[cross_segs[ci].ei]);
 					_lwt_push_exact_split(&splits,
 							      &nsplits,
 							      &splits_cap,
@@ -18261,7 +18729,10 @@ _lwt_node_comp_with_edges_ex(const LWLINE *comp,
 							      eid,
 							      enode_idx,
 							      cross_segs[ci].seg,
-							      true);
+							      crossed->points);
+					splits[nsplits - 1].alternate = fabs(p1->x - p0->x) >= fabs(p1->y - p0->y)
+									    ? (ipoint.x == x_lo ? x_hi : x_lo)
+									    : (ipoint.y == y_lo ? y_hi : y_lo);
 				}
 			}
 			mpq_clear(t_val);
@@ -18324,7 +18795,11 @@ _lwt_node_comp_with_edges_ex(const LWLINE *comp,
 	}
 
 	if (nsplits > 1)
+	{
 		qsort(splits, nsplits, sizeof(lwt_exact_split), _lwt_compare_exact_split);
+		if (nr && nr->preserve_crossings)
+			_lwt_separate_crossings(pa, splits, nsplits);
+	}
 
 	cur = ptarray_construct_empty(hasz, hasm, 0);
 	getPoint4d_p(pa, 0, &p4);
@@ -18360,7 +18835,8 @@ _lwt_node_comp_with_edges_ex(const LWLINE *comp,
 							 sp->edge_node_idx,
 							 sp->edge_seg,
 							 sp_pt,
-							 sp->is_proper_cross);
+							 !!sp->crossed,
+							 sp->preserve_xy);
 				cur_start_cidx = *slot;
 				if (old_slot < 0 && cur_start_cidx >= 0 && nr && nr->npieces > 0 &&
 				    (!at_vertex || prev_ended_at_vertex))
@@ -18376,7 +18852,8 @@ _lwt_node_comp_with_edges_ex(const LWLINE *comp,
 							 sp->edge_node_idx,
 							 sp->edge_seg,
 							 sp_pt,
-							 sp->is_proper_cross);
+							 !!sp->crossed,
+							 sp->preserve_xy);
 				continue;
 			}
 
@@ -18388,7 +18865,8 @@ _lwt_node_comp_with_edges_ex(const LWLINE *comp,
 						 sp->edge_node_idx,
 						 sp->edge_seg,
 						 sp_pt,
-						 sp->is_proper_cross);
+						 !!sp->crossed,
+						 sp->preserve_xy);
 
 			POINT4D mid;
 			mid.x = sp_pt->x;
@@ -18945,14 +19423,7 @@ _lwt_CanStageSnappedEdge(LWT_TOPOLOGY *topo,
 	if (res != 0)
 		return res < 0 ? -1 : 0;
 
-	res = _lwt_EdgeMoveWillChangeAdjacentEdges(topo,
-						   edge_id,
-						   edgeinfo->start_node,
-						   edgeinfo->end_node,
-						   edgeinfo->face_left,
-						   edgeinfo->face_right,
-						   edgeline,
-						   snappedline);
+	res = _lwt_EdgeMoveWillChangeAdjacentEdges(topo, edgeinfo, edgeline, snappedline, NULL);
 	if (res != 0)
 		return res < 0 ? -1 : 0;
 
@@ -19707,12 +20178,8 @@ _lwt_AddLine(LWT_TOPOLOGY *topo,
 				continue;
 			if (node->containing_face == -1)
 			{
-				/* AddNode can leave containing_face NULL even for an
-				 * isolated node. Check incidence before skipping it. */
-				uint64_t nedges = 1;
-				LWT_ISO_EDGE *incident =
-				    lwt_be_getEdgeByNode(topo, &node->node_id, &nedges, LWT_COL_EDGE_EDGE_ID);
-				if (nedges == UINT64_MAX)
+				int incident = _lwt_NodeHasIncidentEdges(topo, node->node_id);
+				if (incident < 0)
 				{
 					if (connected)
 						lwfree(connected);
@@ -19723,8 +20190,6 @@ _lwt_AddLine(LWT_TOPOLOGY *topo,
 					return NULL;
 				}
 				if (incident)
-					lwfree(incident);
-				if (nedges)
 					continue;
 			}
 			if (!sorted)
@@ -20072,6 +20537,7 @@ _lwt_AddLine(LWT_TOPOLOGY *topo,
 		LWDEBUGF(1, "Line intersects %d edges", load.state.nearbyedgecount);
 		for (int ei = 0; ei < load.state.nearbyedgecount; ei++)
 			nearby_ids[ei] = load.state.nearby_edges[ei]->edge_id;
+		load.init_nr.preserve_crossings = input_tol_was_zero;
 		_lwt_node_line_with_edges_ex(load.noded,
 					     load.state.nearby,
 					     load.state.nearbyedgecount,

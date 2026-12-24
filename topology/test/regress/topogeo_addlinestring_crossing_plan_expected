@@ -1,0 +1,20 @@
+short edge|f|t|t
+short edge|t|t|t
+node motion|f|t|t
+node motion|t|t|t
+tilted|f|t|t|3|10|2|0
+tilted|t|t|t|3|10|2|0
+thin face|f|t|t|3|6|2|2
+thin face|t|t|t|3|6|2|2
+occupied cut|f|t|t|3|6|2|2
+occupied cut|t|t|t|3|6|2|2
+incident cut|f|t|t|3|7|1|2
+incident cut|t|t|t|3|7|1|2
+spokes|f|t|t|4|9|3|2
+spokes|t|t|t|4|9|3|2
+disjoint|8|t
+oblique|8|t
+shared start|8|t
+grid|2|t|t|0
+ERROR:  _lwt_SnapEdgeMotionIsInvalid: snapping edge 2 to new node moves it past node 3
+guard|5|2|0
