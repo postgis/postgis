@@ -3950,55 +3950,32 @@ rt_raster_burn_pixel_bands(const rt_burn_band *targets,
 
 	for (uint32_t b = 0; b < nvals; b++)
 	{
-		double cur = 0.0;
-		bool cur_nodata = false;
+		const bool set_nodata = val_is_null[b];
+		const bool blend = !set_nodata && alpha < 1.0;
+		double value;
 
-		if (val_is_null[b])
+		if (set_nodata && (alpha < 0.5 || !targets[b].hasnodata))
+			continue;
+
+		value = set_nodata ? targets[b].nodataval : vals[b];
+		if (blend || (keep_nodata && targets[b].hasnodata))
 		{
-			if (alpha < 0.5 || !targets[b].hasnodata)
+			double cur = 0.0;
+			bool cur_nodata = false;
+
+			if (!rt_band_get_pixel(targets[b].band, rx, ry, &cur, &cur_nodata))
+				return false;
+			if (cur_nodata && keep_nodata)
 				continue;
-			if (keep_nodata)
+			/* A valid source replaces NODATA without blending or rounding. */
+			if (blend && !cur_nodata)
 			{
-				if (!rt_band_get_pixel(targets[b].band, rx, ry, &cur, &cur_nodata))
-					return false;
-				if (cur_nodata)
-					continue;
+				double blended = cur * (1.0 - alpha) + value * alpha;
+				value = targets[b].is_int ? round(blended) : blended;
 			}
-			if (!rt_band_set_pixel(targets[b].band, rx, ry, targets[b].nodataval, NULL))
-				return false;
-			continue;
 		}
-
-		if (alpha >= 1.0 && (!keep_nodata || !targets[b].hasnodata))
-		{
-			if (!rt_band_set_pixel(targets[b].band, rx, ry, vals[b], NULL))
-				return false;
-			continue;
-		}
-
-		if (!rt_band_get_pixel(targets[b].band, rx, ry, &cur, &cur_nodata))
+		if (!rt_band_set_pixel(targets[b].band, rx, ry, value, NULL))
 			return false;
-
-		if (cur_nodata)
-		{
-			if (keep_nodata)
-				continue;
-			/* Overwrite NODATA directly instead of blending against the sentinel value. */
-			if (!rt_band_set_pixel(targets[b].band, rx, ry, vals[b], NULL))
-				return false;
-			continue;
-		}
-
-		{
-			double out_val = vals[b];
-			if (alpha < 1.0)
-			{
-				double blended = cur * (1.0 - alpha) + vals[b] * alpha;
-				out_val = targets[b].is_int ? round(blended) : blended;
-			}
-			if (!rt_band_set_pixel(targets[b].band, rx, ry, out_val, NULL))
-				return false;
-		}
 	}
 	return true;
 }

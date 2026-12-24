@@ -2173,10 +2173,7 @@ rt_raster_iterator(rt_iterator itrset,
 					if (!_rti_read_mask_window(_param, mask, x, y))
 					{
 						rterror("Could not read masked neighborhood");
-						_rti_iterator_arg_destroy(_param);
-						rt_band_destroy(rtnband);
-						rt_raster_destroy(rtnrast);
-						return false;
+						return _rti_iterator_fail(_param, rtnband, rtnrast, NULL);
 					}
 					continue;
 				}
@@ -2203,12 +2200,7 @@ rt_raster_iterator(rt_iterator itrset,
 					if (!rt_band_get_pixel(_param->band.rtband[i], x, y, &value, &isnodata))
 					{
 						rterror("Could not get the pixel value of band");
-
-						_rti_iterator_arg_destroy(_param);
-						rt_band_destroy(rtnband);
-						rt_raster_destroy(rtnrast);
-
-						return false;
+						return _rti_iterator_fail(_param, rtnband, rtnrast, NULL);
 					}
 					inextent = 1;
 				}
@@ -2250,12 +2242,7 @@ rt_raster_iterator(rt_iterator itrset,
 				if (npixels == NULL)
 				{
 					rterror("Could not reallocate memory for neighborhood");
-
-					_rti_iterator_arg_destroy(_param);
-					rt_band_destroy(rtnband);
-					rt_raster_destroy(rtnrast);
-
-					return false;
+					return _rti_iterator_fail(_param, rtnband, rtnrast, NULL);
 				}
 
 				npixels[pixel_count - 1].x = x;
@@ -2280,12 +2267,7 @@ rt_raster_iterator(rt_iterator itrset,
 				if (!success)
 				{
 					rterror("Could not create 2D array of neighborhood");
-
-					_rti_iterator_arg_destroy(_param);
-					rt_band_destroy(rtnband);
-					rt_raster_destroy(rtnrast);
-
-					return false;
+					return _rti_iterator_fail(_param, rtnband, rtnrast, NULL);
 				}
 			}
 
@@ -2304,12 +2286,7 @@ rt_raster_iterator(rt_iterator itrset,
 			if (callback_result == 0)
 			{
 				rterror("Callback function returned an error");
-
-				_rti_iterator_arg_destroy(_param);
-				rt_band_destroy(rtnband);
-				rt_raster_destroy(rtnrast);
-
-				return false;
+				return _rti_iterator_fail(_param, rtnband, rtnrast, NULL);
 			}
 
 			/* burn value to pixel */
@@ -2359,12 +2336,7 @@ rt_raster_iterator(rt_iterator itrset,
 			if (!set_pixel_success)
 			{
 				rterror("Could not set pixel value");
-
-				_rti_iterator_arg_destroy(_param);
-				rt_band_destroy(rtnband);
-				rt_raster_destroy(rtnrast);
-
-				return false;
+				return _rti_iterator_fail(_param, rtnband, rtnrast, NULL);
 			}
 		}
 	}
@@ -2474,6 +2446,10 @@ _rti_colormap_arg_destroy(_rti_colormap_arg arg)
 
 	rtdealloc(arg);
 }
+
+static void
+set_constant_destination(rt_reclassexpr expr, double value)
+{ expr->dst = (struct rt_reclassrange){.min = value, .max = value, .inc_min = 1, .inc_max = 1}; }
 
 /**
  * Returns a new raster with up to four 8BUI bands (RGBA) from
@@ -2643,13 +2619,7 @@ rt_raster_colormap(rt_raster raster, int nband, rt_colormap colormap)
 			arg->expr[k]->src.exc_min = 0;
 			arg->expr[k]->src.exc_max = 0;
 
-			arg->expr[k]->dst.min = arg->nodataentry->color[i];
-			arg->expr[k]->dst.max = arg->nodataentry->color[i];
-
-			arg->expr[k]->dst.inc_min = 1;
-			arg->expr[k]->dst.inc_max = 1;
-			arg->expr[k]->dst.exc_min = 0;
-			arg->expr[k]->dst.exc_max = 0;
+			set_constant_destination(arg->expr[k], arg->nodataentry->color[i]);
 
 			RASTER_DEBUGF(4,
 				      "NODATA expr[%d]->src (min, max, in, ix, en, ex) = (%f, %f, %d, %d, %d, %d)",
@@ -2734,13 +2704,7 @@ rt_raster_colormap(rt_raster raster, int nband, rt_colormap colormap)
 					arg->expr[k]->src.exc_max = 1;
 				}
 
-				arg->expr[k]->dst.min = colormap->entry[arg->pos[j]].color[i];
-				arg->expr[k]->dst.inc_min = 1;
-				arg->expr[k]->dst.exc_min = 0;
-
-				arg->expr[k]->dst.max = colormap->entry[arg->pos[j]].color[i];
-				arg->expr[k]->dst.inc_max = 1;
-				arg->expr[k]->dst.exc_max = 0;
+				set_constant_destination(arg->expr[k], colormap->entry[arg->pos[j]].color[i]);
 			}
 			else if (colormap->method == CM_EXACT)
 			{
@@ -2752,13 +2716,7 @@ rt_raster_colormap(rt_raster raster, int nband, rt_colormap colormap)
 				arg->expr[k]->src.inc_max = 1;
 				arg->expr[k]->src.exc_max = 0;
 
-				arg->expr[k]->dst.min = colormap->entry[arg->pos[j]].color[i];
-				arg->expr[k]->dst.inc_min = 1;
-				arg->expr[k]->dst.exc_min = 0;
-
-				arg->expr[k]->dst.max = colormap->entry[arg->pos[j]].color[i];
-				arg->expr[k]->dst.inc_max = 1;
-				arg->expr[k]->dst.exc_max = 0;
+				set_constant_destination(arg->expr[k], colormap->entry[arg->pos[j]].color[i]);
 			}
 
 			RASTER_DEBUGF(4,
@@ -2795,13 +2753,7 @@ rt_raster_colormap(rt_raster raster, int nband, rt_colormap colormap)
 			arg->expr[k]->src.inc_max = 1;
 			arg->expr[k]->src.exc_max = 1;
 
-			arg->expr[k]->dst.min = 0;
-			arg->expr[k]->dst.inc_min = 1;
-			arg->expr[k]->dst.exc_min = 0;
-
-			arg->expr[k]->dst.max = 0;
-			arg->expr[k]->dst.inc_max = 1;
-			arg->expr[k]->dst.exc_max = 0;
+			set_constant_destination(arg->expr[k], 0);
 
 			RASTER_DEBUGF(4,
 				      "expr[%d]->src (min, max, in, ix, en, ex) = (%f, %f, %d, %d, %d, %d)",
@@ -3784,10 +3736,8 @@ _rt_canny_hysteresis(uint8_t *cls, uint16_t width, uint16_t height)
 
 struct rt_edge_detect_bufs {
 	double *vals;
-	double *smoothed;
 	double *gx;
 	double *gy;
-	double *mag;
 	uint8_t *valid;
 	uint8_t *dir;
 	uint8_t *cls;
@@ -3800,10 +3750,6 @@ rt_edge_detect_bufs_free(struct rt_edge_detect_bufs *b)
 		rtdealloc(b->cls);
 	if (b->dir)
 		rtdealloc(b->dir);
-	if (b->mag)
-		rtdealloc(b->mag);
-	if (b->smoothed)
-		rtdealloc(b->smoothed);
 	if (b->gy)
 		rtdealloc(b->gy);
 	if (b->gx)
@@ -3832,9 +3778,8 @@ _rt_band_edge_detect_work(struct rt_edge_detect_bufs *b,
 	static const int8_t dir_dx[4] = {1, 1, 0, -1};
 	static const int8_t dir_dy[4] = {0, 1, 1, 1};
 	size_t ncells = (size_t)width * height;
-	double *vals, *gx, *gy, *smoothed = NULL, *mag = NULL;
+	double *vals, *gx, *gy, *mag;
 	uint8_t *valid, *dir = NULL, *cls = NULL;
-	const double *grad_src;
 	double mag_limit = INFINITY;
 	bool any_missing = false, all_nodata = false;
 
@@ -3872,30 +3817,31 @@ _rt_band_edge_detect_work(struct rt_edge_detect_bufs *b,
 	b->gy = rtalloc(ncells * sizeof(*b->gy));
 	if (canny)
 	{
-		b->smoothed = rtalloc(ncells * sizeof(*b->smoothed));
-		b->mag = rtalloc(ncells * sizeof(*b->mag));
 		b->dir = rtalloc(ncells * sizeof(*b->dir));
 		b->cls = rtalloc(ncells * sizeof(*b->cls));
 	}
-	if (!b->gx || !b->gy || (canny && (!b->smoothed || !b->mag || !b->dir || !b->cls)))
+	if (!b->gx || !b->gy || (canny && (!b->dir || !b->cls)))
 	{
 		rterror_func("rt_band_edge_detect", "Out of memory allocating edge detection buffers");
 		return false;
 	}
 	gx = b->gx;
 	gy = b->gy;
-	smoothed = b->smoothed;
-	mag = b->mag;
 	dir = b->dir;
 	cls = b->cls;
 
-	if (canny &&
-	    !_rt_convolve_2d_centered(vals, valid, width, height, gauss_diff, 3, 3, 1.0 / 16.0, true, true, smoothed, NULL))
-		return false;
+	if (canny)
+	{
+		/* Smooth into the spare X buffer, then reuse the original samples for Gx. */
+		if (!_rt_convolve_2d_centered(
+			vals, valid, width, height, gauss_diff, 3, 3, 1.0 / 16.0, true, true, gx, NULL))
+			return false;
+		vals = gx;
+		gx = b->vals;
+	}
 
-	grad_src = canny ? smoothed : vals;
-	if (!_rt_convolve_2d_centered(grad_src, valid, width, height, sobel_x, 3, 3, 1.0, false, true, gx, overflowed) ||
-	    !_rt_convolve_2d_centered(grad_src, valid, width, height, sobel_y, 3, 3, 1.0, false, true, gy, overflowed))
+	if (!_rt_convolve_2d_centered(vals, valid, width, height, sobel_x, 3, 3, 1.0, false, true, gx, overflowed) ||
+	    !_rt_convolve_2d_centered(vals, valid, width, height, sobel_y, 3, 3, 1.0, false, true, gy, overflowed))
 		return false;
 
 	if (!canny)
@@ -3926,6 +3872,8 @@ _rt_band_edge_detect_work(struct rt_edge_detect_bufs *b,
 		return true;
 	}
 
+	/* Both gradients are complete. The smoothed samples are no longer needed. */
+	mag = vals;
 	memset(cls, 0, ncells * sizeof(*cls));
 	for (size_t i = 0; i < ncells; i++)
 	{

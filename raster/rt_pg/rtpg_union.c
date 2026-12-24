@@ -78,6 +78,17 @@ typedef enum
 	UT_RANGE
 } rtpg_union_type;
 
+/** Return the operation used for a working raster pass. */
+static rtpg_union_type
+rtpg_union_pass_type(rtpg_union_type type, uint32_t pass)
+{
+	if (type == UT_MEAN)
+		return pass == 0 ? UT_COUNT : UT_SUM;
+	if (type == UT_RANGE)
+		return pass == 0 ? UT_MIN : UT_MAX;
+	return type;
+}
+
 /* internal function translating text of UNION type to enum */
 static rtpg_union_type
 rtpg_uniontype_index_from_name(const char *cutype)
@@ -1082,8 +1093,7 @@ RASTER_union_transfn(PG_FUNCTION_ARGS)
 			iraster = NULL;
 			reuserast = 0;
 
-			/* type of union */
-			utype = iwr->bandarg[i].uniontype;
+			utype = rtpg_union_pass_type(band->uniontype, j);
 
 			/* raster flags */
 			isempty[0] = rt_raster_is_empty(working);
@@ -1133,26 +1143,6 @@ RASTER_union_transfn(PG_FUNCTION_ARGS)
 				/* Every supported pixel type can be represented by a double. */
 				band->result_pixtype = PT_64BF;
 				pixtype = PT_64BF;
-			}
-
-			/* UT_MEAN and UT_RANGE require two passes */
-			/* UT_MEAN: first for UT_COUNT and second for UT_SUM */
-			if (iwr->bandarg[i].uniontype == UT_MEAN)
-			{
-				/* first pass, UT_COUNT */
-				if (j < 1)
-					utype = UT_COUNT;
-				else
-					utype = UT_SUM;
-			}
-			/* UT_RANGE: first for UT_MIN and second for UT_MAX */
-			else if (iwr->bandarg[i].uniontype == UT_RANGE)
-			{
-				/* first pass, UT_MIN */
-				if (j < 1)
-					utype = UT_MIN;
-				else
-					utype = UT_MAX;
 			}
 
 			/* force band settings for UT_COUNT */
@@ -2422,11 +2412,7 @@ RASTER_union_combinefn(PG_FUNCTION_ARGS)
 
 		for (uint32_t j = 0; j < b1->numraster; j++)
 		{
-			rtpg_union_type utype = b1->uniontype;
-			if (b1->uniontype == UT_MEAN)
-				utype = (j == 0) ? UT_COUNT : UT_SUM;
-			else if (b1->uniontype == UT_RANGE)
-				utype = (j == 0) ? UT_MIN : UT_MAX;
+			rtpg_union_type utype = rtpg_union_pass_type(b1->uniontype, j);
 
 			rtpg_union_merge_working(itrset, b1, j, utype, b2->raster ? b2->raster[j] : NULL, b2->scaled);
 		}
@@ -2446,11 +2432,7 @@ RASTER_union_combinefn(PG_FUNCTION_ARGS)
 				rtpg_union_band_arg b1 = &state1->bandarg[i];
 				for (uint32_t j = 0; j < b1->numraster; j++)
 				{
-					rtpg_union_type utype = b1->uniontype;
-					if (b1->uniontype == UT_MEAN)
-						utype = (j == 0) ? UT_COUNT : UT_SUM;
-					else if (b1->uniontype == UT_RANGE)
-						utype = (j == 0) ? UT_MIN : UT_MAX;
+					rtpg_union_type utype = rtpg_union_pass_type(b1->uniontype, j);
 
 					rtpg_union_merge_working(itrset, b1, j, utype, placeholder, NULL);
 				}
