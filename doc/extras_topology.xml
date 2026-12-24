@@ -2644,6 +2644,98 @@ Before calling <xref linkend="DropTopoGeometryColumn"/> on a leaf shard, run
 forbids dropping an inherited column while the partition remains attached.
         </para>
     </section>
+	<section xml:id="Topology_AccessControl" xreflabel="protecting topology tables with roles and privileges">
+		<title>Protecting Topology Tables with Roles and Privileges</title>
+		<para>
+PostGIS Topology functions run with invoker privileges so SQL calls through
+SPI use the calling role's database privileges. You can protect primitive
+tables (<varname>node</varname>, <varname>edge_data</varname>, <varname>face</varname>,
+and the <varname>edge</varname> view, which carries an <literal>INSERT</literal>
+rule and <literal>COPY</literal> trigger) from accidental corruption using three
+PostgreSQL role profiles without custom wrappers or security-definer helpers:
+		</para>
+		<itemizedlist>
+			<listitem><para>
+<emphasis role="bold">Reader</emphasis>: schema <literal>USAGE</literal> on the
+topology schema plus <literal>SELECT</literal> on <varname>node</varname>,
+<varname>edge_data</varname>, <varname>edge</varname>, <varname>face</varname>,
+<varname>relation</varname>, and feature tables.
+			</para></listitem>
+			<listitem><para>
+<emphasis role="bold">Feature editor (primitive reuse only)</emphasis>: Reader
+privileges plus <literal>SELECT</literal>/<literal>INSERT</literal>/<literal>UPDATE</literal>/<literal>DELETE</literal>
+on the feature tables and <varname>relation</varname>, and <literal>USAGE</literal>
+on the layer's <varname>topogeo_s_&lt;layer_id&gt;</varname> sequence. Note
+that <varname>relation</varname> is shared across all layers in the topology,
+so table-level DML grants on <varname>relation</varname> allow modifying
+composition rows for every layer in that topology (even when the role only has
+DML on a subset of feature tables). Feature editors can assign and edit features
+via <xref linkend="CreateTopoGeom"/> and <xref linkend="toTopoGeom"/> with
+<parameter>allow_primitive_creation</parameter> set to <literal>false</literal>,
+while raw DML on primitive tables and primitive creation remain blocked.
+			</para></listitem>
+			<listitem><para>
+<emphasis role="bold">Trusted topology master</emphasis>: primitive
+<literal>SELECT</literal>/<literal>INSERT</literal>/<literal>UPDATE</literal>/<literal>DELETE</literal>
+on <varname>node</varname>, <varname>edge_data</varname>, <varname>edge</varname>,
+<varname>face</varname>, <varname>relation</varname> and <literal>USAGE</literal>
+on primitive sequences, granted to a master role that is not assigned directly
+to editing sessions. Grant that master role to <literal>NOINHERIT</literal>
+operator roles so operators must elevate explicitly; prefer
+<command>SET LOCAL ROLE</command> inside editing transactions so elevated
+privileges revert automatically at transaction end (unlike session-scoped
+<command>SET ROLE</command>, which persists past <command>COMMIT</command>).
+			</para></listitem>
+		</itemizedlist>
+		<para>
+Always withhold <literal>TRUNCATE</literal>, <literal>TRIGGER</literal>, schema
+<literal>CREATE</literal>, primitive sequence <literal>USAGE</literal>, and
+<varname>edge</varname> view write privileges from ordinary readers and feature
+editors. If PostGIS is installed outside <varname>public</varname>, also grant
+<literal>USAGE</literal> on the PostGIS schema to all participating roles. The
+example below assumes the <varname>city_data</varname> topology with layer 1
+deployed on <varname>features.land_parcels.feature</varname> (with primary-key
+sequence <varname>features.land_parcels_fid_seq</varname>):
+		</para>
+<programlisting>CREATE ROLE topo_reader NOSUPERUSER NOCREATEDB NOCREATEROLE;
+CREATE ROLE topo_editor NOSUPERUSER NOCREATEDB NOCREATEROLE;
+CREATE ROLE topo_master NOSUPERUSER NOCREATEDB NOCREATEROLE;
+CREATE ROLE topo_operator NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT;
+GRANT topo_master TO topo_operator;
+
+REVOKE ALL ON SCHEMA city_data FROM PUBLIC;
+REVOKE ALL ON ALL TABLES IN SCHEMA city_data FROM PUBLIC;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA city_data FROM PUBLIC;
+
+-- When PostGIS is installed in a non-public schema (for example, postgis):
+-- GRANT USAGE ON SCHEMA postgis TO topo_reader, topo_editor, topo_master, topo_operator;
+
+GRANT USAGE ON SCHEMA city_data, features TO topo_reader, topo_editor, topo_master;
+GRANT SELECT ON city_data.node, city_data.edge_data, city_data.edge,
+  city_data.face, city_data.relation, features.land_parcels
+  TO topo_reader, topo_editor;
+
+-- city_data.relation is shared across all layers of city_data, so these
+-- table-level grants allow DML on relation rows for other layers as well.
+GRANT SELECT, INSERT, UPDATE, DELETE ON city_data.relation, features.land_parcels
+  TO topo_editor;
+GRANT USAGE ON SEQUENCE city_data.topogeo_s_1, features.land_parcels_fid_seq
+  TO topo_editor;
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON city_data.node, city_data.edge_data,
+  city_data.edge, city_data.face, city_data.relation, features.land_parcels
+  TO topo_master;
+GRANT USAGE ON ALL SEQUENCES IN SCHEMA city_data TO topo_master;
+GRANT USAGE ON SEQUENCE features.land_parcels_fid_seq TO topo_master;</programlisting>
+		<para>
+Note that permitting arbitrary application users to create or split topology
+primitives via SQL functions while blocking raw SQL DML on primitive tables
+cannot be enforced transparently with pure SQL invoker privileges alone; grant
+<varname>topo_master</varname> to a <literal>NOINHERIT</literal> operator or
+service role and prefer explicit <command>SET LOCAL ROLE</command> inside
+trusted editing transactions.
+		</para>
+	</section>
 
 	<section xml:id="Topology_Constructors">
     <title>Topology Constructors</title><info>
