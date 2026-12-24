@@ -25,3 +25,16 @@
 541@1|t|t|t
 577@0.5|t|t|t
 589@0.5|t|t|t
+water|f|t|t|2|0
+water|t|t|t|2|0
+tie.x|LINESTRING(0 -10,-1 2)|2|0
+tie.x.rev|LINESTRING(0 -10,-1 2)|2|0
+tie.y|LINESTRING(-10 0,1 -2)|3|0
+tie.y.rev|LINESTRING(-10 0,1 -2)|3|0
+both|LINESTRING(0 -12,0 2)|3|0
+tie.end|LINESTRING(0 1,1 0)|2|0
+exact|LINESTRING(0 -1,0 0)|2|0
+on.edge|LINESTRING(-12 0,0 0)|4|0
+on.edge.rev|LINESTRING(0 0,-12 0)|4|0
+contact.z|LINESTRING Z (0 -10 17,0 2 33)|2|0
+contact.m|LINESTRING(0 -10,0 2)|3|0

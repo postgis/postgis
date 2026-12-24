@@ -139,3 +139,73 @@ $$;
 SELECT format('%s@%s', cases.seed, cases.tol), result.accepted, result.valid, result.within_tolerance
 FROM (SELECT DISTINCT seed, tol FROM partial_snap_input ORDER BY seed, tol) AS cases
 CROSS JOIN LATERAL pg_temp.partial_snap_case(cases.seed, cases.tol) AS result;
+
+-- When snapping to even one whole edge chains beyond tolerance, check the
+-- actual returned edge in input order and count edges meeting either end.
+CREATE FUNCTION pg_temp.snap_contact(src geometry, tol float8, VARIADIC targets geometry[])
+RETURNS TABLE(assigned geometry, incident bigint, invalid bigint)
+LANGUAGE plpgsql AS $$
+DECLARE
+  target geometry;
+  id bigint;
+BEGIN
+  PERFORM topology.CreateTopology('t_contact', ST_SRID(src), 1e-6, ST_HasZ(src));
+  FOREACH target IN ARRAY targets LOOP
+    PERFORM topology.TopoGeo_AddLineString('t_contact', target, -1);
+  END LOOP;
+  SELECT e INTO STRICT id FROM topology.TopoGeo_AddLineString('t_contact', src, tol) e;
+  RETURN QUERY
+    SELECT CASE WHEN id < 0 THEN ST_Reverse(e.geom) ELSE e.geom END,
+           (SELECT count(*) FROM t_contact.edge_data t
+            WHERE t.start_node IN (e.start_node, e.end_node)
+               OR t.end_node IN (e.start_node, e.end_node)),
+           (SELECT count(*) FROM topology.ValidateTopology('t_contact'))
+    FROM t_contact.edge_data e WHERE e.edge_id = abs(id);
+  PERFORM topology.DropTopology('t_contact');
+END;
+$$;
+
+-- The short border must meet the shoreline at its last vertex in either direction.
+WITH water(a,b) AS (VALUES (
+  'SRID=4258;LINESTRING(7.977587159959371 63.493654489135395,7.97758530104778 63.49365591183121,7.977583668630658 63.49365753520297)'::geometry,
+  'SRID=4258;LINESTRING(7.97758343314721 63.49365779186483,7.977583690216574 63.49365753520297)'::geometry
+))
+SELECT 'water', rev,
+       ST_OrderingEquals(CASE WHEN rev THEN ST_Reverse(assigned) ELSE assigned END,
+                         ST_MakeLine(ST_StartPoint(b), ST_EndPoint(a))),
+       ST_HausdorffDistance(assigned, b, 0.05) <= 2.5e-6, incident, invalid
+FROM water CROSS JOIN (VALUES (false), (true)) AS dirs(rev)
+CROSS JOIN LATERAL pg_temp.snap_contact(CASE WHEN rev THEN ST_Reverse(b) ELSE b END, 2.5e-6, a)
+ORDER BY rev;
+
+-- Equal distances, first across edges in either order, then between two
+-- interior vertices of a single edge in either direction.
+SELECT 'tie.x', ST_AsText(assigned), incident, invalid FROM pg_temp.snap_contact(
+  'LINESTRING(0 -10,0 0)', 5, 'LINESTRING(2 1,2 5)', 'LINESTRING(-1 2,-1 6)');
+SELECT 'tie.x.rev', ST_AsText(assigned), incident, invalid FROM pg_temp.snap_contact(
+  'LINESTRING(0 -10,0 0)', 5, 'LINESTRING(-1 2,-1 6)', 'LINESTRING(2 1,2 5)');
+SELECT 'tie.y', ST_AsText(assigned), incident, invalid FROM pg_temp.snap_contact(
+  'LINESTRING(-10 0,0 0)', 5, 'LINESTRING(5 2,1 2,4 0,1 -2,5 -2)');
+SELECT 'tie.y.rev', ST_AsText(assigned), incident, invalid FROM pg_temp.snap_contact(
+  'LINESTRING(-10 0,0 0)', 5, 'LINESTRING(5 -2,1 -2,4 0,1 2,5 2)');
+
+-- Snap both ends unless they prefer the same vertex. Preserve exact contacts.
+SELECT 'both', ST_AsText(assigned), incident, invalid FROM pg_temp.snap_contact(
+  'LINESTRING(0 -10,0 0)', 5, 'LINESTRING(0 2,0 6)', 'LINESTRING(0 -12,0 -16)');
+SELECT 'tie.end', ST_AsText(assigned), incident, invalid FROM pg_temp.snap_contact(
+  'LINESTRING(-1 0,1 0)', 5, 'LINESTRING(0 1,0 3,0 7)');
+SELECT 'exact', ST_AsText(assigned), incident, invalid FROM pg_temp.snap_contact(
+  'LINESTRING(0 -1,0 0)', 5, 'LINESTRING(0 0,0 4,0 8)');
+
+-- One endpoint already touches a segment interior. Only the other may move.
+SELECT 'on.edge', ST_AsText(assigned), incident, invalid FROM pg_temp.snap_contact(
+  'LINESTRING(-10 0,0 0)', 5, 'LINESTRING(0 -6,0 2,0 6)', 'LINESTRING(-12 0,-16 0)');
+SELECT 'on.edge.rev', ST_AsText(assigned), incident, invalid FROM pg_temp.snap_contact(
+  'LINESTRING(0 0,-10 0)', 5, 'LINESTRING(0 -6,0 2,0 6)', 'LINESTRING(-12 0,-16 0)');
+
+-- The free end retains its Z and the shared end takes the node's Z.
+-- Topologies store XY or XYZ. CUnit checks M before the GEOS overlay.
+SELECT 'contact.z', ST_AsText(assigned), incident, invalid FROM pg_temp.snap_contact(
+  'LINESTRING Z(0 -10 17,0 0 23)', 5, 'LINESTRING Z(0 2 33,0 6 44)');
+SELECT 'contact.m', ST_AsText(assigned), incident, invalid FROM pg_temp.snap_contact(
+  'LINESTRING M(0 -10 77,0 0 88)', 5, 'LINESTRING(0 6,0 2,4 5)');
