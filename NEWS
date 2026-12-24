@@ -605,6 +605,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
+ - GT-1686, [topology] Fix ST_ChangeEdgeGeom and edge snapping missing
+          spiral edge motion collisions when signed winding number changes
+          (Darafei Praliaskouski)
  - GT-1685, [topology] Avoid pulling nearby disjoint edges into
           TopoGeo_AddLineString endpoint and crossing splits at zero tolerance
           (reported by Lars Aksel Opsahl / Norwegian Institute of Bioeconomy
