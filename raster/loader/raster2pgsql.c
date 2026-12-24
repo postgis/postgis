@@ -266,70 +266,6 @@ array_range(int min, int max, int step, int **range, uint32_t *len)
 	return 1;
 }
 
-/* string replacement function taken from
- * http://ubuntuforums.org/showthread.php?s=aa6f015109fd7e4c7e30d2fd8b717497&t=141670&page=3
- */
-/* ---------------------------------------------------------------------------
-  Name       : replace - Search & replace a substring by another one.
-  Creation   : Thierry Husson, Sept 2010
-  Parameters :
-      str    : Big string where we search
-      oldstr : Substring we are looking for
-      newstr : Substring we want to replace with
-      count  : Optional pointer to int (input / output value). NULL to ignore.
-	       Input:  Maximum replacements to be done. NULL or < 1 to do all.
-	       Output: Number of replacements done or -1 if not enough memory.
-  Returns    : Pointer to the new string or NULL if error.
-  Notes      :
-     - Case sensitive - Otherwise, replace functions "strstr" by "strcasestr"
-     - Always allocates memory for the result.
---------------------------------------------------------------------------- */
-static char *
-strreplace(const char *str, const char *oldstr, const char *newstr, int *count)
-{
-	const char *tmp = str;
-	char *result;
-	int found = 0;
-	int length, reslen;
-	int oldlen = strlen(oldstr);
-	int newlen = strlen(newstr);
-	int limit = (count != NULL && *count > 0) ? *count : -1;
-
-	tmp = str;
-	while ((tmp = strstr(tmp, oldstr)) != NULL && found != limit)
-		found++, tmp += oldlen;
-
-	length = (int)strlen(str) + found * (newlen - oldlen);
-	if ((result = (char *)rtalloc(length + 1)) == NULL)
-	{
-		rterror(_("Not enough memory"));
-		found = -1;
-	}
-	else
-	{
-		tmp = str;
-		limit = found; /* Countdown */
-		reslen = 0;    /* length of current result */
-
-		/* Replace each old string found with new string  */
-		while ((limit-- > 0) && (tmp = strstr(tmp, oldstr)) != NULL)
-		{
-			length = (tmp - str);                        /* Number of chars to keep intouched */
-			strncpy(result + reslen, str, length);       /* Original part keeped */
-			strcpy(result + (reslen += length), newstr); /* Insert new string */
-
-			reslen += newlen;
-			tmp += oldlen;
-			str = tmp;
-		}
-		strcpy(result + reslen, str); /* Copies last part and ending null char */
-	}
-
-	if (count != NULL)
-		*count = found;
-	return result;
-}
-
 /* SQL uses the client's encoding for filenames and identifiers. A trail
  * byte can look like a backslash without being a separate character. */
 static size_t
@@ -1696,20 +1632,29 @@ flush_stringbuffer(STRINGBUFFER *buffer)
 	rtdealloc_stringbuffer(buffer, 0);
 }
 
-/* Takes ownership of the passed string */
+/* Takes ownership of the passed string on success */
 static int
 append_stringbuffer(STRINGBUFFER *buffer, const char *str)
 {
-	buffer->length++;
+	char **lines;
+	size_t n = buffer->length;
+	size_t alloc_bytes;
 
-	buffer->line = rtrealloc(buffer->line, sizeof(char *) * buffer->length);
-	if (buffer->line == NULL)
+	if (buffer->length == UINT32_MAX || !rt_util_size_mul(n + 1, sizeof(char *), &alloc_bytes))
 	{
 		rterror(_("Could not allocate memory for appending string to buffer"));
 		return 0;
 	}
 
-	buffer->line[buffer->length - 1] = (char *)str;
+	lines = rtrealloc(buffer->line, alloc_bytes);
+	if (!lines)
+	{
+		rterror(_("Could not allocate memory for appending string to buffer"));
+		return 0;
+	}
+
+	buffer->line = lines;
+	buffer->line[buffer->length++] = (char *)str;
 
 	return 1;
 }
@@ -1985,7 +1930,11 @@ drop_table(const char *schema, const char *table, STRINGBUFFER *buffer)
 		return 0;
 	}
 
-	append_sql_to_buffer(buffer, sql);
+	if (!append_sql_to_buffer(buffer, sql))
+	{
+		rtdealloc(sql);
+		return 0;
+	}
 
 	return 1;
 }
@@ -2026,7 +1975,11 @@ create_table(const char *schema,
 		return 0;
 	}
 
-	append_sql_to_buffer(buffer, sql);
+	if (!append_sql_to_buffer(buffer, sql))
+	{
+		rtdealloc(sql);
+		return 0;
+	}
 
 	return 1;
 }
@@ -2096,7 +2049,11 @@ create_index(const char *schema,
 	rtdealloc(_table);
 	rtdealloc(_column);
 
-	append_sql_to_buffer(buffer, sql);
+	if (!append_sql_to_buffer(buffer, sql))
+	{
+		rtdealloc(sql);
+		return 0;
+	}
 
 	return 1;
 }
@@ -2115,7 +2072,11 @@ analyze_table(const char *schema, const char *table, STRINGBUFFER *buffer)
 		return 0;
 	}
 
-	append_sql_to_buffer(buffer, sql);
+	if (!append_sql_to_buffer(buffer, sql))
+	{
+		rtdealloc(sql);
+		return 0;
+	}
 
 	return 1;
 }
@@ -2135,7 +2096,11 @@ vacuum_table(const char *schema, const char *table, int analyze, STRINGBUFFER *b
 		return 0;
 	}
 
-	append_sql_to_buffer(buffer, sql);
+	if (!append_sql_to_buffer(buffer, sql))
+	{
+		rtdealloc(sql);
+		return 0;
+	}
 
 	return 1;
 }
@@ -2256,7 +2221,53 @@ add_raster_constraints(const char *schema,
 		return 0;
 	}
 
-	return append_sql_to_buffer(buffer, sql);
+	if (!append_sql_to_buffer(buffer, sql))
+	{
+		rtdealloc(sql);
+		return 0;
+	}
+
+	return 1;
+}
+
+/* Overview names go into ordinary SQL literals. Strip schema dots
+ * before identifier quotes, then double any embedded apostrophes. */
+static char *
+overview_name(const char *name, bool schema)
+{
+	const char *end;
+	char *out, *dst;
+
+	if (!name)
+		return NULL;
+	end = name + strlen(name);
+	if (schema)
+	{
+		while (name < end && *name == '.')
+			name++;
+		while (end > name && end[-1] == '.')
+			end--;
+	}
+	while (name < end && *name == '"')
+		name++;
+	while (end > name && end[-1] == '"')
+		end--;
+
+	out = rtalloc(2 * (size_t)(end - name) + 1);
+	if (!out)
+	{
+		rterror(_("Not enough memory"));
+		return NULL;
+	}
+	dst = out;
+	for (; name < end; name++)
+	{
+		if (*name == '\'')
+			*dst++ = '\'';
+		*dst++ = *name;
+	}
+	*dst = '\0';
+	return out;
 }
 
 static int
@@ -2272,8 +2283,6 @@ add_overview_constraints(const char *ovschema,
 {
 	char *sql = NULL;
 
-	char *_tmp = NULL;
-
 	char *_ovschema = NULL;
 	char *_ovtable = NULL;
 	char *_ovcolumn = NULL;
@@ -2288,84 +2297,51 @@ add_overview_constraints(const char *ovschema,
 	assert(column != NULL);
 	assert(factor >= MINOVFACTOR && factor <= MAXOVFACTOR);
 
-	/* overview schema */
-	if (ovschema != NULL)
-	{
-		_tmp = chartrim(ovschema, ".");
-		_ovschema = chartrim(_tmp, "\"");
-		rtdealloc(_tmp);
-		_tmp = strreplace(_ovschema, "'", "''", NULL);
-		rtdealloc(_ovschema);
-		_ovschema = _tmp;
-	}
+	_ovschema = overview_name(ovschema, true);
+	_ovtable = overview_name(ovtable, false);
+	_ovcolumn = overview_name(ovcolumn, false);
+	_schema = overview_name(schema, true);
+	_table = overview_name(table, false);
+	_column = overview_name(column, false);
 
-	/* overview table */
-	_tmp = chartrim(ovtable, "\"");
-	_ovtable = strreplace(_tmp, "'", "''", NULL);
-	rtdealloc(_tmp);
-
-	/* overview column*/
-	_tmp = chartrim(ovcolumn, "\"");
-	_ovcolumn = strreplace(_tmp, "'", "''", NULL);
-	rtdealloc(_tmp);
-
-	/* schema */
-	if (schema != NULL)
-	{
-		_tmp = chartrim(schema, ".");
-		_schema = chartrim(_tmp, "\"");
-		rtdealloc(_tmp);
-		_tmp = strreplace(_schema, "'", "''", NULL);
-		rtdealloc(_schema);
-		_schema = _tmp;
-	}
-
-	/* table */
-	_tmp = chartrim(table, "\"");
-	_table = strreplace(_tmp, "'", "''", NULL);
-	rtdealloc(_tmp);
-
-	/* column */
-	_tmp = chartrim(column, "\"");
-	_column = strreplace(_tmp, "'", "''", NULL);
-	rtdealloc(_tmp);
-
-	sql = rtloader_alloc_sprintf("%s AddOverviewConstraints('%s','%s','%s','%s','%s','%s',%d);",
-				     check_table ? "PERFORM" : "SELECT",
-				     (_ovschema != NULL ? _ovschema : ""),
-				     _ovtable,
-				     _ovcolumn,
-				     (_schema != NULL ? _schema : ""),
-				     _table,
-				     _column,
-				     factor);
+	if ((!ovschema || _ovschema) && _ovtable && _ovcolumn && (!schema || _schema) && _table && _column)
+		sql = rtloader_alloc_sprintf("%s AddOverviewConstraints('%s','%s','%s','%s','%s','%s',%d);",
+					     check_table ? "PERFORM" : "SELECT",
+					     _ovschema ? _ovschema : "",
+					     _ovtable,
+					     _ovcolumn,
+					     _schema ? _schema : "",
+					     _table,
+					     _column,
+					     factor);
 	if (sql && check_table)
 		sql = constraint_block(sql, ovschema, ovtable);
-	if (sql == NULL)
+
+	if (_ovschema)
+		rtdealloc(_ovschema);
+	if (_ovtable)
+		rtdealloc(_ovtable);
+	if (_ovcolumn)
+		rtdealloc(_ovcolumn);
+
+	if (_schema)
+		rtdealloc(_schema);
+	if (_table)
+		rtdealloc(_table);
+	if (_column)
+		rtdealloc(_column);
+
+	if (!sql)
 	{
 		rterror(_("Could not allocate memory for AddOverviewConstraints statement"));
-		if (_ovschema != NULL)
-			rtdealloc(_ovschema);
-		rtdealloc(_ovtable);
-		rtdealloc(_ovcolumn);
-		if (_schema != NULL)
-			rtdealloc(_schema);
-		rtdealloc(_table);
-		rtdealloc(_column);
 		return 0;
 	}
 
-	if (_ovschema != NULL)
-		rtdealloc(_ovschema);
-	rtdealloc(_ovtable);
-	rtdealloc(_ovcolumn);
-
-	if (_schema != NULL)
-		rtdealloc(_schema);
-	rtdealloc(_table);
-	rtdealloc(_column);
-
-	append_sql_to_buffer(buffer, sql);
+	if (!append_sql_to_buffer(buffer, sql))
+	{
+		rtdealloc(sql);
+		return 0;
+	}
 
 	return 1;
 }
@@ -3002,7 +2978,11 @@ build_overview(int idx,
 			}
 
 			/* add hexwkb to tileset */
-			append_stringbuffer(tileset, hex);
+			if (!append_stringbuffer(tileset, hex))
+			{
+				rtdealloc(hex);
+				return close_overview_datasets(hdsSrc, hdsPlainSrc, hdsOv, hdsDataOv);
+			}
 			*has_tiles = true;
 
 			/* flush if tileset gets too big */
@@ -3394,7 +3374,11 @@ convert_raster(int idx,
 				/* add hexwkb to tileset */
 				if (hex)
 				{
-					append_stringbuffer(tileset, hex);
+					if (!append_stringbuffer(tileset, hex))
+					{
+						rtdealloc(hex);
+						return 0;
+					}
 					*has_tiles = true;
 				}
 
@@ -3479,7 +3463,12 @@ convert_raster(int idx,
 				/* add hexwkb to tileset */
 				if (hex)
 				{
-					append_stringbuffer(tileset, hex);
+					if (!append_stringbuffer(tileset, hex))
+					{
+						rtdealloc(hex);
+						GDALClose(hdsSrc);
+						return 0;
+					}
 					*has_tiles = true;
 				}
 

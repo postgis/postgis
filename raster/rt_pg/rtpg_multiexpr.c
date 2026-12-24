@@ -1493,17 +1493,7 @@ typedef struct {
 	float nd_f32;
 	bool hasnodata;
 	bool any_valid;
-	bool need_nodata_scan;
 } rtpg_output_band;
-
-static bool
-rtpg_set_band_pixel(rtpg_output_band *out, uint32_t x, uint32_t y, double value)
-{
-	if (!rt_band_set_pixel(out->band, x, y, value, NULL))
-		return false;
-	out->need_nodata_scan = true;
-	return true;
-}
 
 static bool
 rtpg_write_band_pixel(rtpg_output_band *out, uint16_t width, uint32_t x, uint32_t y, double value)
@@ -1519,7 +1509,7 @@ rtpg_write_band_pixel(rtpg_output_band *out, uint16_t width, uint32_t x, uint32_
 		float fv = rt_util_clamp_to_32F(value);
 		is_nodata = out->hasnodata && (FLT_EQ(fv, out->nodata) || FLT_EQ(fv, out->nd_f32));
 		if (is_nodata && !FLT_EQ(value, out->nodata))
-			return rtpg_set_band_pixel(out, x, y, value);
+			return rt_band_set_pixel(out->band, x, y, value, NULL);
 		data[offset] = fv;
 		break;
 	}
@@ -1534,7 +1524,7 @@ rtpg_write_band_pixel(rtpg_output_band *out, uint16_t width, uint32_t x, uint32_
 		uint8_t uv = rt_util_clamp_to_8BUI(value);
 		is_nodata = out->hasnodata && uv == out->nd_u8;
 		if (is_nodata && value != out->nodata)
-			return rtpg_set_band_pixel(out, x, y, value);
+			return rt_band_set_pixel(out->band, x, y, value, NULL);
 		data[offset] = uv;
 		break;
 	}
@@ -1543,7 +1533,7 @@ rtpg_write_band_pixel(rtpg_output_band *out, uint16_t width, uint32_t x, uint32_
 		uint16_t uv = rt_util_clamp_to_16BUI(value);
 		is_nodata = out->hasnodata && uv == out->nd_u16;
 		if (is_nodata && value != out->nodata)
-			return rtpg_set_band_pixel(out, x, y, value);
+			return rt_band_set_pixel(out->band, x, y, value, NULL);
 		data[offset] = uv;
 		break;
 	}
@@ -1552,17 +1542,15 @@ rtpg_write_band_pixel(rtpg_output_band *out, uint16_t width, uint32_t x, uint32_
 		int16_t sv = rt_util_clamp_to_16BSI(value);
 		is_nodata = out->hasnodata && sv == out->nd_i16;
 		if (is_nodata && value != out->nodata)
-			return rtpg_set_band_pixel(out, x, y, value);
+			return rt_band_set_pixel(out->band, x, y, value, NULL);
 		data[offset] = sv;
 		break;
 	}
 	default:
-		return rtpg_set_band_pixel(out, x, y, value);
+		return rt_band_set_pixel(out->band, x, y, value, NULL);
 	}
 
-	if (is_nodata)
-		out->need_nodata_scan = true;
-	else
+	if (!is_nodata)
 		out->any_valid = true;
 	return true;
 }
@@ -1956,7 +1944,7 @@ rtpg_expr_eval_grid(const rtpg_expr_callback_arg *cb,
 						if (isnan(out->nodata) ||
 						    (FLT_EQ(out->nodata, 0.0) && out->nodata != 0.0))
 						{
-							if (!rtpg_set_band_pixel(out, x, y, out->nodata))
+							if (!rt_band_set_pixel(out->band, x, y, out->nodata, NULL))
 							{
 								ok = false;
 								break;
@@ -1977,13 +1965,13 @@ rtpg_expr_eval_grid(const rtpg_expr_callback_arg *cb,
 
 	if (ok)
 	{
+		/* rt_band_set_pixel() clears the initial NODATA flag for valid
+		 * pixels. Do the same for direct writes. */
 		for (int b = 0; b < nbands; b++)
 		{
 			const rtpg_output_band *out = &out_bands[b];
 			if (out->any_valid)
 				rt_band_set_isnodata_flag(out->band, 0);
-			else if (!out->need_nodata_scan && out->hasnodata)
-				rt_band_set_isnodata_flag(out->band, 1);
 		}
 		*rtnraster = raster;
 	}
