@@ -586,6 +586,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
+ - GT-1685, [topology] Avoid pulling nearby disjoint edges into
+          TopoGeo_AddLineString endpoint and crossing splits at zero tolerance
+          (reported by Lars Aksel Opsahl / Norwegian Institute of Bioeconomy
+          Research (NIBIO); fixed by Darafei Praliaskouski)
  - GT-1669, [raster] Fix ST_Union NODATA marker comparison across close float
           values and 32BF fallback collisions; recompute stored results and
           REINDEX affected indexes after upgrading (Darafei Praliaskouski)

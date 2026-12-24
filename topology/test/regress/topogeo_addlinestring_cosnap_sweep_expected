@@ -56,3 +56,18 @@ four participants|accepted|t|t
 stationary neighbour|refused|t|t
 one reused half forward|accepted|t|t
 one reused half reverse|accepted|t|t
+close_pair.end|1
+close_pair.degree|3
+close_pair.corner|2
+close_pair.unchanged|1
+close_pair.valid|0
+close_pair.cross|3
+close_pair.junctions|2
+close_pair.middle|1
+close_pair.valid|0
+close_pair.reverse|3
+close_pair.middle|1
+close_pair.valid|0
+close_drift.cross|2
+close_drift.unchanged|1
+close_drift.valid|0

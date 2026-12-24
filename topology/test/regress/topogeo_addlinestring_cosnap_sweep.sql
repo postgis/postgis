@@ -198,3 +198,69 @@ SELECT * FROM pg_temp.cosnap_case('one reused half reverse',
   ARRAY['LINESTRING(-4 0,4 0)', 'LINESTRING(4 2,0 1,-4 0)']::geometry[],
   1.4, 'MULTILINESTRING((-4 0,4 0),(0 0,4 2))', 3, true,
   'LINESTRING(4 2,0 0,-4 0)');
+
+-- A line ending on a short edge must not bend the longer parallel edge.
+-- At y=59 the gap is 14 ULPs, smaller than the endpoint repair radius.
+-- The neighbour can acquire a false junction even if validation succeeds.
+BEGIN;
+SET LOCAL client_min_messages = warning;
+SELECT NULL FROM topology.CreateTopology('close_pair');
+SELECT NULL FROM topology.TopoGeo_AddLineString('close_pair', 'LINESTRING(10.68 59,10.72 59)', 0);
+SAVEPOINT primary_edge;
+SELECT NULL FROM topology.TopoGeo_AddLineString('close_pair',
+  'LINESTRING(10.6 59.0000000000001,10.8 59.0000000000001)', 0);
+SELECT 'close_pair.end', count(*) FROM topology.TopoGeo_AddLineString('close_pair',
+  'LINESTRING(10.7 59,10.7 58.98)', 0, 2);
+SELECT 'close_pair.degree', count(*) FROM close_pair.edge_data e
+  JOIN close_pair.node n ON n.node_id IN (e.start_node,e.end_node)
+  WHERE ST_Equals(n.geom,'POINT(10.7 59)');
+ROLLBACK TO primary_edge;
+
+-- Now the false movement would pass the endpoint of a third edge.
+SELECT NULL FROM topology.TopoGeo_AddLineString('close_pair',
+  'LINESTRING(10.75 59.00000000000008,10.75 58.95)', 0);
+SELECT NULL FROM topology.TopoGeo_AddLineString('close_pair',
+  'LINESTRING(10.6 59.0000000000001,10.8 59.0000000000001)', 0);
+SAVEPOINT pair;
+SELECT 'close_pair.corner', count(*) FROM topology.TopoGeo_AddLineString('close_pair',
+  'LINESTRING(10.69 58.98,10.7 59,10.71 58.98)', 0);
+SELECT 'close_pair.unchanged', count(*) FROM close_pair.edge_data
+  WHERE ST_OrderingEquals(geom,'LINESTRING(10.6 59.0000000000001,10.8 59.0000000000001)');
+SELECT 'close_pair.valid', count(*) FROM topology.ValidateTopology('close_pair');
+ROLLBACK TO pair;
+
+-- A crossing of both edges must produce two distinct degree-four nodes
+-- and preserve the short part between them in both input directions.
+SELECT 'close_pair.cross', count(*) FROM topology.TopoGeo_AddLineString('close_pair',
+  'LINESTRING(10.7 58.98,10.7 59.01)', 0);
+SELECT 'close_pair.junctions', count(*) FROM close_pair.node n
+  WHERE ST_X(n.geom) = 10.7 AND ST_Y(n.geom) IN (59,59.0000000000001::float8)
+    AND 4 = (SELECT count(*) FROM close_pair.edge_data e WHERE n.node_id IN (e.start_node,e.end_node));
+SELECT 'close_pair.middle', count(*) FROM close_pair.edge_data
+  WHERE ST_Equals(geom,'LINESTRING(10.7 59,10.7 59.0000000000001)');
+SELECT 'close_pair.valid', count(*) FROM topology.ValidateTopology('close_pair');
+ROLLBACK TO pair;
+SELECT 'close_pair.reverse', count(*) FROM topology.TopoGeo_AddLineString('close_pair',
+  'LINESTRING(10.7 59.01,10.7 58.98)', 0);
+SELECT 'close_pair.middle', count(*) FROM close_pair.edge_data
+  WHERE ST_Equals(geom,'LINESTRING(10.7 59,10.7 59.0000000000001)');
+SELECT 'close_pair.valid', count(*) FROM topology.ValidateTopology('close_pair');
+ROLLBACK;
+
+-- Rounding a crossing on a sloped segment must not recruit a disjoint
+-- parallel edge through the wider repair search.
+BEGIN;
+SET LOCAL client_min_messages = warning;
+SELECT NULL FROM topology.CreateTopology('close_drift');
+SELECT NULL FROM topology.TopoGeo_AddLineString('close_drift',
+  'LINESTRING(10.68 59,10.72 59.000000000000007)', 0);
+SELECT NULL FROM topology.TopoGeo_AddLineString('close_drift',
+  'LINESTRING(10.75 59.00000000000008,10.75 58.95)', 0);
+SELECT NULL FROM topology.TopoGeo_AddLineString('close_drift',
+  'LINESTRING(10.6 59.0000000000001,10.8 59.0000000000001)', 0);
+SELECT 'close_drift.cross', count(*) FROM topology.TopoGeo_AddLineString('close_drift',
+  'LINESTRING(10.7 -80,10.7 59.00000000000002)', 0);
+SELECT 'close_drift.unchanged', count(*) FROM close_drift.edge_data
+  WHERE ST_OrderingEquals(geom,'LINESTRING(10.6 59.0000000000001,10.8 59.0000000000001)');
+SELECT 'close_drift.valid', count(*) FROM topology.ValidateTopology('close_drift');
+ROLLBACK;
