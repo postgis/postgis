@@ -3454,33 +3454,32 @@ _can_use_batch_pivot_face(const LWT_BE_TOPOLOGY *topo)
 }
 
 static bool
-_has_preexisting_pivot_or_unlabelled(const LWT_BE_TOPOLOGY *topo)
+_check_batch_pivot(const LWT_BE_TOPOLOGY *topo, bool read_only, bool *occupied)
 {
 	MemoryContext oldcontext = CurrentMemoryContext;
-	StringInfoData sql;
-	int spi_result;
-	bool has_pivot = false;
-	bool has_unlabelled = false;
-	bool isnull = false;
+	char *sql = psprintf(
+	    "SELECT 1 FROM %s.face WHERE face_id = -1 "
+	    "UNION ALL SELECT 1 FROM %s.edge_data WHERE left_face = -1 OR right_face = -1",
+	    topo->quoted_name,
+	    topo->quoted_name);
+	int spi_result = SPI_execute(sql, read_only, 1);
 
-	initStringInfo(&sql);
-	appendStringInfo(&sql,
-			 "SELECT EXISTS(SELECT 1 FROM %s.face WHERE face_id = -1), "
-			 "EXISTS(SELECT 1 FROM %s.edge_data WHERE left_face = -1 OR right_face = -1)",
-			 topo->quoted_name,
-			 topo->quoted_name);
-	spi_result = SPI_execute(sql.data, !topo->be_data->data_changed, 1);
 	MemoryContextSwitchTo(oldcontext);
-	pfree(sql.data);
-	if (spi_result != SPI_OK_SELECT || SPI_processed != 1)
-	{
-		/* Fall back to incremental mode if preflight state cannot be read. */
-		return true;
-	}
-	has_pivot = DatumGetBool(SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 1, &isnull));
-	has_unlabelled = DatumGetBool(SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 2, &isnull));
+	pfree(sql);
+	if (spi_result != SPI_OK_SELECT)
+		return false;
+	*occupied = SPI_processed > 0;
 	SPI_freetuptable(SPI_tuptable);
-	return has_pivot || has_unlabelled;
+	return true;
+}
+
+static bool
+_has_preexisting_pivot_or_unlabelled(const LWT_BE_TOPOLOGY *topo)
+{
+	bool occupied;
+
+	/* Fall back to incremental mode if preflight state cannot be read. */
+	return !_check_batch_pivot(topo, !topo->be_data->data_changed, &occupied) || occupied;
 }
 
 static bool
@@ -3489,44 +3488,29 @@ _ensure_batch_pivot_face(const LWT_BE_TOPOLOGY *topo)
 	MemoryContext oldcontext = CurrentMemoryContext;
 	StringInfoData sql;
 	int spi_result;
-	bool has_pivot = false;
-	bool has_unlabelled = false;
-	bool isnull = false;
+	bool occupied;
 
 	if (!topo->be_data->batch_pivot_active || topo->be_data->batch_pivot_topo != topo ||
 	    topo->be_data->batch_pivot_inserted)
 		return true;
 
-	initStringInfo(&sql);
-	appendStringInfo(&sql,
-			 "SELECT EXISTS(SELECT 1 FROM %s.face WHERE face_id = -1), "
-			 "EXISTS(SELECT 1 FROM %s.edge_data WHERE left_face = -1 OR right_face = -1)",
-			 topo->quoted_name,
-			 topo->quoted_name);
-	spi_result = SPI_execute(sql.data, false, 1);
-	MemoryContextSwitchTo(oldcontext);
-	if (spi_result != SPI_OK_SELECT || SPI_processed != 1)
+	/* Use a fresh snapshot to see changes made by triggers since preflight. */
+	if (!_check_batch_pivot(topo, false, &occupied))
 	{
-		pfree(sql.data);
 		cberror(topo->be_data, "Failed checking topology batch pivot state");
 		return false;
 	}
-	has_pivot = DatumGetBool(SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 1, &isnull));
-	has_unlabelled = DatumGetBool(SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 2, &isnull));
-	SPI_freetuptable(SPI_tuptable);
-
-	if (has_pivot || has_unlabelled)
+	if (occupied)
 	{
 		/* Preflight verified no -1 face or unlabelled edges existed. If a
 		 * trigger introduced them mid-batch, reject rather than silently
 		 * disabling the pivot guard and sweeping up unrelated edges. */
-		pfree(sql.data);
 		cberror(topo->be_data,
 			"Cannot use batch face resolution: face -1 or unlabelled edges appeared after preflight");
 		return false;
 	}
 
-	resetStringInfo(&sql);
+	initStringInfo(&sql);
 	appendStringInfo(&sql, "INSERT INTO %s.face(face_id) VALUES (-1)", topo->quoted_name);
 	spi_result = SPI_execute(sql.data, false, 0);
 	MemoryContextSwitchTo(oldcontext);

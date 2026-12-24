@@ -3496,15 +3496,16 @@ to disable snapping.
 When <varname>ageom</varname> contains multiple lines or polygon rings
 (such as a <varname>MULTIPOLYGON</varname>, <varname>MULTILINESTRING</varname>,
 <varname>GEOMETRYCOLLECTION</varname>, or polygon with holes), the loader
-operates in batch mode: in 2D topologies with zero tolerance, it pre-nodes and
-deduplicates the batch linework before inserting edges; in all batch cases it
-inserts edges before resolving new and split faces in a single pass, updates
-existing <varname>TopoGeometry</varname> definitions for split faces, and
-updates isolated node face references. When points precede lines in 3D
-(<varname>hasZ</varname>) topologies or with non-zero or automatic tolerance,
-input order is preserved by flushing any pending batch faces and isolated nodes
-before loading each subsequent point. This works on both empty and populated
-topologies; for bulk construction of an empty topology, see
+can process the linework in batches. In 2D topologies with an explicit
+tolerance of <literal>0</literal>, it can node and deduplicate the linework
+before inserting edges. After inserting the edges of each batch, the loader
+resolves new and split faces in one pass, updates existing
+<varname>TopoGeometry</varname> definitions for split faces, and updates
+isolated node face references. In 3D topologies or with non-zero or automatic
+tolerance, the loader finishes any pending batch before loading a point to
+preserve input order. Interleaved points can therefore split a single call
+into several batches. This works on both empty and populated topologies.
+For bulk construction of an empty topology, see
 <xref linkend="ST_CreateTopoGeo"/>.
                 </para>
 

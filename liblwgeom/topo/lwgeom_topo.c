@@ -22263,14 +22263,6 @@ _lwt_ResolveSymFace(LWT_ELEMID face_id, const LWT_ELEMID *sym_to_actual, uint64_
 	return true;
 }
 
-static int
-_lwt_ElemIdCmp(const void *a, const void *b)
-{
-	LWT_ELEMID ea = *(const LWT_ELEMID *)a;
-	LWT_ELEMID eb = *(const LWT_ELEMID *)b;
-	return (ea > eb) - (ea < eb);
-}
-
 static bool
 _lwt_ResolveBatchFaces(LWT_TOPOLOGY *topo, const LWT_BATCH_NODE_LIST *pending_edges)
 {
@@ -22337,16 +22329,7 @@ _lwt_ResolveBatchFaces(LWT_TOPOLOGY *topo, const LWT_BATCH_NODE_LIST *pending_ed
 	if (extra_edges)
 		_lwt_release_edges(extra_edges, nextra);
 
-	if (nuniq > 1)
-	{
-		uint64_t w = 1;
-		qsort(seeds, nuniq, sizeof(LWT_ELEMID), _lwt_ElemIdCmp);
-		for (i = 1; i < nuniq; i++)
-			if (seeds[i] != seeds[w - 1])
-				seeds[w++] = seeds[i];
-		nuniq = w;
-	}
-
+	_lwt_sort_unique_elemids(seeds, &nuniq);
 	plan = _lwt_RepairPlanFacesForBatch(topo, seeds, nuniq, 0);
 	lwfree(seeds);
 	if (!plan)
@@ -22776,6 +22759,24 @@ _lwt_Point2DCmp(const void *a, const void *b)
 	return (pa->y > pb->y) - (pa->y < pb->y);
 }
 
+/* Unary union drops collapsed lines, but loading them individually still
+ * creates a node or splits an existing edge at the repeated point. */
+static bool
+_lwt_LoadBatchCanNode(const LWT_LOAD_BATCH *batch)
+{
+	for (uint32_t i = 0; i < batch->nlines; i++)
+	{
+		const LWGEOM *line = batch->lines[i];
+		const POINTARRAY *pa = lwgeom_as_lwline(line)->points;
+		POINT2D distinct;
+
+		if (!_lwt_FirstDistinctVertex2D(pa, getPoint2d_cp(pa, 0), 0, 1, &distinct) ||
+		    !_lwt_LineNodingScaleSupported(line))
+			return false;
+	}
+	return true;
+}
+
 static POINT2D *
 _lwt_LoadBatchCollectEndpoints(const LWT_LOAD_BATCH *b, uint32_t *npts_out)
 {
@@ -23004,7 +23005,7 @@ _lwt_LoadGeometryWithBatch(LWT_TOPOLOGY *topo, LWGEOM *geom, double tol, bool al
 	{
 		LWCOLLECTION *col = lwcollection_construct(MULTILINETYPE, topo->srid, NULL, batch.nlines, batch.lines);
 		LWGEOM *col_geom = lwcollection_as_lwgeom(col);
-		if (_lwt_LineNodingScaleSupported(col_geom))
+		if (_lwt_LoadBatchCanNode(&batch))
 		{
 			LWGEOM *u = lwgeom_unaryunion(col_geom);
 			lwcollection_release(col);

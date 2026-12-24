@@ -750,24 +750,38 @@ _lwt_repair_ray(const POINT2D *p, double xmax)
 	return box;
 }
 
-/* Winding of face g around p, from the edges crossing the ray to the right of p */
+/* Test the face using the edges crossing the ray to the right of p. */
 static bool
-_lwt_repair_face_winding(LWT_REPAIR_STATE *s, const LWT_ISO_FACE *g, const POINT2D *p, int *wn, bool *on)
+_lwt_repair_face_contains(LWT_REPAIR_STATE *s, const LWT_ISO_FACE *g, uint32_t ring, const POINT2D *p, bool *contains)
 {
 	GBOX ray = _lwt_repair_ray(p, g->mbr->xmax);
 	uint64_t n = 1;
 	LWT_ISO_EDGE *edges = lwt_be_getEdgeByFace(s->topo, &g->face_id, &n, LWT_COL_EDGE_ALL, &ray);
+	int wn = 0;
+	bool on = false, shared = false;
 
 	if (n == UINT64_MAX)
 		return _lwt_repair_be_error(s);
-	for (uint64_t i = 0; i < n; i++)
+	for (uint64_t i = 0; i < n && !shared; i++)
 	{
 		const LWT_ISO_EDGE *e = &edges[i];
-		if (e->face_left != e->face_right && e->geom)
-			*on |= _lwt_repair_add_winding(e->geom->points, p, e->face_left != g->face_id, wn);
+		bool backward = e->face_left != g->face_id;
+
+		if (e->face_left == e->face_right || !e->geom ||
+		    !_lwt_repair_add_winding(e->geom->points, p, backward, &wn))
+			continue;
+		on = true;
+		/* Batch loading preserves the old face boundaries. A shared
+		 * directed side lies in this face, even when p is on its boundary. */
+		if (s->allow_unlabelled)
+		{
+			const LWT_REPAIR_CEDGE *c = _lwt_repair_half(s, e->edge_id);
+			shared = c && c->ring[backward] == ring;
+		}
 	}
 	if (edges)
 		_lwt_release_edges(edges, n);
+	*contains = shared || (!on && wn == 1);
 	return true;
 }
 
@@ -776,8 +790,8 @@ static bool
 _lwt_repair_box_inside(const GBOX *a, const GBOX *b)
 { return gbox_contains_2d(a, b) && !gbox_same_2d(a, b); }
 
-/* Innermost walked shell around a hole starting at p, 0 without one. A
- * hole never touches its container, so boundary points are outside. */
+/* Innermost walked shell around a hole starting at p, 0 without one.
+ * A point on a walked shell does not establish containment. */
 static uint32_t
 _lwt_repair_shell_around(const LWT_REPAIR_STATE *s, const LWT_REPAIR_RING *hole, const POINT2D *p)
 {
@@ -801,8 +815,9 @@ _lwt_repair_shell_around(const LWT_REPAIR_STATE *s, const LWT_REPAIR_RING *hole,
 /* Cell of the innermost unread face around a hole starting at p, 0
  * without one, NONE on backend error */
 static uint32_t
-_lwt_repair_face_around(LWT_REPAIR_STATE *s, const LWT_REPAIR_RING *hole, const POINT2D *p)
+_lwt_repair_face_around(LWT_REPAIR_STATE *s, uint32_t ring, const POINT2D *p)
 {
+	const LWT_REPAIR_RING *hole = (const LWT_REPAIR_RING *)s->rings.items + ring;
 	GBOX box = _lwt_repair_ray(p, p->x);
 	uint64_t n = 0;
 	LWT_ISO_FACE *found = lwt_be_getFaceWithinBox2D(s->topo, &box, &n, LWT_COL_FACE_ALL, 0);
@@ -818,15 +833,14 @@ _lwt_repair_face_around(LWT_REPAIR_STATE *s, const LWT_REPAIR_RING *hole, const 
 	for (uint64_t i = 0; ok && i < n; i++)
 	{
 		const LWT_ISO_FACE *g = &found[i];
-		bool on = false;
-		int wn = 0;
+		bool contains;
 
 		/* The shells of read faces are walked */
 		if (!g->face_id || !g->mbr || _lwt_repair_get(&s->face_map, g->face_id) < s->fetched ||
 		    !gbox_contains_2d(g->mbr, &hole->box) || (in && !_lwt_repair_box_inside(in->mbr, g->mbr)))
 			continue;
-		ok = _lwt_repair_face_winding(s, g, p, &wn, &on);
-		if (ok && !on && wn == 1)
+		ok = _lwt_repair_face_contains(s, g, ring, p, &contains);
+		if (ok && contains)
 			in = g;
 	}
 	if (!ok)
@@ -874,7 +888,7 @@ _lwt_repair_cells(LWT_REPAIR_STATE *s)
 		if (!best && hole->frontier)
 			continue;
 		if (hole->outer == LWT_REPAIR_NONE)
-			hole->outer = _lwt_repair_face_around(s, hole, p);
+			hole->outer = _lwt_repair_face_around(s, r, p);
 		if (hole->outer == LWT_REPAIR_NONE)
 			return false;
 		cells = s->cells.items;

@@ -375,9 +375,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           ST_MapAlgebraExpr by evaluating scalar expressions directly instead of
           running SPI per pixel
           (reported by Regina Obe; fixed by Darafei Praliaskouski)
- - #2862, [topology] Batch linework noding and single-pass face registration
-          in TopoGeo_LoadGeometry for multi-geometries and collections on
-          existing topologies (Darafei Praliaskouski)
+ - #2862, [topology] TopoGeo_LoadGeometry batches linework and registers
+          faces once per batch. Interleaved points can split a collection
+          into multiple batches (Darafei Praliaskouski)
  - #2993, [topology] Pre-compute face splits before inserting new edges and
           keep outer face on clockwise islands to avoid redundant edge and
           node updates (Darafei Praliaskouski)

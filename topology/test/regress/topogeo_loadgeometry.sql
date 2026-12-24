@@ -253,6 +253,8 @@ SELECT topology.TopoGeo_LoadGeometry('t2862_z_order', 'GEOMETRYCOLLECTION(
 )'::geometry, 0);
 SELECT 'z-lead-pt', ST_Z(geom)
 FROM t2862_z_order.node WHERE ST_Equals(ST_Force2D(geom), 'POINT(0 0)');
+SELECT 'z-lead-edge', ST_Z(ST_StartPoint(geom)), ST_Z(ST_EndPoint(geom))
+FROM t2862_z_order.edge_data WHERE ST_Equals(ST_Force2D(geom), 'LINESTRING(0 0,10 0)');
 SELECT 'z-lead-valid', count(*) FROM topology.ValidateTopology('t2862_z_order');
 SELECT NULL FROM topology.DropTopology('t2862_z_order');
 
@@ -379,7 +381,7 @@ SELECT NULL FROM topology.CreateTopology('t2862_ro_dup');
 SELECT topology.TopoGeo_LoadGeometry('t2862_ro_dup', 'LINESTRING(0 0,10 0,10 10)');
 BEGIN READ ONLY;
 SELECT topology.TopoGeo_LoadGeometry('t2862_ro_dup',
-  'MULTILINESTRING((0 0,10 0,10 10),(0 0,10 0,10 10))'::geometry);
+  'MULTILINESTRING((0 0,10 0,10 10),(0 0,10 0,10 10))'::geometry, 0);
 SELECT 'ro-dup-ok', (SELECT count(*) FROM t2862_ro_dup.edge_data);
 COMMIT;
 SELECT NULL FROM topology.DropTopology('t2862_ro_dup');
@@ -388,7 +390,7 @@ SELECT NULL FROM topology.DropTopology('t2862_ro_dup');
 -- like the incremental fallback.
 SELECT NULL FROM topology.CreateTopology('t2862_deg2_endpoints');
 SELECT topology.TopoGeo_LoadGeometry('t2862_deg2_endpoints',
-  'MULTILINESTRING((0 0,1 0),(1 0,2 0))'::geometry);
+  'MULTILINESTRING((0 0,1 0),(1 0,2 0))'::geometry, 0);
 SELECT 'deg2-endpoints',
        (SELECT count(*) FROM t2862_deg2_endpoints.node),
        (SELECT count(*) FROM t2862_deg2_endpoints.edge_data),
@@ -426,7 +428,7 @@ SELECT NULL FROM topology.DropTopology('t2862_reuse_close');
 -- with another line, matching incremental loading.
 SELECT NULL FROM topology.CreateTopology('t2862_closed_anchor');
 SELECT topology.TopoGeo_LoadGeometry('t2862_closed_anchor',
-  'MULTILINESTRING((0 0,2 0,2 2,0 2,0 0),(2 0,3 0))'::geometry);
+  'MULTILINESTRING((0 0,2 0,2 2,0 2,0 0),(2 0,3 0))'::geometry, 0);
 SELECT 'closed-anchor-batch',
        (SELECT count(*) FROM t2862_closed_anchor.node),
        (SELECT count(*) FROM t2862_closed_anchor.edge_data),
@@ -435,11 +437,11 @@ SELECT NULL FROM topology.DropTopology('t2862_closed_anchor');
 
 -- #2862: Restricted callers without INSERT/DELETE on face must still be able
 -- to load disconnected new lines (and match batch closed-ring anchors) via the
--- incremental fallback. Guard role creation for restricted regression accounts
--- and use PID-qualified role names inside a rolled-back transaction.
-SELECT rolsuper OR rolcreaterole AS can_create_roles
+-- incremental fallback. CREATEROLE alone does not guarantee SET ROLE.
+-- Report only mismatches so restricted regression accounts can skip these tests.
+SELECT rolsuper AS can_switch_role
 FROM pg_catalog.pg_roles WHERE rolname = current_user \gset
-\if :can_create_roles
+\if :can_switch_role
 BEGIN;
 SELECT NULL FROM topology.CreateTopology('t2862_priv');
 SELECT 't2862_loader_' || pg_backend_pid() AS t2862_loader_role \gset
@@ -463,7 +465,8 @@ RESET ROLE;
 SELECT 'priv-ok',
        (SELECT count(*) FROM t2862_priv.edge_data),
        (SELECT count(*) FROM t2862_priv.face WHERE face_id > 0),
-       (SELECT count(*) FROM topology.ValidateTopology('t2862_priv'));
+       (SELECT count(*) FROM topology.ValidateTopology('t2862_priv'))
+EXCEPT VALUES ('priv-ok', 2, 0, 0);
 SELECT NULL FROM topology.CreateTopology('t2862_closed_inc');
 GRANT USAGE ON SCHEMA t2862_closed_inc TO :"t2862_loader_role";
 GRANT SELECT ON topology.layer TO :"t2862_loader_role";
@@ -474,12 +477,13 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON t2862_closed_inc.node, t2862_closed_inc.
 GRANT USAGE, SELECT ON SEQUENCE t2862_closed_inc.node_node_id_seq, t2862_closed_inc.edge_data_edge_id_seq TO :"t2862_loader_role";
 SET ROLE :"t2862_loader_role";
 SELECT topology.TopoGeo_LoadGeometry('t2862_closed_inc',
-  'MULTILINESTRING((0 0,2 0,2 2,0 2,0 0),(2 0,3 0))'::geometry);
+  'MULTILINESTRING((0 0,2 0,2 2,0 2,0 0),(2 0,3 0))'::geometry, 0);
 RESET ROLE;
 SELECT 'closed-anchor-inc',
        (SELECT count(*) FROM t2862_closed_inc.node),
        (SELECT count(*) FROM t2862_closed_inc.edge_data),
-       (SELECT count(*) FROM topology.ValidateTopology('t2862_closed_inc'));
+       (SELECT count(*) FROM topology.ValidateTopology('t2862_closed_inc'))
+EXCEPT VALUES ('closed-anchor-inc', 3, 3, 0);
 ROLLBACK;
 \endif
 
@@ -619,7 +623,7 @@ ROLLBACK;
 
 -- #2862: Restricted callers with full face privileges but WITHOUT UPDATE on
 -- edge_data must still be able to load disconnected new lines via fallback.
-\if :can_create_roles
+\if :can_switch_role
 BEGIN;
 SELECT NULL FROM topology.CreateTopology('t2862_priv_no_edge_upd');
 SELECT 't2862_no_edge_upd_' || pg_backend_pid() AS t2862_no_edge_upd_role \gset
@@ -644,7 +648,8 @@ RESET ROLE;
 SELECT 'priv-no-edge-upd',
        (SELECT count(*) FROM t2862_priv_no_edge_upd.edge_data),
        (SELECT count(*) FROM t2862_priv_no_edge_upd.face WHERE face_id > 0),
-       (SELECT count(*) FROM topology.ValidateTopology('t2862_priv_no_edge_upd'));
+       (SELECT count(*) FROM topology.ValidateTopology('t2862_priv_no_edge_upd'))
+EXCEPT VALUES ('priv-no-edge-upd', 2, 0, 0);
 ROLLBACK;
 \endif
 
@@ -682,9 +687,9 @@ END;
 $$;
 ROLLBACK;
 
--- #2862: Unresolved (-1/-1) or unsplit (0/0) edge collapsing onto both halves
--- of a split edge in tolerance-preserving batch mode must splice out cleanly
--- instead of raising a dangling-edge error.
+-- #2862: At large coordinates, snapping an endpoint to the nearest edge
+-- must preserve the thin face between the straight and bent lines. Their
+-- separation exceeds the requested tolerance.
 BEGIN;
 SELECT NULL FROM topology.CreateTopology('t2862_collapse_a');
 SELECT NULL FROM topology.TopoGeo_AddLineString('t2862_collapse_a',
@@ -692,7 +697,7 @@ SELECT NULL FROM topology.TopoGeo_AddLineString('t2862_collapse_a',
 SELECT topology.TopoGeo_LoadGeometry('t2862_collapse_a',
   ST_Translate('GEOMETRYCOLLECTION(POINT(20 20),LINESTRING(-4 0,0 0.001,4 0),LINESTRING(0 -0.001,0 -4))'::geometry, 1e12, 0),
   0.0001);
-SELECT 'collapse-batch-bent',
+SELECT 'nearest-batch-bent',
        (SELECT count(*) FROM t2862_collapse_a.edge_data),
        (SELECT count(*) FROM t2862_collapse_a.face WHERE face_id > 0),
        (SELECT count(*) FROM topology.ValidateTopology('t2862_collapse_a'));
@@ -703,7 +708,7 @@ SELECT NULL FROM topology.TopoGeo_AddLineString('t2862_collapse_b',
 SELECT topology.TopoGeo_LoadGeometry('t2862_collapse_b',
   ST_Translate('GEOMETRYCOLLECTION(POINT(20 20),LINESTRING(-4 0,4 0),LINESTRING(0 -0.001,0 -4))'::geometry, 1e12, 0),
   0.0001);
-SELECT 'collapse-batch-straight',
+SELECT 'nearest-batch-straight',
        (SELECT count(*) FROM t2862_collapse_b.edge_data),
        (SELECT count(*) FROM t2862_collapse_b.face WHERE face_id > 0),
        (SELECT count(*) FROM topology.ValidateTopology('t2862_collapse_b'));
@@ -720,7 +725,7 @@ INSERT INTO t2862_collapse_poly_feat VALUES (
 SELECT topology.TopoGeo_LoadGeometry('t2862_collapse_poly',
   ST_Translate('GEOMETRYCOLLECTION(POINT(20 20),LINESTRING(-4 0,4 0),LINESTRING(0 -0.001,0 -4))'::geometry, 1e12, 0),
   0.0001);
-SELECT 'collapse-batch-poly',
+SELECT 'nearest-batch-poly',
        (SELECT array_agg(face_id ORDER BY face_id) FROM t2862_collapse_poly.face WHERE face_id > 0),
        (SELECT count(*) FROM t2862_collapse_poly.relation WHERE element_type = 3 AND element_id = 1),
        (SELECT round(ST_Area(tg::geometry)::numeric, 3) FROM t2862_collapse_poly_feat WHERE id = 1),
@@ -774,3 +779,35 @@ $$;
 SELECT 'trail-pt-pivot-leftover',
        (SELECT count(*) FROM t2862_trig_trail_pivot.face WHERE face_id = -1);
 ROLLBACK;
+
+-- #2862: A new outer ring and spur must preserve the nested face labels.
+SELECT NULL FROM topology.CreateTopology('t2862_spur');
+SELECT topology.TopoGeo_LoadGeometry('t2862_spur', 'LINESTRING(2 2,8 2,8 8,2 8,2 2)', 0);
+SELECT topology.TopoGeo_LoadGeometry('t2862_spur', 'LINESTRING(4 4,6 4,6 6,4 6,4 4)', 0);
+SELECT topology.TopoGeo_LoadGeometry('t2862_spur', 'MULTILINESTRING((0 0,10 0,10 10,0 10,0 0),(4 4,5 5))', 0);
+SELECT 'nested-spur',
+       (SELECT count(*) FROM t2862_spur.face WHERE face_id > 0),
+       (SELECT count(*) FROM t2862_spur.edge_data),
+       (SELECT count(*) FROM t2862_spur.edge_data
+        WHERE ST_Equals(geom, 'LINESTRING(4 4,5 5)') AND left_face = 2 AND right_face = 2),
+       (SELECT count(*) FROM topology.ValidateTopology('t2862_spur'));
+SELECT NULL FROM topology.DropTopology('t2862_spur');
+
+-- #2862: A collapsed component on an edge must split it; one away from
+-- edges remains an isolated node.
+SELECT NULL FROM topology.CreateTopology('t2862_collapsed_point');
+SELECT topology.TopoGeo_LoadGeometry('t2862_collapsed_point', 'LINESTRING(0 0,10 0)', 0);
+SELECT topology.TopoGeo_LoadGeometry('t2862_collapsed_point', 'MULTILINESTRING((5 0,5 0),(20 0,21 0))', 0);
+SELECT 'collapsed-on-edge',
+       (SELECT count(*) FROM t2862_collapsed_point.node),
+       (SELECT count(*) FROM t2862_collapsed_point.edge_data),
+       (SELECT count(*) FROM t2862_collapsed_point.node WHERE ST_Equals(geom, 'POINT(5 0)')),
+       (SELECT count(*) FROM topology.ValidateTopology('t2862_collapsed_point'));
+SELECT NULL FROM topology.DropTopology('t2862_collapsed_point');
+SELECT NULL FROM topology.CreateTopology('t2862_collapsed_isolated');
+SELECT topology.TopoGeo_LoadGeometry('t2862_collapsed_isolated', 'MULTILINESTRING((5 0,5 0),(20 0,21 0))', 0);
+SELECT 'collapsed-isolated',
+       (SELECT count(*) FROM t2862_collapsed_isolated.node WHERE ST_Equals(geom, 'POINT(5 0)') AND containing_face = 0),
+       (SELECT count(*) FROM t2862_collapsed_isolated.edge_data),
+       (SELECT count(*) FROM topology.ValidateTopology('t2862_collapsed_isolated'));
+SELECT NULL FROM topology.DropTopology('t2862_collapsed_isolated');

@@ -26,6 +26,7 @@ z-valid|0
 tol-counts|1|0
 nested-check|3|t|0
 z-lead-pt|99
+z-lead-edge|99|10
 z-lead-valid|0
 collapse-iso|1|0|0
 WARNING:  caught: boom-in-call
@@ -40,18 +41,18 @@ deg2-endpoints|3|2|0
 grid-counts|26|0
 reuse-close-area|1|12.000000|0
 closed-anchor-batch|3|3|0
-priv-ok|2|0|0
-closed-anchor-inc|3|3|0
 WARNING:  pre-pivot: rejected
 WARNING:  post-pivot: rejected
 WARNING:  lead-pt-foreign: rejected
 WARNING:  trail-pt-foreign: rejected
 preexist-unlab-ok|2
-priv-no-edge-upd|2|0|0
 WARNING:  pt-empty-match: t t t
-collapse-batch-bent|3|0|0
-collapse-batch-straight|3|0|0
-collapse-batch-poly|{1}|1|80.000|0
+nearest-batch-bent|4|1|0
+nearest-batch-straight|4|1|0
+nearest-batch-poly|{1,2}|1|79.996|0
 tol-snap-reuse|2|1|0
 WARNING:  trail-pt-pivot-only: rejected
 trail-pt-pivot-leftover|0
+nested-spur|3|4|1|0
+collapsed-on-edge|5|3|1|0
+collapsed-isolated|1|1|0
