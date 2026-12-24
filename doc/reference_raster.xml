@@ -19688,6 +19688,608 @@ FROM foo;</programlisting>
                 </refsection>
             </refentry>
 
+            <refentry xml:id="RT_ST_CameraRay">
+                <refnamediv>
+                    <refname>ST_CameraRay</refname>
+                    <refpurpose>Returns the 3D ground intersection point of a camera pixel ray against a DSM raster band.</refpurpose>
+                </refnamediv>
+
+                <refsynopsisdiv>
+                    <funcsynopsis>
+                        <funcprototype>
+                            <funcdef>geometry <function>ST_CameraRay</function></funcdef>
+                            <paramdef><type>raster </type> <parameter>dsm</parameter></paramdef>
+                            <paramdef><type>geometry </type> <parameter>camera_pos</parameter></paramdef>
+                            <paramdef><type>double precision </type> <parameter>yaw</parameter></paramdef>
+                            <paramdef><type>double precision </type> <parameter>pitch</parameter></paramdef>
+                            <paramdef><type>double precision </type> <parameter>focal_length</parameter></paramdef>
+                            <paramdef><type>double precision </type> <parameter>u</parameter></paramdef>
+                            <paramdef><type>double precision </type> <parameter>v</parameter></paramdef>
+                            <paramdef><type>integer </type> <parameter>width</parameter></paramdef>
+                            <paramdef><type>integer </type> <parameter>height</parameter></paramdef>
+                            <paramdef choice="opt"><type>double precision </type> <parameter>roll=0.0</parameter></paramdef>
+                            <paramdef choice="opt"><type>double precision </type> <parameter>k1=0.0</parameter></paramdef>
+                            <paramdef choice="opt"><type>integer </type> <parameter>dsm_band=1</parameter></paramdef>
+                        </funcprototype>
+                    </funcsynopsis>
+                </refsynopsisdiv>
+
+                <refsection>
+                    <title>Description</title>
+                    <para>Casts a ray from <parameter>camera_pos</parameter> through upright image pixel (<parameter>u</parameter>, <parameter>v</parameter>) of a <parameter>width</parameter>×<parameter>height</parameter> pinhole camera with principal point at (<literal>width/2</literal>, <literal>height/2</literal>), <parameter>focal_length</parameter> in pixels, and Brown radial distortion coefficient <parameter>k1</parameter>, and intersects it with <parameter>dsm_band</parameter> of <parameter>dsm</parameter>. <parameter>camera_pos</parameter> (including Z) and <parameter>dsm</parameter> elevation values must share the same coordinate system and units.</para>
+                    <para>Orientation angles are in degrees: <parameter>yaw</parameter> clockwise from North (<literal>+Y</literal>), <parameter>pitch</parameter> elevation from horizontal (<literal>-90</literal> nadir, <literal>0</literal> horizon), and <parameter>roll</parameter> clockwise around the optical forward axis. Uses O(1)-memory direct 2D Amanatides-Woo DDA traversal with exact bilinear quad intersection and Newton refinement.</para>
+                    <para>Returns a <literal>POINT Z</literal> in the DSM SRID, or <literal>POINT Z EMPTY</literal> when the ray misses the DSM, hits NODATA, points into the sky, or lies outside the invertible radial distortion range.</para>
+                    <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+                </refsection>
+
+                <refsection>
+                    <title>Examples</title>
+                    <para>Cast nine rays from the calibrated oblique airplane-window pose over Batumi onto the Copernicus/GEBCO DEM (<literal>EPSG:32637</literal>).</para>
+                    <programlisting language="sql" role="example-test"><![CDATA[WITH cam AS (
+    SELECT ST_SetSRID(ST_MakePoint(733136.898, 4639742.404, 3090.733), 32637) AS pos,
+           342.84 AS yaw, -27.2644 AS pitch, -3.8429 AS roll, 2253.1837 AS fpx,
+           1125 AS w, 1500 AS h
+),
+uv(name, u, v) AS (
+    VALUES
+        ('bottom-left',  125.0, 1400.0),
+        ('bottom-mid',   575.0, 1400.0),
+        ('bottom-right',1025.0, 1400.0),
+        ('mid-left',     125.0, 1000.0),
+        ('center',       575.0, 1000.0),
+        ('mid-right',   1025.0, 1000.0),
+        ('upper-left',   125.0,  600.0),
+        ('upper-mid',    575.0,  600.0),
+        ('upper-right', 1025.0,  600.0)
+),
+hits AS (
+    SELECT uv.name, uv.u, uv.v,
+           ST_CameraRay(:visual_fixture_batumi_gebco, cam.pos, cam.yaw, cam.pitch, cam.fpx, uv.u, uv.v, cam.w, cam.h, cam.roll) AS pt
+    FROM cam, uv
+)
+SELECT name, u, v, round(ST_X(pt)::numeric, 1) AS x, round(ST_Y(pt)::numeric, 1) AS y, round(ST_Z(pt)::numeric, 1) AS z
+FROM hits
+ORDER BY v DESC, u ASC;]]></programlisting>
+                    <screen role="text-primary">     name     |   u   |   v    |    x     |     y     |  z
+--------------+-------+--------+----------+-----------+------
+ bottom-left  | 125.0 | 1400.0 | 731484.6 | 4642577.7 |  3.0
+ bottom-mid   | 575.0 | 1400.0 | 732273.3 | 4642903.6 |  4.0
+ bottom-right | 1025.0 | 1400.0 | 733088.3 | 4643240.6 |  4.9
+ mid-left     | 125.0 | 1000.0 | 730834.2 | 4643766.7 |  2.3
+ center       | 575.0 | 1000.0 | 731833.3 | 4644207.9 |  5.0
+ mid-right    | 1025.0 | 1000.0 | 732874.2 | 4644667.9 |  7.6
+ upper-left   | 125.0 |  600.0 | 729693.2 | 4645853.3 |  9.0
+ upper-mid    | 575.0 |  600.0 | 731047.3 | 4646537.5 |  8.0
+ upper-right  | 1025.0 |  600.0 | 732488.3 | 4647234.6 | 19.1
+(9 rows)</screen>
+
+                    <para>Compare a 5×5 grid of photo pixels (left; orange corners <literal>A–D</literal>, center <literal>O</literal>, cyan interior grid) with their projected 3D DSM ray intersections and frustum sightlines over native 10 m Sentinel-2 imagery (right; <literal>CAM</literal> = camera position).</para>
+                    <programlisting language="sql" role="example-test"><![CDATA[WITH cam AS (
+    SELECT ST_SetSRID(ST_MakePoint(733136.898, 4639742.404, 3090.733), 32637) AS pos,
+           342.84 AS yaw, -27.2644 AS pitch, -3.8429 AS roll, 2253.1837 AS fpx,
+           1125 AS w, 1500 AS h
+),
+uv(u, v) AS (
+    SELECT gx::double precision, gy::double precision
+    FROM generate_series(125, 1025, 225) AS gx,
+         generate_series(600, 1400, 200) AS gy
+),
+valid_hits AS (
+    SELECT u, v,
+           (u IN (125, 1025) AND v IN (600, 1400)) AS is_corner,
+           CASE
+               WHEN u = 125  AND v = 600  THEN 'A'
+               WHEN u = 1025 AND v = 600  THEN 'B'
+               WHEN u = 1025 AND v = 1400 THEN 'C'
+               WHEN u = 125  AND v = 1400 THEN 'D'
+               WHEN u = 575  AND v = 1000 THEN 'O'
+           END AS lbl,
+           ST_CameraRay(:visual_fixture_batumi_gebco, cam.pos, cam.yaw, cam.pitch, cam.fpx, u, v, cam.w, cam.h, cam.roll) AS pt
+    FROM cam, uv
+),
+corner_pts AS (
+    SELECT (SELECT pt FROM valid_hits WHERE lbl = 'A') AS tl,
+           (SELECT pt FROM valid_hits WHERE lbl = 'B') AS tr,
+           (SELECT pt FROM valid_hits WHERE lbl = 'C') AS br,
+           (SELECT pt FROM valid_hits WHERE lbl = 'D') AS bl
+),
+photo_base AS (
+    SELECT ST_AddBand(
+        ST_SetBandNoDataValue(
+            ST_SetBandNoDataValue(
+                ST_SetBandNoDataValue(
+                    ST_SetScale(ST_SetUpperLeft(:visual_fixture_batumi_window_photo, 0.0, 0.0), 1.0, -1.0),
+                    1, NULL),
+                2, NULL),
+            3, NULL),
+        '8BUI'::text, 255
+    ) AS rast
+),
+photo_lines AS (
+    SELECT ST_MakeLine(ARRAY[
+        ST_MakePoint(125, -1400), ST_MakePoint(1025, -1400),
+        ST_MakePoint(1025, -600), ST_MakePoint(125, -600),
+        ST_MakePoint(125, -1400)
+    ]) AS geom
+),
+photo_corners AS (
+    SELECT ST_Union(ST_Buffer(ST_MakePoint(u, -v), 13.0)) AS geom FROM valid_hits WHERE is_corner
+),
+photo_inner AS (
+    SELECT ST_Union(ST_Buffer(ST_MakePoint(u, -v), 9.0)) AS geom FROM valid_hits WHERE NOT is_corner
+),
+photo_lbls AS (
+    SELECT ST_Union(g) AS text_geom,
+           ST_Union(ST_Buffer(ST_Envelope(g), 11.0)) AS pill_geom
+    FROM valid_hits v,
+    LATERAL (
+        SELECT ST_Translate(ST_Scale(ST_Letters(v.lbl), 0.55, 0.55),
+            v.u + CASE v.lbl WHEN 'A' THEN -18 WHEN 'D' THEN 24 WHEN 'B' THEN -20 WHEN 'C' THEN -56 ELSE 22 END,
+            -v.v + CASE v.lbl WHEN 'A' THEN 28 WHEN 'B' THEN 28 WHEN 'C' THEN 24 WHEN 'D' THEN 24 ELSE 22 END) AS g
+    ) s
+    WHERE v.lbl IS NOT NULL
+),
+photo_panel AS (
+    SELECT ST_Composite(rast, 'over' ORDER BY ord) AS rast
+    FROM (
+        SELECT 1 AS ord, photo_base.rast FROM photo_base
+        UNION ALL SELECT 2, ST_AsRaster(ST_Union(ARRAY[
+            (SELECT ST_Buffer(geom, 5.8) FROM photo_lines),
+            (SELECT ST_Buffer(geom, 4.5) FROM photo_corners),
+            (SELECT ST_Buffer(geom, 3.6) FROM photo_inner)
+        ]), photo_base.rast, ARRAY['8BUI','8BUI','8BUI','8BUI'], ARRAY[15,20,28,215], ARRAY[0,0,0,0]) FROM photo_base
+        UNION ALL SELECT 3, ST_AsRaster(ST_Buffer(photo_lines.geom, 3.2), photo_base.rast,
+            ARRAY['8BUI','8BUI','8BUI','8BUI'], ARRAY[255,220,40,245], ARRAY[0,0,0,0]) FROM photo_lines, photo_base
+        UNION ALL SELECT 4, ST_AsRaster(photo_inner.geom, photo_base.rast,
+            ARRAY['8BUI','8BUI','8BUI','8BUI'], ARRAY[40,230,255,255], ARRAY[0,0,0,0]) FROM photo_inner, photo_base
+        UNION ALL SELECT 5, ST_AsRaster(photo_corners.geom, photo_base.rast,
+            ARRAY['8BUI','8BUI','8BUI','8BUI'], ARRAY[255,135,30,255], ARRAY[0,0,0,0]) FROM photo_corners, photo_base
+        UNION ALL SELECT 6, ST_AsRaster(photo_lbls.pill_geom, photo_base.rast,
+            ARRAY['8BUI','8BUI','8BUI','8BUI'], ARRAY[15,20,28,220], ARRAY[0,0,0,0]) FROM photo_lbls, photo_base
+        UNION ALL SELECT 7, ST_AsRaster(ST_Buffer(photo_lbls.text_geom, 1.8), photo_base.rast,
+            ARRAY['8BUI','8BUI','8BUI','8BUI'], ARRAY[255,255,255,255], ARRAY[0,0,0,0]) FROM photo_lbls, photo_base
+    ) layers
+),
+crop AS (
+    SELECT ST_Clip(
+        :visual_fixture_batumi_coast_s2,
+        ST_Intersection(
+            ST_Envelope(:visual_fixture_batumi_coast_s2),
+            ST_Expand(ST_Envelope(ST_Collect(ARRAY[
+                (SELECT ST_Collect(pt) FROM valid_hits),
+                (SELECT pos FROM cam)
+            ])), 2200.0)
+        )
+    ) AS rast
+),
+bg AS (
+    SELECT ST_AddBand(
+        ST_AddBand(
+            ST_MapAlgebra(ST_Band(rast, 1), 1, '8BUI', 'round(255 * power(COALESCE([rast.val], 0) / 255.0, 0.58))'),
+            ST_MapAlgebra(ST_Band(rast, 2), 1, '8BUI', 'round(255 * power(COALESCE([rast.val], 0) / 255.0, 0.58))')
+        ),
+        ST_MapAlgebra(ST_Band(rast, 3), 1, '8BUI', 'round(255 * power(COALESCE([rast.val], 0) / 255.0, 0.58))')
+    ) AS rast
+    FROM crop
+),
+bg_rgba AS (
+    SELECT ST_AddBand(
+        ST_SetBandNoDataValue(
+            ST_SetBandNoDataValue(ST_SetBandNoDataValue(rast, 1, NULL), 2, NULL),
+            3, NULL
+        ),
+        '8BUI'::text, 255
+    ) AS rast
+    FROM bg
+),
+map_lines AS (
+    SELECT ST_Union(ARRAY[
+        ST_Force2D(ST_MakeLine(ARRAY[c.bl, c.br, c.tr, c.tl, c.bl])),
+        ST_Force2D(ST_MakeLine(cam.pos, c.bl)),
+        ST_Force2D(ST_MakeLine(cam.pos, c.br)),
+        ST_Force2D(ST_MakeLine(cam.pos, c.tr)),
+        ST_Force2D(ST_MakeLine(cam.pos, c.tl))
+    ]) AS geom
+    FROM corner_pts c, cam
+),
+map_corners AS (
+    SELECT ST_Union(ST_Buffer(ST_Force2D(pt), 80.0)) AS geom FROM valid_hits WHERE is_corner
+),
+map_inner AS (
+    SELECT ST_Union(ST_Buffer(ST_Force2D(pt), 55.0)) AS geom FROM valid_hits WHERE NOT is_corner
+),
+map_lbls AS (
+    SELECT ST_SetSRID(ST_Union(g), 32637) AS text_geom,
+           ST_SetSRID(ST_Union(ST_Buffer(ST_Envelope(g), 80.0)), 32637) AS pill_geom
+    FROM (
+        SELECT ST_Translate(ST_Scale(ST_Letters(v.lbl), 3.8, 3.8),
+            ST_X(v.pt) + CASE v.lbl WHEN 'A' THEN -520 WHEN 'D' THEN -540 WHEN 'B' THEN 180 WHEN 'C' THEN 190 ELSE -85 END,
+            ST_Y(v.pt) + CASE v.lbl WHEN 'A' THEN 120 WHEN 'B' THEN 120 WHEN 'C' THEN -340 WHEN 'D' THEN -300 ELSE 145 END) AS g
+        FROM valid_hits v WHERE v.lbl IS NOT NULL
+        UNION ALL
+        SELECT ST_Translate(ST_Scale(ST_Letters('CAM'), 3.8, 3.8),
+            ST_X(cam.pos) - 360, ST_Y(cam.pos) - 660)
+        FROM cam
+    ) s
+),
+map_panel AS (
+    SELECT ST_Composite(rast, 'over' ORDER BY ord) AS rast
+    FROM (
+        SELECT 1 AS ord, bg_rgba.rast FROM bg_rgba
+        UNION ALL SELECT 2, ST_AsRaster(ST_Union(ARRAY[
+            (SELECT ST_Buffer(geom, 34.0) FROM map_lines),
+            (SELECT ST_Buffer(geom, 26.0) FROM map_corners),
+            (SELECT ST_Buffer(geom, 22.0) FROM map_inner),
+            (SELECT ST_Buffer(ST_Force2D(pos), 165.0) FROM cam)
+        ]), bg_rgba.rast, ARRAY['8BUI','8BUI','8BUI','8BUI'], ARRAY[15,20,28,215], ARRAY[0,0,0,0]) FROM bg_rgba
+        UNION ALL SELECT 3, ST_AsRaster(ST_Buffer(map_lines.geom, 18.0), bg_rgba.rast,
+            ARRAY['8BUI','8BUI','8BUI','8BUI'], ARRAY[255,220,40,245], ARRAY[0,0,0,0]) FROM map_lines, bg_rgba
+        UNION ALL SELECT 4, ST_AsRaster(map_inner.geom, bg_rgba.rast,
+            ARRAY['8BUI','8BUI','8BUI','8BUI'], ARRAY[40,230,255,255], ARRAY[0,0,0,0]) FROM map_inner, bg_rgba
+        UNION ALL SELECT 5, ST_AsRaster(map_corners.geom, bg_rgba.rast,
+            ARRAY['8BUI','8BUI','8BUI','8BUI'], ARRAY[255,135,30,255], ARRAY[0,0,0,0]) FROM map_corners, bg_rgba
+        UNION ALL SELECT 6, ST_AsRaster(ST_Buffer(ST_Force2D(cam.pos), 135.0), bg_rgba.rast,
+            ARRAY['8BUI','8BUI','8BUI','8BUI'], ARRAY[255,255,255,255], ARRAY[0,0,0,0]) FROM cam, bg_rgba
+        UNION ALL SELECT 7, ST_AsRaster(ST_Buffer(ST_Force2D(cam.pos), 92.0), bg_rgba.rast,
+            ARRAY['8BUI','8BUI','8BUI','8BUI'], ARRAY[235,50,50,255], ARRAY[0,0,0,0]) FROM cam, bg_rgba
+        UNION ALL SELECT 8, ST_AsRaster(map_lbls.pill_geom, bg_rgba.rast,
+            ARRAY['8BUI','8BUI','8BUI','8BUI'], ARRAY[15,20,28,225], ARRAY[0,0,0,0]) FROM map_lbls, bg_rgba
+        UNION ALL SELECT 9, ST_AsRaster(ST_Buffer(map_lbls.text_geom, 12.0), bg_rgba.rast,
+            ARRAY['8BUI','8BUI','8BUI','8BUI'], ARRAY[255,255,255,255], ARRAY[0,0,0,0]) FROM map_lbls, bg_rgba
+    ) layers
+)
+SELECT ST_AsPNG(photo_panel.rast) AS "1. Input: photo pixels (u, v)",
+       ST_AsPNG(map_panel.rast) AS "2. Output: 3D DSM ray hits"
+FROM photo_panel, map_panel;]]></programlisting>
+                    <screen xml:id="visual-st-cameraray-batumi" role="visual-primary">PNG image, 1125 x 1500 pixels | PNG image, 785 x 1190 pixels</screen>
+                </refsection>
+
+                <refsection>
+                    <title>See Also</title>
+                    <para>
+                        <xref linkend="RT_ST_SolveCamera"/>,
+                        <xref linkend="RT_ST_CameraFromMetadata"/>,
+                        <xref linkend="RT_ST_Orthorectify"/>,
+                        <xref linkend="RT_ST_Correlate"/>,
+                        <xref linkend="RT_ST_Dehaze"/>,
+                        <xref linkend="RT_ST_RadiometricNormalize"/>,
+                        <xref linkend="RT_ST_Value"/>
+                    </para>
+                </refsection>
+            </refentry>
+
+            <refentry xml:id="RT_ST_SolveCamera">
+                <refnamediv>
+                    <refname>ST_SolveCamera</refname>
+                    <refpurpose>Solves camera exterior orientation (and optionally focal length and radial distortion k1) from 2D-to-3D ground control points.</refpurpose>
+                </refnamediv>
+
+                <refsynopsisdiv>
+                    <funcsynopsis>
+                        <funcprototype>
+                            <funcdef>setof record <function>ST_SolveCamera</function></funcdef>
+                            <paramdef><type>geometry[] </type> <parameter>image_pts</parameter></paramdef>
+                            <paramdef><type>geometry[] </type> <parameter>world_pts</parameter></paramdef>
+                            <paramdef><type>integer </type> <parameter>width</parameter></paramdef>
+                            <paramdef><type>integer </type> <parameter>height</parameter></paramdef>
+                            <paramdef choice="opt"><type>geometry </type> <parameter>initial_pos=NULL</parameter></paramdef>
+                            <paramdef choice="opt"><type>double precision </type> <parameter>yaw=NULL</parameter></paramdef>
+                            <paramdef choice="opt"><type>double precision </type> <parameter>pitch=NULL</parameter></paramdef>
+                            <paramdef choice="opt"><type>double precision </type> <parameter>roll=0.0</parameter></paramdef>
+                            <paramdef choice="opt"><type>double precision </type> <parameter>focal_length=NULL</parameter></paramdef>
+                            <paramdef choice="opt"><type>double precision </type> <parameter>k1=0.0</parameter></paramdef>
+                            <paramdef choice="opt"><type>boolean </type> <parameter>solve_focal=false</parameter></paramdef>
+                            <paramdef choice="opt"><type>boolean </type> <parameter>solve_distortion=false</parameter></paramdef>
+                        </funcprototype>
+                    </funcsynopsis>
+                </refsynopsisdiv>
+
+                <refsection>
+                    <title>Description</title>
+                    <para>Estimates camera position, orientation (<varname>yaw</varname>, <varname>pitch</varname>, <varname>roll</varname> in degrees), and optionally <varname>focal_length</varname> (in pixels, bounded to <literal>[1, 1e8]</literal>) and Brown radial distortion <varname>k1</varname> (bounded to <literal>[-1, 1]</literal>) from at least 4 non-degenerate matching 2D <parameter>image_pts</parameter> (in pixels) and 3D <parameter>world_pts</parameter> sharing a single coordinate system/units using damped Levenberg-Marquardt optimization with analytic Jacobians.</para>
+                    <para>When initial pose parameters are omitted (<literal>NULL</literal>), automatic initialization is computed via 3D DLT or planar homography; an omitted <parameter>focal_length</parameter> defaults to a 35 mm full-frame equivalent (<literal>hypot(width, height) * 35 / hypot(36, 24)</literal> pixels). Output columns from <xref linkend="RT_ST_CameraFromMetadata"/> (<varname>camera_pos</varname>, <varname>yaw</varname>, <varname>pitch</varname>, <varname>roll</varname>, and <varname>focal_length</varname>) can seed the initial pose arguments directly. Raises an error when the solver fails to converge or when requested parameters are unidentifiable (for example, solving <parameter>focal_length</parameter> from a fronto-parallel planar scene). Returns one row containing <varname>camera_pos</varname> (<literal>POINT Z</literal>), <varname>yaw</varname>, <varname>pitch</varname>, <varname>roll</varname>, <varname>focal_length</varname>, <varname>k1</varname>, and reprojection <varname>rms_px</varname> in pixels.</para>
+                    <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+                </refsection>
+
+                <refsection>
+                    <title>Examples</title>
+                    <para>Recover the calibrated oblique Batumi camera pose and focal length from eleven ground control points sampled on the Copernicus/GEBCO DEM starting from a perturbed initial guess.</para>
+                    <programlisting language="sql" role="example-test"><![CDATA[WITH cam AS (
+    SELECT ST_SetSRID(ST_MakePoint(733136.898, 4639742.404, 3090.733), 32637) AS pos,
+           342.84 AS yaw, -27.2644 AS pitch, -3.8429 AS roll, 2253.1837 AS fpx,
+           1125 AS w, 1500 AS h
+),
+uv(u, v) AS (
+    VALUES
+        (150.0, 1400.0), (575.0, 1400.0), (1000.0, 1400.0),
+        (150.0, 1000.0), (575.0, 1000.0), (1000.0, 1000.0),
+        (150.0,  600.0), (575.0,  600.0), (1000.0,  600.0),
+        (350.0, 1200.0), (800.0,  800.0)
+),
+gcps AS (
+    SELECT array_agg(ST_MakePoint(u, v) ORDER BY v, u) AS ipts,
+           array_agg(ST_CameraRay(:visual_fixture_batumi_gebco, cam.pos, cam.yaw, cam.pitch, cam.fpx, u, v, cam.w, cam.h, cam.roll) ORDER BY v, u) AS wpts
+    FROM cam, uv
+)
+SELECT round(ST_X(s.camera_pos)::numeric, 2) AS cam_x,
+       round(ST_Y(s.camera_pos)::numeric, 2) AS cam_y,
+       round(ST_Z(s.camera_pos)::numeric, 2) AS cam_z,
+       round(s.yaw::numeric, 3) AS yaw,
+       round(s.pitch::numeric, 3) AS pitch,
+       round(s.roll::numeric, 3) AS roll,
+       round(s.focal_length::numeric, 2) AS focal_px,
+       round(s.rms_px::numeric, 5) AS rms_px
+FROM gcps,
+     LATERAL ST_SolveCamera(gcps.ipts, gcps.wpts, 1125, 1500,
+         ST_SetSRID(ST_MakePoint(733200, 4639650, 3150), 32637),
+         339.0, -29.0, -2.0, 2200.0, 0.0, true, false) AS s;]]></programlisting>
+                    <screen role="text-primary">   cam_x   |   cam_y    |  cam_z  |   yaw   |  pitch  |  roll  | focal_px | rms_px
+-----------+------------+---------+---------+---------+--------+----------+---------
+ 733136.90 | 4639742.40 | 3090.73 | 342.840 | -27.264 | -3.843 |  2253.18 | 0.00000
+(1 row)</screen>
+
+                    <para>Compare the full photo bounding box (cyan border) and six 2D image GCPs (<literal>1–6</literal>) on the oblique photo (left) with the optimization result over native 10 m Sentinel-2 imagery (right): the perturbed initial pose (<literal>GUESS</literal>, orange photo bbox and camera ring) slides along the arrow to the converged pose (<literal>SOLVED</literal>, red camera dot and cyan photo bbox), placing every reprojected cyan dot dead-center inside its matching yellow GCP ring <literal>1–6</literal>.</para>
+                    <programlisting language="sql" role="example-test"><![CDATA[WITH cam AS (
+    SELECT ST_SetSRID(ST_MakePoint(733136.898, 4639742.404, 3090.733), 32637) AS pos,
+           342.84 AS yaw, -27.2644 AS pitch, -3.8429 AS roll, 2253.1837 AS fpx,
+           1125 AS w, 1500 AS h,
+           ST_SetSRID(ST_MakePoint(734500.0, 4638700.0, 3300.0), 32637) AS init_pos,
+           349.0 AS init_yaw, -30.5 AS init_pitch, -9.0 AS init_roll, 2200.0 AS init_fpx
+),
+uv(id, u, v, ox, oy, mx, my) AS (
+    VALUES
+        (1, 150.0,  620.0,  28,  20, -900,  120),
+        (2, 990.0,  560.0, -72,  20, -820,  140),
+        (3, 480.0,  780.0,  28,  20, -900,  160),
+        (4, 290.0, 1080.0,  28,  20, -920, -240),
+        (5, 830.0, 1060.0, -72,  20,  490,  120),
+        (6, 610.0, 1395.0,  28,  20,  430, -340)
+),
+frame_uv(ord, u, v) AS (
+    VALUES (1, 10.0, 1490.0), (2, 1115.0, 1490.0), (3, 1115.0, 10.0), (4, 10.0, 10.0)
+),
+dsm AS (SELECT :visual_fixture_batumi_gebco AS rast),
+gcp_rows AS (
+    SELECT uv.id, uv.u, uv.v, uv.ox, uv.oy, uv.mx, uv.my,
+           ST_CameraRay(dsm.rast, cam.pos, cam.yaw, cam.pitch, cam.fpx, uv.u, uv.v, cam.w, cam.h, cam.roll) AS wpt
+    FROM dsm, cam, uv
+),
+solved AS (
+    SELECT s.*
+    FROM (
+        SELECT array_agg(ST_MakePoint(u, v) ORDER BY id) AS ipts,
+               array_agg(wpt ORDER BY id) AS wpts
+        FROM gcp_rows
+    ) g, cam,
+    LATERAL ST_SolveCamera(g.ipts, g.wpts, 1125, 1500, cam.init_pos,
+        cam.init_yaw, cam.init_pitch, cam.init_roll, cam.init_fpx, 0.0, true, false) AS s
+),
+reproj AS (
+    SELECT g.id,
+           ST_CameraRay(dsm.rast, s.camera_pos, s.yaw, s.pitch, s.focal_length, g.u, g.v, 1125, 1500, s.roll, s.k1) AS pt
+    FROM dsm, solved s, gcp_rows g
+),
+guess_corners AS (
+    SELECT f.ord,
+           ST_CameraRay(dsm.rast, cam.init_pos, cam.init_yaw, cam.init_pitch, cam.init_fpx, f.u, f.v, cam.w, cam.h, cam.init_roll) AS pt
+    FROM dsm, cam, frame_uv f
+),
+solved_corners AS (
+    SELECT f.ord,
+           ST_CameraRay(dsm.rast, s.camera_pos, s.yaw, s.pitch, s.focal_length, f.u, f.v, 1125, 1500, s.roll, s.k1) AS pt
+    FROM dsm, solved s, frame_uv f
+),
+photo_base AS (
+    SELECT ST_AddBand(
+        ST_SetBandNoDataValue(
+            ST_SetBandNoDataValue(
+                ST_SetBandNoDataValue(
+                    ST_SetScale(ST_SetUpperLeft(:visual_fixture_batumi_window_photo, 0.0, 0.0), 1.0, -1.0),
+                    1, NULL),
+                2, NULL),
+            3, NULL),
+        '8BUI'::text, 255
+    ) AS rast
+),
+photo_frame AS (
+    SELECT ST_MakeLine(ARRAY[
+        ST_MakePoint(10, -1490), ST_MakePoint(1115, -1490),
+        ST_MakePoint(1115, -10), ST_MakePoint(10, -10),
+        ST_MakePoint(10, -1490)
+    ]) AS geom
+),
+photo_rings AS (
+    SELECT ST_Union(ST_Difference(ST_Buffer(ST_MakePoint(u, -v), 19.0), ST_Buffer(ST_MakePoint(u, -v), 11.0))) AS geom FROM gcp_rows
+),
+photo_dots AS (
+    SELECT ST_Union(ST_Buffer(ST_MakePoint(u, -v), 5.0)) AS geom FROM gcp_rows
+),
+photo_lbls AS (
+    SELECT ST_Union(g) AS text_geom,
+           ST_Union(ST_Buffer(ST_Envelope(g), 11.0)) AS pill_geom
+    FROM gcp_rows r,
+    LATERAL (SELECT ST_Translate(ST_Scale(ST_Letters(r.id::text), 0.55, 0.55), r.u + r.ox, -r.v + r.oy) AS g) s
+),
+photo_panel AS (
+    SELECT ST_Composite(rast, 'over' ORDER BY ord) AS rast
+    FROM (
+        SELECT 1 AS ord, photo_base.rast FROM photo_base
+        UNION ALL SELECT 2, ST_AsRaster(ST_Union(ARRAY[
+            (SELECT ST_Buffer(geom, 7.5) FROM photo_frame),
+            (SELECT ST_Buffer(geom, 4.2) FROM photo_rings),
+            (SELECT ST_Buffer(geom, 2.8) FROM photo_dots)
+        ]), photo_base.rast, ARRAY['8BUI','8BUI','8BUI','8BUI'], ARRAY[15,20,28,215], ARRAY[0,0,0,0]) FROM photo_base
+        UNION ALL SELECT 3, ST_AsRaster(ST_Buffer(photo_frame.geom, 4.5), photo_base.rast,
+            ARRAY['8BUI','8BUI','8BUI','8BUI'], ARRAY[40,235,255,250], ARRAY[0,0,0,0]) FROM photo_frame, photo_base
+        UNION ALL SELECT 4, ST_AsRaster(photo_rings.geom, photo_base.rast,
+            ARRAY['8BUI','8BUI','8BUI','8BUI'], ARRAY[255,215,35,250], ARRAY[0,0,0,0]) FROM photo_rings, photo_base
+        UNION ALL SELECT 5, ST_AsRaster(photo_dots.geom, photo_base.rast,
+            ARRAY['8BUI','8BUI','8BUI','8BUI'], ARRAY[40,235,255,255], ARRAY[0,0,0,0]) FROM photo_dots, photo_base
+        UNION ALL SELECT 6, ST_AsRaster(photo_lbls.pill_geom, photo_base.rast,
+            ARRAY['8BUI','8BUI','8BUI','8BUI'], ARRAY[15,20,28,225], ARRAY[0,0,0,0]) FROM photo_lbls, photo_base
+        UNION ALL SELECT 7, ST_AsRaster(ST_Buffer(photo_lbls.text_geom, 1.8), photo_base.rast,
+            ARRAY['8BUI','8BUI','8BUI','8BUI'], ARRAY[255,255,255,255], ARRAY[0,0,0,0]) FROM photo_lbls, photo_base
+    ) layers
+),
+guess_frustum AS (
+    SELECT ST_Union(ARRAY[
+        ST_Force2D((SELECT ST_MakeLine(ARRAY_AGG(pt ORDER BY ord)) FROM guess_corners)),
+        ST_Force2D(ST_MakeLine((SELECT pt FROM guess_corners WHERE ord = 4), (SELECT pt FROM guess_corners WHERE ord = 1))),
+        ST_Force2D(ST_MakeLine(cam.init_pos, (SELECT pt FROM guess_corners WHERE ord = 1))),
+        ST_Force2D(ST_MakeLine(cam.init_pos, (SELECT pt FROM guess_corners WHERE ord = 2)))
+    ]) AS geom
+    FROM cam
+),
+solved_frustum AS (
+    SELECT ST_Union(ARRAY[
+        ST_Force2D((SELECT ST_MakeLine(ARRAY_AGG(pt ORDER BY ord)) FROM solved_corners)),
+        ST_Force2D(ST_MakeLine((SELECT pt FROM solved_corners WHERE ord = 4), (SELECT pt FROM solved_corners WHERE ord = 1))),
+        ST_Force2D(ST_MakeLine(s.camera_pos, (SELECT pt FROM solved_corners WHERE ord = 1))),
+        ST_Force2D(ST_MakeLine(s.camera_pos, (SELECT pt FROM solved_corners WHERE ord = 2)))
+    ]) AS geom
+    FROM solved s
+),
+crop AS (
+    SELECT ST_Clip(
+        :visual_fixture_batumi_coast_s2,
+        ST_Intersection(
+            ST_Envelope(:visual_fixture_batumi_coast_s2),
+            ST_Expand(ST_Envelope(ST_Collect(ARRAY[
+                (SELECT ST_Collect(wpt) FROM gcp_rows),
+                (SELECT ST_Collect(pt) FROM guess_corners),
+                (SELECT ST_Collect(pt) FROM solved_corners),
+                (SELECT camera_pos FROM solved),
+                (SELECT init_pos FROM cam)
+            ])), 1500.0)
+        )
+    ) AS rast
+),
+bg AS (
+    SELECT ST_AddBand(
+        ST_AddBand(
+            ST_MapAlgebra(ST_Band(rast, 1), 1, '8BUI', 'round(255 * power(COALESCE([rast.val], 0) / 255.0, 0.58))'),
+            ST_MapAlgebra(ST_Band(rast, 2), 1, '8BUI', 'round(255 * power(COALESCE([rast.val], 0) / 255.0, 0.58))')
+        ),
+        ST_MapAlgebra(ST_Band(rast, 3), 1, '8BUI', 'round(255 * power(COALESCE([rast.val], 0) / 255.0, 0.58))')
+    ) AS rast
+    FROM crop
+),
+bg_rgba AS (
+    SELECT ST_AddBand(
+        ST_SetBandNoDataValue(
+            ST_SetBandNoDataValue(ST_SetBandNoDataValue(rast, 1, NULL), 2, NULL),
+            3, NULL
+        ),
+        '8BUI'::text, 255
+    ) AS rast
+    FROM bg
+),
+cam_arrow AS (
+    SELECT ST_SetSRID(ST_Union(
+        ST_Buffer(ST_MakeLine(ST_Force2D(c.init_pos), end_pt), 48.0),
+        ST_MakePolygon(ST_MakeLine(ARRAY[
+            ST_Translate(end_pt, 320.0 * ux, 320.0 * uy),
+            ST_Translate(end_pt, -230.0 * ux - 230.0 * uy, -230.0 * uy + 230.0 * ux),
+            ST_Translate(end_pt, -230.0 * ux + 230.0 * uy, -230.0 * uy - 230.0 * ux),
+            ST_Translate(end_pt, 320.0 * ux, 320.0 * uy)
+        ]))
+    ), 32637) AS geom
+    FROM cam c, solved s,
+    LATERAL (
+        SELECT ST_X(s.camera_pos) - ST_X(c.init_pos) AS dx,
+               ST_Y(s.camera_pos) - ST_Y(c.init_pos) AS dy,
+               sqrt(power(ST_X(s.camera_pos) - ST_X(c.init_pos), 2) + power(ST_Y(s.camera_pos) - ST_Y(c.init_pos), 2)) AS d
+    ) v,
+    LATERAL (
+        SELECT dx / d AS ux, dy / d AS uy,
+               ST_SetSRID(ST_MakePoint(ST_X(s.camera_pos) - 560.0 * (dx / d), ST_Y(s.camera_pos) - 560.0 * (dy / d)), 32637) AS end_pt
+    ) u
+),
+gcp_rings AS (
+    SELECT ST_Union(ST_Difference(ST_Buffer(ST_Force2D(wpt), 260.0), ST_Buffer(ST_Force2D(wpt), 155.0))) AS geom FROM gcp_rows
+),
+reproj_dots AS (
+    SELECT ST_Union(ST_Buffer(ST_Force2D(pt), 95.0)) AS geom FROM reproj
+),
+init_ring AS (
+    SELECT ST_Difference(ST_Buffer(ST_Force2D(init_pos), 300.0), ST_Buffer(ST_Force2D(init_pos), 190.0)) AS geom FROM cam
+),
+gcp_lbls AS (
+    SELECT ST_SetSRID(ST_Union(g), 32637) AS text_geom,
+           ST_SetSRID(ST_Union(ST_Buffer(ST_Envelope(g), 160.0)), 32637) AS pill_geom
+    FROM gcp_rows r,
+    LATERAL (SELECT ST_Translate(ST_Scale(ST_Letters(r.id::text), 7.6, 7.6), ST_X(r.wpt) + r.mx, ST_Y(r.wpt) + r.my) AS g) s
+),
+guess_lbl AS (
+    SELECT ST_SetSRID(g, 32637) AS text_geom, ST_SetSRID(ST_Buffer(ST_Envelope(g), 175.0), 32637) AS pill_geom
+    FROM cam c,
+    LATERAL (SELECT ST_Translate(ST_Scale(ST_Letters('GUESS'), 7.6, 7.6), ST_X(c.init_pos) - 920, ST_Y(c.init_pos) - 1080) AS g) s
+),
+solved_lbl AS (
+    SELECT ST_SetSRID(g, 32637) AS text_geom, ST_SetSRID(ST_Buffer(ST_Envelope(g), 175.0), 32637) AS pill_geom
+    FROM solved s,
+    LATERAL (SELECT ST_Translate(ST_Scale(ST_Letters('SOLVED'), 7.6, 7.6), ST_X(s.camera_pos) - 3350, ST_Y(s.camera_pos) - 1180) AS g) t
+),
+map_panel AS (
+    SELECT ST_Composite(rast, 'over' ORDER BY ord) AS rast
+    FROM (
+        SELECT 1 AS ord, bg_rgba.rast FROM bg_rgba
+        UNION ALL SELECT 2, ST_AsRaster(ST_Union(ARRAY[
+            (SELECT ST_Buffer(geom, 76.0) FROM guess_frustum),
+            (SELECT ST_Buffer(geom, 76.0) FROM solved_frustum),
+            (SELECT ST_Buffer(geom, 42.0) FROM cam_arrow),
+            (SELECT ST_Buffer(geom, 54.0) FROM gcp_rings),
+            (SELECT ST_Buffer(geom, 58.0) FROM init_ring),
+            (SELECT ST_Buffer(ST_Force2D(camera_pos), 340.0) FROM solved)
+        ]), bg_rgba.rast, ARRAY['8BUI','8BUI','8BUI','8BUI'], ARRAY[15,20,28,220], ARRAY[0,0,0,0]) FROM bg_rgba
+        UNION ALL SELECT 3, ST_AsRaster(ST_Buffer(guess_frustum.geom, 42.0), bg_rgba.rast,
+            ARRAY['8BUI','8BUI','8BUI','8BUI'], ARRAY[255,135,30,245], ARRAY[0,0,0,0]) FROM guess_frustum, bg_rgba
+        UNION ALL SELECT 4, ST_AsRaster(ST_Buffer(solved_frustum.geom, 42.0), bg_rgba.rast,
+            ARRAY['8BUI','8BUI','8BUI','8BUI'], ARRAY[40,235,255,245], ARRAY[0,0,0,0]) FROM solved_frustum, bg_rgba
+        UNION ALL SELECT 5, ST_AsRaster(cam_arrow.geom, bg_rgba.rast,
+            ARRAY['8BUI','8BUI','8BUI','8BUI'], ARRAY[255,145,35,255], ARRAY[0,0,0,0]) FROM cam_arrow, bg_rgba
+        UNION ALL SELECT 6, ST_AsRaster(init_ring.geom, bg_rgba.rast,
+            ARRAY['8BUI','8BUI','8BUI','8BUI'], ARRAY[255,145,35,255], ARRAY[0,0,0,0]) FROM init_ring, bg_rgba
+        UNION ALL SELECT 7, ST_AsRaster(gcp_rings.geom, bg_rgba.rast,
+            ARRAY['8BUI','8BUI','8BUI','8BUI'], ARRAY[255,215,35,255], ARRAY[0,0,0,0]) FROM gcp_rings, bg_rgba
+        UNION ALL SELECT 8, ST_AsRaster(reproj_dots.geom, bg_rgba.rast,
+            ARRAY['8BUI','8BUI','8BUI','8BUI'], ARRAY[40,235,255,255], ARRAY[0,0,0,0]) FROM reproj_dots, bg_rgba
+        UNION ALL SELECT 9, ST_AsRaster(ST_Buffer(ST_Force2D(camera_pos), 280.0), bg_rgba.rast,
+            ARRAY['8BUI','8BUI','8BUI','8BUI'], ARRAY[255,255,255,255], ARRAY[0,0,0,0]) FROM solved, bg_rgba
+        UNION ALL SELECT 10, ST_AsRaster(ST_Buffer(ST_Force2D(camera_pos), 195.0), bg_rgba.rast,
+            ARRAY['8BUI','8BUI','8BUI','8BUI'], ARRAY[235,50,50,255], ARRAY[0,0,0,0]) FROM solved, bg_rgba
+        UNION ALL SELECT 11, ST_AsRaster(ST_Union(ARRAY[
+            (SELECT pill_geom FROM gcp_lbls),
+            (SELECT pill_geom FROM guess_lbl),
+            (SELECT pill_geom FROM solved_lbl)
+        ]), bg_rgba.rast, ARRAY['8BUI','8BUI','8BUI','8BUI'], ARRAY[15,20,28,230], ARRAY[0,0,0,0]) FROM bg_rgba
+        UNION ALL SELECT 12, ST_AsRaster(ST_Buffer(gcp_lbls.text_geom, 24.0), bg_rgba.rast,
+            ARRAY['8BUI','8BUI','8BUI','8BUI'], ARRAY[255,255,255,255], ARRAY[0,0,0,0]) FROM gcp_lbls, bg_rgba
+        UNION ALL SELECT 13, ST_AsRaster(ST_Buffer(guess_lbl.text_geom, 24.0), bg_rgba.rast,
+            ARRAY['8BUI','8BUI','8BUI','8BUI'], ARRAY[255,165,65,255], ARRAY[0,0,0,0]) FROM guess_lbl, bg_rgba
+        UNION ALL SELECT 14, ST_AsRaster(ST_Buffer(solved_lbl.text_geom, 24.0), bg_rgba.rast,
+            ARRAY['8BUI','8BUI','8BUI','8BUI'], ARRAY[110,245,255,255], ARRAY[0,0,0,0]) FROM solved_lbl, bg_rgba
+    ) layers
+)
+SELECT ST_AsPNG(photo_panel.rast) AS "1. Input: photo bbox (cyan) & 6 GCPs",
+       ST_AsPNG(map_panel.rast) AS "2. Output: guess (orange) vs solved (cyan) photo bbox"
+FROM photo_panel, map_panel;]]></programlisting>
+                    <screen xml:id="visual-st-solvecamera-batumi" role="visual-primary">PNG image, 1125 x 1500 pixels | PNG image, 1478 x 2566 pixels</screen>
+                </refsection>
+
+                <refsection>
+                    <title>See Also</title>
+                    <para>
+                        <xref linkend="RT_ST_CameraRay"/>,
+                        <xref linkend="RT_ST_CameraFromMetadata"/>,
+                        <xref linkend="RT_ST_Orthorectify"/>,
+                        <xref linkend="RT_ST_Correlate"/>,
+                        <xref linkend="RT_ST_Dehaze"/>,
+                        <xref linkend="RT_ST_RadiometricNormalize"/>
+                    </para>
+                </refsection>
+            </refentry>
+
             <refentry xml:id="RT_ST_Slope">
                 <refnamediv>
                     <refname>ST_Slope</refname>

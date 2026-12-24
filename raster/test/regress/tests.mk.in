@@ -154,6 +154,7 @@ RASTER_TEST_MAPALGEBRA = \
 	$(top_srcdir)/raster/test/regress/rt_dequantize \
 	$(top_srcdir)/raster/test/regress/rt_orthorectify \
 	$(top_srcdir)/raster/test/regress/rt_correlate \
+	$(top_srcdir)/raster/test/regress/rt_camera \
 	$(top_srcdir)/raster/test/regress/rt_sharpen \
 	$(top_srcdir)/raster/test/regress/rt_colormap \
 	$(top_srcdir)/raster/test/regress/rt_grayscale

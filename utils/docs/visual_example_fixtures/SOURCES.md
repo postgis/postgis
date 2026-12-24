@@ -1,6 +1,6 @@
 # Visual Example Raster Fixtures
 
-Shared public-domain / CC0 GeoTIFF fixtures for manual visual examples (total: 7,952.5 KiB / 7.77 MiB across the nine GeoTIFF rasters).
+Shared public-domain / CC0 GeoTIFF fixtures for manual visual examples (total: 8,343.9 KiB / 8.15 MiB across the ten GeoTIFF rasters).
 
 | File | Dimensions | Bands & Type | Units & Compression | Size (KiB) | SRID | Source & Provenance | License |
 |---|---:|---|---|---:|---:|---|---|
@@ -13,3 +13,4 @@ Shared public-domain / CC0 GeoTIFF fixtures for manual visual examples (total: 7
 | `urban_dsm.tif` | 1500×1000 | 1× `Int16` (`NoData=-32768`) | Height above ground (m), 24 cm/px aligned 1:1 with `urban_ortho.tif`, `DEFLATE PREDICTOR=2` | 220.8 | `EPSG:32635` | 24 cm DSM (resampled from 6.5 cm Pix4D UAV survey) of Minsk (Komarovka) contributed by Darafei Praliaskouski | CC0 / Public Domain |
 | `urban_ortho.tif` | 1500×1000 | 3× `Byte` RGB | 8-bit sRGB orthoimagery, 24 cm/px, `YCbCr JPEG Q=75` | 279.4 | `EPSG:32635` | 24 cm RGB orthophoto (resampled from 6.5 cm Pix4D UAV survey) of Minsk (Komarovka) contributed by Darafei Praliaskouski | CC0 / Public Domain |
 | `batumi_window_photo.tif` | 1125×1500 | 3× `Byte` RGB | Oblique airplane-window photo (Samsung SM-N975F, `2023-10-31 09:36:55`), `WEBP` lossless | 1680.4 | — | Tbilisi–Batumi descent airplane photo by Darafei Praliaskouski | CC0 / Public Domain |
+| `batumi_coast_s2.tif` | 1600×2700 | 3× `Byte` RGB | 10 m/px native sRGB satellite imagery, `WEBP Q=90` (`TILED=YES`) | 693.5 | `EPSG:32637` | Copernicus Sentinel-2 L2A TCI (`2024-10-28`, S2A 37TGG) over Batumi coast | Public Domain / Copernicus License |

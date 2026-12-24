@@ -1,0 +1,15 @@
+nadir_hit|200.000|200.000|t
+sky_empty|POINT Z EMPTY
+off_dsm_empty|POINT Z EMPTY
+nodata_empty|POINT Z EMPTY
+srid_preserved_hit|32638
+srid_preserved_empty|32638
+roundtrip_oblique|t|t|t|t|t|t|t|t|t|t
+roundtrip_nadir|t|t|t|t|t
+noisy_gcp|t|t|t|t
+zm_ray|t|t|t
+zm_solve|t|t
+ERROR:  ST_SolveCamera: at least 4 GCP pairs are required (got 3)
+ERROR:  rt_solve_camera: GCPs are collinear or degenerate
+ERROR:  ST_SolveCamera: image_pts and world_pts must have the same length (3 vs 4)
+ERROR:  ST_CameraRay: focal_length must be finite and greater than zero
