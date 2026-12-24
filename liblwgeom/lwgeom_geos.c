@@ -564,23 +564,32 @@ lwmpoly_to_geos_checked(const LWCOLLECTION *polygons)
 				lwmpoly_cleanup_geos(i, poly_geoms, hole_geoms);
 				return NULL;
 			}
-			for (j = 0; j < nholes; j++)
+			if (nholes > 0)
 			{
-				if (lwgeom_geos_interrupt_pending())
+				if (!hole_geoms)
 				{
-					lwgeom_geos_error("Interrupted");
-					geos_destroy_array(j, hole_geoms);
 					GEOSGeom_destroy_r(ctx, shell);
 					lwmpoly_cleanup_geos(i, poly_geoms, hole_geoms);
 					return NULL;
 				}
-				hole_geoms[j] = ptarray_to_GEOSLinearRing_nofail(ctx, poly->rings[j + 1]);
-				if (!hole_geoms[j])
+				for (j = 0; j < nholes; j++)
 				{
-					geos_destroy_array(j, hole_geoms);
-					GEOSGeom_destroy_r(ctx, shell);
-					lwmpoly_cleanup_geos(i, poly_geoms, hole_geoms);
-					return NULL;
+					if (lwgeom_geos_interrupt_pending())
+					{
+						lwgeom_geos_error("Interrupted");
+						geos_destroy_array(j, hole_geoms);
+						GEOSGeom_destroy_r(ctx, shell);
+						lwmpoly_cleanup_geos(i, poly_geoms, hole_geoms);
+						return NULL;
+					}
+					hole_geoms[j] = ptarray_to_GEOSLinearRing_nofail(ctx, poly->rings[j + 1]);
+					if (!hole_geoms[j])
+					{
+						geos_destroy_array(j, hole_geoms);
+						GEOSGeom_destroy_r(ctx, shell);
+						lwmpoly_cleanup_geos(i, poly_geoms, hole_geoms);
+						return NULL;
+					}
 				}
 			}
 			poly_geoms[i] = GEOSGeom_createPolygon_r(ctx, shell, nholes > 0 ? hole_geoms : NULL, nholes);

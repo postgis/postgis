@@ -1568,7 +1568,7 @@ mvt_put_fixed(uint8_t *p, uint64_t v, int bytes)
 
 static inline uint64_t
 mvt_zigzag64(int64_t v)
-{ return ((uint64_t)v << 1) ^ (uint64_t)(v >> 63); }
+{ return v >= 0 ? ((uint64_t)v) << 1 : ((((uint64_t)(-1 - v)) << 1) | 0x01); }
 
 /* Size of a length-delimited field with a one-byte tag */
 static inline size_t

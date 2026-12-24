@@ -527,7 +527,7 @@ contour_add_band_polygon(LWCOLLECTION *polys, const ContourTriangle *tri, double
 	POINT3DZ buf2[5];
 	POINT3DZ *cur = buf1;
 	POINT3DZ *nxt = buf2;
-	POINT3DZ uniq[5];
+	POINT3DZ uniq[5] = {0};
 	uint32_t n = 3;
 	uint32_t nu = 0;
 	double area2 = 0.0;

@@ -6695,7 +6695,7 @@ _lwt_AddEdge(LWT_TOPOLOGY *topo,
 		}
 	}
 
-	LWT_PendingEdgeUpdate pending[2];
+	LWT_PendingEdgeUpdate pending[2] = {0};
 	int n_pending = 0;
 	if (llabs(prev_left) != newedge.edge_id)
 		_lwt_AddPendingPrevEdgeUpdate(pending, &n_pending, prev_left, newedge.edge_id);
