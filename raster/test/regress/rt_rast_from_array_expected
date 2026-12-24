@@ -1,0 +1,12 @@
+defaults|{{1.5,2,3},{4,5,6}}|64BF|t|10|20|3|2|2|-3|0.25|-0.5|4326|1
+nodata|{{0,NULL,3},{4,5,254}}|{{0,255,3},{4,5,254}}|8BUI|255
+ERROR:  ST_RastFromArray: vals must be a nonempty two-dimensional array
+ERROR:  ST_RastFromArray: vals must be a nonempty two-dimensional array
+ERROR:  ST_RastFromArray: array dimensions must match the height and width of the reference raster
+ERROR:  ST_RastFromArray: array dimensions must match the height and width of the reference raster
+ERROR:  ST_RastFromArray: nodataval is required for NULL array elements
+ERROR:  ST_RastFromArray: nodataval 0 collides with array elements
+ERROR:  ST_RastFromArray: nodataval -1 collides with array elements
+short aggregates|t|10|69|t|10|10
+empty stats|t
+ERROR:  Cannot count coverage

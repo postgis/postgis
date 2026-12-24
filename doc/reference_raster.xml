@@ -2145,6 +2145,54 @@ FROM (SELECT :visual_fixture_apple AS rast) AS source;</programlisting>
                   </refsection>
         </refentry>
 
+        <refentry xml:id="RT_ST_RastFromArray">
+            <refnamediv>
+                <refname>ST_RastFromArray</refname>
+                <refpurpose>Creates a single-band raster from a two-dimensional array on a reference grid.</refpurpose>
+            </refnamediv>
+            <refsynopsisdiv>
+                <funcsynopsis>
+                    <funcprototype>
+                        <funcdef>raster <function>ST_RastFromArray</function></funcdef>
+                        <paramdef><type>double precision[][] </type> <parameter>vals</parameter></paramdef>
+                        <paramdef><type>raster </type> <parameter>ref</parameter></paramdef>
+                        <paramdef choice="opt"><type>text </type> <parameter>pixeltype='64BF'</parameter></paramdef>
+                        <paramdef choice="opt"><type>double precision </type> <parameter>nodataval=NULL</parameter></paramdef>
+                    </funcprototype>
+                </funcsynopsis>
+            </refsynopsisdiv>
+            <refsection>
+                <title>Description</title>
+                <para>Creates one band on the grid of <varname>ref</varname>, preserving
+                its dimensions, georeferencing and SRID. Existing bands are not copied.
+                The array must be nonempty and two-dimensional, with one row per raster
+                row and one column per raster column. The first index is the row and
+                the second is the column, as in <xref linkend="RT_ST_DumpValues"/>.</para>
+                <para>NULL elements become NODATA pixels. If the array contains NULL,
+                omitting <varname>nodataval</varname> or passing NULL for it raises an
+                error. Choose a marker that fits <varname>pixeltype</varname> and is
+                distinct from valid input values. Values equal to the marker are also
+                NODATA. Other values are converted as in <xref linkend="RT_ST_SetValues"/>.</para>
+                <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+            </refsection>
+            <refsection>
+                <title>Examples</title>
+                <programlisting language="sql">SELECT ST_DumpValues(ST_RastFromArray(
+    ARRAY[[1, 2, 3], [4, NULL, 6]],
+    ST_MakeEmptyRaster(3, 2, 0, 0, 1, -1, 0, 0, 4326),
+    nodataval =&gt; -1), 1) AS pixels;</programlisting>
+                <screen role="text-primary">        pixels
+----------------------
+ {{1,2,3},{4,NULL,6}}
+(1 row)</screen>
+            </refsection>
+            <refsection>
+                <title>See Also</title>
+                <para><xref linkend="RT_ST_DumpValues"/>, <xref linkend="RT_ST_MakeEmptyRaster"/>,
+                    <xref linkend="RT_ST_AddBand"/>, <xref linkend="RT_ST_SetValues"/></para>
+            </refsection>
+        </refentry>
+
         <refentry xml:id="RT_ST_MakeEmptyRaster">
             <refnamediv>
                 <refname>ST_MakeEmptyRaster</refname>
@@ -7113,7 +7161,8 @@ FROM foo;</programlisting>
                 <para>
                     <xref linkend="RT_ST_Value"/>,
                     <xref linkend="RT_ST_SetValue"/>,
-                    <xref linkend="RT_ST_SetValues"/>
+                    <xref linkend="RT_ST_SetValues"/>,
+                    <xref linkend="RT_ST_RastFromArray"/>
                 </para>
             </refsection>
 
@@ -8945,13 +8994,16 @@ SELECT rid, ST_Count(ST_SetBandNoDataValue(rast, 249)) As exclude_nodata,
       <refentry xml:id="RT_ST_CountAgg">
             <refnamediv>
                 <refname>ST_CountAgg</refname>
-                <refpurpose>
-                    Aggregate. Returns the number of pixels in a given band of a set of rasters. If no band is specified defaults to band 1. If exclude_nodata_value is set to true, will only count pixels that are not equal to the NODATA value.
-                </refpurpose>
+                <refpurpose>Counts pixels in a band across a set of rasters.</refpurpose>
             </refnamediv>
 
             <refsynopsisdiv>
                 <funcsynopsis>
+                    <funcprototype>
+                        <funcdef>bigint <function>ST_CountAgg</function></funcdef>
+                        <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                    </funcprototype>
+
                     <funcprototype>
                         <funcdef>bigint <function>ST_CountAgg</function></funcdef>
                         <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
@@ -8988,17 +9040,21 @@ SELECT rid, ST_Count(ST_SetBandNoDataValue(rast, 249)) As exclude_nodata,
             <refsection>
                 <title>Description</title>
 
-                <para>Returns the number of pixels in a given band of a set of rasters.  If no band is specified <varname>nband</varname> defaults to 1.</para>
-                <para>
-                    If <varname>exclude_nodata_value</varname> is set to true, will only count pixels with value not equal to the <varname>NODATA</varname> value of the raster. Set <varname>exclude_nodata_value</varname> to false to get count all pixels
-                </para>
-                <para>By default will sample all pixels. To get faster response, set <varname>sample_percent</varname> to value between zero (0) and one (1)</para>
+                <para><code>ST_CountAgg(rast)</code> counts pixels in band 1 across all
+                input rasters, excluding NODATA. It is equivalent to
+                <code>ST_CountAgg(rast, 1, true)</code>. A band containing only NODATA
+                contributes zero. An empty input set raises an error.</para>
+
+                <para>The default band is 1. Set <varname>exclude_nodata_value</varname>
+                to false to include NODATA pixels. By default, all pixels are scanned.
+                To sample a fraction of them, set <varname>sample_percent</varname>
+                to a value between 0 and 1.</para>
 
                 <para>With a geometry, the aggregate adds the pixel counts returned by
                 <xref linkend="RT_ST_Count"/> for each tile. Pass all five arguments.
                 Each mask must have the SRID of its tile. Empty selections contribute zero.
                 A pixel covered by two overlapping tiles counts once in each tile.</para>
-                <para role="availability" conformance="3.8.0">Availability: 3.8.0 Geometry overload.</para>
+                <para role="availability" conformance="3.8.0">Availability: 3.8.0 One-argument form and geometry overload.</para>
 
                 <para role="availability" conformance="2.2.0">Availability: 2.2.0 </para>
             </refsection>
@@ -9825,11 +9881,16 @@ FROM (SELECT band, ST_SummaryStats('o_4_boston', 'rast', band, true, 0.25) As st
         <refentry xml:id="RT_ST_SummaryStatsAgg">
             <refnamediv>
                 <refname>ST_SummaryStatsAgg</refname>
-                <refpurpose>Aggregate. Returns summarystats consisting of count, sum, mean, stddev, min, max for a given raster band of a set of raster. Band 1 is assumed if no band is specified.</refpurpose>
+                <refpurpose>Computes summary statistics for a band across a set of rasters.</refpurpose>
             </refnamediv>
 
             <refsynopsisdiv>
                 <funcsynopsis>
+                    <funcprototype>
+                        <funcdef>summarystats <function>ST_SummaryStatsAgg</function></funcdef>
+                        <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                    </funcprototype>
+
                     <funcprototype>
                         <funcdef>summarystats <function>ST_SummaryStatsAgg</function></funcdef>
                         <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
@@ -9867,6 +9928,11 @@ FROM (SELECT band, ST_SummaryStats('o_4_boston', 'rast', band, true, 0.25) As st
 
                 <para>Returns <xref linkend="summarystats"/> consisting of count, sum, mean, stddev, min, max for a given band of a raster coverage.</para>
 
+                <para><code>ST_SummaryStatsAgg(rast)</code> is equivalent to
+                    <code>ST_SummaryStatsAgg(rast, 1, true)</code>. An empty input set
+                    returns NULL. If all pixels are NODATA, the count is zero and the
+                    other fields are NULL.</para>
+
                 <para>The band, NODATA exclusion and sampling arguments apply separately
                     to each input raster. An omitted or <varname>NULL</varname> argument
                     uses its default for that row.
@@ -9899,7 +9965,7 @@ FROM (SELECT band, ST_SummaryStats('o_4_boston', 'rast', band, true, 0.25) As st
                 are selected, the result has count zero and NULL values for the other fields.
                 This overload scans every selected pixel and takes no
                 <varname>sample_percent</varname> argument.</para>
-                <para role="availability" conformance="3.8.0">Availability: 3.8.0 Geometry overload.</para>
+                <para role="availability" conformance="3.8.0">Availability: 3.8.0 One-argument form and geometry overload.</para>
 
                 <para role="availability" conformance="2.2.0">Availability: 2.2.0 </para>
             </refsection>
