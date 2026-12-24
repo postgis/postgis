@@ -4690,7 +4690,7 @@ cb_checkTopoGeomRemIsoEdge(const LWT_BE_TOPOLOGY *topo, LWT_ELEMID rem_edge)
 			 "topology.layer l INNER JOIN %s.relation r "
 			 "ON (l.layer_id = r.layer_id) WHERE l.level = 0 AND "
 			 "l.feature_type IN ( 2, 4 ) AND l.topology_id = %d"
-			 " AND r.element_type = 2 AND r.element_id IN (%" LWTFMT_ELEMID ", %" LWTFMT_ELEMID ")",
+			 " AND r.element_type = 2 AND r.element_id IN (%" LWTFMT_ELEMID ", -%" LWTFMT_ELEMID ")",
 			 topo->quoted_name,
 			 topo->id,
 			 rem_edge,

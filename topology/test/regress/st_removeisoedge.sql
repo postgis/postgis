@@ -33,6 +33,14 @@ INSERT INTO city_data.f_mix(tg) VALUES(
 SELECT '#3248.collection', topology.ST_RemoveIsoEdge('city_data', 25);
 ROLLBACK;
 
+
+BEGIN;
+INSERT INTO city_data.f_lin(tg) VALUES(
+  topology.CreateTopoGeom('city_data', 2, 1, '{{-25,2}}')
+);
+SELECT '#neg-ref.line', topology.ST_RemoveIsoEdge('city_data', 25);
+ROLLBACK;
+
 SELECT 'non-iso', topology.ST_RemoveIsoEdge('city_data', 1);
 SELECT 'iso', topology.ST_RemoveIsoEdge('city_data', 25);
 
