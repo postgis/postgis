@@ -507,15 +507,25 @@ SELECT  'Ending <xsl:value-of select="db:funcdef/db:function" />(<xsl:value-of s
 <!-- put functions that take only one geometry/topogeometry no need to cross with another geom collection, these are unary geom, aggregates, window and so forth -->
 <!-- for window functions we need to put in OVER() -->
 	<xsl:when test="($numparamgeoms = '1' or $numparamtopogeoms = '1')  and not(contains($fnexclude,db:funcdef/db:function))">
-		<xsl:for-each select="document('')//pgis:gardens/pgis:gset">
+		<xsl:for-each select="document('')//pgis:gardens/pgis:gset[
+            $fnname != 'AsTopoJSONAgg' or @ID = 'POINT' or @ID = 'LINESTRING' or @ID = 'POLYGON']">
 		SELECT '<xsl:value-of select="$geoftype" /> <xsl:value-of select="$fnname" /><xsl:text> </xsl:text><xsl:value-of select="@ID" />: Start Testing';
 
 	INSERT INTO <xsl:value-of select="$var_logtable" />(log_label, func, g1, log_start, log_sql)
 			  	VALUES('<xsl:value-of select="$log_label" /> <xsl:value-of select="$geoftype" />  <xsl:text> </xsl:text><xsl:value-of select="@ID" /><xsl:text> </xsl:text>','<xsl:value-of select="$fnname" />', '<xsl:value-of select="@ID" />', clock_timestamp(),
 			  	'<xsl:call-template name="escapesinglequotes">
- <xsl:with-param name="arg1">SELECT <xsl:value-of select="$fnname" />(<xsl:value-of select="$fnfakeparams" />)<xsl:value-of select="$over_clause" />  As result
+ <xsl:with-param name="arg1">
+    <xsl:choose>
+      <xsl:when test="$fnname = 'AsTopoJSONAgg'">
+        SELECT topology.AsTopoJSONAgg(n::text, topology.toTopoGeom(the_geom, <xsl:value-of select="$var_topology_name" />,
+          (topology.FindLayer(lower('pgis_tgarden_<xsl:value-of select="@ID" />')::regclass, 'topo')).layer_id)) AS result
+        FROM (SELECT row_number() OVER () AS n, the_geom FROM (<xsl:value-of select="." />) AS g LIMIT 10) AS foo1;
+      </xsl:when>
+      <xsl:otherwise>SELECT <xsl:value-of select="$fnname" />(<xsl:value-of select="$fnfakeparams" />)<xsl:value-of select="$over_clause" />  As result
 							FROM (<xsl:value-of select="." />) As foo1
-				LIMIT 10;</xsl:with-param></xsl:call-template>');
+				LIMIT 10;</xsl:otherwise>
+    </xsl:choose>
+ </xsl:with-param></xsl:call-template>');
 BEGIN;
     <xsl:value-of select="$var_logresultsasjsonb" />
 	<xsl:value-of select="$var_logupdatesql" />

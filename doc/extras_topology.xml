@@ -7325,11 +7325,9 @@ in the "edgeMapTable" table.
 </para>
     </note>
 
-		<para>
-A full TopoJSON document will be need to contain, in
-addition to the snippets returned by this function,
-the actual arcs plus some headers. See the <link xlink:href="http://github.com/mbostock/topojson-specification/blob/master/README.md">TopoJSON specification</link>.
-		</para>
+        <para>To build a complete TopoJSON document, use
+        <xref linkend="AsTopoJSONAgg"/>. This function returns geometry fragments. See the
+        <link xlink:href="https://github.com/topojson/topojson-specification">TopoJSON specification</link>.</para>
 
                 <!-- use this format if new function -->
                 <para role="availability" conformance="2.1.0">Availability: 2.1.0 </para>
@@ -7342,7 +7340,7 @@ the actual arcs plus some headers. See the <link xlink:href="http://github.com/m
 			<!-- Optionally add a "See Also" section -->
 			<refsection>
 				<title>See Also</title>
-				<para><xref linkend="ST_AsGeoJSON"/></para>
+				<para><xref linkend="AsTopoJSONAgg"/>, <xref linkend="ST_AsGeoJSON"/></para>
 			</refsection>
 
             <refsection>
@@ -7352,56 +7350,65 @@ the actual arcs plus some headers. See the <link xlink:href="http://github.com/m
 FROM features.land_parcels
 WHERE feature_name = 'P1';</programlisting>
 <screen>{ "type": "MultiPolygon", "arcs": [[[21,20,5,-19,-20,-12]]]}</screen>
-				<para>Create a temporary edge map for the TopoJSON output.</para>
-<programlisting>CREATE TEMP TABLE edgemap(arc_id serial, edge_id int unique);</programlisting>
-				<para>Build the TopoJSON header, objects, arcs, and footer.</para>
-<programlisting>
-SELECT '{ "type": "Topology", "transform": { "scale": [1,1], "translate": [0,0] }, "objects": {'
-
-UNION ALL SELECT '"' || feature_name || '": ' || AsTopoJSON(feature, 'edgemap')
-FROM features.big_parcels WHERE feature_name = 'P3P4';
-
-WITH edges AS (
-  SELECT m.arc_id, e.geom FROM edgemap m, city_data.edge e
-  WHERE e.edge_id = m.edge_id
-), points AS (
-  SELECT arc_id, (ST_DumpPoints(geom)).* FROM edges
-), compare AS (
-  SELECT p2.arc_id,
-         CASE WHEN p1.path IS NULL THEN p2.geom
-              ELSE ST_Translate(p2.geom, -ST_X(p1.geom), -ST_Y(p1.geom))
-         END AS geom
-  FROM points p2 LEFT OUTER JOIN points p1
-  ON ( p1.arc_id = p2.arc_id AND p2.path[1] = p1.path[1]+1 )
-  ORDER BY arc_id, p2.path
-), arcsdump AS (
-  SELECT arc_id, (regexp_matches(ST_AsGeoJSON(geom), '\[.*\]'))[1] as t
-  FROM compare
-), arcs AS (
-  SELECT arc_id, '[' || array_to_string(array_agg(t), ',') || ']' as a FROM arcsdump
-  GROUP BY arc_id
-  ORDER BY arc_id
-)
-SELECT '}, "arcs": [' UNION ALL
-SELECT array_to_string(array_agg(a), E',\n') from arcs
-
-UNION ALL SELECT ']}'::text as t;
-</programlisting>
-<screen>
-{ "type": "Topology", "transform": { "scale": [1,1], "translate": [0,0] }, "objects": {
-"P3P4": { "type": "MultiPolygon", "arcs": [[[-1]],[[6,5,-5,-4,-3,1]]]}
-}, "arcs": [
- [[25,30],[6,0],[0,10],[-14,0],[0,-10],[8,0]],
- [[35,6],[0,8]],
- [[35,6],[12,0]],
- [[47,6],[0,8]],
- [[47,14],[0,8]],
- [[35,22],[12,0]],
- [[35,14],[0,8]]
- ]}
-</screen>
             </refsection>
 	  </refentry>
+      <refentry xml:id="AsTopoJSONAgg">
+        <refnamediv>
+          <refname>AsTopoJSONAgg</refname>
+          <refpurpose>Aggregates named topogeometries into a TopoJSON topology.</refpurpose>
+        </refnamediv>
+        <refsynopsisdiv><funcsynopsis><funcprototype>
+          <funcdef>jsonb <function>AsTopoJSONAgg</function></funcdef>
+          <paramdef><type>text</type> <parameter>name</parameter></paramdef>
+          <paramdef><type>topogeometry set</type> <parameter>tg</parameter></paramdef>
+        </funcprototype></funcsynopsis></refsynopsisdiv>
+        <refsection><title>Description</title>
+          <para>Returns one TopoJSON Topology with named objects and shared arcs.
+          The aggregate uses absolute XY coordinates and omits Z, so adjacent
+          arcs agree at shared nodes. It needs no external edge map and emits
+          no <code>transform</code>. Each edge is stored once. A reversed arc
+          uses the bitwise complement of its zero-based index. For example,
+          <code>-1</code> refers to arc <code>0</code> in reverse.</para>
+          <para>A single component is exported as a Point, LineString or
+          Polygon. Multiple components use the corresponding multi type.</para>
+          <para>Rows with a null topogeometry are skipped, including their names.
+          Empty point, line and polygon topogeometries use MultiPoint with an
+          empty coordinates array, MultiLineString with an empty arcs array,
+          and MultiPolygon with an empty arcs array, respectively. Non-null
+          topogeometries require unique, non-null, non-empty names and must all
+          belong to one topology. Collection topogeometries (type 4) are not
+          supported. Violations raise an error.</para>
+          <para>With no input rows or only null topogeometries, returns
+          <code>{"type":"Topology","objects":{},"arcs":[]}</code>.</para>
+          <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+        </refsection>
+        <refsection><title>Examples</title>
+          <para>Export two parcels from the <code>city_data</code> topology.
+          The input order determines the numbering of the arcs.</para>
+<programlisting>SELECT topology.AsTopoJSONAgg(feature_name, feature ORDER BY feature_name)
+FROM features.land_parcels
+WHERE feature_name IN ('P1', 'P2');</programlisting>
+<screen>{
+  "arcs": [
+    [[9,6],[21,6]], [[21,6],[21,14]], [[21,14],[21,22]],
+    [[9,22],[21,22]], [[9,14],[9,22]], [[9,6],[9,14]],
+    [[21,6],[35,6]], [[35,6],[35,14]], [[35,14],[35,22]],
+    [[21,22],[35,22]]
+  ],
+  "type": "Topology",
+  "objects": {
+    "P1": {"arcs": [[5,4,3,-3,-2,-1]], "type": "Polygon"},
+    "P2": {"arcs": [[1,2,9,-9,-8,-7]], "type": "Polygon"}
+  }
+}</screen>
+          <para>P2 follows arcs 1 and 2 along the shared boundary.
+          P1 follows them in reverse order and direction as -3 and -2.</para>
+        </refsection>
+        <refsection><title>See Also</title>
+          <para><xref linkend="AsTopoJSON"/></para>
+        </refsection>
+      </refentry>
+
 </section>
 
 <section xml:id="Topology_Relationships">

@@ -16,6 +16,7 @@ BEGIN
   FOREACH signature IN ARRAY ARRAY[
     'Geometry(topology.TopoGeometry)',
     '_Geometry(topology.TopoGeometry)',
+    '_AsTopoJSON(topology.TopoGeometry, regclass, boolean, bigint[])',
     '_index_topogeoms(integer, integer, %1$I.geometry)',
     '_intersects_bbox(%1$I.geometry, %1$I.geometry)',
     '_topogeometry_overlaps_geom(topology.TopoGeometry, %1$I.geometry)',

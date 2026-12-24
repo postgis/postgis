@@ -45,6 +45,7 @@ TESTS += \
 	$(top_srcdir)/topology/test/regress/addface.sql \
 	$(top_srcdir)/topology/test/regress/addnode.sql \
 	$(top_srcdir)/topology/test/regress/addtopogeometrycolumn.sql \
+	$(top_srcdir)/topology/test/regress/astopojsonagg.sql \
 	$(top_srcdir)/topology/test/regress/cleartopogeom.sql \
 	$(top_srcdir)/topology/test/regress/copytopology.sql \
 	$(top_srcdir)/topology/test/regress/createtopogeom.sql \

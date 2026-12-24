@@ -14,7 +14,169 @@
 --
 -- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
-/* #define POSTGIS_TOPOLOGY_DEBUG 1 */
+-- Share the component and ring walk with AsTopoJSON. The scalar API
+-- supplies an optional table of one-based arc numbers. For a document,
+-- edge_ids holds the edge at each arc position and new_arcs contains
+-- the coordinates of edges first seen in this object.
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology._AsTopoJSON(
+    tg topology.TopoGeometry, edgeMapTable regclass, useSmallestType boolean,
+    INOUT edge_ids bigint[], OUT fragment text, OUT new_arcs jsonb[])
+AS
+$$
+DECLARE
+  shape geometry;
+  ids bigint[];
+  lines geometry[];
+  rec record;
+  elements bigint[];
+  areal boolean;
+  arcid bigint;
+  arcs bigint[];
+  ringtxt text[];
+  comptxt text[];
+  kind text;
+BEGIN
+  IF tg IS NULL OR tg.type IS NULL OR tg.type NOT BETWEEN 1 AND 4 THEN
+    RETURN;
+  ELSIF tg.type = 4 THEN
+    RAISE EXCEPTION 'Collection TopoGeometries are not supported by AsTopoJSON';
+  END IF;
+
+  shape := topology.Geometry(tg);
+  IF tg.type = 1 THEN
+    IF useSmallestType IS TRUE AND ST_NumGeometries(shape) = 1 THEN
+      shape := ST_GeometryN(shape, 1);
+    END IF;
+    IF edge_ids IS NULL THEN
+      fragment := ST_AsGeoJSON(shape);
+    ELSE
+      -- Allow 17 significant digits plus up to 8 leading decimal zeros
+      -- for both points and arcs (OUT_MAX_DIGITS in liblwgeom).
+      fragment := ST_AsGeoJSON(ST_Force2D(shape), 25, 0);
+    END IF;
+    RETURN;
+  END IF;
+
+  areal := tg.type = 3;
+  kind := CASE WHEN areal THEN 'Polygon' ELSE 'LineString' END;
+  IF ST_IsEmpty(shape) THEN
+    -- Empty scalar line and polygon fragments have always been SQL NULL.
+    IF edge_ids IS NOT NULL THEN
+      fragment := '{"type":"Multi' || kind || '","arcs":[]}';
+    END IF;
+    RETURN;
+  END IF;
+
+  -- Geometry joins lines, dissolves shared face boundaries and keeps
+  -- rings separate even where they meet at a node. Match each directed
+  -- edge by its first segment in that walk, including an edge traversed
+  -- both ways in a single line. Topology is defined in XY.
+  SELECT array_agg(elem[1]) INTO elements
+    FROM topology.GetTopoGeomElements(tg) AS elem;
+  -- Adding zero normalizes signed zero before bytewise point comparison.
+  shape := ST_RemoveRepeatedPoints(ST_Translate(ST_Force2D(shape), 0, 0));
+  IF areal THEN
+    shape := ST_ForcePolygonCCW(shape);
+  END IF;
+
+  -- Keep the walk below in a cached plan. A polygon uses only edges
+  -- with one of its faces on exactly one side.
+  EXECUTE format($sql$
+    SELECT array_agg(e.edge_id ORDER BY e.edge_id),
+           array_agg(ST_Translate(ST_Force2D(e.geom), 0, 0) ORDER BY e.edge_id)
+    FROM %I.edge AS e
+    WHERE CASE WHEN $2 THEN
+      (e.left_face = ANY ($1) OR e.right_face = ANY ($1))
+      AND NOT (e.left_face = ANY ($1) AND e.right_face = ANY ($1))
+    ELSE e.edge_id = ANY ($1) END
+  $sql$, topology.GetTopologyName(tg.topology_id))
+  INTO ids, lines USING elements, areal;
+
+  FOR rec IN
+    WITH edges AS (
+      SELECT e.edge_id, e.geom, ST_RemoveRepeatedPoints(e.geom) AS line,
+             row_number() OVER (ORDER BY ST_XMin(e.geom), ST_YMin(e.geom), e.edge_id) AS priority
+      FROM unnest(ids, lines) AS e(edge_id, geom)
+    ), positions AS (
+      SELECT s.path, s.path[1] AS component, CASE WHEN areal THEN s.path[2] ELSE 1 END AS ring,
+             e.edge_id, d.dir < 0 AS reversed, e.priority
+      FROM edges e CROSS JOIN (VALUES (1), (-1)) d(dir)
+      JOIN ST_DumpSegments(shape) s
+        ON ST_StartPoint(s.geom) = ST_PointN(e.line, d.dir)
+       AND ST_EndPoint(s.geom) = ST_PointN(e.line, 2 * d.dir)
+    ), ordered AS (
+      -- The scalar API starts a polygon ring at the leftmost edge.
+      SELECT *,
+             CASE WHEN areal THEN min(priority) OVER (PARTITION BY component) ELSE component END AS poly_order,
+             CASE WHEN areal THEN min(priority) OVER (PARTITION BY component, ring) ELSE component END AS ring_order,
+             areal AND path < first_value(path) OVER (PARTITION BY component, ring ORDER BY priority) AS wrapped
+      FROM positions
+    )
+    SELECT edge_id, geom, reversed,
+           lead(ring_order) OVER walk IS DISTINCT FROM ring_order AS last_edge,
+           lead(poly_order) OVER walk IS DISTINCT FROM poly_order AS last_ring
+    FROM edges LEFT JOIN ordered USING (edge_id)
+    WINDOW walk AS (ORDER BY poly_order, ring <> 1, ring_order, wrapped, path)
+    ORDER BY poly_order, ring <> 1, ring_order, wrapped, path
+  LOOP
+    IF rec.reversed IS NULL THEN
+      RAISE EXCEPTION 'AsTopoJSON: could not locate edge % in TopoGeometry %', rec.edge_id, tg;
+    END IF;
+    IF edge_ids IS NOT NULL THEN
+      arcid := array_position(edge_ids, rec.edge_id);
+      IF arcid IS NULL THEN
+        edge_ids := array_append(edge_ids, rec.edge_id);
+        arcid := cardinality(edge_ids);
+        new_arcs := array_append(new_arcs, ST_AsGeoJSON(rec.geom, 25, 0)::jsonb -> 'coordinates');
+      END IF;
+      arcid := arcid - 1;
+    ELSIF edgeMapTable IS NOT NULL THEN
+      EXECUTE 'SELECT arc_id-1 FROM ' || edgeMapTable || ' WHERE edge_id = $1'
+        INTO arcid USING rec.edge_id;
+      IF arcid IS NULL THEN
+        EXECUTE 'INSERT INTO ' || edgeMapTable || ' (edge_id) VALUES ($1) RETURNING arc_id-1'
+          INTO arcid USING rec.edge_id;
+      END IF;
+    ELSE
+      -- Preserve the distinct unmapped line and polygon numbering.
+      arcid := CASE WHEN areal THEN rec.edge_id - 1 ELSE rec.edge_id END;
+    END IF;
+
+    -- Polygons list the walked edges in reverse order and direction.
+    IF rec.reversed <> areal THEN
+      arcid := ~arcid;
+    END IF;
+    IF areal THEN
+      arcs := arcid || arcs;
+    ELSE
+      arcs := arcs || arcid;
+    END IF;
+
+    IF rec.last_edge THEN
+      IF areal THEN
+        ringtxt := ringtxt || ('[' || array_to_string(arcs, ',') || ']');
+        IF rec.last_ring THEN
+          comptxt := comptxt || ('[' || array_to_string(ringtxt, ',') || ']');
+          ringtxt := NULL;
+        END IF;
+      ELSE
+        comptxt := comptxt || ('[' || array_to_string(arcs, ',') || ']');
+      END IF;
+      arcs := NULL;
+    END IF;
+  END LOOP;
+
+  IF comptxt IS NULL THEN
+    RAISE EXCEPTION 'AsTopoJSON: could not find edges for non-empty TopoGeometry %', tg;
+  END IF;
+  IF useSmallestType IS TRUE AND cardinality(comptxt) = 1 THEN
+    fragment := '{ "type": "' || kind || '", "arcs": ' || comptxt[1] || '}';
+  ELSE
+    fragment := '{ "type": "Multi' || kind || '", "arcs": [' || array_to_string(comptxt, ',') || ']}';
+  END IF;
+END
+$$ LANGUAGE 'plpgsql' VOLATILE;
 
 --{
 --
@@ -23,7 +185,7 @@
 -- text AsTopoJSON(TopoGeometry, edgeMapTable, useSmallestType)
 --
 -- Format specification here:
--- http://github.com/mbostock/topojson-specification/blob/master/README.md
+-- https://github.com/topojson/topojson-specification
 --
 -- Changed: 3.6.0 uses bigint for IDs
 -- Changed: 3.8.0 added useSmallestType parameter
@@ -33,316 +195,13 @@ CREATE OR REPLACE FUNCTION topology.AsTopoJSON(
     useSmallestType boolean)
   RETURNS text AS
 $$
-DECLARE
-  toponame text;
-  geom geometry;
-  json text;
-  sql text;
-  rec RECORD;
-  rec2 RECORD;
-  side int8;
-  arcid int8;
-  arcs int8[];
-  ringtxt TEXT[];
-  comptxt TEXT[];
-  edges_found BOOLEAN;
-  all_faces int8[];
-  faces int8[];
-  shell_faces int8[];
-  visited_edges int8[];
-  looking_for_holes BOOLEAN;
-BEGIN
-  IF tg IS NULL THEN
-    RETURN NULL;
-  END IF;
-
-  -- Get topology name (for subsequent queries)
-  SELECT name FROM topology.topology into toponame
-              WHERE id = tg.topology_id;
-
-  -- TODO: implement scale ?
-
-  -- Puntal TopoGeometry, simply delegate to AsGeoJSON
-  IF tg.type = 1 THEN
-    geom := topology.Geometry(tg);
-    IF useSmallestType IS TRUE AND ST_NumGeometries(geom) = 1 THEN
-      geom := ST_GeometryN(geom, 1);
-    END IF;
-    json := ST_AsGeoJSON(geom);
-    return json;
-  ELSIF tg.type = 2 THEN -- lineal
-
-    FOR rec IN SELECT (ST_Dump(topology.Geometry(tg))).geom
-    LOOP -- {
-
-      sql := 'SELECT e.*, ST_LineLocatePoint($1'
-            || ', ST_LineInterpolatePoint(e.geom, 0.2)) as pos'
-            || ', ST_LineLocatePoint($1'
-            || ', ST_LineInterpolatePoint(e.geom, 0.8)) as pos2 FROM '
-            || quote_ident(toponame)
-            || '.edge e WHERE ST_Covers($1'
-            || ', e.geom) ORDER BY pos';
-            -- TODO: add relation to the conditional, to reduce load ?
-      FOR rec2 IN EXECUTE sql USING rec.geom
-      LOOP -- {
-
-        IF edgeMapTable IS NOT NULL THEN
-          sql := 'SELECT arc_id-1 FROM ' || edgeMapTable::text || ' WHERE edge_id = $1';
-          EXECUTE sql INTO arcid USING rec2.edge_id;
-          IF arcid IS NULL THEN
-            EXECUTE 'INSERT INTO ' || edgeMapTable::text
-              || '(edge_id) VALUES ($1) RETURNING arc_id-1'
-            INTO arcid USING rec2.edge_id;
-          END IF;
-        ELSE
-          arcid := rec2.edge_id;
-        END IF;
-
-        -- edge goes in opposite direction
-        IF rec2.pos2 < rec2.pos THEN
-          arcid := -(arcid+1);
-        END IF;
-
-        arcs := arcs || arcid::int8;
-
-      END LOOP; -- }
-
-      comptxt := comptxt || ( '[' || array_to_string(arcs, ',') || ']' );
-      arcs := NULL;
-
-    END LOOP; -- }
-
-    IF useSmallestType IS TRUE AND array_length(comptxt, 1) = 1 THEN
-      json := '{ "type": "LineString", "arcs": ' || comptxt[1] || '}';
-    ELSE
-      json := '{ "type": "MultiLineString", "arcs": [' || array_to_string(comptxt,',') || ']}';
-    END IF;
-
-    return json;
-
-  ELSIF tg.type = 3 THEN -- areal
-
-    SELECT array_agg(id) as f
-    FROM ( SELECT (topology.GetTopoGeomElements(tg))[1] as id ) as f
-    INTO all_faces;
-
-#ifdef POSTGIS_TOPOLOGY_DEBUG
-    RAISE DEBUG 'Faces: %', all_faces;
-#endif
-
-    visited_edges := ARRAY[]::int8[];
-    faces := all_faces;
-    looking_for_holes := false;
-    shell_faces := ARRAY[]::int8[];
-
-    sql := format($sql$
-    CREATE TEMP TABLE _postgis_topology_astopojson_tmp_edges
-    ON COMMIT DROP
-    AS
-    SELECT
-         ROW_NUMBER() OVER (
-            ORDER BY
-              ST_XMin(e.geom),
-              ST_YMin(e.geom),
-              edge_id
-         ) leftmost_index,
-         e.edge_id,
-         e.left_face,
-         e.right_face,
-         e.next_right_edge,
-         e.next_left_edge
-    FROM %1$I.edge e
-    WHERE
-         ( e.left_face = ANY ( $1 ) OR
-           e.right_face = ANY ( $1 ) )
-    $sql$, toponame);
-    EXECUTE sql USING all_faces;
-    CREATE INDEX on _postgis_topology_astopojson_tmp_edges (edge_id);
-
-    LOOP -- { until all edges were visited
-
-      arcs := NULL;
-      edges_found := false;
-
-#ifdef POSTGIS_TOPOLOGY_DEBUG
-      RAISE DEBUG 'LOOP START - looking for next % binding faces %',
-        CASE WHEN looking_for_holes THEN 'hole' ELSE 'shell' END, faces;
-#endif
-
-      FOR rec in -- {
-WITH RECURSIVE
-_edges AS (
-  SELECT
-     *,
-     left_face = ANY ( faces ) as lf,
-     right_face = ANY ( faces ) as rf
-  FROM
-    _postgis_topology_astopojson_tmp_edges
-),
-_leftmost_non_dangling_edge AS (
-  SELECT e.edge_id
-    FROM _edges e WHERE e.lf != e.rf
-  ORDER BY
-    leftmost_index
-  LIMIT 1
-),
-_edgepath AS (
-  SELECT
-    CASE
-      WHEN e.lf THEN lme.edge_id
-      ELSE -lme.edge_id
-    END as signed_edge_id,
-    false as back,
-
-    e.lf = e.rf as dangling,
-    e.left_face, e.right_face,
-    e.lf, e.rf,
-    e.next_right_edge, e.next_left_edge
-
-  FROM _edges e, _leftmost_non_dangling_edge lme
-  WHERE e.edge_id = abs(lme.edge_id)
-    UNION
-  SELECT
-    CASE
-      WHEN p.dangling AND NOT p.back THEN -p.signed_edge_id
-      WHEN p.signed_edge_id < 0 THEN p.next_right_edge
-      ELSE p.next_left_edge
-    END, -- signed_edge_id
-    CASE
-      WHEN p.dangling AND NOT p.back THEN true
-      ELSE false
-    END, -- back
-
-    e.lf = e.rf, -- dangling
-    e.left_face, e.right_face,
-    e.lf, e.rf,
-    e.next_right_edge, e.next_left_edge
-
-  FROM _edges e, _edgepath p
-  WHERE
-    e.edge_id = CASE
-      WHEN p.dangling AND NOT p.back THEN abs(p.signed_edge_id)
-      WHEN p.signed_edge_id < 0 THEN abs(p.next_right_edge)
-      ELSE abs(p.next_left_edge)
-    END
-)
-SELECT abs(signed_edge_id) as edge_id, signed_edge_id, dangling,
-        lf, rf, left_face, right_face
-FROM _edgepath
-      -- }
-
-      LOOP  -- { over recursive query
-
-#ifdef POSTGIS_TOPOLOGY_DEBUG
-        RAISE DEBUG ' edge % lf:%(%) rf:%(%)' , rec.signed_edge_id, rec.lf, rec.left_face, rec.rf, rec.right_face;
-#endif
-
-        IF rec.left_face = ANY (all_faces) AND NOT rec.left_face = ANY (shell_faces) THEN
-          shell_faces := shell_faces || rec.left_face::int8;
-        END IF;
-
-        IF rec.right_face = ANY (all_faces) AND NOT rec.right_face = ANY (shell_faces) THEN
-          shell_faces := shell_faces || rec.right_face::int8;
-        END IF;
-
-        visited_edges := visited_edges || rec.edge_id::int8;
-
-        edges_found := true;
-
-        -- TODO: drop ?
-        IF rec.dangling THEN
-          CONTINUE;
-        END IF;
-
-        IF rec.left_face = ANY (all_faces) AND rec.right_face = ANY (all_faces) THEN
-          CONTINUE;
-        END IF;
-
-        IF edgeMapTable IS NOT NULL THEN
-          sql := 'SELECT arc_id-1 FROM ' || edgeMapTable::text || ' WHERE edge_id = $1';
-          EXECUTE sql INTO arcid USING rec.edge_id;
-          IF arcid IS NULL THEN
-            EXECUTE 'INSERT INTO ' || edgeMapTable::text
-              || '(edge_id) VALUES ($1) RETURNING arc_id-1'
-            INTO arcid USING rec.edge_id;
-          END IF;
-        ELSE
-          arcid := rec.edge_id-1;
-        END IF;
-
-        -- Swap sign, use two's complement for negative edges
-        IF rec.signed_edge_id >= 0 THEN
-          arcid := - ( arcid + 1 );
-        END IF;
-
-#ifdef POSTGIS_TOPOLOGY_DEBUG
-        RAISE DEBUG 'ARC id: %' , arcid;
-#endif
-
-        arcs := arcid::int8 || arcs;
-
-      END LOOP; -- } over recursive query
-
-      DELETE from _postgis_topology_astopojson_tmp_edges
-      WHERE edge_id = ANY (visited_edges);
-      visited_edges := ARRAY[]::int8[];
-
-#ifdef POSTGIS_TOPOLOGY_DEBUG
-      --RAISE DEBUG 'Edges found:%, visited faces: %, ARCS: %' , edges_found, shell_faces, arcs;
-#endif
-
-      IF NOT edges_found THEN -- {
-
-        IF looking_for_holes THEN
-          looking_for_holes := false;
-#ifdef POSTGIS_TOPOLOGY_DEBUG
-          RAISE DEBUG 'NO MORE holes, rings:%', ringtxt;
-#endif
-          comptxt := comptxt || ( '[' || array_to_string(ringtxt, ',') || ']' );
-          ringtxt := NULL;
-          faces := all_faces;
-          shell_faces := ARRAY[]::int8[];
-        ELSE
-          EXIT; -- end of loop
-        END IF;
-
-      ELSE -- } edges found {
-
-        faces := shell_faces;
-        IF arcs IS NOT NULL THEN
-#ifdef POSTGIS_TOPOLOGY_DEBUG
-          RAISE DEBUG ' % arcs: %', CASE WHEN looking_for_holes THEN 'hole' ELSE 'shell' END, arcs;
-#endif
-          ringtxt := ringtxt || ( '[' || array_to_string(arcs,',') || ']' );
-        END IF;
-        looking_for_holes := true;
-
-      END IF; -- }
-
-    END LOOP; -- }
-
-    DROP TABLE _postgis_topology_astopojson_tmp_edges;
-
-    IF useSmallestType IS TRUE AND array_length(comptxt, 1) = 1 THEN
-      json := '{ "type": "Polygon", "arcs": ' || comptxt[1] || '}';
-    ELSE
-      json := '{ "type": "MultiPolygon", "arcs": [' || array_to_string(comptxt, ',') || ']}';
-    END IF;
-
-  ELSIF tg.type = 4 THEN -- collection
-    RAISE EXCEPTION 'Collection TopoGeometries are not supported by AsTopoJSON';
-
-  END IF;
-
-  RETURN json;
-
-END
-$$ LANGUAGE 'plpgsql' VOLATILE; -- writes into visited table
+  SELECT fragment FROM topology._AsTopoJSON($1, $2, $3, NULL);
+$$ LANGUAGE 'sql' VOLATILE;
 
 CREATE OR REPLACE FUNCTION topology.AsTopoJSON(tg topology.TopoGeometry, edgeMapTable regclass)
   RETURNS text AS
 $$ SELECT topology.AsTopoJSON($1, $2, false); $$
-LANGUAGE 'sql' VOLATILE; -- writes into visited table
+LANGUAGE 'sql' VOLATILE; -- may write to the edge map
 -- } AsTopoJSON(TopoGeometry, visited_table)
 
 --{
@@ -363,3 +222,83 @@ CREATE OR REPLACE FUNCTION topology.AsTopoJSON(
   AS 'MODULE_PATHNAME', 'AsTopoJSONRow'
   LANGUAGE 'c' VOLATILE;
 -- } AsTopoJSON(record, topogeom_column, edgeMapTable)
+
+-- Store only the inputs. A later toTopoGeom() in the same query can split
+-- an edge belonging to an earlier row, changing that row's arc references.
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology._AsTopoJSONAgg_transfn(
+    state jsonb[], name text, tg topology.TopoGeometry)
+  RETURNS jsonb[] AS
+$$
+BEGIN
+  IF tg IS NULL THEN
+    RETURN state;
+  END IF;
+  IF name IS NULL OR length(name) = 0 THEN
+    RAISE EXCEPTION 'AsTopoJSONAgg: object name must not be null or empty';
+  END IF;
+  IF tg.type = 4 THEN
+    RAISE EXCEPTION 'AsTopoJSONAgg: collection TopoGeometries are not supported';
+  ELSIF tg.type IS NULL OR tg.type NOT BETWEEN 1 AND 3 THEN
+    RAISE EXCEPTION 'AsTopoJSONAgg: invalid TopoGeometry type %', tg.type;
+  END IF;
+  IF state IS NOT NULL AND
+     (state[1] -> 'tg' ->> 'topology_id')::integer IS DISTINCT FROM tg.topology_id THEN
+    RAISE EXCEPTION 'AsTopoJSONAgg: cannot mix topologies';
+  END IF;
+
+  RETURN array_append(state, jsonb_build_object('name', name, 'tg', tg));
+END
+$$ LANGUAGE 'plpgsql' IMMUTABLE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION topology._AsTopoJSONAgg_finalfn(state jsonb[])
+  RETURNS jsonb AS
+$$
+DECLARE
+  item jsonb;
+  tg topology.TopoGeometry;
+  duplicate_name text;
+  edge_ids bigint[] := '{}';
+  fragments jsonb[] := '{}';
+  obj jsonb;
+  objects jsonb;
+  arcs jsonb[] := '{}';
+  new_arcs jsonb[];
+  arc jsonb;
+BEGIN
+  IF state IS NULL THEN
+    RETURN '{"type":"Topology","objects":{},"arcs":[]}';
+  END IF;
+
+  SELECT (input ->> 'name') COLLATE pg_catalog."C" INTO duplicate_name
+    FROM unnest(state) AS input
+    GROUP BY 1 HAVING count(*) > 1 LIMIT 1;
+  IF FOUND THEN
+    RAISE EXCEPTION 'AsTopoJSONAgg: duplicate object name "%"', duplicate_name;
+  END IF;
+
+  FOREACH item IN ARRAY state LOOP
+    tg := jsonb_populate_record(NULL::topology.TopoGeometry, item -> 'tg');
+    SELECT f.fragment::jsonb, f.edge_ids, f.new_arcs INTO obj, edge_ids, new_arcs
+      FROM topology._AsTopoJSON(tg, NULL, true, edge_ids) AS f;
+
+    fragments := array_append(fragments, obj);
+    FOREACH arc IN ARRAY coalesce(new_arcs, '{}'::jsonb[]) LOOP
+      arcs := array_append(arcs, arc);
+    END LOOP;
+  END LOOP;
+
+  SELECT jsonb_object_agg(input ->> 'name', fragment) INTO objects
+    FROM unnest(state, fragments) AS f(input, fragment);
+
+  RETURN jsonb_build_object('type', 'Topology', 'objects', objects, 'arcs', arcs);
+END
+$$ LANGUAGE 'plpgsql' VOLATILE;
+
+-- Availability: 3.8.0
+CREATE AGGREGATE topology.AsTopoJSONAgg(name text, tg topology.TopoGeometry) (
+  SFUNC = topology._AsTopoJSONAgg_transfn,
+  STYPE = jsonb[],
+  FINALFUNC = topology._AsTopoJSONAgg_finalfn
+);
