@@ -1,0 +1,41 @@
+square-below-corner|0|1|t
+square-corner|1|1|t
+square-edge|1|0|t
+square-int32-limits|2147483647|-2147483648|t
+square-negative|-1|-2|t
+square-positive|1|2|t
+square-rounded|16|-3|t
+hex-above-edge|0|1|t
+hex-above-zero|1|0|t
+hex-below-edge|0|0|t
+hex-edge|0|0|t
+hex-int32-max|2147483647|-1|t
+hex-int32-min|-2147483648|0|t
+hex-large-size|0|0|t
+hex-near-slant|1|-1|t
+hex-negative|-1|-2|t
+hex-negative-vertex|-1|-1|t
+hex-past-vertex|0|0|t
+hex-positive|1|0|t
+hex-slanted-edge|-1|0|t
+hex-subnormal|0|4|t
+hex-vertex|0|0|t
+square-empty|0
+hex-empty|0
+hex-grid-rounding|3
+square-grid-end|2147483647
+hex-grid-end|2147483647
+ERROR:  ST_SquareCell: geometry must be a point
+ERROR:  ST_SquareCell: geometry must be a point
+ERROR:  ST_SquareCell: size must be finite and positive
+ERROR:  ST_SquareCell: size must be finite and positive
+ERROR:  ST_SquareCell: point coordinates must be finite
+ERROR:  ST_SquareCell: cell index out of range
+ERROR:  ST_SquareCell: cell index out of range
+ERROR:  ST_HexagonCell: geometry must be a point
+ERROR:  ST_HexagonCell: geometry must be a point
+ERROR:  ST_HexagonCell: size must be finite and positive
+ERROR:  ST_HexagonCell: size must be finite and positive
+ERROR:  ST_HexagonCell: point coordinates must be finite
+ERROR:  ST_HexagonCell: cell index out of range
+ERROR:  ST_HexagonCell: cell index out of range

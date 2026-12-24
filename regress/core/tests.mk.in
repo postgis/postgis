@@ -81,6 +81,7 @@ TESTS += \
 	$(top_srcdir)/regress/core/geos38 \
 	$(top_srcdir)/regress/core/geos39 \
 	$(top_srcdir)/regress/core/geos_noop \
+	$(top_srcdir)/regress/core/grid_cell \
 	$(top_srcdir)/regress/core/hausdorff \
 	$(top_srcdir)/regress/core/in_encodedpolyline \
 	$(top_srcdir)/regress/core/in_flatgeobuf \

@@ -326,33 +326,14 @@ itree_from_lwgeom(const LWGEOM *geom)
 	return NULL;
 }
 
-
 /*******************************************************************************
  * The following is based on the "Fast Winding Number Inclusion of a Point
  * in a Polygon" algorithm by Dan Sunday.
  * http://softsurfer.com/Archive/algorithm_0103/algorithm_0103.htm#Winding%20Number
  *
- * returns: >0 for a point to the left of the segment,
- *          <0 for a point to the right of the segment,
- *          0 for a point on the segment
+ * Once the point is known to be collinear, check the segment bounds.
  */
-static inline double
-itree_segment_side(const POINT2D *seg1, const POINT2D *seg2, const POINT2D *point)
-{
-	return ((seg2->x - seg1->x) * (point->y - seg1->y) -
-		    (point->x - seg1->x) * (seg2->y - seg1->y));
-}
-
-/*
- * This function doesn't test that the point falls on the line defined by
- * the two points.  It assumes that that has already been determined
- * by having itree_segment_side return within the tolerance.  It simply checks
- * that if the point is on the line, it is within the endpoints.
- *
- * returns: 1 if the point is inside the segment bounds
- *          0 if the point is outside the segment bounds
- */
-static int
+static bool
 itree_point_on_segment(const POINT2D *seg1, const POINT2D *seg2, const POINT2D *point)
 {
 	double maxX = FP_MAX(seg1->x, seg2->x);
@@ -387,16 +368,13 @@ itree_point_in_ring_recursive(
 	{
 		const POINT2D *seg1 = getPoint2d_cp(pa, node->edgeIndex);
 		const POINT2D *seg2 = getPoint2d_cp(pa, node->edgeIndex + 1);
-		double side = itree_segment_side(seg1, seg2, pt);
-
-		/* Zero length segments are ignored. */
-		// xxxx need a unit test, what about really really short segments?
-		// if (distance2d_sqr_pt_pt(seg1, seg2) < FP_EPS*FP_EPS)
-		// 	return ITREE_OK;
+		/* Rounding the cross product can put a point outside both polygons
+		 * on opposite sides of a shared edge. */
+		int side = lw_cross_sign_exact(seg1, seg2, pt);
 
 		/* A point on the boundary of a ring is not contained. */
 		/* WAS: if (fabs(side) < 1e-12), see ticket #852 */
-		if (side == 0.0 && itree_point_on_segment(seg1, seg2, pt) == 1)
+		if (side == 0 && itree_point_on_segment(seg1, seg2, pt))
 			return ITREE_BOUNDARY;
 
 		/*

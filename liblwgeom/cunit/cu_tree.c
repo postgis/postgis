@@ -504,6 +504,17 @@ test_itree_square(void)
 }
 
 static void
+test_itree_shared_edge(void)
+{
+	/* Rounding the determinant used to exclude this point from both triangles. */
+	const char *left = "POLYGON((0.25 -0.08660254037844388,0.2 0,0.1 0,0.25 -0.08660254037844388))";
+	const char *right = "POLYGON((0.2 0,0.25 -0.08660254037844388,0.3 0,0.2 0))";
+	test_itree_once(left, 0.21665, -0.028838645946021816, ITREE_INSIDE);
+	test_itree_once(right, 0.21665, -0.028838645946021816, ITREE_OUTSIDE);
+	test_itree_once("POLYGON((0 0,1e-200 0,0 1e-200,0 0))", 1e-201, 1e-201, ITREE_INSIDE);
+}
+
+static void
 test_itree_hole(void)
 {
 	const char *wktPoly =
@@ -849,6 +860,7 @@ tree_suite_setup(void)
 {
 	CU_pSuite suite = CU_add_suite("spatial_trees", NULL, NULL);
 	PG_ADD_TEST(suite, test_itree_square);
+	PG_ADD_TEST(suite, test_itree_shared_edge);
 	PG_ADD_TEST(suite, test_itree_hole);
 	PG_ADD_TEST(suite, test_itree_hole_spike);
 	PG_ADD_TEST(suite, test_itree_multipoly_empty);

@@ -94,6 +94,12 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           support workflow for partitioned feature tables backed by multiple
           disconnected topologies (requested by Lars Aksel Opsahl;
           implemented by Darafei Praliaskouski)
+ - GT-1677, Add ST_HexagonCell and ST_SquareCell to assign each point to a
+          single grid cell by column and row (Darafei Praliaskouski)
+ - GT-1677, Fix exact slant-edge orientation in intervaltree
+          point-in-polygon tests; REINDEX affected expression and partial
+          indexes, recompute stored results, and refresh dependent materialized
+          views after upgrading (Darafei Praliaskouski)
  - GT-1673, [raster] Create a raster on a reference grid with ST_RastFromArray.
           ST_SummaryStatsAgg(rast) and ST_CountAgg(rast) use band 1 and exclude
           NODATA pixels. (Darafei Praliaskouski)

@@ -7988,6 +7988,22 @@ CREATE OR REPLACE FUNCTION ST_SquareGrid(size float8, bounds geometry, OUT geom 
 	PARALLEL SAFE
 	_COST_MEDIUM;
 
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_HexagonCell(size float8, geom geometry)
+	RETURNS TABLE(i integer, j integer)
+	AS 'MODULE_PATHNAME', 'ST_HexagonCell'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
+	ROWS 1
+	_COST_LOW;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_SquareCell(size float8, geom geometry)
+	RETURNS TABLE(i integer, j integer)
+	AS 'MODULE_PATHNAME', 'ST_SquareCell'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
+	ROWS 1
+	_COST_LOW;
+
 
 -- moved to separate file cause its involved
 #include "postgis_brin.sql.in"
