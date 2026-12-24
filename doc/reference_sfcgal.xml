@@ -609,7 +609,7 @@ FROM (SELECT 'POLYHEDRALSURFACE( ((0 0 0,0 0 1,0 1 1,0 1 0,0 0 0)),
         <para>&Z_support;</para>
         <para>&P_support;</para>
         <para>&T_support;</para>
-        <para>&sqlmm_compliant; SQL-MM IEC 13249-3: 9.1 (same as CG_3DVolume)</para>
+        <para>&sqlmm_compliant; SQL-MM IEC 13249-3: 9.1</para>
         <para>Closed surface geometries can have non-zero volume. Use
         <xref linkend="CG_MakeSolid"/> when the geometry value itself must carry
         the solid flag.</para>
@@ -2485,6 +2485,8 @@ SELECT CG_StraightSkeleton(polygon) AS straight_skeleton
 FROM data;</programlisting>
 <screen role="visual-primary docbook-qa-ignore-wide-lines geometry-as-text">MULTILINESTRING((190 190,164.03987973986756 164.03987973986756),(10 190,40.697077206292434 159.30292279370755),(10 10,35 35),(190 10,184.18861169915812 15.811388300841896),(190 20,184.18861169915812 15.811388300841896),(160 30,158.3772233983162 20),(60 30,50 20),(60 130,35 153.15077848154866),(190 140,164.03987973986756 164.03987973986756),(184.18861169915812 15.811388300841896,158.3772233983162 20),(50 20,158.3772233983162 20),(50 20,35 35),(35 153.15077848154866,35 35),(35 153.15077848154866,40.697077206292434 159.30292279370755),(164.03987973986756 164.03987973986756,40.697077206292434 159.30292279370755))</screen>
 
+            <para>At the center of this unit square, the M coordinate is 0.5,
+            the distance to each edge.</para>
             <programlisting language="sql">WITH data AS (
   SELECT 'POLYGON((0 0,1 0,1 1,0 1,0 0))'::geometry AS polygon
 )
@@ -2492,11 +2494,12 @@ SELECT CG_StraightSkeleton(polygon, true) AS straight_skeleton_with_m
 FROM data;</programlisting>
 <screen role="visual-primary text-primary geometry-as-text">MULTILINESTRING M ((0 0 0,0.5 0.5 0.5),(1 0 0,0.5 0.5 0.5),(1 1 0,0.5 0.5 0.5),(0 1 0,0.5 0.5 0.5))</screen>
 
-            <para>Note that valid inputs with rings that touch at a single point will raise an error.</para>
-                <programlisting language="sql">SELECT CG_StraightSkeleton('POLYGON((0 0,3 0,3 3,0 3,0 0),(0 0,1 2,2 1,0 0))'));</programlisting>
-<screen role="text-primary">NOTICE:  During straight_skeleton(A) :
-NOTICE:    with A: POLYGON((0/1 0/1,3/1 0/1,3/1 3/1,0/1 3/1,0/1 0/1),(0/1 0/1,1/1 2/1,2/1 1/1,0/1 0/1))
-ERROR:  straight skeleton of Polygon with point touching rings is not implemented.</screen>
+            <para>This polygon is valid, but SFCGAL cannot compute its straight
+            skeleton because the rings touch at a single point.</para>
+            <programlisting language="sql">SELECT ST_IsValid('POLYGON((0 0,3 0,3 3,0 3,0 0),(0 0,1 2,2 1,0 0))'::geometry);</programlisting>
+<screen role="text-primary">t</screen>
+            <programlisting language="sql">SELECT CG_StraightSkeleton('POLYGON((0 0,3 0,3 3,0 3,0 0),(0 0,1 2,2 1,0 0))'::geometry);</programlisting>
+<screen role="text-primary">ERROR:  straight skeleton of Polygon with point touching rings is not implemented. Error at POINT (0/1 0/1)</screen>
 
         </refsection>
 
