@@ -504,7 +504,7 @@ execute_topology_plan(const LWT_BE_TOPOLOGY *topo,
 	/* Resolve pg_temp as the SQL parser does for a qualified table name. */
 	relid = get_relname_relid(slot->table, LookupExplicitNamespace(topo->name, false));
 	if (slot->plan && (!OidIsValid(relid) || slot->relid != relid || slot->topology_id != topo->id ||
-			   slot->large_ids != topo->usesLargeIDs || strcmp(slot->name, topo->name)))
+			   slot->large_ids != topo->usesLargeIDs || strcmp(slot->name, topo->name) != 0))
 	{
 		SPI_freeplan(slot->plan);
 		slot->plan = NULL;
