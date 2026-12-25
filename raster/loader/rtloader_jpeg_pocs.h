@@ -52,6 +52,12 @@ typedef struct rt_jpeg_pocs_result
 int rtloader_jpeg_pocs_have_libjpeg(void);
 int rtloader_jpeg_pocs_is_jpeg(const char *path);
 void rt_jpeg_pocs_result_free(rt_jpeg_pocs_result *res);
+int rtloader_jpeg_pocs_decode_buffer_ex(const uint8_t *data,
+					size_t data_len,
+					rt_jpeg_pocs_mode mode,
+					int audit,
+					rt_jpeg_pocs_result *out,
+					int *unsupported_out);
 int rtloader_jpeg_pocs_decode_buffer(const uint8_t *data,
 				     size_t data_len,
 				     rt_jpeg_pocs_mode mode,

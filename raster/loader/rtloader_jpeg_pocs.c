@@ -34,6 +34,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef _OPENMP
+#include <omp.h>
+#endif
+
 #ifdef HAVE_LIBJPEG
 #include <jpeglib.h>
 #include <setjmp.h>
@@ -653,7 +657,6 @@ static int
 pocs_run_plane(const pocs_dct_table *tbl,
 	       pocs_plane *p,
 	       float *nxt,
-	       double *up_w,
 	       int iterations,
 	       int *max_int_err,
 	       double *max_frac_err)
@@ -664,83 +667,100 @@ pocs_run_plane(const pocs_dct_table *tbl,
 	const int hb = p->hb;
 	const double inv_2sig2 = 1.0 / (2.0 * POCS_SIGMA * POCS_SIGMA);
 	double qd[64];
-	double dblk[64];
-	double blk_in[64];
-	double blk_out[64];
 
 	for (int k = 0; k < 64; k++)
 		qd[k] = (double)p->q[k];
 
 	/* Initial exact float IDCT from quantized DCT coefficients */
+#ifdef _OPENMP
+#pragma omp parallel for schedule(static)
+#endif
 	for (int by = 0; by < hb; by++)
 	{
-		int y0 = by * 8;
+		double dblk[64];
+		double blk_out[64];
+		const size_t y0 = (size_t)by * 8U;
 		for (int bx = 0; bx < wb; bx++)
 		{
-			int x0 = bx * 8;
+			const size_t x0 = (size_t)bx * 8U;
 			const int16_t *qc = p->coef + ((size_t)by * (size_t)wb + (size_t)bx) * 64U;
 			for (int k = 0; k < 64; k++)
 				dblk[k] = (double)qc[k] * qd[k];
 			pocs_idct_8x8(tbl, dblk, blk_out);
 			for (int r = 0; r < 8; r++)
 			{
-				float *dr = p->plane + (size_t)(y0 + r) * (size_t)w + (size_t)x0;
+				float *dr = p->plane + (y0 + (size_t)r) * (size_t)w + x0;
 				for (int k = 0; k < 8; k++)
 					dr[k] = (float)blk_out[r * 8 + k];
 			}
 		}
 	}
 
-	/* POCS iterations: edge-preserving diffusion + [0,255] clamp + DCT box projection */
+	/* POCS iterations: fused block-row diffusion + [0,255] clamp + DCT box projection.
+	 * Each block row keeps its own 8 left/up weights so rows run safely in parallel.
+	 * The read plane stays immutable until every block row writes the next plane. */
 	for (int it = 0; it < iterations; it++)
 	{
-		for (int x = 0; x < w; x++)
-			up_w[x] = 1.0;
-
-		for (int y = 0; y < h; y++)
-		{
-			const int ym = (y > 0) ? y - 1 : 0;
-			const int yp = (y + 1 < h) ? y + 1 : h - 1;
-			const float *rc = p->plane + (size_t)y * (size_t)w;
-			const float *ru = p->plane + (size_t)ym * (size_t)w;
-			const float *rd = p->plane + (size_t)yp * (size_t)w;
-			float *rn = nxt + (size_t)y * (size_t)w;
-			double prev_w = 1.0;
-			for (int x = 0; x < w; x++)
-			{
-				const double c = (double)rc[x];
-				const int xm = (x > 0) ? x - 1 : 0;
-				const int xp = (x + 1 < w) ? x + 1 : w - 1;
-				const double dL = (double)rc[xm] - c;
-				const double dR = (double)rc[xp] - c;
-				const double dU = (double)ru[x] - c;
-				const double dD = (double)rd[x] - c;
-				const double wL = prev_w;
-				const double wR = (x + 1 < w) ? pocs_exp_neg(tbl, (dR * dR) * inv_2sig2) : 1.0;
-				const double wU = up_w[x];
-				const double wD = (y + 1 < h) ? pocs_exp_neg(tbl, (dD * dD) * inv_2sig2) : 1.0;
-				const double wsum = wL + wR + wU + wD;
-				const double delta = (wL * dL + wR * dR + wU * dU + wD * dD) / (1.0 + wsum);
-				prev_w = wR;
-				up_w[x] = wD;
-				rn[x] = (float)pocs_clampd(c + POCS_ALPHA * delta, 0.0, 255.0);
-			}
-		}
-
+		const float *src = (it & 1) ? nxt : p->plane;
+		float *dst = (it & 1) ? p->plane : nxt;
+#ifdef _OPENMP
+#pragma omp parallel for schedule(static)
+#endif
 		for (int by = 0; by < hb; by++)
 		{
-			int y0 = by * 8;
+			double dblk[64];
+			double blk[64];
+			double left_w[8];
+			double up_w[8];
+			const size_t y0 = (size_t)by * 8U;
+
+			for (int r = 0; r < 8; r++)
+				left_w[r] = 1.0;
+
 			for (int bx = 0; bx < wb; bx++)
 			{
-				int x0 = bx * 8;
+				const size_t x0 = (size_t)bx * 8U;
 				const int16_t *qc = p->coef + ((size_t)by * (size_t)wb + (size_t)bx) * 64U;
+
 				for (int r = 0; r < 8; r++)
 				{
-					const float *sr = nxt + (size_t)(y0 + r) * (size_t)w + (size_t)x0;
-					for (int k = 0; k < 8; k++)
-						blk_in[r * 8 + k] = (double)sr[k];
+					const int y = by * 8 + r;
+					const size_t ym = (y > 0) ? (size_t)(y - 1) : 0U;
+					const size_t yp = (y + 1 < h) ? (size_t)(y + 1) : (size_t)(h - 1);
+					const float *rc = src + (size_t)y * (size_t)w;
+					const float *ru = src + ym * (size_t)w;
+					const float *rd = src + yp * (size_t)w;
+					double prev_w = left_w[r];
+
+					for (int col = 0; col < 8; col++)
+					{
+						const int x = bx * 8 + col;
+						const double c = (double)rc[x];
+						const int xm = (x > 0) ? x - 1 : 0;
+						const int xp = (x + 1 < w) ? x + 1 : w - 1;
+						const double dL = (double)rc[xm] - c;
+						const double dR = (double)rc[xp] - c;
+						const double dU = (double)ru[x] - c;
+						const double dD = (double)rd[x] - c;
+						const double wL = prev_w;
+						const double wR =
+						    (x + 1 < w) ? pocs_exp_neg(tbl, (dR * dR) * inv_2sig2) : 1.0;
+						const double wU =
+						    r ? up_w[col]
+						      : ((y > 0) ? pocs_exp_neg(tbl, (dU * dU) * inv_2sig2) : 1.0);
+						const double wD =
+						    (y + 1 < h) ? pocs_exp_neg(tbl, (dD * dD) * inv_2sig2) : 1.0;
+						const double wsum = wL + wR + wU + wD;
+						const double delta =
+						    (wL * dL + wR * dR + wU * dU + wD * dD) / (1.0 + wsum);
+						prev_w = wR;
+						up_w[col] = wD;
+						blk[r * 8 + col] = (double)(float)pocs_clampd(c + POCS_ALPHA * delta, 0.0, 255.0);
+					}
+					left_w[r] = prev_w;
 				}
-				pocs_fdct_8x8(tbl, blk_in, dblk);
+
+				pocs_fdct_8x8(tbl, blk, dblk);
 				for (int k = 0; k < 64; k++)
 				{
 					const double qv = qd[k];
@@ -753,29 +773,34 @@ pocs_run_plane(const pocs_dct_table *tbl,
 					else if (dblk[k] > hi)
 						dblk[k] = hi;
 				}
-				pocs_idct_8x8(tbl, dblk, blk_out);
+				pocs_idct_8x8(tbl, dblk, blk);
 				for (int r = 0; r < 8; r++)
 				{
-					float *dr = p->plane + (size_t)(y0 + r) * (size_t)w + (size_t)x0;
+					float *dr = dst + (y0 + (size_t)r) * (size_t)w + x0;
 					for (int k = 0; k < 8; k++)
-						dr[k] = (float)blk_out[r * 8 + k];
+						dr[k] = (float)blk[r * 8 + k];
 				}
 			}
 		}
 	}
 
+	if (iterations & 1)
+		memcpy(p->plane, nxt, (size_t)w * (size_t)h * sizeof(float));
+
 	if (max_int_err || max_frac_err)
 	{
+		double blk_in[64];
+		double dblk[64];
 		for (int by = 0; by < hb; by++)
 		{
-			int y0 = by * 8;
+			const size_t y0 = (size_t)by * 8U;
 			for (int bx = 0; bx < wb; bx++)
 			{
-				int x0 = bx * 8;
+				const size_t x0 = (size_t)bx * 8U;
 				const int16_t *qc = p->coef + ((size_t)by * (size_t)wb + (size_t)bx) * 64U;
 				for (int r = 0; r < 8; r++)
 				{
-					const float *sr = p->plane + (size_t)(y0 + r) * (size_t)w + (size_t)x0;
+					const float *sr = p->plane + (y0 + (size_t)r) * (size_t)w + x0;
 					for (int k = 0; k < 8; k++)
 						blk_in[r * 8 + k] = (double)sr[k];
 				}
@@ -959,16 +984,18 @@ pocs_to_f32(double v)
 #endif /* HAVE_LIBJPEG */
 
 int
-rtloader_jpeg_pocs_decode_buffer(const uint8_t *data,
-				 size_t data_len,
-				 rt_jpeg_pocs_mode mode,
-				 rt_jpeg_pocs_result *out,
-				 int *unsupported_out)
+rtloader_jpeg_pocs_decode_buffer_ex(const uint8_t *data,
+				    size_t data_len,
+				    rt_jpeg_pocs_mode mode,
+				    int audit,
+				    rt_jpeg_pocs_result *out,
+				    int *unsupported_out)
 {
 #ifndef HAVE_LIBJPEG
 	(void)data;
 	(void)data_len;
 	(void)mode;
+	(void)audit;
 	if (out)
 		memset(out, 0, sizeof(*out));
 	if (unsupported_out)
@@ -980,7 +1007,6 @@ rtloader_jpeg_pocs_decode_buffer(const uint8_t *data,
 	pocs_image img;
 	pocs_dct_table tbl;
 	float *nxt = NULL;
-	double *up_w = NULL;
 	float *cb_full = NULL;
 	float *cr_full = NULL;
 	size_t npix = 0;
@@ -1038,12 +1064,9 @@ rtloader_jpeg_pocs_decode_buffer(const uint8_t *data,
 	}
 
 	nxt = (float *)pocs_alloc_mul(ypix, sizeof(float));
-	up_w = (double *)pocs_alloc_mul((size_t)img.planes[0].w, sizeof(double));
-	if (!nxt || !up_w)
+	if (!nxt)
 	{
 		rterror("Out of memory allocating JPEG POCS scratch plane");
-		free(nxt);
-		free(up_w);
 		pocs_image_free(&img);
 		return 0;
 	}
@@ -1052,9 +1075,13 @@ rtloader_jpeg_pocs_decode_buffer(const uint8_t *data,
 	for (int ci = 0; ci < img.ncomp; ci++)
 	{
 		int iters = (ci == 0) ? POCS_LUMA_ITERATIONS : POCS_CHROMA_ITERATIONS;
-		pocs_run_plane(&tbl, &img.planes[ci], nxt, up_w, iters, &out->max_int_err, &out->max_frac_err);
+		pocs_run_plane(&tbl,
+			       &img.planes[ci],
+			       nxt,
+			       iters,
+			       audit ? &out->max_int_err : NULL,
+			       audit ? &out->max_frac_err : NULL);
 	}
-	free(up_w);
 	free(nxt);
 
 	out->width = img.img_w;
@@ -1145,6 +1172,16 @@ rtloader_jpeg_pocs_decode_buffer(const uint8_t *data,
 #endif
 }
 
+int
+rtloader_jpeg_pocs_decode_buffer(const uint8_t *data,
+				 size_t data_len,
+				 rt_jpeg_pocs_mode mode,
+				 rt_jpeg_pocs_result *out,
+				 int *unsupported_out)
+{
+	return rtloader_jpeg_pocs_decode_buffer_ex(data, data_len, mode, 1, out, unsupported_out);
+}
+
 #ifdef HAVE_LIBJPEG
 static GDALDatasetH
 pocs_open_fallback(const char *path, rt_jpeg_pocs_mode mode, int promote_fallback)
@@ -1225,7 +1262,7 @@ pocs_open_internal(const char *path, rt_jpeg_pocs_mode mode, int promote_fallbac
 	VSIFCloseL(fp);
 
 	memset(&res, 0, sizeof(res));
-	ok = rtloader_jpeg_pocs_decode_buffer(buf, (size_t)file_size, mode, &res, &unsupported);
+	ok = rtloader_jpeg_pocs_decode_buffer_ex(buf, (size_t)file_size, mode, 0, &res, &unsupported);
 	free(buf);
 	if (!ok)
 	{
