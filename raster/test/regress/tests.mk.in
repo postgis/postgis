@@ -15,6 +15,7 @@ POSTGIS_GDAL_VERSION=@POSTGIS_GDAL_VERSION@
 POSTGIS_PROJ_VERSION=@POSTGIS_PROJ_VERSION@
 INTERRUPTTESTS=@INTERRUPTTESTS@
 HAVE_FFMPEG=@HAVE_FFMPEG@
+HAVE_LIBJPEG=@HAVE_LIBJPEG@
 
 override RUNTESTFLAGS := $(RUNTESTFLAGS) --raster
 
@@ -266,6 +267,12 @@ endif
 ifeq ($(HAVE_FFMPEG),yes)
     TESTS += \
         $(top_srcdir)/raster/test/regress/loader/MotionFrames
+endif
+
+ifeq ($(HAVE_LIBJPEG),yes)
+    TESTS += \
+        $(top_srcdir)/raster/test/regress/loader/JpegPocs16BUI \
+        $(top_srcdir)/raster/test/regress/loader/JpegPocs32BF
 endif
 
 ifeq ($(shell expr "$(POSTGIS_GDAL_VERSION)" ">=" 31200),1)

@@ -1830,6 +1830,49 @@ AC_SUBST([FFMPEG_CFLAGS])
 AC_SUBST([FFMPEG_LIBS])
 
 dnl ===========================================================================
+dnl Optional libjpeg support for raster2pgsql --jpeg-pocs
+dnl ===========================================================================
+LIBJPEG_CFLAGS=""
+LIBJPEG_LIBS=""
+HAVE_LIBJPEG=no
+AC_ARG_WITH([libjpeg],
+	AS_HELP_STRING([--with-libjpeg@<:@=yes|no|auto@:>@],
+		[Enable optional libjpeg DCT-POCS decoding in raster2pgsql (default: auto)]),
+	[], [with_libjpeg=auto])
+if test "x$RASTER" = "xraster" && test "x$with_libjpeg" != "xno"; then
+	PKG_CHECK_MODULES([LIBJPEG], [libjpeg],
+		[HAVE_LIBJPEG=yes],
+		[
+			HAVE_LIBJPEG=no
+			LIBJPEG_CFLAGS=""
+			LIBJPEG_LIBS=""
+			AC_CHECK_HEADER([jpeglib.h],
+				[
+					save_LIBS="$LIBS"
+					AC_CHECK_LIB([jpeg], [jpeg_read_coefficients],
+						[
+							HAVE_LIBJPEG=yes
+							LIBJPEG_LIBS="-ljpeg"
+						],
+						[HAVE_LIBJPEG=no])
+					LIBS="$save_LIBS"
+				],
+				[HAVE_LIBJPEG=no])
+		])
+	if test "x$with_libjpeg" = "xyes" && test "x$HAVE_LIBJPEG" != "xyes"; then
+		AC_MSG_ERROR([libjpeg (jpeglib.h / jpeg_read_coefficients) not found. Use --without-libjpeg to build without --jpeg-pocs support.])
+	fi
+elif test "x$with_libjpeg" = "xyes" && test "x$RASTER" != "xraster"; then
+	AC_MSG_ERROR([--with-libjpeg requires raster support])
+fi
+if test "x$HAVE_LIBJPEG" = "xyes"; then
+	AC_DEFINE([HAVE_LIBJPEG], [1], [Define to 1 if libjpeg is available for raster2pgsql --jpeg-pocs])
+fi
+AC_SUBST([HAVE_LIBJPEG])
+AC_SUBST([LIBJPEG_CFLAGS])
+AC_SUBST([LIBJPEG_LIBS])
+
+dnl ===========================================================================
 dnl Deps folder
 dnl ===========================================================================
 

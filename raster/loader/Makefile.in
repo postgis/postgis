@@ -68,6 +68,10 @@ ICONV_CFLAGS=@ICONV_CFLAGS@
 FFMPEG_CFLAGS=@FFMPEG_CFLAGS@
 FFMPEG_LIBS=@FFMPEG_LIBS@
 
+# Optional libjpeg flags (linked only into raster2pgsql, not postgis_raster.so)
+LIBJPEG_CFLAGS=@LIBJPEG_CFLAGS@
+LIBJPEG_LIBS=@LIBJPEG_LIBS@
+
 CFLAGS = \
 	@CFLAGS@ @PICFLAGS@ \
 	$(RTCORE_CFLAGS) \
@@ -99,12 +103,15 @@ rtloader_encoding.o: rtloader_encoding.c rtloader_encoding.h
 rtloader_video.o: rtloader_video.c rtloader_video.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(FFMPEG_CFLAGS) -c $<
 
-raster2pgsql.o: raster2pgsql.c raster2pgsql_cache.h rtloader_encoding.h rtloader_video.h ../../loader/loader_actions.h
+rtloader_jpeg_pocs.o: rtloader_jpeg_pocs.c rtloader_jpeg_pocs.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LIBJPEG_CFLAGS) -c $<
+
+raster2pgsql.o: raster2pgsql.c raster2pgsql_cache.h rtloader_encoding.h rtloader_video.h rtloader_jpeg_pocs.h ../../loader/loader_actions.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c $<
 
 
-$(RASTER2PGSQL): ../rt_core/librtcore.a raster2pgsql.o rtloader_encoding.o rtloader_video.o
-	$(LIBTOOL) --mode=link $(CC) $(CFLAGS) $^ $(LDFLAGS) $(FFMPEG_LIBS) -o $@
+$(RASTER2PGSQL): ../rt_core/librtcore.a raster2pgsql.o rtloader_encoding.o rtloader_video.o rtloader_jpeg_pocs.o
+	$(LIBTOOL) --mode=link $(CC) $(CFLAGS) $^ $(LDFLAGS) $(FFMPEG_LIBS) $(LIBJPEG_LIBS) -o $@
 
 installdir:
 	@mkdir -p $(DESTDIR)$(bindir)

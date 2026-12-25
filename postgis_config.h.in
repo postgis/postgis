@@ -98,6 +98,9 @@
 /* Define to 1 if FFmpeg (libavformat, libavcodec, libavutil) is available for raster2pgsql */
 #undef HAVE_FFMPEG
 
+/* Define to 1 if libjpeg is available for raster2pgsql --jpeg-pocs */
+#undef HAVE_LIBJPEG
+
 /* GDAL library version */
 #undef POSTGIS_GDAL_VERSION
 

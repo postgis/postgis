@@ -90,6 +90,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
  * New Features *
 
+ - GT-1707, [raster] Add optional raster2pgsql --jpeg-pocs[=16BUI|32BF] for
+          exact DQT-constrained float DCT-POCS decoding of 8-bit YCbCr and
+          grayscale JPEGs via optional libjpeg (--with-libjpeg[=yes|no|auto])
+          (Darafei Praliaskouski)
  - GT-1705, [raster] Add ST_Dequantize to reconstruct smooth sub-code values
           from integer rasters (8BUI, 16BSI, 16BUI, RGB/RGBA) using
           deterministic fixed-point geodesic interpolation and two Jacobi

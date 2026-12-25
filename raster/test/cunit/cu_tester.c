@@ -44,6 +44,7 @@ extern void band_misc_suite_setup(void);
 extern void mapalgebra_suite_setup(void);
 extern void composite_suite_setup(void);
 extern void video_suite_setup(void);
+extern void jpeg_pocs_suite_setup(void);
 extern void dequantize_suite_setup(void);
 extern void dehaze_suite_setup(void);
 extern void spatial_relationship_suite_setup(void);
@@ -62,6 +63,7 @@ PG_SuiteSetup setupfuncs[] = {pixtype_suite_setup,
 			      mapalgebra_suite_setup,
 			      composite_suite_setup,
 			      video_suite_setup,
+			      jpeg_pocs_suite_setup,
 			      dequantize_suite_setup,
 			      dehaze_suite_setup,
 			      spatial_relationship_suite_setup,
