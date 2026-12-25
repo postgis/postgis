@@ -62,6 +62,7 @@ OBJS = \
 	rtpg_band_properties.o \
 	rtpg_pixel.o \
 	rtpg_composite.o \
+	rtpg_dehaze.o \
 	rtpg_create.o \
 	rtpg_gdal.o \
 	rtpg_anim.o \

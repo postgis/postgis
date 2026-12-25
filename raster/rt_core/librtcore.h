@@ -2167,6 +2167,39 @@ bool rt_raster_composite_expand(rt_raster dst, rt_raster src, rt_raster *out_ras
 bool rt_raster_composite(rt_raster dst, rt_raster src, rt_blend_mode mode, double opacity, double feather);
 
 /**
+ * Remove atmospheric haze veil from a 3-band RGB or 4-band RGBA raster (8BUI or
+ * 16BUI) in linear light.
+ *
+ * When range_rast is NULL, runs blind mode using an Angstrom-monotonic
+ * per-channel dark channel prior smoothed with a luminance-guided box filter,
+ * 8-bit 3x3 neighborhood anti-banding dequantization (when radius > 0),
+ * highlight taper, and geometric-mean transmission recovery.
+ *
+ * When range_rast is non-NULL, requires an exact grid match (dimensions, SRID,
+ * and signed affine geotransform) and fits a deterministic Beer-Lambert model
+ * in linear light with hybrid range-envelope fallback when the scene does not
+ * support a well-conditioned unconstrained fit.
+ *
+ * When a 4th band (alpha) is present it is copied verbatim. NODATA pixels in
+ * any RGB band are preserved verbatim.
+ *
+ * @param src              : input raster (3-band RGB or 4-band RGBA, 8BUI/16BUI)
+ * @param strength         : haze removal strength in [0.0, 1.0]
+ * @param min_transmission : lower bound on transmission in [1e-6, 1.0]
+ * @param radius           : dark-channel and smoothing filter radius (>= 0)
+ * @param range_rast       : optional aligned range/distance raster, or NULL
+ * @param range_band       : 0-based band index into range_rast (ignored when NULL)
+ *
+ * @return newly allocated rt_raster on success, or NULL after calling rterror()
+ */
+rt_raster rt_raster_dehaze(rt_raster src,
+			   double strength,
+			   double min_transmission,
+			   int32_t radius,
+			   rt_raster range_rast,
+			   int32_t range_band);
+
+/**
  * Burn and alpha-blend a WKB geometry across the first nvals bands of rast in place.
  *
  * When opacity == 1.0 and antialias is false, delegates directly to rt_raster_burn_geom().

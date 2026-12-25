@@ -1,0 +1,17 @@
+hazy_rgb_recovery|t|t|t|t|t|t|t|t
+snow_preserved|t|t|t|t
+rgba_nodata_alpha|t|t|t|t|t|t
+identity_16bui_null|t|t|t|t|t|t|t|t
+range_null_and_mixed|t|t|t|t|t|t|t
+angstrom_rayleigh_green|t|t|t|t|t
+ERROR:  ST_Dehaze: Raster must have 3 (RGB) or 4 (RGBA) bands
+ERROR:  ST_Dehaze: Only 8BUI and 16BUI RGB bands are supported
+ERROR:  ST_Dehaze: strength must be finite and between 0.0 and 1.0
+ERROR:  ST_Dehaze: min_transmission must be finite and in [1e-6, 1.0]
+ERROR:  ST_Dehaze: radius must be non-negative
+ERROR:  ST_Dehaze: range_band must be specified when range_rast has multiple bands
+ERROR:  ST_Dehaze: range_band 2 is out of range [1, 1]
+ERROR:  ST_Dehaze: range_rast must match rast grid (dimensions, SRID, origin, and affine transform)
+ERROR:  ST_Dehaze: range_rast must match rast grid (dimensions, SRID, origin, and affine transform)
+ERROR:  ST_Dehaze: range_rast must match rast grid (dimensions, SRID, origin, and affine transform)
+ERROR:  ST_Dehaze: range_rast must match rast grid (dimensions, SRID, origin, and affine transform)

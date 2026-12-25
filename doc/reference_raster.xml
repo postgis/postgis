@@ -12454,6 +12454,169 @@ FROM layers;</programlisting>
                 </refsection>
             </refentry>
 
+            <refentry xml:id="RT_ST_Dehaze">
+                <refnamediv>
+                    <refname>ST_Dehaze</refname>
+                    <refpurpose>Removes atmospheric haze veil from an RGB or RGBA raster in linear light using an Ångström-monotonic per-channel dark-channel prior with highlight taper.</refpurpose>
+                </refnamediv>
+
+                <refsynopsisdiv>
+                    <funcsynopsis>
+                        <funcprototype>
+                            <funcdef>raster <function>ST_Dehaze</function></funcdef>
+                            <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                            <paramdef choice="opt"><type>double precision </type> <parameter>strength</parameter><initializer>0.80</initializer></paramdef>
+                            <paramdef choice="opt"><type>double precision </type> <parameter>min_transmission</parameter><initializer>0.15</initializer></paramdef>
+                            <paramdef choice="opt"><type>integer </type> <parameter>radius</parameter><initializer>15</initializer></paramdef>
+                            <paramdef choice="opt"><type>raster </type> <parameter>range_rast</parameter><initializer>NULL</initializer></paramdef>
+                            <paramdef choice="opt"><type>integer </type> <parameter>range_band</parameter><initializer>NULL</initializer></paramdef>
+                        </funcprototype>
+                    </funcsynopsis>
+                </refsynopsisdiv>
+
+                <refsection>
+                    <title>Description</title>
+                    <para>
+                        Removes additive atmospheric haze veil from a 3-band RGB or 4-band RGBA
+                        raster whose color bands share pixel type <literal>8BUI</literal> or
+                        <literal>16BUI</literal>. Processing runs in linear light. When
+                        <varname>range_rast</varname> is omitted or <literal>NULL</literal>,
+                        blind mode applies an Ångström-monotonic per-channel dark-channel prior:
+                        sRGB samples are linearized, global airlight
+                        <literal>A = (A_R, A_G, A_B)</literal> is estimated from the top 0.1%
+                        brightest valid pixels of the 3-channel dark channel, each channel's
+                        normalized dark floor <literal>min_patch(min(1, I_c / A_c))</literal> is
+                        smoothed with a masked luminance-guided box filter of radius
+                        <varname>radius</varname>, scaled by <varname>strength</varname>, and
+                        clamped to <literal>[0, 1 - min_transmission]</literal>. For
+                        <literal>8BUI</literal> rasters, <xref linkend="RT_ST_Dequantize"/>
+                        (<function>rt_raster_dequantize</function>) is applied internally before
+                        converting to linear light in both blind/hybrid and range-fit paths,
+                        reconstructing smooth 16-bit sub-code values to suppress banding
+                        amplification over smooth skies and water while keeping the
+                        <literal>8BUI</literal> output pixel type.
+                    </para>
+                    <para>
+                        Enforcing Ångström's law monotonicity
+                        (<literal>drop_R &lt;= drop_G &lt;= drop_B</literal>) removes
+                        wavelength-dependent Rayleigh blue haze while protecting green forests
+                        and warm roofs or soil from desaturation. Per-channel veil is capped at
+                        96% of observed linear light (retaining a 4% shadow floor), and blind
+                        radiance is recovered using the geometric-mean scalar transmission
+                        <literal>cbrt(t_R * t_G * t_B)</literal> with smooth highlight gain
+                        roll-off above the knee to preserve natural daylight hues.
+                    </para>
+                    <para>
+                        When <varname>range_rast</varname> is provided, it must match
+                        <varname>rast</varname>'s grid exactly (width, height, SRID, origin,
+                        and signed affine geotransform). Single-band range rasters default
+                        <varname>range_band</varname> to <literal>1</literal>; multiband range
+                        rasters require an explicit 1-based <varname>range_band</varname>. A
+                        deterministic Beer-Lambert estimator fits per-channel
+                        airlight and extinction across 32 normalized distance bins using the
+                        10th and 50th linear-light quantiles. Well-conditioned fits invert each
+                        channel by its own transmission using a shared removal factor; poorly
+                        conditioned fits with a clear distance trend fall back to the guided
+                        dark-channel estimator constrained by the empirical distance envelope
+                        with a shared RGB cap. Scenes with good distance spread but no
+                        convincing trend are returned unchanged, and insufficient distance
+                        spread falls back to masked blind mode. Zero distances leave pixels
+                        identical; negative, <literal>NaN</literal>, infinite, and
+                        <literal>NODATA</literal> depths (compared against the exact stored
+                        sentinel) are excluded from fitting and preserve the original RGB values.
+                    </para>
+                    <para>
+                        Bright white highlights such as snow and clouds smoothly taper toward
+                        identity so highlights do not clip or shift color. When a fourth band
+                        (alpha) is present, it is copied unchanged. Pixels that are
+                        <literal>NODATA</literal> in any RGB band are preserved verbatim.
+                    </para>
+                    <para>
+                        <varname>strength</varname> must be finite and within
+                        <literal>[0.0, 1.0]</literal> (<literal>0.0</literal> returns an exact
+                        copy). <varname>min_transmission</varname> must be finite and within
+                        <literal>[1e-6, 1.0]</literal>. <varname>radius</varname> must be
+                        non-negative. Out-db (offline) RGB bands and selected range bands are
+                        not supported.
+                    </para>
+
+                    <note>
+                        <title>Pipeline order and failure modes</title>
+                        <para>
+                            For best results, run the pipeline in the order
+                            <function>ST_Dequantize</function> (or start directly from 16-bit /
+                            high-dynamic-range input) → <function>ST_Dehaze</function> on the
+                            full uncropped scene → <xref linkend="RT_ST_Resize"/> or
+                            <xref linkend="RT_ST_Clip"/>, never the reverse.
+                        </para>
+                        <itemizedlist>
+                            <listitem>
+                                <para>
+                                    <emphasis>Cropping before <function>ST_Dehaze</function>:</emphasis>
+                                    drops dark reference pixels, so blind airlight estimation
+                                    calibrates on the bright sea or sky patch alone and magnifies
+                                    subtle compression or sensor variation several-fold.
+                                </para>
+                            </listitem>
+                            <listitem>
+                                <para>
+                                    <emphasis>Downscaling or lossy 4:2:0 JPEG encoding before
+                                    <function>ST_Dequantize</function>/<function>ST_Dehaze</function>:</emphasis>
+                                    <literal>16×16</literal> chroma macroblock boundaries often
+                                    jump by <literal>≥ 2</literal> codes, which
+                                    <function>ST_Dequantize</function> intentionally pins to
+                                    protect real edges; <function>ST_Dequantize</function>
+                                    removes 1-code quantization terraces, not lossy JPEG chroma
+                                    blocking.
+                                </para>
+                            </listitem>
+                        </itemizedlist>
+                    </note>
+
+                    <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+                </refsection>
+
+                <refsection>
+                    <title>Examples</title>
+                    <para>Remove atmospheric haze with default settings (<literal>strength = 0.80</literal>, using internal <xref linkend="RT_ST_Dequantize"/> for 8-bit anti-banding) on a real Batumi airplane-window photograph (<literal>batumi_window_photo.tif</literal>) showing the coastline, river sediment plume, and atmospheric haze veil.</para>
+                    <programlisting language="sql" role="example-test"><![CDATA[WITH src AS MATERIALIZED (
+    SELECT :visual_fixture_batumi_window_photo AS r
+)
+SELECT ST_AsPNG(ST_Resize(r, 450, 600, 'Bilinear')) AS "Original hazy photo",
+       ST_AsPNG(ST_Resize(ST_Dehaze(r), 450, 600, 'Bilinear')) AS "ST_Dehaze(r)"
+FROM src;]]></programlisting>
+                    <screen xml:id="visual-st-dehaze-batumi" role="visual-primary">PNG image, 450 x 600 pixels | PNG image, 450 x 600 pixels</screen>
+
+                    <para>Remove haze from a 3-band RGB raster using default safeguards.</para>
+                    <programlisting language="sql">SELECT ST_Width(out_r), ST_Height(out_r), ST_NumBands(out_r)
+FROM (
+    SELECT ST_Dehaze(
+        ST_AddBand(
+            ST_AddBand(
+                ST_AddBand(ST_MakeEmptyRaster(8, 8, 0, 0, 1, -1, 0, 0, 4326), 1, '8BUI', 175, NULL),
+                2, '8BUI', 188, NULL
+            ),
+            3, '8BUI', 172, NULL
+        )
+    ) AS out_r
+) AS q;</programlisting>
+<screen role="text-primary"> st_width | st_height | st_numbands
+----------+-----------+-------------
+        8 |         8 |           3
+(1 row)</screen>
+                </refsection>
+
+                <refsection>
+                    <title>See Also</title>
+                    <para>
+                        <xref linkend="RT_ST_Dequantize"/>,
+                        <xref linkend="RT_ST_Grayscale"/>,
+                        <xref linkend="RT_ST_ColorMap"/>,
+                        <xref linkend="RT_ST_Composite"/>
+                    </para>
+                </refsection>
+            </refentry>
+
             <refentry xml:id="RT_ST_Grayscale">
                 <refnamediv>
                     <refname>ST_Grayscale</refname>
