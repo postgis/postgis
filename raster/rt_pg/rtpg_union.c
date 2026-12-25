@@ -76,8 +76,14 @@ typedef enum
 	UT_COUNT,
 	UT_SUM,
 	UT_MEAN,
-	UT_RANGE
+	UT_RANGE,
+	UT_MEDIAN,
+	UT_STDDEV
 } rtpg_union_type;
+
+static bool
+rtpg_union_is_stats_type(rtpg_union_type type)
+{ return type == UT_MEDIAN || type == UT_STDDEV; }
 
 /** Return the operation used for a working raster pass. */
 static rtpg_union_type
@@ -112,8 +118,348 @@ rtpg_uniontype_index_from_name(const char *cutype)
 		return UT_MEAN;
 	else if (strcmp(cutype, "RANGE") == 0)
 		return UT_RANGE;
+	else if (strcmp(cutype, "MEDIAN") == 0)
+		return UT_MEDIAN;
+	else if (strcmp(cutype, "STDDEV") == 0)
+		return UT_STDDEV;
 
 	return UT_LAST;
+}
+
+typedef struct {
+	uint64_t count;
+	double mean;
+	double m2;
+} rtpg_union_welford;
+
+typedef struct {
+	uint32_t count;
+	uint32_t cap;
+	double *vals;
+} rtpg_union_samples;
+
+typedef struct {
+	uint16_t width;
+	uint16_t height;
+	rtpg_union_welford *welford;
+	rtpg_union_samples *samples;
+} rtpg_union_stats;
+
+static void
+rtpg_union_stats_free(rtpg_union_stats *stats)
+{
+	if (!stats)
+		return;
+
+	if (stats->welford)
+		pfree(stats->welford);
+
+	if (stats->samples)
+	{
+		size_t npix = (size_t)stats->width * (size_t)stats->height;
+		size_t k;
+
+		for (k = 0; k < npix; k++)
+		{
+			if (stats->samples[k].vals)
+				pfree(stats->samples[k].vals);
+		}
+		pfree(stats->samples);
+	}
+
+	pfree(stats);
+}
+
+static size_t
+rtpg_union_stats_npix(uint16_t width, uint16_t height, size_t elem_size, const char *ctx)
+{
+	size_t npix = (size_t)width * (size_t)height;
+
+	if (npix > 0 && npix > MaxAllocSize / elem_size)
+		elog(ERROR, "%s: Statistical union grid %ux%u exceeds maximum allocation size", ctx, width, height);
+
+	return npix;
+}
+
+static rtpg_union_stats *
+rtpg_union_stats_alloc(rtpg_union_type utype, uint16_t width, uint16_t height)
+{
+	rtpg_union_stats *stats = palloc0(sizeof(rtpg_union_stats));
+	size_t elem_size = utype == UT_STDDEV ? sizeof(rtpg_union_welford) : sizeof(rtpg_union_samples);
+	size_t npix = rtpg_union_stats_npix(width, height, elem_size, "rtpg_union_stats_alloc");
+
+	stats->width = width;
+	stats->height = height;
+	if (npix > 0)
+	{
+		if (utype == UT_STDDEV)
+			stats->welford = palloc0(npix * sizeof(rtpg_union_welford));
+		else
+			stats->samples = palloc0(npix * sizeof(rtpg_union_samples));
+	}
+
+	return stats;
+}
+
+static rtpg_union_stats *
+rtpg_union_stats_copy(const rtpg_union_stats *src, rtpg_union_type utype)
+{
+	rtpg_union_stats *dst;
+	size_t npix;
+	size_t k;
+
+	if (!src)
+		return NULL;
+
+	dst = rtpg_union_stats_alloc(utype, src->width, src->height);
+	npix = (size_t)src->width * (size_t)src->height;
+	if (npix == 0)
+		return dst;
+
+	if (utype == UT_STDDEV)
+	{
+		if (src->welford)
+			memcpy(dst->welford, src->welford, npix * sizeof(rtpg_union_welford));
+	}
+	else if (src->samples)
+	{
+		for (k = 0; k < npix; k++)
+		{
+			uint32_t cnt = src->samples[k].count;
+
+			if (cnt == 0)
+				continue;
+			dst->samples[k].vals = palloc((size_t)cnt * sizeof(double));
+			memcpy(dst->samples[k].vals, src->samples[k].vals, (size_t)cnt * sizeof(double));
+			dst->samples[k].count = cnt;
+			dst->samples[k].cap = cnt;
+		}
+	}
+
+	return dst;
+}
+
+static void
+rtpg_union_welford_push(rtpg_union_welford *w, double val)
+{
+	double delta;
+	double delta2;
+
+	if (w->count == UINT64_MAX)
+		elog(ERROR, "rtpg_union_welford_push: Sample count overflow");
+
+	w->count++;
+	if (w->count == 1)
+	{
+		w->mean = val;
+		w->m2 = 0.0;
+		return;
+	}
+
+	delta = val - w->mean;
+	if (!isfinite(delta))
+	{
+		if (isfinite(val) && isfinite(w->mean))
+		{
+			double inv_n = 1.0 / (double)w->count;
+
+			w->mean = w->mean * ((double)(w->count - 1) * inv_n) + val * inv_n;
+			if (!isnan(w->m2))
+				w->m2 = INFINITY;
+		}
+		else
+		{
+			w->mean = val + w->mean;
+			w->m2 = NAN;
+		}
+		return;
+	}
+
+	w->mean += delta / (double)w->count;
+	delta2 = val - w->mean;
+	w->m2 += delta * delta2;
+}
+
+static void
+rtpg_union_welford_merge(rtpg_union_welford *dst, const rtpg_union_welford *src)
+{
+	uint64_t total;
+	double na;
+	double nb;
+	double n;
+	double delta;
+
+	if (src->count == 0)
+		return;
+	if (dst->count == 0)
+	{
+		*dst = *src;
+		return;
+	}
+	if (dst->count > UINT64_MAX - src->count)
+		elog(ERROR, "rtpg_union_welford_merge: Sample count overflow");
+
+	total = dst->count + src->count;
+	na = (double)dst->count;
+	nb = (double)src->count;
+	n = (double)total;
+	delta = src->mean - dst->mean;
+
+	if (!isfinite(delta))
+	{
+		if (isfinite(dst->mean) && isfinite(src->mean))
+		{
+			dst->mean = dst->mean * (na / n) + src->mean * (nb / n);
+			dst->m2 = (isnan(dst->m2) || isnan(src->m2)) ? NAN : INFINITY;
+		}
+		else
+		{
+			dst->mean = dst->mean + src->mean;
+			dst->m2 = NAN;
+		}
+		dst->count = total;
+		return;
+	}
+
+	if (dst->count >= src->count)
+		dst->mean = dst->mean + delta * (nb / n);
+	else
+		dst->mean = src->mean - delta * (na / n);
+
+	dst->m2 += src->m2 + delta * delta * na * (nb / n);
+	dst->count = total;
+}
+
+static void
+rtpg_union_samples_grow(rtpg_union_samples *s, uint32_t needed)
+{
+	uint32_t new_cap;
+
+	if (needed <= s->cap)
+		return;
+	if ((size_t)needed > MaxAllocSize / sizeof(double))
+		elog(ERROR, "rtpg_union_samples_grow: Sample count %u exceeds maximum allocation size", needed);
+
+	new_cap = s->cap == 0 ? 1 : s->cap;
+	while (new_cap < needed)
+	{
+		if (new_cap > UINT32_MAX / 2 || (size_t)new_cap * 2 > MaxAllocSize / sizeof(double))
+		{
+			new_cap = needed;
+			break;
+		}
+		new_cap *= 2;
+	}
+
+	if (!s->vals)
+		s->vals = palloc((size_t)new_cap * sizeof(double));
+	else
+		s->vals = repalloc(s->vals, (size_t)new_cap * sizeof(double));
+	s->cap = new_cap;
+}
+
+static void
+rtpg_union_samples_push(rtpg_union_samples *s, double val)
+{
+	if (s->count == UINT32_MAX)
+		elog(ERROR, "rtpg_union_samples_push: Sample count overflow");
+
+	rtpg_union_samples_grow(s, s->count + 1);
+	s->vals[s->count++] = val;
+}
+
+static void
+rtpg_union_samples_merge(rtpg_union_samples *dst, const rtpg_union_samples *src)
+{
+	uint32_t needed;
+
+	if (src->count == 0)
+		return;
+	if (dst->count > UINT32_MAX - src->count)
+		elog(ERROR, "rtpg_union_samples_merge: Sample count overflow");
+
+	needed = dst->count + src->count;
+	rtpg_union_samples_grow(dst, needed);
+	memcpy(dst->vals + dst->count, src->vals, (size_t)src->count * sizeof(double));
+	dst->count = needed;
+}
+
+static void
+rtpg_union_stats_resize(rtpg_union_stats *stats,
+			rtpg_union_type utype,
+			uint16_t new_w,
+			uint16_t new_h,
+			int off_x,
+			int off_y)
+{
+	size_t elem_size = utype == UT_STDDEV ? sizeof(rtpg_union_welford) : sizeof(rtpg_union_samples);
+	size_t new_npix = rtpg_union_stats_npix(new_w, new_h, elem_size, "rtpg_union_stats_resize");
+	uint16_t y;
+
+	if (new_npix == 0)
+		elog(ERROR, "rtpg_union_stats_resize: Cannot resize statistical union grid to %ux%u", new_w, new_h);
+
+	if (utype == UT_STDDEV)
+	{
+		rtpg_union_welford *nw = palloc0(new_npix * sizeof(rtpg_union_welford));
+
+		if (stats->welford)
+		{
+			for (y = 0; y < stats->height; y++)
+				memcpy(nw + ((size_t)(off_y + y) * new_w + (size_t)off_x),
+				       stats->welford + ((size_t)y * stats->width),
+				       (size_t)stats->width * sizeof(rtpg_union_welford));
+			pfree(stats->welford);
+		}
+		stats->welford = nw;
+	}
+	else
+	{
+		rtpg_union_samples *ns = palloc0(new_npix * sizeof(rtpg_union_samples));
+
+		if (stats->samples)
+		{
+			for (y = 0; y < stats->height; y++)
+				memcpy(ns + ((size_t)(off_y + y) * new_w + (size_t)off_x),
+				       stats->samples + ((size_t)y * stats->width),
+				       (size_t)stats->width * sizeof(rtpg_union_samples));
+			pfree(stats->samples);
+		}
+		stats->samples = ns;
+	}
+
+	stats->width = new_w;
+	stats->height = new_h;
+}
+
+static int
+rtpg_union_double_cmp(const void *a, const void *b)
+{
+	double da = *(const double *)a;
+	double db = *(const double *)b;
+	int na = isnan(da);
+	int nb = isnan(db);
+
+	if (na || nb)
+		return na - nb;
+	if (da < db)
+		return -1;
+	if (da > db)
+		return 1;
+	return 0;
+}
+
+static double
+rtpg_union_midpoint(double lo, double hi)
+{
+	double sum;
+
+	if (lo == hi)
+		return lo;
+	if (!isfinite(lo) || !isfinite(hi))
+		return (lo + hi) * 0.5;
+	sum = lo + hi;
+	return isfinite(sum) ? sum * 0.5 : lo * 0.5 + hi * 0.5;
 }
 
 typedef struct rtpg_union_band_arg_t *rtpg_union_band_arg;
@@ -129,6 +475,7 @@ struct rtpg_union_band_arg_t {
 
 	uint32_t numraster;
 	rt_raster *raster;
+	rtpg_union_stats *stats;
 };
 
 typedef struct rtpg_union_arg_t *rtpg_union_arg;
@@ -145,6 +492,8 @@ rtpg_union_arg_destroy(rtpg_union_arg arg)
 		for (uint32_t i = 0; i < arg->numband; i++)
 		{
 			bms_free(arg->bandarg[i].scaled);
+			rtpg_union_stats_free(arg->bandarg[i].stats);
+			arg->bandarg[i].stats = NULL;
 			if (!arg->bandarg[i].numraster)
 				continue;
 
@@ -808,6 +1157,507 @@ rtpg_union_ensure_rasters(rtpg_union_arg iwr)
 	return true;
 }
 
+static bool
+rtpg_union_stats_expand_extent(rtpg_union_band_arg band, rt_raster in_rast, int *out_x, int *out_y)
+{
+	rt_raster working;
+	rt_raster merged = NULL;
+	double offset[4] = {0.0};
+	uint16_t old_w;
+	uint16_t old_h;
+	uint16_t new_w;
+	uint16_t new_h;
+	int wx;
+	int wy;
+	int ix;
+	int iy;
+
+	if (out_x)
+		*out_x = 0;
+	if (out_y)
+		*out_y = 0;
+
+	if (rt_raster_is_empty(in_rast))
+		return true;
+
+	working = band->raster[0];
+	if (rt_raster_is_empty(working))
+	{
+		rtpg_union_stats *new_stats;
+
+		merged = rt_raster_clone(in_rast, 0);
+		if (!merged)
+			return false;
+		new_w = rt_raster_get_width(merged);
+		new_h = rt_raster_get_height(merged);
+		new_stats = rtpg_union_stats_alloc(band->uniontype, new_w, new_h);
+		rtpg_union_stats_free(band->stats);
+		band->stats = new_stats;
+		rt_raster_destroy_with_bands(working);
+		band->raster[0] = merged;
+		return true;
+	}
+
+	if (!band->stats)
+	{
+		old_w = rt_raster_get_width(working);
+		old_h = rt_raster_get_height(working);
+		band->stats = rtpg_union_stats_alloc(band->uniontype, old_w, old_h);
+	}
+
+	if (!rt_raster_from_two_rasters(working, in_rast, ET_UNION, &merged, offset))
+		return false;
+
+	wx = (int)offset[0];
+	wy = (int)offset[1];
+	ix = (int)offset[2];
+	iy = (int)offset[3];
+	new_w = rt_raster_get_width(merged);
+	new_h = rt_raster_get_height(merged);
+	old_w = band->stats->width;
+	old_h = band->stats->height;
+
+	if (new_w != old_w || new_h != old_h || wx != 0 || wy != 0)
+	{
+		rtpg_union_stats_resize(band->stats, band->uniontype, new_w, new_h, wx, wy);
+		rt_raster_destroy_with_bands(working);
+		band->raster[0] = merged;
+	}
+	else
+		rt_raster_destroy(merged);
+
+	if (out_x)
+		*out_x = ix;
+	if (out_y)
+		*out_y = iy;
+	return true;
+}
+
+static void
+rtpg_union_stats_accumulate(rtpg_union_band_arg band, rt_raster raster, int nbnodata, const char *caller)
+{
+	rt_band input;
+	uint16_t rw;
+	uint16_t rh;
+	uint16_t x;
+	uint16_t y;
+	int off_x = 0;
+	int off_y = 0;
+	double val;
+	bool is_nodata;
+
+	if (rt_raster_is_empty(raster))
+		return;
+
+	if (!rt_raster_has_band(raster, band->nband))
+	{
+		if (!nbnodata)
+			elog(ERROR, "%s: Band %d not found for raster", caller, band->nband);
+		if (!rtpg_union_stats_expand_extent(band, raster, NULL, NULL))
+			elog(ERROR, "%s: Could not expand statistical union extent", caller);
+		return;
+	}
+
+	if (!rtpg_union_stats_expand_extent(band, raster, &off_x, &off_y))
+		elog(ERROR, "%s: Could not expand statistical union extent", caller);
+
+	input = rt_raster_get_band(raster, band->nband);
+	band->has_input = true;
+	band->result_pixtype = PT_64BF;
+	band->result_nodata = get_float8_nan();
+
+	if (rt_band_get_isnodata_flag(input))
+		return;
+
+	rw = rt_raster_get_width(raster);
+	rh = rt_raster_get_height(raster);
+
+	for (y = 0; y < rh; y++)
+	{
+		size_t dst_row = (size_t)(off_y + y) * band->stats->width + (size_t)off_x;
+
+		CHECK_FOR_INTERRUPTS();
+		for (x = 0; x < rw; x++)
+		{
+			if (!rt_band_get_pixel(input, x, y, &val, &is_nodata))
+				elog(ERROR, "%s: Could not get pixel value from band", caller);
+			if (is_nodata)
+				continue;
+
+			if (band->uniontype == UT_STDDEV)
+				rtpg_union_welford_push(&band->stats->welford[dst_row + x], val);
+			else
+				rtpg_union_samples_push(&band->stats->samples[dst_row + x], val);
+		}
+	}
+}
+
+static bool
+rtpg_union_stats_finalize(rtpg_union_band_arg band, rt_raster *result)
+{
+	const rtpg_union_stats *stats = band->stats;
+	rt_raster out_rast = NULL;
+	rt_band out_band = NULL;
+	uint8_t *data = NULL;
+	size_t npix;
+	size_t idx;
+	double nan_val = get_float8_nan();
+	double nodataval = nan_val;
+	bool has_missing = false;
+	bool all_missing = true;
+	bool has_nan_val = false;
+	double *scratch = NULL;
+	uint32_t max_count = 0;
+
+	*result = NULL;
+	if (!stats || rt_raster_is_empty(band->raster[0]))
+		return true;
+
+	npix = (size_t)stats->width * (size_t)stats->height;
+	if (npix == 0)
+		return true;
+
+	out_rast = rt_raster_clone(band->raster[0], 0);
+	if (!out_rast)
+		return false;
+
+	if (rt_raster_generate_new_band(out_rast, PT_64BF, 0.0, 0, 0.0, 0) == -1)
+	{
+		rt_raster_destroy(out_rast);
+		return false;
+	}
+	out_band = rt_raster_get_band(out_rast, 0);
+	data = (uint8_t *)rt_band_get_data(out_band);
+	if (!data)
+	{
+		rt_raster_destroy_with_bands(out_rast);
+		return false;
+	}
+
+	if (band->uniontype == UT_MEDIAN && stats->samples)
+	{
+		for (idx = 0; idx < npix; idx++)
+		{
+			if (stats->samples[idx].count > max_count)
+				max_count = stats->samples[idx].count;
+		}
+		if (max_count > 2)
+			scratch = palloc((size_t)max_count * sizeof(double));
+	}
+
+	for (idx = 0; idx < npix; idx++)
+	{
+		double val = nan_val;
+		bool missing = true;
+
+		if ((idx & 1023U) == 0U)
+			CHECK_FOR_INTERRUPTS();
+
+		if (band->uniontype == UT_STDDEV)
+		{
+			const rtpg_union_welford *w = &stats->welford[idx];
+
+			if (w->count > 0)
+			{
+				missing = false;
+				if (w->count == 1)
+					val = isfinite(w->mean) ? 0.0 : nan_val;
+				else if (isnan(w->m2))
+					val = nan_val;
+				else if (isinf(w->m2))
+					val = w->m2 > 0.0 ? INFINITY : nan_val;
+				else
+				{
+					double variance = w->m2 / (double)w->count;
+
+					val = variance > 0.0 ? sqrt(variance) : 0.0;
+				}
+			}
+		}
+		else
+		{
+			const rtpg_union_samples *s = &stats->samples[idx];
+
+			if (s->count > 0)
+			{
+				missing = false;
+				if (s->count == 1)
+					val = s->vals[0];
+				else if (s->count == 2)
+				{
+					double a = s->vals[0];
+					double b = s->vals[1];
+
+					if (rtpg_union_double_cmp(&a, &b) > 0)
+					{
+						double tmp = a;
+
+						a = b;
+						b = tmp;
+					}
+					val = rtpg_union_midpoint(a, b);
+				}
+				else
+				{
+					memcpy(scratch, s->vals, (size_t)s->count * sizeof(double));
+					qsort(scratch, s->count, sizeof(double), rtpg_union_double_cmp);
+					if ((s->count & 1U) != 0U)
+						val = scratch[s->count / 2];
+					else
+						val = rtpg_union_midpoint(scratch[s->count / 2 - 1],
+									  scratch[s->count / 2]);
+				}
+			}
+		}
+
+		if (missing)
+			has_missing = true;
+		else
+		{
+			all_missing = false;
+			if (isnan(val))
+				has_nan_val = true;
+		}
+		memcpy(data + idx * sizeof(double), &val, sizeof(double));
+	}
+
+	if (scratch)
+		pfree(scratch);
+
+	if (all_missing)
+	{
+		rt_band_set_hasnodata_flag(out_band, 1);
+		rt_band_set_nodata(out_band, nan_val, NULL);
+		rt_band_set_isnodata_flag(out_band, 1);
+	}
+	else if (has_missing && !has_nan_val)
+	{
+		rt_band_set_hasnodata_flag(out_band, 1);
+		rt_band_set_nodata(out_band, nan_val, NULL);
+		rt_band_set_isnodata_flag(out_band, 0);
+	}
+	else if (has_missing && has_nan_val)
+	{
+		if (!rt_band_find_unused_nodata(out_band, &nodataval))
+		{
+			rt_raster_destroy_with_bands(out_rast);
+			return false;
+		}
+		for (idx = 0; idx < npix; idx++)
+		{
+			bool missing = band->uniontype == UT_STDDEV ? (stats->welford[idx].count == 0)
+								    : (stats->samples[idx].count == 0);
+
+			if (missing)
+				memcpy(data + idx * sizeof(double), &nodataval, sizeof(double));
+		}
+		rt_band_set_hasnodata_flag(out_band, 1);
+		rt_band_set_nodata(out_band, nodataval, NULL);
+		rt_band_set_isnodata_flag(out_band, 0);
+	}
+	else
+	{
+		rt_band_set_hasnodata_flag(out_band, 0);
+		rt_band_set_isnodata_flag(out_band, 0);
+	}
+
+	*result = out_rast;
+	return true;
+}
+
+static void
+rtpg_union_stats_serialize(StringInfo buf, const rtpg_union_band_arg b)
+{
+	const rtpg_union_stats *stats = b->stats;
+	uint8_t has_stats = stats ? 1 : 0;
+	size_t npix;
+	size_t idx;
+	uint32_t nnz = 0;
+
+	appendBinaryStringInfo(buf, (const char *)&has_stats, sizeof(uint8_t));
+	if (!has_stats)
+		return;
+
+	appendBinaryStringInfo(buf, (const char *)&stats->width, sizeof(uint16_t));
+	appendBinaryStringInfo(buf, (const char *)&stats->height, sizeof(uint16_t));
+	npix = (size_t)stats->width * (size_t)stats->height;
+
+	if (b->uniontype == UT_STDDEV)
+	{
+		for (idx = 0; idx < npix; idx++)
+		{
+			if (stats->welford[idx].count > 0)
+				nnz++;
+		}
+		appendBinaryStringInfo(buf, (const char *)&nnz, sizeof(uint32_t));
+		for (idx = 0; idx < npix; idx++)
+		{
+			const rtpg_union_welford *w = &stats->welford[idx];
+			uint32_t pidx;
+
+			if (w->count == 0)
+				continue;
+			pidx = (uint32_t)idx;
+			appendBinaryStringInfo(buf, (const char *)&pidx, sizeof(uint32_t));
+			appendBinaryStringInfo(buf, (const char *)&w->count, sizeof(uint64_t));
+			appendBinaryStringInfo(buf, (const char *)&w->mean, sizeof(double));
+			appendBinaryStringInfo(buf, (const char *)&w->m2, sizeof(double));
+		}
+	}
+	else
+	{
+		for (idx = 0; idx < npix; idx++)
+		{
+			if (stats->samples[idx].count > 0)
+				nnz++;
+		}
+		appendBinaryStringInfo(buf, (const char *)&nnz, sizeof(uint32_t));
+		for (idx = 0; idx < npix; idx++)
+		{
+			const rtpg_union_samples *s = &stats->samples[idx];
+			uint32_t pidx;
+			size_t nbytes;
+
+			if (s->count == 0)
+				continue;
+			nbytes = (size_t)s->count * sizeof(double);
+			if (nbytes > INT_MAX)
+				elog(ERROR, "rtpg_union_stats_serialize: Serialized sample array exceeds maximum size");
+			pidx = (uint32_t)idx;
+			appendBinaryStringInfo(buf, (const char *)&pidx, sizeof(uint32_t));
+			appendBinaryStringInfo(buf, (const char *)&s->count, sizeof(uint32_t));
+			appendBinaryStringInfo(buf, (const char *)s->vals, (int)nbytes);
+		}
+	}
+}
+
+static void rtpg_union_read_bytes(const char **ptr, size_t *rem, void *dst, size_t len, const char *ctx);
+
+static void
+rtpg_union_stats_deserialize(const char **ptr, size_t *rem, rtpg_union_band_arg b, const char *ctx)
+{
+	uint8_t has_stats = 0;
+	uint16_t width = 0;
+	uint16_t height = 0;
+	uint32_t nnz = 0;
+	uint32_t k;
+	size_t npix;
+	rtpg_union_stats *stats;
+
+	rtpg_union_read_bytes(ptr, rem, &has_stats, sizeof(uint8_t), ctx);
+	if (!has_stats)
+		return;
+
+	rtpg_union_read_bytes(ptr, rem, &width, sizeof(uint16_t), ctx);
+	rtpg_union_read_bytes(ptr, rem, &height, sizeof(uint16_t), ctx);
+	stats = rtpg_union_stats_alloc(b->uniontype, width, height);
+	npix = (size_t)width * (size_t)height;
+
+	rtpg_union_read_bytes(ptr, rem, &nnz, sizeof(uint32_t), ctx);
+	if ((size_t)nnz > npix)
+		elog(ERROR, "%s: Invalid statistical entry count %u for grid %ux%u", ctx, nnz, width, height);
+
+	if (b->uniontype == UT_STDDEV)
+	{
+		for (k = 0; k < nnz; k++)
+		{
+			uint32_t pidx = 0;
+			rtpg_union_welford w = {0};
+
+			rtpg_union_read_bytes(ptr, rem, &pidx, sizeof(uint32_t), ctx);
+			if ((size_t)pidx >= npix)
+				elog(ERROR, "%s: Invalid pixel index %u in statistical state", ctx, pidx);
+			if (stats->welford[pidx].count != 0)
+				elog(ERROR, "%s: Duplicate pixel index %u in statistical state", ctx, pidx);
+			rtpg_union_read_bytes(ptr, rem, &w.count, sizeof(uint64_t), ctx);
+			if (w.count == 0)
+				elog(ERROR, "%s: Invalid zero sample count in statistical state", ctx);
+			rtpg_union_read_bytes(ptr, rem, &w.mean, sizeof(double), ctx);
+			rtpg_union_read_bytes(ptr, rem, &w.m2, sizeof(double), ctx);
+			stats->welford[pidx] = w;
+		}
+	}
+	else
+	{
+		for (k = 0; k < nnz; k++)
+		{
+			uint32_t pidx = 0;
+			uint32_t cnt = 0;
+			size_t nbytes;
+
+			rtpg_union_read_bytes(ptr, rem, &pidx, sizeof(uint32_t), ctx);
+			if ((size_t)pidx >= npix)
+				elog(ERROR, "%s: Invalid pixel index %u in statistical state", ctx, pidx);
+			if (stats->samples[pidx].vals)
+				elog(ERROR, "%s: Duplicate pixel index %u in statistical state", ctx, pidx);
+			rtpg_union_read_bytes(ptr, rem, &cnt, sizeof(uint32_t), ctx);
+			if (cnt == 0 || (size_t)cnt > MaxAllocSize / sizeof(double))
+				elog(ERROR, "%s: Invalid sample count %u in statistical state", ctx, cnt);
+			nbytes = (size_t)cnt * sizeof(double);
+			if (*rem < nbytes)
+				elog(ERROR, "%s: Truncated serialized aggregate state", ctx);
+			stats->samples[pidx].vals = palloc(nbytes);
+			memcpy(stats->samples[pidx].vals, *ptr, nbytes);
+			*ptr += nbytes;
+			*rem -= nbytes;
+			stats->samples[pidx].count = cnt;
+			stats->samples[pidx].cap = cnt;
+		}
+	}
+
+	b->stats = stats;
+}
+
+static void
+rtpg_union_stats_combine(rtpg_union_band_arg b1, const struct rtpg_union_band_arg_t *b2, rt_raster extent_only)
+{
+	rt_raster src_rast;
+	const rtpg_union_stats *s2;
+	int off_x = 0;
+	int off_y = 0;
+	uint16_t y;
+	uint16_t x;
+
+	src_rast = b2 ? (b2->raster ? b2->raster[0] : NULL) : extent_only;
+	if (rt_raster_is_empty(src_rast))
+		return;
+
+	if (!rtpg_union_stats_expand_extent(b1, src_rast, &off_x, &off_y))
+		elog(ERROR, "RASTER_union_combinefn: Could not combine statistical raster extents");
+
+	if (!b2 || !b2->stats)
+		return;
+
+	s2 = b2->stats;
+	if (s2->width != rt_raster_get_width(src_rast) || s2->height != rt_raster_get_height(src_rast))
+		elog(ERROR, "RASTER_union_combinefn: Statistical state dimensions do not match raster extent");
+
+	if (b1->uniontype == UT_STDDEV)
+	{
+		for (y = 0; y < s2->height; y++)
+		{
+			size_t dst_row = (size_t)(off_y + y) * b1->stats->width + (size_t)off_x;
+			size_t src_row = (size_t)y * s2->width;
+
+			CHECK_FOR_INTERRUPTS();
+			for (x = 0; x < s2->width; x++)
+				rtpg_union_welford_merge(&b1->stats->welford[dst_row + x], &s2->welford[src_row + x]);
+		}
+	}
+	else
+	{
+		for (y = 0; y < s2->height; y++)
+		{
+			size_t dst_row = (size_t)(off_y + y) * b1->stats->width + (size_t)off_x;
+			size_t src_row = (size_t)y * s2->width;
+
+			CHECK_FOR_INTERRUPTS();
+			for (x = 0; x < s2->width; x++)
+				rtpg_union_samples_merge(&b1->stats->samples[dst_row + x], &s2->samples[src_row + x]);
+		}
+	}
+}
+
 /* Accumulate a single raster into iwr (must be called in aggcontext). */
 static void
 rtpg_union_accumulate(rtpg_union_arg iwr, rt_raster raster, int nbnodata, const char *caller)
@@ -840,6 +1690,12 @@ rtpg_union_accumulate(rtpg_union_arg iwr, rt_raster raster, int nbnodata, const 
 	{
 		rtpg_union_band_arg band = &iwr->bandarg[i];
 		bool first_input = false;
+
+		if (rtpg_union_is_stats_type(band->uniontype))
+		{
+			rtpg_union_stats_accumulate(band, raster, nbnodata, caller);
+			continue;
+		}
 
 		/* by raster */
 		for (uint32_t j = 0; j < band->numraster; j++)
@@ -1548,40 +2404,70 @@ RASTER_union_finalfn(PG_FUNCTION_ARGS)
 	for (uint32_t i = 0; i < iwr->numband; i++)
 	{
 		rtpg_union_band_arg band = &iwr->bandarg[i];
-		bool finalize = band->uniontype == UT_SUM || band->uniontype == UT_MEAN || band->uniontype == UT_RANGE;
+		bool is_stats = rtpg_union_is_stats_type(band->uniontype);
+		bool finalize =
+		    is_stats || band->uniontype == UT_SUM || band->uniontype == UT_MEAN || band->uniontype == UT_RANGE;
 
-		/* Zero-sized inputs can leave a working raster without a band. */
-		_raster = band->raster[0];
-		if (!rt_raster_has_band(_raster, 0))
-			continue;
-
-		if (finalize)
+		if (is_stats)
 		{
-			rt_raster values = band->raster[band->numraster - 1];
-
-			if (band->numraster > 1 && !rt_raster_has_band(values, 0))
+			if (!band->has_input || !band->stats)
 				continue;
 
-			_band = rt_raster_get_band(values, 0);
-			pixtype = band->result_pixtype;
-			hasnodata = rt_band_get_hasnodata_flag(_band);
-			nodataval = band->result_nodata;
-			itrset[0].raster = band->raster[0];
-			itrset[0].nband = 0;
-			itrset[1].raster = band->uniontype == UT_SUM ? NULL : values;
-			itrset[1].nband = 0;
-
-			success = rtpg_union_iterator(
-			    itrset, band, band->uniontype, pixtype, hasnodata, nodataval, NULL, false, NULL, &_raster);
-
-			if (!success)
+			if (!rtpg_union_stats_finalize(band, &_raster))
 			{
 				pfree(itrset);
 				rtpg_union_arg_destroy(iwr);
 				if (_rtn != NULL)
-					rt_raster_destroy(_rtn);
-				elog(ERROR, "RASTER_union_finalfn: Could not run raster iterator function");
+					rt_raster_destroy_with_bands(_rtn);
+				elog(ERROR, "RASTER_union_finalfn: Could not finalize statistical union band");
 				PG_RETURN_NULL();
+			}
+			if (!_raster)
+				continue;
+		}
+		else
+		{
+			/* Zero-sized inputs can leave a working raster without a band. */
+			_raster = band->raster[0];
+			if (!rt_raster_has_band(_raster, 0))
+				continue;
+
+			if (finalize)
+			{
+				rt_raster values = band->raster[band->numraster - 1];
+
+				if (band->numraster > 1 && !rt_raster_has_band(values, 0))
+					continue;
+
+				_band = rt_raster_get_band(values, 0);
+				pixtype = band->result_pixtype;
+				hasnodata = rt_band_get_hasnodata_flag(_band);
+				nodataval = band->result_nodata;
+				itrset[0].raster = band->raster[0];
+				itrset[0].nband = 0;
+				itrset[1].raster = band->uniontype == UT_SUM ? NULL : values;
+				itrset[1].nband = 0;
+
+				success = rtpg_union_iterator(itrset,
+							      band,
+							      band->uniontype,
+							      pixtype,
+							      hasnodata,
+							      nodataval,
+							      NULL,
+							      false,
+							      NULL,
+							      &_raster);
+
+				if (!success)
+				{
+					pfree(itrset);
+					rtpg_union_arg_destroy(iwr);
+					if (_rtn != NULL)
+						rt_raster_destroy(_rtn);
+					elog(ERROR, "RASTER_union_finalfn: Could not run raster iterator function");
+					PG_RETURN_NULL();
+				}
 			}
 		}
 
@@ -1654,6 +2540,7 @@ rtpg_union_band_arg_copy(rtpg_union_band_arg dst, const struct rtpg_union_band_a
 	dst->scaled = bms_copy(src->scaled);
 	dst->numraster = src->numraster;
 	dst->raster = NULL;
+	dst->stats = rtpg_union_stats_copy(src->stats, src->uniontype);
 
 	if (src->numraster > 0)
 	{
@@ -1750,6 +2637,9 @@ RASTER_union_serialfn(PG_FUNCTION_ARGS)
 				pfree(pgr);
 			}
 		}
+
+		if (rtpg_union_is_stats_type(b->uniontype))
+			rtpg_union_stats_serialize(&buf, b);
 	}
 
 	result = (bytea *)palloc(VARHDRSZ + buf.len);
@@ -1846,6 +2736,9 @@ RASTER_union_deserialfn(PG_FUNCTION_ARGS)
 					pfree(pgr);
 				}
 			}
+
+			if (rtpg_union_is_stats_type(b->uniontype))
+				rtpg_union_stats_deserialize(&ptr, &rem, b, "RASTER_union_deserialfn");
 		}
 	}
 
@@ -2492,6 +3385,12 @@ RASTER_union_combinefn(PG_FUNCTION_ARGS)
 			b1->result_pixtype = PT_64BF;
 		}
 
+		if (rtpg_union_is_stats_type(b1->uniontype))
+		{
+			rtpg_union_stats_combine(b1, b2, NULL);
+			continue;
+		}
+
 		for (uint32_t j = 0; j < b1->numraster; j++)
 		{
 			rtpg_union_type utype = rtpg_union_pass_type(b1->uniontype, j);
@@ -2512,6 +3411,12 @@ RASTER_union_combinefn(PG_FUNCTION_ARGS)
 			for (uint32_t i = state2->numband; i < state1->numband; i++)
 			{
 				rtpg_union_band_arg b1 = &state1->bandarg[i];
+
+				if (rtpg_union_is_stats_type(b1->uniontype))
+				{
+					rtpg_union_stats_combine(b1, NULL, placeholder);
+					continue;
+				}
 				for (uint32_t j = 0; j < b1->numraster; j++)
 				{
 					rtpg_union_type utype = rtpg_union_pass_type(b1->uniontype, j);

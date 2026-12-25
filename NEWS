@@ -90,6 +90,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
  * New Features *
 
+ - GT-1694, [raster] Add MEDIAN and STDDEV union types to ST_Union for exact
+          per-pixel median compositing and O(1)-memory streaming population
+          standard deviation via Welford's algorithm with Chan's parallel
+          combine (Darafei Praliaskouski)
  - GT-1568, GT-184, [topology] Add topology.TopoSnap to snap geometries to
           topology edge vertices with optional vertex removal and bbox/segment
           pruning (Sandro Santilli, Darafei Praliaskouski)

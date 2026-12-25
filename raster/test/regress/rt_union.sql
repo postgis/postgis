@@ -1066,3 +1066,175 @@ SELECT 'union-32bf-collision',
 	ST_Value(ST_Union(rast, 'MIN' ORDER BY ord), 1, 1) = (-4 * (2.0^(-24)))::float4,
 	ST_Value(ST_Union(rast, 'MIN' ORDER BY ord DESC), 1, 1) = (-4 * (2.0^(-24)))::float4
 FROM inputs;
+
+-- MEDIAN and STDDEV union types: odd/even counts, classic exact values.
+WITH vals(ord, v) AS (
+	VALUES (1, 2.0), (2, 4.0), (3, 4.0), (4, 4.0), (5, 5.0), (6, 5.0), (7, 7.0), (8, 9.0)
+), tiles AS (
+	SELECT ord, ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 1, 1, -1, 0, 0, 0), 1, '64BF', v, -9999) AS rast
+	FROM vals
+)
+SELECT 'union-stats-even-classic',
+	ST_BandPixelType(ST_Union(rast, 'median'), 1),
+	ST_Value(ST_Union(rast, 'median'), 1, 1),
+	ST_BandPixelType(ST_Union(rast, 'StdDev'), 1),
+	ST_Value(ST_Union(rast, 'StdDev'), 1, 1),
+	ST_Value(ST_Union(rast, 1, 'MEDIAN'), 1, 1),
+	ST_Value(ST_Union(rast, 1, 'STDDEV'), 1, 1)
+FROM tiles;
+
+WITH vals(ord, v) AS (
+	VALUES (1, 100.0), (2, 102.0), (3, 255.0), (4, 101.0), (5, 99.0)
+), tiles AS (
+	SELECT ord, ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 1, 1, -1, 0, 0, 0), 1, '8BUI', v, 0) AS rast
+	FROM vals
+)
+SELECT 'union-stats-odd-outlier',
+	ST_Value(ST_Union(rast, 'MEDIAN'), 1, 1),
+	round(ST_Value(ST_Union(rast, 'MEAN'), 1, 1)::numeric, 1),
+	ST_Value(ST_Union(ARRAY(SELECT rast FROM tiles ORDER BY ord), 'MEDIAN'), 1, 1),
+	abs(ST_Value(ST_Union(ARRAY(SELECT rast FROM tiles ORDER BY ord), 'STDDEV'), 1, 1) - 61.80809008536) < 1e-6
+FROM tiles;
+
+-- Static foreground low-stddev vs moving pixel + Welford large-offset stability.
+WITH frames(ord, s, n, m, big) AS (
+	VALUES
+		(1, 10.0, 10.0,   0.0, 1e9 + 1.0),
+		(2, 10.0, 10.0, 100.0, 1e9 + 2.0),
+		(3, 10.0, 11.0,   0.0, 1e9 + 3.0),
+		(4, 10.0,  9.0, 100.0, NULL::float8)
+), tiles AS (
+	SELECT ord,
+		ST_SetValues(
+			ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 2, 1, -1, 0, 0, 0), 1, '64BF', -9999, -9999),
+			1, 1, 1,
+			ARRAY[ARRAY[s, n], ARRAY[m, big]]::double precision[][]
+		) AS rast
+	FROM frames
+), u AS (
+	SELECT
+		ST_Union(rast, ARRAY[
+			ROW(1, 'MEDIAN'),
+			ROW(1, 'STDDEV'),
+			ROW(1, 'COUNT')
+		]::unionarg[]) AS rast
+	FROM tiles
+)
+SELECT 'union-stats-foreground-welford',
+	ST_NumBands(rast),
+	ST_BandPixelType(rast, 1),
+	ST_BandPixelType(rast, 2),
+	ST_BandPixelType(rast, 3),
+	ST_Value(rast, 1, 1, 1),
+	ST_Value(rast, 2, 1, 1),
+	ST_Value(rast, 1, 2, 1),
+	abs(ST_Value(rast, 2, 2, 1) - sqrt(0.5)) < 1e-12,
+	ST_Value(rast, 1, 1, 2),
+	ST_Value(rast, 2, 1, 2),
+	ST_Value(rast, 1, 2, 2),
+	abs(ST_Value(rast, 2, 2, 2) - sqrt(2.0 / 3.0)) < 1e-6,
+	ST_DumpValues(rast, 3)
+FROM u;
+
+-- NODATA, single valid input, all-NODATA, empty/NULL, gaps, mixed pixel types.
+WITH tiles(ord, rast) AS (
+	VALUES
+		(1, NULL::raster),
+		(2, ST_MakeEmptyRaster(0, 0, 0, 0, 1, -1, 0, 0, 0)),
+		(3, ST_AddBand(ST_MakeEmptyRaster(2, 1, 0, 1, 1, -1, 0, 0, 0), 1, '8BUI', 0, 0)),
+		(4, ST_SetValue(ST_AddBand(ST_MakeEmptyRaster(2, 1, 0, 1, 1, -1, 0, 0, 0), 1, '8BUI', 0, 0), 1, 1, 1, 42))
+)
+SELECT 'union-stats-single-nodata',
+	ST_Value(ST_Union(rast, 'MEDIAN'), 1, 1),
+	ST_Value(ST_Union(rast, 'MEDIAN'), 2, 1) IS NULL,
+	ST_Value(ST_Union(rast, 'STDDEV'), 1, 1),
+	ST_Value(ST_Union(rast, 'STDDEV'), 2, 1) IS NULL,
+	ST_Value(ST_Union(ARRAY(SELECT rast FROM tiles ORDER BY ord), 'MEDIAN'), 1, 1),
+	ST_Value(ST_Union(ARRAY(SELECT rast FROM tiles ORDER BY ord), 'STDDEV'), 1, 1)
+FROM tiles;
+
+WITH nodata_only(rast) AS (
+	VALUES
+		(ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 2, 1, -1, 0, 0, 0), 1, '8BUI', 255, 255)),
+		(ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 2, 1, -1, 0, 0, 0), 1, '32BF', -9999, -9999))
+)
+SELECT 'union-stats-all-nodata',
+	ST_BandIsNoData(ST_Union(rast, 'MEDIAN'), 1),
+	ST_Count(ST_Union(rast, 'MEDIAN'), 1),
+	ST_BandIsNoData(ST_Union(rast, 'STDDEV'), 1),
+	ST_Count(ST_Union(rast, 'STDDEV'), 1),
+	ST_Union(NULL::raster, 'MEDIAN') IS NULL,
+	ST_Union(NULL::raster, 'STDDEV') IS NULL,
+	ST_Union(ARRAY[]::raster[], 'MEDIAN') IS NULL,
+	ST_Union(ARRAY[]::raster[], 'STDDEV') IS NULL
+FROM nodata_only;
+
+-- Mixed band counts, mixed pixel types, non-overlapping gap, and even midpoint overflow guard.
+WITH tiles(ord, rast) AS (
+	VALUES
+		(1, ST_AddBand(
+			ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 1, 1, -1, 0, 0, 0), 1, '8BUI', 10, 0),
+			2, '32BF', 1.5, -9999
+		)),
+		(2, ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 1, 1, -1, 0, 0, 0), 1, '64BF', 20, -9999)),
+		(3, ST_AddBand(ST_MakeEmptyRaster(1, 1, 2, 1, 1, -1, 0, 0, 0), 1, '8BUI', 7, 0))
+), u AS (
+	SELECT ST_Union(rast, 'MEDIAN') AS med, ST_Union(rast, 'STDDEV') AS sd FROM tiles
+)
+SELECT 'union-stats-mixed-bands',
+	ST_Width(med), ST_NumBands(med),
+	ST_DumpValues(med, 1), ST_DumpValues(med, 2),
+	ST_DumpValues(sd, 1), ST_DumpValues(sd, 2)
+FROM u;
+
+WITH huge(rast) AS (
+	VALUES
+		(ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 1, 1, -1, 0, 0, 0), 1, '64BF', 1.5e308, -9999)),
+		(ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 1, 1, -1, 0, 0, 0), 1, '64BF', 1.7e308, -9999))
+)
+SELECT 'union-stats-midpoint-no-overflow',
+	ST_Value(ST_Union(rast, 'MEDIAN'), 1, 1) = 1.6e308
+FROM huge;
+
+-- Valid literal NaN pixel alongside missing gap must select an unused finite NoData marker.
+WITH tiles(rast) AS (
+	VALUES
+		(ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 1, 1, -1, 0, 0, 0), 1, '64BF', 'NaN'::float8, NULL)),
+		(ST_AddBand(ST_MakeEmptyRaster(1, 1, 2, 1, 1, -1, 0, 0, 0), 1, '64BF', 5.0, NULL))
+)
+SELECT 'union-stats-valid-nan-gap',
+	ST_Value(ST_Union(rast, 'MEDIAN'), 1, 1) = 'NaN'::float8,
+	ST_Value(ST_Union(rast, 'MEDIAN'), 2, 1) IS NULL,
+	ST_Value(ST_Union(rast, 'MEDIAN'), 3, 1),
+	abs(ST_BandNoDataValue(ST_Union(rast, 'MEDIAN'), 1)) < 'Infinity'::float8,
+	ST_Value(ST_Union(rast, 'STDDEV'), 1, 1) = 'NaN'::float8,
+	ST_Value(ST_Union(rast, 'STDDEV'), 2, 1) IS NULL,
+	ST_Value(ST_Union(rast, 'STDDEV'), 3, 1)
+FROM tiles;
+
+-- Window frame reuse must not mutate aggregate state.
+WITH tiles(ord, rast) AS (
+	VALUES
+		(1, ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 1, 1, -1, 0, 0, 0), 1, '64BF', 10, -9999)),
+		(2, ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 1, 1, -1, 0, 0, 0), 1, '64BF', 20, -9999)),
+		(3, ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 1, 1, -1, 0, 0, 0), 1, '64BF', 30, -9999))
+)
+SELECT 'union-stats-window',
+	ord,
+	ST_Value(ST_Union(rast, 'MEDIAN') OVER (ORDER BY ord), 1, 1),
+	ST_Value(ST_Union(rast, 'STDDEV') OVER (ORDER BY ord), 1, 1)
+FROM tiles
+ORDER BY ord;
+
+-- Extreme finite doubles must not cancel to 0 in Welford STDDEV; non-empty 0-band inputs return NULL.
+WITH extreme(ord, v) AS (
+	VALUES (1, 1e308::float8), (2, -1e308::float8)
+), tiles AS (
+	SELECT ord, ST_AddBand(ST_MakeEmptyRaster(1, 1, 0, 1, 1, -1, 0, 0, 0), 1, '64BF', v, -9999) AS rast
+	FROM extreme
+)
+SELECT 'union-stats-stddev-extreme',
+	ST_Value(ST_Union(rast, 'STDDEV' ORDER BY ord), 1, 1) = 'Infinity'::float8,
+	ST_Union(ST_MakeEmptyRaster(2, 2, 0, 2, 1, -1, 0, 0, 0), 'MEDIAN') IS NULL,
+	ST_Union(ST_MakeEmptyRaster(2, 2, 0, 2, 1, -1, 0, 0, 0), 'STDDEV') IS NULL
+FROM tiles;

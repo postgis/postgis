@@ -15785,7 +15785,7 @@ FROM rc;
                 <refsection>
                     <title>Description</title>
 
-                    <para>Returns the union of a set of raster tiles, two raster values, or an array of raster tiles into a single raster composed of at least one band.  The resulting raster's extent is the extent of all input rasters.  In the case of intersection, the resulting value is defined by <varname>uniontype</varname> which is one of the following: LAST (default), FIRST, MIN, MAX, COUNT, SUM, MEAN, RANGE.</para>
+                    <para>Returns the union of a set of raster tiles, two raster values, or an array of raster tiles into a single raster composed of at least one band.  The resulting raster's extent is the extent of all input rasters.  In the case of intersection, the resulting value is defined by <varname>uniontype</varname> which is one of the following: LAST (default), FIRST, MIN, MAX, COUNT, SUM, MEAN, RANGE, MEDIAN, STDDEV.</para>
                     <para>The two-raster variant uses <literal>LAST</literal> for all bands.
                     Where both rasters have a value, the value in <varname>rast2</varname> wins.
                     For other union types, pass an array to the <type>raster[]</type> variant,
@@ -15809,6 +15809,23 @@ FROM rc;
                     removes the marker when every pixel has a value. If gaps remain,
                     it may use a wider pixel type to keep the gaps distinct from valid pixels.</para>
 
+                    <para>For <literal>MEDIAN</literal> and <literal>STDDEV</literal>,
+                    the output band is always double precision (<literal>64BF</literal>)
+                    and excludes NoData pixels.
+                    <literal>MEDIAN</literal> computes the exact per-pixel median of all
+                    non-NoData values across overlapping rasters; for an even number of
+                    values it returns the mean of the two middle values.
+                    <literal>STDDEV</literal> computes the population standard deviation
+                    (<literal>sqrt(sum((x - mean)^2) / n)</literal>) using Welford's
+                    streaming online algorithm in O(1) memory per pixel, returning
+                    <literal>0</literal> when a pixel has only a single valid input.
+                    Both types support parallel aggregation: <literal>STDDEV</literal>
+                    combines partial states with Chan's parallel variance formula, while
+                    <literal>MEDIAN</literal> concatenates per-pixel sample arrays.
+                    If all inputs at a pixel are NoData, the output pixel is NoData
+                    (using <literal>NaN</literal> when available, or an unused finite
+                    marker if a valid pixel is <literal>NaN</literal>).</para>
+
                     <note>
                       <para>In order for rasters to be unioned, they must all have the same alignment.  Use <xref linkend="RT_ST_SameAlignment"/> and <xref linkend="RT_ST_NotSameAlignmentReason"/> for more details and help. One way to fix alignment issues is to use <xref linkend="RT_ST_Resample"/> and use the same reference raster for alignment.</para>
                     </note>
@@ -15820,6 +15837,7 @@ FROM rc;
                     <para role="enhanced" conformance="2.1.0">Enhanced: 2.1.0 ST_Union(rast, uniontype) (variant 4) unions all bands of all input rasters.</para>
                     <para role="availability" conformance="3.8.0">Availability: 3.8.0 ST_Union(rast1, rast2) and ST_Union(rasters, uniontype) variants were introduced.</para>
                     <para role="enhanced" conformance="3.8.0">Enhanced: 3.8.0 Aggregate variants support parallel execution across workers. Add <literal>ORDER BY</literal> inside the aggregate call when deterministic <literal>FIRST</literal> or <literal>LAST</literal> ordering is required; parallel worker partial states are limited to PostgreSQL's 1 GB <type>bytea</type> serialization limit.</para>
+                    <para role="enhanced" conformance="3.8.0">Enhanced: 3.8.0 Added <literal>MEDIAN</literal> and <literal>STDDEV</literal> union types.</para>
                 </refsection>
                 <refsection>
                     <title>Examples</title>
