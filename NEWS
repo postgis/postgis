@@ -134,6 +134,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
  - GT-1673, [raster] Create a raster on a reference grid with ST_RastFromArray.
           ST_SummaryStatsAgg(rast) and ST_CountAgg(rast) use band 1 and exclude
           NODATA pixels. (Darafei Praliaskouski)
+ - #2189, GT-1670, [raster] Add ST_CameraFromMetadata and ST_Orthorectify to
+          parse camera EXIF/XMP jsonb metadata (raster2pgsql -m, GT-1286) and
+          project photos onto a DSM with optional GSD and incidence angle
+          bands (Darafei Praliaskouski)
  - GT-1641, [raster] Add bound expression parameters (params record)
           with [p.<field>] placeholders across all expression-mode
           ST_MapAlgebra overloads (Darafei Praliaskouski)

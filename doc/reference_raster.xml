@@ -18374,6 +18374,464 @@ FROM photos;
                 </refsection>
             </refentry>
 
+            <refentry xml:id="RT_ST_CameraFromMetadata">
+                <refnamediv>
+                    <refname>ST_CameraFromMetadata</refname>
+                    <refpurpose>Parse camera position, orientation, focal length, and horizontal-flip state from EXIF/XMP jsonb metadata.</refpurpose>
+                </refnamediv>
+
+                <refsynopsisdiv>
+                    <funcsynopsis>
+                        <funcprototype>
+                            <funcdef>record <function>ST_CameraFromMetadata</function></funcdef>
+                            <paramdef><type>jsonb </type> <parameter>metadata</parameter></paramdef>
+                            <paramdef choice="opt"><type>raster </type> <parameter>rast</parameter> <initializer>NULL</initializer></paramdef>
+                            <paramdef choice="opt"><type>raster </type> <parameter>dsm</parameter> <initializer>NULL</initializer></paramdef>
+                            <paramdef choice="opt"><type>integer </type> <parameter>dsm_band</parameter> <initializer>1</initializer></paramdef>
+                            <paramdef choice="opt"><type>double precision </type> <parameter>altitude_offset</parameter> <initializer>0.0</initializer></paramdef>
+                            <paramdef choice="opt"><type>double precision </type> <parameter>yaw_override</parameter> <initializer>NULL</initializer></paramdef>
+                            <paramdef choice="opt"><type>double precision </type> <parameter>pitch_override</parameter> <initializer>NULL</initializer></paramdef>
+                            <paramdef choice="opt"><type>double precision </type> <parameter>roll_override</parameter> <initializer>NULL</initializer></paramdef>
+                            <paramdef choice="opt"><type>geometry </type> <parameter>camera_pos_override</parameter> <initializer>NULL</initializer></paramdef>
+                        </funcprototype>
+                    </funcsynopsis>
+                </refsynopsisdiv>
+
+                <refsection>
+                    <title>Description</title>
+                    <para>
+                        Extracts camera pose and intrinsic parameters from a GDAL
+                        <type>jsonb</type> metadata object or a complete
+                        <command>gdalinfo -json</command> document, returning a record with
+                        fields <varname>camera_pos</varname> (<type>geometry</type>,
+                        <varname>POINT Z</varname>), <varname>yaw</varname>,
+                        <varname>pitch</varname>, <varname>roll</varname>,
+                        <varname>focal_length</varname> (in pixels), and
+                        <varname>flip_x</varname> (<type>boolean</type>).
+                        For each EXIF tag it looks first at the metadata root, then in the
+                        <literal>EXIF</literal> domain, then in the default
+                        (<literal>''</literal>) domain, so flat and nested tags can be mixed.
+                        XMP packets come from <literal>xml:XMP</literal>, with
+                        <literal>XMP</literal> or the default domain as fallbacks.
+                    </para>
+                    <para>
+                        Three call levels are supported:
+                    </para>
+                    <itemizedlist>
+                        <listitem><para><literal>ST_CameraFromMetadata(metadata)</literal>:
+                        returns <varname>camera_pos</varname> in <literal>EPSG:4326</literal>
+                        with altitude in meters, true-north compass <varname>yaw</varname>,
+                        <varname>pitch</varname>, <varname>roll</varname>,
+                        <varname>focal_length</varname> (from
+                        <literal>drone-dji:CalibratedFocalLength</literal> or
+                        <literal>EXIF_FocalLength</literal> with
+                        <literal>EXIF_FocalPlaneXResolution</literal>, or
+                        <literal>NULL</literal> when only
+                        <literal>EXIF_FocalLengthIn35mmFilm</literal> or no focal length tag is
+                        present), and <varname>flip_x</varname>.</para></listitem>
+                        <listitem><para><literal>ST_CameraFromMetadata(metadata, rast)</literal>:
+                        additionally uses <varname>rast</varname>'s dimensions to resolve
+                        <literal>EXIF_FocalLengthIn35mmFilm</literal> via the 35 mm diagonal
+                        formula and to apply the HEIC pre-rotation guard for
+                        <literal>EXIF_Orientation</literal> values 5 through 8 when a
+                        rectangular image matches swapped
+                        <literal>EXIF_PixelYDimension</literal> and
+                        <literal>EXIF_PixelXDimension</literal>.</para></listitem>
+                        <listitem><para><literal>ST_CameraFromMetadata(metadata, rast, dsm, ...)</literal>:
+                        validates that <varname>dsm</varname> uses a projected CRS with linear
+                        horizontal units, resolves <literal>drone-dji:RelativeAltitude</literal>
+                        against <varname>dsm</varname> (<varname>dsm_band</varname>) when
+                        absolute altitude is absent, converts altitudes and
+                        <varname>altitude_offset</varname> to the DSM's linear units, transforms
+                        <varname>camera_pos</varname> into the DSM's SRID, and converts
+                        true-north metadata heading to projected grid <varname>yaw</varname> via
+                        geodesic <xref linkend="ST_Project"/>.</para></listitem>
+                    </itemizedlist>
+                    <para>
+                        Camera position comes from DJI XMP decimal coordinates (including
+                        <literal>drone-dji:GpsLongtitude</literal>) or EXIF GPS degrees,
+                        minutes and seconds. Altitude comes from XMP
+                        <literal>AbsoluteAltitude</literal>, EXIF <literal>GPSAltitude</literal>,
+                        or (when <varname>dsm</varname> is supplied) the DSM elevation at the
+                        camera position plus XMP <literal>RelativeAltitude</literal>.
+                        <varname>altitude_offset</varname> adjusts metadata-derived altitude and
+                        does not apply when <varname>camera_pos_override</varname> is given.
+                    </para>
+                    <para>
+                        Attitude comes from DJI XMP <literal>Gimbal*</literal> or Pix4D/ODM
+                        <literal>Camera:*</literal> tags, with EXIF
+                        <literal>GPSImgDirection</literal> as a yaw fallback (magnetic north
+                        <literal>EXIF_GPSImgDirectionRef='M'</literal> requires an explicit
+                        <varname>yaw_override</varname>). Pix4D's nadir pitch of 0° becomes
+                        -90°. The optional <varname>yaw_override</varname>,
+                        <varname>pitch_override</varname>, and
+                        <varname>roll_override</varname> replace metadata angles independently.
+                        <literal>EXIF_Orientation</literal> adjusts <varname>roll</varname> and
+                        sets <varname>flip_x</varname> for mirrored orientations
+                        (<literal>2</literal>, <literal>4</literal>, <literal>5</literal>,
+                        <literal>7</literal>).
+                    </para>
+                    <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+                </refsection>
+
+                <refsection>
+                    <title>Examples</title>
+                    <programlisting language="sql"><![CDATA[
+SELECT ST_AsText(c.camera_pos), c.yaw, c.pitch, c.roll,
+       round(c.focal_length::numeric, 1) AS focal_length, c.flip_x
+FROM ST_CameraFromMetadata(
+    '{"drone-dji:GpsLatitude":"+53.86",
+      "drone-dji:GpsLongitude":"+27.58",
+      "drone-dji:AbsoluteAltitude":"+120.0",
+      "drone-dji:GimbalYawDegree":"45.0",
+      "drone-dji:GimbalPitchDegree":"-60.0",
+      "drone-dji:GimbalRollDegree":"0.0",
+      "drone-dji:CalibratedFocalLength":"2500.0"}'::jsonb
+) AS c;
+]]></programlisting>
+                    <screen><![CDATA[         st_astext         | yaw | pitch | roll | focal_length | flip_x
+---------------------------+-----+-------+------+--------------+--------
+ POINT Z (27.58 53.86 120) |  45 |   -60 |    0 |       2500.0 | f]]></screen>
+                </refsection>
+
+                <refsection>
+                    <title>See Also</title>
+                    <para>
+                        <xref linkend="RT_ST_Orthorectify"/>,
+                        <xref linkend="ST_Project"/>
+                    </para>
+                </refsection>
+            </refentry>
+
+            <refentry xml:id="RT_ST_Orthorectify">
+                <refnamediv>
+                    <refname>ST_Orthorectify</refname>
+                    <refpurpose>Project a perspective camera or drone image onto a DSM using camera pose or EXIF/XMP metadata.</refpurpose>
+                </refnamediv>
+
+                <refsynopsisdiv>
+                    <funcsynopsis>
+                        <funcprototype>
+                            <funcdef>raster <function>ST_Orthorectify</function></funcdef>
+                            <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                            <paramdef><type>raster </type> <parameter>dsm</parameter></paramdef>
+                            <paramdef><type>geometry </type> <parameter>camera_pos</parameter></paramdef>
+                            <paramdef><type>double precision </type> <parameter>yaw</parameter></paramdef>
+                            <paramdef><type>double precision </type> <parameter>pitch</parameter></paramdef>
+                            <paramdef><type>double precision </type> <parameter>focal_length</parameter></paramdef>
+                            <paramdef choice="opt"><type>double precision </type> <parameter>roll</parameter> <initializer>0.0</initializer></paramdef>
+                            <paramdef choice="opt"><type>double precision </type> <parameter>max_pixel_size</parameter> <initializer>10.0</initializer></paramdef>
+                            <paramdef choice="opt"><type>double precision </type> <parameter>pixel_size</parameter> <initializer>NULL</initializer></paramdef>
+                            <paramdef choice="opt"><type>text </type> <parameter>algorithm</parameter> <initializer>'bilinear'</initializer></paramdef>
+                            <paramdef choice="opt"><type>integer </type> <parameter>dsm_band</parameter> <initializer>1</initializer></paramdef>
+                            <paramdef choice="opt"><type>boolean </type> <parameter>check_occlusion</parameter> <initializer>true</initializer></paramdef>
+                            <paramdef choice="opt"><type>boolean </type> <parameter>include_quality_bands</parameter> <initializer>false</initializer></paramdef>
+                        </funcprototype>
+                        <funcprototype>
+                            <funcdef>raster <function>ST_Orthorectify</function></funcdef>
+                            <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                            <paramdef><type>raster </type> <parameter>dsm</parameter></paramdef>
+                            <paramdef><type>jsonb </type> <parameter>metadata</parameter></paramdef>
+                            <paramdef choice="opt"><type>double precision </type> <parameter>max_pixel_size</parameter> <initializer>10.0</initializer></paramdef>
+                            <paramdef choice="opt"><type>double precision </type> <parameter>pixel_size</parameter> <initializer>NULL</initializer></paramdef>
+                            <paramdef choice="opt"><type>text </type> <parameter>algorithm</parameter> <initializer>'bilinear'</initializer></paramdef>
+                            <paramdef choice="opt"><type>integer </type> <parameter>dsm_band</parameter> <initializer>1</initializer></paramdef>
+                            <paramdef choice="opt"><type>boolean </type> <parameter>check_occlusion</parameter> <initializer>true</initializer></paramdef>
+                            <paramdef choice="opt"><type>double precision </type> <parameter>altitude_offset</parameter> <initializer>0.0</initializer></paramdef>
+                            <paramdef choice="opt"><type>boolean </type> <parameter>include_quality_bands</parameter> <initializer>false</initializer></paramdef>
+                            <paramdef choice="opt"><type>double precision </type> <parameter>yaw</parameter> <initializer>NULL</initializer></paramdef>
+                            <paramdef choice="opt"><type>double precision </type> <parameter>pitch</parameter> <initializer>NULL</initializer></paramdef>
+                            <paramdef choice="opt"><type>double precision </type> <parameter>roll</parameter> <initializer>NULL</initializer></paramdef>
+                            <paramdef choice="opt"><type>geometry </type> <parameter>camera_pos</parameter> <initializer>NULL</initializer></paramdef>
+                        </funcprototype>
+                    </funcsynopsis>
+                </refsynopsisdiv>
+
+                <refsection>
+                    <title>Description</title>
+                    <para>
+                        Orthorectifies a perspective image <varname>rast</varname> onto a digital surface model
+                        <varname>dsm</varname> (which must use a projected CRS whose horizontal units match
+                        altitude) by inverse projection from DSM cells into camera coordinates.
+                        Projection operates in the DSM's planar (X, Y, Z) Euclidean space, so use a locally
+                        conformal metric CRS (such as the local UTM zone) for accurate pitch and focal
+                        geometry rather than strongly scale-distorted global projections.
+                        All bands and pixel types of <varname>rast</varname> are preserved; cells outside the
+                        image frame, behind the camera, back-facing, occluded by foreground terrain (when
+                        <varname>check_occlusion</varname> is true), or coarser than
+                        <varname>max_pixel_size</varname> are masked to NODATA.
+                    </para>
+                    <para>
+                        When <varname>include_quality_bands</varname> is true, four
+                        <literal>32BF</literal> bands with NODATA <literal>-1</literal>
+                        follow the <literal>N</literal> source bands:
+                    </para>
+                    <itemizedlist>
+                        <listitem><para><literal>N+1</literal>, <varname>gsd_perp_m</varname>, is the
+                        smaller principal ground sampling distance.</para></listitem>
+                        <listitem><para><literal>N+2</literal>, <varname>gsd_para_m</varname>, is the
+                        larger principal ground sampling distance.</para></listitem>
+                        <listitem><para><literal>N+3</literal>, <varname>off_normal_deg</varname>, is the
+                        angle between the ray from the surface to the camera and the upward local
+                        surface normal, from 0° (normal incidence) to 90° (grazing incidence).</para></listitem>
+                        <listitem><para><literal>N+4</literal>, <varname>slant_range</varname>, is the
+                        Euclidean distance from the camera center to the intersected ground surface,
+                        in the common horizontal/vertical DSM linear units (independent of local
+                        surface tilt). This band can be passed directly to
+                        <xref linkend="RT_ST_Dehaze"/>
+                        (<literal>range_rast =&gt; ..., range_band =&gt; N+4</literal>) for
+                        range-guided atmospheric removal; for coastal DEMs that include negative
+                        bathymetry beneath the sea surface, clamp the DSM with
+                        <literal>GREATEST(z, 0)</literal> before orthorectifying so water rays
+                        terminate at sea level instead of the seafloor.</para></listitem>
+                    </itemizedlist>
+                    <para>
+                        The two ground sampling distances are the singular values of the local
+                        mapping from source image pixels to the full 3D surface tangent plane, and
+                        <varname>slant_range</varname> uses the same DSM linear units (meters for
+                        a metric DSM).
+                    </para>
+                    <para>
+                        Camera orientation follows common drone/EXIF conventions:
+                        <varname>yaw</varname> is degrees clockwise from North (+Y);
+                        <varname>pitch</varname> is degrees from horizontal (<literal>-90</literal> nadir straight down,
+                        <literal>0</literal> horizon, <literal>+90</literal> straight up);
+                        <varname>roll</varname> is degrees clockwise around the optical axis.
+                        <varname>focal_length</varname> is in source image pixels.
+                        <varname>camera_pos</varname> must be a 3D <varname>POINT Z</varname>; if its SRID
+                        differs from <varname>dsm</varname>, XY coordinates are transformed while preserving Z.
+                    </para>
+                    <para>
+                        The larger principal ground sampling distance determines
+                        <varname>max_pixel_size</varname> masking. The threshold defaults to
+                        <literal>10.0</literal> in DSM linear units per source pixel and prevents
+                        runaway output extents near the horizon. Pass <literal>NULL</literal> to
+                        disable the threshold. When <varname>pixel_size</varname> is
+                        <literal>NULL</literal>, the output aligns to the native
+                        <varname>dsm</varname> grid.
+                    </para>
+                    <para>
+                        The <type>jsonb</type> overload delegates metadata parsing to
+                        <xref linkend="RT_ST_CameraFromMetadata"/>, passing
+                        <varname>metadata</varname>, <varname>rast</varname>,
+                        <varname>dsm</varname>, <varname>dsm_band</varname>,
+                        <varname>altitude_offset</varname>, and the optional pose overrides
+                        (<varname>yaw</varname>, <varname>pitch</varname>,
+                        <varname>roll</varname>, <varname>camera_pos</varname>), and then
+                        requires a positive <varname>focal_length</varname>.
+                    </para>
+                    <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+                </refsection>
+
+                <refsection>
+                    <title>Examples</title>
+                    <para>
+                        Load overlapping RGB photos as one raster per frame. The
+                        pending <option>-m</option> loader option stores a <type>jsonb</type>
+                        metadata column that can be passed directly to
+                        <function>ST_Orthorectify</function>.
+                        This example assumes the metadata (for example loaded with
+                        <command>raster2pgsql</command> <option>-m</option>, provided by the
+                        raster metadata column option) supplies the camera pose and focal
+                        length and that <varname>public.site_dsm</varname> contains one raster
+                        in a locally conformal metric CRS with elevations in meters and the
+                        same vertical datum as the camera altitudes.
+                    </para>
+                    <programlisting language="bash">set -o pipefail
+raster2pgsql -m metadata frame1.jpg frame2.jpg public.drone_photos |
+  psql -v ON_ERROR_STOP=1 -d gisdb</programlisting>
+                    <para>
+                        This self-contained example compares a flat EXIF tag with the same
+                        tag in a GDAL-style nested domain. Both calls project the same image;
+                        the result reports whether they have valid pixels and match.
+                    </para>
+                    <programlisting language="sql"><![CDATA[
+WITH scene AS (
+    SELECT ST_AddBand(ST_MakeEmptyRaster(40, 30, 0, 0, 1),
+                      1, '8BUI', 99, 0) AS src,
+           ST_AddBand(ST_MakeEmptyRaster(40, 40, 538106, 5968140, 2, -2, 0, 0, 32635),
+                      1, '32BF', 80, -9999) AS dsm
+), projected AS (
+    SELECT ST_Orthorectify(src, dsm,
+               '{"EXIF_FocalLengthIn35mmFilm":"50"}'::jsonb,
+               yaw => 0, pitch => -90, roll => 0,
+               camera_pos => ST_SetSRID(ST_MakePoint(538146, 5968100, 120), 32635)) AS flat,
+           ST_Orthorectify(src, dsm,
+               '{"EXIF":{"EXIF_FocalLengthIn35mmFilm":"50"}}'::jsonb,
+               yaw => 0, pitch => -90, roll => 0,
+               camera_pos => ST_SetSRID(ST_MakePoint(538146, 5968100, 120), 32635)) AS nested
+    FROM scene
+)
+SELECT ST_Count(flat) > 0 AS has_pixels,
+       ST_AsBinary(flat) = ST_AsBinary(nested) AS same_result
+FROM projected;
+]]></programlisting>
+                    <para>
+                        Project both photos onto the native DSM grid. At each cell, count
+                        valid RGB observations as <varname>n_obs</varname> and retain all
+                        three channels from the frame with the smallest coarse-axis GSD,
+                        breaking ties by finer-axis GSD, incidence angle, then frame ID.
+                        Choosing one frame avoids the blur a per-channel median can introduce
+                        when frames are slightly misaligned.
+                    </para>
+                    <para>
+                        For 256-pixel Web Mercator tiles, ground resolution at latitude
+                        <literal>lat</literal> is approximately
+                        <literal>2 * pi() * 6378137 * cos(radians(lat)) / (256 * 2^zoom)</literal>
+                        meters per pixel. The mosaic stores the last zoom
+                        <varname>z_max</varname> whose map pixel is at least as large as
+                        both source sampling distances. Outside Web Mercator's latitude
+                        extent, <varname>z_max</varname> is NULL. This is a source-resolution
+                        limit. Use a DSM grid fine enough for the zooms you intend to serve.
+                    </para>
+                    <programlisting language="sql" role="requires-external-state"><![CDATA[
+CREATE TABLE public.ortho_mosaic AS
+WITH ortho AS MATERIALIZED (
+    -- Leave pixel_size unset to align every frame to the DSM.
+    SELECT p.rid, d.rast AS dsm,
+           ST_Orthorectify(p.rast, d.rast, p.metadata,
+                          include_quality_bands => true) AS rast
+    FROM public.drone_photos p CROSS JOIN public.site_dsm d
+),
+origins AS MATERIALIZED (
+    -- Locate the first cell of each nonempty crop on the DSM grid.
+    SELECT o.rid, o.rast, cell.columnx, cell.rowy
+    FROM ortho o
+    CROSS JOIN LATERAL ST_WorldToRasterCoord(o.dsm, ST_PixelAsCentroid(
+        CASE WHEN NOT ST_IsEmpty(o.rast) THEN o.rast END, 1, 1
+    )) AS cell
+    WHERE cell.columnx IS NOT NULL
+),
+samples AS (
+    -- ST_PixelTable omits cells with NODATA in any band.
+    SELECT o.rid, o.columnx + p.x - 1 AS x, o.rowy + p.y - 1 AS y,
+           p.vals[1:3] AS rgb, p.vals[4] AS gsd_perp_m,
+           p.vals[5] AS gsd_para_m, p.vals[6] AS off_normal_deg
+    FROM origins o CROSS JOIN LATERAL ST_PixelTable(ARRAY[o.rast]) AS p
+),
+best AS (
+    -- Count complete observations before keeping one winner per cell.
+    SELECT DISTINCT ON (x, y) samples.*,
+           count(*) OVER (PARTITION BY x, y) AS n_obs
+    FROM samples
+    WHERE gsd_perp_m > 0 AND gsd_para_m > 0
+    ORDER BY x, y, gsd_para_m, gsd_perp_m, off_normal_deg, rid
+),
+located AS (
+    SELECT best.*, ST_PixelAsCentroid(d.rast, x, y) AS geom
+    FROM best CROSS JOIN public.site_dsm d
+)
+-- Solve the ground-resolution inequality for integer zoom.
+SELECT x, y, geom, rid, rgb, gsd_perp_m, gsd_para_m, off_normal_deg, n_obs,
+       CASE WHEN abs(latitude) <= atan(sinh(pi()))
+            THEN floor(ln(2 * pi() * 6378137 * cos(latitude)
+                          / (256 * greatest(gsd_perp_m, gsd_para_m))) / ln(2.0))::integer
+       END AS z_max
+FROM located
+CROSS JOIN LATERAL (SELECT radians(ST_Y(ST_Transform(geom, 4326))) AS latitude) AS ll;
+
+-- Mask cells unsupported at the requested zoom, here 19.
+SELECT x, y, geom, rgb, n_obs, z_max
+FROM public.ortho_mosaic
+WHERE z_max >= 19;
+]]></programlisting>
+                    <para>
+                        Dehaze a real oblique airplane-window photograph with
+                        <xref linkend="RT_ST_Dehaze"/> on the full uncropped frame, then
+                        orthorectify it over Batumi (<literal>EPSG:32637</literal>) onto the
+                        Copernicus/GEBCO DEM with occlusion checking and quality bands enabled.
+                        Because the input image is 3-band RGB, quality bands
+                        <literal>gsd_perp_m</literal>, <literal>gsd_para_m</literal>,
+                        <literal>off_normal_deg</literal>, and <literal>slant_range</literal>
+                        appear at bands 4, 5, 6, and 7 (4-band RGBA inputs shift them to bands
+                        5, 6, 7, and 8). The raw photo is resized to match the map panel height
+                        for display.
+                    </para>
+                    <programlisting language="sql" role="example-test"><![CDATA[WITH dehazed AS MATERIALIZED (
+    SELECT ST_Dehaze(:visual_fixture_batumi_window_photo) AS rast
+),
+ortho AS (
+    SELECT ST_Orthorectify(
+        dehazed.rast,
+        :visual_fixture_batumi_gebco,
+        ST_SetSRID(ST_MakePoint(733136.898, 4639742.404, 3090.733), 32637),
+        342.84, -27.2644, 2253.1837, -3.8429,
+        80.0, 36.0, 'bilinear', 1, true, true
+    ) AS rast
+    FROM dehazed
+),
+bg_crop AS (
+    SELECT ST_Clip(
+        :visual_fixture_batumi_sentinel2_rgb,
+        ST_Expand(ST_Envelope(ortho.rast), 1500.0)
+    ) AS rast
+    FROM ortho
+),
+bg_bright AS (
+    SELECT ST_AddBand(
+        ST_AddBand(
+            ST_MapAlgebra(ST_Band(rast, 1), 1, '8BUI', 'round(255 * power(COALESCE([rast.val], 0) / 255.0, 0.58))'),
+            ST_MapAlgebra(ST_Band(rast, 2), 1, '8BUI', 'round(255 * power(COALESCE([rast.val], 0) / 255.0, 0.58))')
+        ),
+        ST_MapAlgebra(ST_Band(rast, 3), 1, '8BUI', 'round(255 * power(COALESCE([rast.val], 0) / 255.0, 0.58))')
+    ) AS rast
+    FROM bg_crop
+),
+bg_rgb AS (
+    SELECT ST_Clip(
+        ST_Resample(
+            ST_SetBandNoDataValue(
+                ST_SetBandNoDataValue(ST_SetBandNoDataValue(bg_bright.rast, 1, NULL), 2, NULL),
+                3, NULL
+            ),
+            36.0, -36.0,
+            ST_UpperLeftX(ortho.rast), ST_UpperLeftY(ortho.rast),
+            0, 0, 'Bilinear'
+        ),
+        ST_Expand(ST_Envelope(ortho.rast), 650.0)
+    ) AS rast
+    FROM bg_bright, ortho
+),
+fg_rgba AS (
+    SELECT ST_Resample(
+        ST_AddBand(
+            ST_Band(ortho.rast, ARRAY[1, 2, 3]),
+            ST_MapAlgebra(ST_Band(ortho.rast, 4), 1, '8BUI', 'CASE WHEN [rast.val] > 0 THEN 255 ELSE 0 END', 0)
+        ),
+        bg_rgb.rast
+    ) AS rast
+    FROM ortho, bg_rgb
+),
+drape AS (
+    SELECT ST_Composite(rast, 'over' ORDER BY ord) AS rast
+    FROM (
+        SELECT 1 AS ord, bg_rgb.rast FROM bg_rgb
+        UNION ALL
+        SELECT 2 AS ord, fg_rgba.rast FROM fg_rgba
+    ) layers
+)
+SELECT
+    ST_AsPNG(ST_Resize(:visual_fixture_batumi_window_photo, 424, 566, 'Bilinear')) AS "Raw oblique photo",
+    ST_AsPNG(drape.rast) AS "Dehazed & orthorectified over Sentinel-2",
+    ST_AsPNG(ST_ColorMap(ST_Band(ortho.rast, 4), 'pseudocolor')) AS "gsd_perp_m (band 4)",
+    ST_AsPNG(ST_ColorMap(ST_Band(ortho.rast, 6), 'pseudocolor')) AS "off_normal_deg (band 6)"
+FROM ortho, drape;]]></programlisting>
+                    <screen xml:id="visual-st-orthorectify-batumi" role="visual-primary">PNG image, 424 x 566 pixels | PNG image, 319 x 566 pixels | PNG image, 282 x 548 pixels | PNG image, 282 x 548 pixels</screen>
+                </refsection>
+
+                <refsection>
+                    <title>See Also</title>
+                    <para>
+                        <xref linkend="RT_ST_CameraFromMetadata"/>,
+                        <xref linkend="RT_ST_Dehaze"/>,
+                        <xref linkend="RT_ST_Resample"/>,
+                        <xref linkend="RT_ST_CastShadow"/>,
+                        <xref linkend="RT_ST_SkyViewFactor"/>,
+                        <xref linkend="using_raster_dataman"/>
+                    </para>
+                </refsection>
+            </refentry>
+
             <refentry xml:id="RT_ST_Sharpen">
                 <refnamediv>
                     <refname>ST_Sharpen</refname>

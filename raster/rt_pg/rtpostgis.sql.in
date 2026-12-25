@@ -4963,6 +4963,737 @@ CREATE OR REPLACE FUNCTION ST_Dequantize(
 	LANGUAGE 'c' IMMUTABLE CALLED ON NULL INPUT PARALLEL SAFE _COST_HIGH;
 
 -----------------------------------------------------------------------
+-- ST_Orthorectify
+-----------------------------------------------------------------------
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _st_orthorectify(
+	rast @extschema@.raster,
+	dsm @extschema@.raster,
+	camera_pos @extschema@.geometry,
+	yaw double precision,
+	pitch double precision,
+	focal_length double precision,
+	roll double precision DEFAULT 0.0,
+	max_pixel_size double precision DEFAULT 10.0,
+	pixel_size double precision DEFAULT NULL,
+	algorithm text DEFAULT 'bilinear',
+	dsm_band integer DEFAULT 1,
+	check_occlusion boolean DEFAULT true,
+	include_quality_bands boolean DEFAULT false,
+	flip_x boolean DEFAULT false
+)
+	RETURNS @extschema@.raster
+	AS 'MODULE_PATHNAME', 'RASTER_orthorectify'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE _COST_HIGH;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION st_orthorectify(
+	rast @extschema@.raster,
+	dsm @extschema@.raster,
+	camera_pos @extschema@.geometry,
+	yaw double precision,
+	pitch double precision,
+	focal_length double precision,
+	roll double precision DEFAULT 0.0,
+	max_pixel_size double precision DEFAULT 10.0,
+	pixel_size double precision DEFAULT NULL,
+	algorithm text DEFAULT 'bilinear',
+	dsm_band integer DEFAULT 1,
+	check_occlusion boolean DEFAULT true,
+	include_quality_bands boolean DEFAULT false
+)
+	RETURNS @extschema@.raster
+	AS $$
+DECLARE
+	cam_srid integer;
+	dsm_srid integer;
+	cam_pt @extschema@.geometry := camera_pos;
+	cam_xy @extschema@.geometry;
+	is_geog boolean := false;
+BEGIN
+	IF rast IS NULL OR dsm IS NULL OR camera_pos IS NULL OR yaw IS NULL OR pitch IS NULL OR focal_length IS NULL THEN
+		RETURN NULL;
+	END IF;
+
+	dsm_srid := @extschema@.ST_SRID(dsm);
+	cam_srid := @extschema@.ST_SRID(camera_pos);
+	IF dsm_srid <= 0 AND cam_srid > 0 THEN
+		RAISE EXCEPTION 'ST_Orthorectify: DSM SRID is unknown while camera_pos specifies SRID %', cam_srid;
+	END IF;
+	IF dsm_srid > 0 THEN
+		SELECT (srtext ~* E'^\\s*PROJ(CS|CRS)'
+		        OR (coalesce(srtext, '') = ''
+		            AND proj4text ~* E'\\+proj='
+		            AND proj4text !~* E'\\+proj=(longlat|latlong|lonlat|geocent)(\\s|$)'))
+		INTO is_geog
+		FROM @extschema@.spatial_ref_sys
+		WHERE srid = dsm_srid;
+		IF NOT coalesce(is_geog, false) THEN
+			RAISE EXCEPTION 'ST_Orthorectify: DSM must use a projected CRS with linear horizontal units matching altitude';
+		END IF;
+	END IF;
+	IF cam_srid > 0 AND dsm_srid > 0 AND cam_srid <> dsm_srid THEN
+		IF @extschema@.ST_GeometryType(camera_pos) <> 'ST_Point'
+		   OR NOT @extschema@.ST_HasZ(camera_pos)
+		   OR @extschema@.ST_IsEmpty(camera_pos) THEN
+			RAISE EXCEPTION 'ST_Orthorectify: camera_pos must be a non-empty 3D POINT Z';
+		END IF;
+		/* Transform XY only so horizontal CRS transforms never alter camera altitude Z. */
+		cam_xy := @extschema@.ST_Transform(@extschema@.ST_Force2D(camera_pos), dsm_srid);
+		cam_pt := @extschema@.ST_SetSRID(
+			@extschema@.ST_MakePoint(@extschema@.ST_X(cam_xy), @extschema@.ST_Y(cam_xy), @extschema@.ST_Z(camera_pos)),
+			dsm_srid
+		);
+	END IF;
+
+	RETURN @extschema@._st_orthorectify(
+		rast, dsm, cam_pt, yaw, pitch, focal_length, roll,
+		max_pixel_size, pixel_size, algorithm, dsm_band, check_occlusion,
+		include_quality_bands
+	);
+END;
+$$ LANGUAGE 'plpgsql' IMMUTABLE PARALLEL SAFE _COST_HIGH;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _st_orthorectify_linear_units(srid integer)
+	RETURNS double precision
+	AS 'MODULE_PATHNAME', 'RASTER_orthorectify_linear_units'
+	LANGUAGE 'c' IMMUTABLE STRICT PARALLEL RESTRICTED;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION _st_orthorectify_xmp(packet text)
+	RETURNS jsonb
+	AS $$
+DECLARE
+	result jsonb := '{}'::jsonb;
+	tok text[];
+	attr text[];
+	attr_names text[];
+	attr_vals text[];
+	cur_ns jsonb := '{}'::jsonb;
+	prev_ns jsonb;
+	ns_stack jsonb[] := ARRAY[]::jsonb[];
+	tag_stack text[] := ARRAY[]::text[];
+	canon_stack text[] := ARRAY[]::text[];
+	local_stack text[] := ARRAY[]::text[];
+	text_stack text[] := ARRAY[]::text[];
+	child_stack boolean[] := ARRAY[]::boolean[];
+	depth integer := 0;
+	i integer;
+	pfx text;
+	loc text;
+	uri text;
+	canonical text;
+	val text;
+	key text;
+BEGIN
+	/* Read simple XMP attributes and leaf elements in document order, skipping
+	 * comments, processing instructions and CDATA. Track lexical XML namespace
+	 * scope so sibling descriptions reusing a prefix and nested default
+	 * namespaces never leak across elements. */
+	FOR tok IN
+		SELECT m
+		FROM regexp_matches(packet,
+			E'<!--(?:[^-]|-(?!->))*-->|<!\\[CDATA\\[(?:[^]]|](?!]>))*\\]\\]>|<\\?(?:[^?]|\\?(?!>))*\\?>|</([[:alpha:]_][[:alnum:]_.:-]*)[[:space:]]*>|<([[:alpha:]_][[:alnum:]_.:-]*)((?:[^<>"''/]|"[^"]*"|''[^'']*'')*)(/?)>|([^<]+)',
+			'g') AS m
+	LOOP
+		IF tok[1] IS NOT NULL THEN
+			FOR i IN REVERSE depth..1 LOOP
+				IF tag_stack[i] = tok[1] THEN
+					IF i = depth AND NOT child_stack[depth] AND canon_stack[depth] IS NOT NULL THEN
+						val := btrim(text_stack[depth], E' \t\r\n');
+						key := canon_stack[depth] || ':' || local_stack[depth];
+						IF val <> '' AND NOT (result ? key) THEN
+							result := jsonb_set(result, ARRAY[key], to_jsonb(val));
+						END IF;
+					END IF;
+					cur_ns := ns_stack[i];
+					depth := i - 1;
+					EXIT;
+				END IF;
+			END LOOP;
+		ELSIF tok[2] IS NOT NULL THEN
+			IF depth > 0 THEN
+				child_stack[depth] := true;
+			END IF;
+			prev_ns := cur_ns;
+			attr_names := ARRAY[]::text[];
+			attr_vals := ARRAY[]::text[];
+			FOR attr IN
+				SELECT a
+				FROM regexp_matches(coalesce(tok[3], ''),
+					E'[[:space:]]+([[:alpha:]_][[:alnum:]_.:-]*)[[:space:]]*=[[:space:]]*(?:"([^"]*)"|''([^'']*)'')',
+					'g') AS a
+			LOOP
+				attr_names := array_append(attr_names, attr[1]);
+				attr_vals := array_append(attr_vals, coalesce(attr[2], attr[3]));
+			END LOOP;
+
+			/* First pass: apply xmlns declarations for this element's lexical scope. */
+			FOR i IN 1..coalesce(array_length(attr_names, 1), 0) LOOP
+				IF attr_names[i] = 'xmlns' THEN
+					cur_ns := jsonb_set(cur_ns, ARRAY[''], to_jsonb(attr_vals[i]));
+				ELSIF attr_names[i] LIKE 'xmlns:%' THEN
+					cur_ns := jsonb_set(cur_ns, ARRAY[split_part(attr_names[i], ':', 2)], to_jsonb(attr_vals[i]));
+				END IF;
+			END LOOP;
+
+			/* Second pass: resolve prefixed attributes against the scoped bindings. */
+			FOR i IN 1..coalesce(array_length(attr_names, 1), 0) LOOP
+				IF attr_names[i] <> 'xmlns' AND attr_names[i] NOT LIKE 'xmlns:%'
+				   AND strpos(attr_names[i], ':') > 0 THEN
+					pfx := split_part(attr_names[i], ':', 1);
+					loc := substr(attr_names[i], strpos(attr_names[i], ':') + 1);
+					IF cur_ns ? pfx THEN
+						uri := cur_ns->>pfx;
+						canonical := CASE uri
+							WHEN 'http://www.dji.com/drone-dji/1.0/' THEN 'drone-dji'
+							WHEN 'http://pix4d.com/camera/1.0' THEN 'Camera'
+						END;
+					ELSIF pfx IN ('drone-dji', 'Camera') THEN
+						canonical := pfx;
+					ELSE
+						canonical := NULL;
+					END IF;
+					val := btrim(attr_vals[i], E' \t\r\n');
+					IF canonical IS NOT NULL AND val <> '' THEN
+						key := canonical || ':' || loc;
+						IF NOT (result ? key) THEN
+							result := jsonb_set(result, ARRAY[key], to_jsonb(val));
+						END IF;
+					END IF;
+				END IF;
+			END LOOP;
+
+			IF tok[4] = '/' THEN
+				cur_ns := prev_ns;
+			ELSE
+				IF strpos(tok[2], ':') > 0 THEN
+					pfx := split_part(tok[2], ':', 1);
+					loc := substr(tok[2], strpos(tok[2], ':') + 1);
+				ELSE
+					pfx := '';
+					loc := tok[2];
+				END IF;
+				IF cur_ns ? pfx THEN
+					uri := cur_ns->>pfx;
+					canonical := CASE uri
+						WHEN 'http://www.dji.com/drone-dji/1.0/' THEN 'drone-dji'
+						WHEN 'http://pix4d.com/camera/1.0' THEN 'Camera'
+					END;
+				ELSIF pfx IN ('drone-dji', 'Camera') THEN
+					canonical := pfx;
+				ELSE
+					canonical := NULL;
+				END IF;
+				depth := depth + 1;
+				ns_stack[depth] := prev_ns;
+				tag_stack[depth] := tok[2];
+				canon_stack[depth] := canonical;
+				local_stack[depth] := loc;
+				text_stack[depth] := '';
+				child_stack[depth] := false;
+			END IF;
+		ELSIF tok[5] IS NOT NULL THEN
+			IF depth > 0 AND NOT child_stack[depth] THEN
+				text_stack[depth] := text_stack[depth] || tok[5];
+			END IF;
+		END IF;
+	END LOOP;
+
+	RETURN result;
+END;
+$$ LANGUAGE 'plpgsql' IMMUTABLE STRICT PARALLEL SAFE;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_CameraFromMetadata(
+	metadata jsonb,
+	rast @extschema@.raster DEFAULT NULL,
+	dsm @extschema@.raster DEFAULT NULL,
+	dsm_band integer DEFAULT 1,
+	altitude_offset double precision DEFAULT 0.0,
+	yaw_override double precision DEFAULT NULL,
+	pitch_override double precision DEFAULT NULL,
+	roll_override double precision DEFAULT NULL,
+	camera_pos_override @extschema@.geometry DEFAULT NULL,
+	OUT camera_pos @extschema@.geometry,
+	OUT yaw double precision,
+	OUT pitch double precision,
+	OUT roll double precision,
+	OUT focal_length double precision,
+	OUT flip_x boolean
+)
+	AS $$
+DECLARE
+	domain_name text;
+	tags jsonb;
+	xmp jsonb;
+	lat_txt text;
+	lon_txt text;
+	lat_ref text;
+	lon_ref text;
+	dms text[];
+	cam_lat double precision;
+	cam_lon double precision;
+	cam_alt double precision;
+	rel_alt double precision;
+	alt_txt text;
+	alt_ref text;
+	yaw_txt text;
+	pitch_txt text;
+	pix4d_pitch_txt text;
+	roll_txt text;
+	orient_txt text;
+	yaw_deg double precision;
+	pitch_deg double precision;
+	roll_deg double precision;
+	yaw_from_meta boolean := false;
+	has_geog_pos boolean := false;
+	alt_from_meta boolean := false;
+	f_px double precision;
+	f_mm double precision;
+	fp_res double precision;
+	fp_unit text;
+	unit_mm double precision;
+	f35 double precision;
+	cam_xy @extschema@.geometry;
+	cam_ref_xy @extschema@.geometry;
+	p_north @extschema@.geometry;
+	p_geo @extschema@.geometry;
+	p_back @extschema@.geometry;
+	norm_lon double precision;
+	step_sign double precision;
+	cam_srid integer;
+	out_srid integer;
+	dsm_z double precision;
+	dsm_srid integer;
+	unit_m double precision := 1.0;
+	is_proj boolean := false;
+	src_w integer;
+	src_h integer;
+BEGIN
+	IF metadata IS NULL THEN
+		RETURN;
+	END IF;
+
+	IF dsm IS NOT NULL THEN
+		dsm_srid := @extschema@.ST_SRID(dsm);
+		IF dsm_srid <= 0 THEN
+			RAISE EXCEPTION 'ST_CameraFromMetadata: metadata overload requires a DSM with a projected CRS SRID';
+		END IF;
+		SELECT (srtext ~* E'^\\s*PROJ(CS|CRS)'
+		        OR (coalesce(srtext, '') = ''
+		            AND proj4text ~* E'\\+proj='
+		            AND proj4text !~* E'\\+proj=(longlat|latlong|lonlat|geocent)(\\s|$)'))
+		INTO is_proj
+		FROM @extschema@.spatial_ref_sys
+		WHERE srid = dsm_srid;
+		IF NOT coalesce(is_proj, false) THEN
+			RAISE EXCEPTION 'ST_CameraFromMetadata: DSM must use a projected CRS with linear horizontal units matching altitude';
+		END IF;
+		unit_m := @extschema@._st_orthorectify_linear_units(dsm_srid);
+		IF unit_m IS NULL OR unit_m <= 0.0 THEN
+			RAISE EXCEPTION 'ST_CameraFromMetadata: DSM must use a projected CRS with linear horizontal units matching altitude';
+		END IF;
+		out_srid := dsm_srid;
+	ELSE
+		out_srid := 4326;
+	END IF;
+
+	/* Accept either a complete gdalinfo -json document or its metadata object. */
+	IF jsonb_typeof(metadata->'metadata') = 'object' THEN
+		metadata := metadata->'metadata';
+	END IF;
+
+	/* XML domains contain a packet or an array of packets. Prefer xml:XMP,
+	 * then XMP, then ordinary camera tags. The first packet wins per key. */
+	SELECT jsonb_object_agg(key, btrim(value, E' \t\r\n') ORDER BY kind DESC, priority DESC, seq DESC)
+	INTO xmp
+	FROM (VALUES (metadata, 1), (metadata->'EXIF', 2), (metadata->'', 3)) AS domains(obj, priority)
+	CROSS JOIN LATERAL (VALUES (obj->'xml:XMP', 1), (obj->'XMP', 2),
+		(CASE WHEN jsonb_typeof(obj) IN ('array', 'string') THEN obj END, 3)) AS sources(payload, kind)
+	CROSS JOIN LATERAL jsonb_array_elements(CASE jsonb_typeof(payload)
+		WHEN 'array' THEN payload ELSE jsonb_build_array(payload) END) WITH ORDINALITY AS packets(item, seq)
+	CROSS JOIN LATERAL jsonb_each_text(CASE jsonb_typeof(item)
+		WHEN 'object' THEN item
+		WHEN 'string' THEN @extschema@._st_orthorectify_xmp(
+			CASE WHEN kind = 3 THEN substring(item #>> '{}' FROM '^(?:(?:xml:)?XMP=)?[[:space:]]*(<.*)$')
+				ELSE item #>> '{}' END)
+		END) AS fields(key, value)
+	WHERE key ~ '^(drone-dji|Camera):' AND btrim(value, E' \t\r\n') <> '';
+
+	/* Malformed or repeated GDAL key=value items make raster2pgsql keep
+	 * the entire domain as an array. Preserve the first value of each tag. */
+	FOREACH domain_name IN ARRAY ARRAY['EXIF', ''] LOOP
+		IF jsonb_typeof(metadata->domain_name) = 'array' THEN
+			SELECT jsonb_object_agg(split_part(item, '=', 1), substr(item, strpos(item, '=') + 1)
+				ORDER BY seq DESC) INTO tags
+			FROM jsonb_array_elements_text(metadata->domain_name) WITH ORDINALITY AS records(item, seq)
+			WHERE item ~ '^(EXIF_|drone-dji:|Camera:)[[:alnum:]_]+=';
+			metadata := jsonb_set(metadata, ARRAY[domain_name], coalesce(tags, '{}'::jsonb));
+		END IF;
+	END LOOP;
+
+	/* Resolve each tag independently with flat-root -> 'EXIF' -> '' fallback.
+	 * Depending on how raster2pgsql -m or gdalinfo -json emits metadata, keys
+	 * may sit at the JSONB root or inside nested EXIF / default ('') domain
+	 * objects; checking all three avoids losing tags when a loader splits or
+	 * overwrites a domain. */
+	SELECT jsonb_object_agg(k, coalesce(metadata->>k, metadata->'EXIF'->>k, metadata->''->>k))
+	INTO tags
+	FROM (
+		SELECT DISTINCT k
+		FROM (VALUES (metadata), (metadata->'EXIF'), (metadata->'')) AS domains(obj)
+		CROSS JOIN LATERAL jsonb_object_keys(CASE WHEN jsonb_typeof(obj) = 'object' THEN obj END) AS keys(k)
+		WHERE k ~ '^(EXIF_|drone-dji:|Camera:)'
+	) AS names;
+	tags := coalesce(tags, '{}'::jsonb) || coalesce(xmp, '{}'::jsonb);
+
+	/* Camera position: optional explicit override, otherwise XMP decimal then EXIF DMS */
+	IF camera_pos_override IS NOT NULL THEN
+		IF @extschema@.ST_GeometryType(camera_pos_override) <> 'ST_Point'
+		   OR NOT @extschema@.ST_HasZ(camera_pos_override)
+		   OR @extschema@.ST_IsEmpty(camera_pos_override) THEN
+			RAISE EXCEPTION 'ST_CameraFromMetadata: camera_pos must be a non-empty 3D POINT Z';
+		END IF;
+		cam_srid := @extschema@.ST_SRID(camera_pos_override);
+		cam_alt := @extschema@.ST_Z(camera_pos_override);
+		IF dsm IS NOT NULL THEN
+			IF cam_srid = 4326 THEN
+				cam_lon := @extschema@.ST_X(camera_pos_override);
+				cam_lat := @extschema@.ST_Y(camera_pos_override);
+				has_geog_pos := true;
+				cam_xy := @extschema@.ST_Transform(@extschema@.ST_Force2D(camera_pos_override), dsm_srid);
+			ELSIF cam_srid > 0 AND cam_srid <> dsm_srid THEN
+				cam_xy := @extschema@.ST_Transform(@extschema@.ST_Force2D(camera_pos_override), dsm_srid);
+				p_north := @extschema@.ST_Transform(cam_xy, 4326);
+				cam_lon := @extschema@.ST_X(p_north);
+				cam_lat := @extschema@.ST_Y(p_north);
+				has_geog_pos := true;
+			ELSE
+				cam_xy := @extschema@.ST_SetSRID(@extschema@.ST_Force2D(camera_pos_override), dsm_srid);
+				p_north := @extschema@.ST_Transform(cam_xy, 4326);
+				cam_lon := @extschema@.ST_X(p_north);
+				cam_lat := @extschema@.ST_Y(p_north);
+				has_geog_pos := true;
+			END IF;
+		ELSE
+			IF cam_srid = 4326 THEN
+				cam_xy := @extschema@.ST_Force2D(camera_pos_override);
+				cam_lon := @extschema@.ST_X(cam_xy);
+				cam_lat := @extschema@.ST_Y(cam_xy);
+				has_geog_pos := true;
+				out_srid := 4326;
+			ELSIF cam_srid > 0 THEN
+				cam_xy := @extschema@.ST_Transform(@extschema@.ST_Force2D(camera_pos_override), 4326);
+				cam_lon := @extschema@.ST_X(cam_xy);
+				cam_lat := @extschema@.ST_Y(cam_xy);
+				has_geog_pos := true;
+				out_srid := 4326;
+			ELSE
+				cam_xy := @extschema@.ST_Force2D(camera_pos_override);
+				out_srid := cam_srid;
+			END IF;
+		END IF;
+	ELSE
+		lat_txt := tags->>'drone-dji:GpsLatitude';
+		lon_txt := coalesce(tags->>'drone-dji:GpsLongitude', tags->>'drone-dji:GpsLongtitude');
+
+		IF lat_txt IS NOT NULL AND lon_txt IS NOT NULL THEN
+			cam_lat := lat_txt::double precision;
+			cam_lon := lon_txt::double precision;
+		ELSE
+			lat_txt := tags->>'EXIF_GPSLatitude';
+			lat_ref := upper(btrim(coalesce(tags->>'EXIF_GPSLatitudeRef', 'N')));
+			lon_txt := tags->>'EXIF_GPSLongitude';
+			lon_ref := upper(btrim(coalesce(tags->>'EXIF_GPSLongitudeRef', 'E')));
+
+			IF lat_txt IS NULL OR lon_txt IS NULL THEN
+				RAISE EXCEPTION 'ST_CameraFromMetadata: metadata is missing GPS latitude/longitude';
+			END IF;
+
+			dms := regexp_match(lat_txt, E'\\(([+-]?[0-9.]+)\\)\\s*\\(([+-]?[0-9.]+)\\)\\s*\\(([+-]?[0-9.]+)\\)');
+			IF dms IS NULL THEN
+				RAISE EXCEPTION 'ST_CameraFromMetadata: could not parse EXIF_GPSLatitude: %', lat_txt;
+			END IF;
+			cam_lat := dms[1]::double precision + dms[2]::double precision / 60.0 + dms[3]::double precision / 3600.0;
+			IF lat_ref = 'S' THEN cam_lat := -cam_lat; END IF;
+
+			dms := regexp_match(lon_txt, E'\\(([+-]?[0-9.]+)\\)\\s*\\(([+-]?[0-9.]+)\\)\\s*\\(([+-]?[0-9.]+)\\)');
+			IF dms IS NULL THEN
+				RAISE EXCEPTION 'ST_CameraFromMetadata: could not parse EXIF_GPSLongitude: %', lon_txt;
+			END IF;
+			cam_lon := dms[1]::double precision + dms[2]::double precision / 60.0 + dms[3]::double precision / 3600.0;
+			IF lon_ref = 'W' THEN cam_lon := -cam_lon; END IF;
+		END IF;
+
+		has_geog_pos := true;
+		IF dsm IS NOT NULL THEN
+			cam_xy := @extschema@.ST_Transform(
+				@extschema@.ST_SetSRID(@extschema@.ST_MakePoint(cam_lon, cam_lat), 4326),
+				dsm_srid
+			);
+		ELSE
+			cam_xy := @extschema@.ST_SetSRID(@extschema@.ST_MakePoint(cam_lon, cam_lat), 4326);
+		END IF;
+
+		/* Altitude: metadata heights are in metres; convert to DSM linear units
+		 * when a DSM is supplied. Prefer XMP AbsoluteAltitude, then EXIF
+		 * GPSAltitude, then DSM + RelativeAltitude. */
+		cam_alt := (tags->>'drone-dji:AbsoluteAltitude')::double precision / unit_m;
+
+		IF cam_alt IS NULL THEN
+			alt_txt := tags->>'EXIF_GPSAltitude';
+			IF alt_txt IS NOT NULL THEN
+				alt_txt := btrim(alt_txt, E'() \t\r\n');
+				IF alt_txt <> '' THEN
+					cam_alt := alt_txt::double precision;
+					alt_ref := lower(btrim(coalesce(tags->>'EXIF_GPSAltitudeRef', '0')));
+					IF alt_ref IN ('1', '0x01') THEN
+						cam_alt := -abs(cam_alt);
+					END IF;
+					cam_alt := cam_alt / unit_m;
+				END IF;
+			END IF;
+		END IF;
+
+		IF cam_alt IS NULL AND dsm IS NOT NULL THEN
+			rel_alt := (tags->>'drone-dji:RelativeAltitude')::double precision;
+			IF rel_alt IS NOT NULL THEN
+				dsm_z := @extschema@.ST_Value(dsm, dsm_band, cam_xy);
+				IF dsm_z IS NOT NULL THEN
+					cam_alt := dsm_z + rel_alt / unit_m;
+				END IF;
+			END IF;
+		END IF;
+
+		IF cam_alt IS NULL THEN
+			RAISE EXCEPTION 'ST_CameraFromMetadata: metadata is missing camera altitude';
+		END IF;
+		alt_from_meta := true;
+	END IF;
+
+	IF alt_from_meta THEN
+		cam_alt := cam_alt + coalesce(altitude_offset, 0.0) / unit_m;
+	END IF;
+
+	/* Attitude: explicit overrides win; otherwise DJI XMP strictly precedes Pix4D Camera:* */
+	yaw_txt := coalesce(tags->>'drone-dji:GimbalYawDegree', tags->>'Camera:Yaw');
+	pitch_txt := tags->>'drone-dji:GimbalPitchDegree';
+	pix4d_pitch_txt := tags->>'Camera:Pitch';
+	roll_txt := coalesce(tags->>'drone-dji:GimbalRollDegree', tags->>'Camera:Roll');
+
+	IF yaw_override IS NOT NULL THEN
+		yaw_deg := yaw_override;
+	ELSE
+		IF yaw_txt IS NULL THEN
+			yaw_txt := tags->>'EXIF_GPSImgDirection';
+			IF yaw_txt IS NOT NULL THEN
+				yaw_txt := nullif(btrim(yaw_txt, E'() \t\r\n'), '');
+				IF yaw_txt IS NOT NULL THEN
+					IF upper(btrim(coalesce(tags->>'EXIF_GPSImgDirectionRef', 'T'))) = 'M' THEN
+						RAISE EXCEPTION 'ST_CameraFromMetadata: EXIF_GPSImgDirectionRef=M (magnetic north) is not supported; pass explicit grid yaw override';
+					END IF;
+				END IF;
+			END IF;
+		END IF;
+		IF yaw_txt IS NULL THEN
+			RAISE EXCEPTION 'ST_CameraFromMetadata: metadata is missing camera yaw/pitch angles';
+		END IF;
+		yaw_deg := yaw_txt::double precision;
+		yaw_from_meta := true;
+	END IF;
+
+	IF pitch_override IS NOT NULL THEN
+		pitch_deg := pitch_override;
+	ELSIF pitch_txt IS NOT NULL THEN
+		pitch_deg := pitch_txt::double precision;
+	ELSIF pix4d_pitch_txt IS NOT NULL THEN
+		/* Pix4D defines Camera:Pitch = 0 deg as straight-down nadir (-90 deg horizontal). */
+		pitch_deg := pix4d_pitch_txt::double precision - 90.0;
+	ELSE
+		RAISE EXCEPTION 'ST_CameraFromMetadata: metadata is missing camera yaw/pitch angles';
+	END IF;
+
+	IF roll_override IS NOT NULL THEN
+		roll_deg := roll_override;
+	ELSE
+		roll_deg := coalesce(roll_txt::double precision, 0.0);
+	END IF;
+
+	IF rast IS NOT NULL THEN
+		src_w := @extschema@.ST_Width(rast);
+		src_h := @extschema@.ST_Height(rast);
+	END IF;
+	orient_txt := btrim(tags->>'EXIF_Orientation');
+	/* HEIC pre-rotation guard: decoders (e.g. libheif/GDAL) often apply
+	 * transposing EXIF_Orientation values 5..8 to the decoded pixel buffer
+	 * while leaving the original EXIF tag intact. For rectangular images,
+	 * swapped dimensions (src_w == EXIF_PixelYDimension and src_h ==
+	 * EXIF_PixelXDimension) prove pre-rotation already happened; resetting to
+	 * '1' prevents double-rotating roll by +/-90 deg or flipping X. */
+	IF orient_txt IN ('5', '6', '7', '8') AND src_w IS NOT NULL AND src_h IS NOT NULL AND src_w <> src_h
+		AND src_w::text = ltrim(btrim(tags->>'EXIF_PixelYDimension', E'() \t\r\n'), '0')
+		AND src_h::text = ltrim(btrim(tags->>'EXIF_PixelXDimension', E'() \t\r\n'), '0') THEN
+		orient_txt := '1';
+	END IF;
+	roll_deg := roll_deg + CASE
+		WHEN orient_txt IN ('3', '4') THEN 180.0
+		WHEN orient_txt IN ('6', '7') THEN 90.0
+		WHEN orient_txt IN ('5', '8') THEN -90.0
+		ELSE 0.0
+	END;
+	flip_x := coalesce(orient_txt IN ('2', '4', '5', '7'), false);
+
+	/* Project true-north compass heading directly via geodesic step so both
+	 * conformal and nonconformal CRSs (e.g. EPSG:6933) get exact grid yaw.
+	 * Step backward when the forward geodesic crosses the antimeridian so
+	 * projections with a +/-180 deg seam preserve the true heading sign.
+	 * At exact +/-180 deg where both steps normalize to the opposite sign,
+	 * re-project the camera reference onto that meridian sign. */
+	IF dsm IS NOT NULL AND yaw_from_meta AND has_geog_pos AND abs(cam_lat) < 89.9999 THEN
+		IF cam_lon > 180.0 OR cam_lon < -180.0 THEN
+			norm_lon := cam_lon - 360.0 * floor((cam_lon + 180.0) / 360.0);
+		ELSE
+			norm_lon := cam_lon;
+		END IF;
+		step_sign := 1.0;
+		cam_ref_xy := cam_xy;
+		p_geo := @extschema@.ST_SetSRID(
+			@extschema@.ST_Project(
+				@extschema@.ST_SetSRID(@extschema@.ST_MakePoint(norm_lon, cam_lat), 4326)::@extschema@.geography,
+				10.0,
+				radians(yaw_deg)
+			)::@extschema@.geometry,
+			4326
+		);
+		IF abs(@extschema@.ST_X(p_geo) - norm_lon) > 180.0 THEN
+			p_back := @extschema@.ST_SetSRID(
+				@extschema@.ST_Project(
+					@extschema@.ST_SetSRID(@extschema@.ST_MakePoint(norm_lon, cam_lat), 4326)::@extschema@.geography,
+					10.0,
+					radians(yaw_deg) + pi()
+				)::@extschema@.geometry,
+				4326
+			);
+			IF abs(@extschema@.ST_X(p_back) - norm_lon) <= 180.0 THEN
+				p_geo := p_back;
+				step_sign := -1.0;
+			ELSE
+				cam_ref_xy := @extschema@.ST_Transform(
+					@extschema@.ST_SetSRID(@extschema@.ST_MakePoint(-norm_lon, cam_lat), 4326),
+					dsm_srid
+				);
+			END IF;
+		END IF;
+		p_north := @extschema@.ST_Transform(p_geo, dsm_srid);
+		yaw_deg := degrees(atan2(
+			step_sign * (@extschema@.ST_X(p_north) - @extschema@.ST_X(cam_ref_xy)),
+			step_sign * (@extschema@.ST_Y(p_north) - @extschema@.ST_Y(cam_ref_xy))
+		));
+	END IF;
+
+	/* Focal length in pixels */
+	f_px := (tags->>'drone-dji:CalibratedFocalLength')::double precision;
+
+	IF f_px IS NULL THEN
+		f_mm := nullif(btrim(tags->>'EXIF_FocalLength', E'() \t\r\n'), '')::double precision;
+		fp_res := nullif(btrim(tags->>'EXIF_FocalPlaneXResolution', E'() \t\r\n'), '')::double precision;
+		fp_unit := btrim(tags->>'EXIF_FocalPlaneResolutionUnit');
+		IF f_mm IS NOT NULL AND fp_res IS NOT NULL THEN
+			unit_mm := CASE fp_unit
+				WHEN '2' THEN 25.4
+				WHEN '3' THEN 10.0
+				WHEN '4' THEN 1.0
+				WHEN '5' THEN 0.001
+				ELSE NULL
+			END;
+			IF unit_mm IS NOT NULL THEN
+				f_px := f_mm * fp_res / unit_mm;
+			END IF;
+		END IF;
+	END IF;
+
+	IF f_px IS NULL AND rast IS NOT NULL THEN
+		f35 := nullif(btrim(tags->>'EXIF_FocalLengthIn35mmFilm', E'() \t\r\n'), '')::double precision;
+		IF f35 IS NOT NULL THEN
+			/* Orientation-invariant CIPA 35mm-equivalent diagonal conversion. */
+			f_px := sqrt(src_w::double precision * src_w + src_h::double precision * src_h)
+				* (f35 / sqrt(36.0 * 36.0 + 24.0 * 24.0));
+		END IF;
+	END IF;
+
+	camera_pos := @extschema@.ST_SetSRID(
+		@extschema@.ST_MakePoint(@extschema@.ST_X(cam_xy), @extschema@.ST_Y(cam_xy), cam_alt),
+		out_srid
+	);
+	yaw := yaw_deg;
+	pitch := pitch_deg;
+	roll := roll_deg;
+	focal_length := f_px;
+	RETURN;
+END;
+$$ LANGUAGE 'plpgsql' IMMUTABLE PARALLEL RESTRICTED _COST_MEDIUM;
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION st_orthorectify(
+	rast @extschema@.raster,
+	dsm @extschema@.raster,
+	metadata jsonb,
+	max_pixel_size double precision DEFAULT 10.0,
+	pixel_size double precision DEFAULT NULL,
+	algorithm text DEFAULT 'bilinear',
+	dsm_band integer DEFAULT 1,
+	check_occlusion boolean DEFAULT true,
+	altitude_offset double precision DEFAULT 0.0,
+	include_quality_bands boolean DEFAULT false,
+	yaw double precision DEFAULT NULL,
+	pitch double precision DEFAULT NULL,
+	roll double precision DEFAULT NULL,
+	camera_pos @extschema@.geometry DEFAULT NULL
+)
+	RETURNS @extschema@.raster
+	AS $$
+DECLARE
+	cam_pt @extschema@.geometry;
+	yaw_deg double precision;
+	pitch_deg double precision;
+	roll_deg double precision;
+	f_px double precision;
+	do_flip_x boolean;
+BEGIN
+	IF rast IS NULL OR dsm IS NULL OR metadata IS NULL THEN
+		RETURN NULL;
+	END IF;
+
+	BEGIN
+		SELECT c.camera_pos, c.yaw, c.pitch, c.roll, c.focal_length, c.flip_x
+		INTO cam_pt, yaw_deg, pitch_deg, roll_deg, f_px, do_flip_x
+		FROM @extschema@.ST_CameraFromMetadata(
+			metadata, rast, dsm, dsm_band, altitude_offset,
+			yaw, pitch, roll, camera_pos
+		) AS c;
+	EXCEPTION WHEN raise_exception THEN
+		IF SQLERRM LIKE 'ST_CameraFromMetadata:%' THEN
+			RAISE EXCEPTION 'ST_Orthorectify:%', substr(SQLERRM, length('ST_CameraFromMetadata:') + 1);
+		END IF;
+		RAISE;
+	END;
+
+	IF f_px IS NULL OR f_px <= 0.0 THEN
+		RAISE EXCEPTION 'ST_Orthorectify: metadata is missing usable focal length';
+	END IF;
+
+	RETURN @extschema@._st_orthorectify(
+		rast, dsm, cam_pt, yaw_deg, pitch_deg, f_px, roll_deg,
+		max_pixel_size, pixel_size, algorithm, dsm_band, check_occlusion,
+		include_quality_bands, do_flip_x
+	);
+END;
+$$ LANGUAGE 'plpgsql' IMMUTABLE PARALLEL RESTRICTED _COST_HIGH;
+
+-----------------------------------------------------------------------
 -- ST_TPI
 -----------------------------------------------------------------------
 
