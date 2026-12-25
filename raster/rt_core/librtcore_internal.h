@@ -55,6 +55,8 @@ bool rt_band_write_masked(rt_band dst,
 			  bool all_nodata,
 			  bool *nodata_exhausted);
 
+bool rt_band_find_masked_nodata_checked(rt_band band, const uint8_t *selected, double *nodata, bool *exhausted);
+
 void *rt_register_cleanup(void *state, size_t size, void (*cleanup)(void *));
 
 typedef struct rt_gdal_cleanup_node rt_gdal_cleanup_node;

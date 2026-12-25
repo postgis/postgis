@@ -12354,21 +12354,52 @@ CROSS JOIN LATERAL (VALUES
                         <literal>'over'</literal> (Porter-Duff source-over),
                         <literal>'multiply'</literal>, <literal>'screen'</literal>,
                         <literal>'overlay'</literal>, <literal>'soft_light'</literal> (W3C SVG 1.2
-                        formulas on normalized band values), or <literal>'add'</literal>.
+                        formulas on normalized band values), <literal>'add'</literal>,
+                        <literal>'min_band'</literal>, or <literal>'max_band'</literal>.
                         <varname>opacity</varname> (default <literal>1.0</literal>) scales layer
                         alpha within <literal>[0.0, 1.0]</literal>.
+                    </para>
+                    <para>
+                        The quality-guided seam modes <literal>'min_band'</literal> and
+                        <literal>'max_band'</literal> treat the last band of each multi-band input
+                        raster as a per-pixel score (requires at least 2 bands: one or more data
+                        bands plus a trailing score band; when a source layer also carries an extra
+                        alpha band, <literal>src_nbands = dst_nbands + 1</literal>, the score band
+                        remains penultimate and the extra trailing band supplies layer alpha). At
+                        each pixel, <literal>'min_band'</literal> selects the layer with the smaller
+                        valid (non-NODATA, finite) score for best-GSD mosaicking, while
+                        <literal>'max_band'</literal> selects the layer with the larger valid score
+                        for best-clarity, confidence, or solar-elevation mosaicking. Score bands
+                        must share the same pixel type, widen losslessly between supported integer
+                        types (<literal>1BB</literal>/<literal>2BUI</literal>/<literal>4BUI</literal>/<literal>8BUI</literal>/<literal>8BSI</literal>
+                        into wider integer types with enough range such as
+                        <literal>16BSI</literal>, and
+                        <literal>16BUI</literal>/<literal>16BSI</literal> into
+                        <literal>32BSI</literal> or <literal>32BUI</literal> for
+                        <literal>16BUI</literal>; unsigned-to-signed widening requires strictly
+                        more bits and signed-to-unsigned is rejected), or write into
+                        <literal>64BF</literal> (float-to-float widening such as
+                        <literal>16BF</literal> into <literal>32BF</literal> is not accepted) so
+                        the winning score is stored without rounding;
+                        NODATA or non-finite scores (and all-NODATA data pixels) never overwrite
+                        valid pixels.
                     </para>
                     <para>
                         When <varname>feather</varname> (default <literal>0.0</literal>) is positive,
                         an exact 2D Euclidean distance transform over each source layer's valid
                         pixel mask smoothly attenuates alpha over <varname>feather</varname> pixels
-                        from the layer boundary and interior NODATA holes.
+                        from the layer boundary and interior NODATA holes. For
+                        <literal>'min_band'</literal> and <literal>'max_band'</literal>, feathering
+                        computes distance from the winning seamline so data bands blend smoothly
+                        across the transition without blurring interior pixels or outer canvas
+                        edges.
                     </para>
                     <para>
                         Input layers must share alignment and SRID. Supported band mappings from
                         each source layer onto the base canvas are 1-to-1
                         (<literal>src_nbands = dst_nbands</literal>), single-band broadcast
-                        (<literal>src_nbands = 1</literal>), and per-pixel alpha channel
+                        (<literal>src_nbands = 1</literal>, excluding <literal>'min_band'</literal>
+                        and <literal>'max_band'</literal>), and per-pixel alpha channel
                         (<literal>src_nbands = dst_nbands + 1</literal>, where the trailing band
                         is normalized by its pixel type range and multiplied by
                         <varname>opacity</varname> and feather weight). Source NODATA pixels leave
@@ -12379,6 +12410,7 @@ CROSS JOIN LATERAL (VALUES
                     </para>
 
                     <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+                    <para role="enhanced" conformance="3.8.0">Enhanced: 3.8.0 Added <literal>'min_band'</literal> and <literal>'max_band'</literal> quality-guided seam compositing modes.</para>
                 </refsection>
 
                 <refsection>
@@ -12415,6 +12447,71 @@ ORDER BY ord;]]></programlisting>
  Hard seam (ST_Union)            | PNG image, 400 x 300 pixels
  Feathered 2.5 px (ST_Composite) | PNG image, 400 x 300 pixels
 (2 rows)</screen>
+
+                    <para>Mosaic an oblique airplane-window photograph (<literal>batumi_window_photo.tif</literal>) dehazed with <xref linkend="RT_ST_Dehaze"/> and orthorectified live onto <literal>batumi_gebco.tif</literal> with <xref linkend="RT_ST_Orthorectify"/> (band 4 = <literal>gsd_perp_m</literal>, <literal>32BF</literal>, <literal>1.7–9.1 m/px</literal>) over a gamma-stretched Copernicus Sentinel-2 L2A base (<literal>72 m/px</literal>) using <literal>'min_band'</literal>, comparing a hard seam (<literal>feather = 0.0</literal>) against an 8-pixel feathered seamline (<literal>feather = 8.0</literal>) that smoothly blends the trapezoid edges and terrain-occlusion holes into the satellite surround.</para>
+                    <programlisting language="sql"><![CDATA[WITH dehazed AS MATERIALIZED (
+    SELECT ST_Dehaze(:visual_fixture_batumi_window_photo) AS rast
+), ortho AS MATERIALIZED (
+    SELECT ST_Band(
+        ST_Orthorectify(
+            d.rast,
+            :visual_fixture_batumi_gebco,
+            ST_SetSRID(ST_MakePoint(733136.898, 4639742.404, 3090.733), 32637),
+            342.84, -27.2644, 2253.1837, -3.8429,
+            80.0, 72.0, 'bilinear', 1, true, true
+        ),
+        ARRAY[1, 2, 3, 4]
+    ) AS r
+    FROM dehazed d
+), s2_crop AS MATERIALIZED (
+    SELECT ST_MapAlgebra(
+        ARRAY[ST_Clip(:visual_fixture_batumi_sentinel2_rgb,
+                      ST_Expand(ST_Envelope(o.r), 20 * 72), true)],
+        '8BUI',
+        ARRAY[
+            'CASE WHEN [rast1.1] IS NOT NULL THEN GREATEST(1, LEAST(255, round(power([rast1.1] / 255.0, 0.58) * 255))) ELSE NULL END',
+            'CASE WHEN [rast1.2] IS NOT NULL THEN GREATEST(1, LEAST(255, round(power([rast1.2] / 255.0, 0.58) * 255))) ELSE NULL END',
+            'CASE WHEN [rast1.3] IS NOT NULL THEN GREATEST(1, LEAST(255, round(power([rast1.3] / 255.0, 0.58) * 255))) ELSE NULL END'
+        ],
+        ARRAY[0]
+    ) AS r
+    FROM ortho o
+), s2_scored AS MATERIALIZED (
+    SELECT ST_AddBand(r, 4, '32BF', 72.0, -1) AS r FROM s2_crop
+), layers AS MATERIALIZED (
+    SELECT 1 AS z, r FROM s2_scored
+    UNION ALL
+    SELECT 2 AS z, r FROM ortho
+)
+SELECT ST_AsPNG((SELECT r FROM s2_crop)) AS "Sentinel-2 base (72 m/px)",
+       ST_AsPNG((SELECT ST_Band(ST_Composite(r, 'min_band', 1.0, 0.0 ORDER BY z), ARRAY[1,2,3]) FROM layers)) AS "Hard min_band (feather=0)",
+       ST_AsPNG((SELECT ST_Band(ST_Composite(r, 'min_band', 1.0, 8.0 ORDER BY z), ARRAY[1,2,3]) FROM layers)) AS "Feathered min_band (feather=8)";]]></programlisting>
+                    <screen xml:id="visual-st-composite-score-modes" role="visual-primary">PNG image, 181 x 294 pixels | PNG image, 181 x 294 pixels | PNG image, 181 x 294 pixels</screen>
+
+                    <para>Select the higher-confidence observation per pixel with <literal>'max_band'</literal>; <literal>NODATA</literal> (<literal>-1</literal>) and <literal>NaN</literal> scores never overwrite valid data.</para>
+                    <programlisting language="sql">WITH layers(z, rast) AS (
+    VALUES
+        (1, ST_SetValue(
+                ST_AddBand(
+                    ST_MakeEmptyRaster(4, 1, 0, 0, 1, -1, 0, 0, 0),
+                    ARRAY[ROW(1, '64BF', 100, -1), ROW(2, '64BF', 0.4, -1)]::addbandarg[]
+                ), 2, 3, 1, -1)),
+        (2, ST_SetValue(
+                ST_SetValue(
+                    ST_AddBand(
+                        ST_MakeEmptyRaster(4, 1, 0, 0, 1, -1, 0, 0, 0),
+                        ARRAY[ROW(1, '64BF', 200, -1), ROW(2, '64BF', 0.9, -1)]::addbandarg[]
+                    ), 2, 2, 1, 0.2),
+                2, 4, 1, 'NaN'::float8))
+), comp AS (
+    SELECT ST_Composite(rast, 'max_band' ORDER BY z) AS rast FROM layers
+)
+SELECT ST_DumpValues(rast, 1, false) AS values,
+       ST_DumpValues(rast, 2, false) AS scores
+FROM comp;</programlisting>
+<screen role="text-primary">       values        |       scores
+---------------------+---------------------
+ {{200,100,200,100}} | {{0.9,0.4,0.9,0.4}}</screen>
 
                     <para>Composite an overlapping layer over a base raster at 50% opacity using <literal>ORDER BY</literal>.</para>
                     <programlisting language="sql">WITH layers(z, rast) AS (

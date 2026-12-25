@@ -825,7 +825,8 @@ _rti_find_unused_nodata(rt_band band,
 			const uint8_t *missing,
 			const uint8_t *selected,
 			size_t candidate_count,
-			double *sentinel)
+			double *sentinel,
+			bool *exhausted)
 {
 	rt_pixtype pixtype = rt_band_get_pixtype(band);
 	double minimum = rt_pixtype_get_min_value(pixtype);
@@ -836,6 +837,8 @@ _rti_find_unused_nodata(rt_band band,
 	size_t limit = wide_mask ? RT_MASK_GROUP_COUNT : SIZE_MAX;
 
 	*sentinel = minimum;
+	if (exhausted)
+		*exhausted = false;
 	switch (pixtype)
 	{
 	case PT_1BB:
@@ -925,7 +928,24 @@ _rti_find_unused_nodata(rt_band band,
 		*sentinel = NAN;
 		return true;
 	}
+	if (exhausted)
+		*exhausted = true;
 	return false;
+}
+
+bool
+rt_band_find_masked_nodata_checked(rt_band band, const uint8_t *selected, double *nodata, bool *exhausted)
+{
+	size_t count;
+
+	if (exhausted)
+		*exhausted = false;
+	if (!band || !selected || !nodata)
+		return false;
+	count = (size_t)rt_band_get_width(band) * rt_band_get_height(band);
+	if (!count)
+		return false;
+	return _rti_find_unused_nodata(band, NULL, selected, count, nodata, exhausted);
 }
 
 bool
@@ -934,7 +954,7 @@ rt_band_find_masked_nodata(rt_band band, const uint8_t *selected, double *nodata
 	size_t count = (size_t)rt_band_get_width(band) * rt_band_get_height(band);
 	if (!count || !selected)
 		return false;
-	return _rti_find_unused_nodata(band, NULL, selected, count, nodata);
+	return _rti_find_unused_nodata(band, NULL, selected, count, nodata, NULL);
 }
 
 bool
@@ -948,7 +968,7 @@ rt_band_find_unused_nodata(rt_band band, double *nodata)
 	count = (size_t)rt_band_get_width(band) * rt_band_get_height(band);
 	if (!count)
 		return false;
-	return _rti_find_unused_nodata(band, NULL, NULL, count + 1, nodata);
+	return _rti_find_unused_nodata(band, NULL, NULL, count + 1, nodata, NULL);
 }
 
 static bool
@@ -961,7 +981,7 @@ _rti_materialize_dynamic_nodata(const uint8_t *missing,
 	double output_nodata = rt_band_get_min_value(rtnband);
 	if (dynamic_nodata_count < output_pixel_count &&
 	    !_rti_find_unused_nodata(
-		rtnband, missing, NULL, output_pixel_count - dynamic_nodata_count + 1, &output_nodata))
+		rtnband, missing, NULL, output_pixel_count - dynamic_nodata_count + 1, &output_nodata, NULL))
 	{
 		rterror_func("rt_raster_iterator", "No unused pixel value is available for output NODATA");
 		return false;

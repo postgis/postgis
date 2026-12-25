@@ -2122,13 +2122,16 @@ typedef enum
 	RT_BLEND_SCREEN,
 	RT_BLEND_OVERLAY,
 	RT_BLEND_SOFT_LIGHT,
-	RT_BLEND_ADD
+	RT_BLEND_ADD,
+	RT_BLEND_MIN_BAND,
+	RT_BLEND_MAX_BAND
 } rt_blend_mode;
 
 /**
  * Parse a blend mode name (case-insensitive) into an rt_blend_mode value.
  *
- * Supported names: 'over', 'multiply', 'screen', 'overlay', 'soft_light', 'add'.
+ * Supported names: 'over', 'multiply', 'screen', 'overlay', 'soft_light', 'add',
+ * 'min_band', 'max_band'.
  *
  * @param str  : NUL-terminated blend mode name
  * @param mode : output parameter receiving parsed blend mode
@@ -2136,6 +2139,28 @@ typedef enum
  * @return true on success, false if str or mode is NULL or name is unknown
  */
 bool rt_blend_mode_from_string(const char *str, rt_blend_mode *mode);
+
+/**
+ * Allocate and initialize per-band validity masks (1 = valid pixel,
+ * 0 = empty/NODATA) from rast so multi-layer compositing tracks validity
+ * without mutating band pixel types or colliding with NODATA sentinels.
+ *
+ * @param rast            : source canvas raster
+ * @param valid_masks_out : receives array of numBands masks (each w * h bytes)
+ *
+ * @return true on success, false after raising an error via rterror()
+ */
+bool rt_raster_composite_init_valid_masks(rt_raster rast, uint8_t ***valid_masks_out);
+
+/**
+ * Free an array of per-band validity masks returned by
+ * rt_raster_composite_init_valid_masks() or
+ * rt_raster_composite_expand_masked().
+ *
+ * @param valid_masks : mask array (may be NULL)
+ * @param nbands      : number of bands
+ */
+void rt_raster_composite_free_valid_masks(uint8_t **valid_masks, uint16_t nbands);
 
 /**
  * Expand dst raster to the union grid extent of dst and src if src extends
@@ -2152,14 +2177,36 @@ bool rt_blend_mode_from_string(const char *str, rt_blend_mode *mode);
 bool rt_raster_composite_expand(rt_raster dst, rt_raster src, rt_raster *out_rast);
 
 /**
+ * Expand dst raster and its per-band validity masks to the union grid extent
+ * of dst and src without promoting pixel types or synthesizing in-band NODATA
+ * sentinels during accumulation.
+ *
+ * @param dst           : current canvas raster
+ * @param src           : incoming aligned layer raster
+ * @param valid_masks   : current per-band validity masks (length dst nbands)
+ * @param out_rast      : receives dst (unchanged) or newly allocated union raster
+ * @param new_valid_out : receives valid_masks (unchanged) or newly allocated
+ *                        union validity masks
+ *
+ * @return true on success, false after raising an error via rterror()
+ */
+bool rt_raster_composite_expand_masked(rt_raster dst,
+				       rt_raster src,
+				       uint8_t *const *valid_masks,
+				       rt_raster *out_rast,
+				       uint8_t ***new_valid_out);
+
+/**
  * Composite src raster onto aligned dst raster in place over their pixel
  * intersection using the specified blend mode, opacity, and edge feathering.
  *
  * @param dst     : target raster modified in place
  * @param src     : source layer raster (same alignment and SRID as dst)
- * @param mode    : Porter-Duff / W3C blend mode
+ * @param mode    : Porter-Duff / W3C blend mode, or quality-guided seam mode
+ *                  (RT_BLEND_MIN_BAND / RT_BLEND_MAX_BAND) using the last band
+ *                  as a per-pixel score (requires at least 2 bands)
  * @param opacity : layer opacity in [0.0, 1.0]
- * @param feather : distance-transform edge feather width in pixels (>= 0.0)
+ * @param feather : distance-transform edge/seam feather width in pixels (>= 0.0)
  *
  * @return true on success (including empty, 0-band, or disjoint rasters),
  *   false after raising an error via rterror()
@@ -2198,6 +2245,44 @@ rt_raster rt_raster_dehaze(rt_raster src,
 			   int32_t radius,
 			   rt_raster range_rast,
 			   int32_t range_band);
+
+/**
+ * Composite src raster onto aligned dst raster in place using explicit
+ * per-band destination validity masks so valid pixels never collide with
+ * declared or synthesized NODATA values during accumulation.
+ *
+ * @param dst             : target raster modified in place
+ * @param src             : source layer raster (same alignment and SRID as dst)
+ * @param mode            : blend mode or quality-guided seam mode
+ * @param opacity         : layer opacity in [0.0, 1.0]
+ * @param feather         : distance-transform edge/seam feather width (>= 0.0)
+ * @param dst_valid_masks : per-band validity masks (length dst nbands), updated
+ *                          in place for written pixels
+ *
+ * @return true on success, false after raising an error via rterror()
+ */
+bool rt_raster_composite_masked(rt_raster dst,
+				rt_raster src,
+				rt_blend_mode mode,
+				double opacity,
+				double feather,
+				uint8_t *const *dst_valid_masks);
+
+/**
+ * Materialize per-band NODATA sentinels onto rast from valid_masks without
+ * destroying rast's validity invariants across repeated window-aggregate calls.
+ * When any band requires metadata changes or promotion (only if gaps remain and
+ * every representable value in the band's domain is occupied), returns a newly
+ * allocated raster in *out_rast; otherwise fills gap cells in place and sets
+ * *out_rast = rast.
+ *
+ * @param rast        : accumulated canvas raster
+ * @param valid_masks : per-band validity masks (length rast nbands)
+ * @param out_rast    : receives rast or a newly allocated finalized raster
+ *
+ * @return true on success, false after raising an error via rterror()
+ */
+bool rt_raster_composite_finalize_masked(rt_raster rast, uint8_t *const *valid_masks, rt_raster *out_rast);
 
 /**
  * Burn and alpha-blend a WKB geometry across the first nvals bands of rast in place.

@@ -40,6 +40,8 @@ typedef struct rtpg_composite_agg_state_t {
 	rt_raster rast;
 	rt_pgraster *empty_pgrast;
 	rt_raster empty_rast;
+	uint8_t **valid_masks;
+	uint16_t nbands;
 } *rtpg_composite_agg_state;
 
 static void
@@ -63,7 +65,8 @@ rtpg_composite_parse_params(FunctionCallInfo fcinfo,
 			pfree(mode_str);
 			elog(ERROR,
 			     "ST_Composite: Unknown blend mode '%s' "
-			     "(expected 'over', 'multiply', 'screen', 'overlay', 'soft_light', or 'add')",
+			     "(expected 'over', 'multiply', 'screen', 'overlay', 'soft_light', "
+			     "'add', 'min_band', or 'max_band')",
 			     bad);
 		}
 		pfree(mode_str);
@@ -173,6 +176,20 @@ RASTER_composite_transfn(PG_FUNCTION_ARGS)
 			}
 		}
 
+		/*
+		 * Reject 1-band base canvases up front: min_band/max_band treat
+		 * the trailing band as the per-pixel score, so at least one
+		 * data band must precede it.
+		 */
+		if ((mode == RT_BLEND_MIN_BAND || mode == RT_BLEND_MAX_BAND) && rt_raster_get_num_bands(src) < 2)
+		{
+			rt_raster_destroy_with_bands(src);
+			pfree(agg_copy);
+			elog(ERROR,
+			     "ST_Composite: Blend mode '%s' requires at least 2 bands (data band(s) and score band)",
+			     mode == RT_BLEND_MIN_BAND ? "min_band" : "max_band");
+		}
+
 		if (state->empty_rast)
 		{
 			rt_raster_destroy_with_bands(state->empty_rast);
@@ -186,6 +203,19 @@ RASTER_composite_transfn(PG_FUNCTION_ARGS)
 
 		state->pgrast = agg_copy;
 		state->rast = src;
+		state->nbands = rt_raster_get_num_bands(src);
+		oldcontext = MemoryContextSwitchTo(aggcontext);
+		if (!rt_raster_composite_init_valid_masks(src, &state->valid_masks))
+		{
+			MemoryContextSwitchTo(oldcontext);
+			rt_raster_destroy_with_bands(src);
+			pfree(agg_copy);
+			state->pgrast = NULL;
+			state->rast = NULL;
+			state->nbands = 0;
+			elog(ERROR, "ST_Composite: Could not initialize validity masks");
+		}
+		MemoryContextSwitchTo(oldcontext);
 
 		PG_RETURN_POINTER(state);
 	}
@@ -194,6 +224,7 @@ RASTER_composite_transfn(PG_FUNCTION_ARGS)
 		rt_pgraster *pgsrc = (rt_pgraster *)PG_DETOAST_DATUM(PG_GETARG_DATUM(1));
 		rt_raster src = rt_raster_deserialize(pgsrc, FALSE);
 		rt_raster expanded = state->rast;
+		uint8_t **new_valid = state->valid_masks;
 		bool ok;
 
 		if (!src)
@@ -210,7 +241,7 @@ RASTER_composite_transfn(PG_FUNCTION_ARGS)
 		}
 
 		oldcontext = MemoryContextSwitchTo(aggcontext);
-		ok = rt_raster_composite_expand(state->rast, src, &expanded);
+		ok = rt_raster_composite_expand_masked(state->rast, src, state->valid_masks, &expanded, &new_valid);
 		MemoryContextSwitchTo(oldcontext);
 		if (!ok)
 		{
@@ -229,8 +260,13 @@ RASTER_composite_transfn(PG_FUNCTION_ARGS)
 			}
 			state->rast = expanded;
 		}
+		if (new_valid != state->valid_masks)
+		{
+			rt_raster_composite_free_valid_masks(state->valid_masks, state->nbands);
+			state->valid_masks = new_valid;
+		}
 
-		ok = rt_raster_composite(state->rast, src, mode, opacity, feather);
+		ok = rt_raster_composite_masked(state->rast, src, mode, opacity, feather, state->valid_masks);
 		rt_raster_destroy_with_bands(src);
 		PG_FREE_IF_COPY(pgsrc, 1);
 		if (!ok)
@@ -258,12 +294,22 @@ RASTER_composite_finalfn(PG_FUNCTION_ARGS)
 	if (!state)
 		PG_RETURN_NULL();
 
-	out = state->rast ? state->rast : state->empty_rast;
+	if (state->rast && state->valid_masks)
+	{
+		if (!rt_raster_composite_finalize_masked(state->rast, state->valid_masks, &out))
+			elog(ERROR, "ST_Composite: Could not finalize composite raster");
+	}
+	else
+	{
+		out = state->rast ? state->rast : state->empty_rast;
+	}
 	if (!out)
 		PG_RETURN_NULL();
 
 	/* Do not destroy state->rast; aggcontext reset owns it across window calls. */
 	pgrtn = rt_raster_serialize(out);
+	if (out != state->rast && out != state->empty_rast)
+		rt_raster_destroy_with_bands(out);
 	if (!pgrtn)
 		PG_RETURN_NULL();
 
