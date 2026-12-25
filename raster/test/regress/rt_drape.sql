@@ -37,9 +37,14 @@ WITH r AS (
     ARRAY[ARRAY[10.0::float8, 50.0::float8], ARRAY[40.0::float8, 20.0::float8]]
   ) AS rast
 )
+-- Snap non-degenerate lines to 1e-12 so ±1 ULP FMA drift at grid crossings prints as 0.
 SELECT label,
-       ST_AsText(ST_Drape(g::geometry, rast)) AS bil,
-       ST_AsText(ST_Drape(g::geometry, rast, 1, 'nearest')) AS nr,
+       CASE WHEN label = 'vertical'
+            THEN ST_AsText(ST_Drape(g::geometry, rast))
+            ELSE ST_AsText(ST_SnapToGrid(ST_Drape(g::geometry, rast), 1e-12)) END AS bil,
+       CASE WHEN label = 'vertical'
+            THEN ST_AsText(ST_Drape(g::geometry, rast, 1, 'nearest'))
+            ELSE ST_AsText(ST_SnapToGrid(ST_Drape(g::geometry, rast, 1, 'nearest'), 1e-12)) END AS nr,
        ST_AsEWKB(ST_Drape(g::geometry, rast)) =
        ST_AsEWKB(ST_Reverse(ST_Drape(ST_Reverse(g::geometry), rast))) AS rev_bil,
        ST_AsEWKB(ST_Drape(g::geometry, rast, 1, 'nearest')) =
@@ -67,7 +72,7 @@ WITH r AS (
     ARRAY[ARRAY[10.0::float8, -999.0::float8, 30.0::float8]]
   ) AS rast
 )
-SELECT 'nodata gap bil', ST_AsText(ST_Drape('SRID=4326;LINESTRING Z(-1 0.5 7,4 0.5 17)'::geometry, rast)) FROM r;
+SELECT 'nodata gap bil', ST_AsText(ST_SnapToGrid(ST_Drape('SRID=4326;LINESTRING Z(-1 0.5 7,4 0.5 17)'::geometry, rast), 1e-12)) FROM r;
 WITH r AS (
   SELECT ST_SetValues(
     ST_AddBand(
@@ -78,7 +83,7 @@ WITH r AS (
     ARRAY[ARRAY[10.0::float8, -999.0::float8, 30.0::float8]]
   ) AS rast
 )
-SELECT 'nodata gap nr', ST_AsText(ST_Drape('SRID=4326;LINESTRING Z(-1 0.5 5,4 0.5 15)'::geometry, rast, 1, 'nearest')) FROM r;
+SELECT 'nodata gap nr', ST_AsText(ST_SnapToGrid(ST_Drape('SRID=4326;LINESTRING Z(-1 0.5 5,4 0.5 15)'::geometry, rast, 1, 'nearest'), 1e-12)) FROM r;
 WITH r AS (
   SELECT ST_SetValues(
     ST_AddBand(
@@ -148,8 +153,8 @@ WITH r AS (
     2, 1, 1, ARRAY[ARRAY[100.0::float8, 500.0::float8], ARRAY[400.0::float8, 200.0::float8]]
   ) AS rast
 )
-SELECT 'dim m', ST_AsText(ST_Drape('LINESTRING(-1 1,3 1)'::geometry, rast, 1, 'bilinear', 'm')) FROM r
+SELECT 'dim m', ST_AsText(ST_SnapToGrid(ST_Drape('LINESTRING(-1 1,3 1)'::geometry, rast, 1, 'bilinear', 'm'), 1e-12)) FROM r
 UNION ALL
-SELECT 'dim M keep z', ST_AsText(ST_Drape('LINESTRING Z(-1 1 7,3 1 15)'::geometry, rast, 1, 'bilinear', 'M')) FROM r
+SELECT 'dim M keep z', ST_AsText(ST_SnapToGrid(ST_Drape('LINESTRING Z(-1 1 7,3 1 15)'::geometry, rast, 1, 'bilinear', 'M'), 1e-12)) FROM r
 UNION ALL
-SELECT 'chain zm', ST_AsText(ST_Drape(ST_Drape('LINESTRING(-1 1,3 1)'::geometry, rast, 1, 'bilinear', 'z'), rast, 2, 'bilinear', 'm')) FROM r;
+SELECT 'chain zm', ST_AsText(ST_SnapToGrid(ST_Drape(ST_Drape('LINESTRING(-1 1,3 1)'::geometry, rast, 1, 'bilinear', 'z'), rast, 2, 'bilinear', 'm'), 1e-12)) FROM r;
