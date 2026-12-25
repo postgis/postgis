@@ -761,8 +761,11 @@ usage()
 	      "      Enabled automatically (32BF) for in-db imports when -B/-R/--no-hdr/--fast\n"
 	      "      are not given; non-HDR files stay in native pixel type unless mixed with\n"
 	      "      an HDR file. 16BUI outputs headroom-normalized 16-bit sRGB [0..65535].\n"
-	      "      Applies ST_Dequantize and Display P3 to linear sRGB conversion by default.\n"
-	      "      Explicit --hdr cannot be used with -R or -B.\n"));
+	      "      For HDR JPEGs built with libjpeg, decodes the base image with JPEG\n"
+	      "      DCT-POCS (unless --no-jpeg-pocs or --hdr-raw is set) before\n"
+	      "      linearization and gain-map reconstruction; falls back to GDAL +\n"
+	      "      ST_Dequantize otherwise and for HEIC. Applies Display P3 to linear\n"
+	      "      sRGB conversion by default. Explicit --hdr cannot be used with -R or -B.\n"));
 	printf(
 	    _("  --hdr-raw Disable ST_Dequantize and Display P3 conversion for --hdr (implies\n"
 	      "      --hdr=32BF if --hdr was not given). Preserves bit-exact spec\n"
@@ -889,7 +892,7 @@ usage()
 	      "      inputs and cannot be used with -R or -B.\n"));
 	printf(
 	    _("  --no-jpeg-pocs Disable default DCT-POCS decoding for JPEG inputs and\n"
-	      "      fall back to GDAL (8BUI).\n"));
+	      "      fall back to GDAL (8BUI, or ST_Dequantize for HDR JPEGs).\n"));
 	printf(
 	    _("  --fast Skip optional work and automatic enhancements for faster\n"
 	      "      passthrough loading: disables automatic HDR gain-map detection,\n"
@@ -1426,8 +1429,10 @@ open_input_raster(const RTLOADERCFG *config, int idx, char **metadata)
 
 	if (config->hdr_mode != RT_HDR_NONE)
 	{
-		source = rtloader_hdr_open_opts(
-		    config->rt_file[idx], config->hdr_mode, config->hdr_dequantize, config->hdr_p3_convert);
+		int use_pocs =
+		    (config->hdr_dequantize && !config->jpeg_pocs_disabled && rtloader_jpeg_pocs_have_libjpeg());
+		source = rtloader_hdr_open_ex(
+		    config->rt_file[idx], config->hdr_mode, config->hdr_dequantize, config->hdr_p3_convert, use_pocs);
 	}
 	else if (config->jpeg_pocs != RT_JPEG_POCS_NONE)
 	{

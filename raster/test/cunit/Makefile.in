@@ -126,7 +126,7 @@ rtloader_jpeg_pocs.o: $(srcdir)/../../loader/rtloader_jpeg_pocs.c $(srcdir)/../.
 cu_jpeg_pocs.o: cu_jpeg_pocs.c $(srcdir)/../../loader/rtloader_jpeg_pocs.h
 	$(CC) $(CFLAGS) $(LIBJPEG_CFLAGS) -c -o $@ $<
 
-../../loader/rtloader_hdr.o: $(srcdir)/../../loader/rtloader_hdr.c $(srcdir)/../../loader/rtloader_hdr.h
+../../loader/rtloader_hdr.o: $(srcdir)/../../loader/rtloader_hdr.c $(srcdir)/../../loader/rtloader_hdr.h $(srcdir)/../../loader/rtloader_jpeg_pocs.h
 	$(CC) $(CFLAGS) $(LIBHEIF_CFLAGS) -c -o $@ $<
 
 # Command to build each of the .o files

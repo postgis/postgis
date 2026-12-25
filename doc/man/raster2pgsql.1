@@ -77,18 +77,21 @@ imports without \fB\-B\fR, \fB\-R\fR, \fB\-\-no\-hdr\fR, or \fB\-\-fast\fR,
 gain-map detection is enabled automatically (targeting \fI32BF\fR): non-HDR
 inputs stay untouched in their native pixel type unless mixed with an HDR input
 in the same batch, in which case they are promoted to match. When both auto-HDR
-and \fB\-\-jpeg\-pocs\fR apply to a JPEG containing an HDR gain map, auto-HDR
-takes precedence. Bare \fB\-\-hdr\fR explicitly selects \fI32BF\fR (scene-linear
-float32, where SDR white is 1.0 and highlights preserve headroom above 1.0).
-\fI16BUI\fR outputs headroom-normalized 16-bit sRGB [0..65535] scaled by the
-inverse formula peak (accounting for offsets and maximum gain, or Apple
-headroom) so highlights do not clip. By default, 8-bit base planes are
-pre-processed with \fBrt_raster_dequantize()\fR (\fIST_Dequantize\fR) to
-reconstruct smooth 16-bit sub-code values before sRGB linearization, luminance
-guidance, and gain-map multiplication, and Display P3 primaries (HEIF CICP 12 or
-Display P3 / DCI-P3 D65 / SMPTE EG 432-1 ICC profiles) are converted to linear
-Rec.709/sRGB via the exact 3x3 matrix (signed out-of-gamut values are preserved
-in \fI32BF\fR and clamped to [0..65535] in \fI16BUI\fR). Gain maps are upsampled
+and \fB\-\-jpeg\-pocs\fR apply to a JPEG containing an HDR gain map, and
+\fBlibjpeg\fR is available without \fB\-\-no\-jpeg\-pocs\fR or
+\fB\-\-hdr\-raw\fR, the primary JPEG base image is decoded via exact
+DQT-constrained float DCT-POCS into continuous float32 values before sRGB
+linearization, luminance guidance, and gain-map reconstruction (skipping the
+redundant \fBrt_raster_dequantize()\fR pre-pass). Otherwise, and for HEIC
+inputs, 8-bit base planes fall back to GDAL decoding with
+\fBrt_raster_dequantize()\fR. Bare \fB\-\-hdr\fR explicitly selects \fI32BF\fR
+(scene-linear float32, where SDR white is 1.0 and highlights preserve headroom
+above 1.0). \fI16BUI\fR outputs headroom-normalized 16-bit sRGB [0..65535]
+scaled by the inverse formula peak (accounting for offsets and maximum gain, or
+Apple headroom) so highlights do not clip. By default, Display P3 primaries
+(HEIF CICP 12 or Display P3 / DCI-P3 D65 / SMPTE EG 432-1 ICC profiles) are
+converted to linear Rec.709/sRGB via the exact 3x3 matrix (signed out-of-gamut
+values are preserved in \fI32BF\fR and clamped to [0..65535] in \fI16BUI\fR). Gain maps are upsampled
 with joint edge-guided bilinear filtering using the base image luminance. Other
 unrecognized embedded ICC profiles emit a warning and are not color-managed;
 Apple gain maps use inverse Rec.709 transfer. Complex inputs are rejected.
@@ -350,7 +353,8 @@ build with \fB\-\-with\-libjpeg\fR and is incompatible with \fB\-R\fR and
 .TP
 \fB\-\-no\-jpeg\-pocs\fR
 Disable default DCT-POCS decoding for JPEG inputs and decode them via GDAL in
-their native pixel type (\fB8BUI\fR).
+their native pixel type (\fB8BUI\fR), or via GDAL with
+\fBrt_raster_dequantize()\fR for HDR JPEGs.
 .TP
 \fB\-\-fast\fR
 Skip optional work and automatic enhancements for faster passthrough loading.

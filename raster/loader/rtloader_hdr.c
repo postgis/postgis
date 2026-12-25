@@ -9,6 +9,7 @@
  **********************************************************************/
 
 #include "rtloader_hdr.h"
+#include "rtloader_jpeg_pocs.h"
 
 #include <ctype.h>
 #include <errno.h>
@@ -1986,8 +1987,32 @@ dequantize_u8_planes(const unsigned char *const *planes,
 }
 
 static double
+sample_linear_channel(const unsigned char *const *sdr_planes,
+		      const uint16_t *const *sdr_u16,
+		      const float *const *sdr_f32,
+		      uint32_t c,
+		      size_t pix,
+		      const double srgb_lut[256],
+		      const double *srgb_lut16)
+{
+	if (sdr_f32)
+	{
+		double v = (double)sdr_f32[c][pix];
+		if (!isfinite(v) || v < 0.0)
+			v = 0.0;
+		else if (v > 1.0)
+			v = 1.0;
+		return rtloader_hdr_srgb_to_linear(v);
+	}
+	if (sdr_u16 && srgb_lut16)
+		return srgb_lut16[sdr_u16[c][pix]];
+	return srgb_lut[sdr_planes[c][pix]];
+}
+
+static double
 pixel_linear_luma(const unsigned char *const *sdr_planes,
 		  const uint16_t *const *sdr_u16,
+		  const float *const *sdr_f32,
 		  uint32_t color_bands,
 		  size_t pix,
 		  const double srgb_lut[256],
@@ -1996,16 +2021,14 @@ pixel_linear_luma(const unsigned char *const *sdr_planes,
 {
 	if (color_bands == 3)
 	{
-		double r = (sdr_u16 && srgb_lut16) ? srgb_lut16[sdr_u16[0][pix]] : srgb_lut[sdr_planes[0][pix]];
-		double g = (sdr_u16 && srgb_lut16) ? srgb_lut16[sdr_u16[1][pix]] : srgb_lut[sdr_planes[1][pix]];
-		double b = (sdr_u16 && srgb_lut16) ? srgb_lut16[sdr_u16[2][pix]] : srgb_lut[sdr_planes[2][pix]];
+		double r = sample_linear_channel(sdr_planes, sdr_u16, sdr_f32, 0, pix, srgb_lut, srgb_lut16);
+		double g = sample_linear_channel(sdr_planes, sdr_u16, sdr_f32, 1, pix, srgb_lut, srgb_lut16);
+		double b = sample_linear_channel(sdr_planes, sdr_u16, sdr_f32, 2, pix, srgb_lut, srgb_lut16);
 		if (p3_to_srgb)
 			rtloader_hdr_display_p3_to_srgb(r, g, b, &r, &g, &b);
 		return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 	}
-	if (sdr_u16 && srgb_lut16)
-		return srgb_lut16[sdr_u16[0][pix]];
-	return srgb_lut[sdr_planes[0][pix]];
+	return sample_linear_channel(sdr_planes, sdr_u16, sdr_f32, 0, pix, srgb_lut, srgb_lut16);
 }
 
 /* Build a symmetric area-weighted linear-light luminance guide on the gain-map grid,
@@ -2013,6 +2036,7 @@ pixel_linear_luma(const unsigned char *const *sdr_planes,
 static double *
 build_luma_guide(const unsigned char *const *sdr_planes,
 		 const uint16_t *const *sdr_u16,
+		 const float *const *sdr_f32,
 		 uint32_t color_bands,
 		 uint32_t width,
 		 uint32_t height,
@@ -2063,7 +2087,7 @@ build_luma_guide(const unsigned char *const *sdr_planes,
 		for (x = 0; x < width; x++)
 		{
 			double l_lin = pixel_linear_luma(
-			    sdr_planes, sdr_u16, color_bands, row_off + x, srgb_lut, srgb_lut16, p3_to_srgb);
+			    sdr_planes, sdr_u16, sdr_f32, color_bands, row_off + x, srgb_lut, srgb_lut16, p3_to_srgb);
 			double gx0_f = (double)x * sx_scale;
 			double gx1_f = (double)(x + 1) * sx_scale;
 			uint32_t gx0 = (uint32_t)gx0_f;
@@ -2115,14 +2139,14 @@ build_luma_guide(const unsigned char *const *sdr_planes,
 					sx = width - 1;
 				if (sy >= height)
 					sy = height - 1;
-				guide[gidx] = rtloader_hdr_linear_to_srgb(
-				    pixel_linear_luma(sdr_planes,
-						      sdr_u16,
-						      color_bands,
-						      (size_t)sy * width + sx,
-						      srgb_lut,
-						      srgb_lut16,
-						      p3_to_srgb));
+				guide[gidx] = rtloader_hdr_linear_to_srgb(pixel_linear_luma(sdr_planes,
+											    sdr_u16,
+											    sdr_f32,
+											    color_bands,
+											    (size_t)sy * width + sx,
+											    srgb_lut,
+											    srgb_lut16,
+											    p3_to_srgb));
 			}
 		}
 	}
@@ -2131,21 +2155,22 @@ build_luma_guide(const unsigned char *const *sdr_planes,
 	return guide;
 }
 
-int
-rtloader_hdr_reconstruct_opts(const unsigned char *const *sdr_planes,
-			      const unsigned char *alpha_plane,
-			      uint32_t color_bands,
-			      uint32_t width,
-			      uint32_t height,
-			      const unsigned char *const *gm_planes,
-			      uint32_t gm_bands,
-			      uint32_t gm_width,
-			      uint32_t gm_height,
-			      const rt_hdr_metadata *meta,
-			      rt_hdr_mode mode,
-			      int dequantize,
-			      int p3_to_srgb,
-			      void *out_buf)
+static int
+hdr_reconstruct_impl(const unsigned char *const *sdr_planes,
+		     const float *const *sdr_f32,
+		     const unsigned char *alpha_plane,
+		     uint32_t color_bands,
+		     uint32_t width,
+		     uint32_t height,
+		     const unsigned char *const *gm_planes,
+		     uint32_t gm_bands,
+		     uint32_t gm_width,
+		     uint32_t gm_height,
+		     const rt_hdr_metadata *meta,
+		     rt_hdr_mode mode,
+		     int dequantize,
+		     int p3_to_srgb,
+		     void *out_buf)
 {
 	double srgb_lut[256];
 	double *srgb_lut16 = NULL;
@@ -2166,7 +2191,7 @@ rtloader_hdr_reconstruct_opts(const unsigned char *const *sdr_planes,
 	uint16_t *out_u16 = (uint16_t *)out_buf;
 	int ok = 0;
 
-	if (!sdr_planes || !gm_planes || !meta || !out_buf)
+	if ((!sdr_planes && !sdr_f32) || (sdr_planes && sdr_f32) || !gm_planes || !meta || !out_buf)
 		return 0;
 	if (mode != RT_HDR_32BF && mode != RT_HDR_16BUI)
 		return 0;
@@ -2180,7 +2205,7 @@ rtloader_hdr_reconstruct_opts(const unsigned char *const *sdr_planes,
 		return 0;
 	for (c = 0; c < color_bands; c++)
 	{
-		if (!sdr_planes[c])
+		if (sdr_f32 ? !sdr_f32[c] : !sdr_planes[c])
 			return 0;
 	}
 	for (c = 0; c < gm_bands; c++)
@@ -2244,7 +2269,7 @@ rtloader_hdr_reconstruct_opts(const unsigned char *const *sdr_planes,
 
 	do
 	{
-		if (dequantize && width <= UINT16_MAX && height <= UINT16_MAX)
+		if (!sdr_f32 && dequantize && width <= UINT16_MAX && height <= UINT16_MAX)
 		{
 			dq_rast = dequantize_u8_planes(sdr_planes, color_bands, width, height, NULL, NULL);
 			if (!dq_rast)
@@ -2269,6 +2294,7 @@ rtloader_hdr_reconstruct_opts(const unsigned char *const *sdr_planes,
 		{
 			luma_guide = build_luma_guide(sdr_planes,
 						      dq_rast ? sdr_u16 : NULL,
+						      sdr_f32,
 						      color_bands,
 						      width,
 						      height,
@@ -2338,16 +2364,14 @@ rtloader_hdr_reconstruct_opts(const unsigned char *const *sdr_planes,
 				double sdr_lin[3];
 				double gm_interp[3] = {0.0, 0.0, 0.0};
 
-				if (dq_rast)
-				{
-					for (c = 0; c < color_bands; c++)
-						sdr_lin[c] = srgb_lut16[sdr_u16[c][pix]];
-				}
-				else
-				{
-					for (c = 0; c < color_bands; c++)
-						sdr_lin[c] = srgb_lut[sdr_planes[c][pix]];
-				}
+				for (c = 0; c < color_bands; c++)
+					sdr_lin[c] = sample_linear_channel(sdr_planes,
+									   dq_rast ? sdr_u16 : NULL,
+									   sdr_f32,
+									   c,
+									   pix,
+									   srgb_lut,
+									   srgb_lut16);
 
 				if (!meta->base_rendition_is_hdr)
 				{
@@ -2556,6 +2580,71 @@ rtloader_hdr_reconstruct_opts(const unsigned char *const *sdr_planes,
 	if (fx_tbl)
 		rtdealloc(fx_tbl);
 	return ok;
+}
+
+int
+rtloader_hdr_reconstruct_opts(const unsigned char *const *sdr_planes,
+			      const unsigned char *alpha_plane,
+			      uint32_t color_bands,
+			      uint32_t width,
+			      uint32_t height,
+			      const unsigned char *const *gm_planes,
+			      uint32_t gm_bands,
+			      uint32_t gm_width,
+			      uint32_t gm_height,
+			      const rt_hdr_metadata *meta,
+			      rt_hdr_mode mode,
+			      int dequantize,
+			      int p3_to_srgb,
+			      void *out_buf)
+{
+	return hdr_reconstruct_impl(sdr_planes,
+				    NULL,
+				    alpha_plane,
+				    color_bands,
+				    width,
+				    height,
+				    gm_planes,
+				    gm_bands,
+				    gm_width,
+				    gm_height,
+				    meta,
+				    mode,
+				    dequantize,
+				    p3_to_srgb,
+				    out_buf);
+}
+
+int
+rtloader_hdr_reconstruct_f32(const float *const *sdr_f32,
+			     const unsigned char *alpha_plane,
+			     uint32_t color_bands,
+			     uint32_t width,
+			     uint32_t height,
+			     const unsigned char *const *gm_planes,
+			     uint32_t gm_bands,
+			     uint32_t gm_width,
+			     uint32_t gm_height,
+			     const rt_hdr_metadata *meta,
+			     rt_hdr_mode mode,
+			     int p3_to_srgb,
+			     void *out_buf)
+{
+	return hdr_reconstruct_impl(NULL,
+				    sdr_f32,
+				    alpha_plane,
+				    color_bands,
+				    width,
+				    height,
+				    gm_planes,
+				    gm_bands,
+				    gm_width,
+				    gm_height,
+				    meta,
+				    mode,
+				    0,
+				    p3_to_srgb,
+				    out_buf);
 }
 
 int
@@ -4042,12 +4131,18 @@ rtloader_hdr_open(const char *path, rt_hdr_mode mode, int dequantize)
 
 GDALDatasetH
 rtloader_hdr_open_opts(const char *path, rt_hdr_mode mode, int dequantize, int p3_to_srgb)
+{ return rtloader_hdr_open_ex(path, mode, dequantize, p3_to_srgb, 0); }
+
+GDALDatasetH
+rtloader_hdr_open_ex(const char *path, rt_hdr_mode mode, int dequantize, int p3_to_srgb, int use_jpeg_pocs)
 {
 	static unsigned long seq_id = 0;
 	unsigned char *file_buf = NULL;
 	size_t file_len = 0;
 	int read_rc;
 	rt_hdr_probe probe;
+	rt_jpeg_pocs_result pocs_res;
+	int pocs_ran = 0;
 	GDALDatasetH meta_ds = NULL;
 	GDALDatasetH pri_ds = NULL;
 	GDALDatasetH gm_ds = NULL;
@@ -4061,13 +4156,15 @@ rtloader_hdr_open_opts(const char *path, rt_hdr_mode mode, int dequantize, int p
 	unsigned char *sdr_planes[3] = {NULL, NULL, NULL};
 	unsigned char *alpha_plane = NULL;
 	unsigned char *gm_planes[3] = {NULL, NULL, NULL};
-	int pri_bands, gm_bands_raw;
+	int pri_bands = 0, gm_bands_raw;
 	uint32_t color_bands = 0, gm_bands = 0;
-	uint32_t w, h, gw, gh;
+	uint32_t w = 0, h = 0, gw, gh;
 	uint32_t i;
 	size_t total_bytes = 0;
 	void *out_buf = NULL;
 	const char *const jpeg_drivers[] = {"JPEG", NULL};
+
+	memset(&pocs_res, 0, sizeof(pocs_res));
 
 	if (!path)
 		return NULL;
@@ -4108,21 +4205,58 @@ rtloader_hdr_open_opts(const char *path, rt_hdr_mode mode, int dequantize, int p
 
 	do
 	{
+		size_t pri_len = probe.primary_len > 0 ? probe.primary_len : file_len;
+
 		/* Open original path as authoritative source for .jgw / .aux.xml sidecar metadata. */
 		meta_ds = GDALOpenShared(path, GA_ReadOnly);
 
-		pri_fp = VSIFileFromMemBuffer(pri_vsi,
-					      file_buf,
-					      (vsi_l_offset)(probe.primary_len > 0 ? probe.primary_len : file_len),
-					      FALSE);
-		if (!pri_fp)
+		/* When enabled with libjpeg, decode the base JPEG via exact DQT-constrained
+		 * float DCT-POCS before linearization and gain-map reconstruction, skipping
+		 * the redundant ST_Dequantize pre-pass. Unsupported encodings (e.g. CMYK,
+		 * 12-bit, or builds without libjpeg) fall back cleanly to GDAL + ST_Dequantize. */
+		if (use_jpeg_pocs && dequantize)
 		{
-			rterror(_("Failed to create virtual primary JPEG buffer for %s"), path);
-			break;
+			int unsupported = 0;
+			if (rtloader_jpeg_pocs_decode_buffer(
+				file_buf, pri_len, RT_JPEG_POCS_32BF, &pocs_res, &unsupported) &&
+			    (pocs_res.num_bands == 1 || pocs_res.num_bands == 3))
+			{
+				pocs_ran = 1;
+				w = (uint32_t)pocs_res.width;
+				h = (uint32_t)pocs_res.height;
+				color_bands = (uint32_t)pocs_res.num_bands;
+				pri_bands = pocs_res.num_bands;
+			}
+			else if (!unsupported)
+			{
+				rt_jpeg_pocs_result_free(&pocs_res);
+				rterror(_("Failed to decode Ultra HDR primary JPEG with DCT-POCS in %s"), path);
+				break;
+			}
 		}
-		pri_linked = 1;
-		VSIFCloseL(pri_fp);
-		pri_fp = NULL;
+
+		if (!pocs_ran)
+		{
+			pri_fp = VSIFileFromMemBuffer(pri_vsi, file_buf, (vsi_l_offset)pri_len, FALSE);
+			if (!pri_fp)
+			{
+				rterror(_("Failed to create virtual primary JPEG buffer for %s"), path);
+				break;
+			}
+			pri_linked = 1;
+			VSIFCloseL(pri_fp);
+			pri_fp = NULL;
+
+			pri_ds = GDALOpenEx(pri_vsi, GA_ReadOnly | GDAL_OF_RASTER, jpeg_drivers, NULL, NULL);
+			if (!pri_ds)
+			{
+				rterror(_("Failed to decode Ultra HDR primary JPEG in %s"), path);
+				break;
+			}
+			pri_bands = GDALGetRasterCount(pri_ds);
+			w = (uint32_t)GDALGetRasterXSize(pri_ds);
+			h = (uint32_t)GDALGetRasterYSize(pri_ds);
+		}
 
 		gm_fp = VSIFileFromMemBuffer(
 		    gm_vsi, file_buf + probe.gainmap_offset, (vsi_l_offset)probe.gainmap_length, FALSE);
@@ -4135,42 +4269,36 @@ rtloader_hdr_open_opts(const char *path, rt_hdr_mode mode, int dequantize, int p
 		VSIFCloseL(gm_fp);
 		gm_fp = NULL;
 
-		pri_ds = GDALOpenEx(pri_vsi, GA_ReadOnly | GDAL_OF_RASTER, jpeg_drivers, NULL, NULL);
 		gm_ds = GDALOpenEx(gm_vsi, GA_ReadOnly | GDAL_OF_RASTER, jpeg_drivers, NULL, NULL);
-		if (!pri_ds || !gm_ds)
+		if (!gm_ds)
 		{
-			rterror(_("Failed to decode Ultra HDR primary or gain-map JPEG in %s"), path);
+			rterror(_("Failed to decode Ultra HDR gain-map JPEG in %s"), path);
 			break;
 		}
 
-		pri_bands = GDALGetRasterCount(pri_ds);
 		gm_bands_raw = GDALGetRasterCount(gm_ds);
-		if (!check_output_size(GDALGetRasterXSize(pri_ds),
-				       GDALGetRasterYSize(pri_ds),
-				       pri_bands,
-				       mode,
-				       NULL,
-				       &total_bytes))
+		if (!check_output_size((int)w, (int)h, pri_bands, mode, NULL, &total_bytes))
 		{
 			rterror(_("HDR output buffer exceeds maximum allocation size for %s"), path);
 			break;
 		}
-		w = (uint32_t)GDALGetRasterXSize(pri_ds);
-		h = (uint32_t)GDALGetRasterYSize(pri_ds);
 		gw = (uint32_t)GDALGetRasterXSize(gm_ds);
 		gh = (uint32_t)GDALGetRasterYSize(gm_ds);
 
-		if (pri_bands == 1)
-			color_bands = 1;
-		else if (pri_bands == 3)
-			color_bands = 3;
-		else if (pri_bands == 4 &&
-			 GDALGetRasterColorInterpretation(GDALGetRasterBand(pri_ds, 4)) == GCI_AlphaBand)
-			color_bands = 3;
-		else
+		if (!pocs_ran)
 		{
-			rterror(_("Unsupported primary band count %d in Ultra HDR file %s"), pri_bands, path);
-			break;
+			if (pri_bands == 1)
+				color_bands = 1;
+			else if (pri_bands == 3)
+				color_bands = 3;
+			else if (pri_bands == 4 &&
+				 GDALGetRasterColorInterpretation(GDALGetRasterBand(pri_ds, 4)) == GCI_AlphaBand)
+				color_bands = 3;
+			else
+			{
+				rterror(_("Unsupported primary band count %d in Ultra HDR file %s"), pri_bands, path);
+				break;
+			}
 		}
 
 		if (gm_bands_raw == 1)
@@ -4183,23 +4311,26 @@ rtloader_hdr_open_opts(const char *path, rt_hdr_mode mode, int dequantize, int p
 			break;
 		}
 
-		for (i = 0; i < color_bands; i++)
+		if (!pocs_ran)
 		{
-			if (!read_plane_u8(pri_ds, (int)(i + 1), w, h, &sdr_planes[i]))
+			for (i = 0; i < color_bands; i++)
 			{
-				rterror(_("Failed reading primary band %u in %s"), i + 1, path);
-				break;
+				if (!read_plane_u8(pri_ds, (int)(i + 1), w, h, &sdr_planes[i]))
+				{
+					rterror(_("Failed reading primary band %u in %s"), i + 1, path);
+					break;
+				}
 			}
-		}
-		if (i < color_bands)
-			break;
-
-		if (pri_bands == 4)
-		{
-			if (!read_plane_u8(pri_ds, 4, w, h, &alpha_plane))
-			{
-				rterror(_("Failed reading alpha band in %s"), path);
+			if (i < color_bands)
 				break;
+
+			if (pri_bands == 4)
+			{
+				if (!read_plane_u8(pri_ds, 4, w, h, &alpha_plane))
+				{
+					rterror(_("Failed reading alpha band in %s"), path);
+					break;
+				}
 			}
 		}
 
@@ -4227,20 +4358,41 @@ rtloader_hdr_open_opts(const char *path, rt_hdr_mode mode, int dequantize, int p
 			break;
 		}
 
-		if (!rtloader_hdr_reconstruct_opts((const unsigned char *const *)sdr_planes,
-						   alpha_plane,
-						   color_bands,
-						   w,
-						   h,
-						   (const unsigned char *const *)gm_planes,
-						   gm_bands,
-						   gw,
-						   gh,
-						   &probe.meta,
-						   mode,
-						   dequantize,
-						   apply_p3,
-						   out_buf))
+		int recon_ok;
+		if (pocs_ran)
+		{
+			recon_ok = rtloader_hdr_reconstruct_f32((const float *const *)pocs_res.f32_bands,
+								NULL,
+								color_bands,
+								w,
+								h,
+								(const unsigned char *const *)gm_planes,
+								gm_bands,
+								gw,
+								gh,
+								&probe.meta,
+								mode,
+								apply_p3,
+								out_buf);
+		}
+		else
+		{
+			recon_ok = rtloader_hdr_reconstruct_opts((const unsigned char *const *)sdr_planes,
+								 alpha_plane,
+								 color_bands,
+								 w,
+								 h,
+								 (const unsigned char *const *)gm_planes,
+								 gm_bands,
+								 gw,
+								 gh,
+								 &probe.meta,
+								 mode,
+								 dequantize,
+								 apply_p3,
+								 out_buf);
+		}
+		if (!recon_ok)
 		{
 			rterror(_("HDR gain-map reconstruction failed for %s"), path);
 			break;
@@ -4251,6 +4403,7 @@ rtloader_hdr_open_opts(const char *path, rt_hdr_mode mode, int dequantize, int p
 			rterror(_("Failed to create GDAL MEM dataset for %s"), path);
 	} while (0);
 
+	rt_jpeg_pocs_result_free(&pocs_res);
 	if (out_buf)
 		rtdealloc(out_buf);
 	free_planes(sdr_planes, 3);
