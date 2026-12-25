@@ -32,6 +32,15 @@ void cu_error_msg_reset(void);
 /* Restore the standard CUnit liblwgeom error and notice callbacks. */
 void cu_test_restore_error_handlers(void);
 
+#ifdef HAVE_LIBXML2
+typedef LWGEOM *(*cu_xml_parse_fn)(const char *xml,
+				   size_t size,
+				   void (*set_cleanup)(void *userdata, void (*release)(void *), void *arg),
+				   void *userdata);
+
+void cu_test_xml_unwind(const char *xml, cu_xml_parse_fn parse);
+#endif
+
 /* Our internal callback to register Suites with the main tester */
 typedef void (*PG_SuiteSetup)(void);
 

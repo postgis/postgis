@@ -496,7 +496,7 @@ nd_box_init_bounds(ND_BOX *a)
 static void
 nd_box_from_gbox(const GBOX *gbox, ND_BOX *nd_box)
 {
-	volatile int d = 0;
+	int d = 0;
 	POSTGIS_DEBUGF(3, " %s", gbox_to_string(gbox));
 
 	nd_box_init(nd_box);
@@ -522,9 +522,7 @@ nd_box_from_gbox(const GBOX *gbox, ND_BOX *nd_box)
 	{
 		nd_box->min[d] = gbox->mmin;
 		nd_box->max[d] = gbox->mmax;
-		d++;
 	}
-	return;
 }
 
 /**

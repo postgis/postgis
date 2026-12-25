@@ -128,32 +128,12 @@ rt_serialize_read_nodata(const uint8_t **ptr, rt_pixtype pixtype, uint8_t little
 	case PT_32BUI:
 		*out = read_uint32(ptr, littleEndian);
 		break;
-	case PT_16BF: {
-		uint16_t raw = read_uint16(ptr, littleEndian);
-		if (raw == UINT16_C(0x8000))
-		{
-			uint64_t neg_zero_bits = UINT64_C(0x8000000000000000);
-			memcpy(out, &neg_zero_bits, sizeof(neg_zero_bits));
-		}
-		else
-			*out = rt_util_float16_to_float(raw);
+	case PT_16BF:
+		*out = rt_util_float16_to_float(read_uint16(ptr, littleEndian));
 		break;
-	}
-	case PT_32BF: {
-		uint32_t raw = read_uint32(ptr, littleEndian);
-		if (raw == UINT32_C(0x80000000))
-		{
-			uint64_t neg_zero_bits = UINT64_C(0x8000000000000000);
-			memcpy(out, &neg_zero_bits, sizeof(neg_zero_bits));
-		}
-		else
-		{
-			float f;
-			memcpy(&f, &raw, sizeof(f));
-			*out = f;
-		}
+	case PT_32BF:
+		*out = read_float32(ptr, littleEndian);
 		break;
-	}
 	case PT_64BF:
 		*out = read_float64(ptr, littleEndian);
 		break;
@@ -210,29 +190,14 @@ rt_serialize_write_nodata(uint8_t **to, rt_pixtype pixtype, double nodataval)
 		break;
 	}
 	case PT_16BF: {
-		uint64_t bits;
-		uint16_t v;
-
-		memcpy(&bits, &nodataval, sizeof(bits));
-		v = (bits == UINT64_C(0x8000000000000000)) ? UINT16_C(0x8000)
-							   : rt_util_float_to_float16((float)nodataval);
+		uint16_t v = rt_util_float_to_float16((float)nodataval);
 		memcpy(ptr, &v, 2);
 		ptr += 2;
 		break;
 	}
 	case PT_32BF: {
-		uint64_t bits;
-		uint32_t v;
-
-		memcpy(&bits, &nodataval, sizeof(bits));
-		if (bits == UINT64_C(0x8000000000000000))
-			v = UINT32_C(0x80000000);
-		else
-		{
-			float f = (float)nodataval;
-			memcpy(&v, &f, sizeof(v));
-		}
-		memcpy(ptr, &v, 4);
+		float f = (float)nodataval;
+		memcpy(ptr, &f, 4);
 		ptr += 4;
 		break;
 	}

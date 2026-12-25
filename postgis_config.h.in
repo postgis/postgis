@@ -7,6 +7,12 @@
    configure process */
 #define POSTGIS_DEBUG_LEVEL 0
 
+/* Headers and functions for clearing passwords in pgsql2shp. */
+#undef HAVE_STRINGS_H
+#undef HAVE_EXPLICIT_BZERO
+#undef HAVE_MEMSET_S
+#undef HAVE_MEMSET_EXPLICIT
+
 /* Define to 1 if translation of program messages to the user's native
    language is requested. */
 #undef ENABLE_NLS

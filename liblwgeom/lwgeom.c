@@ -320,16 +320,22 @@ lwcurve_ring_area_scaled(const LWGEOM *ring, double *scale)
 	return lwcurve_ring_area(ring, &origin, *scale);
 }
 
+static const POINTARRAY *
+lwcurve_ring_linear_points(const LWGEOM *ring, LWGEOM **linearized)
+{
+	*linearized = NULL;
+	if (ring->type == LINETYPE)
+		return lwgeom_as_lwline(ring)->points;
+	*linearized = lwcurve_linearize(ring, 0, LW_LINEARIZE_TOLERANCE_TYPE_SEGS_PER_QUAD, 0);
+	return *linearized ? lwgeom_as_lwline(*linearized)->points : NULL;
+}
+
 double
 lwcurve_ring_area_linear(const LWGEOM *ring)
 {
-	if (ring->type == LINETYPE)
-		return ptarray_signed_area(lwgeom_as_lwline(ring)->points);
-
-	LWGEOM *line = lwcurve_linearize(ring, 0, LW_LINEARIZE_TOLERANCE_TYPE_SEGS_PER_QUAD, 0);
-	if (!line)
-		return NAN;
-	double area = ptarray_signed_area(lwgeom_as_lwline(line)->points);
+	LWGEOM *line;
+	const POINTARRAY *points = lwcurve_ring_linear_points(ring, &line);
+	double area = points ? ptarray_signed_area(points) : NAN;
 	lwgeom_free(line);
 	return area;
 }
@@ -351,23 +357,30 @@ lwcurvepoly_ring_has_orientation(const LWGEOM *ring, int orientation, int *is_fu
 		if (points->npoints == 3 && getPoint2d_p(points, 0, &first) && getPoint2d_p(points, 2, &last) &&
 		    p2d_same(&first, &last))
 		{
+			const POINT2D *middle = getPoint2d_cp(points, 1);
+			*is_determinate =
+			    isfinite(first.x) && isfinite(first.y) && isfinite(middle->x) && isfinite(middle->y);
 			if (is_full_circle)
-				*is_full_circle = LW_TRUE;
-			*is_determinate = LW_TRUE;
+				*is_full_circle = *is_determinate;
 			/* This ring has no winding. Calling it CCW (GT-1049 did) makes force-CW
 			 * unable to satisfy is-CW because reversal leaves its bytes unchanged;
 			 * splitting it into semicircles changes the stored geometry and differs
 			 * from 3.7.0. Treat it as either orientation and leave it untouched. */
-			return LW_TRUE;
+			return *is_determinate;
 		}
 	}
 	if (is_full_circle)
 		*is_full_circle = LW_FALSE;
 	if (ring->type == LINETYPE || (ring->type == COMPOUNDTYPE && !lwgeom_has_arc(ring)))
 	{
-		double area = lwcurve_ring_area_linear(ring);
-		*is_determinate = area != 0.0;
-		return orientation == (area > 0.0 ? LW_CLOCKWISE : LW_COUNTERCLOCKWISE);
+		LWGEOM *line;
+		const POINTARRAY *points = lwcurve_ring_linear_points(ring, &line);
+		int sign;
+		bool valid = points && ptarray_signed_area_sign(points, &sign);
+		lwgeom_free(line);
+		*is_determinate = valid && sign != 0;
+		/* Preserve the CCW convention for a finite ring of exactly zero area. */
+		return valid && orientation == (sign > 0 ? LW_CLOCKWISE : LW_COUNTERCLOCKWISE);
 	}
 	double scale;
 	double area = lwcurve_ring_area_scaled(ring, &scale);

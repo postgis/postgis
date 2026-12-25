@@ -20,27 +20,17 @@ static void mbc_test(LWGEOM* g)
 
 	LWPOINTITERATOR* it = lwpointiterator_create(g);
 
-	POINT2D p;
 	POINT4D p4;
-	char *msg1 = "mbc_test failed (got %.12f should be less than radius %.12f) \n";
 	while (lwpointiterator_next(it, &p4))
 	{
-		p.x = p4.x;
-		p.y = p4.y;
+		/* Check containment independently of the distance routine used
+		 * to build the circle. Keep the one-sided allowance for rounding
+		 * the radius to double, including on x87 (#5157). */
+		long double dx = (long double)p4.x - result->center->x;
+		long double dy = (long double)p4.y - result->center->y;
+		long double d = hypotl(dx, dy);
 
-		/* We need to store the distance in a variable before the assert so that
-		* it is rounded from its 80-bit representation (on x86) down to 64 bits.
-		* */
-		volatile double d = distance2d_pt_pt(result->center, &p);
-		if ( (d - result->radius) > 0.0000001  )
-		{
-			printf(msg1, d, result->radius);
-			CU_FAIL();
-		}
-		else
-		{
-			CU_PASS();
-		}
+		CU_ASSERT_TRUE(d - result->radius <= 1e-7);
 	}
 
 	lwboundingcircle_destroy(result);

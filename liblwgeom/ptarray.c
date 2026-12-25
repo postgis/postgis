@@ -28,211 +28,13 @@
 #include <string.h>
 #include <stdlib.h>
 #include <float.h>
-#include <limits.h>
+#include <gmp.h>
 #include <math.h>
 
 #include "../postgis_config.h"
 /*#define POSTGIS_DEBUG_LEVEL 4*/
 #include "liblwgeom_internal.h"
 #include "lwgeom_log.h"
-
-#define PTARRAY_SIGNED_AREA_EXPANSION_MAX 4096
-
-typedef struct {
-	uint32_t nterms;
-	int overflowed;
-	double terms[PTARRAY_SIGNED_AREA_EXPANSION_MAX];
-} ptarray_signed_area_expansion;
-
-static inline void
-ptarray_signed_area_add(double *sum, double *compensation, double value)
-{
-	double y, t;
-
-	/*
-	 * Kahan compensation is only valid in finite arithmetic. When a finite
-	 * ring is so large that the determinant overflows, preserve the IEEE
-	 * infinity instead of manufacturing NaN in the compensation term.
-	 */
-	if (!isfinite(value) || !isfinite(*sum))
-	{
-		*sum += value;
-		*compensation = 0.0;
-		return;
-	}
-
-	y = value - *compensation;
-	t = *sum + y;
-	*compensation = (t - *sum) - y;
-	*sum = t;
-}
-
-static inline void
-ptarray_signed_area_add_abs_or_infinite(double *sum, double value)
-{
-	if (isfinite(value))
-		*sum += fabs(value);
-	else
-		*sum = INFINITY;
-}
-
-/* Error-free transforms require every intermediate to round to double.
- * Volatile stores prevent excess x87 precision from discarding residuals. */
-static inline void
-ptarray_signed_area_two_sum(double a, double b, double *sum, double *err)
-{
-	volatile double bvirt, avirt, bround, around, rounded;
-
-	rounded = a + b;
-	*sum = rounded;
-	bvirt = rounded - a;
-	avirt = rounded - bvirt;
-	bround = b - bvirt;
-	around = a - avirt;
-	*err = around + bround;
-}
-
-static inline void
-ptarray_signed_area_expansion_add(ptarray_signed_area_expansion *expansion, double value)
-{
-	uint32_t i, n = 0;
-	double sum, err;
-
-	if (value == 0.0)
-		return;
-	if (!isfinite(value) || expansion->overflowed)
-	{
-		expansion->overflowed = LW_TRUE;
-		return;
-	}
-
-	for (i = 0; i < expansion->nterms; i++)
-	{
-		ptarray_signed_area_two_sum(value, expansion->terms[i], &sum, &err);
-		if (err != 0.0)
-		{
-			if (n == PTARRAY_SIGNED_AREA_EXPANSION_MAX)
-			{
-				expansion->overflowed = LW_TRUE;
-				return;
-			}
-			expansion->terms[n++] = err;
-		}
-		value = sum;
-	}
-
-	if (value != 0.0)
-	{
-		if (n == PTARRAY_SIGNED_AREA_EXPANSION_MAX)
-		{
-			expansion->overflowed = LW_TRUE;
-			return;
-		}
-		expansion->terms[n++] = value;
-	}
-	expansion->nterms = n;
-}
-
-static inline void
-ptarray_signed_area_expansion_add_product(ptarray_signed_area_expansion *expansion, double a, double b, double sign)
-{
-	/* The fused residual must use the product rounded to double. */
-	volatile double product = a * b;
-
-	ptarray_signed_area_expansion_add(expansion, sign * product);
-	ptarray_signed_area_expansion_add(expansion, sign * fma(a, b, -product));
-}
-
-static inline double
-ptarray_signed_area_expansion_sum(ptarray_signed_area_expansion *expansion)
-{
-	double sum = 0.0;
-	double compensation = 0.0;
-	uint32_t i;
-
-	if (expansion->overflowed)
-		return NAN;
-
-	for (i = 0; i < expansion->nterms; i++)
-		ptarray_signed_area_add(&sum, &compensation, expansion->terms[i]);
-	return sum;
-}
-
-static inline void
-ptarray_signed_area_two_diff(double a, double b, double *diff, double *err)
-{
-	volatile double bvirt, avirt, bround, around, rounded;
-
-	rounded = a - b;
-	*diff = rounded;
-	bvirt = a - rounded;
-	avirt = rounded + bvirt;
-	bround = bvirt - b;
-	around = a - avirt;
-	*err = around + bround;
-}
-
-static inline int
-ptarray_signed_area_product_exponent(double a, double b)
-{
-	int ea, eb;
-
-	if (!isfinite(a) || !isfinite(b))
-		return DBL_MAX_EXP;
-	if (a == 0.0 || b == 0.0)
-		return INT_MIN;
-
-	frexp(fabs(a), &ea);
-	frexp(fabs(b), &eb);
-	return ea + eb;
-}
-
-static double
-ptarray_signed_area_exact(const POINTARRAY *pa, int coordinate_scale)
-{
-	const POINT2D *P1 = getPoint2d_cp(pa, 0);
-	const POINT2D *P2 = getPoint2d_cp(pa, 1);
-	const POINT2D *P3;
-	ptarray_signed_area_expansion expansion = {0};
-	double x0 = P1->x;
-	double y0 = P1->y;
-	uint32_t i;
-
-	for (i = 2; i < pa->npoints; i++)
-	{
-		double ax, ay, bx, by, axerr, ayerr, bxerr, byerr;
-		P3 = getPoint2d_cp(pa, i);
-
-		ptarray_signed_area_two_diff(P2->x, x0, &ax, &axerr);
-		ptarray_signed_area_two_diff(P2->y, y0, &ay, &ayerr);
-		ptarray_signed_area_two_diff(P3->x, x0, &bx, &bxerr);
-		ptarray_signed_area_two_diff(P3->y, y0, &by, &byerr);
-		if (coordinate_scale > 0)
-		{
-			ax = ldexp(ax, -coordinate_scale);
-			ay = ldexp(ay, -coordinate_scale);
-			bx = ldexp(bx, -coordinate_scale);
-			by = ldexp(by, -coordinate_scale);
-			axerr = ldexp(axerr, -coordinate_scale);
-			ayerr = ldexp(ayerr, -coordinate_scale);
-			bxerr = ldexp(bxerr, -coordinate_scale);
-			byerr = ldexp(byerr, -coordinate_scale);
-		}
-
-		ptarray_signed_area_expansion_add_product(&expansion, ax, by, 1.0);
-		ptarray_signed_area_expansion_add_product(&expansion, ax, byerr, 1.0);
-		ptarray_signed_area_expansion_add_product(&expansion, axerr, by, 1.0);
-		ptarray_signed_area_expansion_add_product(&expansion, axerr, byerr, 1.0);
-		ptarray_signed_area_expansion_add_product(&expansion, ay, bx, -1.0);
-		ptarray_signed_area_expansion_add_product(&expansion, ay, bxerr, -1.0);
-		ptarray_signed_area_expansion_add_product(&expansion, ayerr, bx, -1.0);
-		ptarray_signed_area_expansion_add_product(&expansion, ayerr, bxerr, -1.0);
-
-		P2 = P3;
-	}
-
-	return -ldexp(ptarray_signed_area_expansion_sum(&expansion), 2 * coordinate_scale) / 2.0;
-}
 
 int
 ptarray_has_z(const POINTARRAY *pa)
@@ -1292,220 +1094,268 @@ ptarrayarc_contains_point(const POINTARRAY *pa, const POINT2D *pt)
 		return (intersections % 2) ? LW_INSIDE : LW_OUTSIDE;
 }
 
+/*
+ * Round an exact rational value to binary64 using round-to-nearest ties-to-even.
+ * GMP's mpq_get_d() truncates toward zero, so compare against the midpoint to
+ * the next representable magnitude before returning.
+ */
+static double
+ptarray_mpq_to_double_exact(const mpq_t q)
+{
+	int sgn = mpq_sgn(q);
+	double d, mag, next;
+	mpq_t aq, q_d, q_next, mid;
+	int cmp;
+
+	if (!sgn)
+		return 0.0;
+	d = mpq_get_d(q);
+	if (!isfinite(d))
+		return d;
+	mag = fabs(d);
+	if (mag == DBL_MAX)
+	{
+		mpq_t half;
+		mpq_init(aq);
+		mpq_init(half);
+		mpq_init(mid);
+		mpq_abs(aq, q);
+		mpq_set_d(mid, DBL_MAX);
+		mpq_set_d(half, ldexp(1.0, DBL_MAX_EXP - DBL_MANT_DIG - 1));
+		mpq_add(mid, mid, half);
+		cmp = mpq_cmp(aq, mid);
+		mpq_clear(mid);
+		mpq_clear(half);
+		mpq_clear(aq);
+		/* DBL_MAX has an odd significand, so a tie rounds up to infinity. */
+		return cmp >= 0 ? (sgn < 0 ? -INFINITY : INFINITY) : d;
+	}
+
+	next = nextafter(mag, INFINITY);
+	mpq_init(aq);
+	mpq_init(q_d);
+	mpq_init(q_next);
+	mpq_init(mid);
+	mpq_abs(aq, q);
+	mpq_set_d(q_d, mag);
+	mpq_set_d(q_next, next);
+	mpq_add(mid, q_d, q_next);
+	mpq_div_2exp(mid, mid, 1);
+	cmp = mpq_cmp(aq, mid);
+	mpq_clear(mid);
+	mpq_clear(q_next);
+	mpq_clear(q_d);
+	mpq_clear(aq);
+
+	if (cmp > 0)
+		mag = next;
+	else if (cmp == 0 && mag != 0.0)
+	{
+		int e;
+		uint64_t mant = (uint64_t)ldexp(frexp(mag, &e), DBL_MANT_DIG);
+		if (e < DBL_MIN_EXP)
+			mant >>= DBL_MIN_EXP - e;
+		if (mant & 1)
+			mag = next;
+	}
+	return sgn < 0 ? -mag : mag;
+}
+
+static bool
+ptarray_signed_area_mpq(const POINTARRAY *pa, int *sign_out, double *area_out)
+{
+	const POINT2D *prev;
+	mpq_t sum, ax, ay, bx, by, t1, t2;
+
+	for (uint32_t i = 0; i < pa->npoints; i++)
+	{
+		const POINT2D *p = getPoint2d_cp(pa, i);
+		if (!isfinite(p->x) || !isfinite(p->y))
+		{
+			*sign_out = 0;
+			*area_out = NAN;
+			return false;
+		}
+	}
+
+	mpq_init(sum);
+	mpq_init(ax);
+	mpq_init(ay);
+	mpq_init(bx);
+	mpq_init(by);
+	mpq_init(t1);
+	mpq_init(t2);
+
+	/* Close open point arrays as well as explicitly closed rings. */
+	prev = getPoint2d_cp(pa, pa->npoints - 1);
+	mpq_set_d(ax, prev->x);
+	mpq_set_d(ay, prev->y);
+	for (uint32_t i = 0; i < pa->npoints; i++)
+	{
+		const POINT2D *p = getPoint2d_cp(pa, i);
+		mpq_set_d(bx, p->x);
+		mpq_set_d(by, p->y);
+		mpq_mul(t1, ay, bx);
+		mpq_mul(t2, ax, by);
+		mpq_sub(t1, t1, t2);
+		mpq_add(sum, sum, t1);
+		mpq_set(ax, bx);
+		mpq_set(ay, by);
+	}
+
+	mpq_div_2exp(sum, sum, 1);
+	*sign_out = mpq_sgn(sum);
+	*area_out = ptarray_mpq_to_double_exact(sum);
+
+	mpq_clear(t2);
+	mpq_clear(t1);
+	mpq_clear(by);
+	mpq_clear(bx);
+	mpq_clear(ay);
+	mpq_clear(ax);
+	mpq_clear(sum);
+	return true;
+}
+
+/*
+ * Compute clockwise-positive signed area using an FMA-based shifted shoelace
+ * fast path with Neumaier summation, falling back to exact libgmp rationals
+ * whenever cancellation, origin-shift rounding, overflow, or underflow could
+ * affect the sign or rounded result.
+ */
+static bool
+ptarray_signed_area_compute(const POINTARRAY *pa, int *sign_out, double *area_out)
+{
+	const POINT2D *p0;
+	const POINT2D *prev;
+	double x0, y0, ax, ay, sx, sy;
+	double sum = 0.0, comp = 0.0, abs_sum = 0.0;
+	bool ok;
+	bool shift_exact;
+
+	if (!pa || !pa->npoints)
+	{
+		*sign_out = 0;
+		*area_out = 0.0;
+		return true;
+	}
+	if (pa->npoints < 3)
+	{
+		for (uint32_t i = 0; i < pa->npoints; i++)
+		{
+			const POINT2D *p = getPoint2d_cp(pa, i);
+			if (!isfinite(p->x) || !isfinite(p->y))
+			{
+				*sign_out = 0;
+				*area_out = NAN;
+				return false;
+			}
+		}
+		*sign_out = 0;
+		*area_out = 0.0;
+		return true;
+	}
+
+	p0 = getPoint2d_cp(pa, 0);
+	prev = getPoint2d_cp(pa, pa->npoints - 1);
+	x0 = p0->x;
+	y0 = p0->y;
+	if (!isfinite(x0) || !isfinite(y0) || !isfinite(prev->x) || !isfinite(prev->y))
+	{
+		*sign_out = 0;
+		*area_out = NAN;
+		return false;
+	}
+
+	ax = prev->x - x0;
+	ay = prev->y - y0;
+	sx = fabs(prev->x) + fabs(x0);
+	sy = fabs(prev->y) + fabs(y0);
+	shift_exact = (ax + x0 == prev->x) && (prev->x - ax == x0) && (ay + y0 == prev->y) && (prev->y - ay == y0);
+	ok = isfinite(ax) && isfinite(ay) && isfinite(sx) && isfinite(sy);
+
+	for (uint32_t i = 0; ok && i < pa->npoints; i++)
+	{
+		const POINT2D *p = getPoint2d_cp(pa, i);
+		double bx, by, bsx, bsy, w, det, t;
+
+		if (!isfinite(p->x) || !isfinite(p->y))
+		{
+			*sign_out = 0;
+			*area_out = NAN;
+			return false;
+		}
+		bx = p->x - x0;
+		by = p->y - y0;
+		bsx = fabs(p->x) + fabs(x0);
+		bsy = fabs(p->y) + fabs(y0);
+		shift_exact =
+		    shift_exact && (bx + x0 == p->x) && (p->x - bx == x0) && (by + y0 == p->y) && (p->y - by == y0);
+		/* Kahan's FMA 2x2 determinant avoids catastrophic cancellation
+		 * between the two cross products on any IEEE/FMA target. */
+		w = ax * by;
+		det = fma(ay, bx, -w) + fma(-ax, by, w);
+		t = sum + det;
+		comp += fabs(sum) >= fabs(det) ? (sum - t) + det : (det - t) + sum;
+		sum = t;
+		abs_sum += (fabs(ax) + sx) * (fabs(by) + bsy) + (fabs(ay) + sy) * (fabs(bx) + bsx);
+		ok = isfinite(bx) && isfinite(by) && isfinite(bsx) && isfinite(bsy) && isfinite(w) && isfinite(det) &&
+		     isfinite(sum) && isfinite(comp) && isfinite(abs_sum);
+		ax = bx;
+		ay = by;
+		sx = bsx;
+		sy = bsy;
+	}
+
+	/* Require exact origin shifts plus a tight error bound so cancellation
+	 * or large-coordinate subtraction rounding always falls back to libgmp. */
+	sum += comp;
+	{
+		double err_bound = (8.0 * (double)pa->npoints + 16.0) * DBL_EPSILON * abs_sum;
+		if (ok && shift_exact && isfinite(sum) && isfinite(err_bound) && abs_sum >= 1e-290 &&
+		    err_bound <= fabs(sum) * 1e-12)
+		{
+			double area = sum / 2.0;
+			if (isfinite(area) && area != 0.0)
+			{
+				*sign_out = area > 0.0 ? 1 : -1;
+				*area_out = area;
+				return true;
+			}
+		}
+	}
+	return ptarray_signed_area_mpq(pa, sign_out, area_out);
+}
+
 /**
- * Returns the area in cartesian units. Area is negative if ring is oriented CCW,
- * positive if it is oriented CW and zero if the ring is degenerate or flat.
- * http://en.wikipedia.org/wiki/Shoelace_formula
+ * Return the signed Cartesian area, negative for CCW and positive for CW.
+ * Empty or flat rings have zero area. Non-finite coordinates give NaN.
  */
 double
 ptarray_signed_area(const POINTARRAY *pa)
 {
-	const POINT2D *P1;
-	const POINT2D *P2;
-	const POINT2D *P3;
-	double sum = 0.0;
-	double compensation = 0.0;
-	double tail_sum = 0.0;
-	double tail_compensation = 0.0;
-	double scaled_sum = 0.0;
-	double scaled_compensation = 0.0;
-	double scaled_tail_sum = 0.0;
-	double scaled_tail_compensation = 0.0;
-	double det_abs_sum = 0.0;
-	double tail_abs_sum = 0.0;
-	double scaled_det_abs_sum = 0.0;
-	double scaled_tail_abs_sum = 0.0;
-	double x0, y0;
-	int area_scale = 0;
-	int unscaled_cancelled;
-	int scaled_cancelled;
-	uint32_t i;
+	int sign;
+	double area;
+	if (!ptarray_signed_area_compute(pa, &sign, &area))
+		return NAN;
+	return area;
+}
 
-	if (!pa || pa->npoints < 3)
-		return 0.0;
-
-	P1 = getPoint2d_cp(pa, 0);
-	P2 = getPoint2d_cp(pa, 1);
-	x0 = P1->x;
-	y0 = P1->y;
-	/*
-	 * Use one binary area scale for overflowing fan triangles. Some skinny
-	 * rings have finite total area even though individual fan triangles
-	 * overflow; scaling each overflowing term independently would preserve
-	 * those infinities and still lose the final cancellation. Finite raw
-	 * triangles are kept in the unscaled sum so unrelated tiny determinants do
-	 * not underflow just because another triangle needed scaling.
-	 */
-	for (i = 1; i < pa->npoints; i++)
-	{
-		double ax, ay, bx, by, axerr, ayerr, bxerr, byerr;
-		int product_exponent;
-		P3 = getPoint2d_cp(pa, i);
-		ptarray_signed_area_two_diff(P2->x, x0, &ax, &axerr);
-		ptarray_signed_area_two_diff(P2->y, y0, &ay, &ayerr);
-		ptarray_signed_area_two_diff(P3->x, x0, &bx, &bxerr);
-		ptarray_signed_area_two_diff(P3->y, y0, &by, &byerr);
-		product_exponent =
-		    FP_MAX(ptarray_signed_area_product_exponent(ax, by), ptarray_signed_area_product_exponent(ay, bx));
-		if (product_exponent > DBL_MAX_EXP - 24)
-		{
-			int coordinate_scale = (product_exponent - (DBL_MAX_EXP - 24) + 1) / 2;
-			area_scale = FP_MAX(area_scale, coordinate_scale);
-		}
-		P2 = P3;
-	}
-
-	P2 = getPoint2d_cp(pa, 1);
-	for (i = 2; i < pa->npoints; i++)
-	{
-		double ax, ay, bx, by, axerr, ayerr, bxerr, byerr;
-		double detleft, detright, det, err = 0.0, b;
-		double *active_sum = &sum;
-		double *active_compensation = &compensation;
-		double *active_tail_sum = &tail_sum;
-		double *active_tail_compensation = &tail_compensation;
-		int scaled_term = LW_FALSE;
-		P3 = getPoint2d_cp(pa, i);
-
-		ptarray_signed_area_two_diff(P2->x, x0, &ax, &axerr);
-		ptarray_signed_area_two_diff(P2->y, y0, &ay, &ayerr);
-		ptarray_signed_area_two_diff(P3->x, x0, &bx, &bxerr);
-		ptarray_signed_area_two_diff(P3->y, y0, &by, &byerr);
-
-		detleft = ax * by;
-		detright = ay * bx;
-		det = detleft - detright;
-		if (area_scale > 0 && (!isfinite(detleft) || !isfinite(detright) || !isfinite(det)))
-		{
-			ax = ldexp(ax, -area_scale);
-			ay = ldexp(ay, -area_scale);
-			bx = ldexp(bx, -area_scale);
-			by = ldexp(by, -area_scale);
-			axerr = ldexp(axerr, -area_scale);
-			ayerr = ldexp(ayerr, -area_scale);
-			bxerr = ldexp(bxerr, -area_scale);
-			byerr = ldexp(byerr, -area_scale);
-			active_sum = &scaled_sum;
-			active_compensation = &scaled_compensation;
-			active_tail_sum = &scaled_tail_sum;
-			active_tail_compensation = &scaled_tail_compensation;
-			scaled_term = LW_TRUE;
-			detleft = ax * by;
-			detright = ay * bx;
-			det = detleft - detright;
-		}
-		/*
-		 * Keep the determinant rounding error, including the product
-		 * tails, and sum it with Kahan compensation. Near-collinear
-		 * large-coordinate rings can otherwise lose the sign in the
-		 * rounded products before the subtraction tail is recovered.
-		 * The error tail is meaningful only for finite products; with
-		 * overflow it can turn an infinite determinant into NaN through
-		 * Inf-Inf cancellation.
-		 */
-		if (isfinite(detleft) && isfinite(detright) && isfinite(det))
-		{
-			ptarray_signed_area_expansion residual = {0};
-			double tail_abs = 0.0;
-			double subtract_roundoff;
-			double left_roundoff;
-			double right_roundoff;
-			double ax_byerr, axerr_by, axerr_byerr;
-			double ay_bxerr, ayerr_bx, ayerr_bxerr;
-
-			b = det - detleft;
-			subtract_roundoff = (detleft - (det - b)) - (detright + b);
-			left_roundoff = fma(ax, by, -detleft);
-			right_roundoff = fma(ay, bx, -detright);
-			ptarray_signed_area_expansion_add(&residual, subtract_roundoff);
-			ptarray_signed_area_expansion_add(&residual, left_roundoff);
-			ptarray_signed_area_expansion_add(&residual, -right_roundoff);
-			ptarray_signed_area_add_abs_or_infinite(&tail_abs, subtract_roundoff);
-			ptarray_signed_area_add_abs_or_infinite(&tail_abs, left_roundoff);
-			ptarray_signed_area_add_abs_or_infinite(&tail_abs, right_roundoff);
-			/*
-			 * The origin shift itself can round away unit-scale
-			 * offsets beside 1e16-scale coordinates. Include the
-			 * low-order subtraction terms in the determinant so the
-			 * compensated sum still sees their signed area. Use an
-			 * expansion so opposite large low-order products do not
-			 * erase a smaller residual before cancellation is tested.
-			 */
-			ax_byerr = ax * byerr;
-			axerr_by = axerr * by;
-			axerr_byerr = axerr * byerr;
-			ay_bxerr = ay * bxerr;
-			ayerr_bx = ayerr * bx;
-			ayerr_bxerr = ayerr * bxerr;
-			ptarray_signed_area_expansion_add_product(&residual, ax, byerr, 1.0);
-			ptarray_signed_area_expansion_add_product(&residual, axerr, by, 1.0);
-			ptarray_signed_area_expansion_add_product(&residual, axerr, byerr, 1.0);
-			ptarray_signed_area_expansion_add_product(&residual, ay, bxerr, -1.0);
-			ptarray_signed_area_expansion_add_product(&residual, ayerr, bx, -1.0);
-			ptarray_signed_area_expansion_add_product(&residual, ayerr, bxerr, -1.0);
-			ptarray_signed_area_add_abs_or_infinite(&tail_abs, ax_byerr);
-			ptarray_signed_area_add_abs_or_infinite(&tail_abs, axerr_by);
-			ptarray_signed_area_add_abs_or_infinite(&tail_abs, axerr_byerr);
-			ptarray_signed_area_add_abs_or_infinite(&tail_abs, ay_bxerr);
-			ptarray_signed_area_add_abs_or_infinite(&tail_abs, ayerr_bx);
-			ptarray_signed_area_add_abs_or_infinite(&tail_abs, ayerr_bxerr);
-			err = ptarray_signed_area_expansion_sum(&residual);
-			if (!isfinite(err))
-				err = 0.0;
-			if (scaled_term)
-				scaled_tail_abs_sum += tail_abs;
-			else
-				tail_abs_sum += tail_abs;
-		}
-
-		ptarray_signed_area_add(active_sum, active_compensation, det);
-		if (isfinite(det))
-		{
-			if (scaled_term)
-				scaled_det_abs_sum += fabs(det);
-			else
-				det_abs_sum += fabs(det);
-		}
-		/*
-		 * Keep determinant tails in a separate compensated stream. If
-		 * they are folded into the main determinant stream immediately,
-		 * a later cancellation between large determinants can erase the
-		 * small residual that fixes the exact double-coordinate sign.
-		 */
-		ptarray_signed_area_add(active_tail_sum, active_tail_compensation, err);
-
-		/* Move forwards! */
-		P2 = P3;
-	}
-	if (scaled_sum != 0.0)
-		ptarray_signed_area_add(&sum, &compensation, ldexp(scaled_sum, 2 * area_scale));
-	if (scaled_tail_sum != 0.0)
-	{
-		double scaled_tail = ldexp(scaled_tail_sum, 2 * area_scale);
-		if (isfinite(scaled_tail))
-			ptarray_signed_area_add(&tail_sum, &tail_compensation, scaled_tail);
-	}
-	if (tail_sum != 0.0 && isfinite(tail_sum))
-		ptarray_signed_area_add(&sum, &compensation, tail_sum);
-	unscaled_cancelled = tail_abs_sum > 0.0 && fabs(sum) < FP_MAX(det_abs_sum, tail_abs_sum) * 1e-12;
-	scaled_cancelled = scaled_tail_abs_sum > 0.0 &&
-			   fabs(scaled_sum + scaled_tail_sum) < FP_MAX(scaled_det_abs_sum, scaled_tail_abs_sum) * 1e-12;
-	if (unscaled_cancelled || scaled_cancelled)
-	{
-		double exact_area = ptarray_signed_area_exact(pa, scaled_cancelled ? area_scale : 0);
-		if (isfinite(exact_area))
-			return exact_area;
-	}
-	return -sum / 2.0;
+/** Return the exact sign before rounding. Non-finite XY sets sign to zero and returns false. */
+bool
+ptarray_signed_area_sign(const POINTARRAY *pa, int *sign)
+{
+	double area;
+	return ptarray_signed_area_compute(pa, sign, &area);
 }
 
 int
 ptarray_has_orientation(const POINTARRAY *pa, int orientation)
 {
-	if (ptarray_signed_area(pa) > 0)
-		return orientation == LW_CLOCKWISE;
-	else
-		return orientation == LW_COUNTERCLOCKWISE;
+	int sign;
+	ptarray_signed_area_sign(pa, &sign);
+	/* Preserve the point-array convention for zero or undefined area. */
+	return orientation == (sign > 0 ? LW_CLOCKWISE : LW_COUNTERCLOCKWISE);
 }
 
 int

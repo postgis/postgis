@@ -36,3 +36,21 @@ invalidPointerCast:raster/rt_core/rt_mapalgebra.c
 # Third-party public-domain / AT&T code kept untouched (inline suppressions used elsewhere):
 postgis-noStatementMacro:liblwgeom/lookup3.c
 postgis-noStatementMacro:loader/getopt.c
+
+# Pre-existing floating-point bit-cast sites (Hilbert, quantization, binary16/serialization):
+postgis-noFloatBitCast:liblwgeom/cunit/cu_topo_repair_patch.c
+postgis-noFloatBitCast:liblwgeom/gbox.c
+postgis-noFloatBitCast:liblwgeom/lwgeom.c
+postgis-noFloatBitCast:liblwgeom/lwgeom_measure.c
+postgis-noFloatBitCast:liblwgeom/lwprint.c
+postgis-noFloatBitCast:liblwgeom/topo/lwgeom_topo.c
+postgis-noFloatBitCast:loader/shapefil.h
+postgis-noFloatBitCast:postgis/*.pb-c.h
+postgis-noFloatBitCast:postgis/flatgeobuf.c
+postgis-noFloatBitCast:postgis/gserialized_gist_2d.c
+postgis-noFloatBitCast:postgis/mvt.c
+postgis-noFloatBitCast:raster/rt_core/rt_mapalgebra.c
+postgis-noFloatBitCast:raster/rt_core/rt_serialize.c
+postgis-noFloatBitCast:raster/rt_core/rt_statistics.c
+postgis-noFloatBitCast:raster/rt_core/rt_util.c
+postgis-noFloatBitCast:raster/test/cunit/cu_mapalgebra.c

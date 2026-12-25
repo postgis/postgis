@@ -443,6 +443,7 @@ int ptarray_scroll_in_place(POINTARRAY *pa, const POINT4D *newbase);
 int ptarray_has_z(const POINTARRAY *pa);
 int ptarray_has_m(const POINTARRAY *pa);
 double ptarray_signed_area(const POINTARRAY *pa);
+bool ptarray_signed_area_sign(const POINTARRAY *pa, int *sign);
 
 /*
  * Length

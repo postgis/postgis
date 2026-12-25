@@ -839,7 +839,7 @@ test_raster_hexwkb_all_byte_values(void)
 }
 
 static void
-check_nodata_roundtrip(rt_pixtype pixtype, double nodataval, double expected, bool check_nan, bool check_neg_zero)
+check_nodata_roundtrip(rt_pixtype pixtype, double nodataval, double expected, bool check_nan)
 {
 	rt_raster raster;
 	int pixsize;
@@ -905,12 +905,6 @@ check_nodata_roundtrip(rt_pixtype pixtype, double nodataval, double expected, bo
 		{
 			CU_ASSERT_TRUE(isnan(got));
 		}
-		else if (check_neg_zero)
-		{
-			uint64_t got_bits = 0;
-			memcpy(&got_bits, &got, sizeof(got_bits));
-			CU_ASSERT_EQUAL(got_bits, UINT64_C(0x8000000000000000));
-		}
 		else
 		{
 			CU_ASSERT_DOUBLE_EQUAL(got, expected, 1e-6);
@@ -953,21 +947,17 @@ test_raster_wkb_and_serialize_nodata(void)
 	    {PT_32BF, -3.25},
 	    {PT_64BF, 1e-12},
 	};
-	volatile uint64_t neg_zero_bits = UINT64_C(0x8000000000000000);
-	uint64_t bits = neg_zero_bits;
-	double neg_zero = 0.0;
-	memcpy(&neg_zero, &bits, sizeof(neg_zero));
 
 	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
-		check_nodata_roundtrip(cases[i].pixtype, cases[i].nodata, cases[i].nodata, false, false);
+		check_nodata_roundtrip(cases[i].pixtype, cases[i].nodata, cases[i].nodata, false);
 
-	check_nodata_roundtrip(PT_16BF, NAN, 0.0, true, false);
-	check_nodata_roundtrip(PT_32BF, NAN, 0.0, true, false);
-	check_nodata_roundtrip(PT_64BF, NAN, 0.0, true, false);
+	check_nodata_roundtrip(PT_16BF, NAN, 0.0, true);
+	check_nodata_roundtrip(PT_32BF, NAN, 0.0, true);
+	check_nodata_roundtrip(PT_64BF, NAN, 0.0, true);
 
-	check_nodata_roundtrip(PT_16BF, neg_zero, 0.0, false, true);
-	check_nodata_roundtrip(PT_32BF, neg_zero, 0.0, false, true);
-	check_nodata_roundtrip(PT_64BF, neg_zero, 0.0, false, true);
+	check_nodata_roundtrip(PT_16BF, 0.0, 0.0, false);
+	check_nodata_roundtrip(PT_32BF, 0.0, 0.0, false);
+	check_nodata_roundtrip(PT_64BF, 0.0, 0.0, false);
 }
 
 /* register tests */

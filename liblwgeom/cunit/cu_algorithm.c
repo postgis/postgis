@@ -1967,6 +1967,49 @@ test_lwcurvepoly_force_clockwise_full_circle(void)
 }
 
 static void
+test_lwcurvepoly_ring_orientation(void)
+{
+	const char *linear[] = {"CURVEPOLYGON((0 0,1 3,2 2,0 0))",
+				"CURVEPOLYGON(COMPOUNDCURVE((0 0,1 3),(1 3,2 2,0 0)))"};
+	const char *nonfinite[] = {"CURVEPOLYGON((0 0,1 NaN,2 2,0 0))",
+				   "CURVEPOLYGON(COMPOUNDCURVE((0 0,1 3),(1 3,2 1e700,0 0)))",
+				   "CURVEPOLYGON(CIRCULARSTRING(0 0,1 NaN,0 0))"};
+	const double a = ldexp(1.0, -538);
+	const POINT4D factor = {a, a, 1.0, 1.0};
+
+	for (size_t i = 0; i < sizeof(linear) / sizeof(linear[0]); i++)
+	{
+		LWGEOM *geom = lwgeom_from_wkt(linear[i], LW_PARSER_CHECK_ALL);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(geom);
+		const LWGEOM *ring = lwgeom_as_lwcurvepoly(geom)->rings[0];
+		lwgeom_scale(geom, &factor);
+
+		/* The exact area is halfway between zero and the smallest subnormal. */
+		CU_ASSERT_EQUAL(lwcurve_ring_area_linear(ring), 0.0);
+		CU_ASSERT_TRUE(lwgeom_has_orientation(geom, LW_CLOCKWISE));
+		CU_ASSERT_FALSE(lwgeom_has_orientation(geom, LW_COUNTERCLOCKWISE));
+
+		lwgeom_force_counterclockwise(geom);
+		CU_ASSERT_EQUAL(lwcurve_ring_area_linear(ring), 0.0);
+		CU_ASSERT_TRUE(lwgeom_has_orientation(geom, LW_COUNTERCLOCKWISE));
+		CU_ASSERT_FALSE(lwgeom_has_orientation(geom, LW_CLOCKWISE));
+
+		lwgeom_force_clockwise(geom);
+		CU_ASSERT_TRUE(lwgeom_has_orientation(geom, LW_CLOCKWISE));
+		lwgeom_free(geom);
+	}
+
+	for (size_t i = 0; i < sizeof(nonfinite) / sizeof(nonfinite[0]); i++)
+	{
+		LWGEOM *geom = lwgeom_from_wkt(nonfinite[i], LW_PARSER_CHECK_ALL);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(geom);
+		CU_ASSERT_FALSE(lwgeom_has_orientation(geom, LW_CLOCKWISE));
+		CU_ASSERT_FALSE(lwgeom_has_orientation(geom, LW_COUNTERCLOCKWISE));
+		lwgeom_free(geom);
+	}
+}
+
+static void
 test_kmeans(void)
 {
 	static int cluster_size = 100;
@@ -2287,6 +2330,7 @@ algorithms_suite_setup(void)
 	PG_ADD_TEST(suite, test_median_robustness);
 	PG_ADD_TEST(suite, test_lwpoly_construct_circle);
 	PG_ADD_TEST(suite, test_lwcurvepoly_force_clockwise_full_circle);
+	PG_ADD_TEST(suite, test_lwcurvepoly_ring_orientation);
 	PG_ADD_TEST(suite, test_trim_bits);
 	PG_ADD_TEST(suite, test_trim_bits_empty);
 	PG_ADD_TEST(suite, test_lwgeom_remove_repeated_points);

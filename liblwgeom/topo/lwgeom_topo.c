@@ -12140,12 +12140,12 @@ _lwt_ApplySnapEdgeWithState(LWT_TOPOLOGY *topo,
 			 * The winding from old to snapped line identifies the face being swept
 			 * away, independently of the direction of either replacement. */
 			POINTARRAY *ring = _lwt_BuildOpenEdgeMotionRing(edge->geom, new_line);
-			double area = ring ? ptarray_signed_area(ring) : 0;
-			if (ring)
-				ptarray_free(ring);
-			collapsedFace = area < 0 ? edge->face_left : edge->face_right;
-			replacingFace = area < 0 ? edge->face_right : edge->face_left;
-			if (!area || !collapsedFace)
+			int sign;
+			bool valid = ptarray_signed_area_sign(ring, &sign);
+			ptarray_free(ring);
+			collapsedFace = sign < 0 ? edge->face_left : edge->face_right;
+			replacingFace = sign < 0 ? edge->face_right : edge->face_left;
+			if (!valid || !sign || !collapsedFace)
 			{
 				lwerror("Could not identify collapsed face of edge %" LWTFMT_ELEMID, edge->edge_id);
 				return -1;
