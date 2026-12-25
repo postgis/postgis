@@ -2213,6 +2213,69 @@ bool rt_raster_composite_expand_masked(rt_raster dst,
  */
 bool rt_raster_composite(rt_raster dst, rt_raster src, rt_blend_mode mode, double opacity, double feather);
 
+/* Normalization methods for ST_RadiometricNormalize */
+typedef enum
+{
+	RT_RADNORM_LINEAR = 0,
+	RT_RADNORM_MEAN_STD = 1,
+	RT_RADNORM_HISTOGRAM = 2
+} rt_radnorm_method;
+
+/**
+ * Parse a radiometric normalization method name (case-insensitive).
+ *
+ * Supported names: 'linear', 'mean_std', 'histogram'.
+ *
+ * @param str    : NUL-terminated method name
+ * @param method : output parameter receiving parsed method
+ *
+ * @return true on success, false if str or method is NULL or name is unknown
+ */
+bool rt_radnorm_method_from_string(const char *str, rt_radnorm_method *method);
+
+/**
+ * Check whether a pixel type is supported for selected bands in
+ * rt_raster_radiometric_normalize().
+ *
+ * Supported types: 8BSI, 8BUI, 16BSI, 16BUI, 32BSI, 32BUI, 16BF, 32BF, 64BF.
+ */
+bool rt_radnorm_is_supported_pixtype(rt_pixtype pixtype);
+
+/**
+ * Validate finiteness and invert a 6-element GDAL geotransform without
+ * emitting rterror().
+ *
+ * @param gt  : input 6-element geotransform
+ * @param igt : optional output 6-element inverse geotransform
+ *
+ * @return true if finite and invertible, false otherwise
+ */
+bool rt_radnorm_invert_geotransform(const double gt[6], double igt[6]);
+
+/**
+ * Radiometrically normalize selected bands of rast against ref over their
+ * spatial overlap.
+ *
+ * Unselected bands, geotransform, SRID, dimensions, pixel types, and NODATA
+ * flags/values of rast are preserved verbatim. When no valid overlap pixels
+ * exist for a band, that band is left unchanged.
+ *
+ * @param rast     : input raster to normalize (not modified)
+ * @param ref      : reference raster providing target radiometry
+ * @param method   : normalization method (linear, mean_std, histogram)
+ * @param bands    : optional 1-based band indices (NULL = 1..min(nbands))
+ * @param nbands   : number of entries in bands (ignored when bands is NULL)
+ * @param out_rast : receives newly allocated normalized raster on success
+ *
+ * @return true on success, false on error or interrupt
+ */
+bool rt_raster_radiometric_normalize(rt_raster rast,
+				     rt_raster ref,
+				     rt_radnorm_method method,
+				     const int32_t *bands,
+				     uint32_t nbands,
+				     rt_raster *out_rast);
+
 /**
  * Remove atmospheric haze veil from a 3-band RGB or 4-band RGBA raster (8BUI or
  * 16BUI) in linear light.

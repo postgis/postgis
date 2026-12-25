@@ -49,6 +49,7 @@ extern void dequantize_suite_setup(void);
 extern void dehaze_suite_setup(void);
 extern void ortho_suite_setup(void);
 extern void correlate_suite_setup(void);
+extern void radnorm_suite_setup(void);
 extern void spatial_relationship_suite_setup(void);
 extern void misc_suite_setup(void);
 extern void hdr_suite_setup(void);
@@ -72,6 +73,7 @@ PG_SuiteSetup setupfuncs[] = {pixtype_suite_setup,
 			      ortho_suite_setup,
 			      hdr_suite_setup,
 			      correlate_suite_setup,
+			      radnorm_suite_setup,
 			      spatial_relationship_suite_setup,
 			      misc_suite_setup,
 			      NULL};

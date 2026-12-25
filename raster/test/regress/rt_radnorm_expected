@@ -1,0 +1,20 @@
+null_rast|t
+null_ref|t
+null_method|t
+linear_default_b1|{{NULL,40,70,100},{130,160,190,220}}
+linear_default_b4|{{NULL,5,6,7},{8,9,5,6}}
+linear_ci_b2|{{NULL,45,75,105},{135,165,195,225}}
+linear_subset_b1_untouched|{{NULL,20,40,60},{80,100,120,140}}
+mean_std_b1|{{NULL,40,70,100},{130,160,190,220}}
+histogram_b1|{{NULL,40,70,100},{130,160,190,220}}
+multires_srid|32637
+multires_scale|1,-1
+multires_vals|{{20,40,60,80},{20,40,60,80}}
+zero_overlap|{{77,77},{77,77}}
+ERROR:  ST_RadiometricNormalize: raster SRID (32637) does not match reference SRID (4326)
+ERROR:  ST_RadiometricNormalize: unknown method 'bogus' (expected 'linear', 'mean_std', or 'histogram')
+ERROR:  ST_RadiometricNormalize: duplicate band index 1 in bands array
+ERROR:  ST_RadiometricNormalize: bands array must not contain NULL elements
+ERROR:  ST_RadiometricNormalize: band index 2 is out of range (1..1)
+ERROR:  ST_RadiometricNormalize: reference raster geotransform is not invertible
+ERROR:  ST_RadiometricNormalize: unsupported pixel type 4BUI on band 1 (supported: 8BSI, 8BUI, 16BSI, 16BUI, 32BSI, 32BUI, 16BF, 32BF, 64BF)

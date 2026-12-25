@@ -7258,6 +7258,22 @@ CREATE OR REPLACE FUNCTION ST_Dehaze(
 	PARALLEL SAFE _COST_HIGH;
 
 -----------------------------------------------------------------------
+-- ST_RadiometricNormalize
+-----------------------------------------------------------------------
+
+-- Availability: 3.8.0
+-- Not STRICT so bands DEFAULT NULL works when omitted or passed as NULL.
+CREATE OR REPLACE FUNCTION ST_RadiometricNormalize(
+	rast raster,
+	ref raster,
+	method text DEFAULT 'linear',
+	bands integer[] DEFAULT NULL
+)
+	RETURNS raster
+	AS 'MODULE_PATHNAME', 'RASTER_radiometric_normalize'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE _COST_HIGH;
+
+-----------------------------------------------------------------------
 -- ST_SetValue (set one or more pixels to a single value)
 -----------------------------------------------------------------------
 

@@ -91,6 +91,7 @@ OBJS=	\
 	cu_dehaze.o \
 	cu_ortho.o \
 	cu_correlate.o \
+	cu_radnorm.o \
 	cu_misc.o \
 	../../loader/rtloader_json.o \
 	cu_hdr.o \
