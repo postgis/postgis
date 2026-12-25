@@ -233,37 +233,154 @@ _rt_radnorm_model_clear(rt_radnorm_model *model)
 	model->n = 0;
 }
 
-static double
-_rt_radnorm_median_sorted(const double *sorted, size_t n)
+static inline void
+_rt_radnorm_swap(double *a, double *b)
 {
-	size_t mid = n / 2U;
-
-	if (n == 0)
-		return 0.0;
-	if ((n & 1U) != 0U)
-		return sorted[mid];
-	return 0.5 * sorted[mid - 1U] + 0.5 * sorted[mid];
+	double tmp = *a;
+	*a = *b;
+	*b = tmp;
 }
 
-/* Compute median and optional MAD using caller-provided scratch buffer of length n. */
+static void
+_rt_radnorm_sort_small(double *v, size_t n)
+{
+	for (size_t i = 1; i < n; i++)
+	{
+		double value = v[i];
+		size_t j = i;
+		while (j && v[j - 1] > value)
+		{
+			v[j] = v[j - 1];
+			j--;
+		}
+		v[j] = value;
+	}
+}
+
+/**
+ * Place the kth smallest value at v[k], with no larger value to its left.
+ * Bound the total work of median-of-three pivots, then use median-of-medians
+ * to keep even adversarial inputs linear. Only pivot selection recurses.
+ */
 static bool
-_rt_radnorm_median_mad(const double *vals, size_t n, double *scratch, double *med_out, double *mad_out)
+_rt_radnorm_select(double *v, size_t n, size_t k)
+{
+	size_t budget = 4 * n;
+
+	while (n > 16)
+	{
+		size_t lo = 0, hi = n, i = 0;
+		double pivot;
+
+		if (budget >= n)
+		{
+			size_t m = n / 2;
+			budget -= n;
+			if (v[0] > v[m])
+				_rt_radnorm_swap(&v[0], &v[m]);
+			if (v[0] > v[n - 1])
+				_rt_radnorm_swap(&v[0], &v[n - 1]);
+			if (v[m] > v[n - 1])
+				_rt_radnorm_swap(&v[m], &v[n - 1]);
+			pivot = v[m];
+		}
+		else
+		{
+			/* Gather the medians of disjoint groups of five in the prefix. */
+			size_t groups = n / 5;
+			for (size_t j = 0; j < groups; j++)
+			{
+				if ((j & 1023U) == 0)
+					LW_ON_INTERRUPT(return false);
+				_rt_radnorm_sort_small(v + 5 * j, 5);
+				_rt_radnorm_swap(&v[j], &v[5 * j + 2]);
+			}
+			if (!_rt_radnorm_select(v, groups, groups / 2))
+				return false;
+			pivot = v[groups / 2];
+		}
+
+		/* Discard the entire equal range at once, including on flat bands. */
+		while (i < hi)
+		{
+			if (((hi - i) & 4095U) == 0)
+				LW_ON_INTERRUPT(return false);
+			if (v[i] < pivot)
+				_rt_radnorm_swap(&v[i++], &v[lo++]);
+			else if (v[i] > pivot)
+				_rt_radnorm_swap(&v[i], &v[--hi]);
+			else
+				i++;
+		}
+		if (k < lo)
+			n = lo;
+		else if (k >= hi)
+		{
+			v += hi;
+			n -= hi;
+			k -= hi;
+		}
+		else
+			return true;
+	}
+	_rt_radnorm_sort_small(v, n);
+	return true;
+}
+
+static bool
+_rt_radnorm_median(double *v, size_t n, double *out)
+{
+	const size_t mid = n / 2;
+
+	if (!n)
+	{
+		LW_ON_INTERRUPT(return false);
+		*out = 0.0;
+		return true;
+	}
+
+	if (!_rt_radnorm_select(v, n, mid))
+		return false;
+
+	LW_ON_INTERRUPT(return false);
+	if (n % 2)
+		*out = v[mid];
+	else
+	{
+		/* Selection leaves the lower middle value somewhere in the left half. */
+		double lower = v[mid - 1];
+		for (size_t i = 0; i < mid - 1; i++)
+		{
+			if ((i & 4095U) == 0)
+				LW_ON_INTERRUPT(return false);
+			if (v[i] > lower)
+				lower = v[i];
+		}
+		*out = 0.5 * lower + 0.5 * v[mid];
+	}
+	return true;
+}
+
+/** Compute the median and optional MAD using a scratch buffer of n doubles. */
+bool
+rt_radnorm_median_mad(const double *vals, size_t n, double *scratch, double *med_out, double *mad_out)
 {
 	double med;
-	size_t i;
 
-	memcpy(scratch, vals, n * sizeof(double));
-	qsort(scratch, n, sizeof(double), _rt_radnorm_cmp_double);
-	LW_ON_INTERRUPT(return false);
-	med = _rt_radnorm_median_sorted(scratch, n);
-
+	if (n)
+		memcpy(scratch, vals, n * sizeof(double));
+	if (!_rt_radnorm_median(scratch, n, &med))
+		return false;
 	if (mad_out)
 	{
-		for (i = 0; i < n; i++)
+		for (size_t i = 0; i < n; i++)
+		{
+			if ((i & 4095U) == 0)
+				LW_ON_INTERRUPT(return false);
 			scratch[i] = fabs(vals[i] - med);
-		qsort(scratch, n, sizeof(double), _rt_radnorm_cmp_double);
-		LW_ON_INTERRUPT(return false);
-		*mad_out = _rt_radnorm_median_sorted(scratch, n);
+		}
+		if (!_rt_radnorm_median(scratch, n, mad_out))
+			return false;
 	}
 	*med_out = med;
 	return true;
@@ -274,6 +391,7 @@ _rt_radnorm_median_mad(const double *vals, size_t n, double *scratch, double *me
  * Pixel center (0, 0) lies at (0.5, 0.5). Exact pixel-center hits (including
  * border pixels on identical grids) read only the single hit pixel; otherwise
  * all contributing (nonzero-weight) neighbors must be in bounds, valid, and finite.
+ * A NULL output requests only the validity check.
  */
 static bool
 _rt_radnorm_sample_bilinear(rt_band ref_band,
@@ -349,6 +467,10 @@ _rt_radnorm_sample_bilinear(rt_band ref_band,
 			return false;
 	}
 
+	/* The clamped interpolation below is always finite for finite neighbors. */
+	if (!val_out)
+		return true;
+
 	{
 		double scale = fmax(fmax(fabs(v00), fabs(v10)), fmax(fabs(v01), fabs(v11)));
 		if (scale == 0.0)
@@ -393,6 +515,8 @@ _rt_radnorm_overlap_pixel(rt_band src_band,
 
 	if (!rt_band_get_pixel(src_band, (int)x, (int)y, &xv, &nd) || nd || !isfinite(xv))
 		return false;
+	if (xv_out)
+		*xv_out = xv;
 
 	/* Exact rational grid offsets bypass world-coordinate round trips on aligned tiles. */
 	if (aligned_grid)
@@ -403,8 +527,8 @@ _rt_radnorm_overlap_pixel(rt_band src_band,
 			return false;
 		if (!rt_band_get_pixel(ref_band, (int)rxi, (int)ryi, &yv, &nd) || nd || !isfinite(yv))
 			return false;
-		*xv_out = xv;
-		*yv_out = yv;
+		if (yv_out)
+			*yv_out = yv;
 		return true;
 	}
 
@@ -417,12 +541,7 @@ _rt_radnorm_overlap_pixel(rt_band src_band,
 
 	rx = igt_ref[0] + wx * igt_ref[1] + wy * igt_ref[2];
 	ry = igt_ref[3] + wx * igt_ref[4] + wy * igt_ref[5];
-	if (!_rt_radnorm_sample_bilinear(ref_band, ref_w, ref_h, rx, ry, &yv))
-		return false;
-
-	*xv_out = xv;
-	*yv_out = yv;
-	return true;
+	return _rt_radnorm_sample_bilinear(ref_band, ref_w, ref_h, rx, ry, yv_out);
 }
 
 /*
@@ -469,8 +588,6 @@ _rt_radnorm_collect_samples(rt_band src_band,
 			LW_ON_INTERRUPT(return false);
 			for (x = 0; x < src_w; x++)
 			{
-				double xv = 0.0;
-				double yv = 0.0;
 				if (_rt_radnorm_overlap_pixel(src_band,
 							      ref_band,
 							      ref_w,
@@ -481,8 +598,8 @@ _rt_radnorm_collect_samples(rt_band src_band,
 							      grid_offset,
 							      x,
 							      y,
-							      &xv,
-							      &yv))
+							      NULL,
+							      NULL))
 					valid_total++;
 			}
 		}
@@ -513,13 +630,21 @@ _rt_radnorm_collect_samples(rt_band src_band,
 		return false;
 	}
 
-	for (y = 0; y < src_h; y++)
+	for (y = 0; y < src_h && n < cap; y++)
 	{
 		LW_ON_INTERRUPT(rtdealloc(xs); rtdealloc(ys); return false);
-		for (x = 0; x < src_w; x++)
+		for (x = 0; x < src_w && n < cap; x++)
 		{
 			double xv = 0.0;
 			double yv = 0.0;
+			bool take = (seen == n * stride);
+
+			/* With full overlap the count pass already validated every skipped pixel. */
+			if (!take && valid_total == total_cells)
+			{
+				seen++;
+				continue;
+			}
 			if (!_rt_radnorm_overlap_pixel(src_band,
 						       ref_band,
 						       ref_w,
@@ -530,11 +655,11 @@ _rt_radnorm_collect_samples(rt_band src_band,
 						       grid_offset,
 						       x,
 						       y,
-						       &xv,
-						       &yv))
+						       take ? &xv : NULL,
+						       take ? &yv : NULL))
 				continue;
 
-			if ((seen % stride) == 0U && n < cap)
+			if (take)
 			{
 				xs[n] = xv;
 				ys[n] = yv;
@@ -775,13 +900,14 @@ _rt_radnorm_weighted_rma(const double *nx,
 }
 
 static bool
-_rt_radnorm_fit_linear(const double *xs, const double *ys, size_t n, rt_radnorm_model *model)
+_rt_radnorm_linear_model(const double *xs,
+			 const double *ys,
+			 size_t n,
+			 double *nx,
+			 double *ny,
+			 double *scratch,
+			 rt_radnorm_model *model)
 {
-	double *nx = NULL;
-	double *ny = NULL;
-	double *scratch = NULL;
-	double med_x = 0.0;
-	double med_y = 0.0;
 	double max_abs_x = 0.0;
 	double max_abs_y = 0.0;
 	double sx;
@@ -793,37 +919,8 @@ _rt_radnorm_fit_linear(const double *xs, const double *ys, size_t n, rt_radnorm_
 	double y_scale;
 	double a = -1.0;
 	double c = 0.0;
-	size_t i;
-	uint32_t iter;
 
-	if (n == 0)
-	{
-		model->identity = true;
-		return true;
-	}
-
-	model->identity = false;
-
-	if (!_rt_radnorm_alloc_doubles(n, &scratch))
-		return false;
-
-	if (!_rt_radnorm_median_mad(xs, n, scratch, &med_x, NULL) ||
-	    !_rt_radnorm_median_mad(ys, n, scratch, &med_y, NULL))
-	{
-		rtdealloc(scratch);
-		return false;
-	}
-
-	if (n < 2U)
-	{
-		rtdealloc(scratch);
-		model->shift_only = true;
-		model->x0 = med_x;
-		model->y0 = med_y;
-		return true;
-	}
-
-	for (i = 0; i < n; i++)
+	for (size_t i = 0; i < n; i++)
 	{
 		if (fabs(xs[i]) > max_abs_x)
 			max_abs_x = fabs(xs[i]);
@@ -834,31 +931,16 @@ _rt_radnorm_fit_linear(const double *xs, const double *ys, size_t n, rt_radnorm_
 	sx = (max_abs_x > 0.0) ? max_abs_x : 1.0;
 	sy = (max_abs_y > 0.0) ? max_abs_y : 1.0;
 
-	if (!_rt_radnorm_alloc_doubles(n, &nx) || !_rt_radnorm_alloc_doubles(n, &ny))
-	{
-		if (nx)
-			rtdealloc(nx);
-		if (ny)
-			rtdealloc(ny);
-		rtdealloc(scratch);
-		return false;
-	}
-
 	/* Normalize inputs into [-1, 1] so Welford sums and IRLS cannot overflow/underflow. */
-	for (i = 0; i < n; i++)
+	for (size_t i = 0; i < n; i++)
 	{
 		nx[i] = xs[i] / sx;
 		ny[i] = ys[i] / sy;
 	}
 
-	if (!_rt_radnorm_median_mad(nx, n, scratch, &nmed_x, &mad_x) ||
-	    !_rt_radnorm_median_mad(ny, n, scratch, &nmed_y, &mad_y))
-	{
-		rtdealloc(nx);
-		rtdealloc(ny);
-		rtdealloc(scratch);
+	if (!rt_radnorm_median_mad(nx, n, scratch, &nmed_x, &mad_x) ||
+	    !rt_radnorm_median_mad(ny, n, scratch, &nmed_y, &mad_y))
 		return false;
-	}
 
 	y_scale = fmax(mad_y, fabs(nmed_y));
 	if (y_scale <= 0.0)
@@ -875,7 +957,7 @@ _rt_radnorm_fit_linear(const double *xs, const double *ys, size_t n, rt_radnorm_
 		a = mad_y / mad_x;
 		c = nmed_y - a * nmed_x;
 
-		for (iter = 0; iter < RT_RADNORM_HUBER_MAX_ITERS; iter++)
+		for (uint32_t iter = 0; iter < RT_RADNORM_HUBER_MAX_ITERS; iter++)
 		{
 			double mad_r;
 			double max_r = 0.0;
@@ -886,9 +968,9 @@ _rt_radnorm_fit_linear(const double *xs, const double *ys, size_t n, rt_radnorm_
 			double da;
 			double dc;
 
-			LW_ON_INTERRUPT(rtdealloc(nx); rtdealloc(ny); rtdealloc(scratch); return false);
+			LW_ON_INTERRUPT(return false);
 
-			for (i = 0; i < n; i++)
+			for (size_t i = 0; i < n; i++)
 			{
 				double r = fabs(ny[i] - (a * nx[i] + c));
 				scratch[i] = r;
@@ -898,9 +980,9 @@ _rt_radnorm_fit_linear(const double *xs, const double *ys, size_t n, rt_radnorm_
 			if (max_r <= 1e-12 * y_scale)
 				break;
 
-			qsort(scratch, n, sizeof(double), _rt_radnorm_cmp_double);
 			/* Zero-centered residual scale 1.4826 * median(|r|) is standard in Huber IRLS. */
-			mad_r = _rt_radnorm_median_sorted(scratch, n);
+			if (!_rt_radnorm_median(scratch, n, &mad_r))
+				return false;
 			sigma = RT_RADNORM_MAD_SCALE * mad_r;
 			if (!isfinite(sigma) || sigma <= 0.0)
 				sigma = 1e-9 * y_scale;
@@ -927,16 +1009,13 @@ _rt_radnorm_fit_linear(const double *xs, const double *ys, size_t n, rt_radnorm_
 		a = -1.0;
 	}
 
-	rtdealloc(nx);
-	rtdealloc(ny);
-	rtdealloc(scratch);
-
-	/* Positive-gain guard: fall back cleanly to median shift on non-positive slope. */
+	/* Only the shift fallback needs medians in the original units. */
 	if (!isfinite(a) || !isfinite(c) || a <= 0.0)
 	{
 		model->shift_only = true;
-		model->x0 = med_x;
-		model->y0 = med_y;
+		if (!rt_radnorm_median_mad(xs, n, scratch, &model->x0, NULL) ||
+		    !rt_radnorm_median_mad(ys, n, scratch, &model->y0, NULL))
+			return false;
 	}
 	else
 	{
@@ -956,6 +1035,43 @@ _rt_radnorm_fit_linear(const double *xs, const double *ys, size_t n, rt_radnorm_
 		}
 	}
 	return true;
+}
+
+static bool
+_rt_radnorm_fit_linear(const double *xs, const double *ys, size_t n, rt_radnorm_model *model)
+{
+	double *nx = NULL;
+	double *ny = NULL;
+	double *scratch = NULL;
+	bool ok;
+
+	if (n == 0)
+	{
+		model->identity = true;
+		return true;
+	}
+
+	model->identity = false;
+
+	if (n == 1)
+	{
+		LW_ON_INTERRUPT(return false);
+		model->shift_only = true;
+		model->x0 = xs[0];
+		model->y0 = ys[0];
+		return true;
+	}
+
+	ok = _rt_radnorm_alloc_doubles(n, &nx) && _rt_radnorm_alloc_doubles(n, &ny) &&
+	     _rt_radnorm_alloc_doubles(n, &scratch) && _rt_radnorm_linear_model(xs, ys, n, nx, ny, scratch, model);
+
+	if (nx)
+		rtdealloc(nx);
+	if (ny)
+		rtdealloc(ny);
+	if (scratch)
+		rtdealloc(scratch);
+	return ok;
 }
 
 static bool
