@@ -6488,6 +6488,24 @@ CREATE AGGREGATE ST_Composite(rast raster, blend_mode text, opacity double preci
 );
 
 -----------------------------------------------------------------------
+-- ST_Dehaze (linear-light dark-channel veil removal)
+-----------------------------------------------------------------------
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_Dehaze(
+	rast raster,
+	strength double precision DEFAULT 0.80,
+	min_transmission double precision DEFAULT 0.15,
+	radius integer DEFAULT 15,
+	range_rast raster DEFAULT NULL,
+	range_band integer DEFAULT NULL
+)
+	RETURNS raster
+	AS 'MODULE_PATHNAME', 'RASTER_dehaze'
+	LANGUAGE 'c' IMMUTABLE CALLED ON NULL INPUT
+	PARALLEL SAFE _COST_HIGH;
+
+-----------------------------------------------------------------------
 -- ST_SetValue (set one or more pixels to a single value)
 -----------------------------------------------------------------------
 

@@ -1,6 +1,6 @@
 # Visual Example Raster Fixtures
 
-Shared public-domain / CC0 GeoTIFF fixtures for manual visual examples (total: 6,272.1 KiB / 6.13 MiB across the eight GeoTIFF rasters).
+Shared public-domain / CC0 GeoTIFF fixtures for manual visual examples (total: 7,952.5 KiB / 7.77 MiB across the nine GeoTIFF rasters).
 
 | File | Dimensions | Bands & Type | Units & Compression | Size (KiB) | SRID | Source & Provenance | License |
 |---|---:|---|---|---:|---:|---|---|
@@ -12,3 +12,4 @@ Shared public-domain / CC0 GeoTIFF fixtures for manual visual examples (total: 6
 | `keda_srtm_dem.tif` | 433×325 | 1× `Int16` (`NoData=-32768`) | Elevation (m), 30 m/px over 13.0×9.75 km Adjara mountain gorge ridges (61–1689 m), `DEFLATE PREDICTOR=2` | 118.1 | `EPSG:32637` | SRTM 1-arc-second DEM of Keda Gorge reprojected to `EPSG:32637` | Public Domain (NASA SRTM) |
 | `urban_dsm.tif` | 1500×1000 | 1× `Int16` (`NoData=-32768`) | Height above ground (m), 24 cm/px aligned 1:1 with `urban_ortho.tif`, `DEFLATE PREDICTOR=2` | 220.8 | `EPSG:32635` | 24 cm DSM (resampled from 6.5 cm Pix4D UAV survey) of Minsk (Komarovka) contributed by Darafei Praliaskouski | CC0 / Public Domain |
 | `urban_ortho.tif` | 1500×1000 | 3× `Byte` RGB | 8-bit sRGB orthoimagery, 24 cm/px, `YCbCr JPEG Q=75` | 279.4 | `EPSG:32635` | 24 cm RGB orthophoto (resampled from 6.5 cm Pix4D UAV survey) of Minsk (Komarovka) contributed by Darafei Praliaskouski | CC0 / Public Domain |
+| `batumi_window_photo.tif` | 1125×1500 | 3× `Byte` RGB | Oblique airplane-window photo (Samsung SM-N975F, `2023-10-31 09:36:55`), `WEBP` lossless | 1680.4 | — | Tbilisi–Batumi descent airplane photo by Darafei Praliaskouski | CC0 / Public Domain |

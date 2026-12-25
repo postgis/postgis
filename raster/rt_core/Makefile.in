@@ -49,6 +49,7 @@ RT_OBJS = \
 	rt_pixel.o \
 	rt_warp.o \
 	rt_composite.o \
+	rt_dehaze.o \
 	rt_gdal.o \
 	rt_band.o \
 	rt_raster.o \

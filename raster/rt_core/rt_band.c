@@ -314,6 +314,9 @@ rt_band_new_offline(uint16_t width,
 	band->isnodata = FALSE; /* we don't know if the offline band is NODATA */
 	band->ownsdata = 0;     /* offline, flag is useless as all offline data cache is owned internally */
 	band->raster = NULL;
+	band->data.offline.bandNum = bandNum;
+	band->data.offline.path = NULL;
+	band->data.offline.mem = NULL;
 
 	/* properly set nodataval as it may need to be constrained to the data type */
 	if (hasnodata && !rt_band_set_nodata(band, nodataval, NULL))
@@ -322,8 +325,6 @@ rt_band_new_offline(uint16_t width,
 		rt_band_destroy(band);
 		return NULL;
 	}
-
-	band->data.offline.bandNum = bandNum;
 
 	/* memory for data.offline.path is managed internally */
 	pathlen = strlen(path);
@@ -336,8 +337,6 @@ rt_band_new_offline(uint16_t width,
 	}
 	memcpy(band->data.offline.path, path, pathlen);
 	band->data.offline.path[pathlen] = '\0';
-
-	band->data.offline.mem = NULL;
 
 	return band;
 }
@@ -501,12 +500,15 @@ rt_band_duplicate(rt_band band)
 			rtdealloc(data);
 	}
 
-	/* Preserve exact floating NoData markers (+/-INF, subnormals, -0.0) already validated on band. */
-	if (rtn && band->hasnodata)
+	/* Preserve exact floating NoData markers (+/-INF, subnormals, -0.0) and disabled stored nodataval. */
+	if (rtn)
 	{
-		rtn->hasnodata = 1;
 		rtn->nodataval = band->nodataval;
-		rtn->isnodata = band->isnodata;
+		if (band->hasnodata)
+		{
+			rtn->hasnodata = 1;
+			rtn->isnodata = band->isnodata;
+		}
 	}
 
 	if (!rtn)
