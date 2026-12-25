@@ -24,6 +24,7 @@
 #include "CUnit/Basic.h"
 #include "cu_tester.h"
 #include "../../loader/rtloader_encoding.h"
+#include "../../loader/rtloader_json.h"
 
 #ifdef POSTGIS_PGSQL_VERSION
 /* Keep server headers out of this GDAL-linked frontend test: both define stat. */
@@ -39,12 +40,13 @@ test_ascii_casefold_preserves_multibyte_trail(void)
 {
 #ifdef POSTGIS_PGSQL_VERSION
 	char value[] = {'R', (char)0x83, 'A', '\0'};
+	char utf8[] = "Foldßİ列";
+
 	rtloader_ascii_strtolower_encoding(value, TEST_PG_SJIS);
 	CU_ASSERT_EQUAL(value[0], 'r');
 	CU_ASSERT_EQUAL((unsigned char)value[1], 0x83);
 	CU_ASSERT_EQUAL(value[2], 'A');
 
-	char utf8[] = "Foldßİ列";
 	rtloader_ascii_strtolower_encoding(utf8, TEST_PG_UTF8);
 	CU_ASSERT_STRING_EQUAL(utf8, "foldßİ列");
 #endif
@@ -62,6 +64,151 @@ test_raster_basename(void)
 	CU_ASSERT_STRING_EQUAL(rtloader_basename("/tiles/a\\b.tif"), "a\\b.tif");
 	CU_ASSERT_STRING_EQUAL(rtloader_basename("bostonaerials2008\\tile.jpg"), "bostonaerials2008\\tile.jpg");
 #endif
+}
+
+static void
+assert_json_text(stringbuffer_t *json, const char *expected)
+{
+	const char *actual = stringbuffer_getstring(json);
+	CU_assertImplementation(actual && strcmp(actual, expected) == 0, __LINE__, expected, __FILE__, "", CU_FALSE);
+}
+
+static void
+test_rtloader_json_escape(void)
+{
+	static const struct {
+		const char *input;
+		const char *expected;
+	} cases[] = {
+	    {"", "\"\""},
+	    {"\"\\\b\f\n\r\t\1\x1F &<>'", "\"\\\"\\\\\\b\\f\\n\\r\\t\\u0001\\u001F &<>'\""},
+	    {"\xC2\x80\xDF\xBF\xE0\xA0\x80\xED\x9F\xBF\xEE\x80\x80\xEF\xBF\xBE",
+	     "\"\\u0080\\u07FF\\u0800\\uD7FF\\uE000\\uFFFE\""},
+	    {"\xF0\x90\x80\x80\xF4\x8F\xBF\xBF", "\"\\uD800\\uDC00\\uDBFF\\uDFFF\""},
+	    {"\xC0\xAF\xE0\x9F\xBF\xF0\x8F\xBF\xBF",
+	     "\"_x00C0__x00AF__x00E0__x009F__x00BF__x00F0__x008F__x00BF__x00BF_\""},
+	    {"\xED\xA0\x80\xF4\x90\x80\x80\xFFz", "\"_x00ED__x00A0__x0080__x00F4__x0090__x0080__x0080__x00FF_z\""},
+	    {"_x00e9\xE9 _x0001_x00E9_ _x0001", "\"_x005F_x00e9_x00E9_ _x005F_x0001_x005F_x00E9_ _x005F_x0001\""},
+	    {"_ _x _x0 _x00 _x000", "\"_ _x _x0 _x00 _x000\""},
+	};
+	/* The supplied length includes an embedded NUL and cuts off a UTF-8 character. */
+	const char bytes[] = "a\0b\xE2\x82\xAC";
+	stringbuffer_t json;
+	stringbuffer_init(&json);
+	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
+	{
+		stringbuffer_clear(&json);
+		rtloader_json_escape(&json, cases[i].input, strlen(cases[i].input));
+		assert_json_text(&json, cases[i].expected);
+	}
+	stringbuffer_clear(&json);
+	rtloader_json_escape(&json, bytes, sizeof(bytes) - 2);
+	assert_json_text(&json, "\"a_x0000_b_x00E2__x0082_\"");
+	stringbuffer_release(&json);
+}
+
+static void
+test_rtloader_json_document(void)
+{
+	static const struct {
+		const char *input;
+		const char *expected;
+	} cases[] = {
+	    {"{\"x\":[{},[],false,-1.2300E+02]}", "{\"x\":[{},[],false,-1.2300E+02]}"},
+	    {"null", "null"},
+	    {"1e1000", "1e1000"},
+	    {"\"\xC3\xA9\\\"\\t\\uD83D\\uDCF7\"", "\"\\u00E9\\\"\\t\\uD83D\\uDCF7\""},
+	    {"\"\\\\u0000\"", "\"\\\\u0000\""},
+	    {"{\"\\u005Fx00E9_\":[\"_\\u0078\\u0030A00\",\"_x0001_x00E9_\",\"_x000\"]}",
+	     "{\"_x005F_x00E9_\":[\"_x005F_\\u0078\\u0030A00\",\"_x005F_x0001_x005F_x00E9_\",\"_x000\"]}"},
+	    {"", "\"\""},
+	    {"01", "\"01\""},
+	    {"1.", "\"1.\""},
+	    {"1e+", "\"1e+\""},
+	    {"1e131072", "\"1e131072\""},
+	    {"1e-16384", "\"1e-16384\""},
+	    {"0e1073741822", "0e1073741822"},
+	    {"0e1073741823", "\"0e1073741823\""},
+	    {"1e99999999999999999999", "\"1e99999999999999999999\""},
+	    {"[true,]", "\"[true,]\""},
+	    {"{\"x\":}", "\"{\\\"x\\\":}\""},
+	    {"null false", "\"null false\""},
+	    {"\"a\tb\"", "\"\\\"a\\tb\\\"\""},
+	    {"\"\\u0000\"", "\"\\\"\\\\u0000\\\"\""},
+	    {"\"\\uDC00\"", "\"\\\"\\\\uDC00\\\"\""},
+	    {"\"\\uD800\\u0041\"", "\"\\\"\\\\uD800\\\\u0041\\\"\""},
+	    {"\"\\u000G\"", "\"\\\"\\\\u000G\\\"\""},
+	    {"\"\xC0\xAF\"", "\"\\\"_x00C0__x00AF_\\\"\""},
+	};
+	enum
+	{
+		DEPTH = 12288
+	};
+	char nested[2 * DEPTH + 4];
+	const char *actual;
+	stringbuffer_t json;
+	stringbuffer_init(&json);
+	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
+	{
+		stringbuffer_clear(&json);
+		rtloader_json_document(&json, cases[i].input);
+		assert_json_text(&json, cases[i].expected);
+	}
+
+	nested[0] = ' ';
+	memset(nested + 1, '[', DEPTH);
+	nested[DEPTH + 1] = '0';
+	memset(nested + DEPTH + 2, ']', DEPTH);
+	nested[2 * DEPTH + 2] = '\0';
+	stringbuffer_clear(&json);
+	stringbuffer_append_char(&json, ' ');
+	rtloader_json_document(&json, nested + 1);
+	actual = stringbuffer_getstring(&json);
+	CU_ASSERT(actual && strcmp(actual, nested) == 0);
+
+	nested[0] = '[';
+	nested[2 * DEPTH + 2] = ']';
+	nested[2 * DEPTH + 3] = '\0';
+	stringbuffer_clear(&json);
+	rtloader_json_document(&json, nested);
+	actual = stringbuffer_getstring(&json);
+	CU_ASSERT(actual && actual[0] == '"');
+	stringbuffer_release(&json);
+}
+
+/* Compare the JSON text before jsonb can discard duplicate keys. */
+static void
+test_rtloader_json_tags(void)
+{
+	static struct {
+		char *defaults[4];
+		char *exif[4];
+		const char *expected;
+	} cases[] = {
+	    {{NULL}, {NULL}, "{}"},
+	    {{"date=jpeg", NULL}, {NULL}, "{\"date\":\"jpeg\"}"},
+	    {{NULL}, {"date=heic", NULL}, "{\"date\":\"heic\"}"},
+	    {{"date=first", NULL}, {"date=second", "make=a=b", NULL}, "{\"date\":\"first\",\"make\":\"a=b\"}"},
+	    {{"date=first", NULL}, {"date=second", NULL}, "{\"date\":\"first\"}"},
+	    {{"EXIF=tag", NULL}, {"make=camera", NULL}, "{\"EXIF\":\"tag\",\"make\":\"camera\"}"},
+	    {{"x=one", "x=two", NULL}, {"x=three", NULL}, "{\"\":[\"x=one\",\"x=two\"],\"x\":\"three\"}"},
+	    {{"EXIF=tag", NULL}, {"bad", NULL}, "{\"EXIF\":[\"bad\"],\"\":{\"EXIF\":\"tag\"}}"},
+	    {{"=empty", NULL}, {"=also empty", NULL}, "{\"EXIF\":[\"=also empty\"],\"\":[\"=empty\"]}"},
+	    {{"name=value", NULL}, {"a=1", "a=2", NULL}, "{\"EXIF\":[\"a=1\",\"a=2\"],\"name\":\"value\"}"},
+	};
+	stringbuffer_t json;
+	stringbuffer_init(&json);
+	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
+	{
+		CPLHashSet *keys = CPLHashSetNew(CPLHashSetHashStr, CPLHashSetEqualStr, CPLFree);
+		stringbuffer_clear(&json);
+		stringbuffer_append_char(&json, '{');
+		rtloader_json_tags(&json, keys, cases[i].defaults, cases[i].exif);
+		stringbuffer_append(&json, "}");
+		assert_json_text(&json, cases[i].expected);
+		CPLHashSetDestroy(keys);
+	}
+	stringbuffer_release(&json);
 }
 
 static void
@@ -240,6 +387,9 @@ misc_suite_setup(void)
 	PG_ADD_TEST(suite, test_rgb_to_hsv);
 	PG_ADD_TEST(suite, test_ascii_casefold_preserves_multibyte_trail);
 	PG_ADD_TEST(suite, test_raster_basename);
+	PG_ADD_TEST(suite, test_rtloader_json_escape);
+	PG_ADD_TEST(suite, test_rtloader_json_document);
+	PG_ADD_TEST(suite, test_rtloader_json_tags);
 	PG_ADD_TEST(suite, test_hsv_to_rgb);
 	PG_ADD_TEST(suite, test_util_gdal_open);
 	PG_ADD_TEST(suite, test_util_gdal_path_policy);

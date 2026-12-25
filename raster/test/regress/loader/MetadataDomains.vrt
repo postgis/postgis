@@ -1,0 +1,26 @@
+<VRTDataset rasterXSize="1" rasterYSize="1">
+  <Metadata>
+    <MDI key="EXIF_DateTimeOriginal">2026:06:02 01:23:45</MDI>
+    <MDI key="message">São Paulo 🌍 "a=b" O'Brien\path&#9;tab&#10;line&#13;end</MDI>
+    <MDI key="DERIVED_SUBDATASETS">default tag</MDI>
+    <MDI key="EMPTY_DOMAIN">ordinary tag</MDI>
+  </Metadata>
+  <Metadata domain="EXIF">
+    <MDI key="EXIF_DateTimeOriginal">2026:06:03 01:23:45</MDI>
+    <MDI key="EXIF_Make">Test camera</MDI>
+    <MDI key="SUBDATASETS">EXIF tag</MDI>
+  </Metadata>
+  <Metadata domain="json:data" format="json">{"k":"a=b","n":12345678901234567890.125,"a":[true,null,"東京","\ud83c\udf0d"]}</Metadata>
+  <Metadata domain="json:literal" format="json">{"\u005Fx00E9_":["_x00E9_","_\u007800E9_"]}</Metadata>
+  <Metadata domain="json:invalid" format="json">{"k":"a=b",}</Metadata>
+  <Metadata domain="json:nul" format="json">{"k":"\u0000"}</Metadata>
+  <Metadata domain="json:surrogate" format="json">"\ud800"</Metadata>
+  <Metadata domain="xml:multi"><MDI key="a">one</MDI><MDI key="b">two</MDI></Metadata>
+  <Metadata domain="json:multi"><MDI key="a">one</MDI><MDI key="b">two</MDI></Metadata>
+  <Metadata domain="RAW" format="json">[1,2]</Metadata>
+  <Metadata domain="EMPTY_KEY" format="json">=value</Metadata>
+  <Metadata domain="DUP"><MDI key="a=1">one</MDI><MDI key="a=2">two</MDI></Metadata>
+  <Metadata domain="SUBDATASETS"><MDI key="SUBDATASET_1_NAME">ignored</MDI></Metadata>
+  <Metadata domain="EMPTY_DOMAIN"/>
+  <VRTRasterBand dataType="Byte" band="1"/>
+</VRTDataset>

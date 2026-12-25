@@ -39,6 +39,28 @@ raster2pgsql -B 16BF -t 100x100 elevation.tif public.elevation > elevation.sql &
  16BF
 (1 row)</screen>
 
+    <para>Use <option>-m</option> to save each source raster's GDAL dataset
+    metadata in a <type>jsonb</type> column. For example, load JPEG, HEIC,
+    and TIFF photos with EXIF metadata:</para>
+    <programlisting language="bash">set -o pipefail
+raster2pgsql -F -m gdal_metadata photo.jpg photo.heic photo.tif public.rasters |
+  psql -v ON_ERROR_STOP=1 -d gisdb</programlisting>
+    <para>GDAL puts JPEG EXIF tags in the default domain and uses the
+    <literal>EXIF</literal> domain for HEIC and some TIFF files. The loader
+    normally puts tags from both domains at the root of the JSON object,
+    so the same query reads the capture time for all three formats.</para>
+    <programlisting language="sql" role="requires-external-state"><![CDATA[SELECT filename,
+       gdal_metadata->>'EXIF_DateTimeOriginal' AS captured_at
+FROM public.rasters;]]></programlisting>
+    <para>To speed up tag filters, create a GIN index and use the
+    <literal>@&gt;</literal> containment operator. This query finds photos taken at a
+    particular time.</para>
+    <programlisting language="sql" role="requires-external-state"><![CDATA[CREATE INDEX rasters_gdal_metadata_idx ON public.rasters USING gin (gdal_metadata);
+
+SELECT filename
+FROM public.rasters
+WHERE gdal_metadata @> '{"EXIF_DateTimeOriginal": "2026:06:01 12:34:56"}';]]></programlisting>
+
     <para>With <option>-F</option>, every tile from the same file has the
     same <varname>filename</varname>. To display just the tiles from
     <filename>dem20_12.tif</filename> in a MapServer raster layer, use
@@ -267,7 +289,7 @@ SQL
                       Use <option>--warp</option> to reproject the input before matching
                       tiles. The resulting grid must match the target exactly.
                       This mode is incompatible with SQL reprojection, COPY, overviews,
-                      filename columns, and table creation or maintenance options.
+                      filename or metadata columns, and table creation or maintenance options.
                     </para>
                     <programlisting language="bash">raster2pgsql --append-band -s 32619 -t 256x256 band2.tif public.landsat \
   | psql -v ON_ERROR_STOP=1 -d gisdb</programlisting>
@@ -578,6 +600,62 @@ SQL
                 </varlistentry>
 
                 <varlistentry>
+                  <term><option>-m, --metadata-column COLUMN</option></term>
+                  <listitem>
+                    <para>Add a <type>jsonb</type> column containing GDAL dataset metadata.
+                    When creating a table (<option>-c</option>, <option>-d</option>, or
+                    <option>-p</option>), this column is enabled by default under the name
+                    <literal>metadata</literal> unless <option>--no-metadata</option> or
+                    <option>--fast</option> is specified. In append mode (<option>-a</option>),
+                    no metadata column is added unless <option>-m</option> is given explicitly.
+                    Each tile from a source raster, including its overview tiles, receives
+                    the same metadata. Empty domains, <literal>SUBDATASETS</literal> and
+                    <literal>DERIVED_SUBDATASETS</literal> are omitted.</para>
+                    <para>Tags from the default domain (<literal>""</literal>) and
+                    <literal>EXIF</literal> normally appear at the root as string values.
+                    If both domains contribute the same key at the root, the loader writes
+                    it once, using the default domain's value. Other domains such as
+                    <literal>IMAGE_STRUCTURE</literal> keep their names as top-level keys.</para>
+                    <para>If a tag would overwrite a domain at the root, the loader keeps
+                    the entire group of tags under its domain name instead. For example,
+                    a default tag named <literal>IMAGE_STRUCTURE</literal> moves all
+                    default tags under <literal>""</literal> when that domain is present.
+                    A nested <literal>EXIF</literal> domain also reserves its name.
+                    If any item in a tag list lacks an <literal>=</literal> separator or
+                    has an empty or repeated key, the domain holds an array of the
+                    original strings in order.</para>
+                    <para>A domain starting with <literal>xml:</literal>, such as
+                    <literal>xml:XMP</literal>, contains an XML document as a string, or an
+                    array of strings when it contains several documents. A domain starting with <literal>json:</literal> embeds each
+                    valid document as JSON. The loader keeps a document as a string if it is
+                    malformed, contains a NUL, exceeds the numeric limits of <type>jsonb</type>,
+                    or nests arrays and objects more than 12,288 levels deep. Multiple
+                    documents form an array.</para>
+                    <para>NUL bytes and bytes that are invalid UTF-8 are represented as
+                    <literal>_x00HH_</literal>, where <literal>HH</literal> is the byte in
+                    hexadecimal. When a literal <literal>_xHHHH</literal> prefix contains
+                    any four hexadecimal digits, its leading underscore is escaped as
+                    <literal>_x005F_</literal>, yielding <literal>_x005F_xHHHH</literal>.
+                    To recover the original bytes, extract the string and replace the
+                    <literal>_x00HH_</literal> escapes in a single left-to-right pass.
+                    The loader writes non-ASCII characters as JSON Unicode escapes, so the
+                    client encoding does not change the metadata. Use a UTF-8 database to
+                    store the full Unicode range.</para>
+                    <para>Availability: 3.8.0</para>
+                  </listitem>
+                </varlistentry>
+
+                <varlistentry>
+                  <term><option>--no-metadata</option></term>
+                  <listitem>
+                    <para>Do not add the GDAL metadata <type>jsonb</type> column, even when
+                    creating a table (<option>-c</option>, <option>-d</option>, or
+                    <option>-p</option>). Overrides an earlier <option>-m</option>.</para>
+                    <para>Availability: 3.8.0</para>
+                  </listitem>
+                </varlistentry>
+
+                <varlistentry>
                   <term><option>--motion-frames[=N]</option></term>
                   <listitem>
                     <para>Extract embedded Motion Photo (Samsung or Google/Android) or sibling Apple Live Photo
@@ -641,12 +719,15 @@ SQL
                 <varlistentry>
                   <term><option>--fast</option></term>
                   <listitem>
-                    <para>Prefer fast passthrough decoding defaults. Currently implies
-                    <option>--no-jpeg-pocs</option>.</para>
+                    <para>Skip optional work for faster loading. Currently implies
+                    <option>--no-jpeg-pocs</option> and disables the default
+                    <literal>metadata</literal> <type>jsonb</type> column when creating a table
+                    unless <option>-m</option> is specified explicitly.</para>
+                    <para>Availability: 3.8.0</para>
                   </listitem>
                 </varlistentry>
 
-               <varlistentry>
+                <varlistentry>
                   <term><option>-q, --quote</option></term>
                   <listitem>
                     <para>Preserve the spelling of PostgreSQL identifiers. By default,

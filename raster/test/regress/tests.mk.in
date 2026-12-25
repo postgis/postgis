@@ -184,6 +184,7 @@ RASTER_TEST_LOADER = \
 	$(top_srcdir)/raster/test/regress/loader/OverviewNoPadding \
 	$(top_srcdir)/raster/test/regress/loader/SourceOverview \
 	$(top_srcdir)/raster/test/regress/loader/IfNotExists \
+	$(top_srcdir)/raster/test/regress/loader/IfNotExistsNoMetadata \
 	$(top_srcdir)/raster/test/regress/loader/LongOptions \
 	$(top_srcdir)/raster/test/regress/loader/LongMaintenance \
 	$(top_srcdir)/raster/test/regress/loader/OverviewAligned \
@@ -213,7 +214,13 @@ RASTER_TEST_LOADER = \
 	$(top_srcdir)/raster/test/regress/loader/Tiled8x8 \
 	$(top_srcdir)/raster/test/regress/loader/TiledAuto \
 	$(top_srcdir)/raster/test/regress/loader/TiledAutoSkipNoData \
-	$(top_srcdir)/raster/test/regress/loader/TiledAutoCopyn
+	$(top_srcdir)/raster/test/regress/loader/TiledAutoCopyn \
+	$(top_srcdir)/raster/test/regress/loader/BasicMetadata \
+	$(top_srcdir)/raster/test/regress/loader/BasicMetadataCopy \
+	$(top_srcdir)/raster/test/regress/loader/BasicMetadataQuoted \
+	$(top_srcdir)/raster/test/regress/loader/MetadataEscapes \
+	$(top_srcdir)/raster/test/regress/loader/MetadataMultiSource \
+	$(top_srcdir)/raster/test/regress/loader/MetadataSubdatasets
 
 RASTER_TESTS := $(RASTER_TEST_FIRST) \
 	$(RASTER_TEST_METADATA) $(RASTER_TEST_IO) $(RASTER_TEST_BASIC_FUNC) \

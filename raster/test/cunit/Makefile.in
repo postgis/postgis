@@ -85,6 +85,7 @@ OBJS=	\
 	cu_dehaze.o \
 	cu_ortho.o \
 	cu_misc.o \
+	../../loader/rtloader_json.o \
 	../../loader/rtloader_encoding.o \
 	rtloader_video_pure.o \
 	rtloader_jpeg_pocs.o \
