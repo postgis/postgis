@@ -1907,6 +1907,181 @@ FROM (VALUES (
 		</section>
    </section>
 
+  <section xml:id="RT_Orthomosaic_Pipeline">
+    <title>Pure-SQL Orthomosaic Pipeline and XYZ/COG Publishing</title>
+    <para>
+      PostGIS raster supports an end-to-end oblique or nadir orthomosaic pipeline inside
+      PostgreSQL&#8212;from full-precision ingestion through orthorectification, co-registration,
+      range-guided dehazing, radiometric normalization, feather compositing, and XYZ/COG
+      publishing&#8212;with no runtime Python in the database.
+    </para>
+
+    <section xml:id="RT_Ortho_Ingest">
+      <title>Ingestion, Metadata, and Burst Frames</title>
+      <para>
+        By default, <command>raster2pgsql</command> preserves full dynamic range on in-db
+        imports: Ultra HDR, ISO 21496-1, and Apple HDR gain-map JPEGs/HEICs decode to linear
+        <literal>32BF</literal> (Display P3 to linear sRGB), and 8-bit YCbCr/grayscale JPEGs
+        decode via DCT-POCS to <literal>16BUI</literal> (pass <option>--fast</option> to skip).
+        Use <option>-m gdal_metadata</option> for flat-root <type>jsonb</type> EXIF/XMP metadata
+        (default and <literal>EXIF</literal> merged at root; <literal>xml:XMP</literal> intact),
+        and <option>--motion-frames[=N]</option>, <option>--fps=&lt;rate&gt;</option>, or
+        <option>--frames=N</option> to extract Motion/Live Photo or video bursts; with
+        <option>-F</option>, frames are tagged <literal>&lt;basename&gt;#frame=N</literal>.
+      </para>
+      <programlisting language="bash" role="requires-external-state"><![CDATA[raster2pgsql -R -F -m gdal_metadata -a -C -s 0 /data/frame_0001.jpg raw_stills | psql "$DATABASE_URL"
+raster2pgsql -F -m gdal_metadata --motion-frames=5 -a -C -s 0 /data/frame_0001.jpg raw_bursts | psql "$DATABASE_URL"]]></programlisting>
+      <para>
+        With <option>-C</option>, keep <option>-R</option> out-db stills and in-db burst frames
+        in separate staging tables (<literal>enforce_out_db_rast</literal> rejects mixing them).
+        Aggregate grouped burst frames with <xref linkend="RT_ST_Union"/> (<literal>'STDDEV'</literal>,
+        returning <literal>64BF</literal>) to detect and mask static foreground obstructions
+        such as an aircraft wing or window frame.
+      </para>
+    </section>
+
+    <section xml:id="RT_Ortho_Processing_Order">
+      <title>Processing Order and Failure Modes</title>
+      <orderedlist>
+        <listitem><para><emphasis role="bold"><xref linkend="RT_ST_Dequantize"/>:</emphasis>
+          For integer sources not decoded via HDR/DCT-POCS, dequantize at native pixel resolution
+          <emphasis>before</emphasis> dehazing, resampling, or cropping so 1-code staircasing is
+          not amplified or baked in; keep <literal>16BUI</literal>/<literal>32BF</literal> across stages.</para></listitem>
+        <listitem><para><emphasis role="bold"><xref linkend="RT_ST_CameraFromMetadata"/> + <xref linkend="RT_ST_Orthorectify"/>:</emphasis>
+          Parse <option>-m</option> <type>jsonb</type> pose (optionally refined from GCPs with
+          <function>ST_SolveCamera</function>) and orthorectify with
+          <literal>include_quality_bands =&gt; true</literal> (adds 4 <literal>32BF</literal> bands:
+          <literal>gsd_perp_m</literal>, <literal>gsd_para_m</literal>, <literal>off_normal_deg</literal>,
+          <literal>slant_range_m</literal> at bands 4&#8211;7 for RGB, 5&#8211;8 for RGBA). Clamp
+          coastal bathymetry DSMs with <literal>GREATEST(z, 0)</literal> so sea rays stop at sea level.</para></listitem>
+        <listitem><para><emphasis role="bold"><xref linkend="RT_ST_Correlate"/>:</emphasis>
+          Estimate residual <literal>(dx, dy)</literal> against a reference orthophoto via masked
+          FFT normalized cross-correlation (over <xref linkend="RT_ST_EdgeDetect"/> Sobel edges for
+          cross-sensor scenes). Adjust camera position by <literal>(-dx * scale_x, -dy * scale_y)</literal>
+          and <emphasis>re-orthorectify onto the DSM</emphasis> rather than shifting an already-projected
+          raster over wrong terrain with <xref linkend="RT_ST_SetUpperLeft"/>.</para></listitem>
+        <listitem><para><emphasis role="bold"><xref linkend="RT_ST_Dehaze"/>:</emphasis>
+          Use range-guided dehazing (<literal>range_rast =&gt; o, range_band =&gt; 7</literal>)
+          for oblique frames or blind dark-channel dehazing for nadir. Native
+          <literal>32BF</literal>/<literal>64BF</literal> linear HDR inputs never clip highlights above <literal>1.0</literal>.</para></listitem>
+        <listitem><para><emphasis role="bold"><xref linkend="RT_ST_RadiometricNormalize"/> + <xref linkend="RT_ST_Composite"/>:</emphasis>
+          Harmonize per-band gain/offset (<literal>'linear'</literal> Huber-RMA,
+          <literal>'mean_std'</literal>, or <literal>'histogram'</literal>), append
+          <literal>gsd_para_m</literal> as the trailing cost band, and merge with
+          <literal>ST_Composite(..., 'min_band', 1.0, feather)</literal>.</para></listitem>
+      </orderedlist>
+      <programlisting language="sql" role="requires-external-state"><![CDATA[WITH prep AS (
+    SELECT id, ST_Dequantize(rast, '16BUI') AS rast,
+           ST_CameraFromMetadata(gdal_metadata, rast, dsm.rast) AS cam
+    FROM raw_stills CROSS JOIN dsm
+), ortho_init AS (
+    SELECT id, rast, cam,
+           ST_Orthorectify(rast, dsm.rast, (cam).camera_pos, (cam).yaw, (cam).pitch,
+                           (cam).focal_length, (cam).roll, 80.0, 20.0, 'bilinear', 1, true, true) AS o
+    FROM prep CROSS JOIN dsm
+), shift AS (
+    SELECT i.*, c.dx, c.dy
+    FROM ortho_init i CROSS JOIN ref_ortho r
+    CROSS JOIN LATERAL ST_Correlate(
+        ST_EdgeDetect(ST_Band(r.rast, 1), 'Sobel'), ST_EdgeDetect(ST_Band(i.o, 1), 'Sobel'), 32, 1, 1) AS c
+), ortho AS (
+    SELECT ST_Orthorectify(rast, dsm.rast,
+               ST_Translate((cam).camera_pos, -dx * ST_ScaleX(o), -dy * ST_ScaleY(o)),
+               (cam).yaw, (cam).pitch, (cam).focal_length, (cam).roll,
+               80.0, 20.0, 'bilinear', 1, true, true) AS o
+    FROM shift CROSS JOIN dsm
+), clean AS (
+    SELECT ST_AddBand(
+        ST_RadiometricNormalize(ST_Dehaze(ST_Band(o, ARRAY[1,2,3]), 0.90, 0.12, 15, o, 7), ref_ortho.rast, 'linear'),
+        ST_Band(o, 5)) AS scored
+    FROM ortho CROSS JOIN ref_ortho
+)
+SELECT ST_Band(ST_Composite(scored, 'min_band', 1.0, 16.0), ARRAY[1,2,3]) AS mosaic FROM clean;]]></programlisting>
+    </section>
+
+    <section xml:id="RT_Ortho_Example">
+      <title>End-to-End Batumi Example</title>
+      <para>
+        Live 3-panel comparison over Batumi (<literal>EPSG:32637</literal>) on the shared fixtures
+        (Darafei Praliaskouski, CC0; Copernicus DEM GLO-30 / GEBCO 2023; Copernicus Sentinel-2 L2A):
+        raw oblique photo, unprocessed orthophoto over Sentinel-2, and dequantized, range-dehazed,
+        Huber-RMA normalized, feather-composited output.
+      </para>
+      <programlisting language="sql" role="example-test"><![CDATA[WITH dsm AS MATERIALIZED (
+    SELECT ST_MapAlgebra(:visual_fixture_batumi_gebco, 1, '16BSI', 'GREATEST([rast.val], 0)') AS rast
+), s2_16 AS MATERIALIZED (
+    SELECT ST_MapAlgebra(ARRAY[ST_Clip(:visual_fixture_batumi_sentinel2_rgb,
+        ST_MakeEnvelope(715000, 4639000, 742000, 4662000, 32637), 0, true)],
+        '16BUI', ARRAY['CASE WHEN [rast1.1]=0 THEN 0 ELSE GREATEST(1,round(65535*power([rast1.1]/255.0,0.58))) END',
+                       'CASE WHEN [rast1.2]=0 THEN 0 ELSE GREATEST(1,round(65535*power([rast1.2]/255.0,0.58))) END',
+                       'CASE WHEN [rast1.3]=0 THEN 0 ELSE GREATEST(1,round(65535*power([rast1.3]/255.0,0.58))) END'],
+        ARRAY[0,0,0]::double precision[]) AS rast
+), ortho_raw AS MATERIALIZED (
+    SELECT ST_Orthorectify(:visual_fixture_batumi_window_photo, dsm.rast,
+        ST_SetSRID(ST_MakePoint(733136.898, 4639742.404, 3090.733), 32637),
+        342.84, -27.2644, 2253.1837, -3.8429, 80.0, 72.0, 'bilinear', 1, true, true) AS img FROM dsm
+), ortho_dq AS MATERIALIZED (
+    SELECT ST_Orthorectify(ST_Dequantize(:visual_fixture_batumi_window_photo, '16BUI'), dsm.rast,
+        ST_SetSRID(ST_MakePoint(733136.898, 4639742.404, 3090.733), 32637),
+        342.84, -27.2644, 2253.1837, -3.8429, 80.0, 72.0, 'bilinear', 1, true, true) AS img FROM dsm
+), ortho_clean AS MATERIALIZED (
+    SELECT ST_RadiometricNormalize(ST_Dehaze(ST_Band(img, ARRAY[1,2,3]), 0.80, 0.15, 15, img, 7), s2_16.rast, 'linear') AS rast
+    FROM ortho_dq, s2_16
+), comps AS (
+    SELECT
+        (SELECT ST_Composite(l.r, 'over' ORDER BY l.z)
+         FROM (VALUES (1, s2_16.rast), (2, ST_MapAlgebra(ARRAY[ST_Band(ortho_raw.img, ARRAY[1,2,3])], '16BUI',
+               ARRAY['[rast1.1]*257','[rast1.2]*257','[rast1.3]*257'], ARRAY[0,0,0]::double precision[]))) AS l(z, r)) AS raw_c,
+        (SELECT ST_Composite(l.r, 'over', 1.0, 8.0 ORDER BY l.z)
+         FROM (VALUES (1, s2_16.rast), (2, ortho_clean.rast)) AS l(z, r)) AS clean_c
+    FROM s2_16, ortho_raw, ortho_clean
+)
+SELECT
+    ST_AsPNG(ST_Resize(:visual_fixture_batumi_window_photo, 239, 319, 'Bilinear')) AS "Raw oblique photo",
+    ST_AsPNG(ST_MapAlgebra(ARRAY[raw_c], '8BUI',
+        ARRAY['CASE WHEN [rast1.1] IS NULL THEN 0 ELSE GREATEST(1,round([rast1.1]/257.0)) END',
+              'CASE WHEN [rast1.2] IS NULL THEN 0 ELSE GREATEST(1,round([rast1.2]/257.0)) END',
+              'CASE WHEN [rast1.3] IS NULL THEN 0 ELSE GREATEST(1,round([rast1.3]/257.0)) END'],
+        ARRAY[0,0,0]::double precision[])) AS "Unprocessed ortho",
+    ST_AsPNG(ST_MapAlgebra(ARRAY[clean_c], '8BUI',
+        ARRAY['CASE WHEN [rast1.1] IS NULL THEN 0 ELSE GREATEST(1,round([rast1.1]/257.0)) END',
+              'CASE WHEN [rast1.2] IS NULL THEN 0 ELSE GREATEST(1,round([rast1.2]/257.0)) END',
+              'CASE WHEN [rast1.3] IS NULL THEN 0 ELSE GREATEST(1,round([rast1.3]/257.0)) END'],
+        ARRAY[0,0,0]::double precision[])) AS "Dehazed + normalized composite"
+FROM comps;]]></programlisting>
+      <screen xml:id="visual-orthomosaic-batumi-composite" role="visual-primary">PNG image, 239 x 319 pixels | PNG image, 376 x 319 pixels | PNG image, 376 x 319 pixels</screen>
+    </section>
+
+    <section xml:id="RT_Ortho_Publish">
+      <title>Publishing XYZ Tiles and Cloud Optimized GeoTIFF</title>
+      <para>
+        Serve Web Mercator (<literal>EPSG:3857</literal>) tiles with <xref linkend="ST_TileEnvelope"/>,
+        <xref linkend="RT_ST_Transform"/>, and <xref linkend="RT_ST_AsWebP"/> (or <xref linkend="RT_ST_AsPNG"/>).
+        Cap zoom to avoid upscaling past the oblique GSD: require
+        <literal>156543.03392804097 * cos(radians(lat)) / 2^z &gt;= gsd_para_m</literal>.
+      </para>
+      <programlisting language="sql" role="requires-external-state"><![CDATA[WITH env AS (SELECT ST_TileEnvelope($1, $2, $3) AS geom),
+tile AS (
+    SELECT ST_Transform(ST_Band(rast, ARRAY[1,2,3]), 3857) AS rast
+    FROM mosaic_tiles, env
+    WHERE ST_Intersects(rast, ST_Transform(env.geom, ST_SRID(rast)))
+      AND 156543.03392804097 * cos(radians(ST_Y(ST_Transform(env.geom, 4326)))) / power(2, $1) >= gsd_para_m
+)
+SELECT ST_AsWebP(rast, 1, ARRAY['LOSSLESS=NO', 'QUALITY=80']) FROM tile;]]></programlisting>
+      <para>
+        For static object storage, export GeoTIFF bytes with <xref linkend="RT_ST_AsGDALRaster"/>
+        and finalize as a COG. Because <xref linkend="RT_ST_Union"/> materializes a single raster,
+        direct SQL export hits PostGIS's 65,535&#215;65,535 pixel ceiling; for larger mosaics,
+        export tile-by-tile, assemble with <command>gdalbuildvrt</command>, and run
+        <command>gdal_translate -of COG</command>:
+      </para>
+      <programlisting language="bash" role="requires-external-state"><![CDATA[psql "$DATABASE_URL" -Atc "SELECT encode(ST_AsGDALRaster(ST_Union(rast), 'GTiff',
+  ARRAY['TILED=YES','COMPRESS=DEFLATE','PREDICTOR=2','BIGTIFF=IF_SAFER']), 'base64')
+  FROM mosaic_tiles;" | base64 -d > mosaic_raw.tif
+gdal_translate mosaic_raw.tif mosaic_cog.tif -of COG -co COMPRESS=DEFLATE -co PREDICTOR=2 -co BLOCKSIZE=512]]></programlisting>
+    </section>
+  </section>
+
   <section xml:id="Raster_Tips">
         <title>Raster Tips</title><info>
             <abstract>
