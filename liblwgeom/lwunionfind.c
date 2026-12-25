@@ -93,7 +93,7 @@ UF_union(UNIONFIND* uf, uint32_t i, uint32_t j)
 	}
 
 	if (uf->cluster_sizes[a] < uf->cluster_sizes[b] ||
-	        (uf->cluster_sizes[a] == uf->cluster_sizes[b] && a > b))
+	        (a > b && uf->cluster_sizes[a] == uf->cluster_sizes[b]))
 	{
 		uf->clusters[a] = uf->clusters[b];
 		uf->cluster_sizes[b] += uf->cluster_sizes[a];

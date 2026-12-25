@@ -1534,8 +1534,8 @@ rt_raster_orthorectify(rt_raster src,
 
 	/* Preflight working-memory usage before allocating large DSM and projection buffers. */
 	{
-		uint64_t win_w = (uint64_t)(win_x1 - win_x0 + 1);
-		uint64_t win_h = (uint64_t)(win_y1 - win_y0 + 1);
+		uint64_t win_w = (uint64_t)((int64_t)win_x1 - (int64_t)win_x0 + 1);
+		uint64_t win_h = (uint64_t)((int64_t)win_y1 - (int64_t)win_y0 + 1);
 		uint64_t win_px = win_w * win_h;
 		uint64_t dc_bytes_per_px = (uint64_t)sizeof(double);
 		uint64_t vm_bytes_per_px = (uint64_t)(sizeof(double) * 2 + sizeof(uint8_t) +
