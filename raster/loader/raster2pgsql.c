@@ -29,6 +29,7 @@
 #include "lwascii.h"
 #include "rtloader_encoding.h"
 #include "rtloader_video.h"
+#include "rtloader_jpeg_pocs.h"
 #include "stringbuffer.h"
 #include "raster2pgsql_cache.h"
 #include "cpl_string.h"
@@ -671,6 +672,10 @@ usage()
 	    _("  --fps=<rate> Sample frames from video or Motion Photo inputs at the given rate\n"
 	      "      in frames per second (positive number). Cannot be combined with --frames\n"
 	      "      or --motion-frames=N.\n"));
+	printf(
+	    _("  --jpeg-pocs[=16BUI|32BF] Decode 8-bit YCbCr or grayscale JPEGs via exact\n"
+	      "      DQT-constrained float DCT-POCS (default: 16BUI). Non-JPEG inputs fall back\n"
+	      "      to GDAL open with 8BUI band promotion. Cannot be used with -R or -B.\n"));
 	printf(_("  -?, --help Display this help screen.\n"));
 	printf(
 	    _("\nFor in-db tiles that share wide source blocks, the loader may raise the GDAL\n"
@@ -1258,7 +1263,11 @@ open_warped_overview(GDALDatasetH hdsSrc,
 static GDALDatasetH
 open_input_raster(const RTLOADERCFG *config, int idx)
 {
-	GDALDatasetH source = GDALOpenShared(config->rt_file[idx], GA_ReadOnly);
+	GDALDatasetH source;
+	if (config->jpeg_pocs != RT_JPEG_POCS_NONE)
+		source = rtloader_jpeg_pocs_open(config->rt_file[idx], config->jpeg_pocs);
+	else
+		source = GDALOpenShared(config->rt_file[idx], GA_ReadOnly);
 	if (!source || !config->warp)
 		return source;
 
@@ -1481,6 +1490,7 @@ init_config(RTLOADERCFG *config)
 	config->frames_set = 0;
 	config->motion_limit_set = 0;
 	config->video_fps = 0.0;
+	config->jpeg_pocs = RT_JPEG_POCS_NONE;
 }
 
 static void rtdealloc_config(RTLOADERCFG *config);
@@ -2658,7 +2668,7 @@ read_raster_tile(GDALDatasetH source,
 static GDALDatasetH
 open_overview_source(const RTLOADERCFG *config, int idx, bool nearest)
 {
-	if (!nearest && !config->warp)
+	if (!nearest && !config->warp && config->jpeg_pocs == RT_JPEG_POCS_NONE)
 	{
 		const char *const open_options[] = {"OVERVIEW_LEVEL=NONE", NULL};
 		return GDALOpenEx(config->rt_file[idx], GA_ReadOnly | GDAL_OF_RASTER, NULL, open_options, NULL);
@@ -4769,6 +4779,24 @@ main(int argc, char **argv)
 			}
 			config->video_fps = rate;
 		}
+		/* Optional DQT-constrained float DCT-POCS JPEG decode */
+		else if (CSEQUAL(argv[argit], "--jpeg-pocs"))
+		{
+			config->jpeg_pocs = RT_JPEG_POCS_16BUI;
+		}
+		else if (strncmp(argv[argit], "--jpeg-pocs=", strlen("--jpeg-pocs=")) == 0)
+		{
+			optarg = argv[argit] + strlen("--jpeg-pocs=");
+			if (CSEQUAL(optarg, "16BUI"))
+				config->jpeg_pocs = RT_JPEG_POCS_16BUI;
+			else if (CSEQUAL(optarg, "32BF"))
+				config->jpeg_pocs = RT_JPEG_POCS_32BF;
+			else
+			{
+				rterror(_("--jpeg-pocs requires 16BUI or 32BF"));
+				exit_config_error(config);
+			}
+		}
 		/* GDAL formats */
 		else if (CSEQUAL(argv[argit], "-G") || CSEQUAL(argv[argit], "--gdal-formats"))
 		{
@@ -4921,6 +4949,24 @@ main(int argc, char **argv)
 	{
 		rterror(_("Invalid argument combination - cannot use -B with -R"));
 		exit_config_error(config);
+	}
+	if (config->jpeg_pocs != RT_JPEG_POCS_NONE)
+	{
+		if (!rtloader_jpeg_pocs_have_libjpeg())
+		{
+			rterror(_("--jpeg-pocs requires raster2pgsql built with --with-libjpeg"));
+			exit_config_error(config);
+		}
+		if (config->outdb)
+		{
+			rterror(_("Invalid argument combination - cannot use --jpeg-pocs with -R"));
+			exit_config_error(config);
+		}
+		if (config->pixtype != PT_END)
+		{
+			rterror(_("Invalid argument combination - cannot use --jpeg-pocs with -B"));
+			exit_config_error(config);
+		}
 	}
 
 	if (config->append_band)

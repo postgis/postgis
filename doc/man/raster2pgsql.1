@@ -260,6 +260,17 @@ positive rate in frames per second, based on presentation timestamps.
 Incompatible with \fB\-\-frames\fR, \fB\-\-motion\-frames=\fR\fIN\fR, and
 \fB\-R\fR.
 .TP
+\fB\-\-jpeg\-pocs\fR[=16BUI|32BF]
+Decode 8-bit YCbCr (4:4:4, 4:2:2, 4:2:0, 4:4:0) or grayscale JPEG inputs via
+exact DQT-constrained float DCT-POCS (20 iterations of edge-preserving
+diffusion with orthonormal 8x8 double-precision DCT projection and Catmull-Rom
+bicubic chroma upsampling) directly into \fB16BUI\fR (default) or \fB32BF\fR.
+Preserves stored pixel dimensions and copies geotransform, projection, GCPs,
+and metadata domains from GDAL. Non-JPEG or unsupported-colorspace inputs fall
+back to GDAL open with 8BUI band promotion (rejecting complex pixel types).
+Requires a build with \fB\-\-with\-libjpeg\fR and is incompatible with
+\fB\-R\fR and \fB\-B\fR.
+.TP
 \fB\-?\fR, \fB\-\-help\fR
 Display version and usage information.
 

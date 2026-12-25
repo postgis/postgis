@@ -45,6 +45,7 @@
 #include "../../postgis_config.h"
 #include "../raster_config.h"
 #include "../../loader/loader_actions.h"
+#include "rtloader_jpeg_pocs.h"
 
 static inline int
 csequal(const char *a, const char *b)
@@ -175,6 +176,9 @@ typedef struct raster_loader_config {
 	int frames_set;
 	int motion_limit_set;
 	double video_fps;
+
+	/* JPEG DCT-POCS decoding */
+	rt_jpeg_pocs_mode jpeg_pocs;
 
 } RTLOADERCFG;
 

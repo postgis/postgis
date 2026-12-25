@@ -612,6 +612,20 @@ SQL
                   </listitem>
                 </varlistentry>
 
+                <varlistentry>
+                  <term><option>--jpeg-pocs[=16BUI|32BF]</option></term>
+                  <listitem>
+                    <para>Decode 8-bit YCbCr (4:4:4, 4:2:2, 4:2:0, 4:4:0) or grayscale JPEG inputs via exact
+                    DQT-constrained float DCT-POCS directly into <literal>16BUI</literal> (default) or
+                    <literal>32BF</literal>. Preserves stored pixel dimensions and copies geotransform, projection,
+                    GCPs, and metadata domains from GDAL. Non-JPEG or unsupported-colorspace inputs fall back to GDAL
+                    open with 8BUI band promotion (complex pixel types are rejected). Requires a build with
+                    <option>--with-libjpeg</option> and cannot be combined with <option>-R</option> or
+                    <option>-B</option>.</para>
+                    <programlisting language="bash">raster2pgsql --jpeg-pocs=16BUI -F photo.jpg pocs_rasters | psql -q -v ON_ERROR_STOP=1</programlisting>
+                  </listitem>
+                </varlistentry>
+
                <varlistentry>
                   <term><option>-q, --quote</option></term>
                   <listitem>
