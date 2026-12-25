@@ -1,0 +1,19 @@
+null_rast|t|null_pt|t
+dem_pt|32BF|dem_grid|t|dem_nd|-32768|dem_roundtrip|t|dem_edge_exact|t|dem_smoothed|t
+two_level_unchanged|t
+rgba_pt|16BUI|rgba_r|0|257|32896|65535|rgba_a|0|16448|32896|65535
+prot_unprot_moves|t|prot_keeps_zero|t
+nd_16bui_val|65535|nd_16bui_is_null|t|nd7_16bui_val|1799|nd7_valid_255|65535|nd7_is_null|t
+j2_vec1|t
+j2_vec2|t
+j2_vec3|t
+blue_gate_pinned|t
+alpha_nd_barrier|t
+inf_nd_unpinned|t
+f16_subnormal_pinned|t
+ERROR:  ST_Dequantize: pixeltype must be '32BF' or '16BUI'
+ERROR:  rt_raster_dequantize: Single-band 32BF output supports only 8BUI, 16BSI, or 16BUI input
+ERROR:  rt_raster_dequantize: 16BUI output supports only 8BUI input
+ERROR:  rt_raster_dequantize: Input raster must have 1 band, or 3 (RGB) / 4 (RGBA) 8BUI bands
+ERROR:  rt_raster_dequantize: Protect raster geotransform must exactly match input raster
+ERROR:  rt_raster_dequantize: Protect raster geotransform must exactly match input raster

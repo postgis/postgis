@@ -18112,6 +18112,105 @@ FROM dems;</programlisting>
                 </refsection>
             </refentry>
 
+            <refentry xml:id="RT_ST_Dequantize">
+                <refnamediv>
+                    <refname>ST_Dequantize</refname>
+                    <refpurpose>Reconstructs continuous sub-code values from a quantized integer raster while preserving original rounding intervals and sharp edges.</refpurpose>
+                </refnamediv>
+
+                <refsynopsisdiv>
+                    <funcsynopsis>
+                        <funcprototype>
+                            <funcdef>raster <function>ST_Dequantize</function></funcdef>
+                            <paramdef><type>raster </type> <parameter>rast</parameter></paramdef>
+                            <paramdef choice="opt"><type>text </type> <parameter>pixeltype=32BF</parameter></paramdef>
+                            <paramdef choice="opt"><type>raster </type> <parameter>protect=NULL</parameter></paramdef>
+                        </funcprototype>
+                    </funcsynopsis>
+                </refsynopsisdiv>
+
+                <refsection>
+                    <title>Description</title>
+
+                    <para>Reconstructs smooth sub-code values on integer rasters without blurring sharp discontinuities. Every valid reconstructed sample stays strictly inside its original integer rounding interval (<literal>(q - 0.5, q + 0.5)</literal> in original code units) so rounding back reproduces the exact source code.</para>
+
+                    <para>The algorithm is deterministic fixed-point integer arithmetic: it builds a 4-connected graph of valid cardinal neighbors differing by at most 1 code (jointly across all three RGB channels for RGB/RGBA inputs), pins both endpoints of every jump of 2 or more codes as well as every valid nonzero <varname>protect</varname> pixel, initializes equal-value terraces with two multi-source geodesic BFS passes, leaves connected free components spanning fewer than 3 consecutive code levels (counting adjacent pinned boundary samples) untouched, and runs two simultaneous projected Jacobi relaxation passes.</para>
+
+                    <itemizedlist>
+                        <listitem><para><varname>rast</varname>: In-db raster with one band (<literal>8BUI</literal>, <literal>16BSI</literal>, or <literal>16BUI</literal>) or three/four <literal>8BUI</literal> bands (RGB or RGBA). Out-db bands are rejected.</para></listitem>
+                        <listitem><para><varname>pixeltype</varname> (default <literal>32BF</literal>): Output pixel type, case-insensitive. Supported conversions: single-band <literal>8BUI</literal>/<literal>16BSI</literal>/<literal>16BUI</literal> to <literal>32BF</literal> (preserving original numerical/elevation units, clamped near <literal>65535</literal> so float32 stays strictly inside <literal>(q - 0.5, q + 0.5)</literal>); single-band <literal>8BUI</literal> to <literal>16BUI</literal>; and 3-band RGB or 4-band RGBA <literal>8BUI</literal> to <literal>16BUI</literal> using exact full-range <literal>×257</literal> scaling (<literal>0→0</literal>, <literal>1→257</literal>, <literal>128→32896</literal>, <literal>255→65535</literal>). On RGBA inputs, band 4 (alpha) is scaled cleanly by <literal>×257</literal> with no inferred fractional opacity.</para></listitem>
+                        <listitem><para><varname>protect</varname> (default <literal>NULL</literal>): Optional single-band in-db mask raster sharing exact width, height, SRID, and signed affine geotransform with <varname>rast</varname>. Every valid nonzero mask pixel is pinned to its original code. To keep derivative products such as <xref linkend="RT_ST_Slope"/> or <xref linkend="RT_ST_HillShade"/> unchanged along a known shoreline or semantic contour, supply a mask expanded by 1 pixel.</para></listitem>
+                    </itemizedlist>
+
+                    <para>Georeferencing, dimensions, and NODATA masks are preserved; NODATA acts as a hard barrier and is never propagated across. For <literal>8BUI</literal> to <literal>16BUI</literal>, integer NODATA sentinels in <literal>[0, 255]</literal> map to <literal>257 × nodata</literal> with no valid-value collision.</para>
+
+                    <note><para><function>ST_Dequantize</function> is a raster-local operation. Because geodesic distance propagation spans entire connected terraces, processing tiled rasters independently can produce seams along tile boundaries; reconstruct an enlarged working extent with overlap before clipping back to final tiles.</para></note>
+
+                    <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+                </refsection>
+
+                <refsection>
+                    <title>Examples</title>
+                    <para>Compare <xref linkend="RT_ST_HillShade"/> before and after <function>ST_Dequantize</function> on a gentle 80×60 upland basin crop (1787–1851 m, 108 m pixels) of the <literal>batumi_gebco.tif</literal> DEM with vertical exaggeration (<literal>scale = 0.02</literal>) so 1 m integer staircasing is clearly visible. Dequantization smooths the diagonal banding across the basin floor while preserving sharp ridge and trough edges.</para>
+                    <programlisting language="sql"><![CDATA[
+WITH dem AS MATERIALIZED (
+    SELECT ST_Clip(
+        :visual_fixture_batumi_gebco,
+        ST_MakeEnvelope(
+            ST_RasterToWorldCoordX(:visual_fixture_batumi_gebco, 1401, 931),
+            ST_RasterToWorldCoordY(:visual_fixture_batumi_gebco, 1401, 991),
+            ST_RasterToWorldCoordX(:visual_fixture_batumi_gebco, 1481, 931),
+            ST_RasterToWorldCoordY(:visual_fixture_batumi_gebco, 1401, 931),
+            ST_SRID(:visual_fixture_batumi_gebco)
+        ),
+        true
+    ) AS r
+), panels AS (
+    SELECT 1 AS ord, 'ST_HillShade(dem)' AS title,
+           ST_Resize(
+               ST_SetBandNoDataValue(ST_HillShade(r, 1, '8BUI', 315.0, 30.0, 255.0, 0.02), 1, NULL),
+               320, 240, 'NearestNeighbor'
+           ) AS img
+    FROM dem
+    UNION ALL
+    SELECT 2, 'ST_HillShade(ST_Dequantize(dem))',
+           ST_Resize(
+               ST_SetBandNoDataValue(ST_HillShade(ST_Dequantize(r), 1, '8BUI', 315.0, 30.0, 255.0, 0.02), 1, NULL),
+               320, 240, 'NearestNeighbor'
+           ) AS img
+    FROM dem
+)
+SELECT title, ST_AsPNG(img) AS image
+FROM panels
+ORDER BY ord;
+]]></programlisting>
+                    <screen xml:id="visual-st-dequantize-hillshade" role="visual-primary"> title                           | image
+---------------------------------+-----------------------------
+ ST_HillShade(dem)               | PNG image, 320 x 240 pixels
+ ST_HillShade(ST_Dequantize(dem)) | PNG image, 320 x 240 pixels
+(2 rows)</screen>
+
+                    <para>When preparing an 8-bit photograph for resampling and downstream processing, dequantize to <literal>16BUI</literal> first and pass an interpolating kernel to <xref linkend="RT_ST_Resize"/>:</para>
+                    <programlisting language="sql" role="requires-external-state"><![CDATA[
+SELECT ST_Resize(
+    ST_Dequantize(photo, '16BUI'),
+    2250, 3000, 'Bilinear'
+)
+FROM photos;
+]]></programlisting>
+                </refsection>
+
+                <refsection>
+                    <title>See Also</title>
+                    <para>
+                        <xref linkend="RT_ST_HillShade"/>,
+                        <xref linkend="RT_ST_Slope"/>,
+                        <xref linkend="RT_ST_Contour"/>,
+                        <xref linkend="RT_ST_Resize"/>
+                    </para>
+                </refsection>
+            </refentry>
+
             <refentry xml:id="RT_ST_Sharpen">
                 <refnamediv>
                     <refname>ST_Sharpen</refname>

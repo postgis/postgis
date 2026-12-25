@@ -90,6 +90,11 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
  * New Features *
 
+ - GT-1705, [raster] Add ST_Dequantize to reconstruct smooth sub-code values
+          from integer rasters (8BUI, 16BSI, 16BUI, RGB/RGBA) using
+          deterministic fixed-point geodesic interpolation and two Jacobi
+          passes while preserving exact round-trip intervals and optional
+          protected masks (Darafei Praliaskouski)
  - [raster] Import standalone video containers (MP4, MOV, MKV, WebM, AVI, TS)
           and embedded Motion Photo / sibling Live Photo clips in raster2pgsql
           with --motion-frames[=N], --frames=N, and --fps=<rate> using optional
