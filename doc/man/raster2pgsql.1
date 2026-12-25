@@ -70,6 +70,43 @@ source band's pixel type. Supported values are 1BB, 2BUI, 4BUI, 8BSI, 8BUI,
 with out-of-db registration (\fB\-R\fR). For 16BF, SQL-side reprojection
 requires server GDAL 3.11 or later.
 .TP
+\fB\-\-hdr\fR[=\fI32BF\fR|\fI16BUI\fR]
+Decode Ultra HDR, ISO/TS 21496-1, Apple HDRGainMap JPEG, and (when built with
+\fBlibheif\fR via \fB\-\-with\-libheif\fR) Apple HEIC HDR gain maps. For in-db
+imports without \fB\-B\fR, \fB\-R\fR, \fB\-\-no\-hdr\fR, or \fB\-\-fast\fR,
+gain-map detection is enabled automatically (targeting \fI32BF\fR): non-HDR
+inputs stay untouched in their native pixel type unless mixed with an HDR input
+in the same batch, in which case they are promoted to match. When both auto-HDR
+and \fB\-\-jpeg\-pocs\fR apply to a JPEG containing an HDR gain map, auto-HDR
+takes precedence. Bare \fB\-\-hdr\fR explicitly selects \fI32BF\fR (scene-linear
+float32, where SDR white is 1.0 and highlights preserve headroom above 1.0).
+\fI16BUI\fR outputs headroom-normalized 16-bit sRGB [0..65535] scaled by the
+inverse formula peak (accounting for offsets and maximum gain, or Apple
+headroom) so highlights do not clip. By default, 8-bit base planes are
+pre-processed with \fBrt_raster_dequantize()\fR (\fIST_Dequantize\fR) to
+reconstruct smooth 16-bit sub-code values before sRGB linearization, luminance
+guidance, and gain-map multiplication, and Display P3 primaries (HEIF CICP 12 or
+Display P3 / DCI-P3 D65 / SMPTE EG 432-1 ICC profiles) are converted to linear
+Rec.709/sRGB via the exact 3x3 matrix (signed out-of-gamut values are preserved
+in \fI32BF\fR and clamped to [0..65535] in \fI16BUI\fR). Gain maps are upsampled
+with joint edge-guided bilinear filtering using the base image luminance. Other
+unrecognized embedded ICC profiles emit a warning and are not color-managed;
+Apple gain maps use inverse Rec.709 transfer. Complex inputs are rejected.
+Explicit \fB\-\-hdr\fR cannot be used with out-of-db registration (\fB\-R\fR)
+or \fB\-B\fR (passing \fB\-R\fR or \fB\-B\fR without explicit \fB\-\-hdr\fR
+silently disables auto-HDR).
+.TP
+\fB\-\-hdr\-raw\fR
+Disable the \fBrt_raster_dequantize()\fR pre-pass and Display P3 to linear sRGB
+conversion for \fB\-\-hdr\fR, preserving bit-exact ISO 21496-1 / Apple
+specification reconstruction from raw 8-bit values (and exact \fI*257\fR / raw
+sRGB promotion for non-HDR 8-bit images in mixed batches). Implies
+\fB\-\-hdr=32BF\fR when \fB\-\-hdr\fR is omitted, and may be passed before or
+after \fB\-\-hdr\fR[=\fI32BF\fR|\fI16BUI\fR].
+.TP
+\fB\-\-no\-hdr\fR
+Disable automatic HDR gain-map detection and decoding.
+.TP
 \fB\-t\fR, \fB\-\-tile\-size\fR <\fItile_size\fR>
 Cut each raster into tiles inserted one per table row. The tile size is written
 as WIDTHxHEIGHT. Use "auto" to let the loader choose a tile size from the first
@@ -316,9 +353,12 @@ Disable default DCT-POCS decoding for JPEG inputs and decode them via GDAL in
 their native pixel type (\fB8BUI\fR).
 .TP
 \fB\-\-fast\fR
-Skip optional work for faster loading. Currently implies
-\fB\-\-no\-jpeg\-pocs\fR and disables the default \fBmetadata\fR jsonb
-column when creating a table unless \fB\-m\fR is specified explicitly.
+Skip optional work and automatic enhancements for faster passthrough loading.
+Disables automatic HDR gain-map detection, the \fBrt_raster_dequantize()\fR
+pre-pass, Display P3 to linear sRGB conversion, default JPEG DCT-POCS decoding
+(\fB\-\-no\-hdr\fR and \fB\-\-no\-jpeg\-pocs\fR), and the default
+\fBmetadata\fR jsonb column when creating a table unless \fB\-m\fR is
+specified explicitly.
 .TP
 \fB\-?\fR, \fB\-\-help\fR
 Display version and usage information.

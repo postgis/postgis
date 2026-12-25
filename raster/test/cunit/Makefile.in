@@ -32,6 +32,8 @@ GEOS_LDFLAGS=@GEOS_LDFLAGS@
 CUNIT_LDFLAGS=@CUNIT_LDFLAGS@
 LIBJPEG_CFLAGS=@LIBJPEG_CFLAGS@
 LIBJPEG_LIBS=@LIBJPEG_LIBS@
+LIBHEIF_CFLAGS=@LIBHEIF_CFLAGS@
+LIBHEIF_LIBS=@LIBHEIF_LIBS@
 
 RTCORE_CFLAGS = -I$(top_srcdir)/raster/rt_core
 RTCORE_LDFLAGS = $(top_builddir)/raster/rt_core/librtcore.a
@@ -86,9 +88,11 @@ OBJS=	\
 	cu_ortho.o \
 	cu_misc.o \
 	../../loader/rtloader_json.o \
+	cu_hdr.o \
 	../../loader/rtloader_encoding.o \
 	rtloader_video_pure.o \
 	rtloader_jpeg_pocs.o \
+	../../loader/rtloader_hdr.o \
 	cu_tester.o
 
 # If we couldn't find the cunit library then display a helpful message
@@ -108,7 +112,7 @@ endif
 
 # Build the main unit test executable
 cu_tester: $(top_builddir)/raster/rt_core/librtcore.a $(OBJS)
-	$(LIBTOOL) --mode=link $(CC) $(CFLAGS) -o $@ $(OBJS) $(LDFLAGS) $(CUNIT_LDFLAGS) $(LIBJPEG_LIBS)
+	$(LIBTOOL) --mode=link $(CC) $(CFLAGS) -o $@ $(OBJS) $(LDFLAGS) $(LIBHEIF_LIBS) $(CUNIT_LDFLAGS) $(LIBJPEG_LIBS)
 
 cu_gdal.o: $(srcdir)/../../loader/raster2pgsql_cache.h
 
@@ -121,8 +125,11 @@ rtloader_jpeg_pocs.o: $(srcdir)/../../loader/rtloader_jpeg_pocs.c $(srcdir)/../.
 cu_jpeg_pocs.o: cu_jpeg_pocs.c $(srcdir)/../../loader/rtloader_jpeg_pocs.h
 	$(CC) $(CFLAGS) $(LIBJPEG_CFLAGS) -c -o $@ $<
 
+../../loader/rtloader_hdr.o: $(srcdir)/../../loader/rtloader_hdr.c $(srcdir)/../../loader/rtloader_hdr.h
+	$(CC) $(CFLAGS) $(LIBHEIF_CFLAGS) -c -o $@ $<
+
 # Command to build each of the .o files
-$(filter-out rtloader_video_pure.o rtloader_jpeg_pocs.o cu_jpeg_pocs.o,$(OBJS)): %.o: %.c
+$(filter-out rtloader_video_pure.o rtloader_jpeg_pocs.o cu_jpeg_pocs.o ../../loader/rtloader_hdr.o,$(OBJS)): %.o: %.c
 	$(CC) $(CFLAGS) -c -o $@ $<
 
 

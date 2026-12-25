@@ -478,6 +478,36 @@ SQL
                 </varlistentry>
 
                 <varlistentry>
+                    <term><option>--hdr[=32BF|16BUI]</option></term>
+                    <listitem>
+                        <para>
+                           Decode Ultra HDR, ISO/TS 21496-1, Apple <literal>HDRGainMap</literal> JPEG (computing headroom from XMP or Apple EXIF MakerNote tags 33/48), and—when configured with <option>--with-libheif</option>—iPhone HEIC HDR gain maps (<literal>urn:com:apple:photo:2020:aux:hdrgainmap</literal>). For in-db imports without <option>-B</option>, <option>-R</option>, <option>--no-hdr</option>, or <option>--fast</option>, HDR gain-map detection is enabled automatically (targeting <literal>32BF</literal>): non-HDR inputs remain untouched in their native pixel type unless mixed with an HDR input in the same batch, where they are promoted to match. When both auto-HDR and <option>--jpeg-pocs</option> apply to a JPEG containing an HDR gain map, auto-HDR takes precedence. Bare <option>--hdr</option> explicitly selects <literal>32BF</literal> (scene-linear float32, where SDR white is 1.0 and highlights preserve headroom above 1.0). <literal>16BUI</literal> outputs headroom-normalized 16-bit sRGB values in <literal>[0..65535]</literal> scaled by the inverse formula peak (including gain offsets or Apple headroom) so highlights do not clip. By default, 8-bit SDR base planes (and non-HDR 8-bit images in mixed batches) are pre-processed with <xref linkend="RT_ST_Dequantize"/> to reconstruct smooth 16-bit sub-code values before sRGB linearization and gain-map multiplication, and Display P3 primaries (HEIF CICP 12 or Display P3 / DCI-P3 D65 / SMPTE EG 432-1 ICC profiles) are converted to linear Rec.709/sRGB via the exact 3x3 matrix (signed out-of-gamut values are preserved in <literal>32BF</literal> and clamped to <literal>[0..65535]</literal> in <literal>16BUI</literal>). Gain maps are upsampled with joint edge-guided bilinear filtering using the base image luminance to avoid halo bleed across high-contrast edges. Other unrecognized embedded ICC profiles emit a warning and are not color-managed; Apple gain maps use inverse Rec.709 transfer. Complex inputs are rejected. Explicit <option>--hdr</option> cannot be used with out-of-db registration (<option>-R</option>) or <option>-B</option>; passing <option>-R</option> or <option>-B</option> without explicit <option>--hdr</option> silently disables auto-HDR.
+                        </para>
+                        <para>Availability: 3.8.0</para>
+                    </listitem>
+                </varlistentry>
+
+                <varlistentry>
+                    <term><option>--hdr-raw</option></term>
+                    <listitem>
+                        <para>
+                           Disable the <xref linkend="RT_ST_Dequantize"/> pre-pass and Display P3 to linear sRGB conversion for <option>--hdr</option> to preserve strict bit-exact ISO 21496-1 / Apple specification reconstruction from raw 8-bit base values (and exact raw promotion for non-HDR 8-bit images in mixed batches). Implies <option>--hdr=32BF</option> if <option>--hdr</option> was not specified, and may be combined with <option>--hdr=16BUI</option> in either order.
+                        </para>
+                        <para>Availability: 3.8.0</para>
+                    </listitem>
+                </varlistentry>
+
+                <varlistentry>
+                    <term><option>--no-hdr</option></term>
+                    <listitem>
+                        <para>
+                           Disable automatic HDR gain-map detection and decoding.
+                        </para>
+                        <para>Availability: 3.8.0</para>
+                    </listitem>
+                </varlistentry>
+
+                <varlistentry>
                     <term><option>-t, --tile-size TILE_SIZE</option></term>
                     <listitem>
                         <para>
@@ -719,8 +749,10 @@ SQL
                 <varlistentry>
                   <term><option>--fast</option></term>
                   <listitem>
-                    <para>Skip optional work for faster loading. Currently implies
-                    <option>--no-jpeg-pocs</option> and disables the default
+                    <para>Skip optional work and automatic enhancements for faster passthrough loading:
+                    disables automatic HDR gain-map detection, the <xref linkend="RT_ST_Dequantize"/>
+                    pre-pass, Display P3 to linear sRGB conversion, default JPEG DCT-POCS decoding
+                    (<option>--no-hdr</option> and <option>--no-jpeg-pocs</option>), and the default
                     <literal>metadata</literal> <type>jsonb</type> column when creating a table
                     unless <option>-m</option> is specified explicitly.</para>
                     <para>Availability: 3.8.0</para>

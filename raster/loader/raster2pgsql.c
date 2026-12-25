@@ -756,6 +756,20 @@ usage()
 	      "      4BUI, 8BSI, 8BUI, 16BSI, 16BUI, 16BF, 32BSI, 32BUI, 32BF, 64BF.\n"
 	      "      Cannot be used with -R.\n"));
 	printf(
+	    _("  --hdr[=32BF|16BUI] Decode Ultra HDR, ISO 21496-1, Apple HDRGainMap JPEG,\n"
+	      "      and (when built with libheif) iPhone HEIC HDR gain maps.\n"
+	      "      Enabled automatically (32BF) for in-db imports when -B/-R/--no-hdr/--fast\n"
+	      "      are not given; non-HDR files stay in native pixel type unless mixed with\n"
+	      "      an HDR file. 16BUI outputs headroom-normalized 16-bit sRGB [0..65535].\n"
+	      "      Applies ST_Dequantize and Display P3 to linear sRGB conversion by default.\n"
+	      "      Explicit --hdr cannot be used with -R or -B.\n"));
+	printf(
+	    _("  --hdr-raw Disable ST_Dequantize and Display P3 conversion for --hdr (implies\n"
+	      "      --hdr=32BF if --hdr was not given). Preserves bit-exact spec\n"
+	      "      reconstruction from raw 8-bit values.\n"));
+	printf(
+	    _("  --no-hdr Disable automatic HDR gain-map detection and decoding.\n"));
+	printf(
 	    _("  -t, --tile-size <tile size> Cut raster into tiles to be inserted one per\n"
 	      "      table row. <tile size> is expressed as WIDTHxHEIGHT.\n"
 	      "      <tile size> can also be \"auto\" to allow the loader to compute\n"
@@ -877,8 +891,11 @@ usage()
 	    _("  --no-jpeg-pocs Disable default DCT-POCS decoding for JPEG inputs and\n"
 	      "      fall back to GDAL (8BUI).\n"));
 	printf(
-	    _("  --fast Skip optional work for faster loading (implies --no-jpeg-pocs\n"
-	      "      and disables the default metadata jsonb column).\n"));
+	    _("  --fast Skip optional work and automatic enhancements for faster\n"
+	      "      passthrough loading: disables automatic HDR gain-map detection,\n"
+	      "      ST_Dequantize pre-pass, Display P3 to linear sRGB conversion,\n"
+	      "      default JPEG DCT-POCS decoding, and the default metadata jsonb\n"
+	      "      column (unless -m is given).\n"));
 	printf(_("  -?, --help Display this help screen.\n"));
 	printf(
 	    _("\nFor in-db tiles that share wide source blocks, the loader may raise the GDAL\n"
@@ -1407,7 +1424,12 @@ open_input_raster(const RTLOADERCFG *config, int idx, char **metadata)
 	GDALWarpAppOptions *options;
 	GDALDatasetH warped;
 
-	if (config->jpeg_pocs != RT_JPEG_POCS_NONE)
+	if (config->hdr_mode != RT_HDR_NONE)
+	{
+		source = rtloader_hdr_open_opts(
+		    config->rt_file[idx], config->hdr_mode, config->hdr_dequantize, config->hdr_p3_convert);
+	}
+	else if (config->jpeg_pocs != RT_JPEG_POCS_NONE)
 	{
 		if (config->jpeg_pocs_explicit)
 			source = rtloader_jpeg_pocs_open(config->rt_file[idx], config->jpeg_pocs);
@@ -1627,6 +1649,12 @@ init_config(RTLOADERCFG *config)
 	config->nband = NULL;
 	config->nband_count = 0;
 	config->pixtype = PT_END;
+	config->hdr_mode = RT_HDR_NONE;
+	config->hdr_auto = 0;
+	config->hdr_explicit = 0;
+	config->hdr_disabled = 0;
+	config->hdr_dequantize = 1;
+	config->hdr_p3_convert = 1;
 	memset(config->tile_size, 0, sizeof(int) * 2);
 	config->tile_origin_set = false;
 	memset(config->tile_origin, 0, sizeof(double) * 2);
@@ -2897,7 +2925,7 @@ read_raster_tile(GDALDatasetH source,
 static GDALDatasetH
 open_overview_source(const RTLOADERCFG *config, int idx, bool nearest)
 {
-	if (!nearest && !config->warp &&
+	if (!nearest && !config->warp && config->hdr_mode == RT_HDR_NONE &&
 	    (config->jpeg_pocs == RT_JPEG_POCS_NONE ||
 	     (!config->jpeg_pocs_explicit && !rtloader_jpeg_pocs_is_jpeg(config->rt_file[idx]))))
 	{
@@ -4889,6 +4917,46 @@ main(int argc, char **argv)
 			rterror(_("--transaction is the default; omit -e/--no-transaction instead"));
 			exit_config_error(config);
 		}
+		/* Ultra HDR / ISO 21496-1 / Apple HDR gain-map decoding */
+		else if (CSEQUAL(argv[argit], "--hdr"))
+		{
+			config->hdr_mode = RT_HDR_32BF;
+			config->hdr_explicit = 1;
+			config->hdr_disabled = 0;
+		}
+		else if (CSEQUAL(argv[argit], "--hdr-raw"))
+		{
+			config->hdr_dequantize = 0;
+			config->hdr_p3_convert = 0;
+			if (!config->hdr_explicit)
+			{
+				config->hdr_mode = RT_HDR_32BF;
+				config->hdr_explicit = 1;
+				config->hdr_disabled = 0;
+			}
+		}
+		else if (CSEQUAL(argv[argit], "--no-hdr"))
+		{
+			config->hdr_disabled = 1;
+			config->hdr_explicit = 0;
+			config->hdr_mode = RT_HDR_NONE;
+		}
+		else if (strncmp(argv[argit], "--hdr=", strlen("--hdr=")) == 0)
+		{
+			const char *hdr_val = argv[argit] + strlen("--hdr=");
+			if (CSEQUAL(hdr_val, "32BF"))
+				config->hdr_mode = RT_HDR_32BF;
+			else if (CSEQUAL(hdr_val, "16BUI"))
+				config->hdr_mode = RT_HDR_16BUI;
+			else
+			{
+				rterror(_("Invalid --hdr mode: %s (expected 32BF or 16BUI)"), hdr_val);
+				exit_config_error(config);
+			}
+			config->hdr_explicit = 1;
+			config->hdr_disabled = 0;
+		}
+
 		/* COPY statements */
 		else if (option_matches(argv[argit], "-Y", "--copy"))
 		{
@@ -5008,6 +5076,11 @@ main(int argc, char **argv)
 		else if (CSEQUAL(argv[argit], "--fast"))
 		{
 			config->fast = true;
+			config->hdr_disabled = 1;
+			config->hdr_explicit = 0;
+			config->hdr_mode = RT_HDR_NONE;
+			config->hdr_dequantize = 0;
+			config->hdr_p3_convert = 0;
 			config->jpeg_pocs = RT_JPEG_POCS_NONE;
 			config->jpeg_pocs_explicit = 0;
 			config->jpeg_pocs_disabled = 1;
@@ -5193,6 +5266,24 @@ main(int argc, char **argv)
 		config->jpeg_pocs = RT_JPEG_POCS_NONE;
 	}
 
+	if (config->hdr_explicit)
+	{
+		if (config->outdb)
+		{
+			rterror(_("Invalid argument combination - cannot use --hdr with -R"));
+			exit_config_error(config);
+		}
+		if (config->pixtype != PT_END)
+		{
+			rterror(_("Invalid argument combination - cannot use --hdr with -B"));
+			exit_config_error(config);
+		}
+	}
+	else if (!config->outdb && config->pixtype == PT_END && !config->hdr_disabled)
+	{
+		config->hdr_auto = 1;
+	}
+
 	if (config->append_band)
 	{
 		/* Match incoming tiles on their final grid. Only --warp reprojects before the lookup. */
@@ -5330,6 +5421,19 @@ main(int argc, char **argv)
 			{
 				rterror(_("Unable to read raster file: %s"), config->rt_file[i]);
 				exit_config_error(config);
+			}
+		}
+	}
+
+	/* Auto-HDR probe: keep native pixel types unless any input carries an HDR gain map. */
+	if (config->hdr_auto)
+	{
+		for (i = 0; i < config->rt_file_count; i++)
+		{
+			if (rtloader_hdr_file_has_hdr(config->rt_file[i]))
+			{
+				config->hdr_mode = RT_HDR_32BF;
+				break;
 			}
 		}
 	}

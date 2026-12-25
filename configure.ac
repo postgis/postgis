@@ -1873,6 +1873,37 @@ AC_SUBST([LIBJPEG_CFLAGS])
 AC_SUBST([LIBJPEG_LIBS])
 
 dnl ===========================================================================
+dnl Optional libheif support for raster2pgsql --hdr Apple HEIC gain-map decoding
+dnl ===========================================================================
+LIBHEIF_CFLAGS=""
+LIBHEIF_LIBS=""
+HAVE_LIBHEIF=no
+AC_ARG_WITH([libheif],
+	AS_HELP_STRING([--with-libheif@<:@=yes|no|auto@:>@],
+		[Enable optional libheif Apple HEIC HDR gain-map decoding in raster2pgsql (default: auto)]),
+	[], [with_libheif=auto])
+if test "x$RASTER" = "xraster" && test "x$with_libheif" != "xno"; then
+	PKG_CHECK_MODULES([LIBHEIF], [libheif >= 1.12.0],
+		[HAVE_LIBHEIF=yes],
+		[
+			if test "x$with_libheif" = "xyes"; then
+				AC_MSG_ERROR([libheif (>= 1.12.0) not found. Use --without-libheif to build without HEIC HDR gain-map support.])
+			fi
+			HAVE_LIBHEIF=no
+			LIBHEIF_CFLAGS=""
+			LIBHEIF_LIBS=""
+		])
+elif test "x$with_libheif" = "xyes" && test "x$RASTER" != "xraster"; then
+	AC_MSG_ERROR([--with-libheif requires raster support])
+fi
+if test "x$HAVE_LIBHEIF" = "xyes"; then
+	AC_DEFINE([HAVE_LIBHEIF], [1], [Define to 1 if libheif is available for raster2pgsql HEIC HDR decoding])
+fi
+AC_SUBST([HAVE_LIBHEIF])
+AC_SUBST([LIBHEIF_CFLAGS])
+AC_SUBST([LIBHEIF_LIBS])
+
+dnl ===========================================================================
 dnl Deps folder
 dnl ===========================================================================
 

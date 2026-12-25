@@ -50,6 +50,7 @@ extern void dehaze_suite_setup(void);
 extern void ortho_suite_setup(void);
 extern void spatial_relationship_suite_setup(void);
 extern void misc_suite_setup(void);
+extern void hdr_suite_setup(void);
 
 /* AND ADD YOUR SUITE SETUP FUNCTION HERE (2 of 2) */
 PG_SuiteSetup setupfuncs[] = {pixtype_suite_setup,
@@ -68,6 +69,7 @@ PG_SuiteSetup setupfuncs[] = {pixtype_suite_setup,
 			      dequantize_suite_setup,
 			      dehaze_suite_setup,
 			      ortho_suite_setup,
+			      hdr_suite_setup,
 			      spatial_relationship_suite_setup,
 			      misc_suite_setup,
 			      NULL};

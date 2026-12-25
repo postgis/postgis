@@ -41,6 +41,7 @@
 
 #include "librtcore.h"
 #include "gdalwarper.h"
+#include "rtloader_hdr.h"
 
 #include "../../postgis_config.h"
 #include "../raster_config.h"
@@ -125,6 +126,14 @@ typedef struct raster_loader_config {
 
 	/* output pixel type */
 	rt_pixtype pixtype;
+
+	/* Ultra HDR / ISO 21496-1 / Apple HDR gain-map decoding mode */
+	rt_hdr_mode hdr_mode;
+	int hdr_auto;
+	int hdr_explicit;
+	int hdr_disabled;
+	int hdr_dequantize;
+	int hdr_p3_convert;
 
 	/* tile size */
 	int tile_size[2];
