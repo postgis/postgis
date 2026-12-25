@@ -271,6 +271,9 @@ endif
 
 ifeq ($(HAVE_LIBJPEG),yes)
     TESTS += \
+        $(top_srcdir)/raster/test/regress/loader/JpegPocsDefault \
+        $(top_srcdir)/raster/test/regress/loader/JpegPocsFast \
+        $(top_srcdir)/raster/test/regress/loader/JpegPocsNoPocs \
         $(top_srcdir)/raster/test/regress/loader/JpegPocs16BUI \
         $(top_srcdir)/raster/test/regress/loader/JpegPocs32BF
 endif

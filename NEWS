@@ -90,6 +90,11 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
  * New Features *
 
+ - GT-1708, [raster] Enable DQT-constrained float DCT-POCS decoding (16BUI) by
+          default for in-db JPEGs in raster2pgsql when built with libjpeg;
+          tune to 6 luma / 16 chroma iterations with a lookup table for
+          faster decoding; add --no-jpeg-pocs and --fast
+          (Darafei Praliaskouski)
  - GT-1707, [raster] Add optional raster2pgsql --jpeg-pocs[=16BUI|32BF] for
           exact DQT-constrained float DCT-POCS decoding of 8-bit YCbCr and
           grayscale JPEGs via optional libjpeg (--with-libjpeg[=yes|no|auto])

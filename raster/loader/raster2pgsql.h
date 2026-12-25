@@ -179,6 +179,9 @@ typedef struct raster_loader_config {
 
 	/* JPEG DCT-POCS decoding */
 	rt_jpeg_pocs_mode jpeg_pocs;
+	int jpeg_pocs_explicit;
+	int jpeg_pocs_disabled;
+	int fast;
 
 } RTLOADERCFG;
 

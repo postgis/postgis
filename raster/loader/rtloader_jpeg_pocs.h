@@ -50,6 +50,7 @@ typedef struct rt_jpeg_pocs_result
 } rt_jpeg_pocs_result;
 
 int rtloader_jpeg_pocs_have_libjpeg(void);
+int rtloader_jpeg_pocs_is_jpeg(const char *path);
 void rt_jpeg_pocs_result_free(rt_jpeg_pocs_result *res);
 int rtloader_jpeg_pocs_decode_buffer(const uint8_t *data,
 				     size_t data_len,
@@ -57,5 +58,6 @@ int rtloader_jpeg_pocs_decode_buffer(const uint8_t *data,
 				     rt_jpeg_pocs_result *out,
 				     int *unsupported_out);
 GDALDatasetH rtloader_jpeg_pocs_open(const char *path, rt_jpeg_pocs_mode mode);
+GDALDatasetH rtloader_jpeg_pocs_open_auto(const char *path, rt_jpeg_pocs_mode mode);
 
 #endif /* RTLOADER_JPEG_POCS_H */
