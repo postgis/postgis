@@ -360,7 +360,11 @@ rtpg_4ma_sql(FunctionCallInfo fcinfo, PGFunction fn)
 		bool isnull;
 		/* Only non-NULL float8 values occupy space in the array data. */
 		if (fn == RASTER_distinct4ma)
-			cb.distinct = palloc(VARSIZE(array) - ARR_DATA_OFFSET(array));
+		{
+			size_t data_offset = ARR_HASNULL(array) ? (size_t)array->dataoffset
+								: (size_t)ARR_OVERHEAD_NONULLS(ARR_NDIM(array));
+			cb.distinct = palloc(VARSIZE(array) - data_offset);
+		}
 		while (array_iterate(iter, &d, &isnull))
 		{
 			CHECK_FOR_INTERRUPTS();

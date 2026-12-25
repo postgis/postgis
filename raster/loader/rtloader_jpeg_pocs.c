@@ -34,10 +34,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#ifdef _OPENMP
-#include <omp.h>
-#endif
-
 #ifdef HAVE_LIBJPEG
 #include <jpeglib.h>
 #include <setjmp.h>
@@ -303,6 +299,8 @@ pocs_fallback_gdal_open(const char *path, rt_jpeg_pocs_mode mode)
 				}
 				else
 				{
+					if (!row_u16)
+						return pocs_fallback_cleanup(src, mem, row_u8, row_u16, row_f32);
 					for (int x = 0; x < w; x++)
 						row_u16[x] = (uint16_t)row_u8[x] * 257u;
 					dst_row = row_u16;
@@ -1126,7 +1124,11 @@ rtloader_jpeg_pocs_decode_buffer_ex(const uint8_t *data,
 	else
 	{
 		const int yw = img.planes[0].w;
-		if (!pocs_upsample_chroma(&img, &cb_full, &cr_full))
+		if (img.ncomp < 3 || !pocs_upsample_chroma(&img, &cb_full, &cr_full) ||
+		    (mode == RT_JPEG_POCS_16BUI &&
+		     (!out->u16_bands[0] || !out->u16_bands[1] || !out->u16_bands[2])) ||
+		    (mode == RT_JPEG_POCS_32BF &&
+		     (!out->f32_bands[0] || !out->f32_bands[1] || !out->f32_bands[2])))
 		{
 			rterror("Out of memory during JPEG chroma upsampling");
 			rt_jpeg_pocs_result_free(out);

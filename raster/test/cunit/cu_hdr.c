@@ -358,8 +358,9 @@ test_hdr_mpf_and_container_skip_exif_thumb(void)
 	buf[off++] = 0xD8;
 
 	/* EXIF APP1 containing embedded thumbnail SOI..EOI (must be skipped!) */
+	static const uint8_t exif_hdr[6] = {'E', 'x', 'i', 'f', 0, 0};
 	memset(exif_body, 0, sizeof(exif_body));
-	memcpy(exif_body, "Exif\0\0", 6);
+	memcpy(exif_body, exif_hdr, sizeof(exif_hdr));
 	exif_body[10] = 0xFF;
 	exif_body[11] = 0xD8;
 	exif_body[12] = 0xFF;
@@ -371,9 +372,10 @@ test_hdr_mpf_and_container_skip_exif_thumb(void)
 	snprintf(xmp_filled, sizeof(xmp_filled), pri_xmp, gm_len);
 	off = append_app_seg(buf, off, 0xE1, xmp_sig, 29, xmp_filled, strlen(xmp_filled));
 
+	static const uint8_t le_tiff[2] = {'I', 'I'};
 	mpf_tiff_file_off = off + 4 + 4;
 	memset(mpf_body, 0, sizeof(mpf_body));
-	memcpy(mpf_body, "II", 2);
+	memcpy(mpf_body, le_tiff, sizeof(le_tiff));
 	put_le16(mpf_body + 2, 0x002Au);
 	put_le32(mpf_body + 4, 8u);
 	put_le16(mpf_body + 8, 2u);
@@ -965,7 +967,8 @@ build_apple_exif_tiff(unsigned char *out,
 	put_le32(out + exif_off + 6, (uint32_t)mn_len);
 	put_le32(out + exif_off + 10, (uint32_t)mn_off);
 
-	memcpy(out + mn_off, "Apple iOS\0\0\1MM", 14);
+	static const uint8_t apple_hdr[14] = {'A', 'p', 'p', 'l', 'e', ' ', 'i', 'O', 'S', 0, 0, 1, 'M', 'M'};
+	memcpy(out + mn_off, apple_hdr, sizeof(apple_hdr));
 	put_be16(out + mn_off + mn_hdr_len, 2u);
 
 	/* Tag 33 */
@@ -1084,9 +1087,10 @@ test_hdr_apple_probe_and_reconstruct(void)
 	buf[off++] = 0xFF;
 	buf[off++] = 0xD8;
 	off = append_app_seg(buf, off, 0xE1, "Exif\0\0", 6, exif, exif_len);
+	static const uint8_t le_tiff[2] = {'I', 'I'};
 	mpf_tiff_pos = off + 2 + 2 + 4;
 	memset(mpf, 0, sizeof(mpf));
-	memcpy(mpf, "II", 2);
+	memcpy(mpf, le_tiff, sizeof(le_tiff));
 	put_le16(mpf + 2, 0x002Au);
 	put_le32(mpf + 4, 8u);
 	put_le16(mpf + 8, 2u);
@@ -1405,8 +1409,9 @@ test_hdr_auto_detect_and_non_hdr_passthrough(void)
 		    "</rdf:Description></rdf:RDF></x:xmpmeta>";
 		rt_hdr_probe probe;
 
+		static const uint8_t icc_sig[12] = {'I', 'C', 'C', '_', 'P', 'R', 'O', 'F', 'I', 'L', 'E', 0};
 		icc_len = build_test_icc_v4_mluc(icc, "Display P3");
-		memcpy(icc_hdr, "ICC_PROFILE\0", 12);
+		memcpy(icc_hdr, icc_sig, sizeof(icc_sig));
 		icc_hdr[12] = 1u;
 		icc_hdr[13] = 1u;
 
@@ -1420,9 +1425,10 @@ test_hdr_auto_detect_and_non_hdr_passthrough(void)
 		buf[off++] = 0xFF;
 		buf[off++] = 0xD8;
 		off = append_app_seg(buf, off, 0xE2, icc_hdr, 14, icc, icc_len);
+		static const uint8_t le_tiff[2] = {'I', 'I'};
 		mpf_tiff_pos = off + 2 + 2 + 4;
 		memset(mpf, 0, sizeof(mpf));
-		memcpy(mpf, "II", 2);
+		memcpy(mpf, le_tiff, sizeof(le_tiff));
 		put_le16(mpf + 2, 0x002Au);
 		put_le32(mpf + 4, 8u);
 		put_le16(mpf + 8, 2u);

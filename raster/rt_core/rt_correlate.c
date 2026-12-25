@@ -704,7 +704,7 @@ _rt_corr_fft1d(double *re, double *im, size_t n, const double *tw_re, const doub
 	size_t len;
 	double sign = inverse ? -1.0 : 1.0;
 
-	if (n <= 1)
+	if (n < 2 || !tw_re || !tw_im)
 		return;
 
 	/* Bit-reversal permutation. */
@@ -2363,7 +2363,7 @@ _rt_corr_max_overlap_const(const struct _rt_corr_buf *b1,
 					for (x = 0; x < nx; x++)
 						ov += v1[x];
 				}
-				else
+				else if (v2)
 				{
 					for (x = 0; x < nx; x++)
 						ov += v2[x];

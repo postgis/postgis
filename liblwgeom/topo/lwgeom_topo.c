@@ -19605,7 +19605,8 @@ _lwt_SnapSegmentToVertices(const LWLINE *line, const LWT_ADDLINE_NEARBY_STATE *s
 				const POINT2D *p = dest[end];
 				double d = distance2d_pt_pt(src[end], v);
 				if (d < best[end] ||
-				    (d == best[end] && d < tol && (v->x < p->x || (v->x == p->x && v->y < p->y))))
+				    (d == best[end] && d < tol && p &&
+				     (v->x < p->x || (v->x == p->x && v->y < p->y))))
 				{
 					best[end] = d;
 					dest[end] = v;

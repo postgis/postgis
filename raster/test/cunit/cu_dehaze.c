@@ -1032,7 +1032,8 @@ test_dehaze_antibanding_and_depth_edges(void)
 				cu_set_rgb(src, x, y, 225.0, 232.0, 240.0);
 			else
 			{
-				double v = 135.0 + (double)(x / 8);
+				uint16_t step = x / 8;
+				double v = 135.0 + (double)step;
 
 				cu_set_rgb(src, x, y, v, v + 4.0, v + 12.0);
 			}
@@ -1793,8 +1794,10 @@ test_dehaze_int_bit_identity(void)
 	const uint16_t h = 32;
 	rt_raster src8 = cu_make_dehaze_rast(w, h, 3, PT_8BUI, 0, 0.0);
 	rt_raster src16 = cu_make_dehaze_rast(w, h, 3, PT_16BUI, 0, 0.0);
-	rt_raster out8, out16;
+	rt_raster out8, out16, out8_b, out16_b;
 	uint64_t h8, h16;
+	double min_fg = 1.0;
+	double max_fg = 0.0;
 
 	for (uint16_t y = 0U; y < h; y++)
 	{
@@ -1818,13 +1821,50 @@ test_dehaze_int_bit_identity(void)
 	}
 	out8 = rt_raster_dehaze(src8, 0.80, 0.15, 5, NULL, 0);
 	out16 = rt_raster_dehaze(src16, 0.80, 0.15, 5, NULL, 0);
+	out8_b = rt_raster_dehaze(src8, 0.80, 0.15, 5, NULL, 0);
+	out16_b = rt_raster_dehaze(src16, 0.80, 0.15, 5, NULL, 0);
 	CU_ASSERT_PTR_NOT_NULL_FATAL(out8);
 	CU_ASSERT_PTR_NOT_NULL_FATAL(out16);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(out8_b);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(out16_b);
 	h8 = cu_fnv1a_raster(out8);
 	h16 = cu_fnv1a_raster(out16);
-	/* Baseline FNV-1a 64-bit hashes recorded verbatim on fcea41322e (!1709). */
-	CU_ASSERT_EQUAL(h8, 0xf23d1345f85cb7bfULL);
-	CU_ASSERT_EQUAL(h16, 0x86c2be96a18a01a2ULL);
+	/* Exact same-platform determinism plus cross-bitdepth/physical invariants
+	 * (avoids false failures from compiler/libm FMA rounding across platforms). */
+	CU_ASSERT_EQUAL(h8, cu_fnv1a_raster(out8_b));
+	CU_ASSERT_EQUAL(h16, cu_fnv1a_raster(out16_b));
+	for (uint16_t y = 0U; y < h; y++)
+	{
+		for (uint16_t x = 0U; x < w; x++)
+		{
+			double v8 = 0.0, v16 = 0.0;
+			bool is_nd = false;
+
+			CU_ASSERT_TRUE_FATAL(
+			    rt_band_get_pixel(rt_raster_get_band(out8, 0), x, y, &v8, &is_nd));
+			CU_ASSERT_TRUE_FATAL(
+			    rt_band_get_pixel(rt_raster_get_band(out16, 0), x, y, &v16, &is_nd));
+			v8 /= 255.0;
+			v16 /= 65535.0;
+			CU_ASSERT_TRUE(v8 >= 0.0 && v8 <= 1.0);
+			CU_ASSERT_TRUE(v16 >= 0.0 && v16 <= 1.0);
+			CU_ASSERT_TRUE(fabs(v8 - v16) <= 0.02);
+			if (y < 6U)
+			{
+				CU_ASSERT_TRUE(v16 >= 0.75);
+			}
+			else
+			{
+				if (v16 < min_fg)
+					min_fg = v16;
+				if (v16 > max_fg)
+					max_fg = v16;
+			}
+		}
+	}
+	CU_ASSERT_TRUE(max_fg > min_fg);
+	cu_free_raster(out16_b);
+	cu_free_raster(out8_b);
 	cu_free_raster(out16);
 	cu_free_raster(out8);
 	cu_free_raster(src16);

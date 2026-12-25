@@ -641,6 +641,7 @@ cu_check_offline_overlap(double feather, bool alpha_overlap)
 		cu_free_raster(dst);
 		cu_free_raster(src);
 		CU_FAIL_FATAL("offline overlap fixture setup failed");
+		return;
 	}
 
 	memset(cached, 0, 90 * 50);
@@ -655,6 +656,7 @@ cu_check_offline_overlap(double feather, bool alpha_overlap)
 		cu_free_raster(dst);
 		cu_free_raster(src);
 		CU_FAIL_FATAL("offline destination band setup failed");
+		return;
 	}
 
 	CU_ASSERT_TRUE(rt_raster_composite(dst, src, RT_BLEND_OVER, 1.0, feather));

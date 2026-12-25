@@ -25,8 +25,11 @@
 #include <stdlib.h>
 #include <string.h>
 
-#ifdef _OPENMP
+#if defined(_OPENMP) && defined(__has_include)
+#if __has_include(<omp.h>)
 #include <omp.h>
+#define CU_HAVE_OMP_H 1
+#endif
 #endif
 
 #ifdef HAVE_LIBJPEG
@@ -469,7 +472,7 @@ test_jpeg_pocs_no_audit_and_openmp_exact(void)
 	unsigned long jpg_len = 0;
 	rt_jpeg_pocs_result ref16, noaud16, ref32, noaud32;
 	int unsupported = 0;
-#ifdef _OPENMP
+#ifdef CU_HAVE_OMP_H
 	int saved_threads = omp_get_max_threads();
 #endif
 
@@ -487,7 +490,7 @@ test_jpeg_pocs_no_audit_and_openmp_exact(void)
 	CU_ASSERT_TRUE_FATAL(encode_test_jpeg(rgb, w, h, 3, 75, 2, 2, &jpg, &jpg_len));
 	free(rgb);
 
-#ifdef _OPENMP
+#ifdef CU_HAVE_OMP_H
 	omp_set_num_threads(1);
 #endif
 	memset(&ref16, 0, sizeof(ref16));
@@ -498,7 +501,7 @@ test_jpeg_pocs_no_audit_and_openmp_exact(void)
 	memset(&ref32, 0, sizeof(ref32));
 	CU_ASSERT_TRUE_FATAL(rtloader_jpeg_pocs_decode_buffer(jpg, (size_t)jpg_len, RT_JPEG_POCS_32BF, &ref32, &unsupported));
 
-#ifdef _OPENMP
+#ifdef CU_HAVE_OMP_H
 	omp_set_num_threads(4);
 #endif
 	memset(&noaud16, 0, sizeof(noaud16));
@@ -524,7 +527,7 @@ test_jpeg_pocs_no_audit_and_openmp_exact(void)
 	rt_jpeg_pocs_result_free(&ref32);
 	rt_jpeg_pocs_result_free(&noaud32);
 	free(jpg);
-#ifdef _OPENMP
+#ifdef CU_HAVE_OMP_H
 	omp_set_num_threads(saved_threads);
 #endif
 }
