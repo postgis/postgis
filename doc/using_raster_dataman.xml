@@ -577,6 +577,41 @@ SQL
                   </listitem>
                 </varlistentry>
 
+                <varlistentry>
+                  <term><option>--motion-frames[=N]</option></term>
+                  <listitem>
+                    <para>Extract embedded Motion Photo (Samsung or Google/Android) or sibling Apple Live Photo
+                    (<filename>.mov</filename>/<filename>.MOV</filename>) video frames alongside the primary still.
+                    With <replaceable>N</replaceable>, sample up to <replaceable>N</replaceable> evenly spaced frames
+                    from the attached clip (without limiting separate standalone video inputs); without it, import all
+                    frames. Requires in-db loading and FFmpeg support. Overviews (<option>-l</option>) are generated
+                    only for primary still rasters, not for decoded video or Motion Photo frames. With
+                    <option>-F</option>, the primary still keeps its basename and extracted frames are named
+                    <literal>&lt;basename&gt;#frame=&lt;index&gt;</literal> (1-based).</para>
+                    <programlisting language="bash">raster2pgsql --motion-frames=5 -F photo.jpg motion_frames | psql -q -v ON_ERROR_STOP=1</programlisting>
+                  </listitem>
+                </varlistentry>
+
+                <varlistentry>
+                  <term><option>--frames=N</option></term>
+                  <listitem>
+                    <para>Sample up to <replaceable>N</replaceable> evenly spaced frames from standalone video files
+                    (detected automatically when built with FFmpeg) or from Motion Photo clips enabled with
+                    <option>--motion-frames</option>. Cannot be combined with <option>--fps</option> or
+                    <option>-R</option>.</para>
+                  </listitem>
+                </varlistentry>
+
+                <varlistentry>
+                  <term><option>--fps=RATE</option></term>
+                  <listitem>
+                    <para>Sample frames by presentation timestamp at the given positive rate in frames per second from
+                    standalone video files or Motion Photo clips. Cannot be combined with <option>--frames</option>,
+                    <option>--motion-frames=N</option>, or <option>-R</option>.</para>
+                    <programlisting language="bash">raster2pgsql --fps=1 -F drone.mp4 video_frames | psql -q -v ON_ERROR_STOP=1</programlisting>
+                  </listitem>
+                </varlistentry>
+
                <varlistentry>
                   <term><option>-q, --quote</option></term>
                   <listitem>

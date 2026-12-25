@@ -43,28 +43,26 @@ extern void band_stats_suite_setup(void);
 extern void band_misc_suite_setup(void);
 extern void mapalgebra_suite_setup(void);
 extern void composite_suite_setup(void);
+extern void video_suite_setup(void);
 extern void spatial_relationship_suite_setup(void);
 extern void misc_suite_setup(void);
 
 /* AND ADD YOUR SUITE SETUP FUNCTION HERE (2 of 2) */
-PG_SuiteSetup setupfuncs[] =
-{
-	pixtype_suite_setup,
-	raster_basics_suite_setup,
-	band_basics_suite_setup,
-	raster_wkb_suite_setup,
-	gdal_suite_setup,
-	raster_geometry_suite_setup,
-	raster_misc_suite_setup,
-	band_stats_suite_setup,
-	band_misc_suite_setup,
-	mapalgebra_suite_setup,
-	composite_suite_setup,
-	spatial_relationship_suite_setup,
-	misc_suite_setup,
-	NULL
-};
-
+PG_SuiteSetup setupfuncs[] = {pixtype_suite_setup,
+			      raster_basics_suite_setup,
+			      band_basics_suite_setup,
+			      raster_wkb_suite_setup,
+			      gdal_suite_setup,
+			      raster_geometry_suite_setup,
+			      raster_misc_suite_setup,
+			      band_stats_suite_setup,
+			      band_misc_suite_setup,
+			      mapalgebra_suite_setup,
+			      composite_suite_setup,
+			      video_suite_setup,
+			      spatial_relationship_suite_setup,
+			      misc_suite_setup,
+			      NULL};
 
 /*
 ** The main() function for setting up and running the tests.

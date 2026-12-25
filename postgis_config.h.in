@@ -95,6 +95,9 @@
 /* Define to enable ZIP input in shp2pgsql */
 #undef HAVE_SHP2PGSQL_ZIP
 
+/* Define to 1 if FFmpeg (libavformat, libavcodec, libavutil) is available for raster2pgsql */
+#undef HAVE_FFMPEG
+
 /* GDAL library version */
 #undef POSTGIS_GDAL_VERSION
 

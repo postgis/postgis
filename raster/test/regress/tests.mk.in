@@ -14,6 +14,7 @@ POSTGIS_GEOS_VERSION=@POSTGIS_GEOS_VERSION@
 POSTGIS_GDAL_VERSION=@POSTGIS_GDAL_VERSION@
 POSTGIS_PROJ_VERSION=@POSTGIS_PROJ_VERSION@
 INTERRUPTTESTS=@INTERRUPTTESTS@
+HAVE_FFMPEG=@HAVE_FFMPEG@
 
 override RUNTESTFLAGS := $(RUNTESTFLAGS) --raster
 
@@ -258,6 +259,11 @@ endif
 ifeq ($(shell expr "$(POSTGIS_GDAL_VERSION)" ">=" 31100),1)
     TESTS += \
         $(top_srcdir)/raster/test/regress/loader/OverviewNoDataFloat16
+endif
+
+ifeq ($(HAVE_FFMPEG),yes)
+    TESTS += \
+        $(top_srcdir)/raster/test/regress/loader/MotionFrames
 endif
 
 ifeq ($(shell expr "$(POSTGIS_GDAL_VERSION)" ">=" 31200),1)

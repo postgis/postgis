@@ -168,6 +168,14 @@ typedef struct raster_loader_config {
 	/** max tiles per copy */
 	uint32_t max_tiles_per_copy;
 
+	/* video, Motion Photo, and Live Photo import */
+	int motion_frames;
+	int motion_frame_limit;
+	int standalone_frame_limit;
+	int frames_set;
+	int motion_limit_set;
+	double video_fps;
+
 } RTLOADERCFG;
 
 typedef struct rasterinfo_t {
