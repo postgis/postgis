@@ -5715,6 +5715,60 @@ CREATE OR REPLACE FUNCTION ST_Correlate(
 	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE _COST_HIGH;
 
 -----------------------------------------------------------------------
+-- ST_CameraRay
+-----------------------------------------------------------------------
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_CameraRay(
+	dsm raster,
+	camera_pos geometry,
+	yaw double precision,
+	pitch double precision,
+	focal_length double precision,
+	u double precision,
+	v double precision,
+	width integer,
+	height integer,
+	roll double precision DEFAULT 0.0,
+	k1 double precision DEFAULT 0.0,
+	dsm_band integer DEFAULT 1
+)
+	RETURNS geometry
+	AS 'MODULE_PATHNAME', 'RASTER_cameraRay'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE _COST_HIGH;
+
+-----------------------------------------------------------------------
+-- ST_SolveCamera
+-----------------------------------------------------------------------
+
+-- Availability: 3.8.0
+CREATE OR REPLACE FUNCTION ST_SolveCamera(
+	image_pts geometry[],
+	world_pts geometry[],
+	width integer,
+	height integer,
+	initial_pos geometry DEFAULT NULL,
+	yaw double precision DEFAULT NULL,
+	pitch double precision DEFAULT NULL,
+	roll double precision DEFAULT 0.0,
+	focal_length double precision DEFAULT NULL,
+	k1 double precision DEFAULT 0.0,
+	solve_focal boolean DEFAULT false,
+	solve_distortion boolean DEFAULT false
+)
+	RETURNS TABLE(
+		camera_pos geometry,
+		yaw double precision,
+		pitch double precision,
+		roll double precision,
+		focal_length double precision,
+		k1 double precision,
+		rms_px double precision
+	)
+	AS 'MODULE_PATHNAME', 'RASTER_solveCamera'
+	LANGUAGE 'c' IMMUTABLE PARALLEL SAFE _COST_HIGH;
+
+-----------------------------------------------------------------------
 -- ST_TPI
 -----------------------------------------------------------------------
 

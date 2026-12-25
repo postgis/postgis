@@ -2911,6 +2911,95 @@ bool rt_raster_correlate(rt_raster rast1,
 			 uint16_t band2,
 			 rt_correlate_result *result);
 
+typedef struct rt_camera_pose_t
+{
+	double cam_x;
+	double cam_y;
+	double cam_z;
+	double yaw_deg;
+	double pitch_deg;
+	double roll_deg;
+	double focal_px;
+	double k1;
+	double rms_px;
+} rt_camera_pose;
+
+typedef struct rt_camera_gcp_t
+{
+	double u;
+	double v;
+	double x;
+	double y;
+	double z;
+} rt_camera_gcp;
+
+/**
+ * Intersect a camera pixel ray with a DSM elevation band using O(1)-memory
+ * direct 2D Amanatides-Woo DDA traversal, exact bilinear quad intersection,
+ * and Newton refinement.
+ *
+ * Uses the upright pixel camera convention: yaw clockwise from North (+Y),
+ * pitch elevation from horizontal (-90 nadir, 0 horizon), roll clockwise
+ * around the optical forward axis, principal point at (width/2, height/2),
+ * and Brown radial distortion k1.
+ *
+ * @param dsm : input DSM raster
+ * @param dsm_band : 0-based elevation band index
+ * @param cam : camera pose and intrinsics
+ * @param u : horizontal pixel coordinate
+ * @param v : vertical pixel coordinate
+ * @param width : image width in pixels (> 0)
+ * @param height : image height in pixels (> 0)
+ * @param hit_out : set true if the ray hits valid terrain, false for sky/off-DSM/NODATA
+ * @param x_out : world X coordinate of hit (when *hit_out is true)
+ * @param y_out : world Y coordinate of hit (when *hit_out is true)
+ * @param z_out : world Z coordinate of hit (when *hit_out is true)
+ * @return true on success, false on invalid arguments, error, or interrupt
+ */
+bool rt_camera_ray(rt_raster dsm,
+		   int32_t dsm_band,
+		   const rt_camera_pose *cam,
+		   double u,
+		   double v,
+		   uint32_t width,
+		   uint32_t height,
+		   bool *hit_out,
+		   double *x_out,
+		   double *y_out,
+		   double *z_out);
+
+/**
+ * Solve camera resection (exterior orientation and optionally focal length and
+ * radial distortion k1) from >= 4 matching 2D image / 3D world GCPs using
+ * damped Levenberg-Marquardt with analytic Jacobians.
+ *
+ * @param gcps : array of GCP correspondences
+ * @param ngcps : number of GCPs (>= 4)
+ * @param width : image width in pixels (> 0)
+ * @param height : image height in pixels (> 0)
+ * @param has_initial_pos : true if initial->cam_{x,y,z} are supplied
+ * @param has_initial_yaw : true if initial->yaw_deg is supplied
+ * @param has_initial_pitch : true if initial->pitch_deg is supplied
+ * @param has_initial_focal : true if initial->focal_px is supplied
+ * @param solve_focal : true to refine focal_px
+ * @param solve_distortion : true to refine k1
+ * @param initial : initial values (roll_deg and k1 are always read)
+ * @param pose_out : solved camera pose, intrinsics, and reprojection RMS (px)
+ * @return true on success, false on invalid/degenerate inputs, failure, or interrupt
+ */
+bool rt_solve_camera(const rt_camera_gcp *gcps,
+		     size_t ngcps,
+		     uint32_t width,
+		     uint32_t height,
+		     bool has_initial_pos,
+		     bool has_initial_yaw,
+		     bool has_initial_pitch,
+		     bool has_initial_focal,
+		     bool solve_focal,
+		     bool solve_distortion,
+		     const rt_camera_pose *initial,
+		     rt_camera_pose *pose_out);
+
 #if POSTGIS_GEOS_VERSION >= 31400
 /**
  * Calculates the fraction of each raster cell that is covered by a given geometry.

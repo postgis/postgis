@@ -46,6 +46,7 @@ RT_OBJS = \
 	rt_dequantize.o \
 	rt_ortho.o \
 	rt_correlate.o \
+	rt_camera.o \
 	rt_geometry.o \
 	rt_statistics.o \
 	rt_pixel.o \
