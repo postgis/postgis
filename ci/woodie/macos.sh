@@ -68,6 +68,75 @@ INSTALLROOT="${PGROOT}/install"
 EXTENSION_SHARE="${INSTALLROOT}$(${PG_CONFIG} --sharedir)"
 EXTENSION_LIB="${INSTALLROOT}$(${PG_CONFIG} --pkglibdir)"
 
+reap_stale_macos_pg_ipc() {
+  local pg_user pg_uid line pid cmd data_dir shmid
+  local orphan_pids=""
+  local -a orphan_pid_list=()
+  local still_alive sent_kill attempt
+  local pg_re='(^|[[:space:]/])postgres[[:space:]]+-D[[:space:]]+([^[:space:]]*postgis-macos-ci\.[^[:space:]/]+/data)([[:space:]]|$)'
+
+  pg_user="$(id -un)"
+  pg_uid="$(id -u)"
+
+  while IFS= read -r line; do
+    if [[ "${line}" =~ ^[[:space:]]*([0-9]+)[[:space:]]+(.+)$ ]]; then
+      pid="${BASH_REMATCH[1]}"
+      cmd="${BASH_REMATCH[2]}"
+      if [[ "${pid}" == "$$" ]]; then
+        continue
+      fi
+      if [[ "${cmd}" =~ ${pg_re} ]]; then
+        data_dir="${BASH_REMATCH[2]}"
+        if [[ ! -d "${data_dir}" ]]; then
+          echo "Stopping orphaned postgres pid=${pid} with missing data dir ${data_dir}" >&2
+          kill -TERM "${pid}" 2>/dev/null || true
+          orphan_pids="${orphan_pids:+${orphan_pids} }${pid}"
+        fi
+      fi
+    fi
+  done < <(ps -u "${pg_uid}" -o pid=,command= 2>/dev/null || true)
+
+  if [[ -n "${orphan_pids}" ]]; then
+    read -r -a orphan_pid_list <<< "${orphan_pids}"
+    for ((attempt = 0; attempt < 5; attempt++)); do
+      still_alive=0
+      for pid in "${orphan_pid_list[@]}"; do
+        if kill -0 "${pid}" 2>/dev/null; then
+          still_alive=1
+          break
+        fi
+      done
+      if [[ "${still_alive}" -eq 0 ]]; then
+        break
+      fi
+      sleep 1
+    done
+    sent_kill=0
+    for pid in "${orphan_pid_list[@]}"; do
+      if kill -0 "${pid}" 2>/dev/null; then
+        echo "Orphaned postgres pid=${pid} did not exit after SIGTERM; sending SIGKILL" >&2
+        kill -KILL "${pid}" 2>/dev/null || true
+        sent_kill=1
+      fi
+    done
+    if [[ "${sent_kill}" -eq 1 ]]; then
+      sleep 1
+    fi
+  fi
+
+  while IFS= read -r shmid; do
+    [[ -n "${shmid}" ]] || continue
+    echo "Reaping unattached SysV shared memory segment id=${shmid} owned by ${pg_user}" >&2
+    ipcrm -m "${shmid}" 2>/dev/null || true
+  done < <(
+    ipcs -mob 2>/dev/null | awk -v user="${pg_user}" '
+      $1 == "m" && NF >= 8 && $2 ~ /^[0-9]+$/ && $5 == user && $7 ~ /^[0-9]+$/ && ($7 + 0) == 0 {
+        print $2
+      }
+    ' || true
+  )
+}
+
 cleanup() {
   local status=$?
   trap - EXIT INT TERM HUP
@@ -86,6 +155,7 @@ cleanup() {
     wait "${PG_PID}" 2>/dev/null || true
   fi
   rm -rf "${PGROOT}" "${PGHOST}"
+  reap_stale_macos_pg_ipc || true
   exit "${status}"
 }
 trap 'exit 129' HUP
@@ -128,7 +198,17 @@ cd "${BUILDDIR}"
 
 # Each workflow uses its own Unix socket directory and data directory. TCP is
 # disabled, so the port only selects a filename in the private socket directory.
-"${INITDB}" -D "${PGDATA}" -A trust --no-sync --encoding=UTF8 --locale=C
+reap_stale_macos_pg_ipc
+if "${INITDB}" -D "${PGDATA}" -A trust --no-sync --encoding=UTF8 --locale=C; then
+  :
+else
+  initdb_status=$?
+  echo "initdb failed (status ${initdb_status}); macOS SysV IPC and process diagnostics:" >&2
+  sysctl kern.sysv.shmmni kern.sysv.shmmax >&2 || true
+  ipcs -mob >&2 || true
+  ps -u "$(id -u)" -o pid,ppid,etime,command >&2 || true
+  exit "${initdb_status}"
+fi
 "${POSTGRES}" -D "${PGDATA}" -F -h '' -p "${PGPORT}" -k "${PGHOST}" \
   -c fsync=off -c full_page_writes=off -c synchronous_commit=off \
   -c "extension_control_path=${EXTENSION_SHARE}:\$system" \
