@@ -564,7 +564,6 @@ rt_raster_pixel_as_polygon(rt_raster rast, int x, int y)
 {
     double scale_x, scale_y;
     double skew_x, skew_y;
-    double ul_x, ul_y;
     int32_t srid;
     POINTARRAY **points;
     POINT4D p, p0;
@@ -576,15 +575,13 @@ rt_raster_pixel_as_polygon(rt_raster rast, int x, int y)
     scale_y = rt_raster_get_y_scale(rast);
     skew_x = rt_raster_get_x_skew(rast);
     skew_y = rt_raster_get_y_skew(rast);
-    ul_x = rt_raster_get_x_offset(rast);
-    ul_y = rt_raster_get_y_offset(rast);
     srid = rt_raster_get_srid(rast);
 
     points = rtalloc(sizeof(POINTARRAY *)*1);
     points[0] = ptarray_construct(0, 0, 5);
 
-    p0.x = scale_x * x + skew_x * y + ul_x;
-    p0.y = scale_y * y + skew_y * x + ul_y;
+    /* Use the shared geotransform helper so corners match ST_Tile under FMA. */
+    rt_raster_cell_to_geopoint(rast, x, y, &p0.x, &p0.y, NULL);
     ptarray_set_point4d(points[0], 0, &p0);
 
     p.x = p0.x + scale_x;
