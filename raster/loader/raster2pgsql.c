@@ -2941,8 +2941,20 @@ open_overview_source(const RTLOADERCFG *config, int idx, bool nearest)
 }
 #endif
 
+static bool
+should_reuse_decoded_source(const RTLOADERCFG *config, int idx)
+{
+	if (!config->overview_count)
+		return false;
+	if (config->hdr_mode != RT_HDR_NONE)
+		return true;
+	return config->jpeg_pocs != RT_JPEG_POCS_NONE &&
+	       (config->jpeg_pocs_explicit || rtloader_jpeg_pocs_is_jpeg(config->rt_file[idx]));
+}
+
 static int
-close_overview_datasets(GDALDatasetH hdsSrc, GDALDatasetH hdsPlainSrc, GDALDatasetH hdsOv, GDALDatasetH hdsDataOv)
+close_overview_datasets(
+    GDALDatasetH hdsSrc, bool owns_src, GDALDatasetH hdsPlainSrc, GDALDatasetH hdsOv, GDALDatasetH hdsDataOv)
 {
 	if (hdsDataOv)
 		GDALClose(hdsDataOv);
@@ -2950,7 +2962,7 @@ close_overview_datasets(GDALDatasetH hdsSrc, GDALDatasetH hdsPlainSrc, GDALDatas
 		GDALClose(hdsOv);
 	if (hdsPlainSrc)
 		GDALClose(hdsPlainSrc);
-	if (hdsSrc)
+	if (owns_src && hdsSrc)
 		GDALClose(hdsSrc);
 	return 0;
 }
@@ -2962,12 +2974,14 @@ build_overview(int idx,
 	       RASTERINFO *refinfo,
 	       bool align_to_ref,
 	       uint32_t ovx,
+	       GDALDatasetH shared_src,
 	       bool *has_tiles,
 	       STRINGBUFFER *tileset,
 	       STRINGBUFFER *buffer)
 {
 	static const double alignment_epsilon = 1e-12;
 	const bool convert = config->pixtype != PT_END;
+	const bool owns_src = (shared_src == NULL);
 #if GDAL_VERSION_NUM >= 3050000
 	const bool nearest = config->overview_resampling == GRA_NearestNeighbour;
 	const bool use_centers = overview_uses_pixel_centers(config->overview_resampling);
@@ -3003,15 +3017,22 @@ build_overview(int idx,
 	char *hex;
 	uint32_t hexlen = 0;
 
-#if GDAL_VERSION_NUM >= 3050000
-	hdsSrc = open_overview_source(config, idx, nearest);
-#else
-	hdsSrc = open_input_raster(config, idx, NULL);
-#endif
-	if (!hdsSrc)
+	if (shared_src != NULL)
 	{
-		rterror(_("Could not open raster: %s"), config->rt_file[idx]);
-		return 0;
+		hdsSrc = shared_src;
+	}
+	else
+	{
+#if GDAL_VERSION_NUM >= 3050000
+		hdsSrc = open_overview_source(config, idx, nearest);
+#else
+		hdsSrc = open_input_raster(config, idx, NULL);
+#endif
+		if (!hdsSrc)
+		{
+			rterror(_("Could not open raster: %s"), config->rt_file[idx]);
+			return 0;
+		}
 	}
 
 	/* working copy of geotransform matrix */
@@ -3020,8 +3041,7 @@ build_overview(int idx,
 	if (ovx >= config->overview_count)
 	{
 		rterror(_("Invalid overview index: %d"), ovx);
-		GDALClose(hdsSrc);
-		return 0;
+		return close_overview_datasets(hdsSrc, owns_src, NULL, NULL, NULL);
 	}
 	factor = config->overview[ovx];
 	ovtable = (const char *)config->overview_table[ovx];
@@ -3030,8 +3050,7 @@ build_overview(int idx,
 	if (factor < MINOVFACTOR || factor > MAXOVFACTOR)
 	{
 		rterror(_("Overview factor %d is not between %d and %d"), factor, MINOVFACTOR, MAXOVFACTOR);
-		GDALClose(hdsSrc);
-		return 0;
+		return close_overview_datasets(hdsSrc, owns_src, NULL, NULL, NULL);
 	}
 
 	/* adjust scale */
@@ -3050,7 +3069,7 @@ build_overview(int idx,
 		if (!GDALInvGeoTransform(source_basis, inverse))
 		{
 			rterror(_("Could not invert source raster geotransform"));
-			return close_overview_datasets(hdsSrc, NULL, NULL, NULL);
+			return close_overview_datasets(hdsSrc, owns_src, NULL, NULL, NULL);
 		}
 
 		/* Subtract origins before inverting to avoid losing small offsets
@@ -3092,18 +3111,14 @@ build_overview(int idx,
 		{
 			const double source_origin[2] = {info->gt[0], info->gt[3]};
 			if (!rt_tile_origin_cell(refinfo->gt, source_origin, origin))
-			{
-				GDALClose(hdsSrc);
-				return 0;
-			}
+				return close_overview_datasets(hdsSrc, owns_src, NULL, NULL, NULL);
 		}
 		else
 		{
 			if (!GDALInvGeoTransform(refinfo->gt, invgt))
 			{
 				rterror(_("Could not invert reference raster geotransform"));
-				GDALClose(hdsSrc);
-				return 0;
+				return close_overview_datasets(hdsSrc, owns_src, NULL, NULL, NULL);
 			}
 			GDALApplyGeoTransform(invgt, info->gt[0], info->gt[3], origin, origin + 1);
 		}
@@ -3146,7 +3161,7 @@ build_overview(int idx,
 				    _("Skipping overview factor %d for %s: no overview pixel center falls inside the source"),
 				    factor,
 				    config->rt_file[idx]);
-				GDALClose(hdsSrc);
+				close_overview_datasets(hdsSrc, owns_src, NULL, NULL, NULL);
 				return 1;
 			}
 			continue;
@@ -3182,7 +3197,7 @@ build_overview(int idx,
 
 		hdsPlainSrc = open_plain_source_vrt(hdsSrc, info);
 		if (!hdsPlainSrc)
-			return close_overview_datasets(hdsSrc, NULL, NULL, NULL);
+			return close_overview_datasets(hdsSrc, owns_src, NULL, NULL, NULL);
 
 		for (uint32_t j = 0; j < info->nband_count; j++)
 			if (info->hasnodata[j])
@@ -3211,7 +3226,7 @@ build_overview(int idx,
 							 info->nband_count - first_count,
 							 convert);
 			if (!hdsDataOv)
-				return close_overview_datasets(hdsSrc, hdsPlainSrc, hdsOv, NULL);
+				return close_overview_datasets(hdsSrc, owns_src, hdsPlainSrc, hdsOv, NULL);
 		}
 	}
 #else
@@ -3221,7 +3236,7 @@ build_overview(int idx,
 	hdsOv = open_overview_vrt(hdsSrc, info, gtOv, dimOv, dst_offset, dst_size, use_source_overview, convert);
 #endif
 	if (!hdsOv)
-		return close_overview_datasets(hdsSrc, hdsPlainSrc, NULL, NULL);
+		return close_overview_datasets(hdsSrc, owns_src, hdsPlainSrc, NULL, NULL);
 
 	/* decide on tile size */
 	if (!config->tile_size[0])
@@ -3243,7 +3258,7 @@ build_overview(int idx,
 	}
 	if (!rt_tile_grid_init(&grid, overview_origin_cell, dimOv, tile_size) ||
 	    !check_tile_padding_nodata(config, info, &grid, dimOv))
-		return close_overview_datasets(hdsSrc, hdsPlainSrc, hdsOv, hdsDataOv);
+		return close_overview_datasets(hdsSrc, owns_src, hdsPlainSrc, hdsOv, hdsDataOv);
 
 	ntiles[0] = grid.count[0];
 	ntiles[1] = grid.count[1];
@@ -3275,7 +3290,7 @@ build_overview(int idx,
 			if (rast == NULL)
 			{
 				rterror(_("Could not read overview tile"));
-				return close_overview_datasets(hdsSrc, hdsPlainSrc, hdsOv, hdsDataOv);
+				return close_overview_datasets(hdsSrc, owns_src, hdsPlainSrc, hdsOv, hdsDataOv);
 			}
 
 			/* convert rt_raster to hexwkb */
@@ -3285,14 +3300,14 @@ build_overview(int idx,
 			if (hex == NULL)
 			{
 				rterror(_("Could not convert PostGIS raster to hex WKB"));
-				return close_overview_datasets(hdsSrc, hdsPlainSrc, hdsOv, hdsDataOv);
+				return close_overview_datasets(hdsSrc, owns_src, hdsPlainSrc, hdsOv, hdsDataOv);
 			}
 
 			/* add hexwkb to tileset */
 			if (!append_stringbuffer(tileset, hex))
 			{
 				rtdealloc(hex);
-				return close_overview_datasets(hdsSrc, hdsPlainSrc, hdsOv, hdsDataOv);
+				return close_overview_datasets(hdsSrc, owns_src, hdsPlainSrc, hdsOv, hdsDataOv);
 			}
 			*has_tiles = true;
 
@@ -3302,7 +3317,7 @@ build_overview(int idx,
 				if (!insert_records(idx, NULL, config, ovtable, info->metadata, tileset, buffer))
 				{
 					rterror(_("Could not convert raster tiles into INSERT or COPY statements"));
-					return close_overview_datasets(hdsSrc, hdsPlainSrc, hdsOv, hdsDataOv);
+					return close_overview_datasets(hdsSrc, owns_src, hdsPlainSrc, hdsOv, hdsDataOv);
 				}
 
 				rtdealloc_stringbuffer(tileset, 0);
@@ -3310,7 +3325,7 @@ build_overview(int idx,
 		}
 	}
 
-	close_overview_datasets(hdsSrc, hdsPlainSrc, hdsOv, hdsDataOv);
+	close_overview_datasets(hdsSrc, owns_src, hdsPlainSrc, hdsOv, hdsDataOv);
 	return !tileset->length || insert_records(idx, NULL, config, ovtable, info->metadata, tileset, buffer);
 }
 
@@ -4057,22 +4072,54 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 				STRINGBUFFER tileset;
 				bool align_to_ref = false;
 				char *xmp = NULL;
+				GDALDatasetH shared_src = NULL;
+				int converted = 0;
 
 				init_rastinfo(&rastinfo);
 				init_stringbuffer(&tileset);
 
+				/* Reuse the decoded MEM dataset across overviews so POCS/HDR
+				 * decoding runs once per input instead of once per overview. */
+				if (should_reuse_decoded_source(config, i))
+				{
+					rastinfo.srid = config->warp ? config->out_srid : config->srid;
+					shared_src = open_input_raster(config, i, &rastinfo.metadata);
+					if (shared_src != NULL)
+						converted = convert_raster_dataset(i,
+										   NULL,
+										   shared_src,
+										   false,
+										   true,
+										   config,
+										   &rastinfo,
+										   have_ref ? &refinfo : NULL,
+										   &align_to_ref,
+										   &base_has_tiles,
+										   &tileset,
+										   buffer,
+										   config->motion_frames ? &xmp : NULL);
+					else
+						rterror(_("Could not open raster: %s"), config->rt_file[i]);
+				}
+				else
+				{
+					converted = convert_raster(i,
+								   config,
+								   &rastinfo,
+								   have_ref ? &refinfo : NULL,
+								   &align_to_ref,
+								   &base_has_tiles,
+								   &tileset,
+								   buffer,
+								   config->motion_frames ? &xmp : NULL);
+				}
+
 				/* convert raster (flushes final partial batch with this source's metadata) */
-				if (!convert_raster(i,
-						    config,
-						    &rastinfo,
-						    have_ref ? &refinfo : NULL,
-						    &align_to_ref,
-						    &base_has_tiles,
-						    &tileset,
-						    buffer,
-						    config->motion_frames ? &xmp : NULL))
+				if (!converted)
 				{
 					rterror(_("Could not process raster: %s"), config->rt_file[i]);
+					if (shared_src)
+						GDALClose(shared_src);
 					free(xmp);
 					rtdealloc_rastinfo(&refinfo);
 					rtdealloc_rastinfo(&rastinfo);
@@ -4096,6 +4143,7 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 								    &refinfo,
 								    align_to_ref,
 								    j,
+								    shared_src,
 								    &overview_has_tiles[config->overview[j]],
 								    &tileset,
 								    buffer))
@@ -4104,6 +4152,8 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 							    _("Could not create overview of factor %d for raster %s"),
 							    config->overview[j],
 							    config->rt_file[i]);
+							if (shared_src)
+								GDALClose(shared_src);
 							free(xmp);
 							rtdealloc_rastinfo(&refinfo);
 							rtdealloc_rastinfo(&rastinfo);
@@ -4117,6 +4167,9 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 						flush_stringbuffer(buffer);
 					}
 				}
+
+				if (shared_src)
+					GDALClose(shared_src);
 
 				if (!have_ref)
 				{

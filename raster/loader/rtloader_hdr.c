@@ -4217,8 +4217,8 @@ rtloader_hdr_open_ex(const char *path, rt_hdr_mode mode, int dequantize, int p3_
 		if (use_jpeg_pocs && dequantize)
 		{
 			int unsupported = 0;
-			if (rtloader_jpeg_pocs_decode_buffer(
-				file_buf, pri_len, RT_JPEG_POCS_32BF, &pocs_res, &unsupported) &&
+			if (rtloader_jpeg_pocs_decode_buffer_ex(
+				file_buf, pri_len, RT_JPEG_POCS_32BF, 0, &pocs_res, &unsupported) &&
 			    (pocs_res.num_bands == 1 || pocs_res.num_bands == 3))
 			{
 				pocs_ran = 1;

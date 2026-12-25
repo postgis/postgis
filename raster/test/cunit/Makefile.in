@@ -36,6 +36,7 @@ LIBJPEG_CFLAGS=@LIBJPEG_CFLAGS@
 LIBJPEG_LIBS=@LIBJPEG_LIBS@
 LIBHEIF_CFLAGS=@LIBHEIF_CFLAGS@
 LIBHEIF_LIBS=@LIBHEIF_LIBS@
+OPENMP_CFLAGS=@OPENMP_CFLAGS@
 
 RTCORE_CFLAGS = -I$(top_srcdir)/raster/rt_core
 RTCORE_LDFLAGS = $(top_builddir)/raster/rt_core/librtcore.a
@@ -118,7 +119,7 @@ endif
 
 # Build the main unit test executable
 cu_tester: $(top_builddir)/raster/rt_core/librtcore.a $(OBJS)
-	$(LIBTOOL) --mode=link $(CC) $(CFLAGS) -o $@ $(OBJS) $(LDFLAGS) $(LIBHEIF_LIBS) $(CUNIT_LDFLAGS) $(LIBJPEG_LIBS)
+	$(LIBTOOL) --mode=link $(CC) $(CFLAGS) $(OPENMP_CFLAGS) -o $@ $(OBJS) $(LDFLAGS) $(LIBHEIF_LIBS) $(CUNIT_LDFLAGS) $(LIBJPEG_LIBS)
 
 cu_gdal.o: $(srcdir)/../../loader/raster2pgsql_cache.h
 
@@ -126,10 +127,10 @@ rtloader_video_pure.o: $(srcdir)/../../loader/rtloader_video.c $(srcdir)/../../l
 	$(CC) $(CFLAGS) -DRTLOADER_VIDEO_PURE_ONLY -c -o $@ $<
 
 rtloader_jpeg_pocs.o: $(srcdir)/../../loader/rtloader_jpeg_pocs.c $(srcdir)/../../loader/rtloader_jpeg_pocs.h
-	$(CC) $(CFLAGS) $(LIBJPEG_CFLAGS) -c -o $@ $<
+	$(CC) $(CFLAGS) $(LIBJPEG_CFLAGS) $(OPENMP_CFLAGS) -c -o $@ $<
 
 cu_jpeg_pocs.o: cu_jpeg_pocs.c $(srcdir)/../../loader/rtloader_jpeg_pocs.h
-	$(CC) $(CFLAGS) $(LIBJPEG_CFLAGS) -c -o $@ $<
+	$(CC) $(CFLAGS) $(LIBJPEG_CFLAGS) $(OPENMP_CFLAGS) -c -o $@ $<
 
 ../../loader/rtloader_hdr.o: $(srcdir)/../../loader/rtloader_hdr.c $(srcdir)/../../loader/rtloader_hdr.h $(srcdir)/../../loader/rtloader_jpeg_pocs.h
 	$(CC) $(CFLAGS) $(LIBHEIF_CFLAGS) -c -o $@ $<

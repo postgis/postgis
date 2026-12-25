@@ -1904,6 +1904,42 @@ AC_SUBST([LIBHEIF_CFLAGS])
 AC_SUBST([LIBHEIF_LIBS])
 
 dnl ===========================================================================
+dnl Optional OpenMP support for raster2pgsql JPEG DCT-POCS solver
+dnl ===========================================================================
+OPENMP_CFLAGS=""
+HAVE_OPENMP=no
+AC_ARG_WITH([openmp],
+	AS_HELP_STRING([--with-openmp@<:@=yes|no|auto@:>@],
+		[Enable optional OpenMP parallelism in raster2pgsql JPEG DCT-POCS (default: auto)]),
+	[], [with_openmp=auto])
+if test "x$RASTER" = "xraster" && test "x$with_openmp" != "xno"; then
+	AC_OPENMP
+	if test "x$OPENMP_CFLAGS" != "x"; then
+		save_CFLAGS="$CFLAGS"
+		CFLAGS="$CFLAGS $OPENMP_CFLAGS"
+		AC_MSG_CHECKING([whether OpenMP links cleanly for raster2pgsql])
+		AC_LINK_IFELSE([
+			AC_LANG_PROGRAM([[#include <omp.h>]], [[return omp_get_max_threads() < 1;]])
+		], [
+			HAVE_OPENMP=yes
+			AC_MSG_RESULT([yes])
+		], [
+			HAVE_OPENMP=no
+			OPENMP_CFLAGS=""
+			AC_MSG_RESULT([no])
+		])
+		CFLAGS="$save_CFLAGS"
+	fi
+	if test "x$with_openmp" = "xyes" && test "x$HAVE_OPENMP" != "xyes"; then
+		AC_MSG_ERROR([OpenMP compiler/runtime support not found. Use --without-openmp to build without it.])
+	fi
+elif test "x$with_openmp" = "xyes" && test "x$RASTER" != "xraster"; then
+	AC_MSG_ERROR([--with-openmp requires raster support])
+fi
+AC_SUBST([HAVE_OPENMP])
+AC_SUBST([OPENMP_CFLAGS])
+
+dnl ===========================================================================
 dnl Deps folder
 dnl ===========================================================================
 
@@ -2208,6 +2244,7 @@ else
 fi
 if test "x$RASTER" = "xraster"; then
     AC_MSG_RESULT([  PostGIS Raster:                     enabled])
+    AC_MSG_RESULT([  OpenMP (raster2pgsql):              ${HAVE_OPENMP}])
 else
     AC_MSG_RESULT([  PostGIS Raster:                     disabled])
 

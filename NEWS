@@ -535,6 +535,11 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Enhancements *
 
+ - GT-1715, [raster] Speed up raster2pgsql JPEG DCT-POCS and HDR decoding
+          by caching the decoded raster across overviews, skipping the unused
+          diagnostic FDCT pass in CLI mode, and adding optional OpenMP
+          parallelism (--with-openmp, raster2pgsql only)
+          (Darafei Praliaskouski)
  - GT-1711, [raster] Support 32BF output for 3-band RGB and 4-band RGBA
           (8BUI and 16BUI) rasters in ST_Dequantize, preserving original
           code units and copying alpha verbatim (Darafei Praliaskouski)

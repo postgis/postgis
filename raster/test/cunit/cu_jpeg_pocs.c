@@ -25,6 +25,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef _OPENMP
+#include <omp.h>
+#endif
+
 #ifdef HAVE_LIBJPEG
 #include <jpeglib.h>
 
@@ -454,6 +458,77 @@ test_jpeg_pocs_auto_jpeg_open(void)
 	free(jpg);
 }
 
+static void
+test_jpeg_pocs_no_audit_and_openmp_exact(void)
+{
+	const int w = 64;
+	const int h = 64;
+	const size_t n = (size_t)w * (size_t)h;
+	uint8_t *rgb = (uint8_t *)malloc(n * 3U);
+	uint8_t *jpg = NULL;
+	unsigned long jpg_len = 0;
+	rt_jpeg_pocs_result ref16, noaud16, ref32, noaud32;
+	int unsupported = 0;
+#ifdef _OPENMP
+	int saved_threads = omp_get_max_threads();
+#endif
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(rgb);
+	for (int y = 0; y < h; y++)
+	{
+		for (int x = 0; x < w; x++)
+		{
+			size_t i = ((size_t)y * (size_t)w + (size_t)x) * 3U;
+			rgb[i] = (uint8_t)((x * 4) & 255);
+			rgb[i + 1] = (uint8_t)((y * 4) & 255);
+			rgb[i + 2] = (uint8_t)(((x + y) * 2) & 255);
+		}
+	}
+	CU_ASSERT_TRUE_FATAL(encode_test_jpeg(rgb, w, h, 3, 75, 2, 2, &jpg, &jpg_len));
+	free(rgb);
+
+#ifdef _OPENMP
+	omp_set_num_threads(1);
+#endif
+	memset(&ref16, 0, sizeof(ref16));
+	CU_ASSERT_TRUE_FATAL(rtloader_jpeg_pocs_decode_buffer(jpg, (size_t)jpg_len, RT_JPEG_POCS_16BUI, &ref16, &unsupported));
+	CU_ASSERT_EQUAL(ref16.max_int_err, 0);
+	CU_ASSERT_TRUE(ref16.max_frac_err < 0.5);
+
+	memset(&ref32, 0, sizeof(ref32));
+	CU_ASSERT_TRUE_FATAL(rtloader_jpeg_pocs_decode_buffer(jpg, (size_t)jpg_len, RT_JPEG_POCS_32BF, &ref32, &unsupported));
+
+#ifdef _OPENMP
+	omp_set_num_threads(4);
+#endif
+	memset(&noaud16, 0, sizeof(noaud16));
+	CU_ASSERT_TRUE_FATAL(
+	    rtloader_jpeg_pocs_decode_buffer_ex(jpg, (size_t)jpg_len, RT_JPEG_POCS_16BUI, 0, &noaud16, &unsupported));
+	CU_ASSERT_EQUAL(noaud16.max_int_err, 0);
+	CU_ASSERT_EQUAL(noaud16.max_frac_err, 0.0);
+
+	memset(&noaud32, 0, sizeof(noaud32));
+	CU_ASSERT_TRUE_FATAL(
+	    rtloader_jpeg_pocs_decode_buffer_ex(jpg, (size_t)jpg_len, RT_JPEG_POCS_32BF, 0, &noaud32, &unsupported));
+	CU_ASSERT_EQUAL(noaud32.max_int_err, 0);
+	CU_ASSERT_EQUAL(noaud32.max_frac_err, 0.0);
+
+	for (int b = 0; b < 3; b++)
+	{
+		CU_ASSERT_EQUAL(memcmp(ref16.u16_bands[b], noaud16.u16_bands[b], n * sizeof(uint16_t)), 0);
+		CU_ASSERT_EQUAL(memcmp(ref32.f32_bands[b], noaud32.f32_bands[b], n * sizeof(float)), 0);
+	}
+
+	rt_jpeg_pocs_result_free(&ref16);
+	rt_jpeg_pocs_result_free(&noaud16);
+	rt_jpeg_pocs_result_free(&ref32);
+	rt_jpeg_pocs_result_free(&noaud32);
+	free(jpg);
+#ifdef _OPENMP
+	omp_set_num_threads(saved_threads);
+#endif
+}
+
 #else
 
 static void
@@ -484,6 +559,7 @@ jpeg_pocs_suite_setup(void)
 	PG_ADD_TEST(suite, test_jpeg_pocs_grayscale_and_errors);
 	PG_ADD_TEST(suite, test_jpeg_pocs_gdal_fallback);
 	PG_ADD_TEST(suite, test_jpeg_pocs_auto_jpeg_open);
+	PG_ADD_TEST(suite, test_jpeg_pocs_no_audit_and_openmp_exact);
 #else
 	PG_ADD_TEST(suite, test_jpeg_pocs_disabled_stub);
 #endif

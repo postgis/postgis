@@ -76,6 +76,9 @@ LIBJPEG_LIBS=@LIBJPEG_LIBS@
 LIBHEIF_CFLAGS=@LIBHEIF_CFLAGS@
 LIBHEIF_LIBS=@LIBHEIF_LIBS@
 
+# Optional OpenMP flags (linked only into raster2pgsql, not postgis_raster.so)
+OPENMP_CFLAGS=@OPENMP_CFLAGS@
+
 CFLAGS = \
 	@CFLAGS@ @PICFLAGS@ \
 	$(RTCORE_CFLAGS) \
@@ -111,7 +114,7 @@ rtloader_video.o: rtloader_video.c rtloader_video.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(FFMPEG_CFLAGS) -c $<
 
 rtloader_jpeg_pocs.o: rtloader_jpeg_pocs.c rtloader_jpeg_pocs.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(LIBJPEG_CFLAGS) -c $<
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LIBJPEG_CFLAGS) $(OPENMP_CFLAGS) -c $<
 
 rtloader_hdr.o: rtloader_hdr.c rtloader_hdr.h rtloader_jpeg_pocs.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LIBHEIF_CFLAGS) -c $<
@@ -121,7 +124,7 @@ raster2pgsql.o: raster2pgsql.c raster2pgsql_cache.h rtloader_encoding.h rtloader
 
 
 $(RASTER2PGSQL): ../rt_core/librtcore.a raster2pgsql.o rtloader_encoding.o rtloader_json.o rtloader_video.o rtloader_jpeg_pocs.o rtloader_hdr.o
-	$(LIBTOOL) --mode=link $(CC) $(CFLAGS) $^ $(LDFLAGS) $(FFMPEG_LIBS) $(LIBJPEG_LIBS) $(LIBHEIF_LIBS) -o $@
+	$(LIBTOOL) --mode=link $(CC) $(CFLAGS) $(OPENMP_CFLAGS) $^ $(LDFLAGS) $(FFMPEG_LIBS) $(LIBJPEG_LIBS) $(LIBHEIF_LIBS) -o $@
 
 installdir:
 	@mkdir -p $(DESTDIR)$(bindir)
