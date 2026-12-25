@@ -114,6 +114,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           libavformat/libavcodec/libavutil (configure --with-ffmpeg[=yes|no|auto],
           auto-rotating by display matrix, emitting <basename>#frame=<n> with
           -F) (Darafei Praliaskouski)
+ - GT-1713, [raster] Add native 32BF and 64BF linear-light HDR support to
+          ST_Dehaze with scale-invariant P95/P99 white_ref, unclipped >1.0
+          highlights, NaN/Inf/NODATA/scRGB preservation (Darafei Praliaskouski)
  - GT-1697, [raster] Add ST_Dehaze for linear-light dark-channel veil removal
           on 8BUI and 16BUI RGB/RGBA rasters (Darafei Praliaskouski)
  - GT-1706, [raster] Auto-decode Ultra HDR, ISO 21496-1, Apple HDRGainMap JPEG,

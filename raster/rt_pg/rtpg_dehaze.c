@@ -158,12 +158,12 @@ RASTER_dehaze(PG_FUNCTION_ARGS)
 				 errmsg("ST_Dehaze: Offline (out-db) RGB bands are not supported")));
 		}
 		bpt = rt_band_get_pixtype(band);
-		if (bpt != PT_8BUI && bpt != PT_16BUI)
+		if (bpt != PT_8BUI && bpt != PT_16BUI && bpt != PT_32BF && bpt != PT_64BF)
 		{
 			rtpg_dehaze_cleanup(src_rast, pgraster, NULL, NULL, fcinfo);
 			ereport(ERROR,
 				(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
-				 errmsg("ST_Dehaze: Only 8BUI and 16BUI RGB bands are supported")));
+				 errmsg("ST_Dehaze: Only 8BUI, 16BUI, 32BF, and 64BF RGB bands are supported")));
 		}
 		if (c == 0)
 			pixtype = bpt;
