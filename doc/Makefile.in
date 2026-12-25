@@ -51,6 +51,7 @@ DOCSUFFIX=-en
 html_builddir=$(abs_builddir)/html
 images_builddir=$(html_builddir)/images
 pdf_images_builddir=$(abs_builddir)/pdf/images
+pdf_images_stamp=$(pdf_images_builddir)/.pdf-images-stamp
 VISUAL_EXAMPLES ?= @VISUAL_EXAMPLES@
 visual_examples_mode=$(abs_builddir)/.visual-examples-mode
 ifeq ($(VISUAL_EXAMPLES),yes)
@@ -610,7 +611,7 @@ $(html_builddir)/postgis$(DOCSUFFIX).html: postgis-out.xml Makefile $(HTML_DOCBO
 		$<
 
 
-postgis-${POSTGIS_MAJOR_VERSION}.${POSTGIS_MINOR_VERSION}.${POSTGIS_MICRO_VERSION}$(DOCSUFFIX).pdf: postgis-out.xml $(abs_srcdir)/texstyle-common.sty $(abs_srcdir)/texstyle.sty $(POSTGIS_DBLATEX_BLOCK_LABELS_XSL) $(POSTGIS_HTML_BLOCK_LABELS_XSL) $(POSTGIS_BLOCK_LABELS_COMMON_XSL) $(visual_examples_mode) $(wildcard $(abs_srcdir)/html/images/static/*.svg) | pdf-images
+postgis-${POSTGIS_MAJOR_VERSION}.${POSTGIS_MINOR_VERSION}.${POSTGIS_MICRO_VERSION}$(DOCSUFFIX).pdf: postgis-out.xml $(abs_srcdir)/texstyle-common.sty $(abs_srcdir)/texstyle.sty $(POSTGIS_DBLATEX_BLOCK_LABELS_XSL) $(POSTGIS_HTML_BLOCK_LABELS_XSL) $(POSTGIS_BLOCK_LABELS_COMMON_XSL) $(visual_examples_mode) $(wildcard $(abs_srcdir)/html/images/static/*.svg) $(pdf_images_stamp)
 ifeq ($(DBLATEX),)
 	@echo
 	@echo "configure was unable to find the 'dblatex' utility program."
@@ -687,7 +688,7 @@ images images-install: visual-examples
 images images-install images-uninstall images-clean:
 	$(MAKE) -C $(images_builddir) $@
 
-.PHONY: visual-examples visual-examples-mode-check
+.PHONY: visual-examples visual-examples-mode-check pdf-images pdf-images-check
 
 # Refresh before checking the mode or file times. A refresh can replace
 # the manifest and remove SVGs that existed when Make read this file.
@@ -718,7 +719,7 @@ visual-examples: postgis-out.xml
 	if test -s "$$manifest" && \
 	   ! (command -v "$(PYTHON3)" >/dev/null 2>&1 && \
 	      "$(PYTHON3)" "$(visual_examples_runner)" --check-visual-cache "$$manifest" \
-	          --visual-config '@VISUAL_EXAMPLES_CONFIG@' "$<"); then \
+	          --ignore-pgoptions --visual-config '@VISUAL_EXAMPLES_CONFIG@' "$<"); then \
 		$(RM) "$$manifest"; \
 	fi
 	@case "$${MAKEFLAGS%% *}" in -*) ;; *[nqt]*) exit 0;; esac; \
@@ -732,8 +733,10 @@ visual-examples: postgis-out.xml
 endif
 endif
 
-pdf-images: visual-examples images
-	$(MAKE) -C $(images_builddir) $@ PDF_IMAGES_BUILD_DIR="$(pdf_images_builddir)"
+$(pdf_images_stamp): pdf-images-check | visual-examples images
+	$(MAKE) -C $(images_builddir) pdf-images PDF_IMAGES_BUILD_DIR="$(pdf_images_builddir)" PYTHON3="$(PYTHON3)"
+
+pdf-images: $(pdf_images_stamp)
 
 html-clean:
 	rm -f manual-pages.xsl.xml manual-pages.xsl.xml.tmp

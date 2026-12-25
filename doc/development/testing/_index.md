@@ -13,6 +13,16 @@ Use CUnit for `liblwgeom` behavior that does not require PostgreSQL internals.
 Use SQL regression tests for SQL API behavior, extension install and upgrade
 paths, planner behavior, or behavior that depends on PostgreSQL types.
 
+## Avoid Tests on Tests
+
+Focus test effort on PostGIS itself (CUnit, SQL regression tests, and
+executable manual examples) rather than building elaborate unit-test suites
+for test harnesses, documentation-example runners, or build helpers.
+
+If a non-trivial documentation or build helper needs a check, keep it to a few
+short end-to-end smoke tests on real inputs. Avoid mock frameworks or
+fake-binary matrices that test the test infrastructure itself.
+
 ## SQL Regression Tests
 
 Regression tests live under `regress/`, `raster/test/regress/`,

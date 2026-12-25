@@ -694,6 +694,7 @@
 		  contributed by Darafei Praliaskouski (CC0 / Public Domain),
 		  NASA SRTM 1-arc-second elevation data (Public Domain),
 		  Copernicus DEM GLO-30 merged with GEBCO 2023 bathymetry (Public Domain / Copernicus License),
+		  NOAA NCEI CUDEM bathymetric-topographic DEM merged with GEBCO 2023 bathymetry (Public Domain),
 		  and the Libreshot red-apple sample image (CC0 / Public Domain).</para>
 		</listitem>
 	  </varlistentry>

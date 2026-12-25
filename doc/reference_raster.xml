@@ -11355,35 +11355,111 @@ FROM dummy_rast WHERE rid=2;
                     and finite geotransform.</para>
                 <para>Requires GDAL 3.12.0 or higher and the GDAL <code>PNG</code> driver to be enabled via
                     <varname>postgis.gdal_enabled_drivers</varname> (for example,
-                    <code>SET postgis.gdal_enabled_drivers = 'PNG';</code>).</para>
+                    <code>SET postgis.gdal_enabled_drivers = 'PNG';</code>; examples that load GeoTIFF
+                    fixtures also require <code>GTiff</code>, such as
+                    <code>SET postgis.gdal_enabled_drivers = 'PNG GTiff';</code>).</para>
                 <para role="availability" conformance="3.8.0">Availability: 3.8.0.
                     Requires GDAL 3.12.0 or higher and the GDAL PNG driver enabled in
                     <varname>postgis.gdal_enabled_drivers</varname>.</para>
             </refsection>
             <refsection>
                 <title>Examples</title>
-                <para>Generate a 12-frame smooth propagating concentric thermal wave inside a
-                    circular mask, leaving pixels outside the circle as transparent NoData.</para>
-                <programlisting language="sql">WITH grid AS (
-    SELECT ST_AddBand(ST_MakeEmptyRaster(160, 120, 0, 120, 1), '32BF'::text, 0, -9999) AS rast
-), frames AS (
-    SELECT frame,
+                <para>Animate late-Quaternary sea-level rise (-120 m to 0 m) and fall back toward -114 m
+                    across the entire island of Maui (the four storyboard panels show -120 m, -64 m, 0 m,
+                    and -114 m), showing the exposed Maui Nui shelf and Molokini crater as water rises
+                    to modern sea level and recedes again,
+                    compositing elevation hypsometry, <xref linkend="RT_ST_HillShade"/>, bathymetric tinting,
+                    and an antialiased HUD built with <xref linkend="ST_Letters"/> and <xref linkend="RT_ST_ResampleToGrid"/>
+                    via per-channel N-raster <xref linkend="RT_ST_MapAlgebra_expr"/> compositing (requires the
+                    <literal>PNG</literal> and <literal>GTiff</literal> GDAL drivers).
+                    Source elevation data: NOAA NCEI CUDEM 1/9 and 1/3 arc-second bathymetric-topographic DEM for Maui merged with GEBCO 2023 offshore bathymetry (Public Domain).</para>
+                <programlisting language="sql"><![CDATA[
+WITH dem AS MATERIALIZED (
+    -- Downsample the 1500x1000 Maui topobathy GeoTIFF to 480x320.
+    SELECT ST_Resize(:visual_fixture_maui_topobathy, 480, 320, 'Bilinear') AS rast
+), base AS MATERIALIZED (
+    -- Compute terrain hillshade, hypsometric color ramp, and 1x/3x HUD grids.
+    SELECT d.rast AS dem,
+           ST_HillShade(d.rast, 1, '32BF', 315, 36, 1.0, 0.38) AS hs,
            ST_ColorMap(
-               ST_MapAlgebra(
-                   grid.rast, 1, '32BF',
-                   'CASE WHEN ([rast.x] - 80.5)^2 + ([rast.y] - 60.5)^2 BETWEEN 0 AND 54^2 ' ||
-                   'THEN 100.0 + 100.0 * cos(sqrt(([rast.x] - 80.5)^2 + ([rast.y] - 60.5)^2) / 4.5 - [p.phase]) ' ||
-                   'ELSE NULL END',
-                   params => p
-               ),
-               1, 'fire'
-           ) AS rast
-    FROM grid, generate_series(0, 11) AS frame,
-         LATERAL (SELECT frame * pi() / 6.0 AS phase) p
+               d.rast, 1,
+               '4000 202 184 166 255
+                2300 158 118  96 255
+                1550 182 146  96 255
+                 850 146 156  88 255
+                 250  88 144  76 255
+                   1  52 114  66 255
+                   0 196 184 148 255
+                 -60 172 162 132 255
+                -140 144 138 116 255
+               -4000  96 102 108 255'
+           ) AS land,
+           ST_MakeEmptyRaster(136, 28, ST_UpperLeftX(d.rast) + 8 * ST_ScaleX(d.rast),
+                              ST_UpperLeftY(d.rast) + 8 * ST_ScaleY(d.rast),
+                              ST_ScaleX(d.rast), ST_ScaleY(d.rast), 0, 0, ST_SRID(d.rast)) AS g1,
+           ST_MakeEmptyRaster(408, 84, ST_UpperLeftX(d.rast) + 8 * ST_ScaleX(d.rast),
+                              ST_UpperLeftY(d.rast) + 8 * ST_ScaleY(d.rast),
+                              ST_ScaleX(d.rast) / 3.0, ST_ScaleY(d.rast) / 3.0, 0, 0, ST_SRID(d.rast)) AS g3
+    FROM dem d
+), shaded AS MATERIALIZED (
+    -- Precompute hillshaded land and attenuated seafloor RGB layers per band.
+    SELECT dem, g1, g3,
+           ST_AddBand(NULL::raster, ARRAY(
+               SELECT ST_MapAlgebra(ARRAY[ROW(land, ch.b), ROW(hs, 1)]::rastbandarg[], '32BF',
+                   '[rast1] * (0.28 + 0.88 * COALESCE([rast2], 0.72))',
+                   'FIRST',
+                   '[rast1] * (0.28 + 0.88 * COALESCE([rast2], 0.72))')
+               FROM (VALUES (1), (2), (3)) AS ch(b) ORDER BY ch.b
+           ), 1) AS land_lit,
+           ST_AddBand(NULL::raster, ARRAY(
+               SELECT ST_MapAlgebra(ARRAY[ROW(land, ch.b), ROW(hs, 1)]::rastbandarg[], '32BF',
+                   format('[rast1] * (0.28 + 0.88 * (0.72 + (COALESCE([rast2], 0.72) - 0.72) * 0.18)) * %s + %s', ch.wt, ch.ws),
+                   'FIRST',
+                   format('[rast1] * (0.28 + 0.88 * (0.72 + (COALESCE([rast2], 0.72) - 0.72) * 0.18)) * %s + %s', ch.wt, ch.ws))
+               FROM (VALUES (1, 0.16, 74.0), (2, 0.18, 168.0), (3, 0.18, 184.0)) AS ch(b, wt, ws) ORDER BY ch.b
+           ), 1) AS sea_lit
+    FROM base
+), levels AS (
+    -- Sweep sea level from -120 m (LGM) up to 0 m and back toward -114 m.
+    SELECT f,
+           round((CASE WHEN f <= 23 THEN -60.0 - 60.0 * cos(pi() * f / 23.0) ELSE -60.0 + 60.0 * cos(pi() * (f - 23.0) / 14.0) END)::numeric, 0) AS sea_m
+    FROM generate_series(0, 35) AS f
+), hud AS MATERIALIZED (
+    -- Rasterize 3x supersampled sea-level label and downsample to an antialiased alpha mask.
+    SELECT l.f, l.sea_m,
+           ST_SetBandNoDataValue(ST_ResampleToGrid(ST_SetBandNoDataValue(ST_AsRaster(
+               ST_SetSRID(ST_Translate(ST_Scale(ST_Letters(
+                   CASE WHEN l.sea_m = 0 THEN 'MAUI 0M' ELSE format('MAUI %sM', l.sea_m) END),
+                   0.18 * ST_ScaleX(b.g1), 0.18 * abs(ST_ScaleY(b.g1))),
+                   ST_UpperLeftX(b.g1) + 5 * ST_ScaleX(b.g1), ST_UpperLeftY(b.g1) - 21 * abs(ST_ScaleY(b.g1))),
+                   ST_SRID(b.g1)),
+               b.g3, '8BUI', 255, 0), NULL), b.g1, 'Average'), NULL) AS mask
+    FROM levels l CROSS JOIN base b
+), frames AS (
+    -- Composite land, depth-attenuated water column, and translucent HUD badge per channel.
+    SELECT h.f,
+           ST_AddBand(NULL::raster, ARRAY(
+               SELECT ST_SetBandNoDataValue(ST_MapAlgebra(
+                   ARRAY[ROW(s.land_lit, ch.b), ROW(s.sea_lit, ch.b), ROW(s.dem, 1), ROW(h.mask, 1)]::rastbandarg[],
+                   '8BUI',
+                   format('GREATEST(1, LEAST(255, round(((%s) * 0.32 + 8.0) * (1.0 - [rast4] / 255.0) + 252.0 * ([rast4] / 255.0))))', expr.px),
+                   'FIRST',
+                   format('GREATEST(1, LEAST(255, round(%s)))', expr.px)
+               ), NULL)
+               FROM (VALUES (1, 10.0), (2, 40.0), (3, 84.0)) AS ch(b, wd)
+               CROSS JOIN LATERAL (
+                   SELECT format('CASE WHEN [rast3] > %s THEN [rast1] ELSE %s + ([rast2] - %s) * exp(-(%s - [rast3]) / 260.0) END',
+                                 h.sea_m, ch.wd, ch.wd, h.sea_m) AS px
+               ) AS expr
+               ORDER BY ch.b
+           ), 1) AS rast
+    FROM hud h CROSS JOIN shaded s
 )
-SELECT ST_AsAPNG(rast, 100 ORDER BY frame) AS animation
-FROM frames;</programlisting>
-                <screen xml:id="visual-st-asapng-wave" role="visual-primary">Animated PNG image, 160 x 120 pixels</screen>
+-- Encode the 36 ordered RGB frames as an animated PNG at 95 ms per frame.
+SELECT ST_AsAPNG(rast, 95, ARRAY['ZLEVEL=3'] ORDER BY f) AS animation
+FROM frames;
+]]></programlisting>
+                <screen xml:id="visual-st-asapng-maui-sealevel" role="visual-primary">Animated PNG image, 480 x 320 pixels</screen>
             </refsection>
             <refsection>
                 <title>See Also</title>
@@ -11435,7 +11511,9 @@ FROM frames;</programlisting>
                     and 16383 pixels. WebP does not store georeferencing.</para>
                 <para>Requires the GDAL <code>WEBP</code> driver to be enabled via
                     <varname>postgis.gdal_enabled_drivers</varname> (for example,
-                    <code>SET postgis.gdal_enabled_drivers = 'WEBP';</code>).</para>
+                    <code>SET postgis.gdal_enabled_drivers = 'WEBP';</code>; examples that load GeoTIFF
+                    fixtures also require <code>GTiff</code>, such as
+                    <code>SET postgis.gdal_enabled_drivers = 'WEBP GTiff';</code>).</para>
                 <para role="availability" conformance="3.8.0">Availability: 3.8.0.
                     Requires GDAL compiled with WEBP support and enabled in <varname>postgis.gdal_enabled_drivers</varname>.</para>
             </refsection>
@@ -11459,32 +11537,76 @@ SELECT ST_AsWebP(ST_Resize(rast, 300, 100),
                  CASE WHEN day = 3 THEN 1200 ELSE 500 END
                  ORDER BY day) AS animation
 FROM frames;</programlisting>
-                <para>Generate a 12-frame smooth propagating concentric thermal wave inside a
-                    circular mask, leaving pixels outside the circle as transparent NoData.</para>
-                <programlisting language="sql">WITH grid AS (
-    SELECT ST_AddBand(ST_MakeEmptyRaster(160, 120, 0, 120, 1), '32BF'::text, 0, -9999) AS rast
+                <para>Animate daylight cast shadows (06:00 to 19:00 on the June 21 solstice, UTC+3) across an urban block in Minsk
+                    from an aligned DSM and RGB orthophoto using <xref linkend="RT_ST_SunPosition"/>, <xref linkend="RT_ST_CastShadow"/>, <xref linkend="RT_ST_HillShade"/>,
+                    per-channel N-raster <xref linkend="RT_ST_MapAlgebra_expr"/> compositing, and lossy <literal>QUALITY=80</literal> WebP compression
+                    (requires the <literal>WEBP</literal> and <literal>GTiff</literal> GDAL drivers).
+                    Source elevation model and imagery: 24 cm DSM and RGB orthophoto (resampled from 6.5 cm Pix4D UAV survey) of Minsk (Komarovka) contributed by Darafei Praliaskouski (CC0 / Public Domain).</para>
+                <programlisting language="sql" role="requires-proj-8.1"><![CDATA[
+WITH raw AS MATERIALIZED (
+    -- Downsample 1500x1000 (24 cm) urban DSM and RGB orthophoto fixtures to 480x320.
+    SELECT ST_Resize(:visual_fixture_urban_dsm, 480, 320, 'Bilinear') AS dsm,
+           ST_Resize(:visual_fixture_urban_ortho, 480, 320, 'Bilinear') AS ortho
+), scene AS MATERIALIZED (
+    -- Define the 1x and 3x supersampled grids for the top-left clock HUD badge.
+    SELECT r.dsm,
+           r.ortho,
+           ST_MakeEmptyRaster(116, 28, ST_UpperLeftX(r.dsm) + 8 * ST_ScaleX(r.dsm),
+                              ST_UpperLeftY(r.dsm) + 8 * ST_ScaleY(r.dsm),
+                              ST_ScaleX(r.dsm), ST_ScaleY(r.dsm),
+                              0, 0, ST_SRID(r.dsm)) AS g1,
+           ST_MakeEmptyRaster(348, 84, ST_UpperLeftX(r.dsm) + 8 * ST_ScaleX(r.dsm),
+                              ST_UpperLeftY(r.dsm) + 8 * ST_ScaleY(r.dsm),
+                              ST_ScaleX(r.dsm) / 3.0, ST_ScaleY(r.dsm) / 3.0,
+                              0, 0, ST_SRID(r.dsm)) AS g3
+    FROM raw r
+), lit AS MATERIALIZED (
+    -- Compute 45 sun positions, slope hillshade, cast shadows, and antialiased HUD masks.
+    SELECT f,
+           exp(-1.0 * power((GREATEST(8.0, sun.altitude) - 12.0) / 14.0, 2)) AS warm_w,
+           ST_HillShade(sc.dsm, 1, '32BF', sun.azimuth, GREATEST(8.0, sun.altitude), 1.0, 1.0) AS hs,
+           ST_CastShadow(sc.dsm, 1, '32BF', sun.azimuth, GREATEST(8.0, sun.altitude), 1.0, 1.0, 1.5, 60.0) AS sh,
+           ST_SetBandNoDataValue(ST_ResampleToGrid(ST_SetBandNoDataValue(ST_AsRaster(
+               ST_SetSRID(ST_Translate(ST_Scale(ST_Letters(
+                   to_char(t.ts AT TIME ZONE 'Europe/Minsk', 'HH24:MI') || ' ' ||
+                   (ARRAY['N','NE','E','SE','S','SW','W','NW','N'])[1 + floor((sun.azimuth + 22.5) / 45.0)::int]),
+                   0.18 * ST_ScaleX(sc.g1), 0.18 * abs(ST_ScaleY(sc.g1))),
+                   ST_UpperLeftX(sc.g1) + 5 * ST_ScaleX(sc.g1), ST_UpperLeftY(sc.g1) - 21 * abs(ST_ScaleY(sc.g1))),
+                   ST_SRID(sc.g1)),
+               sc.g3, '8BUI', 255, 0), NULL), sc.g1, 'Average'), NULL) AS hud
+    FROM scene sc, generate_series(0, 44) AS f,
+         LATERAL (SELECT '2025-06-21 06:00+03'::timestamptz + (f * 780.0 / 44.0) * interval '1 minute' AS ts) t,
+         LATERAL ST_SunPosition(sc.dsm, t.ts) AS sun
 ), frames AS (
-    SELECT frame,
-           ST_ColorMap(
-               ST_MapAlgebra(
-                   grid.rast, 1, '32BF',
-                   'CASE WHEN ([rast.x] - 80.5)^2 + ([rast.y] - 60.5)^2 BETWEEN 0 AND 54^2 ' ||
-                   'THEN 100.0 + 100.0 * cos(sqrt(([rast.x] - 80.5)^2 + ([rast.y] - 60.5)^2) / 4.5 - [p.phase]) ' ||
-                   'ELSE NULL END',
-                   params => p
-               ),
-               1, 'fire'
-           ) AS rast
-    FROM grid, generate_series(0, 11) AS frame,
-         LATERAL (SELECT frame * pi() / 6.0 AS phase) p
+    -- Blend cool sky ambient, warm direct sunlight, cast shadows, and HUD badge per RGB band.
+    SELECT l.f,
+           ST_AddBand(NULL::raster, ARRAY(
+               SELECT ST_SetBandNoDataValue(ST_MapAlgebra(
+                   ARRAY[ROW(sc.ortho, ch.b), ROW(l.hs, 1), ROW(l.sh, 1), ROW(l.hud, 1)]::rastbandarg[],
+                   '8BUI',
+                   format('GREATEST(1, LEAST(255, round(((%s) * 0.32 + 8.0) * (1.0 - [rast4] / 255.0) + 252.0 * ([rast4] / 255.0))))', expr.px),
+                   'FIRST',
+                   format('GREATEST(1, LEAST(255, round(%s)))', expr.px)
+               ), NULL)
+               FROM (VALUES (1, 0.38, -0.04, 0.66, 0.16), (2, 0.41, -0.06, 0.64, 0.02), (3, 0.50, -0.04, 0.56, -0.16)) AS ch(b, a0, aw, s0, sw)
+               CROSS JOIN LATERAL (
+                   SELECT format('[rast1] * (%s + %s * COALESCE([rast2], 0.85) * COALESCE([rast3], 1.0))',
+                                 ch.a0 + ch.aw * l.warm_w, ch.s0 + ch.sw * l.warm_w) AS px
+               ) AS expr
+               ORDER BY ch.b
+           ), 1) AS rast
+    FROM lit l CROSS JOIN scene sc
 )
-SELECT ST_AsWebP(rast, 100 ORDER BY frame) AS animation
-FROM frames;</programlisting>
-                <screen xml:id="visual-st-aswebp-wave" role="visual-primary">Animated WebP image, 160 x 120 pixels</screen>
+-- Encode the 45 ordered RGB frames as lossy animated WebP at 100 ms per frame.
+SELECT ST_AsWebP(rast, 100, ARRAY['LOSSLESS=NO', 'QUALITY=80', 'METHOD=0'] ORDER BY f) AS animation
+FROM frames;
+]]></programlisting>
+                <screen xml:id="visual-st-aswebp-komarovka-solar" role="visual-primary">Animated WebP image, 480 x 320 pixels</screen>
             </refsection>
             <refsection>
                 <title>See Also</title>
-                <para><xref linkend="RT_ST_AsAPNG"/>, <xref linkend="RT_ST_ColorMap"/>,
+                <para><xref linkend="RT_ST_AsAPNG"/>, <xref linkend="RT_ST_SunPosition"/>,
+                    <xref linkend="RT_ST_CastShadow"/>, <xref linkend="RT_ST_ColorMap"/>,
                     <xref linkend="RT_ST_MapAlgebra_expr"/>, <xref linkend="RT_ST_Resize"/>,
                     <xref linkend="RT_ST_AsGDALRaster"/>,
                     <xref linkend="RT_Raster_MapAlgebra_Reclass_Rendering"/>,
