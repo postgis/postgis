@@ -112,6 +112,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           -F) (Darafei Praliaskouski)
  - GT-1697, [raster] Add ST_Dehaze for linear-light dark-channel veil removal
           on 8BUI and 16BUI RGB/RGBA rasters (Darafei Praliaskouski)
+ - GT-1706, [raster] Auto-decode Ultra HDR, ISO 21496-1, Apple HDRGainMap JPEG,
+          and libheif HEIC HDR gain maps in raster2pgsql with ST_Dequantize
+          and Display P3 to linear sRGB by default; add --hdr[=32BF|16BUI],
+          --hdr-raw, --no-hdr, and --fast integration (Darafei Praliaskouski)
  - GT-1694, [raster] Add MEDIAN and STDDEV union types to ST_Union for exact
           per-pixel median compositing and O(1)-memory streaming population
           standard deviation via Welford's algorithm with Chan's parallel

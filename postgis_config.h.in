@@ -101,6 +101,9 @@
 /* Define to 1 if libjpeg is available for raster2pgsql --jpeg-pocs */
 #undef HAVE_LIBJPEG
 
+/* Define to 1 if libheif is available for raster2pgsql HEIC HDR decoding */
+#undef HAVE_LIBHEIF
+
 /* GDAL library version */
 #undef POSTGIS_GDAL_VERSION
 
