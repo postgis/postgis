@@ -46,10 +46,13 @@
 #define M_PI 3.14159265358979323846
 #endif
 
-#define POCS_ITERATIONS 20
+#define POCS_LUMA_ITERATIONS 6
+#define POCS_CHROMA_ITERATIONS 16
 #define POCS_ALPHA 0.95
 #define POCS_SIGMA 2.5
 #define POCS_HALF_EPS (0.5 - 1e-4)
+#define POCS_EXP_LUT_MAX 16.0
+#define POCS_EXP_LUT_N 1024
 #endif
 
 void
@@ -74,6 +77,30 @@ rtloader_jpeg_pocs_have_libjpeg(void)
 	return 1;
 #else
 	return 0;
+#endif
+}
+
+int
+rtloader_jpeg_pocs_is_jpeg(const char *path)
+{
+#ifndef HAVE_LIBJPEG
+	(void)path;
+	return 0;
+#else
+	VSILFILE *fp;
+	uint8_t magic[2] = {0, 0};
+	size_t nread;
+
+	if (!path || path[0] == '\0')
+		return 0;
+
+	fp = VSIFOpenL(path, "rb");
+	if (!fp)
+		return 0;
+
+	nread = VSIFReadL(magic, 1, 2, fp);
+	VSIFCloseL(fp);
+	return (nread == 2 && magic[0] == 0xff && magic[1] == 0xd8);
 #endif
 }
 
@@ -317,6 +344,7 @@ typedef struct
 {
 	double c[8][8];
 	double ct[8][8];
+	double exp_lut[POCS_EXP_LUT_N + 1];
 } pocs_dct_table;
 
 typedef struct
@@ -361,32 +389,51 @@ pocs_init_dct_table(pocs_dct_table *tbl)
 			tbl->ct[n][k] = v;
 		}
 	}
+	for (int i = 0; i <= POCS_EXP_LUT_N; i++)
+		tbl->exp_lut[i] = exp(-(double)i * (POCS_EXP_LUT_MAX / (double)POCS_EXP_LUT_N));
+}
+
+static inline double
+pocs_exp_neg(const pocs_dct_table *tbl, double x)
+{
+	double pos;
+	int idx;
+	double frac;
+
+	if (x >= POCS_EXP_LUT_MAX)
+		return 0.0;
+	pos = x * ((double)POCS_EXP_LUT_N / POCS_EXP_LUT_MAX);
+	idx = (int)pos;
+	frac = pos - (double)idx;
+	return tbl->exp_lut[idx] + frac * (tbl->exp_lut[idx + 1] - tbl->exp_lut[idx]);
 }
 
 static void
 pocs_fdct_8x8(const pocs_dct_table *tbl, const double in[64], double d[64])
 {
 	double tmp[64];
-	for (int v = 0; v < 8; v++)
+	for (int y = 0; y < 8; y++)
 	{
-		const double *c = tbl->c[v];
-		for (int x = 0; x < 8; x++)
-		{
-			double s = 0.0;
-			for (int y = 0; y < 8; y++)
-				s += c[y] * (in[y * 8 + x] - 128.0);
-			tmp[v * 8 + x] = s;
-		}
-	}
-	for (int v = 0; v < 8; v++)
-	{
-		const double *tr = &tmp[v * 8];
+		const double *ir = &in[y * 8];
+		double *tr = &tmp[y * 8];
 		for (int u = 0; u < 8; u++)
 		{
 			double s = 0.0;
 			for (int x = 0; x < 8; x++)
-				s += tr[x] * tbl->ct[x][u];
-			d[v * 8 + u] = s;
+				s += (ir[x] - 128.0) * tbl->ct[x][u];
+			tr[u] = s;
+		}
+	}
+	for (int v = 0; v < 8; v++)
+	{
+		const double *c = tbl->c[v];
+		double *dr = &d[v * 8];
+		for (int u = 0; u < 8; u++)
+		{
+			double s = 0.0;
+			for (int y = 0; y < 8; y++)
+				s += c[y] * tmp[y * 8 + u];
+			dr[u] = s;
 		}
 	}
 }
@@ -398,23 +445,25 @@ pocs_idct_8x8(const pocs_dct_table *tbl, const double d[64], double out[64])
 	for (int y = 0; y < 8; y++)
 	{
 		const double *ct = tbl->ct[y];
+		double *tr = &tmp[y * 8];
 		for (int u = 0; u < 8; u++)
 		{
 			double s = 0.0;
 			for (int k = 0; k < 8; k++)
 				s += ct[k] * d[k * 8 + u];
-			tmp[y * 8 + u] = s;
+			tr[u] = s;
 		}
 	}
 	for (int y = 0; y < 8; y++)
 	{
 		const double *tr = &tmp[y * 8];
+		double *orow = &out[y * 8];
 		for (int x = 0; x < 8; x++)
 		{
 			double s = 0.0;
 			for (int u = 0; u < 8; u++)
 				s += tr[u] * tbl->c[u][x];
-			out[y * 8 + x] = s + 128.0;
+			orow[x] = s + 128.0;
 		}
 	}
 }
@@ -601,16 +650,26 @@ pocs_try_read_planes(const uint8_t *data,
 }
 
 static int
-pocs_run_plane(const pocs_dct_table *tbl, pocs_plane *p, float *nxt, int *max_int_err, double *max_frac_err)
+pocs_run_plane(const pocs_dct_table *tbl,
+	       pocs_plane *p,
+	       float *nxt,
+	       double *up_w,
+	       int iterations,
+	       int *max_int_err,
+	       double *max_frac_err)
 {
 	const int w = p->w;
 	const int h = p->h;
 	const int wb = p->wb;
 	const int hb = p->hb;
 	const double inv_2sig2 = 1.0 / (2.0 * POCS_SIGMA * POCS_SIGMA);
+	double qd[64];
 	double dblk[64];
 	double blk_in[64];
 	double blk_out[64];
+
+	for (int k = 0; k < 64; k++)
+		qd[k] = (double)p->q[k];
 
 	/* Initial exact float IDCT from quantized DCT coefficients */
 	for (int by = 0; by < hb; by++)
@@ -621,7 +680,7 @@ pocs_run_plane(const pocs_dct_table *tbl, pocs_plane *p, float *nxt, int *max_in
 			int x0 = bx * 8;
 			const int16_t *qc = p->coef + ((size_t)by * (size_t)wb + (size_t)bx) * 64U;
 			for (int k = 0; k < 64; k++)
-				dblk[k] = (double)qc[k] * (double)p->q[k];
+				dblk[k] = (double)qc[k] * qd[k];
 			pocs_idct_8x8(tbl, dblk, blk_out);
 			for (int r = 0; r < 8; r++)
 			{
@@ -633,32 +692,38 @@ pocs_run_plane(const pocs_dct_table *tbl, pocs_plane *p, float *nxt, int *max_in
 	}
 
 	/* POCS iterations: edge-preserving diffusion + [0,255] clamp + DCT box projection */
-	for (int it = 0; it < POCS_ITERATIONS; it++)
+	for (int it = 0; it < iterations; it++)
 	{
+		for (int x = 0; x < w; x++)
+			up_w[x] = 1.0;
+
 		for (int y = 0; y < h; y++)
 		{
-			int ym = (y > 0) ? y - 1 : 0;
-			int yp = (y + 1 < h) ? y + 1 : h - 1;
+			const int ym = (y > 0) ? y - 1 : 0;
+			const int yp = (y + 1 < h) ? y + 1 : h - 1;
 			const float *rc = p->plane + (size_t)y * (size_t)w;
 			const float *ru = p->plane + (size_t)ym * (size_t)w;
 			const float *rd = p->plane + (size_t)yp * (size_t)w;
 			float *rn = nxt + (size_t)y * (size_t)w;
+			double prev_w = 1.0;
 			for (int x = 0; x < w; x++)
 			{
-				float c = rc[x];
-				int xm = (x > 0) ? x - 1 : 0;
-				int xp = (x + 1 < w) ? x + 1 : w - 1;
-				double dL = (double)rc[xm] - (double)c;
-				double dR = (double)rc[xp] - (double)c;
-				double dU = (double)ru[x] - (double)c;
-				double dD = (double)rd[x] - (double)c;
-				double wL = exp(-(dL * dL) * inv_2sig2);
-				double wR = exp(-(dR * dR) * inv_2sig2);
-				double wU = exp(-(dU * dU) * inv_2sig2);
-				double wD = exp(-(dD * dD) * inv_2sig2);
-				double wsum = wL + wR + wU + wD;
-				double delta = (wL * dL + wR * dR + wU * dU + wD * dD) / (1.0 + wsum);
-				rn[x] = (float)pocs_clampd((double)c + POCS_ALPHA * delta, 0.0, 255.0);
+				const double c = (double)rc[x];
+				const int xm = (x > 0) ? x - 1 : 0;
+				const int xp = (x + 1 < w) ? x + 1 : w - 1;
+				const double dL = (double)rc[xm] - c;
+				const double dR = (double)rc[xp] - c;
+				const double dU = (double)ru[x] - c;
+				const double dD = (double)rd[x] - c;
+				const double wL = prev_w;
+				const double wR = (x + 1 < w) ? pocs_exp_neg(tbl, (dR * dR) * inv_2sig2) : 1.0;
+				const double wU = up_w[x];
+				const double wD = (y + 1 < h) ? pocs_exp_neg(tbl, (dD * dD) * inv_2sig2) : 1.0;
+				const double wsum = wL + wR + wU + wD;
+				const double delta = (wL * dL + wR * dR + wU * dU + wD * dD) / (1.0 + wsum);
+				prev_w = wR;
+				up_w[x] = wD;
+				rn[x] = (float)pocs_clampd(c + POCS_ALPHA * delta, 0.0, 255.0);
 			}
 		}
 
@@ -678,10 +743,11 @@ pocs_run_plane(const pocs_dct_table *tbl, pocs_plane *p, float *nxt, int *max_in
 				pocs_fdct_8x8(tbl, blk_in, dblk);
 				for (int k = 0; k < 64; k++)
 				{
-					double qv = (double)p->q[k];
-					double center = (double)qc[k] * qv;
-					double lo = center - POCS_HALF_EPS * qv;
-					double hi = center + POCS_HALF_EPS * qv;
+					const double qv = qd[k];
+					const double center = (double)qc[k] * qv;
+					const double half = POCS_HALF_EPS * qv;
+					const double lo = center - half;
+					const double hi = center + half;
 					if (dblk[k] < lo)
 						dblk[k] = lo;
 					else if (dblk[k] > hi)
@@ -716,7 +782,7 @@ pocs_run_plane(const pocs_dct_table *tbl, pocs_plane *p, float *nxt, int *max_in
 				pocs_fdct_8x8(tbl, blk_in, dblk);
 				for (int k = 0; k < 64; k++)
 				{
-					double qf = dblk[k] / (double)p->q[k];
+					double qf = dblk[k] / qd[k];
 					double ferr = fabs(qf - (double)qc[k]);
 					int ierr = abs((int)llround(qf) - (int)qc[k]);
 					if (max_frac_err && ferr > *max_frac_err)
@@ -914,6 +980,7 @@ rtloader_jpeg_pocs_decode_buffer(const uint8_t *data,
 	pocs_image img;
 	pocs_dct_table tbl;
 	float *nxt = NULL;
+	double *up_w = NULL;
 	float *cb_full = NULL;
 	float *cr_full = NULL;
 	size_t npix = 0;
@@ -971,16 +1038,23 @@ rtloader_jpeg_pocs_decode_buffer(const uint8_t *data,
 	}
 
 	nxt = (float *)pocs_alloc_mul(ypix, sizeof(float));
-	if (!nxt)
+	up_w = (double *)pocs_alloc_mul((size_t)img.planes[0].w, sizeof(double));
+	if (!nxt || !up_w)
 	{
 		rterror("Out of memory allocating JPEG POCS scratch plane");
+		free(nxt);
+		free(up_w);
 		pocs_image_free(&img);
 		return 0;
 	}
 
 	pocs_init_dct_table(&tbl);
 	for (int ci = 0; ci < img.ncomp; ci++)
-		pocs_run_plane(&tbl, &img.planes[ci], nxt, &out->max_int_err, &out->max_frac_err);
+	{
+		int iters = (ci == 0) ? POCS_LUMA_ITERATIONS : POCS_CHROMA_ITERATIONS;
+		pocs_run_plane(&tbl, &img.planes[ci], nxt, up_w, iters, &out->max_int_err, &out->max_frac_err);
+	}
+	free(up_w);
 	free(nxt);
 
 	out->width = img.img_w;
@@ -1071,16 +1145,21 @@ rtloader_jpeg_pocs_decode_buffer(const uint8_t *data,
 #endif
 }
 
-GDALDatasetH
-rtloader_jpeg_pocs_open(const char *path, rt_jpeg_pocs_mode mode)
+#ifdef HAVE_LIBJPEG
+static GDALDatasetH
+pocs_open_fallback(const char *path, rt_jpeg_pocs_mode mode, int promote_fallback)
 {
-#ifndef HAVE_LIBJPEG
-	(void)mode;
-	rterror("--jpeg-pocs requires raster2pgsql built with --with-libjpeg: %s", path ? path : "");
-	return NULL;
-#else
+	if (promote_fallback)
+		return pocs_fallback_gdal_open(path, mode);
+	return GDALOpenShared(path, GA_ReadOnly);
+}
+
+static GDALDatasetH
+pocs_open_internal(const char *path, rt_jpeg_pocs_mode mode, int promote_fallback)
+{
 	VSILFILE *fp;
 	vsi_l_offset file_size;
+	uint8_t magic[2] = {0, 0};
 	uint8_t *buf;
 	rt_jpeg_pocs_result res;
 	int unsupported = 0;
@@ -1095,18 +1174,24 @@ rtloader_jpeg_pocs_open(const char *path, rt_jpeg_pocs_mode mode)
 
 	fp = VSIFOpenL(path, "rb");
 	if (!fp)
-		return pocs_fallback_gdal_open(path, mode);
+		return pocs_open_fallback(path, mode, promote_fallback);
+
+	if (VSIFReadL(magic, 1, 2, fp) != 2 || magic[0] != 0xff || magic[1] != 0xd8)
+	{
+		VSIFCloseL(fp);
+		return pocs_open_fallback(path, mode, promote_fallback);
+	}
 
 	if (VSIFSeekL(fp, 0, SEEK_END) != 0)
 	{
 		VSIFCloseL(fp);
-		return pocs_fallback_gdal_open(path, mode);
+		return pocs_open_fallback(path, mode, promote_fallback);
 	}
 	file_size = VSIFTellL(fp);
 	if (file_size < 2)
 	{
 		VSIFCloseL(fp);
-		return pocs_fallback_gdal_open(path, mode);
+		return pocs_open_fallback(path, mode, promote_fallback);
 	}
 	if (file_size > RT_MAX_ALLOC_SIZE || file_size > (vsi_l_offset)ULONG_MAX)
 	{
@@ -1139,12 +1224,6 @@ rtloader_jpeg_pocs_open(const char *path, rt_jpeg_pocs_mode mode)
 	}
 	VSIFCloseL(fp);
 
-	if (buf[0] != 0xff || buf[1] != 0xd8)
-	{
-		free(buf);
-		return pocs_fallback_gdal_open(path, mode);
-	}
-
 	memset(&res, 0, sizeof(res));
 	ok = rtloader_jpeg_pocs_decode_buffer(buf, (size_t)file_size, mode, &res, &unsupported);
 	free(buf);
@@ -1152,7 +1231,7 @@ rtloader_jpeg_pocs_open(const char *path, rt_jpeg_pocs_mode mode)
 	{
 		rt_jpeg_pocs_result_free(&res);
 		if (unsupported)
-			return pocs_fallback_gdal_open(path, mode);
+			return pocs_open_fallback(path, mode, promote_fallback);
 		return NULL;
 	}
 
@@ -1205,5 +1284,28 @@ rtloader_jpeg_pocs_open(const char *path, rt_jpeg_pocs_mode mode)
 	}
 
 	return mem;
+}
+#endif /* HAVE_LIBJPEG */
+
+GDALDatasetH
+rtloader_jpeg_pocs_open(const char *path, rt_jpeg_pocs_mode mode)
+{
+#ifndef HAVE_LIBJPEG
+	(void)mode;
+	rterror("--jpeg-pocs requires raster2pgsql built with --with-libjpeg: %s", path ? path : "");
+	return NULL;
+#else
+	return pocs_open_internal(path, mode, 1);
+#endif
+}
+
+GDALDatasetH
+rtloader_jpeg_pocs_open_auto(const char *path, rt_jpeg_pocs_mode mode)
+{
+#ifndef HAVE_LIBJPEG
+	(void)mode;
+	return GDALOpenShared(path, GA_ReadOnly);
+#else
+	return pocs_open_internal(path, mode, 0);
 #endif
 }

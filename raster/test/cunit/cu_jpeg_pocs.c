@@ -403,8 +403,55 @@ test_jpeg_pocs_gdal_fallback(void)
 	CU_ASSERT_PTR_NULL(opened);
 	CU_ASSERT_PTR_NOT_NULL(strstr(cu_error_msg, "complex"));
 
+	/* Auto mode must leave non-JPEG files untouched in their native pixel type */
+	CU_ASSERT_EQUAL(rtloader_jpeg_pocs_is_jpeg(u8_path), 0);
+	opened = rtloader_jpeg_pocs_open_auto(u8_path, RT_JPEG_POCS_16BUI);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(opened);
+	CU_ASSERT_EQUAL(GDALGetRasterDataType(GDALGetRasterBand(opened, 1)), GDT_Byte);
+	GDALClose(opened);
+
+	opened = rtloader_jpeg_pocs_open_auto(cf_path, RT_JPEG_POCS_16BUI);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(opened);
+	CU_ASSERT_EQUAL(GDALGetRasterDataType(GDALGetRasterBand(opened, 1)), GDT_CFloat32);
+	GDALClose(opened);
+
 	remove(u8_path);
 	remove(cf_path);
+}
+
+static void
+test_jpeg_pocs_auto_jpeg_open(void)
+{
+	const char *jpg_path = "/tmp/cu_jpeg_pocs_auto.jpg";
+	const int w = 16;
+	const int h = 16;
+	uint8_t *gray = (uint8_t *)malloc((size_t)w * (size_t)h);
+	uint8_t *jpg = NULL;
+	unsigned long jpg_len = 0;
+	FILE *fp;
+	GDALDatasetH opened;
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(gray);
+	for (int i = 0; i < w * h; i++)
+		gray[i] = (uint8_t)i;
+	CU_ASSERT_TRUE_FATAL(encode_test_jpeg(gray, w, h, 1, 60, 1, 1, &jpg, &jpg_len));
+	fp = fopen(jpg_path, "wb");
+	CU_ASSERT_PTR_NOT_NULL_FATAL(fp);
+	CU_ASSERT_EQUAL(fwrite(jpg, 1, (size_t)jpg_len, fp), (size_t)jpg_len);
+	fclose(fp);
+	free(jpg);
+	free(gray);
+
+	GDALAllRegister();
+	CU_ASSERT_EQUAL(rtloader_jpeg_pocs_is_jpeg(jpg_path), 1);
+	opened = rtloader_jpeg_pocs_open_auto(jpg_path, RT_JPEG_POCS_16BUI);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(opened);
+	CU_ASSERT_EQUAL(GDALGetRasterDataType(GDALGetRasterBand(opened, 1)), GDT_UInt16);
+	CU_ASSERT_EQUAL(GDALGetRasterXSize(opened), w);
+	CU_ASSERT_EQUAL(GDALGetRasterYSize(opened), h);
+	GDALClose(opened);
+
+	remove(jpg_path);
 }
 
 #else
@@ -436,6 +483,7 @@ jpeg_pocs_suite_setup(void)
 	PG_ADD_TEST(suite, test_jpeg_pocs_sharp_edge_preservation);
 	PG_ADD_TEST(suite, test_jpeg_pocs_grayscale_and_errors);
 	PG_ADD_TEST(suite, test_jpeg_pocs_gdal_fallback);
+	PG_ADD_TEST(suite, test_jpeg_pocs_auto_jpeg_open);
 #else
 	PG_ADD_TEST(suite, test_jpeg_pocs_disabled_stub);
 #endif

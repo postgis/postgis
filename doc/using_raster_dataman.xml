@@ -616,13 +616,33 @@ SQL
                   <term><option>--jpeg-pocs[=16BUI|32BF]</option></term>
                   <listitem>
                     <para>Decode 8-bit YCbCr (4:4:4, 4:2:2, 4:2:0, 4:4:0) or grayscale JPEG inputs via exact
-                    DQT-constrained float DCT-POCS directly into <literal>16BUI</literal> (default) or
-                    <literal>32BF</literal>. Preserves stored pixel dimensions and copies geotransform, projection,
-                    GCPs, and metadata domains from GDAL. Non-JPEG or unsupported-colorspace inputs fall back to GDAL
-                    open with 8BUI band promotion (complex pixel types are rejected). Requires a build with
-                    <option>--with-libjpeg</option> and cannot be combined with <option>-R</option> or
+                    DQT-constrained float DCT-POCS (6 luma and 16 chroma iterations) directly into
+                    <literal>16BUI</literal> (default) or <literal>32BF</literal>. Enabled by default as
+                    <literal>16BUI</literal> for in-db JPEGs when built with <option>--with-libjpeg</option>, and
+                    silently skipped when <option>-R</option>, <option>-B</option>, or
+                    <option>--without-libjpeg</option> is used without this option. Non-JPEG inputs remain untouched in
+                    default mode; explicit <option>--jpeg-pocs</option> falls back to GDAL open with 8BUI band promotion
+                    (complex pixel types are rejected). Preserves stored pixel dimensions and copies geotransform,
+                    projection, GCPs, and metadata domains from GDAL. Explicit <option>--jpeg-pocs</option> requires a
+                    build with <option>--with-libjpeg</option> and cannot be combined with <option>-R</option> or
                     <option>-B</option>.</para>
                     <programlisting language="bash">raster2pgsql --jpeg-pocs=16BUI -F photo.jpg pocs_rasters | psql -q -v ON_ERROR_STOP=1</programlisting>
+                  </listitem>
+                </varlistentry>
+
+                <varlistentry>
+                  <term><option>--no-jpeg-pocs</option></term>
+                  <listitem>
+                    <para>Disable default DCT-POCS decoding for JPEG inputs and decode them via GDAL as
+                    <literal>8BUI</literal>.</para>
+                  </listitem>
+                </varlistentry>
+
+                <varlistentry>
+                  <term><option>--fast</option></term>
+                  <listitem>
+                    <para>Prefer fast passthrough decoding defaults. Currently implies
+                    <option>--no-jpeg-pocs</option>.</para>
                   </listitem>
                 </varlistentry>
 

@@ -262,14 +262,26 @@ Incompatible with \fB\-\-frames\fR, \fB\-\-motion\-frames=\fR\fIN\fR, and
 .TP
 \fB\-\-jpeg\-pocs\fR[=16BUI|32BF]
 Decode 8-bit YCbCr (4:4:4, 4:2:2, 4:2:0, 4:4:0) or grayscale JPEG inputs via
-exact DQT-constrained float DCT-POCS (20 iterations of edge-preserving
-diffusion with orthonormal 8x8 double-precision DCT projection and Catmull-Rom
-bicubic chroma upsampling) directly into \fB16BUI\fR (default) or \fB32BF\fR.
+exact DQT-constrained float DCT-POCS (6 luma and 16 chroma iterations of
+edge-preserving diffusion with orthonormal 8x8 double-precision DCT projection
+and Catmull-Rom bicubic chroma upsampling) directly into \fB16BUI\fR (default)
+or \fB32BF\fR. Enabled by default as \fB16BUI\fR for in-db JPEGs when built
+with \fB\-\-with\-libjpeg\fR (and silently skipped when \fB\-R\fR, \fB\-B\fR,
+or \fB\-\-without\-libjpeg\fR is used without this option). Non-JPEG inputs
+are left untouched in default mode; explicit \fB\-\-jpeg\-pocs\fR falls back
+to GDAL open with 8BUI band promotion (rejecting complex pixel types).
 Preserves stored pixel dimensions and copies geotransform, projection, GCPs,
-and metadata domains from GDAL. Non-JPEG or unsupported-colorspace inputs fall
-back to GDAL open with 8BUI band promotion (rejecting complex pixel types).
-Requires a build with \fB\-\-with\-libjpeg\fR and is incompatible with
-\fB\-R\fR and \fB\-B\fR.
+and metadata domains from GDAL. Explicit \fB\-\-jpeg\-pocs\fR requires a
+build with \fB\-\-with\-libjpeg\fR and is incompatible with \fB\-R\fR and
+\fB\-B\fR.
+.TP
+\fB\-\-no\-jpeg\-pocs\fR
+Disable default DCT-POCS decoding for JPEG inputs and decode them via GDAL in
+their native pixel type (\fB8BUI\fR).
+.TP
+\fB\-\-fast\fR
+Prefer fast passthrough decoding defaults (currently implies
+\fB\-\-no\-jpeg\-pocs\fR).
 .TP
 \fB\-?\fR, \fB\-\-help\fR
 Display version and usage information.
