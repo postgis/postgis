@@ -698,6 +698,156 @@ test_dequantize_exact_j2_and_float_masks(void)
 	cu_free_raster(src);
 }
 
+static void
+test_dequantize_rgb_rgba_32bf(void)
+{
+	const rt_pixtype pts[2] = {PT_8BUI, PT_16BUI};
+	const double bases[2] = {100.0, 65531.0};
+	const double maxvals[2] = {255.0, 65535.0};
+	const double alphas[2] = {128.0, 32768.0};
+	size_t p;
+
+	for (p = 0; p < 2; p++)
+	{
+		rt_pixtype pt = pts[p];
+		double base = bases[p];
+		double maxv = maxvals[p];
+		double alpha = alphas[p];
+		uint16_t nb, b, x;
+		rt_raster src, out;
+
+		for (nb = 3; nb <= 4; nb++)
+		{
+			const float *d0;
+			bool moved = false;
+
+			src = rt_raster_new(12, 1);
+			for (b = 0; b < nb; b++)
+			{
+				rt_band band = cu_add_band(src, pt, b == 3 ? 1 : 0, 0.0);
+				for (x = 0; x < 12; x++)
+				{
+					double v = (b == 3) ? (x == 10 ? 0.0 : alpha) : (base + (double)(x / 3));
+					rt_band_set_pixel(band, (int)x, 0, v, NULL);
+				}
+			}
+
+			out = rt_raster_dequantize(src, PT_32BF, NULL);
+			CU_ASSERT_PTR_NOT_NULL_FATAL(out);
+			CU_ASSERT_EQUAL(rt_raster_get_num_bands(out), nb);
+			for (b = 0; b < nb; b++)
+				CU_ASSERT_EQUAL(rt_band_get_pixtype(rt_raster_get_band(out, (int)b)), PT_32BF);
+
+			d0 = (const float *)rt_band_get_data(rt_raster_get_band(out, 0));
+			for (x = 0; x < 12; x++)
+			{
+				double expected = base + (double)(x / 3);
+				if (nb == 4 && x == 10)
+				{
+					double v = 0.0;
+					bool is_nd = false;
+					rt_band_get_pixel(rt_raster_get_band(out, 3), (int)x, 0, &v, &is_nd);
+					CU_ASSERT_TRUE(is_nd);
+					rt_band_get_pixel(rt_raster_get_band(out, 0), (int)x, 0, &v, &is_nd);
+					CU_ASSERT_FALSE(is_nd);
+					CU_ASSERT_DOUBLE_EQUAL(v, expected, 0.0);
+					continue;
+				}
+				CU_ASSERT_TRUE((double)d0[x] >= 0.0 && (double)d0[x] <= maxv);
+				CU_ASSERT_EQUAL((int32_t)llround((double)d0[x]), (int32_t)expected);
+				if (d0[x] != (float)expected)
+					moved = true;
+				if (nb == 4)
+				{
+					const float *da = (const float *)rt_band_get_data(rt_raster_get_band(out, 3));
+					CU_ASSERT_DOUBLE_EQUAL((double)da[x], alpha, 0.0);
+				}
+			}
+			CU_ASSERT_TRUE(moved);
+			cu_free_raster(out);
+			cu_free_raster(src);
+		}
+
+		/* Empty raster preserves band count, 32BF pixel type, and NODATA sentinel. */
+		src = rt_raster_new(0, 0);
+		for (b = 0; b < 4; b++)
+			cu_add_band(src, pt, 1, b == 3 ? 0.0 : maxv);
+		out = rt_raster_dequantize(src, PT_32BF, NULL);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(out);
+		CU_ASSERT_EQUAL(rt_raster_get_num_bands(out), 4);
+		for (b = 0; b < 4; b++)
+		{
+			rt_band ob = rt_raster_get_band(out, (int)b);
+			double nd = -1.0;
+			CU_ASSERT_EQUAL(rt_band_get_pixtype(ob), PT_32BF);
+			CU_ASSERT_TRUE(rt_band_get_hasnodata_flag(ob));
+			CU_ASSERT_TRUE(rt_band_get_nodata(ob, &nd));
+			CU_ASSERT_DOUBLE_EQUAL(nd, b == 3 ? 0.0 : maxv, 0.0);
+		}
+		cu_free_raster(out);
+		cu_free_raster(src);
+	}
+
+	/* 3-band/4-band 32BF cross-channel hard-edge pinning and alpha-as-barrier. */
+	{
+		static const uint16_t rg[6] = {10, 11, 12, 12, 13, 14};
+		static const uint16_t bl[6] = {10, 11, 12, 14, 15, 16};
+		uint16_t x;
+		rt_raster src = rt_raster_new(6, 1);
+		rt_band b0 = cu_add_band(src, PT_16BUI, 0, 0.0);
+		rt_band b1 = cu_add_band(src, PT_16BUI, 0, 0.0);
+		rt_band b2 = cu_add_band(src, PT_16BUI, 0, 0.0);
+		rt_raster out;
+
+		for (x = 0; x < 6; x++)
+		{
+			rt_band_set_pixel(b0, (int)x, 0, (double)rg[x], NULL);
+			rt_band_set_pixel(b1, (int)x, 0, (double)rg[x], NULL);
+			rt_band_set_pixel(b2, (int)x, 0, (double)bl[x], NULL);
+		}
+		out = rt_raster_dequantize(src, PT_32BF, NULL);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(out);
+		CU_ASSERT_DOUBLE_EQUAL(
+		    (double)((const float *)rt_band_get_data(rt_raster_get_band(out, 0)))[2], 12.0, 0.0);
+		CU_ASSERT_DOUBLE_EQUAL(
+		    (double)((const float *)rt_band_get_data(rt_raster_get_band(out, 0)))[3], 12.0, 0.0);
+		CU_ASSERT_DOUBLE_EQUAL(
+		    (double)((const float *)rt_band_get_data(rt_raster_get_band(out, 2)))[2], 12.0, 0.0);
+		CU_ASSERT_DOUBLE_EQUAL(
+		    (double)((const float *)rt_band_get_data(rt_raster_get_band(out, 2)))[3], 14.0, 0.0);
+		cu_free_raster(out);
+		cu_free_raster(src);
+	}
+
+	/* Rejected multi-band combinations: 16BUI->16BUI, 16BSI->32BF, mixed 8BUI/16BUI->32BF. */
+	{
+		rt_raster bad = rt_raster_new(2, 2);
+		cu_add_band(bad, PT_16BUI, 0, 0.0);
+		cu_add_band(bad, PT_16BUI, 0, 0.0);
+		cu_add_band(bad, PT_16BUI, 0, 0.0);
+		cu_error_msg_reset();
+		CU_ASSERT_PTR_NULL(rt_raster_dequantize(bad, PT_16BUI, NULL));
+		cu_free_raster(bad);
+
+		bad = rt_raster_new(2, 2);
+		cu_add_band(bad, PT_16BSI, 0, 0.0);
+		cu_add_band(bad, PT_16BSI, 0, 0.0);
+		cu_add_band(bad, PT_16BSI, 0, 0.0);
+		cu_error_msg_reset();
+		CU_ASSERT_PTR_NULL(rt_raster_dequantize(bad, PT_32BF, NULL));
+		cu_free_raster(bad);
+
+		bad = rt_raster_new(2, 2);
+		cu_add_band(bad, PT_8BUI, 0, 0.0);
+		cu_add_band(bad, PT_8BUI, 0, 0.0);
+		cu_add_band(bad, PT_8BUI, 0, 0.0);
+		cu_add_band(bad, PT_16BUI, 0, 0.0);
+		cu_error_msg_reset();
+		CU_ASSERT_PTR_NULL(rt_raster_dequantize(bad, PT_32BF, NULL));
+		cu_free_raster(bad);
+	}
+}
+
 void dequantize_suite_setup(void);
 void
 dequantize_suite_setup(void)
@@ -708,6 +858,7 @@ dequantize_suite_setup(void)
 	PG_ADD_TEST(suite, test_dequantize_nodata_barrier_and_exact_sentinel);
 	PG_ADD_TEST(suite, test_dequantize_symmetry);
 	PG_ADD_TEST(suite, test_dequantize_rgb_alpha_and_scale257);
+	PG_ADD_TEST(suite, test_dequantize_rgb_rgba_32bf);
 	PG_ADD_TEST(suite, test_dequantize_protect_shoreline);
 	PG_ADD_TEST(suite, test_dequantize_16bui_high_float32_boundary);
 	PG_ADD_TEST(suite, test_dequantize_linear_ramps);
