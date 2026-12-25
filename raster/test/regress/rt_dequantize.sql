@@ -192,6 +192,82 @@ SELECT 'f16_subnormal_pinned',
        ST_Value(ST_Dequantize(r, '32BF', h16), 1, 3, 1) = 11.0
 FROM infmask;
 
+-- 6c. Multi-band RGB/RGBA 8BUI and 16BUI -> 32BF (default pixeltype)
+WITH rgba8 AS (
+    SELECT ST_SetValues(
+        ST_SetValues(
+            ST_SetValues(
+                ST_SetValues(
+                    ST_AddBand(
+                        ST_AddBand(
+                            ST_AddBand(
+                                ST_AddBand(ST_MakeEmptyRaster(12, 1, 0, 0, 1), 1, '8BUI', 0, NULL),
+                                2, '8BUI', 0, NULL),
+                            3, '8BUI', 0, NULL),
+                        4, '8BUI', 0, 0),
+                    1, 1, 1, ARRAY[[100, 100, 100, 101, 101, 101, 102, 102, 102, 103, 103, 103]]::double precision[][]),
+                2, 1, 1, ARRAY[[100, 100, 100, 101, 101, 101, 102, 102, 102, 103, 103, 103]]::double precision[][]),
+            3, 1, 1, ARRAY[[100, 100, 100, 101, 101, 101, 102, 102, 102, 103, 103, 103]]::double precision[][]),
+        4, 1, 1, ARRAY[[128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128]]::double precision[][]
+    ) AS r
+), res8 AS (
+    SELECT r, ST_Dequantize(r) AS d FROM rgba8
+)
+SELECT 'rgba8_32bf',
+       ST_BandPixelType(d, 1) = '32BF' AND ST_BandPixelType(d, 4) = '32BF',
+       (SELECT bool_and(ST_Value(d, 1, x, 1) BETWEEN 0 AND 255 AND round(ST_Value(d, 1, x, 1)) = ST_Value(r, 1, x, 1))
+        FROM generate_series(1, 12) x),
+       ST_Value(d, 1, 4, 1) <> 101,
+       (SELECT bool_and(ST_Value(d, 4, x, 1) = 128) FROM generate_series(1, 12) x)
+FROM res8;
+
+WITH rgba16 AS (
+    SELECT ST_SetValues(
+        ST_SetValues(
+            ST_SetValues(
+                ST_SetValues(
+                    ST_AddBand(
+                        ST_AddBand(
+                            ST_AddBand(
+                                ST_AddBand(ST_MakeEmptyRaster(12, 1, 0, 0, 1), 1, '16BUI', 0, NULL),
+                                2, '16BUI', 0, NULL),
+                            3, '16BUI', 0, NULL),
+                        4, '16BUI', 0, 0),
+                    1, 1, 1, ARRAY[[65531, 65531, 65531, 65532, 65532, 65532, 65533, 65533, 65533, 65534, 65534, 65534]]::double precision[][]),
+                2, 1, 1, ARRAY[[65531, 65531, 65531, 65532, 65532, 65532, 65533, 65533, 65533, 65534, 65534, 65534]]::double precision[][]),
+            3, 1, 1, ARRAY[[65531, 65531, 65531, 65532, 65532, 65532, 65533, 65533, 65533, 65534, 65534, 65534]]::double precision[][]),
+        4, 1, 1, ARRAY[[32768, 32768, 32768, 32768, 32768, 32768, 32768, 32768, 32768, 32768, 0, 32768]]::double precision[][]
+    ) AS r
+), res16 AS (
+    SELECT r, ST_Dequantize(r, '32BF') AS d FROM rgba16
+)
+SELECT 'rgba16_32bf',
+       ST_BandPixelType(d, 1) = '32BF' AND ST_BandPixelType(d, 4) = '32BF',
+       (SELECT bool_and(ST_Value(d, 1, x, 1) BETWEEN 0 AND 65535 AND round(ST_Value(d, 1, x, 1)) = ST_Value(r, 1, x, 1))
+        FROM generate_series(1, 12) x),
+       ST_Value(d, 1, 4, 1) <> 65532,
+       ST_Value(d, 4, 11, 1) IS NULL AND ST_BandNoDataValue(d, 4) = 0,
+       (SELECT bool_and(ST_Value(d, 4, x, 1) = 32768) FROM generate_series(1, 12) x WHERE x <> 11)
+FROM res16;
+
+WITH empty_rgba16 AS (
+    SELECT ST_Dequantize(
+        ST_AddBand(
+            ST_AddBand(
+                ST_AddBand(
+                    ST_AddBand(ST_MakeEmptyRaster(0, 0, 0, 0, 1), 1, '16BUI', 0, 65535),
+                    2, '16BUI', 0, 65535),
+                3, '16BUI', 0, 65535),
+            4, '16BUI', 0, 0),
+        '32BF'
+    ) AS d
+)
+SELECT 'empty_rgba16_32bf',
+       ST_NumBands(d),
+       ST_BandPixelType(d, 1) = '32BF' AND ST_BandPixelType(d, 4) = '32BF',
+       ST_BandNoDataValue(d, 1), ST_BandNoDataValue(d, 4)
+FROM empty_rgba16;
+
 -- 7. Error cases
 SELECT ST_Dequantize(ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1), 1, '8BUI', 0, NULL), '8BUI');
 SELECT ST_Dequantize(ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1), 1, '32BF', 0, NULL), '32BF');
@@ -199,6 +275,18 @@ SELECT ST_Dequantize(ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1), 1, '16BSI', 0
 SELECT ST_Dequantize(
     ST_AddBand(ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1), 1, '8BUI', 0, NULL), 2, '8BUI', 0, NULL),
     '16BUI'
+);
+SELECT ST_Dequantize(
+    ST_AddBand(ST_AddBand(ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1), 1, '16BUI', 0, NULL), 2, '16BUI', 0, NULL), 3, '16BUI', 0, NULL),
+    '16BUI'
+);
+SELECT ST_Dequantize(
+    ST_AddBand(ST_AddBand(ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1), 1, '16BSI', 0, NULL), 2, '16BSI', 0, NULL), 3, '16BSI', 0, NULL),
+    '32BF'
+);
+SELECT ST_Dequantize(
+    ST_AddBand(ST_AddBand(ST_AddBand(ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1), 1, '8BUI', 0, NULL), 2, '8BUI', 0, NULL), 3, '8BUI', 0, NULL), 4, '16BUI', 0, NULL),
+    '32BF'
 );
 SELECT ST_Dequantize(
     ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1, -1, 0, 0, 0), 1, '16BSI', 0, NULL),

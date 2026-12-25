@@ -523,6 +523,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Enhancements *
 
+ - GT-1711, [raster] Support 32BF output for 3-band RGB and 4-band RGBA
+          (8BUI and 16BUI) rasters in ST_Dequantize, preserving original
+          code units and copying alpha verbatim (Darafei Praliaskouski)
  - #1260, GT-1575, [topology] Document and test native PostgreSQL
           three-role ACL profiles (reader, reuse-only feature editor, and
           NOINHERIT topology master) for protecting primitive tables

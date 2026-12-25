@@ -2727,7 +2727,7 @@ bool rt_band_elevation_extent(rt_band src,
  * Jacobi passes while preserving exact original-code round-trip intervals and
  * pinning |delta q| >= 2 edges and optional nonzero protect mask cells.
  *
- * @param src : input raster (1 band 8BUI/16BSI/16BUI, or 3/4-band 8BUI RGB/RGBA)
+ * @param src : input raster (1 band 8BUI/16BSI/16BUI, or 3/4-band 8BUI/16BUI RGB/RGBA)
  * @param output_type : target pixel type (PT_32BF or PT_16BUI)
  * @param protect : optional single-band mask raster matching exact grid
  * @return new dequantized raster or NULL on error/interrupt

@@ -197,18 +197,30 @@ _dq_validate_types(const dq_band_view *bands, uint16_t nbands, rt_pixtype output
 
 	if (nbands == 3 || nbands == 4)
 	{
-		if (output_type != PT_16BUI)
+		rt_pixtype in_pt = bands[0].pt;
+
+		if (output_type == PT_32BF)
 		{
-			rterror_func("rt_raster_dequantize",
-				     "Multi-band RGB/RGBA dequantization requires 16BUI output");
-			return false;
-		}
-		for (c = 0; c < nbands; c++)
-		{
-			if (bands[c].pt != PT_8BUI)
+			if (in_pt != PT_8BUI && in_pt != PT_16BUI)
 			{
 				rterror_func("rt_raster_dequantize",
-					     "Multi-band RGB/RGBA dequantization requires all bands to be 8BUI");
+					     "Multi-band RGB/RGBA 32BF output supports only 8BUI or 16BUI input");
+				return false;
+			}
+		}
+		else if (in_pt != PT_8BUI)
+		{
+			rterror_func("rt_raster_dequantize",
+				     "Multi-band RGB/RGBA 16BUI output requires all bands to be 8BUI");
+			return false;
+		}
+		for (c = 1; c < nbands; c++)
+		{
+			if (bands[c].pt != in_pt)
+			{
+				rterror_func(
+				    "rt_raster_dequantize",
+				    "Multi-band RGB/RGBA dequantization requires all bands to share the same pixel type");
 				return false;
 			}
 		}
@@ -216,7 +228,7 @@ _dq_validate_types(const dq_band_view *bands, uint16_t nbands, rt_pixtype output
 		return true;
 	}
 
-	rterror_func("rt_raster_dequantize", "Input raster must have 1 band, or 3 (RGB) / 4 (RGBA) 8BUI bands");
+	rterror_func("rt_raster_dequantize", "Input raster must have 1 band, or 3 (RGB) / 4 (RGBA) bands");
 	return false;
 }
 
@@ -773,16 +785,23 @@ _dq_write_band_32bf(const dq_band_view *src,
 				continue;
 			}
 			qi = _dq_read_q(src, i);
-			fq = (float)qi;
-			fval = (float)((double)qi + (double)r[i] / (double)DQ_SCALE);
-			/* Clamp strictly inside (q - 0.5, q + 0.5) so float32 rounds back to q even near 65535. */
-			hi = fq + 0.5f;
-			lo = fq - 0.5f;
-			if (fval >= hi)
-				fval = nextafterf(hi, fq);
-			else if (fval <= lo)
-				fval = nextafterf(lo, fq);
-			out_data[i] = fval;
+			if (r)
+			{
+				fq = (float)qi;
+				fval = (float)((double)qi + (double)r[i] / (double)DQ_SCALE);
+				/* Clamp inside (q - 0.5, q + 0.5) so float32 rounds back to q near 65535. */
+				hi = fq + 0.5f;
+				lo = fq - 0.5f;
+				if (fval >= hi)
+					fval = nextafterf(hi, fq);
+				else if (fval <= lo)
+					fval = nextafterf(lo, fq);
+				out_data[i] = fval;
+			}
+			else
+			{
+				out_data[i] = (float)qi;
+			}
 		}
 	}
 
@@ -940,7 +959,7 @@ rt_raster_dequantize(rt_raster src, rt_pixtype output_type, rt_raster protect)
 	}
 	if (nbands > 4)
 	{
-		rterror_func("rt_raster_dequantize", "Input raster must have 1 band, or 3 (RGB) / 4 (RGBA) 8BUI bands");
+		rterror_func("rt_raster_dequantize", "Input raster must have 1 band, or 3 (RGB) / 4 (RGBA) bands");
 		return NULL;
 	}
 
@@ -1033,9 +1052,14 @@ rt_raster_dequantize(rt_raster src, rt_pixtype output_type, rt_raster protect)
 			ok = _dq_write_band_16bui(&views[c], width, height, ws.r, out_rast, (int)c);
 	}
 
-	/* Alpha band on 4-band RGBA is scaled by 257 with zero inferred fractional opacity. */
+	/* Alpha band on 4-band RGBA is preserved cleanly with zero inferred fractional opacity. */
 	if (ok && nbands == 4)
-		ok = _dq_write_band_16bui(&views[3], width, height, NULL, out_rast, 3);
+	{
+		if (output_type == PT_32BF)
+			ok = _dq_write_band_32bf(&views[3], width, height, NULL, out_rast, 3);
+		else
+			ok = _dq_write_band_16bui(&views[3], width, height, NULL, out_rast, 3);
+	}
 
 	_dq_workspace_free(&ws);
 	if (!ok)

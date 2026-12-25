@@ -11,9 +11,15 @@ blue_gate_pinned|t
 alpha_nd_barrier|t
 inf_nd_unpinned|t
 f16_subnormal_pinned|t
+rgba8_32bf|t|t|t|t
+rgba16_32bf|t|t|t|t|t
+empty_rgba16_32bf|4|t|65535|0
 ERROR:  ST_Dequantize: pixeltype must be '32BF' or '16BUI'
 ERROR:  rt_raster_dequantize: Single-band 32BF output supports only 8BUI, 16BSI, or 16BUI input
 ERROR:  rt_raster_dequantize: 16BUI output supports only 8BUI input
-ERROR:  rt_raster_dequantize: Input raster must have 1 band, or 3 (RGB) / 4 (RGBA) 8BUI bands
+ERROR:  rt_raster_dequantize: Input raster must have 1 band, or 3 (RGB) / 4 (RGBA) bands
+ERROR:  rt_raster_dequantize: Multi-band RGB/RGBA 16BUI output requires all bands to be 8BUI
+ERROR:  rt_raster_dequantize: Multi-band RGB/RGBA 32BF output supports only 8BUI or 16BUI input
+ERROR:  rt_raster_dequantize: Multi-band RGB/RGBA dequantization requires all bands to share the same pixel type
 ERROR:  rt_raster_dequantize: Protect raster geotransform must exactly match input raster
 ERROR:  rt_raster_dequantize: Protect raster geotransform must exactly match input raster
