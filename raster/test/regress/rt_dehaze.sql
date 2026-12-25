@@ -217,10 +217,108 @@ SELECT 'angstrom_rayleigh_green',
        ST_Value(out_r, 2, 12, 16) > ST_Value(out_r, 3, 12, 16) + 50
 FROM res;
 
+-- Native 32BF/64BF linear-light HDR headroom, NaN/Inf/NODATA, and negative scRGB smoke test
+WITH f32 AS (
+	SELECT ST_SetValue(
+		ST_SetValue(
+			ST_SetValue(
+				ST_SetValue(
+					ST_SetValues(
+						ST_SetValues(
+							ST_SetValues(
+								ST_AddBand(
+									ST_AddBand(
+										ST_AddBand(
+											ST_MakeEmptyRaster(16, 16, 0, 0, 1, -1, 0, 0, 4326),
+											1, '32BF', 0.42, -9999.0
+										),
+										2, '32BF', 0.48, -9999.0
+									),
+									3, '32BF', 0.45, -9999.0
+								),
+								1, 1, 1, array_fill(0.85::double precision, ARRAY[3, 16])
+							),
+							2, 1, 1, array_fill(0.88::double precision, ARRAY[3, 16])
+						),
+						3, 1, 1, array_fill(0.92::double precision, ARRAY[3, 16])
+					),
+					1, 8, 8, 3.5
+				),
+				2, 8, 8, 3.5
+			),
+			3, 8, 8, 3.5
+		),
+		1, 1, 10, 'NaN'::double precision
+	) AS rast
+), f32_sc AS (
+	SELECT ST_SetValue(
+		ST_SetValue(
+			ST_SetValue(
+				ST_SetValue(rast, 1, 2, 10, -0.05),
+				1, 3, 10, -9999.0
+			),
+			2, 3, 10, -9999.0
+		),
+		3, 3, 10, -9999.0
+	) AS rast
+	FROM f32
+), f64 AS (
+	SELECT ST_AddBand(
+		ST_AddBand(
+			ST_AddBand(ST_MakeEmptyRaster(16, 16, 0, 0, 1, -1, 0, 0, 4326), 1, '64BF', 0.45, NULL),
+			2, '64BF', 0.50, NULL
+		),
+		3, '64BF', 0.47, NULL
+	) AS base
+), f64_s AS (
+	SELECT ST_SetValue(
+		ST_SetValue(
+			ST_SetValue(
+				ST_SetValues(
+					ST_SetValues(
+						ST_SetValues(base, 1, 1, 1, array_fill(0.85::double precision, ARRAY[3, 16])),
+						2, 1, 1, array_fill(0.88::double precision, ARRAY[3, 16])
+					),
+					3, 1, 1, array_fill(0.92::double precision, ARRAY[3, 16])
+				),
+				1, 8, 8, 3.5
+			),
+			2, 8, 8, 3.5
+		),
+		3, 8, 8, 3.5
+	) AS rast
+	FROM f64
+), rng AS (
+	SELECT ST_SetValues(
+		ST_AddBand(ST_MakeEmptyRaster(16, 16, 0, 0, 1, -1, 0, 0, 4326), 1, '32BF', 1.0, 0.0),
+		1, 1, 1, (
+			SELECT array_agg(array_fill((y * 100.0)::double precision, ARRAY[16]))
+			FROM generate_series(1, 16) AS y
+		)
+	) AS r
+), res AS (
+	SELECT f32_sc.rast AS in32,
+	       ST_Dehaze(f32_sc.rast, 0.80, 0.15, 5) AS out32,
+	       ST_Dehaze(f32_sc.rast, 0.80, 0.15, 5, rng.r) AS out32_rng,
+	       ST_Dehaze(f64_s.rast, 0.80, 0.15, 5) AS out64
+	FROM f32_sc, f64_s, rng
+)
+SELECT 'float_hdr_32bf_64bf',
+       ST_BandPixelType(out32, 1) = '32BF',
+       ST_BandPixelType(out64, 1) = '64BF',
+       ST_Value(out32, 1, 8, 8) = 3.5,
+       ST_Value(out32_rng, 1, 8, 8) = 3.5,
+       ST_Value(out64, 1, 8, 8) = 3.5,
+       ST_Value(out32, 1, 1, 10) = 'NaN'::double precision,
+       ST_Value(out32, 1, 2, 10)::numeric(6,2) = -0.05,
+       ST_Value(out32, 1, 3, 10) IS NULL,
+       ST_Value(out32, 3, 12, 12) < ST_Value(in32, 3, 12, 12)
+FROM res;
+
 -- Invalid parameter and range_rast validation errors
 SELECT ST_Dehaze(ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1, -1, 0, 0, 0), 1, '8BUI', 100, NULL));
 SELECT ST_Dehaze(
-	ST_AddBand(ST_AddBand(ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1, -1, 0, 0, 0), 1, '32BF', 100, NULL), 2, '32BF', 100, NULL), 3, '32BF', 100, NULL)
+	ST_AddBand(ST_AddBand(ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1, -1, 0, 0, 0), 1, '16BSI', 100, NULL), 2, '16BSI', 100, NULL), 3, '16BSI', 100, NULL)
 );
 SELECT ST_Dehaze(
 	ST_AddBand(ST_AddBand(ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1, -1, 0, 0, 0), 1, '8BUI', 100, NULL), 2, '8BUI', 100, NULL), 3, '8BUI', 100, NULL),

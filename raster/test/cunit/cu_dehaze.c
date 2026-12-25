@@ -357,7 +357,7 @@ test_dehaze_validation(void)
 	CU_ASSERT_PTR_NULL(rt_raster_dehaze(r5, 0.80, 0.15, 15, NULL, 0));
 	cu_free_raster(r5);
 
-	rf = cu_make_dehaze_rast(4, 4, 3, PT_32BF, 0, 0.0);
+	rf = cu_make_dehaze_rast(4, 4, 3, PT_16BSI, 0, 0.0);
 	CU_ASSERT_PTR_NULL(rt_raster_dehaze(rf, 0.80, 0.15, 15, NULL, 0));
 	cu_free_raster(rf);
 
@@ -1398,6 +1398,439 @@ test_dehaze_min_transmission_underflow(void)
 	cu_free_raster(src);
 }
 
+static uint64_t
+cu_fnv1a_raster(rt_raster r)
+{
+	uint64_t h = 14695981039346656037ULL;
+	uint16_t nb = rt_raster_get_num_bands(r);
+	uint32_t w = rt_raster_get_width(r);
+	uint32_t ht = rt_raster_get_height(r);
+
+	for (uint16_t c = 0U; c < nb; c++)
+	{
+		rt_band b = rt_raster_get_band(r, c);
+		const uint8_t *d = (const uint8_t *)rt_band_get_data(b);
+		size_t nbytes = (size_t)w * (size_t)ht * (size_t)rt_pixtype_size(rt_band_get_pixtype(b));
+
+		for (size_t i = 0U; i < nbytes; i++)
+		{
+			h ^= (uint64_t)d[i];
+			h *= 1099511628211ULL;
+		}
+	}
+	return h;
+}
+
+static rt_raster
+cu_make_linear_hazy_scene(uint16_t w,
+			  uint16_t h,
+			  rt_pixtype pt,
+			  double val_scale,
+			  bool add_hdr_highlights,
+			  bool with_alpha,
+			  double *clear_lin_out)
+{
+	const double air[3] = {0.85, 0.88, 0.92};
+	const double t_true = 0.60;
+	rt_raster src = cu_make_dehaze_rast(w, h, with_alpha ? 4 : 3, pt, 0, 0.0);
+
+	for (uint16_t y = 0U; y < h; y++)
+	{
+		for (uint16_t x = 0U; x < w; x++)
+		{
+			size_t idx = (size_t)y * (size_t)w + (size_t)x;
+			double j[3];
+
+			if (y < 6U)
+			{
+				j[0] = air[0];
+				j[1] = air[1];
+				j[2] = air[2];
+			}
+			else if ((x / 8U + y / 8U) % 2U == 0U)
+			{
+				j[0] = 0.08;
+				j[1] = 0.22;
+				j[2] = 0.05;
+			}
+			else
+			{
+				j[0] = 0.25;
+				j[1] = 0.16;
+				j[2] = 0.08;
+			}
+			if (clear_lin_out)
+			{
+				clear_lin_out[idx * 3U + 0U] = j[0];
+				clear_lin_out[idx * 3U + 1U] = j[1];
+				clear_lin_out[idx * 3U + 2U] = j[2];
+			}
+			if (add_hdr_highlights && y == 10U && x == 10U)
+				cu_set_rgb(src, x, y, 3.5 * val_scale, 3.5 * val_scale, 3.5 * val_scale);
+			else if (add_hdr_highlights && y == 18U && x == 18U)
+				cu_set_rgb(src, x, y, 3.5 * val_scale, 0.45 * val_scale, 0.25 * val_scale);
+			else
+				cu_set_rgb(src,
+					   x,
+					   y,
+					   (t_true * j[0] + (1.0 - t_true) * air[0]) * val_scale,
+					   (t_true * j[1] + (1.0 - t_true) * air[1]) * val_scale,
+					   (t_true * j[2] + (1.0 - t_true) * air[2]) * val_scale);
+			if (with_alpha)
+				CU_ASSERT_TRUE(rt_band_set_pixel(
+				    rt_raster_get_band(src, 3), x, y, (double)((x + y) % 256U), NULL));
+		}
+	}
+	return src;
+}
+
+static void
+test_dehaze_float_hdr_and_scale(void)
+{
+	const uint16_t w = 32;
+	const uint16_t h = 32;
+	const rt_pixtype pts[2] = {PT_32BF, PT_64BF};
+	const double scales[3] = {1.0, 255.0, 10000.0};
+	double *clear_lin = malloc((size_t)w * (size_t)h * 3U * sizeof(double));
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(clear_lin);
+	for (uint32_t pi = 0U; pi < 2U; pi++)
+	{
+		rt_pixtype pt = pts[pi];
+		rt_raster src = cu_make_linear_hazy_scene(w, h, pt, 1.0, true, true, clear_lin);
+		rt_raster out = rt_raster_dehaze(src, 0.80, 0.15, 5, NULL, 0);
+		rt_raster outs[3];
+		double mse_before = 0.0, mse_after = 0.0;
+		double r, g, b, a;
+		bool nd = false;
+
+		CU_ASSERT_PTR_NOT_NULL_FATAL(out);
+		CU_ASSERT_EQUAL(rt_band_get_pixtype(rt_raster_get_band(out, 0)), pt);
+		CU_ASSERT_EQUAL(rt_band_get_pixtype(rt_raster_get_band(out, 3)), pt);
+
+		/* Neutral HDR highlight 3.5 preserved verbatim, saturated HDR R > 2.5 unclipped. */
+		cu_get_rgb(out, 10, 10, &r, &g, &b);
+		CU_ASSERT_DOUBLE_EQUAL(r, 3.5, 1e-6);
+		CU_ASSERT_DOUBLE_EQUAL(g, 3.5, 1e-6);
+		CU_ASSERT_DOUBLE_EQUAL(b, 3.5, 1e-6);
+		cu_get_rgb(out, 18, 18, &r, &g, &b);
+		CU_ASSERT_TRUE(r > 2.5);
+		CU_ASSERT_TRUE(isfinite(r) && isfinite(g) && isfinite(b));
+
+		/* Alpha band copied verbatim. */
+		CU_ASSERT_TRUE(rt_band_get_pixel(rt_raster_get_band(out, 3), 18, 18, &a, &nd));
+		CU_ASSERT_DOUBLE_EQUAL(a, 36.0, 0.0);
+
+		for (uint16_t y = 6U; y < h; y++)
+		{
+			for (uint16_t x = 0U; x < w; x++)
+			{
+				size_t idx = (size_t)y * (size_t)w + (size_t)x;
+				double r0, g0, b0, r1, g1, b1;
+
+				if ((y == 10U && x == 10U) || (y == 18U && x == 18U))
+					continue;
+				cu_get_rgb(src, x, y, &r0, &g0, &b0);
+				cu_get_rgb(out, x, y, &r1, &g1, &b1);
+				mse_before += (r0 - clear_lin[idx * 3U]) * (r0 - clear_lin[idx * 3U]) +
+					      (g0 - clear_lin[idx * 3U + 1U]) * (g0 - clear_lin[idx * 3U + 1U]) +
+					      (b0 - clear_lin[idx * 3U + 2U]) * (b0 - clear_lin[idx * 3U + 2U]);
+				mse_after += (r1 - clear_lin[idx * 3U]) * (r1 - clear_lin[idx * 3U]) +
+					     (g1 - clear_lin[idx * 3U + 1U]) * (g1 - clear_lin[idx * 3U + 1U]) +
+					     (b1 - clear_lin[idx * 3U + 2U]) * (b1 - clear_lin[idx * 3U + 2U]);
+			}
+		}
+		CU_ASSERT_TRUE(mse_after < mse_before * 0.5);
+		cu_free_raster(out);
+		cu_free_raster(src);
+
+		/* Scale invariance: [0..1] vs [0..255] vs [0..10000]. */
+		for (uint32_t si = 0U; si < 3U; si++)
+		{
+			rt_raster s_in = cu_make_linear_hazy_scene(w, h, pt, scales[si], false, false, NULL);
+
+			outs[si] = rt_raster_dehaze(s_in, 0.80, 0.15, 5, NULL, 0);
+			CU_ASSERT_PTR_NOT_NULL_FATAL(outs[si]);
+			cu_free_raster(s_in);
+		}
+		{
+			double max_diff_255_10k = 0.0;
+			double max_diff_1_255 = 0.0;
+
+			for (uint16_t y = 0U; y < h; y++)
+			{
+				for (uint16_t x = 0U; x < w; x++)
+				{
+					double v0[3], v1[3], v2[3];
+
+					cu_get_rgb(outs[0], x, y, &v0[0], &v0[1], &v0[2]);
+					cu_get_rgb(outs[1], x, y, &v1[0], &v1[1], &v1[2]);
+					cu_get_rgb(outs[2], x, y, &v2[0], &v2[1], &v2[2]);
+					for (uint32_t c = 0U; c < 3U; c++)
+					{
+						double d12 = fabs(v1[c] / scales[1] - v2[c] / scales[2]);
+						double d01 = fabs(v0[c] - v1[c] / scales[1]);
+
+						if (d12 > max_diff_255_10k)
+							max_diff_255_10k = d12;
+						if (d01 > max_diff_1_255)
+							max_diff_1_255 = d01;
+					}
+				}
+			}
+			CU_ASSERT_TRUE(max_diff_255_10k < 1e-4);
+			CU_ASSERT_TRUE(max_diff_1_255 < 5e-2);
+		}
+		for (uint32_t si = 0U; si < 3U; si++)
+			cu_free_raster(outs[si]);
+	}
+	free(clear_lin);
+}
+
+static void
+test_dehaze_float_range_and_shared_k(void)
+{
+	const uint16_t w = 256;
+	const uint16_t h = 96;
+	const double air[3] = {0.48, 0.65, 0.87};
+	const double k[3] = {1.80, 2.00, 2.20};
+	uint32_t rng_state = 0x51A7B3C1U;
+	rt_raster rgb32 = cu_make_dehaze_rast(w, h, 3, PT_32BF, 0, 0.0);
+	rt_raster rgb64 = cu_make_dehaze_rast(w, h, 3, PT_64BF, 0, 0.0);
+	rt_raster rng_r = cu_make_dehaze_rast(w, h, 1, PT_32BF, 1, -1.0);
+	rt_raster out32, out64, out32_255;
+	rt_raster rgb32_255 = cu_make_dehaze_rast(w, h, 3, PT_32BF, 0, 0.0);
+	double raw_far_b = 0.0, out32_far_b = 0.0, out64_far_b = 0.0;
+	size_t far_cnt = 0U, mag32 = 0U, mag64 = 0U;
+	double r, g, b;
+
+	for (uint16_t y = 0U; y < h; y++)
+	{
+		uint16_t bin = (uint16_t)((uint32_t)y * 24U / (uint32_t)h);
+		double u = 0.20 + (0.78 * (double)bin) / 23.0;
+
+		for (uint16_t x = 0U; x < w; x++)
+		{
+			double j[3], obs[3];
+
+			j[0] = 0.02 + 0.14 * cu_lcg_unit(&rng_state);
+			j[1] = 0.04 + 0.16 * cu_lcg_unit(&rng_state);
+			j[2] = 0.05 + 0.18 * cu_lcg_unit(&rng_state);
+			if (u < 0.36)
+				j[0] += 0.16;
+			else if (u >= 0.90)
+				j[0] += 0.35;
+			for (uint32_t c = 0U; c < 3U; c++)
+			{
+				double tc = exp(-k[c] * u);
+
+				obs[c] = j[c] * tc + air[c] * (1.0 - tc);
+			}
+			if (y == 48U && x == 10U)
+			{
+				obs[0] = 3.5;
+				obs[1] = 0.5;
+				obs[2] = 0.3;
+			}
+			cu_set_rgb(rgb32, x, y, obs[0], obs[1], obs[2]);
+			cu_set_rgb(rgb64, x, y, obs[0], obs[1], obs[2]);
+			cu_set_rgb(rgb32_255, x, y, obs[0] * 255.0, obs[1] * 255.0, obs[2] * 255.0);
+			CU_ASSERT_TRUE(rt_band_set_pixel(rt_raster_get_band(rng_r, 0), x, y, u * 20000.0, NULL));
+		}
+	}
+
+	out32 = rt_raster_dehaze(rgb32, 0.95, 0.15, 15, rng_r, 0);
+	out64 = rt_raster_dehaze(rgb64, 0.95, 0.15, 15, rng_r, 0);
+	out32_255 = rt_raster_dehaze(rgb32_255, 0.95, 0.15, 15, rng_r, 0);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(out32);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(out64);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(out32_255);
+
+	/* Saturated HDR highlight 3.5 preserved unclipped in dh_render_fit. */
+	cu_get_rgb(out32, 10, 48, &r, &g, &b);
+	CU_ASSERT_DOUBLE_EQUAL(r, 3.5, 1e-6);
+	cu_get_rgb(out64, 10, 48, &r, &g, &b);
+	CU_ASSERT_DOUBLE_EQUAL(r, 3.5, 1e-12);
+	cu_get_rgb(out32_255, 10, 48, &r, &g, &b);
+	CU_ASSERT_DOUBLE_EQUAL(r / 255.0, 3.5, 1e-5);
+
+	for (uint16_t y = 0U; y < h; y++)
+	{
+		uint16_t bin = (uint16_t)((uint32_t)y * 24U / (uint32_t)h);
+		double u = 0.20 + (0.78 * (double)bin) / 23.0;
+
+		if (u < 0.72 || u >= 0.90)
+			continue;
+		for (uint16_t x = 0U; x < w; x++)
+		{
+			double rr, rg, rb, r32, g32, b32, r64, g64, b64;
+
+			cu_get_rgb(rgb32, x, y, &rr, &rg, &rb);
+			cu_get_rgb(out32, x, y, &r32, &g32, &b32);
+			cu_get_rgb(out64, x, y, &r64, &g64, &b64);
+			raw_far_b += rb;
+			out32_far_b += b32;
+			out64_far_b += b64;
+			if (r32 > g32 + 0.15 && b32 > g32 + 0.15)
+				mag32++;
+			if (r64 > g64 + 0.15 && b64 > g64 + 0.15)
+				mag64++;
+			far_cnt++;
+		}
+	}
+	CU_ASSERT_TRUE(far_cnt > 0U);
+	CU_ASSERT_TRUE((out32_far_b / (double)far_cnt) < (raw_far_b / (double)far_cnt) - 0.25);
+	CU_ASSERT_TRUE((out64_far_b / (double)far_cnt) < (raw_far_b / (double)far_cnt) - 0.25);
+	CU_ASSERT_TRUE(mag32 * 100U < far_cnt * 2U);
+	CU_ASSERT_TRUE(mag64 * 100U < far_cnt * 2U);
+
+	cu_free_raster(out32_255);
+	cu_free_raster(out64);
+	cu_free_raster(out32);
+	cu_free_raster(rgb32_255);
+	cu_free_raster(rng_r);
+	cu_free_raster(rgb64);
+	cu_free_raster(rgb32);
+}
+
+static void
+test_dehaze_float_specials_and_negative_scrgb(void)
+{
+	const uint16_t w = 16;
+	const uint16_t h = 16;
+	rt_raster src = cu_make_dehaze_rast(w, h, 3, PT_32BF, 1, -9999.0);
+	rt_raster out;
+	rt_raster all_bad;
+	float *rb, *gb, *bb;
+	double r, g, b;
+	bool nd = false;
+
+	cu_add_band(src, PT_16BUI, 0, 0.0);
+	rb = (float *)rt_band_get_data(rt_raster_get_band(src, 0));
+	gb = (float *)rt_band_get_data(rt_raster_get_band(src, 1));
+	bb = (float *)rt_band_get_data(rt_raster_get_band(src, 2));
+	for (uint16_t y = 0U; y < h; y++)
+	{
+		for (uint16_t x = 0U; x < w; x++)
+		{
+			size_t idx = (size_t)y * (size_t)w + (size_t)x;
+
+			if (y < 3U)
+			{
+				rb[idx] = 0.85f;
+				gb[idx] = 0.88f;
+				bb[idx] = 0.92f;
+			}
+			else
+			{
+				rb[idx] = 0.42f;
+				gb[idx] = 0.48f;
+				bb[idx] = 0.45f;
+			}
+			CU_ASSERT_TRUE(rt_band_set_pixel(rt_raster_get_band(src, 3), x, y, (double)(idx * 17U), NULL));
+		}
+	}
+	rb[5U * w + 1U] = NAN;
+	rb[5U * w + 2U] = INFINITY;
+	gb[5U * w + 3U] = -INFINITY;
+	rb[5U * w + 4U] = -9999.0f;
+	gb[5U * w + 4U] = -9999.0f;
+	bb[5U * w + 4U] = -9999.0f;
+	rb[5U * w + 5U] = -0.08f;
+	gb[5U * w + 5U] = 0.40f;
+	bb[5U * w + 5U] = 0.35f;
+
+	out = rt_raster_dehaze(src, 0.80, 0.15, 5, NULL, 0);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(out);
+	CU_ASSERT_EQUAL(rt_band_get_pixtype(rt_raster_get_band(out, 3)), PT_16BUI);
+	CU_ASSERT_EQUAL(memcmp(rt_band_get_data(rt_raster_get_band(src, 3)),
+			       rt_band_get_data(rt_raster_get_band(out, 3)),
+			       (size_t)w * (size_t)h * sizeof(uint16_t)),
+			0);
+	rb = (float *)rt_band_get_data(rt_raster_get_band(out, 0));
+	gb = (float *)rt_band_get_data(rt_raster_get_band(out, 1));
+	bb = (float *)rt_band_get_data(rt_raster_get_band(out, 2));
+	CU_ASSERT_TRUE(isnan(rb[5U * w + 1U]));
+	CU_ASSERT_TRUE(isinf(rb[5U * w + 2U]) && rb[5U * w + 2U] > 0.0f);
+	CU_ASSERT_TRUE(isinf(gb[5U * w + 3U]) && gb[5U * w + 3U] < 0.0f);
+	CU_ASSERT_EQUAL(rb[5U * w + 4U], -9999.0f);
+	CU_ASSERT_TRUE(rt_band_get_pixel(rt_raster_get_band(out, 0), 4, 5, &r, &nd) && nd);
+	CU_ASSERT_DOUBLE_EQUAL(rb[5U * w + 5U], -0.08, 1e-6);
+	CU_ASSERT_TRUE(isfinite(gb[5U * w + 5U]) && isfinite(bb[5U * w + 5U]));
+	cu_free_raster(out);
+
+	/* Interrupt on float path is consumed cleanly. */
+	lwgeom_request_interrupt();
+	CU_ASSERT_PTR_NULL(rt_raster_dehaze(src, 0.80, 0.15, 5, NULL, 0));
+	out = rt_raster_dehaze(src, 0.80, 0.15, 5, NULL, 0);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(out);
+	lwgeom_cancel_interrupt();
+	cu_free_raster(out);
+	cu_free_raster(src);
+
+	/* No positive finite pixels -> returns exact clone safely. */
+	all_bad = cu_make_dehaze_rast(4, 4, 3, PT_64BF, 0, 0.0);
+	cu_set_rgb(all_bad, 0, 0, -0.5, -0.2, 0.0);
+	((double *)rt_band_get_data(rt_raster_get_band(all_bad, 0)))[1] = NAN;
+	((double *)rt_band_get_data(rt_raster_get_band(all_bad, 1)))[2] = INFINITY;
+	out = rt_raster_dehaze(all_bad, 0.80, 0.15, 5, NULL, 0);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(out);
+	cu_get_rgb(out, 0, 0, &r, &g, &b);
+	CU_ASSERT_DOUBLE_EQUAL(r, -0.5, 0.0);
+	CU_ASSERT_DOUBLE_EQUAL(g, -0.2, 0.0);
+	CU_ASSERT_DOUBLE_EQUAL(b, 0.0, 0.0);
+	CU_ASSERT_TRUE(isnan(((double *)rt_band_get_data(rt_raster_get_band(out, 0)))[1]));
+	CU_ASSERT_TRUE(isinf(((double *)rt_band_get_data(rt_raster_get_band(out, 1)))[2]));
+	cu_free_raster(out);
+	cu_free_raster(all_bad);
+}
+
+static void
+test_dehaze_int_bit_identity(void)
+{
+	/* Guard 8BUI and 16BUI outputs against any drift from fcea41322e (!1709). */
+	const uint16_t w = 32;
+	const uint16_t h = 32;
+	rt_raster src8 = cu_make_dehaze_rast(w, h, 3, PT_8BUI, 0, 0.0);
+	rt_raster src16 = cu_make_dehaze_rast(w, h, 3, PT_16BUI, 0, 0.0);
+	rt_raster out8, out16;
+	uint64_t h8, h16;
+
+	for (uint16_t y = 0U; y < h; y++)
+	{
+		for (uint16_t x = 0U; x < w; x++)
+		{
+			double v = (y < 6U) ? 0.90 : (0.35 + 0.005 * (double)((x + y) % 32U));
+
+			cu_set_rgb(src8,
+				   x,
+				   y,
+				   floor((double)cu_lin_to_srgb((float)v) * 255.0 + 0.5),
+				   floor((double)cu_lin_to_srgb((float)(v * 0.98)) * 255.0 + 0.5),
+				   floor((double)cu_lin_to_srgb((float)(v * 1.03)) * 255.0 + 0.5));
+			cu_set_rgb(src16,
+				   x,
+				   y,
+				   floor((double)cu_lin_to_srgb((float)v) * 65535.0 + 0.5),
+				   floor((double)cu_lin_to_srgb((float)(v * 0.98)) * 65535.0 + 0.5),
+				   floor((double)cu_lin_to_srgb((float)(v * 1.03)) * 65535.0 + 0.5));
+		}
+	}
+	out8 = rt_raster_dehaze(src8, 0.80, 0.15, 5, NULL, 0);
+	out16 = rt_raster_dehaze(src16, 0.80, 0.15, 5, NULL, 0);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(out8);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(out16);
+	h8 = cu_fnv1a_raster(out8);
+	h16 = cu_fnv1a_raster(out16);
+	/* Baseline FNV-1a 64-bit hashes recorded verbatim on fcea41322e (!1709). */
+	CU_ASSERT_EQUAL(h8, 0xf23d1345f85cb7bfULL);
+	CU_ASSERT_EQUAL(h16, 0x86c2be96a18a01a2ULL);
+	cu_free_raster(out16);
+	cu_free_raster(out8);
+	cu_free_raster(src16);
+	cu_free_raster(src8);
+}
+
 void dehaze_suite_setup(void);
 void
 dehaze_suite_setup(void)
@@ -1412,4 +1845,8 @@ dehaze_suite_setup(void)
 	PG_ADD_TEST(suite, test_dehaze_range_shared_k_fallback);
 	PG_ADD_TEST(suite, test_dehaze_antibanding_and_depth_edges);
 	PG_ADD_TEST(suite, test_dehaze_min_transmission_underflow);
+	PG_ADD_TEST(suite, test_dehaze_float_hdr_and_scale);
+	PG_ADD_TEST(suite, test_dehaze_float_range_and_shared_k);
+	PG_ADD_TEST(suite, test_dehaze_float_specials_and_negative_scrgb);
+	PG_ADD_TEST(suite, test_dehaze_int_bit_identity);
 }

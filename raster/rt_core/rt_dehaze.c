@@ -75,6 +75,10 @@ typedef struct {
 	const void *src_data[3];
 	bool has_nd[3];
 	double nd_val[3];
+	bool raw_has_nd[3];
+	double raw_nd_val[3];
+	bool is_float;
+	double white_ref, inv_white_ref;
 	float scale, inv_scale;
 	rt_raster dq_rast;
 	const uint16_t *dq_data[3];
@@ -152,11 +156,54 @@ dh_grids_match(rt_raster a, rt_raster b)
 	return true;
 }
 
+static bool
+dh_is_float_pt(rt_pixtype pt)
+{ return pt == PT_32BF || pt == PT_64BF; }
+
+static bool
+dh_norm_nd(rt_pixtype pt, bool raw_has_nd, double raw_nd, bool *has_nd, double *nd_val)
+{
+	*has_nd = raw_has_nd;
+	*nd_val = 0.0;
+	if (!raw_has_nd)
+		return true;
+	if (pt == PT_16BF)
+	{
+		if (!isfinite(raw_nd) || fabs(raw_nd) > (double)POSTGIS_RT_16F_MAX)
+			*has_nd = false;
+		else
+			*nd_val = rt_util_float16_to_float(rt_util_float_to_float16((float)raw_nd));
+	}
+	else if (pt == PT_32BF)
+	{
+		if (!isfinite(raw_nd) || fabs(raw_nd) > (double)FLT_MAX)
+			*has_nd = false;
+		else
+			*nd_val = (double)(float)raw_nd;
+	}
+	else if (pt == PT_64BF)
+	{
+		if (!isfinite(raw_nd))
+			*has_nd = false;
+		else
+			*nd_val = raw_nd;
+	}
+	else if (pt >= PT_END)
+		return false;
+	else
+		*nd_val = raw_nd;
+	return true;
+}
+
 static uint32_t
 dh_read(const void *d, rt_pixtype pt, size_t i)
 {
 	return (pt == PT_8BUI) ? (uint32_t)((const uint8_t *)d)[i] : (uint32_t)((const uint16_t *)d)[i];
 }
+
+static double
+dh_read_f(const void *d, rt_pixtype pt, size_t i)
+{ return (pt == PT_32BF) ? (double)((const float *)d)[i] : ((const double *)d)[i]; }
 
 static void
 dh_write(void *d, rt_pixtype pt, size_t i, uint32_t v)
@@ -165,6 +212,75 @@ dh_write(void *d, rt_pixtype pt, size_t i, uint32_t v)
 		((uint8_t *)d)[i] = (uint8_t)v;
 	else
 		((uint16_t *)d)[i] = (uint16_t)v;
+}
+
+static void
+dh_write_f(void *d, rt_pixtype pt, size_t i, double v)
+{
+	if (pt == PT_32BF)
+		((float *)d)[i] = (float)v;
+	else
+		((double *)d)[i] = v;
+}
+
+static void
+dh_copy_px(void *dst, const void *src, rt_pixtype pt, size_t i)
+{
+	size_t ps = (size_t)rt_pixtype_size(pt);
+
+	memcpy((uint8_t *)dst + i * ps, (const uint8_t *)src + i * ps, ps);
+}
+
+static double
+dh_avoid_nd_f(double v, rt_pixtype pt, bool has_nd, double nd_val)
+{
+	if (pt == PT_32BF)
+	{
+		float fv = (float)v;
+
+		if (has_nd && (double)fv == nd_val)
+		{
+			float nv = (fv < FLT_MAX) ? nextafterf(fv, FLT_MAX) : nextafterf(fv, -FLT_MAX);
+
+			if (isfinite(nv))
+				fv = nv;
+		}
+		return (double)fv;
+	}
+	if (has_nd && v == nd_val)
+	{
+		double nv = (v < DBL_MAX) ? nextafter(v, DBL_MAX) : nextafter(v, -DBL_MAX);
+
+		if (isfinite(nv))
+			return nv;
+	}
+	return v;
+}
+
+static uint32_t
+dh_float_to_bucket16(double v, double inv_white)
+{
+	double x = v * inv_white;
+
+	if (x <= 0.0)
+		return 0U;
+	if (x >= 1.0)
+		return 65535U;
+	return (uint32_t)floor(x * 65535.0 + 0.5);
+}
+
+static bool
+dh_rgb_valid_f(const dehaze_src_t *s, size_t idx, double raw_f[3])
+{
+	bool ok = true;
+
+	for (uint32_t c = 0U; c < 3U; c++)
+	{
+		raw_f[c] = dh_read_f(s->src_data[c], s->pixtype, idx);
+		if (!isfinite(raw_f[c]) || (s->has_nd[c] && raw_f[c] == s->nd_val[c]))
+			ok = false;
+	}
+	return ok;
 }
 
 static uint32_t
@@ -181,6 +297,19 @@ dh_rgb_valid(const dehaze_src_t *s, size_t idx, uint32_t raw[3])
 	bool ok = true;
 	int c;
 
+	if (s->is_float)
+	{
+		double raw_f[3];
+
+		if (!dh_rgb_valid_f(s, idx, raw_f))
+		{
+			raw[0] = raw[1] = raw[2] = 0U;
+			return false;
+		}
+		for (c = 0; c < 3; c++)
+			raw[c] = dh_float_to_bucket16(raw_f[c], s->inv_white_ref);
+		return true;
+	}
 	for (c = 0; c < 3; c++)
 	{
 		raw[c] = dh_read(s->src_data[c], s->pixtype, idx);
@@ -384,32 +513,7 @@ dh_init_range_view(rt_band band, range_view_t *v)
 	if (!v->has_nd)
 		return true;
 	rt_band_get_nodata(band, &nd);
-	if (v->pixtype == PT_16BF)
-	{
-		if (!isfinite(nd) || fabs(nd) > (double)POSTGIS_RT_16F_MAX)
-			v->has_nd = false;
-		else
-			v->nd_val = rt_util_float16_to_float(rt_util_float_to_float16((float)nd));
-	}
-	else if (v->pixtype == PT_32BF)
-	{
-		if (!isfinite(nd) || fabs(nd) > (double)FLT_MAX)
-			v->has_nd = false;
-		else
-			v->nd_val = (double)(float)nd;
-	}
-	else if (v->pixtype == PT_64BF)
-	{
-		if (!isfinite(nd))
-			v->has_nd = false;
-		else
-			v->nd_val = nd;
-	}
-	else if (v->pixtype >= PT_END)
-		return false;
-	else
-		v->nd_val = nd;
-	return true;
+	return dh_norm_nd(v->pixtype, v->has_nd, nd, &v->has_nd, &v->nd_val);
 }
 
 static int
@@ -450,18 +554,34 @@ dh_bin_of(double d, double d98)
 }
 
 static bool
-dh_in_scope(const dehaze_src_t *s, size_t i, int32_t fbin, double d98, double *out_d)
+dh_in_scope(const dehaze_src_t *s, size_t i, int32_t fbin, double d98, double *out_d, bool select_rgb)
 {
-	uint32_t raw[3];
+	if (select_rgb)
+	{
+		double raw_f[3];
+		double mx;
 
-	if (!dh_rgb_valid(s, i, raw) || dh_read_range(&s->rview, i, out_d) != 2)
-		return false;
-	return fbin < 0 || (*out_d <= d98 && !dh_is_highlight(s, raw) && (int32_t)dh_bin_of(*out_d, d98) == fbin);
+		if (!dh_rgb_valid_f(s, i, raw_f))
+			return false;
+		mx = fmax(raw_f[0], fmax(raw_f[1], raw_f[2]));
+		if (!(mx > 0.0))
+			return false;
+		*out_d = mx;
+		return true;
+	}
+	{
+		uint32_t raw[3];
+
+		if (!dh_rgb_valid(s, i, raw) || dh_read_range(&s->rview, i, out_d) != 2)
+			return false;
+		return fbin < 0 ||
+		       (*out_d <= d98 && !dh_is_highlight(s, raw) && (int32_t)dh_bin_of(*out_d, d98) == fbin);
+	}
 }
 
 /* Zero-bit-cast exact O(N) quantile selection via frexp() exponent + 7 radix passes on ldexp(m, 53). */
 static bool
-dh_select_d(const dehaze_src_t *s, uint64_t rank, int32_t fbin, double d98, double *out, bool *intr)
+dh_select_d(const dehaze_src_t *s, uint64_t rank, int32_t fbin, double d98, bool select_rgb, double *out, bool *intr)
 {
 	uint64_t exp_hist[RT_DEHAZE_EXP_BINS], prefix = 0ULL, mask = 0ULL, rem = rank;
 	int te = 0, pass;
@@ -476,7 +596,7 @@ dh_select_d(const dehaze_src_t *s, uint64_t rank, int32_t fbin, double d98, doub
 
 		if ((i & 4095U) == 0U)
 			LW_ON_INTERRUPT(*intr = true; return false);
-		if (!dh_in_scope(s, i, fbin, d98, &d))
+		if (!dh_in_scope(s, i, fbin, d98, &d, select_rgb))
 			continue;
 		(void)frexp(d, &e);
 		ei = e - RT_DEHAZE_EXP_MIN;
@@ -501,7 +621,7 @@ dh_select_d(const dehaze_src_t *s, uint64_t rank, int32_t fbin, double d98, doub
 
 			if ((i & 4095U) == 0U)
 				LW_ON_INTERRUPT(*intr = true; return false);
-			if (!dh_in_scope(s, i, fbin, d98, &d))
+			if (!dh_in_scope(s, i, fbin, d98, &d, select_rgb))
 				continue;
 			m = frexp(d, &e);
 			if (e != te)
@@ -519,6 +639,39 @@ dh_select_d(const dehaze_src_t *s, uint64_t rank, int32_t fbin, double d98, doub
 		mask |= (0xFFULL << sh);
 	}
 	*out = ldexp((double)prefix, te - 53);
+	return true;
+}
+
+static bool
+dh_compute_white_ref(dehaze_src_t *s, bool *has_pos, bool *intr)
+{
+	size_t n_pos = 0U;
+	double p95 = 0.0, p99 = 0.0;
+
+	*has_pos = false;
+	for (size_t i = 0U; i < s->n; i++)
+	{
+		double mx = 0.0;
+
+		if ((i & 4095U) == 0U)
+			LW_ON_INTERRUPT(*intr = true; return false);
+		if (dh_in_scope(s, i, -1, 0.0, &mx, true))
+			n_pos++;
+	}
+	if (n_pos == 0U)
+		return true;
+	*has_pos = true;
+	if (!dh_select_d(s, ((uint64_t)(n_pos - 1U) * 95ULL) / 100ULL, -1, 0.0, true, &p95, intr))
+		return false;
+	if (p95 <= 1.2)
+		s->white_ref = 1.0;
+	else
+	{
+		if (!dh_select_d(s, ((uint64_t)(n_pos - 1U) * 99ULL) / 100ULL, -1, 0.0, true, &p99, intr))
+			return false;
+		s->white_ref = (p99 > 0.0 && isfinite(p99)) ? p99 : 1.0;
+	}
+	s->inv_white_ref = 1.0 / s->white_ref;
 	return true;
 }
 
@@ -584,9 +737,10 @@ dh_prefix_min(const double *pe, const double *ce, const bool *ok, double *oe, ui
 }
 
 static bool
-dh_solve_range(solver_ctx_t *ctx, uint32_t max_int, range_model_t *m, bool *intr)
+dh_solve_range(solver_ctx_t *ctx, uint32_t max_int, bool allow_hdr_air, range_model_t *m, bool *intr)
 {
 	const double phi = 0.6180339887498949;
+	const double a_max = allow_hdr_air ? 2.0 : 1.0;
 	bool in_s[3][RT_DEHAZE_K_CANDS], all_ok = true;
 	uint32_t trend_n = 0U, ord[3] = {RT_DEHAZE_K_CANDS, RT_DEHAZE_K_CANDS, RT_DEHAZE_K_CANDS}, ik, c;
 	double q_floor = (2.0 * ctx->sum_w) / (4.0 * (double)max_int);
@@ -603,7 +757,7 @@ dh_solve_range(solver_ctx_t *ctx, uint32_t max_int, range_model_t *m, bool *intr
 			t[i] = exp(-k * ctx->u[i]);
 		for (c = 0U; c < 3U; c++)
 		{
-			double lo = 0.0, hi = 1.0, x1 = hi - phi, x2 = lo + phi;
+			double lo = 0.0, hi = a_max, x1 = hi - phi * (hi - lo), x2 = lo + phi * (hi - lo);
 			double f1 = dh_eval_ak(ctx, c, t, x1), f2 = dh_eval_ak(ctx, c, t, x2);
 			int st;
 
@@ -619,7 +773,7 @@ dh_solve_range(solver_ctx_t *ctx, uint32_t max_int, range_model_t *m, bool *intr
 
 	for (c = 0U; c < 3U; c++)
 	{
-		double e0 = ctx->err[c][0], emin = e0, thr, alo = 2.0, ahi = -1.0;
+		double e0 = ctx->err[c][0], emin = e0, thr, alo = a_max + 1.0, ahi = -1.0;
 		uint32_t eidx = 0U, klo = RT_DEHAZE_K_CANDS, khi = 0U;
 		bool trend;
 
@@ -640,7 +794,7 @@ dh_solve_range(solver_ctx_t *ctx, uint32_t max_int, range_model_t *m, bool *intr
 			}
 		}
 		if (!(trend && klo <= khi && (khi - klo) <= RT_DEHAZE_K_MAX_W && (ahi - alo) <= RT_DEHAZE_A_MAX_W &&
-		      klo > 0U && khi < RT_DEHAZE_K_CANDS - 1U && alo > 1e-6 && ahi < 1.0 - 1e-6))
+		      klo > 0U && khi < RT_DEHAZE_K_CANDS - 1U && alo > 1e-6 && ahi < a_max - 1e-6))
 			all_ok = false;
 	}
 
@@ -712,7 +866,7 @@ dh_solve_range(solver_ctx_t *ctx, uint32_t max_int, range_model_t *m, bool *intr
 							qmax = ctx->q10[ch][bi];
 					a_floor = qmax / vmax;
 					air_s[ch] = (ctx->air[ch][best_ik] > a_floor) ? ctx->air[ch][best_ik] : a_floor;
-					if (!(air_s[ch] > 1e-6 && air_s[ch] < 1.0 - 1e-6))
+					if (!(air_s[ch] > 1e-6 && air_s[ch] < a_max - 1e-6))
 						air_ok = false;
 				}
 				if (air_ok)
@@ -792,7 +946,7 @@ dh_fit_range(const dehaze_src_t *s, range_model_t *m, bool *has_pos, bool *intr)
 
 		if ((i & 4095U) == 0U)
 			LW_ON_INTERRUPT(*intr = true; return false);
-		if (dh_in_scope(s, i, -1, 0.0, &d))
+		if (dh_in_scope(s, i, -1, 0.0, &d, false))
 			n_pos++;
 	}
 	if (n_pos == 0U)
@@ -800,9 +954,9 @@ dh_fit_range(const dehaze_src_t *s, range_model_t *m, bool *has_pos, bool *intr)
 	*has_pos = true;
 	if (n_pos < (size_t)RT_DEHAZE_MIN_BINS * RT_DEHAZE_MIN_BIN_N)
 		return true;
-	if (!dh_select_d(s, ((uint64_t)(n_pos - 1U) * 98ULL) / 100ULL, -1, 0.0, &d98, intr) ||
-	    !dh_select_d(s, ((uint64_t)(n_pos - 1U) * 10ULL) / 100ULL, -1, 0.0, &d10, intr) ||
-	    !dh_select_d(s, ((uint64_t)(n_pos - 1U) * 90ULL) / 100ULL, -1, 0.0, &d90, intr))
+	if (!dh_select_d(s, ((uint64_t)(n_pos - 1U) * 98ULL) / 100ULL, -1, 0.0, false, &d98, intr) ||
+	    !dh_select_d(s, ((uint64_t)(n_pos - 1U) * 10ULL) / 100ULL, -1, 0.0, false, &d10, intr) ||
+	    !dh_select_d(s, ((uint64_t)(n_pos - 1U) * 90ULL) / 100ULL, -1, 0.0, false, &d90, intr))
 		return false;
 	if (!(d98 > 0.0) || !isfinite(d98))
 		return true;
@@ -890,8 +1044,15 @@ dh_fit_range(const dehaze_src_t *s, range_model_t *m, bool *has_pos, bool *intr)
 				if (dh_bin_ok(h, b)) { if (b < bl) bl = b; bh = b; }
 			if (bl < bh)
 			{
-				if (!dh_select_d(s, (uint64_t)(h->bin_kept[bl] - 1U) / 2ULL, (int32_t)bl, d98, &dl, intr) ||
-				    !dh_select_d(s, (uint64_t)(h->bin_kept[bh] - 1U) / 2ULL, (int32_t)bh, d98, &dh, intr))
+				if (!dh_select_d(s,
+						 (uint64_t)(h->bin_kept[bl] - 1U) / 2ULL,
+						 (int32_t)bl,
+						 d98,
+						 false,
+						 &dl,
+						 intr) ||
+				    !dh_select_d(
+					s, (uint64_t)(h->bin_kept[bh] - 1U) / 2ULL, (int32_t)bh, d98, false, &dh, intr))
 				{
 					rtdealloc(ctx); rtdealloc(h); return false;
 				}
@@ -901,7 +1062,7 @@ dh_fit_range(const dehaze_src_t *s, range_model_t *m, bool *has_pos, bool *intr)
 		if (!span_ok) { rtdealloc(ctx); rtdealloc(h); return true; }
 	}
 
-	if (s->pixtype == PT_16BUI)
+	if (s->pixtype != PT_8BUI)
 	{
 		for (i = 0U; i < s->n; i++)
 		{
@@ -933,14 +1094,17 @@ dh_fit_range(const dehaze_src_t *s, range_model_t *m, bool *has_pos, bool *intr)
 			uint32_t c50 = (s->pixtype == PT_8BUI) ? h->tgt_hi[b][c][1]
 							       : ((h->tgt_hi[b][c][1] << 8) | dh_hist_q(h->rgb_lo[b][c][1], 256U, h->tgt_lo_rank[b][c][1]));
 
-			ctx->q10[c][oi] = dh_srgb_to_lin_d((double)c10 / (double)s->max_int);
-			ctx->q50[c][oi] = dh_srgb_to_lin_d((double)c50 / (double)s->max_int);
+			double q10n = (double)c10 / (double)s->max_int;
+			double q50n = (double)c50 / (double)s->max_int;
+
+			ctx->q10[c][oi] = s->is_float ? q10n : dh_srgb_to_lin_d(q10n);
+			ctx->q50[c][oi] = s->is_float ? q50n : dh_srgb_to_lin_d(q50n);
 		}
 		oi++;
 	}
 	ctx->nbins = oi;
 	rtdealloc(h);
-	ok = dh_solve_range(ctx, s->max_int, m, intr);
+	ok = dh_solve_range(ctx, s->max_int, s->is_float, m, intr);
 	rtdealloc(ctx);
 	return ok;
 }
@@ -1325,7 +1489,7 @@ dh_safeguards(const float obs[3], const float air[3], float drop[3])
 
 	for (c = 0; c < 3; c++)
 	{
-		float lim = (RT_DEHAZE_SHADOW_KEEP * obs[c]) / air[c];
+		float lim = (obs[c] <= 0.0f) ? 0.0f : (RT_DEHAZE_SHADOW_KEEP * obs[c]) / air[c];
 
 		if (drop[c] > lim) drop[c] = lim;
 	}
@@ -1347,7 +1511,7 @@ dh_quant(float lin, float scale, uint32_t max_int, bool has_nd, double nd_val)
 static rt_raster
 dh_create_out(const dehaze_src_t *s, void *dst_data[3])
 {
-	size_t bb = 0U, tot = 0U, ps = (s->pixtype == PT_8BUI) ? 1U : 2U;
+	size_t bb = 0U, tot = 0U, ps = (size_t)rt_pixtype_size(s->pixtype);
 	double gt[6];
 	rt_raster dst;
 	int c;
@@ -1372,11 +1536,17 @@ dh_create_out(const dehaze_src_t *s, void *dst_data[3])
 	for (c = 0; c < 3; c++)
 	{
 		void *mem = rtalloc(bb);
-		rt_band b = mem ? rt_band_new_inline(s->w, s->h, s->pixtype, s->has_nd[c] ? 1 : 0,
-						     s->has_nd[c] ? s->nd_val[c] : 0.0, mem) : NULL;
+		rt_band b = mem ? rt_band_new_inline(s->w,
+						     s->h,
+						     s->pixtype,
+						     s->raw_has_nd[c] ? 1 : 0,
+						     s->raw_has_nd[c] ? s->raw_nd_val[c] : 0.0,
+						     mem)
+				: NULL;
 
 		if (!b) { if (mem) rtdealloc(mem); rt_raster_destroy_with_bands(dst); return NULL; }
-		if (!s->has_nd[c]) b->nodataval = s->nd_val[c];
+		if (!s->raw_has_nd[c])
+			b->nodataval = s->raw_nd_val[c];
 		rt_band_set_ownsdata_flag(b, 1);
 		if (rt_raster_add_band(dst, b, c) < 0)
 		{ rt_band_destroy(b); rt_raster_destroy_with_bands(dst); return NULL; }
@@ -1407,26 +1577,40 @@ dh_render_fit(const dehaze_src_t *s, const range_model_t *m, double strength, do
 		for (x = 0U; x < s->w; x++)
 		{
 			size_t idx = (size_t)y * s->w + x;
-			uint32_t raw[3];
+			uint32_t raw[3] = {0U, 0U, 0U};
+			double raw_f[3] = {0.0, 0.0, 0.0};
 			double d = 0.0, u, ht, f_base, v[3], obs[3], f_ch[3];
+			bool valid;
+			float min_n;
 
-			if (!dh_rgb_valid(s, idx, raw) || dh_read_range(&s->rview, idx, &d) != 2)
+			valid = s->is_float ? dh_rgb_valid_f(s, idx, raw_f) : dh_rgb_valid(s, idx, raw);
+			if (!valid || dh_read_range(&s->rview, idx, &d) != 2)
 			{
-				for (c = 0; c < 3; c++) dh_write(dd[c], s->pixtype, idx, raw[c]);
+				for (c = 0; c < 3; c++)
+					dh_copy_px(dd[c], s->src_data[c], s->pixtype, idx);
 				continue;
 			}
 			u = (d / m->d_scale > 1.0) ? 1.0 : (d / m->d_scale);
-			ht = dh_smoothstep(((float)dh_min3(raw) * s->inv_scale - RT_DEHAZE_HI_KNEE) /
-					   (RT_DEHAZE_HI_WHITE - RT_DEHAZE_HI_KNEE));
+			if (s->is_float)
+			{
+				for (c = 0; c < 3; c++)
+					obs[c] = raw_f[c] * s->inv_white_ref;
+				min_n = (float)fmin(obs[0], fmin(obs[1], obs[2]));
+			}
+			else
+			{
+				for (c = 0; c < 3; c++)
+					obs[c] = s->dq_data[c] ? dh_srgb_to_lin_d((double)s->dq_data[c][idx] / 65535.0)
+							       : dh_srgb_to_lin_d((double)raw[c] / (double)s->max_int);
+				min_n = (float)dh_min3(raw) * s->inv_scale;
+			}
+			ht = dh_smoothstep((min_n - RT_DEHAZE_HI_KNEE) / (RT_DEHAZE_HI_WHITE - RT_DEHAZE_HI_KNEE));
 			f_base = strength * (1.0 - ht);
 			for (c = 0; c < 3; c++)
 			{
 				double vc = -expm1(-m->fit_k[c] * u);
 
 				v[c] = (vc > 0.0) ? vc : 0.0;
-				obs[c] = s->dq_data[c]
-					     ? dh_srgb_to_lin_d((double)s->dq_data[c][idx] / 65535.0)
-					     : dh_srgb_to_lin_d((double)raw[c] / (double)s->max_int);
 				if (v[c] > 0.0)
 				{
 					double lim = (1.0 - min_t) / v[c];
@@ -1455,16 +1639,41 @@ dh_render_fit(const dehaze_src_t *s, const range_model_t *m, double strength, do
 			}
 			if (f_base <= 0.0 || v[2] <= 1e-9)
 			{
-				for (c = 0; c < 3; c++) dh_write(dd[c], s->pixtype, idx, raw[c]);
+				for (c = 0; c < 3; c++)
+					dh_copy_px(dd[c], s->src_data[c], s->pixtype, idx);
 				continue;
 			}
 			for (c = 0; c < 3; c++)
 			{
 				double fv = f_ch[c] * v[c];
-				double rec = (1.0 - fv > 1e-9) ? ((obs[c] - m->fit_air[c] * fv) / (1.0 - fv)) : obs[c];
+				double rec;
 
-				rec = (rec < 0.0) ? 0.0 : ((rec > 1.0) ? 1.0 : rec);
-				dh_write(dd[c], s->pixtype, idx, dh_quant((float)rec, s->scale, s->max_int, s->has_nd[c], s->nd_val[c]));
+				if (s->is_float)
+				{
+					if (fv <= 0.0 || obs[c] < 0.0 || obs[c] > 1.0)
+					{
+						dh_copy_px(dd[c], s->src_data[c], s->pixtype, idx);
+						continue;
+					}
+					rec = (1.0 - fv > 1e-9) ? ((obs[c] - m->fit_air[c] * fv) / (1.0 - fv)) : obs[c];
+					if (rec < 0.0)
+						rec = 0.0;
+					dh_write_f(
+					    dd[c],
+					    s->pixtype,
+					    idx,
+					    dh_avoid_nd_f(rec * s->white_ref, s->pixtype, s->has_nd[c], s->nd_val[c]));
+				}
+				else
+				{
+					rec = (1.0 - fv > 1e-9) ? ((obs[c] - m->fit_air[c] * fv) / (1.0 - fv)) : obs[c];
+					rec = (rec < 0.0) ? 0.0 : ((rec > 1.0) ? 1.0 : rec);
+					dh_write(
+					    dd[c],
+					    s->pixtype,
+					    idx,
+					    dh_quant((float)rec, s->scale, s->max_int, s->has_nd[c], s->nd_val[c]));
+				}
 			}
 		}
 	}
@@ -1495,12 +1704,16 @@ dh_init_src(dehaze_src_t *s, rt_raster src, double strength, double min_t, int32
 		if (!b || rt_band_is_offline(b))
 		{ rterror("rt_raster_dehaze: RGB band %d missing or offline", c + 1); return false; }
 		bpt = rt_band_get_pixtype(b);
-		if ((bpt != PT_8BUI && bpt != PT_16BUI) || (c > 0 && bpt != s->pixtype))
-		{ rterror("rt_raster_dehaze: RGB bands must share 8BUI or 16BUI pixel type"); return false; }
+		if ((bpt != PT_8BUI && bpt != PT_16BUI && !dh_is_float_pt(bpt)) || (c > 0 && bpt != s->pixtype))
+		{
+			rterror("rt_raster_dehaze: RGB bands must share 8BUI, 16BUI, 32BF, or 64BF pixel type");
+			return false;
+		}
 		s->pixtype = bpt;
-		s->has_nd[c] = rt_band_get_hasnodata_flag(b);
+		s->raw_has_nd[c] = rt_band_get_hasnodata_flag(b);
+		s->raw_nd_val[c] = b->nodataval;
+		(void)dh_norm_nd(bpt, s->raw_has_nd[c], s->raw_nd_val[c], &s->has_nd[c], &s->nd_val[c]);
 		if (rt_band_get_isnodata_flag(b)) *any_nd = true;
-		s->nd_val[c] = b->nodataval;
 		s->src_data[c] = rt_band_get_data(b);
 	}
 	if (s->nbands == 4 && !rt_raster_get_band(src, 3))
@@ -1523,8 +1736,11 @@ dh_init_src(dehaze_src_t *s, rt_raster src, double strength, double min_t, int32
 	s->w = rt_raster_get_width(src);
 	s->h = rt_raster_get_height(src);
 	s->max_dim = (s->w > s->h) ? s->w : s->h;
+	s->is_float = dh_is_float_pt(s->pixtype);
 	s->max_int = (s->pixtype == PT_8BUI) ? 255U : 65535U;
 	s->white_thresh = (s->pixtype == PT_8BUI) ? 240U : 61680U;
+	s->white_ref = 1.0;
+	s->inv_white_ref = 1.0;
 	s->scale = (float)s->max_int;
 	s->inv_scale = 1.0f / s->scale;
 	return true;
@@ -1555,6 +1771,15 @@ rt_raster_dehaze(rt_raster src, double strength, double min_transmission, int32_
 		return dh_clone_checked(src);
 	if (!dh_size_mul((size_t)s.w, (size_t)s.h, &s.n))
 	{ rterror("rt_raster_dehaze: Raster dimensions exceed allocation limit"); return NULL; }
+	if (s.is_float)
+	{
+		bool has_pos_rgb = false;
+
+		if (!dh_compute_white_ref(&s, &has_pos_rgb, &intr))
+			return NULL;
+		if (!has_pos_rgb)
+			return dh_clone_checked(src);
+	}
 	memset(&rm, 0, sizeof(rm));
 	rm.mode = RANGE_BLIND;
 	if (s.use_range)
@@ -1566,7 +1791,7 @@ rt_raster_dehaze(rt_raster src, double strength, double min_transmission, int32_
 		if (!has_pos || rm.mode == RANGE_IDENTITY) return dh_clone_checked(src);
 		if (rm.mode == RANGE_FIT)
 		{
-			if (!dh_dequant_8b_raster(&s))
+			if (!s.is_float && !dh_dequant_8b_raster(&s))
 				return NULL;
 			dst = dh_render_fit(&s, &rm, strength, min_transmission);
 			dh_free_dq(&s);
@@ -1575,7 +1800,7 @@ rt_raster_dehaze(rt_raster src, double strength, double min_transmission, int32_
 	}
 
 	LW_ON_INTERRUPT(return NULL);
-	if (!dh_dequant_8b_raster(&s))
+	if (!s.is_float && !dh_dequant_8b_raster(&s))
 		return NULL;
 	if (!dh_alloc_bufs(&bufs, s.n, s.max_dim, radius > 0))
 	{
@@ -1591,18 +1816,52 @@ rt_raster_dehaze(rt_raster src, double strength, double min_transmission, int32_
 			size_t idx = (size_t)y * s.w + x;
 			uint32_t raw[3];
 			double d = 0.0;
-			bool ok = dh_rgb_valid(&s, idx, raw) && (!s.use_range || dh_read_range(&s.rview, idx, &d) == 2);
+			bool ok;
 
-			bufs.valid[idx] = ok ? 1U : 0U;
-			if (!ok) { for (c = 0; c < 3; c++) bufs.lin[c][idx] = 0.0f; bufs.dark_src[idx] = RT_DEHAZE_DARK_SENT_INT; }
+			if (s.is_float)
+			{
+				double raw_f[3];
+
+				ok = dh_rgb_valid_f(&s, idx, raw_f) &&
+				     (!s.use_range || dh_read_range(&s.rview, idx, &d) == 2);
+				bufs.valid[idx] = ok ? 1U : 0U;
+				if (!ok)
+				{
+					for (c = 0; c < 3; c++)
+						bufs.lin[c][idx] = 0.0f;
+					bufs.dark_src[idx] = RT_DEHAZE_DARK_SENT_INT;
+				}
+				else
+				{
+					double min_n = fmin(raw_f[0], fmin(raw_f[1], raw_f[2]));
+
+					for (c = 0; c < 3; c++)
+						bufs.lin[c][idx] = (float)(raw_f[c] * s.inv_white_ref);
+					bufs.dark_src[idx] = (float)dh_float_to_bucket16(min_n, s.inv_white_ref);
+					n_valid++;
+				}
+			}
 			else
 			{
-				for (c = 0; c < 3; c++)
-					bufs.lin[c][idx] = s.dq_data[c]
-							       ? (float)dh_srgb_to_lin_d((double)s.dq_data[c][idx] / 65535.0)
-							       : (float)dh_srgb_to_lin_d((double)raw[c] / 65535.0);
-				bufs.dark_src[idx] = (float)dh_min3(raw);
-				n_valid++;
+				ok = dh_rgb_valid(&s, idx, raw) &&
+				     (!s.use_range || dh_read_range(&s.rview, idx, &d) == 2);
+				bufs.valid[idx] = ok ? 1U : 0U;
+				if (!ok)
+				{
+					for (c = 0; c < 3; c++)
+						bufs.lin[c][idx] = 0.0f;
+					bufs.dark_src[idx] = RT_DEHAZE_DARK_SENT_INT;
+				}
+				else
+				{
+					for (c = 0; c < 3; c++)
+						bufs.lin[c][idx] =
+						    s.dq_data[c]
+							? (float)dh_srgb_to_lin_d((double)s.dq_data[c][idx] / 65535.0)
+							: (float)dh_srgb_to_lin_d((double)raw[c] / 65535.0);
+					bufs.dark_src[idx] = (float)dh_min3(raw);
+					n_valid++;
+				}
 			}
 		}
 	}
@@ -1619,8 +1878,20 @@ rt_raster_dehaze(rt_raster src, double strength, double min_transmission, int32_
 		for (i = 0U; i < s.n; i++)
 		{
 			if ((i & 4095U) == 0U) LW_ON_INTERRUPT(dh_free_bufs(&bufs); return NULL);
-			bufs.guide[i] = bufs.valid[i] ? (RT_DEHAZE_LUMA_R * bufs.lin[0][i] + RT_DEHAZE_LUMA_G * bufs.lin[1][i] +
-							 RT_DEHAZE_LUMA_B * bufs.lin[2][i]) : 0.0f;
+			if (bufs.valid[i])
+			{
+				float g0 = bufs.lin[0][i], g1 = bufs.lin[1][i], g2 = bufs.lin[2][i];
+
+				if (s.is_float)
+				{
+					g0 = (g0 < 0.0f) ? 0.0f : ((g0 > 1.0f) ? 1.0f : g0);
+					g1 = (g1 < 0.0f) ? 0.0f : ((g1 > 1.0f) ? 1.0f : g1);
+					g2 = (g2 < 0.0f) ? 0.0f : ((g2 > 1.0f) ? 1.0f : g2);
+				}
+				bufs.guide[i] = RT_DEHAZE_LUMA_R * g0 + RT_DEHAZE_LUMA_G * g1 + RT_DEHAZE_LUMA_B * g2;
+			}
+			else
+				bufs.guide[i] = 0.0f;
 			bufs.tmp_f[i] = bufs.guide[i] * bufs.guide[i];
 		}
 		if (!dh_box_mean(&bufs, bufs.guide, bufs.mean_i, s.w, s.h, (uint32_t)radius) ||
@@ -1633,8 +1904,15 @@ rt_raster_dehaze(rt_raster src, double strength, double min_transmission, int32_
 
 		for (i = 0U; i < s.n; i++)
 		{
+			float dc;
+
 			if ((i & 4095U) == 0U) LW_ON_INTERRUPT(dh_free_bufs(&bufs); return NULL);
-			bufs.dark_src[i] = bufs.valid[i] ? ((bufs.lin[c][i] * ia > 1.0f) ? 1.0f : bufs.lin[c][i] * ia) : RT_DEHAZE_DARK_SENT;
+			dc = bufs.lin[c][i] * ia;
+			if (dc < 0.0f)
+				dc = 0.0f;
+			else if (dc > 1.0f)
+				dc = 1.0f;
+			bufs.dark_src[i] = bufs.valid[i] ? dc : RT_DEHAZE_DARK_SENT;
 		}
 		if (!dh_dark_ch(&bufs, s.w, s.h, (uint32_t)radius)) { dh_free_bufs(&bufs); return NULL; }
 		for (i = 0U; i < s.n; i++)
@@ -1654,21 +1932,32 @@ rt_raster_dehaze(rt_raster src, double strength, double min_transmission, int32_
 		for (x = 0U; x < s.w; x++)
 		{
 			size_t idx = (size_t)y * s.w + x;
-			uint32_t raw[3];
-			float ht, drop[3], obs[3], clr[3], rec[3], tp = 1.0f, tc, pk = 0.0f, rpk = 0.0f, g, ro;
+			uint32_t raw[3] = {0U, 0U, 0U};
+			float ht, drop[3], obs[3], clr[3], rec[3], tp = 1.0f, tc, pk = 0.0f, rpk = 0.0f, g, ro, min_n;
 
-			for (c = 0; c < 3; c++) raw[c] = dh_read(s.src_data[c], s.pixtype, idx);
 			if (!bufs.valid[idx])
-			{ for (c = 0; c < 3; c++) dh_write(dd[c], s.pixtype, idx, raw[c]); continue; }
+			{
+				for (c = 0; c < 3; c++)
+					dh_copy_px(dd[c], s.src_data[c], s.pixtype, idx);
+				continue;
+			}
+			for (c = 0; c < 3; c++)
+				obs[c] = bufs.lin[c][idx];
+			if (s.is_float)
+				min_n = fminf(obs[0], fminf(obs[1], obs[2]));
+			else
+			{
+				for (c = 0; c < 3; c++)
+					raw[c] = dh_read(s.src_data[c], s.pixtype, idx);
+				min_n = (float)dh_min3(raw) * s.inv_scale;
+			}
 
-			ht = dh_smoothstep(((float)dh_min3(raw) * s.inv_scale - RT_DEHAZE_HI_KNEE) /
-					   (RT_DEHAZE_HI_WHITE - RT_DEHAZE_HI_KNEE));
+			ht = dh_smoothstep((min_n - RT_DEHAZE_HI_KNEE) / (RT_DEHAZE_HI_WHITE - RT_DEHAZE_HI_KNEE));
 			for (c = 0; c < 3; c++)
 			{
 				float d = (float)strength * bufs.dc_smooth[c][idx] * (1.0f - ht);
 
 				drop[c] = (d < 0.0f) ? 0.0f : ((d > max_drop) ? max_drop : d);
-				obs[c] = bufs.lin[c][idx];
 			}
 			dh_safeguards(obs, air, drop);
 			if (rm.mode == RANGE_HYBRID)
@@ -1696,7 +1985,11 @@ rt_raster_dehaze(rt_raster src, double strength, double min_transmission, int32_
 				}
 			}
 			if (drop[2] <= 1e-7f)
-			{ for (c = 0; c < 3; c++) dh_write(dd[c], s.pixtype, idx, raw[c]); continue; }
+			{
+				for (c = 0; c < 3; c++)
+					dh_copy_px(dd[c], s.src_data[c], s.pixtype, idx);
+				continue;
+			}
 			for (c = 0; c < 3; c++)
 			{
 				float t = 1.0f - drop[c];
@@ -1716,7 +2009,31 @@ rt_raster_dehaze(rt_raster src, double strength, double min_transmission, int32_
 			g = rpk / ((pk > 1e-7f) ? pk : 1e-7f);
 			ro = dh_highlight_gain(pk, g) / ((g > 1e-7f) ? g : 1e-7f);
 			for (c = 0; c < 3; c++)
-				dh_write(dd[c], s.pixtype, idx, dh_quant(rec[c] * ro, s.scale, s.max_int, s.has_nd[c], s.nd_val[c]));
+			{
+				if (s.is_float)
+				{
+					if (obs[c] < 0.0f)
+						dh_copy_px(dd[c], s.src_data[c], s.pixtype, idx);
+					else
+					{
+						double val = (double)rec[c] * (double)ro * s.white_ref;
+
+						if (!isfinite(val))
+							dh_copy_px(dd[c], s.src_data[c], s.pixtype, idx);
+						else
+							dh_write_f(
+							    dd[c],
+							    s.pixtype,
+							    idx,
+							    dh_avoid_nd_f(val, s.pixtype, s.has_nd[c], s.nd_val[c]));
+					}
+				}
+				else
+					dh_write(dd[c],
+						 s.pixtype,
+						 idx,
+						 dh_quant(rec[c] * ro, s.scale, s.max_int, s.has_nd[c], s.nd_val[c]));
+			}
 		}
 	}
 	dh_free_bufs(&bufs);

@@ -12575,8 +12575,24 @@ FROM layers;</programlisting>
                     <title>Description</title>
                     <para>
                         Removes additive atmospheric haze veil from a 3-band RGB or 4-band RGBA
-                        raster whose color bands share pixel type <literal>8BUI</literal> or
-                        <literal>16BUI</literal>. Processing runs in linear light. When
+                        raster whose color bands share pixel type <literal>8BUI</literal>,
+                        <literal>16BUI</literal>, <literal>32BF</literal>, or
+                        <literal>64BF</literal>. Processing runs in linear light. Integer
+                        <literal>8BUI</literal> and <literal>16BUI</literal> inputs are
+                        linearized from sRGB; <literal>32BF</literal> and
+                        <literal>64BF</literal> inputs are treated as already linear-light HDR
+                        values (skipping sRGB transfer and internal dequantization), normalized
+                        internally by <literal>white_ref = 1.0</literal> when the 95th
+                        percentile of positive finite pixels is at most <literal>1.2</literal>
+                        or by the 99th percentile otherwise for scale invariance across
+                        <literal>[0..1]</literal>, <literal>[0..255]</literal>, and
+                        <literal>[0..10000]</literal> rasters. HDR highlights above
+                        <literal>1.0</literal> are never clipped at <literal>1.0</literal> and
+                        smoothly taper toward identity above the white knee; non-finite
+                        (<literal>NaN</literal>, <literal>Inf</literal>) and exact-sentinel
+                        <literal>NODATA</literal> pixels are excluded from fitting and preserved
+                        verbatim, while signed negative out-of-gamut scRGB channels are
+                        clamped only during fitting and preserved verbatim in the output. When
                         <varname>range_rast</varname> is omitted or <literal>NULL</literal>,
                         blind mode applies an Ångström-monotonic per-channel dark-channel prior:
                         sRGB samples are linearized, global airlight
