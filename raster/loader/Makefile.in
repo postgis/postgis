@@ -113,7 +113,7 @@ rtloader_video.o: rtloader_video.c rtloader_video.h
 rtloader_jpeg_pocs.o: rtloader_jpeg_pocs.c rtloader_jpeg_pocs.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LIBJPEG_CFLAGS) -c $<
 
-rtloader_hdr.o: rtloader_hdr.c rtloader_hdr.h
+rtloader_hdr.o: rtloader_hdr.c rtloader_hdr.h rtloader_jpeg_pocs.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LIBHEIF_CFLAGS) -c $<
 
 raster2pgsql.o: raster2pgsql.c raster2pgsql_cache.h rtloader_encoding.h rtloader_json.h rtloader_video.h rtloader_jpeg_pocs.h rtloader_hdr.h ../../loader/loader_actions.h

@@ -90,6 +90,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
  * New Features *
 
+ - GT-1710, [raster] Combine JPEG DCT-POCS base decoding with HDR gain-map
+          reconstruction in raster2pgsql when built with libjpeg (falling back
+          to GDAL + ST_Dequantize for --no-jpeg-pocs, HEIC, or without
+          libjpeg) (Darafei Praliaskouski)
  - GT-1708, [raster] Enable DQT-constrained float DCT-POCS decoding (16BUI) by
           default for in-db JPEGs in raster2pgsql when built with libjpeg;
           tune to 6 luma / 16 chroma iterations with a lookup table for

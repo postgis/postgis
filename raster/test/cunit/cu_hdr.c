@@ -29,6 +29,7 @@
 #include "cpl_vsi.h"
 #include "gdal.h"
 #include "../../loader/rtloader_hdr.h"
+#include "../../loader/rtloader_jpeg_pocs.h"
 
 static void
 put_be16(unsigned char *p, uint16_t v)
@@ -1448,6 +1449,247 @@ test_hdr_auto_detect_and_non_hdr_passthrough(void)
 	}
 }
 
+static void
+test_hdr_jpeg_pocs_reconstruct(void)
+{
+	/* Verify continuous float32 base reconstruction and HDR+POCS integration. */
+	float r[4] = {0.0f, 0.5f, 1.0f, 1.0f};
+	float g[4] = {0.0f, 0.5f, 0.0f, 1.0f};
+	float b[4] = {0.0f, 0.5f, 0.0f, 1.0f};
+	unsigned char alpha[4] = {255u, 128u, 255u, 0u};
+	unsigned char gm[4] = {0u, 255u, 0u, 255u};
+	const float *fp[3] = {r, g, b};
+	const unsigned char *gp[1] = {gm};
+	unsigned char dummy_u8[4] = {0u, 0u, 0u, 0u};
+	const unsigned char *up[3] = {dummy_u8, dummy_u8, dummy_u8};
+	rt_hdr_metadata meta;
+	float out_f[16];
+	uint16_t out_u[12];
+	const char *hdr_jpg_path = "../regress/loader/hdr_synthetic.jpg";
+	GDALDatasetH ds_pocs, ds_dq, ds_raw_pocs, ds_raw_gdal;
+
+	rtloader_hdr_metadata_init(&meta);
+	meta.has_gainmap = 1;
+	meta.gain_map_min[0] = meta.gain_map_min[1] = meta.gain_map_min[2] = 0.0;
+	meta.gain_map_max[0] = meta.gain_map_max[1] = meta.gain_map_max[2] = 2.0;
+	meta.gamma[0] = meta.gamma[1] = meta.gamma[2] = 1.0;
+	meta.offset_sdr[0] = meta.offset_sdr[1] = meta.offset_sdr[2] = 0.0;
+	meta.offset_hdr[0] = meta.offset_hdr[1] = meta.offset_hdr[2] = 0.0;
+	meta.hdr_capacity_max = 2.0;
+
+	/* Reject NULL / ambiguous dual-source inputs cleanly. */
+	CU_ASSERT_EQUAL(rtloader_hdr_reconstruct_f32(NULL, NULL, 3, 2, 2, gp, 1, 2, 2, &meta, RT_HDR_32BF, 0, out_f),
+			0);
+	CU_ASSERT_EQUAL(rtloader_hdr_reconstruct_opts(up, NULL, 3, 2, 2, gp, 1, 2, 2, &meta, RT_HDR_32BF, 0, 0, NULL),
+			0);
+
+	/* Continuous float32 base with Display P3 matrix + alpha + headroom > 1.0. */
+	CU_ASSERT_EQUAL(rtloader_hdr_reconstruct_f32(fp, alpha, 3, 2, 2, gp, 1, 2, 2, &meta, RT_HDR_32BF, 1, out_f), 1);
+	CU_ASSERT_DOUBLE_EQUAL(out_f[0], 0.0, 1e-6);
+	CU_ASSERT_DOUBLE_EQUAL(out_f[1], rtloader_hdr_srgb_to_linear(0.5) * 4.0, 1e-5);
+	CU_ASSERT_DOUBLE_EQUAL(out_f[2], 1.2249401, 1e-5);
+	CU_ASSERT_DOUBLE_EQUAL(out_f[6], -0.0420569, 1e-5);
+	CU_ASSERT_DOUBLE_EQUAL(out_f[10], -0.0196376, 1e-5);
+	CU_ASSERT_DOUBLE_EQUAL(out_f[3], 4.0, 1e-5);
+	CU_ASSERT_DOUBLE_EQUAL(out_f[13], 128.0 / 255.0, 1e-6);
+
+	/* 16BUI headroom-normalized output clamps negative out-of-gamut P3 values. */
+	CU_ASSERT_EQUAL(rtloader_hdr_reconstruct_f32(fp, NULL, 3, 2, 2, gp, 1, 2, 2, &meta, RT_HDR_16BUI, 1, out_u), 1);
+	CU_ASSERT_EQUAL(out_u[3], 65535u);
+	CU_ASSERT_EQUAL(out_u[6], 0u);
+	CU_ASSERT_EQUAL(out_u[10], 0u);
+
+	/* End-to-end HDR JPEG open: wrap lossy JpegPocsSample.jpg with gain-map XMP
+	 * in /vsimem/ to verify POCS+HDR diverges from GDAL+ST_Dequantize while
+	 * --hdr-raw stays bit-exact, and verify hdr_synthetic.jpg headroom. */
+	GDALAllRegister();
+	{
+		const char *vsi_lossy = "/vsimem/cu_hdr_pocs_lossy.jpg";
+		const char *xmp_sig = "http://ns.adobe.com/xap/1.0/";
+		const char *gm_xmp =
+		    "<rdf:Description xmlns:hdrgm=\"http://ns.adobe.com/hdr-gain-map/1.0/\" "
+		    "hdrgm:Version=\"1.0\" hdrgm:GainMapMax=\"2.0\" hdrgm:HDRCapacityMax=\"2.0\" "
+		    "hdrgm:OffsetSDR=\"0\" hdrgm:OffsetHDR=\"0\"/>";
+		unsigned char *pri_buf = NULL;
+		unsigned char *combo = NULL;
+		size_t pri_len = 0, gm_total = 0, tot_len = 0, pos = 0;
+		FILE *fp_in;
+		VSILFILE *vfp;
+		char pri_xmp[768];
+		long fsz;
+
+		fp_in = fopen("../regress/loader/JpegPocsSample.jpg", "rb");
+		CU_ASSERT_PTR_NOT_NULL_FATAL(fp_in);
+		CU_ASSERT_EQUAL(fseek(fp_in, 0, SEEK_END), 0);
+		fsz = ftell(fp_in);
+		CU_ASSERT_TRUE(fsz > 2);
+		CU_ASSERT_EQUAL(fseek(fp_in, 0, SEEK_SET), 0);
+		pri_buf = (unsigned char *)malloc((size_t)fsz);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(pri_buf);
+		CU_ASSERT_EQUAL(fread(pri_buf, 1, (size_t)fsz, fp_in), (size_t)fsz);
+		fclose(fp_in);
+		pri_len = (size_t)fsz;
+
+		gm_total = 2u + 4u + 29u + strlen(gm_xmp) + (pri_len - 2u);
+		snprintf(pri_xmp,
+			 sizeof(pri_xmp),
+			 "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF "
+			 "xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">"
+			 "<rdf:Description xmlns:Container=\"http://ns.google.com/photos/1.0/container/\" "
+			 "xmlns:Item=\"http://ns.google.com/photos/1.0/container/item/\" "
+			 "xmlns:hdrgm=\"http://ns.adobe.com/hdr-gain-map/1.0/\" hdrgm:Version=\"1.0\">"
+			 "<Container:Directory><rdf:Seq>"
+			 "<rdf:li><Container:Item Item:Semantic=\"Primary\" Item:Mime=\"image/jpeg\"/></rdf:li>"
+			 "<rdf:li><Container:Item Item:Semantic=\"GainMap\" Item:Mime=\"image/jpeg\" "
+			 "Item:Length=\"%zu\"/></rdf:li>"
+			 "</rdf:Seq></Container:Directory></rdf:Description></rdf:RDF></x:xmpmeta>",
+			 gm_total);
+
+		tot_len = pri_len + 4u + 29u + strlen(pri_xmp) + gm_total;
+		combo = (unsigned char *)malloc(tot_len);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(combo);
+
+		combo[pos++] = 0xFF;
+		combo[pos++] = 0xD8;
+		pos = append_app_seg(combo, pos, 0xE1, xmp_sig, 29, pri_xmp, strlen(pri_xmp));
+		pos = append_bytes(combo, pos, pri_buf + 2, pri_len - 2);
+		combo[pos++] = 0xFF;
+		combo[pos++] = 0xD8;
+		pos = append_app_seg(combo, pos, 0xE1, xmp_sig, 29, gm_xmp, strlen(gm_xmp));
+		pos = append_bytes(combo, pos, pri_buf + 2, pri_len - 2);
+		CU_ASSERT_EQUAL(pos, tot_len);
+		free(pri_buf);
+
+		vfp = VSIFileFromMemBuffer(vsi_lossy, combo, tot_len, FALSE);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(vfp);
+		VSIFCloseL(vfp);
+
+		ds_pocs = rtloader_hdr_open_ex(vsi_lossy, RT_HDR_32BF, 1, 1, 1);
+		ds_dq = rtloader_hdr_open_ex(vsi_lossy, RT_HDR_32BF, 1, 1, 0);
+		ds_raw_pocs = rtloader_hdr_open_ex(vsi_lossy, RT_HDR_32BF, 0, 0, 1);
+		ds_raw_gdal = rtloader_hdr_open_ex(vsi_lossy, RT_HDR_32BF, 0, 0, 0);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(ds_pocs);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(ds_dq);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(ds_raw_pocs);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(ds_raw_gdal);
+
+		{
+			int w = GDALGetRasterXSize(ds_pocs);
+			int h = GDALGetRasterYSize(ds_pocs);
+			size_t n = (size_t)w * (size_t)h;
+			float *buf_pocs = (float *)malloc(n * sizeof(float));
+			float *buf_dq = (float *)malloc(n * sizeof(float));
+			float *buf_rp = (float *)malloc(n * sizeof(float));
+			float *buf_rg = (float *)malloc(n * sizeof(float));
+			float max_pocs = 0.0f;
+			int diffs_pocs_vs_dq = 0;
+			int diffs_raw = 0;
+
+			CU_ASSERT_PTR_NOT_NULL_FATAL(buf_pocs);
+			CU_ASSERT_PTR_NOT_NULL_FATAL(buf_dq);
+			CU_ASSERT_PTR_NOT_NULL_FATAL(buf_rp);
+			CU_ASSERT_PTR_NOT_NULL_FATAL(buf_rg);
+
+			CU_ASSERT_EQUAL(
+			    GDALRasterIO(
+				GDALGetRasterBand(ds_pocs, 1), GF_Read, 0, 0, w, h, buf_pocs, w, h, GDT_Float32, 0, 0),
+			    CE_None);
+			CU_ASSERT_EQUAL(
+			    GDALRasterIO(
+				GDALGetRasterBand(ds_dq, 1), GF_Read, 0, 0, w, h, buf_dq, w, h, GDT_Float32, 0, 0),
+			    CE_None);
+			CU_ASSERT_EQUAL(GDALRasterIO(GDALGetRasterBand(ds_raw_pocs, 1),
+						     GF_Read,
+						     0,
+						     0,
+						     w,
+						     h,
+						     buf_rp,
+						     w,
+						     h,
+						     GDT_Float32,
+						     0,
+						     0),
+					CE_None);
+			CU_ASSERT_EQUAL(GDALRasterIO(GDALGetRasterBand(ds_raw_gdal, 1),
+						     GF_Read,
+						     0,
+						     0,
+						     w,
+						     h,
+						     buf_rg,
+						     w,
+						     h,
+						     GDT_Float32,
+						     0,
+						     0),
+					CE_None);
+
+			for (size_t i = 0; i < n; i++)
+			{
+				if (buf_pocs[i] > max_pocs)
+					max_pocs = buf_pocs[i];
+				if (fabsf(buf_pocs[i] - buf_dq[i]) > 1e-6f)
+					diffs_pocs_vs_dq++;
+				if (buf_rp[i] != buf_rg[i])
+					diffs_raw++;
+			}
+			CU_ASSERT_TRUE(max_pocs > 1.0f);
+			/* --hdr-raw (dequantize=0) must ignore use_jpeg_pocs and stay bit-exact. */
+			CU_ASSERT_EQUAL(diffs_raw, 0);
+			if (rtloader_jpeg_pocs_have_libjpeg())
+			{
+				CU_ASSERT_TRUE(diffs_pocs_vs_dq > 0);
+			}
+			else
+			{
+				CU_ASSERT_EQUAL(diffs_pocs_vs_dq, 0);
+			}
+
+			free(buf_pocs);
+			free(buf_dq);
+			free(buf_rp);
+			free(buf_rg);
+		}
+
+		GDALClose(ds_pocs);
+		GDALClose(ds_dq);
+		GDALClose(ds_raw_pocs);
+		GDALClose(ds_raw_gdal);
+
+		/* 16BUI HDR JPEG via POCS also succeeds cleanly. */
+		ds_pocs = rtloader_hdr_open_ex(vsi_lossy, RT_HDR_16BUI, 1, 1, 1);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(ds_pocs);
+		CU_ASSERT_EQUAL(GDALGetRasterDataType(GDALGetRasterBand(ds_pocs, 1)), GDT_UInt16);
+		GDALClose(ds_pocs);
+
+		VSIUnlink(vsi_lossy);
+		free(combo);
+	}
+
+	/* Also confirm synthetic HDR JPEG fixture preserves headroom > 3.5. */
+	ds_pocs = rtloader_hdr_open_ex(hdr_jpg_path, RT_HDR_32BF, 1, 1, 1);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(ds_pocs);
+	{
+		int w = GDALGetRasterXSize(ds_pocs);
+		int h = GDALGetRasterYSize(ds_pocs);
+		float *buf = (float *)malloc((size_t)w * (size_t)h * sizeof(float));
+		float max_v = 0.0f;
+		CU_ASSERT_PTR_NOT_NULL_FATAL(buf);
+		CU_ASSERT_EQUAL(
+		    GDALRasterIO(GDALGetRasterBand(ds_pocs, 1), GF_Read, 0, 0, w, h, buf, w, h, GDT_Float32, 0, 0),
+		    CE_None);
+		for (size_t i = 0; i < (size_t)w * (size_t)h; i++)
+		{
+			if (buf[i] > max_v)
+				max_v = buf[i];
+		}
+		CU_ASSERT_TRUE(max_v > 3.5f);
+		free(buf);
+	}
+	GDALClose(ds_pocs);
+}
+
 void
 hdr_suite_setup(void)
 {
@@ -1466,4 +1708,5 @@ hdr_suite_setup(void)
 	PG_ADD_TEST(suite, test_hdr_rotate_plane_u8);
 	PG_ADD_TEST(suite, test_hdr_display_p3_icc_and_matrix);
 	PG_ADD_TEST(suite, test_hdr_auto_detect_and_non_hdr_passthrough);
+	PG_ADD_TEST(suite, test_hdr_jpeg_pocs_reconstruct);
 }

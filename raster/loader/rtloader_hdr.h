@@ -146,9 +146,26 @@ int rtloader_hdr_reconstruct_opts(const unsigned char *const *sdr_planes,
 				  int p3_to_srgb,
 				  void *out_buf);
 
+int rtloader_hdr_reconstruct_f32(const float *const *sdr_f32,
+				 const unsigned char *alpha_plane,
+				 uint32_t color_bands,
+				 uint32_t width,
+				 uint32_t height,
+				 const unsigned char *const *gm_planes,
+				 uint32_t gm_bands,
+				 uint32_t gm_width,
+				 uint32_t gm_height,
+				 const rt_hdr_metadata *meta,
+				 rt_hdr_mode mode,
+				 int p3_to_srgb,
+				 void *out_buf);
+
 GDALDatasetH rtloader_hdr_open(const char *path, rt_hdr_mode mode, int dequantize);
 
 GDALDatasetH rtloader_hdr_open_opts(const char *path, rt_hdr_mode mode, int dequantize, int p3_to_srgb);
+
+GDALDatasetH
+rtloader_hdr_open_ex(const char *path, rt_hdr_mode mode, int dequantize, int p3_to_srgb, int use_jpeg_pocs);
 
 #ifdef __cplusplus
 }
