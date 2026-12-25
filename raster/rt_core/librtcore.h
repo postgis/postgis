@@ -2604,6 +2604,19 @@ bool rt_band_elevation_extent(rt_band src,
 			      bool *nodata_1bb);
 
 /**
+ * Reconstruct continuous sub-code values from a quantized integer raster using
+ * deterministic fixed-point geodesic distance initialization and two projected
+ * Jacobi passes while preserving exact original-code round-trip intervals and
+ * pinning |delta q| >= 2 edges and optional nonzero protect mask cells.
+ *
+ * @param src : input raster (1 band 8BUI/16BSI/16BUI, or 3/4-band 8BUI RGB/RGBA)
+ * @param output_type : target pixel type (PT_32BF or PT_16BUI)
+ * @param protect : optional single-band mask raster matching exact grid
+ * @return new dequantized raster or NULL on error/interrupt
+ */
+rt_raster rt_raster_dequantize(rt_raster src, rt_pixtype output_type, rt_raster protect);
+
+/**
  * Compute directional cast-shadow illumination on an elevation band by marching
  * rays along azimuth (degrees clockwise from North) up to max_distance (NULL
  * for full raster diagonal). Output values are in [0, max_bright], with
