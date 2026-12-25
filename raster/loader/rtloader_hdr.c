@@ -1562,11 +1562,11 @@ scan_jpeg_headers(const unsigned char *buf, size_t len, int find_eoi, hdr_jpeg_s
 			unsigned char seq = payload[HDR_ICC_SIG_LEN];
 			unsigned char total = payload[HDR_ICC_SIG_LEN + 1];
 			const unsigned char *chunk = payload + HDR_ICC_SIG_LEN + 2;
-			size_t clen = payload_len - (HDR_ICC_SIG_LEN + 2);
+			size_t chunk_len = payload_len - (HDR_ICC_SIG_LEN + 2);
 			scan->has_icc = 1;
 			if (total == 1u && seq == 1u)
 			{
-				if (rtloader_hdr_icc_is_display_p3(chunk, clen))
+				if (rtloader_hdr_icc_is_display_p3(chunk, chunk_len))
 					scan->icc_is_display_p3 = 1;
 			}
 			else if (total >= 2u && total <= 32u && seq >= 1u && seq <= total && !icc_multi_bad)
@@ -1574,15 +1574,15 @@ scan_jpeg_headers(const unsigned char *buf, size_t len, int find_eoi, hdr_jpeg_s
 				if (icc_total == 0u)
 					icc_total = total;
 				if (icc_total != total || icc_chunks[seq - 1u] != NULL ||
-				    clen > 1048576u - icc_sum)
+				    chunk_len > 1048576u - icc_sum)
 				{
 					icc_multi_bad = 1;
 				}
 				else
 				{
 					icc_chunks[seq - 1u] = chunk;
-					icc_lens[seq - 1u] = clen;
-					icc_sum += clen;
+					icc_lens[seq - 1u] = chunk_len;
+					icc_sum += chunk_len;
 					icc_seen++;
 				}
 			}

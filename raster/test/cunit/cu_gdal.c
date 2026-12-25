@@ -1775,7 +1775,9 @@ test_raster_burn_geom(void)
 		b0 = cu_add_band(rast, PT_8BUI, 1, 0.0);
 		b1 = cu_add_band(rast, PT_8BUI, 1, 255.0);
 		b2 = cu_add_band(rast, PT_8BUI, 0, 0.0);
-		CU_ASSERT_PTR_NOT_NULL_FATAL(b0 && b1 && b2);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(b0);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(b1);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(b2);
 
 		/* Pre-fill b0 with 10, b1 with 20, b2 with 30, except (1,1) in b0 is NODATA (0). */
 		for (int y = 0; y < 4; y++)

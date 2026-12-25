@@ -108,12 +108,12 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           deterministic fixed-point geodesic interpolation and two Jacobi
           passes while preserving exact round-trip intervals and optional
           protected masks (Darafei Praliaskouski)
- - [raster] Import standalone video containers (MP4, MOV, MKV, WebM, AVI, TS)
-          and embedded Motion Photo / sibling Live Photo clips in raster2pgsql
-          with --motion-frames[=N], --frames=N, and --fps=<rate> using optional
-          libavformat/libavcodec/libavutil (configure --with-ffmpeg[=yes|no|auto],
-          auto-rotating by display matrix, emitting <basename>#frame=<n> with
-          -F) (Darafei Praliaskouski)
+ - GT-1704, [raster] Import standalone video containers (MP4, MOV, MKV, WebM,
+          AVI, TS) and embedded Motion Photo / sibling Live Photo clips in
+          raster2pgsql with --motion-frames[=N], --frames=N, and --fps=<rate>
+          using optional libavformat/libavcodec/libavutil (configure
+          --with-ffmpeg[=yes|no|auto], auto-rotating by display matrix,
+          emitting <basename>#frame=<n> with -F) (Darafei Praliaskouski)
  - GT-1713, [raster] Add native 32BF and 64BF linear-light HDR support to
           ST_Dehaze with scale-invariant P95/P99 white_ref, unclipped >1.0
           highlights, NaN/Inf/NODATA/scRGB preservation (Darafei Praliaskouski)
