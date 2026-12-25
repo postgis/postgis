@@ -1144,18 +1144,18 @@ dh_free_bufs(dehaze_bufs_t *b)
 static bool
 dh_alloc_bufs(dehaze_bufs_t *b, size_t n, uint32_t md, bool box)
 {
-	size_t bf = 0U, bd = 0U, bu = 0U, mp = 0U, sd = 0U, sp = 0U, sc = 0U, tot = 0U, tmp = 0U;
+	size_t bf = 0U, bd = 0U, bu32 = 0U, mp = 0U, sd = 0U, sp = 0U, sc = 0U, tot = 0U, tmp = 0U;
 	int c;
 
 	memset(b, 0, sizeof(*b));
 	if (n == 0U || !dh_size_add((size_t)md, 1U, &mp) || !dh_size_mul(n, sizeof(float), &bf) ||
-	    !dh_size_mul(n, sizeof(double), &bd) || !dh_size_mul(n, sizeof(uint32_t), &bu) ||
+	    !dh_size_mul(n, sizeof(double), &bd) || !dh_size_mul(n, sizeof(uint32_t), &bu32) ||
 	    !dh_size_mul((size_t)md, sizeof(uint32_t), &sd) || !dh_size_mul(mp, sizeof(double), &sp) ||
 	    !dh_size_mul(mp, sizeof(uint32_t), &sc) || bd > (size_t)RT_MAX_ALLOC_SIZE ||
 	    !dh_size_mul(bf, 9U, &tmp) || !dh_size_add(tot, tmp, &tot) || !dh_size_add(tot, n, &tot) ||
 	    !dh_size_add(tot, sd, &tot) || !dh_size_add(tot, sp, &tot) || !dh_size_add(tot, sc, &tot) ||
 	    (box && (!dh_size_mul(bf, 5U, &tmp) || !dh_size_add(tot, tmp, &tot) ||
-		     !dh_size_add(tot, bd, &tot) || !dh_size_add(tot, bu, &tot))) ||
+		     !dh_size_add(tot, bd, &tot) || !dh_size_add(tot, bu32, &tot))) ||
 	    tot > (size_t)RT_MAX_ALLOC_SIZE)
 	{
 		rterror("rt_raster_dehaze: Raster dimensions exceed allocation limit");
@@ -1175,7 +1175,7 @@ dh_alloc_bufs(dehaze_bufs_t *b, size_t n, uint32_t md, bool box)
 	{
 		b->guide = rtalloc(bf); b->mean_i = rtalloc(bf); b->mean_ii = rtalloc(bf);
 		b->gf_mean_p = rtalloc(bf); b->gf_mean_ip = rtalloc(bf);
-		b->box_sum = rtalloc(bd); b->box_cnt = rtalloc(bu);
+		b->box_sum = rtalloc(bd); b->box_cnt = rtalloc(bu32);
 		if (!b->guide || !b->mean_i || !b->mean_ii || !b->gf_mean_p || !b->gf_mean_ip || !b->box_sum || !b->box_cnt)
 		{ dh_free_bufs(b); return false; }
 	}

@@ -17,6 +17,7 @@
 #include "../../loader/rtloader_jpeg_pocs.h"
 
 #include "gdal.h"
+#include "cpl_vsi.h"
 
 #include <math.h>
 #include <stdint.h>
@@ -352,8 +353,8 @@ test_jpeg_pocs_grayscale_and_errors(void)
 static void
 test_jpeg_pocs_gdal_fallback(void)
 {
-	const char *u8_path = "/tmp/cu_jpeg_pocs_fallback_u8.tif";
-	const char *cf_path = "/tmp/cu_jpeg_pocs_fallback_cf32.tif";
+	const char *u8_path = "/vsimem/cu_jpeg_pocs_fallback_u8.tif";
+	const char *cf_path = "/vsimem/cu_jpeg_pocs_fallback_cf32.tif";
 	GDALDriverH drv;
 	GDALDatasetH ds;
 	GDALDatasetH opened;
@@ -415,31 +416,29 @@ test_jpeg_pocs_gdal_fallback(void)
 	CU_ASSERT_EQUAL(GDALGetRasterDataType(GDALGetRasterBand(opened, 1)), GDT_CFloat32);
 	GDALClose(opened);
 
-	remove(u8_path);
-	remove(cf_path);
+	VSIUnlink(u8_path);
+	VSIUnlink(cf_path);
 }
 
 static void
 test_jpeg_pocs_auto_jpeg_open(void)
 {
-	const char *jpg_path = "/tmp/cu_jpeg_pocs_auto.jpg";
+	const char *jpg_path = "/vsimem/cu_jpeg_pocs_auto.jpg";
 	const int w = 16;
 	const int h = 16;
 	uint8_t *gray = (uint8_t *)malloc((size_t)w * (size_t)h);
 	uint8_t *jpg = NULL;
 	unsigned long jpg_len = 0;
-	FILE *fp;
+	VSILFILE *fp;
 	GDALDatasetH opened;
 
 	CU_ASSERT_PTR_NOT_NULL_FATAL(gray);
 	for (int i = 0; i < w * h; i++)
 		gray[i] = (uint8_t)i;
 	CU_ASSERT_TRUE_FATAL(encode_test_jpeg(gray, w, h, 1, 60, 1, 1, &jpg, &jpg_len));
-	fp = fopen(jpg_path, "wb");
+	fp = VSIFileFromMemBuffer(jpg_path, jpg, (vsi_l_offset)jpg_len, FALSE);
 	CU_ASSERT_PTR_NOT_NULL_FATAL(fp);
-	CU_ASSERT_EQUAL(fwrite(jpg, 1, (size_t)jpg_len, fp), (size_t)jpg_len);
-	fclose(fp);
-	free(jpg);
+	VSIFCloseL(fp);
 	free(gray);
 
 	GDALAllRegister();
@@ -451,7 +450,8 @@ test_jpeg_pocs_auto_jpeg_open(void)
 	CU_ASSERT_EQUAL(GDALGetRasterYSize(opened), h);
 	GDALClose(opened);
 
-	remove(jpg_path);
+	VSIUnlink(jpg_path);
+	free(jpg);
 }
 
 #else

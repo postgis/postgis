@@ -18427,7 +18427,7 @@ FROM dems;</programlisting>
 
                 <refsection>
                     <title>Examples</title>
-                    <para>Compare <xref linkend="RT_ST_HillShade"/> before and after <function>ST_Dequantize</function> on a gentle 80×60 upland basin crop (1787–1851 m, 108 m pixels) of the <literal>batumi_gebco.tif</literal> DEM with vertical exaggeration (<literal>scale = 0.02</literal>) so 1 m integer staircasing is clearly visible. Dequantization smooths the diagonal banding across the basin floor while preserving sharp ridge and trough edges.</para>
+                    <para>Compare <xref linkend="RT_ST_HillShade"/> before and after <function>ST_Dequantize</function> on a gentle 80×60 upland basin crop (1787–1851 m, 108 m pixels) of the <literal>batumi_gebco.tif</literal> DEM with vertical exaggeration (<literal>scale = 0.02</literal>) so 1 m integer staircasing is clearly visible. Dequantization smooths the diagonal banding across the basin floor while preserving sharp ridge and valley edges.</para>
                     <programlisting language="sql"><![CDATA[
 WITH dem AS MATERIALIZED (
     SELECT ST_Clip(
