@@ -20,9 +20,18 @@
  *
  **********************************************************************/
 
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE 1 /* for vasprintf and explicit_bzero */
+#endif
+#ifndef __STDC_WANT_LIB_EXT1__
+#define __STDC_WANT_LIB_EXT1__ 1
+#endif
 #include "../postgis_config.h"
 
-#define _GNU_SOURCE /* for vasprintf */
+#include <string.h>
+#ifdef HAVE_STRINGS_H
+#include <strings.h>
+#endif
 #include <ctype.h>
 #include <stdio.h>
 
@@ -1457,10 +1466,14 @@ ShpDumperSecureZero(void *ptr, size_t len)
 		return;
 #if defined(_WIN32) && !defined(__CYGWIN__)
 	SecureZeroMemory(ptr, len);
+#elif defined(HAVE_EXPLICIT_BZERO)
+	explicit_bzero(ptr, len);
+#elif defined(HAVE_MEMSET_EXPLICIT)
+	(void)memset_explicit(ptr, 0, len);
+#elif defined(HAVE_MEMSET_S)
+	(void)memset_s(ptr, len, 0, len);
 #else
-	volatile unsigned char *p = (volatile unsigned char *)ptr;
-	while (len--)
-		*p++ = 0;
+#error "pgsql2shp requires SecureZeroMemory, explicit_bzero, memset_s, or memset_explicit to clear passwords"
 #endif
 }
 

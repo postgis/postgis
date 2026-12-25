@@ -3,6 +3,7 @@
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 JOBS=""
 CDB_PATH=""
+CPPCHECK_FLAGS=()
 
 sa_parse_args() {
 	local allow_cdb="$1"
@@ -32,6 +33,22 @@ sa_parse_args() {
 		-j*)
 			JOBS="${1#-j}"
 			shift
+			;;
+		-D* | -I*)
+			[ "${allow_cdb}" = "0" ] || { echo "ERROR: unknown option: $1" >&2; exit 2; }
+			if [ "$1" = "-D" ] || [ "$1" = "-I" ]; then
+				case "${2:-}" in
+				"" | -*)
+					echo "ERROR: $1 requires an argument" >&2
+					exit 2
+					;;
+				esac
+				CPPCHECK_FLAGS+=("$1$2")
+				shift 2
+			else
+				CPPCHECK_FLAGS+=("$1")
+				shift
+			fi
 			;;
 		--cdb)
 			[ "${allow_cdb}" = "1" ] && [ "$#" -ge 2 ] || { echo "ERROR: invalid option: $1" >&2; "${usage_fn}" >&2; exit 2; }

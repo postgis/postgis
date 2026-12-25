@@ -509,6 +509,31 @@ test_ptarray_signed_area(void)
 	ASSERT_DOUBLE_EQUAL_TOLERANCE(area, -4.0, 0.0000001);
 	lwline_free(line);
 
+	/* Closing this open triangle cancels all but one unit of twice the area. */
+	line = lwgeom_as_lwline(lwgeom_from_text("LINESTRING(-10000000000000000 0,0 1,1 1)"));
+	ASSERT_DOUBLE_EQUAL(ptarray_signed_area(line->points), 0.5);
+	CU_ASSERT_EQUAL(ptarray_isccw(line->points), 0);
+	lwline_free(line);
+
+	/* Cancelling products can lie entirely beyond the binary64 range. */
+	line = lwgeom_as_lwline(lwgeom_from_text("LINESTRING(1e308 1e308,-1e308 -1e308,0 0,0 1,1 0,0 0,1e308 1e308)"));
+	ASSERT_DOUBLE_EQUAL(ptarray_signed_area(line->points), 0.5);
+	lwline_free(line);
+
+	/* Round halfway cases 2^53 + 1 and 2^53 + 3 in opposite directions. */
+	line = lwgeom_as_lwline(lwgeom_from_text("LINESTRING(0 0,0 1,18014398509481984 1,2 0,0 0)"));
+	ASSERT_DOUBLE_EQUAL(ptarray_signed_area(line->points), 9007199254740992.0);
+	lwline_free(line);
+	line = lwgeom_as_lwline(lwgeom_from_text("LINESTRING(0 0,0 1,18014398509481984 1,6 0,0 0)"));
+	ASSERT_DOUBLE_EQUAL(ptarray_signed_area(line->points), 9007199254740996.0);
+	lwline_free(line);
+
+	/* A clockwise triangle can be too small for a nonzero double area. */
+	line = lwgeom_as_lwline(lwgeom_from_text("LINESTRING(0 0,0 1e-200,1e-200 0,0 0)"));
+	ASSERT_DOUBLE_EQUAL(ptarray_signed_area(line->points), 0.0);
+	CU_ASSERT_EQUAL(ptarray_isccw(line->points), 0);
+	lwline_free(line);
+
 	/* Preserve small residuals through cancellation in the area sum. */
 	line = lwgeom_as_lwline(lwgeom_from_text("LINESTRING(0 0,10000000000000000 0,1 -1,10000000000000000 -1,0 0)"));
 	area = ptarray_signed_area(line->points);

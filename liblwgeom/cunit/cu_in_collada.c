@@ -9,7 +9,6 @@
  **********************************************************************/
 
 #include <limits.h>
-#include <setjmp.h>
 #include <string.h>
 #include "CUnit/Basic.h"
 #include "liblwgeom_internal.h"
@@ -17,39 +16,9 @@
 
 #ifdef HAVE_LIBXML2
 
-typedef struct {
-	void (*release)(void *);
-	void *arg;
-	jmp_buf env;
-} ColladaUnwindHost;
-
-static ColladaUnwindHost *collada_unwind_host;
-extern lwallocator lwalloc_var;
-static lwallocator collada_saved_alloc;
-
-static void
-collada_set_cleanup(void *userdata, void (*release)(void *), void *arg)
-{
-	ColladaUnwindHost *host = (ColladaUnwindHost *)userdata;
-	host->release = release;
-	host->arg = arg;
-}
-
-static void *
-collada_abort_alloc(size_t size)
-{
-	if (collada_unwind_host && collada_unwind_host->release)
-		longjmp(collada_unwind_host->env, 1);
-	return collada_saved_alloc(size);
-}
-
-static void
-collada_clobber_stack(void)
-{
-	volatile unsigned char junk[512];
-	for (size_t i = 0; i < sizeof(junk); i++)
-		junk[i] = 0xa5;
-}
+static LWGEOM *
+collada_parse_for_unwind(const char *xml, size_t size, lw_xml_set_cleanup_cb set_cleanup, void *userdata)
+{ return lwgeom_from_collada_internal(xml, size, 0, NULL, set_cleanup, userdata); }
 
 static void
 test_collada_unwind_cleanup(void)
@@ -63,28 +32,8 @@ test_collada_unwind_cleanup(void)
 	    "</accessor></technique_common></source>"
 	    "<vertices id=\"v\"><input semantic=\"POSITION\" source=\"#s\"/></vertices>"
 	    "</mesh></geometry></library_geometries></COLLADA>";
-	ColladaUnwindHost host = {0};
 
-	collada_saved_alloc = lwalloc_var;
-	collada_unwind_host = &host;
-	lwgeom_set_handlers(collada_abort_alloc, NULL, NULL, NULL, NULL);
-
-	if (setjmp(host.env) == 0)
-	{
-		(void)lwgeom_from_collada_internal(xml, strlen(xml), 0, NULL, collada_set_cleanup, &host);
-		lwgeom_set_handlers(collada_saved_alloc, NULL, NULL, NULL, NULL);
-		collada_unwind_host = NULL;
-		CU_FAIL("expected unwind during COLLADA parse");
-		return;
-	}
-
-	lwgeom_set_handlers(collada_saved_alloc, NULL, NULL, NULL, NULL);
-	collada_unwind_host = NULL;
-	collada_clobber_stack();
-	CU_ASSERT_PTR_NOT_NULL_FATAL(host.release);
-	CU_ASSERT_PTR_NOT_NULL_FATAL(host.arg);
-	host.release(host.arg);
-	lwfree(host.arg);
+	cu_test_xml_unwind(xml, collada_parse_for_unwind);
 }
 
 static void

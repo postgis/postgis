@@ -181,6 +181,24 @@ AC_CHECK_FUNC(vasprintf, AC_DEFINE([HAVE_VASPRINTF]))
 AC_CHECK_FUNC(asprintf, AC_DEFINE([HAVE_ASPRINTF]))
 AC_FUNC_FSEEKO()
 
+dnl pgsql2shp needs a declared, linkable erase function. Some systems
+dnl declare explicit_bzero in strings.h, and macOS gates memset_s on Annex K.
+AC_CHECK_HEADERS([strings.h])
+m4_foreach_w([wipe_func], [explicit_bzero memset_explicit memset_s], [
+  AC_CHECK_DECL(wipe_func, [AC_CHECK_FUNCS(wipe_func)], [], [[
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE 1
+#endif
+#ifndef __STDC_WANT_LIB_EXT1__
+#define __STDC_WANT_LIB_EXT1__ 1
+#endif
+#include <string.h>
+#ifdef HAVE_STRINGS_H
+#include <strings.h>
+#endif
+  ]])
+])
+
 dnl
 dnl MingW requires use of pwd -W to give proper Windows (not MingW) paths
 dnl for in-place regression tests

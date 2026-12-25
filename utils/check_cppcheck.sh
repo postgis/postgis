@@ -7,9 +7,10 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 usage() {
 	cat <<EOF
-Usage: $(basename "$0") [--repo PATH] [-j JOBS|--jobs JOBS] [--help]
+Usage: $(basename "$0") [--repo PATH] [-j JOBS|--jobs JOBS] [-D NAME[=VALUE]] [-I DIR] [--help]
 
-Run cppcheck static analysis (including the postgis-noGoto and postgis-noStatementMacro addon rules) across PostGIS C sources.
+Run cppcheck static analysis across PostGIS C sources, including addon rules
+for goto, statement macros, volatile, inline assembly and float bit-casts.
 EOF
 }
 
@@ -32,18 +33,29 @@ fi
 
 cd "${REPO_DIR}"
 
+# The addon replays a configuration only for token-pasting macros. Cppcheck
+# includes its -D options in the configuration name, but omits the search path.
+cppflags=(
+	--library="${CFG_DIR}/postgis.cfg" -UWIN32 -U_WIN32
+	-I. -Iliblwgeom -Ilibpgcommon -Ipostgis
+	-Iraster/rt_core -Iraster/rt_pg -Itopology -Isfcgal -Iloader
+	"${CPPCHECK_FLAGS[@]}"
+)
+printf -v POSTGIS_CPPCHECK_FLAGS '%s\n' "${cppflags[@]}"
+export POSTGIS_CPPCHECK_FLAGS
+
+mkdir -p .tmp/cppcheck
 exec cppcheck \
 	-j"${JOBS}" \
 	--quiet \
+	--cppcheck-build-dir=.tmp/cppcheck \
 	--max-configs=12 \
-	--library="${CFG_DIR}/postgis.cfg" \
+	"${cppflags[@]}" \
 	--addon="${CFG_DIR}/postgis.py" \
 	--enable=warning,performance,portability,information \
 	--inline-suppr \
 	--suppressions-list="${CFG_DIR}/suppressions.txt" \
 	--error-exitcode=1 \
-	-UWIN32 \
-	-U_WIN32 \
 	"${pb_defs[@]}" \
 	-i deps \
 	-i liblwgeom/lwin_wkt_lex.c \
@@ -53,6 +65,4 @@ exec cppcheck \
 	-i loader/safileio.c \
 	-i postgis/geobuf.pb-c.c \
 	-i postgis/vector_tile.pb-c.c \
-	-I . -I liblwgeom -I libpgcommon -I postgis \
-	-I raster/rt_core -I raster/rt_pg -I topology -I sfcgal -I loader \
 	liblwgeom libpgcommon postgis raster topology sfcgal loader

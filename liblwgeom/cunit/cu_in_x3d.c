@@ -9,7 +9,6 @@
  **********************************************************************/
 
 #include <limits.h>
-#include <setjmp.h>
 #include <string.h>
 #include "CUnit/Basic.h"
 #include "liblwgeom_internal.h"
@@ -17,66 +16,16 @@
 
 #ifdef HAVE_LIBXML2
 
-typedef struct {
-	void (*release)(void *);
-	void *arg;
-	jmp_buf env;
-} X3dUnwindHost;
-
-static X3dUnwindHost *x3d_unwind_host;
-extern lwallocator lwalloc_var;
-static lwallocator x3d_saved_alloc;
-
-static void
-x3d_set_cleanup(void *userdata, void (*release)(void *), void *arg)
-{
-	X3dUnwindHost *host = (X3dUnwindHost *)userdata;
-	host->release = release;
-	host->arg = arg;
-}
-
-static void *
-x3d_abort_alloc(size_t size)
-{
-	if (x3d_unwind_host && x3d_unwind_host->release)
-		longjmp(x3d_unwind_host->env, 1);
-	return x3d_saved_alloc(size);
-}
-
-static void
-x3d_clobber_stack(void)
-{
-	volatile unsigned char junk[512];
-	for (size_t i = 0; i < sizeof(junk); i++)
-		junk[i] = 0xa5;
-}
+static LWGEOM *
+x3d_parse_for_unwind(const char *xml, size_t size, lw_xml_set_cleanup_cb set_cleanup, void *userdata)
+{ return lwgeom_from_x3d_internal(xml, size, 0, NULL, set_cleanup, userdata); }
 
 static void
 test_x3d_unwind_cleanup(void)
 {
 	const char xml[] = "<Polypoint2D point=\"1 2, 3 4\"/>";
-	X3dUnwindHost host = {0};
 
-	x3d_saved_alloc = lwalloc_var;
-	x3d_unwind_host = &host;
-	lwgeom_set_handlers(x3d_abort_alloc, NULL, NULL, NULL, NULL);
-
-	if (setjmp(host.env) == 0)
-	{
-		(void)lwgeom_from_x3d_internal(xml, strlen(xml), 0, NULL, x3d_set_cleanup, &host);
-		lwgeom_set_handlers(x3d_saved_alloc, NULL, NULL, NULL, NULL);
-		x3d_unwind_host = NULL;
-		CU_FAIL("expected unwind during X3D parse");
-		return;
-	}
-
-	lwgeom_set_handlers(x3d_saved_alloc, NULL, NULL, NULL, NULL);
-	x3d_unwind_host = NULL;
-	x3d_clobber_stack();
-	CU_ASSERT_PTR_NOT_NULL_FATAL(host.release);
-	CU_ASSERT_PTR_NOT_NULL_FATAL(host.arg);
-	host.release(host.arg);
-	lwfree(host.arg);
+	cu_test_xml_unwind(xml, x3d_parse_for_unwind);
 }
 
 static void

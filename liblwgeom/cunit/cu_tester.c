@@ -16,6 +16,10 @@
 #include "cu_tester.h"
 #include "../postgis_config.h"
 
+#ifdef HAVE_LIBXML2
+#include <setjmp.h>
+#endif
+
 char cu_error_msg[MAX_CUNIT_ERROR_LENGTH + 1] = {0};
 
 /* Internal funcs */
@@ -350,6 +354,177 @@ cu_error_msg_reset()
 }
 
 /* Utility functions for testing */
+
+#ifdef HAVE_LIBXML2
+typedef struct {
+	lwallocator saved_alloc;
+	lwreallocator saved_realloc;
+	lwfreeor saved_free;
+	void **allocations;
+	size_t nallocs;
+	size_t cap;
+	void (*release)(void *);
+	void *arg;
+	bool unowned_cleanup_arg;
+	jmp_buf env;
+} CuXmlUnwindHost;
+
+extern lwallocator lwalloc_var;
+extern lwreallocator lwrealloc_var;
+extern lwfreeor lwfree_var;
+
+/* The callback changes this state between setjmp and longjmp. */
+static CuXmlUnwindHost xml_unwind_host;
+
+/* NULL finds an empty slot, growing as needed. A reader may allocate scratch
+ * space between allocating the cleanup state and registering it. */
+static void **
+cu_xml_slot(CuXmlUnwindHost *host, void *ptr)
+{
+	for (size_t i = 0; i < host->nallocs; i++)
+		if (host->allocations[i] == ptr)
+			return &host->allocations[i];
+	return NULL;
+}
+
+static void cu_xml_restore(CuXmlUnwindHost *host);
+static void cu_xml_free_scratch(CuXmlUnwindHost *host);
+
+static void
+cu_xml_record(CuXmlUnwindHost *host, void *ptr)
+{
+	void **slot = cu_xml_slot(host, NULL);
+	if (slot)
+	{
+		*slot = ptr;
+		return;
+	}
+	if (host->nallocs == host->cap)
+	{
+		size_t new_cap = host->cap ? host->cap * 2 : 16;
+		void **grown = host->saved_realloc(host->allocations, new_cap * sizeof(*grown));
+		if (!grown)
+		{
+			cu_xml_restore(host);
+			cu_xml_free_scratch(host);
+			CU_FAIL_FATAL("failed to grow XML unwind allocation tracker");
+		}
+		host->allocations = grown;
+		host->cap = new_cap;
+	}
+	host->allocations[host->nallocs++] = ptr;
+}
+
+static void
+cu_xml_set_cleanup(void *userdata, void (*release)(void *), void *arg)
+{
+	CuXmlUnwindHost *host = userdata;
+
+	if (release && (!arg || !cu_xml_slot(host, arg)))
+	{
+		host->unowned_cleanup_arg = true;
+		return;
+	}
+	host->release = release;
+	host->arg = arg;
+}
+
+static void *
+cu_xml_abort_alloc(size_t size)
+{
+	CuXmlUnwindHost *host = &xml_unwind_host;
+	if (host->release && !host->unowned_cleanup_arg)
+		longjmp(host->env, 1);
+	void *ptr = host->saved_alloc(size);
+	cu_xml_record(host, ptr);
+	return ptr;
+}
+
+static void *
+cu_xml_realloc(void *ptr, size_t size)
+{
+	CuXmlUnwindHost *host = &xml_unwind_host;
+	void **slot = ptr ? cu_xml_slot(host, ptr) : NULL;
+	bool registered = ptr && ptr == host->arg;
+	void *result = host->saved_realloc(ptr, size);
+	if (result || !size)
+	{
+		if (slot)
+			*slot = result;
+		else if (result)
+			cu_xml_record(host, result);
+		if (registered)
+			host->arg = NULL;
+	}
+	return result;
+}
+
+static void
+cu_xml_free(void *ptr)
+{
+	CuXmlUnwindHost *host = &xml_unwind_host;
+	void **slot = ptr ? cu_xml_slot(host, ptr) : NULL;
+	if (slot)
+		*slot = NULL;
+	if (ptr == host->arg)
+		host->arg = NULL;
+	host->saved_free(ptr);
+}
+
+static void
+cu_xml_restore(CuXmlUnwindHost *host)
+{ lwgeom_set_handlers(host->saved_alloc, host->saved_realloc, host->saved_free, NULL, NULL); }
+
+static void
+cu_xml_free_scratch(CuXmlUnwindHost *host)
+{
+	for (size_t i = 0; i < host->nallocs; i++)
+	{
+		if (host->allocations[i])
+			host->saved_free(host->allocations[i]);
+	}
+	host->saved_free(host->allocations);
+	host->allocations = NULL;
+	host->nallocs = 0;
+	host->cap = 0;
+}
+
+void
+cu_test_xml_unwind(const char *xml, cu_xml_parse_fn parse)
+{
+	CuXmlUnwindHost *host = &xml_unwind_host;
+	*host = (CuXmlUnwindHost){.saved_alloc = lwalloc_var, .saved_realloc = lwrealloc_var, .saved_free = lwfree_var};
+	lwgeom_set_handlers(cu_xml_abort_alloc, cu_xml_realloc, cu_xml_free, NULL, NULL);
+
+	if (setjmp(host->env) == 0)
+	{
+		LWGEOM *geom = parse(xml, strlen(xml), cu_xml_set_cleanup, host);
+		cu_xml_restore(host);
+		if (geom)
+			lwgeom_free(geom);
+		host->saved_free(host->allocations);
+		host->allocations = NULL;
+		CU_ASSERT_FALSE_FATAL(host->unowned_cleanup_arg);
+		CU_FAIL("expected unwind during XML parse");
+		return;
+	}
+
+	/* Keep cu_xml_free active while releasing the cleanup object so any
+	 * internal allocations it frees are removed before scratch cleanup. */
+	if (!host->release || !host->arg)
+	{
+		cu_xml_restore(host);
+		cu_xml_free_scratch(host);
+		CU_FAIL_FATAL("expected cleanup callback and arg during XML unwind");
+	}
+	lwgeom_set_handlers(host->saved_alloc, host->saved_realloc, cu_xml_free, NULL, NULL);
+	host->release(host->arg);
+	if (host->arg)
+		lwfree(host->arg);
+	cu_xml_restore(host);
+	cu_xml_free_scratch(host);
+}
+#endif
 
 /* do_transformation_test
  * - reads input_wkt and expected_wkt

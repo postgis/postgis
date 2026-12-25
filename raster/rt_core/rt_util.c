@@ -232,18 +232,8 @@ rt_util_float16_to_float(uint16_t value)
 bool
 rt_util_clamp_nodata(rt_pixtype pixtype, double val, double *out)
 {
-	uint64_t bits;
-
 	if (!out)
 		return false;
-
-	/* Preserve IEEE 754 negative-zero bits even under -fno-signed-zeros. */
-	memcpy(&bits, &val, sizeof(bits));
-	if (bits == UINT64_C(0x8000000000000000) && (pixtype == PT_16BF || pixtype == PT_32BF || pixtype == PT_64BF))
-	{
-		memcpy(out, &bits, sizeof(bits));
-		return true;
-	}
 
 	switch (pixtype)
 	{

@@ -401,6 +401,7 @@ _lwt_BuildEdgeRing(__attribute__((__unused__)) LWT_TOPOLOGY *topo, LWT_ISO_EDGE_
   return ring;
 }
 
+#if defined(FLT_EVAL_METHOD) && FLT_EVAL_METHOD == 0 && !defined(__i386__)
 static inline void
 _lwt_two_sum(double a, double b, double *x, double *y)
 {
@@ -412,19 +413,6 @@ _lwt_two_sum(double a, double b, double *x, double *y)
 	around = a - avirt;
 	*y = around + bround;
 }
-
-#ifndef FP_FAST_FMA
-static inline void
-_lwt_split(double a, double *hi, double *lo)
-{
-	const double splitter = 134217729.0; /* 2^27 + 1 */
-	/* Prevent FMA contraction on targets where FP_CONTRACT defaults on */
-	volatile double c = splitter * a;
-	double abig = c - a;
-	*hi = c - abig;
-	*lo = a - *hi;
-}
-#endif
 
 static inline int
 _lwt_two_prod_safe(double a, double b, double *x, double *y)
@@ -440,19 +428,7 @@ _lwt_two_prod_safe(double a, double b, double *x, double *y)
 	*x = a * b;
 	if (!isfinite(*x) || fabs(*x) < 0x1p-969)
 		return 0;
-#ifdef FP_FAST_FMA
 	*y = fma(a, b, -(*x));
-#else
-	{
-		double ahi, alo, bhi, blo, err1, err2, err3;
-		_lwt_split(a, &ahi, &alo);
-		_lwt_split(b, &bhi, &blo);
-		err1 = *x - (ahi * bhi);
-		err2 = err1 - (alo * bhi);
-		err3 = err2 - (ahi * blo);
-		*y = (alo * blo) - err3;
-	}
-#endif
 	return isfinite(*y);
 }
 
@@ -512,6 +488,7 @@ _lwt_compress_expansion(int elen, const double *e, double *h)
 		h[top++] = Q;
 	return top;
 }
+#endif
 
 static int
 _lwt_edge_ring_is_ccw_mpq(LWT_EDGERING *ring, double *sa_out)
@@ -589,6 +566,7 @@ _lwt_edge_ring_is_ccw_mpq(LWT_EDGERING *ring, double *sa_out)
 	return sgn < 0 ? 1 : 0;
 }
 
+#if defined(FLT_EVAL_METHOD) && FLT_EVAL_METHOD == 0 && !defined(__i386__)
 static int
 _lwt_edge_ring_is_ccw_exact(LWT_EDGERING *ring, double *sa_out)
 {
@@ -699,6 +677,7 @@ _lwt_edge_ring_is_ccw_exact(LWT_EDGERING *ring, double *sa_out)
 	*sa_out = nxt[len - 1] / 2.0;
 	return (nxt[len - 1] < 0.0) ? 1 : 0;
 }
+#endif
 
 /* Return 1 for true, 0 for false */
 static int
@@ -782,7 +761,11 @@ _lwt_EdgeRingIsCCW(LWT_EDGERING *ring)
 		}
 	}
 
+#if !defined(FLT_EVAL_METHOD) || FLT_EVAL_METHOD != 0 || defined(__i386__)
+	isccw = _lwt_edge_ring_is_ccw_mpq(ring, &sa);
+#else
 	isccw = _lwt_edge_ring_is_ccw_exact(ring, &sa);
+#endif
 	LWDEBUGF(2, "_lwt_EdgeRingIsCCW, signed area is %g", sa);
 	return isccw;
 }
