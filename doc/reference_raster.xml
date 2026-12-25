@@ -18929,6 +18929,208 @@ FROM ortho, drape;]]></programlisting>
                 </refsection>
             </refentry>
 
+            <refentry xml:id="RT_ST_Correlate">
+                <refnamediv>
+                    <refname>ST_Correlate</refname>
+                    <refpurpose>Computes masked subpixel normalized cross-correlation between two raster bands.</refpurpose>
+                </refnamediv>
+
+                <refsynopsisdiv>
+                    <funcsynopsis>
+                        <funcprototype>
+                            <funcdef>table(dx double precision, dy double precision, score double precision, overlap_pixels bigint) <function>ST_Correlate</function></funcdef>
+                            <paramdef><type>raster</type> <parameter>rast1</parameter></paramdef>
+                            <paramdef><type>raster</type> <parameter>rast2</parameter></paramdef>
+                            <paramdef choice="opt"><type>integer</type> <parameter>max_shift</parameter><initializer>16</initializer></paramdef>
+                            <paramdef choice="opt"><type>integer</type> <parameter>band1</parameter><initializer>1</initializer></paramdef>
+                            <paramdef choice="opt"><type>integer</type> <parameter>band2</parameter><initializer>1</initializer></paramdef>
+                        </funcprototype>
+                    </funcsynopsis>
+                </refsynopsisdiv>
+
+                <refsection>
+                    <title>Description</title>
+
+                    <para>Computes masked Normalized Cross-Correlation (NCC) in pixel coordinates
+                    (ignoring georeferencing offsets and scales) between reference band
+                    <varname>band1</varname> of <varname>rast1</varname> and moving band
+                    <varname>band2</varname> of <varname>rast2</varname> over integer pixel shifts
+                    in <literal>[-max_shift, +max_shift]</literal> along X and Y.
+                    Pixels marked as NODATA or containing non-finite values (<literal>NaN</literal>,
+                    <literal>Infinity</literal>) are excluded from the correlation and overlap count.</para>
+
+                    <para>A positive returned shift <literal>(dx, dy)</literal> indicates that features
+                    located at pixel <literal>(x, y)</literal> in <varname>rast1</varname> appear at
+                    <literal>(x + dx, y + dy)</literal> in <varname>rast2</varname>.
+                    Around the best interior integer shift, separable 2D parabolic refinement estimates
+                    subpixel <literal>(dx, dy)</literal> offsets and clamps <literal>score</literal> to
+                    <literal>[-1, 1]</literal>. When <varname>max_shift</varname> is <literal>0</literal>,
+                    only the exact zero-shift correlation is evaluated.</para>
+
+                    <para>Returns one row with <literal>NULL</literal> values for <literal>dx</literal>,
+                    <literal>dy</literal>, and <literal>score</literal> alongside the observed
+                    <literal>overlap_pixels</literal> count when either raster is <literal>NULL</literal>
+                    or empty, when valid overlap is fewer than 4 pixels, or when overlapping pixels have
+                    zero variance. Raises an error if <varname>max_shift</varname> is negative or if
+                    <varname>band1</varname> / <varname>band2</varname> is out of range for a non-empty raster.</para>
+
+                    <note>
+                        <para>For multi-sensor, lighting-invariant, or cross-modal registration where raw
+                        intensities differ nonlinearly, correlate edge magnitudes produced by
+                        <literal>ST_EdgeDetect(r, 'Sobel')</literal> instead of raw band values.</para>
+                    </note>
+
+                    <note>
+                        <para>Applying <literal>(dx, dy)</literal> directly with
+                        <xref linkend="RT_ST_SetUpperLeft"/> is valid for sensor-space burst alignment or
+                        already-orthorectified flat-terrain imagery (such as two satellite scenes). For an
+                        oblique camera frame projected onto terrain with <xref linkend="RT_ST_Orthorectify"/>,
+                        a camera position error casts rays onto the wrong elevation and occlusion geometry;
+                        feed <literal>(-dx * scale_x, -dy * scale_y)</literal> back into the camera position
+                        and re-run <xref linkend="RT_ST_Orthorectify"/> onto the DSM instead of shifting the
+                        projected raster.</para>
+                    </note>
+
+                    <para role="availability" conformance="3.8.0">Availability: 3.8.0</para>
+                </refsection>
+
+                <refsection>
+                    <title>Examples</title>
+
+                    <para>Recover a simulated <literal>(-864 m E, -360 m N)</literal> camera GPS drift perpendicular to the coastline on a live <xref linkend="RT_ST_Dehaze"/> + <xref linkend="RT_ST_Orthorectify"/> Batumi airplane-window frame (projected onto <literal>batumi_gebco.tif</literal> at <literal>72 m/px</literal>, with trapezoidal <literal>NODATA</literal> border and occlusion holes) against a gamma-stretched Copernicus Sentinel-2 L2A reference (<literal>72 m/px</literal>) by correlating Sobel edge magnitudes with <function>ST_Correlate</function>, then feed the recovered offset back into the camera position and re-run <xref linkend="RT_ST_Orthorectify"/>.</para>
+                    <programlisting language="sql"><![CDATA[WITH dehazed AS MATERIALIZED (
+    SELECT ST_Dehaze(:visual_fixture_batumi_window_photo) AS rast
+), drifted_cam AS (
+    SELECT ST_SetSRID(ST_MakePoint(733136.898 - 864.0, 4639742.404 - 360.0, 3090.733), 32637) AS pos
+), ortho_drifted AS MATERIALIZED (
+    SELECT ST_Orthorectify(
+        dehazed.rast,
+        :visual_fixture_batumi_gebco,
+        drifted_cam.pos,
+        342.84, -27.2644, 2253.1837, -3.8429,
+        80.0, 72.0, 'bilinear', 1, true, false
+    ) AS r
+    FROM dehazed, drifted_cam
+), ref AS MATERIALIZED (
+    SELECT ST_MapAlgebra(
+        ARRAY[ST_Clip(:visual_fixture_batumi_sentinel2_rgb,
+                      ST_Expand(ST_Envelope(o.r), 20 * 72), true)],
+        '8BUI',
+        ARRAY[
+            'CASE WHEN [rast1.1] IS NOT NULL THEN GREATEST(1, LEAST(255, round(power([rast1.1] / 255.0, 0.58) * 255))) ELSE NULL END',
+            'CASE WHEN [rast1.2] IS NOT NULL THEN GREATEST(1, LEAST(255, round(power([rast1.2] / 255.0, 0.58) * 255))) ELSE NULL END',
+            'CASE WHEN [rast1.3] IS NOT NULL THEN GREATEST(1, LEAST(255, round(power([rast1.3] / 255.0, 0.58) * 255))) ELSE NULL END'
+        ],
+        ARRAY[0]
+    ) AS r
+    FROM ortho_drifted o
+), canvas_empty AS MATERIALIZED (
+    SELECT ST_AddBand(
+        ST_MakeEmptyRaster(ref.r),
+        ARRAY[ROW(1,'8BUI',0,0), ROW(2,'8BUI',0,0), ROW(3,'8BUI',0,0)]::addbandarg[]
+    ) AS r
+    FROM ref
+), drifted_on_ref AS MATERIALIZED (
+    SELECT ST_Clip(
+        (SELECT ST_Composite(x.r, 'over' ORDER BY x.z)
+         FROM (SELECT 1 AS z, r FROM canvas_empty UNION ALL SELECT 2, r FROM ortho_drifted) x),
+        ST_Envelope(ref.r), true
+    ) AS r
+    FROM ref
+), corr AS MATERIALIZED (
+    SELECT c.dx, c.dy, c.score, c.overlap_pixels
+    FROM ref, drifted_on_ref,
+         LATERAL ST_Correlate(
+             ST_EdgeDetect(ST_Band(ref.r, 1), 'Sobel'),
+             ST_EdgeDetect(ST_Band(drifted_on_ref.r, 1), 'Sobel'),
+             20
+         ) AS c
+), aligned AS MATERIALIZED (
+    SELECT ST_Orthorectify(
+        dehazed.rast,
+        :visual_fixture_batumi_gebco,
+        ST_SetSRID(ST_MakePoint(
+            ST_X(drifted_cam.pos) - c.dx * ST_ScaleX(ref.r),
+            ST_Y(drifted_cam.pos) - c.dy * ST_ScaleY(ref.r),
+            ST_Z(drifted_cam.pos)
+        ), 32637),
+        342.84, -27.2644, 2253.1837, -3.8429,
+        80.0, 72.0, 'bilinear', 1, true, false
+    ) AS r
+    FROM dehazed, drifted_cam, ref, corr c
+)
+SELECT ST_AsPNG((SELECT ST_Composite(x.r, 'over' ORDER BY x.z)
+                 FROM (SELECT 1 AS z, r FROM ref UNION ALL SELECT 2, r FROM ortho_drifted) x)) AS "Before (camera GPS -864 m E, -360 m N)",
+       ST_AsPNG((SELECT ST_Composite(x.r, 'over' ORDER BY x.z)
+                 FROM (SELECT 1 AS z, r FROM ref UNION ALL SELECT 2, r FROM aligned) x)) AS "Re-orthorectified after ST_Correlate";]]></programlisting>
+                    <screen xml:id="visual-st-correlate-batumi" role="visual-primary">PNG image, 182 x 299 pixels | PNG image, 182 x 299 pixels</screen>
+
+                    <para>Inspect the recovered subpixel shift, correlation score, and valid overlap count for the same drifted Batumi camera.</para>
+                    <programlisting language="sql"><![CDATA[WITH dehazed AS MATERIALIZED (
+    SELECT ST_Dehaze(:visual_fixture_batumi_window_photo) AS rast
+), ortho_drifted AS MATERIALIZED (
+    SELECT ST_Orthorectify(
+        dehazed.rast,
+        :visual_fixture_batumi_gebco,
+        ST_SetSRID(ST_MakePoint(733136.898 - 864.0, 4639742.404 - 360.0, 3090.733), 32637),
+        342.84, -27.2644, 2253.1837, -3.8429,
+        80.0, 72.0, 'bilinear', 1, true, false
+    ) AS r
+    FROM dehazed
+), ref AS MATERIALIZED (
+    SELECT ST_MapAlgebra(
+        ARRAY[ST_Clip(:visual_fixture_batumi_sentinel2_rgb,
+                      ST_Expand(ST_Envelope(o.r), 20 * 72), true)],
+        '8BUI',
+        ARRAY[
+            'CASE WHEN [rast1.1] IS NOT NULL THEN GREATEST(1, LEAST(255, round(power([rast1.1] / 255.0, 0.58) * 255))) ELSE NULL END',
+            'CASE WHEN [rast1.2] IS NOT NULL THEN GREATEST(1, LEAST(255, round(power([rast1.2] / 255.0, 0.58) * 255))) ELSE NULL END',
+            'CASE WHEN [rast1.3] IS NOT NULL THEN GREATEST(1, LEAST(255, round(power([rast1.3] / 255.0, 0.58) * 255))) ELSE NULL END'
+        ],
+        ARRAY[0]
+    ) AS r
+    FROM ortho_drifted o
+), canvas_empty AS MATERIALIZED (
+    SELECT ST_AddBand(
+        ST_MakeEmptyRaster(ref.r),
+        ARRAY[ROW(1,'8BUI',0,0), ROW(2,'8BUI',0,0), ROW(3,'8BUI',0,0)]::addbandarg[]
+    ) AS r
+    FROM ref
+), drifted_on_ref AS MATERIALIZED (
+    SELECT ST_Clip(
+        (SELECT ST_Composite(x.r, 'over' ORDER BY x.z)
+         FROM (SELECT 1 AS z, r FROM canvas_empty UNION ALL SELECT 2, r FROM ortho_drifted) x),
+        ST_Envelope(ref.r), true
+    ) AS r
+    FROM ref
+)
+SELECT round(c.dx::numeric, 2) AS dx,
+       round(c.dy::numeric, 2) AS dy,
+       round(c.score::numeric, 4) AS score,
+       c.overlap_pixels
+FROM ref, drifted_on_ref,
+     LATERAL ST_Correlate(
+         ST_EdgeDetect(ST_Band(ref.r, 1), 'Sobel'),
+         ST_EdgeDetect(ST_Band(drifted_on_ref.r, 1), 'Sobel'),
+         20
+     ) AS c;]]></programlisting>
+<screen role="text-primary">   dx   |  dy  | score  | overlap_pixels
+--------+------+--------+----------------
+ -11.85 | 5.07 | 0.5187 |          18812
+(1 row)</screen>
+                </refsection>
+
+                <refsection>
+                    <title>See Also</title>
+                    <para>
+                        <xref linkend="RT_ST_EdgeDetect"/>,
+                        <xref linkend="RT_ST_Orthorectify"/>,
+                        <xref linkend="RT_ST_SameAlignment"/>,
+                        <xref linkend="RT_ST_MapAlgebra"/>
+                    </para>
+                </refsection>
+            </refentry>
+
             <refentry xml:id="RT_ST_Sharpen">
                 <refnamediv>
                     <refname>ST_Sharpen</refname>

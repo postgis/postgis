@@ -1,0 +1,18 @@
+int_shift|3.000000|-2.000000|1.000000|306
+int_shift_rev|-3.000000|2.000000|1.000000|306
+subpixel|t|t|t|576
+zero_shift|0|0|-1.000000|144
+masked|2.000000|1.000000|1.000000|207
+sobel_edge|2.000000|-1.000000|t|t
+multiband|2.000000|-1.000000|1.000000|210
+const|t|t|t|36
+tiny|t|t|t|2
+empty|t|t|t|0
+null_rast|t|t|t|0
+huge_diff_unmasked_0|0|0|1.000000|5
+huge_diff_unmasked_1|0|0|1.000000|5
+huge_diff_masked_0|0|0|1.000000|5
+huge_diff_masked_1|0|0|1.000000|5
+ERROR:  ST_Correlate: max_shift must be non-negative
+ERROR:  ST_Correlate: band1 must be greater than or equal to 1
+ERROR:  ST_Correlate: band 2 does not exist in moving raster
