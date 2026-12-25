@@ -28,6 +28,7 @@
 #include "raster2pgsql.h"
 #include "lwascii.h"
 #include "rtloader_encoding.h"
+#include "rtloader_video.h"
 #include "stringbuffer.h"
 #include "raster2pgsql_cache.h"
 #include "cpl_string.h"
@@ -659,6 +660,17 @@ usage()
 	      "    Optionally specify <max_rows_per_copy>; default 50 when not specified. \n"));
 
 	printf(_("  -G, --gdal-formats Print the supported GDAL raster formats.\n"));
+	printf(
+	    _("  --motion-frames[=N] Extract embedded Motion Photo or sibling Live Photo video\n"
+	      "      frames alongside the primary still. Optionally limit to N evenly-spaced\n"
+	      "      frames (default: all frames). Requires in-db loading and FFmpeg.\n"));
+	printf(
+	    _("  --frames=N Sample up to N evenly-spaced frames from video or Motion Photo inputs.\n"
+	      "      Cannot be combined with --fps.\n"));
+	printf(
+	    _("  --fps=<rate> Sample frames from video or Motion Photo inputs at the given rate\n"
+	      "      in frames per second (positive number). Cannot be combined with --frames\n"
+	      "      or --motion-frames=N.\n"));
 	printf(_("  -?, --help Display this help screen.\n"));
 	printf(
 	    _("\nFor in-db tiles that share wide source blocks, the loader may raise the GDAL\n"
@@ -851,6 +863,7 @@ diff_rastinfo(RASTERINFO *x, RASTERINFO *ref, bool aligned)
 {
 	static uint8_t msg[6] = {0};
 	uint32_t i = 0;
+	uint32_t min_bands = x->nband_count < ref->nband_count ? x->nband_count : ref->nband_count;
 
 	/* # of bands */
 	if (!msg[0] && x->nband_count != ref->nband_count)
@@ -862,7 +875,7 @@ diff_rastinfo(RASTERINFO *x, RASTERINFO *ref, bool aligned)
 	/* pixel types */
 	if (!msg[1])
 	{
-		for (i = 0; i < ref->nband_count; i++)
+		for (i = 0; i < min_bands; i++)
 		{
 			if (x->bandtype[i] != ref->bandtype[i])
 			{
@@ -877,7 +890,7 @@ diff_rastinfo(RASTERINFO *x, RASTERINFO *ref, bool aligned)
 	/* hasnodata */
 	if (!msg[2])
 	{
-		for (i = 0; i < ref->nband_count; i++)
+		for (i = 0; i < min_bands; i++)
 		{
 			if (x->hasnodata[i] != ref->hasnodata[i])
 			{
@@ -892,7 +905,7 @@ diff_rastinfo(RASTERINFO *x, RASTERINFO *ref, bool aligned)
 	/* nodataval */
 	if (!msg[3])
 	{
-		for (i = 0; i < ref->nband_count; i++)
+		for (i = 0; i < min_bands; i++)
 		{
 			if (!x->hasnodata[i] && !ref->hasnodata[i])
 				continue;
@@ -1462,6 +1475,12 @@ init_config(RTLOADERCFG *config)
 	config->transaction = 1;
 	config->copy_statements = 0;
 	config->max_tiles_per_copy = 50;
+	config->motion_frames = 0;
+	config->motion_frame_limit = 0;
+	config->standalone_frame_limit = 0;
+	config->frames_set = 0;
+	config->motion_limit_set = 0;
+	config->video_fps = 0.0;
 }
 
 static void rtdealloc_config(RTLOADERCFG *config);
@@ -1852,10 +1871,16 @@ write_insert_rows(const char *schema,
 }
 
 static int
-insert_records(int idx, const RTLOADERCFG *config, const char *table, STRINGBUFFER *tileset, STRINGBUFFER *buffer)
+insert_records(int idx,
+	       const char *filename_override,
+	       const RTLOADERCFG *config,
+	       const char *table,
+	       STRINGBUFFER *tileset,
+	       STRINGBUFFER *buffer)
 {
 	const char *schema = config->schema ? config->schema : "";
-	const char *filename = config->file_column ? config->rt_filename[idx] : NULL;
+	const char *filename =
+	    config->file_column ? (filename_override ? filename_override : config->rt_filename[idx]) : NULL;
 	const int copy = config->copy_statements;
 	const int out_srid = sql_transform_srid(config);
 	char id[16] = "";
@@ -1910,12 +1935,16 @@ insert_records(int idx, const RTLOADERCFG *config, const char *table, STRINGBUFF
 }
 
 static int
-write_base_tiles(int idx, const RTLOADERCFG *config, STRINGBUFFER *tileset, STRINGBUFFER *buffer)
+write_base_tiles(int idx,
+		 const char *filename_override,
+		 const RTLOADERCFG *config,
+		 STRINGBUFFER *tileset,
+		 STRINGBUFFER *buffer)
 {
 	if (config->append_band)
 		return append_band_records(config, tileset, buffer);
 
-	return insert_records(idx, config, config->table, tileset, buffer);
+	return insert_records(idx, filename_override, config, config->table, tileset, buffer);
 }
 
 static int
@@ -2988,7 +3017,7 @@ build_overview(int idx,
 			/* flush if tileset gets too big */
 			if (tileset->length >= config->max_tiles_per_copy)
 			{
-				if (!insert_records(idx, config, ovtable, tileset, buffer))
+				if (!insert_records(idx, NULL, config, ovtable, tileset, buffer))
 				{
 					rterror(_("Could not convert raster tiles into INSERT or COPY statements"));
 					return close_overview_datasets(hdsSrc, hdsPlainSrc, hdsOv, hdsDataOv);
@@ -3004,16 +3033,21 @@ build_overview(int idx,
 }
 
 static int
-convert_raster(int idx,
-	       RTLOADERCFG *config,
-	       RASTERINFO *info,
-	       RASTERINFO *refinfo,
-	       bool *align_to_ref,
-	       bool *has_tiles,
-	       STRINGBUFFER *tileset,
-	       STRINGBUFFER *buffer)
+convert_raster_dataset(int idx,
+		       const char *filename_override,
+		       GDALDatasetH hdsSrc,
+		       bool owns_source,
+		       bool allow_outdb,
+		       RTLOADERCFG *config,
+		       RASTERINFO *info,
+		       RASTERINFO *refinfo,
+		       bool *align_to_ref,
+		       bool *has_tiles,
+		       STRINGBUFFER *tileset,
+		       STRINGBUFFER *buffer,
+		       char **xmp_out)
 {
-	GDALDatasetH hdsSrc;
+	const char *display_name = filename_override ? filename_override : config->rt_file[idx];
 	GDALRasterBandH hbandSrc;
 	int nband = 0;
 	uint32_t i = 0;
@@ -3038,20 +3072,21 @@ convert_raster(int idx,
 	char *hex;
 	uint32_t hexlen = 0;
 
-	info->srid = config->warp ? config->out_srid : config->srid;
+	if (xmp_out)
+		*xmp_out = NULL;
 
-	hdsSrc = open_input_raster(config, idx);
 	if (hdsSrc == NULL)
 	{
-		rterror(_("Could not open raster: %s"), config->rt_file[idx]);
+		rterror(_("Could not open raster: %s"), display_name);
 		return 0;
 	}
 
 	nband = GDALGetRasterCount(hdsSrc);
 	if (!nband)
 	{
-		rterror(_("No bands found in raster: %s"), config->rt_file[idx]);
-		GDALClose(hdsSrc);
+		rterror(_("No bands found in raster: %s"), display_name);
+		if (owns_source)
+			GDALClose(hdsSrc);
 		return 0;
 	}
 
@@ -3060,10 +3095,18 @@ convert_raster(int idx,
 	{
 		if (config->nband[i] > nband)
 		{
-			rterror(_("Band %d not found in raster: %s"), config->nband[i], config->rt_file[idx]);
-			GDALClose(hdsSrc);
+			rterror(_("Band %d not found in raster: %s"), config->nband[i], display_name);
+			if (owns_source)
+				GDALClose(hdsSrc);
 			return 0;
 		}
+	}
+
+	if (xmp_out)
+	{
+		char **xmp_md = GDALGetMetadata(hdsSrc, "xml:XMP");
+		if (xmp_md && xmp_md[0] && xmp_md[0][0] != '\0')
+			*xmp_out = strdup(xmp_md[0]);
 	}
 
 	/* record srs */
@@ -3074,7 +3117,8 @@ convert_raster(int idx,
 		if (info->srs == NULL)
 		{
 			rterror(_("Could not allocate memory for storing SRS"));
-			GDALClose(hdsSrc);
+			if (owns_source)
+				GDALClose(hdsSrc);
 			return 0;
 		}
 		strcpy(info->srs, pszProjectionRef);
@@ -3099,14 +3143,15 @@ convert_raster(int idx,
 	if (info->srid == SRID_UNKNOWN && config->out_srid != SRID_UNKNOWN)
 	{
 		rterror(_("could not determine source srid, cannot transform to target srid %d"), config->out_srid);
-		GDALClose(hdsSrc);
+		if (owns_source)
+			GDALClose(hdsSrc);
 		return 0;
 	}
 
 	/* record geotransform matrix */
 	if (GDALGetGeoTransform(hdsSrc, info->gt) != CE_None)
 	{
-		rtinfo(_("Using default geotransform matrix (0, 1, 0, 0, 0, -1) for raster: %s"), config->rt_file[idx]);
+		rtinfo(_("Using default geotransform matrix (0, 1, 0, 0, 0, -1) for raster: %s"), display_name);
 		info->gt[0] = 0;
 		info->gt[1] = 1;
 		info->gt[2] = 0;
@@ -3117,7 +3162,8 @@ convert_raster(int idx,
 	/* Check alignment before tiles can be streamed to stdout. */
 	if (refinfo && !rastinfo_same_alignment(info, refinfo, align_to_ref))
 	{
-		GDALClose(hdsSrc);
+		if (owns_source)
+			GDALClose(hdsSrc);
 		return 0;
 	}
 	memcpy(gt, info->gt, sizeof(double) * 6);
@@ -3131,7 +3177,8 @@ convert_raster(int idx,
 		if (info->nband == NULL)
 		{
 			rterror(_("Could not allocate memory for storing band indices"));
-			GDALClose(hdsSrc);
+			if (owns_source)
+				GDALClose(hdsSrc);
 			return 0;
 		}
 		memcpy(info->nband, config->nband, sizeof(int) * info->nband_count);
@@ -3144,7 +3191,8 @@ convert_raster(int idx,
 		if (info->nband == NULL)
 		{
 			rterror(_("Could not allocate memory for storing band indices"));
-			GDALClose(hdsSrc);
+			if (owns_source)
+				GDALClose(hdsSrc);
 			return 0;
 		}
 		for (i = 0; i < info->nband_count; i++)
@@ -3156,28 +3204,32 @@ convert_raster(int idx,
 	if (info->gdalbandtype == NULL)
 	{
 		rterror(_("Could not allocate memory for storing GDAL data type"));
-		GDALClose(hdsSrc);
+		if (owns_source)
+			GDALClose(hdsSrc);
 		return 0;
 	}
 	info->bandtype = rtalloc(sizeof(rt_pixtype) * info->nband_count);
 	if (info->bandtype == NULL)
 	{
 		rterror(_("Could not allocate memory for storing pixel type"));
-		GDALClose(hdsSrc);
+		if (owns_source)
+			GDALClose(hdsSrc);
 		return 0;
 	}
 	info->hasnodata = rtalloc(sizeof(*info->hasnodata) * info->nband_count);
 	if (info->hasnodata == NULL)
 	{
 		rterror(_("Could not allocate memory for storing hasnodata flag"));
-		GDALClose(hdsSrc);
+		if (owns_source)
+			GDALClose(hdsSrc);
 		return 0;
 	}
 	info->nodataval = rtalloc(sizeof(double) * info->nband_count);
 	if (info->nodataval == NULL)
 	{
 		rterror(_("Could not allocate memory for storing nodata value"));
-		GDALClose(hdsSrc);
+		if (owns_source)
+			GDALClose(hdsSrc);
 		return 0;
 	}
 	memset(info->gdalbandtype, GDT_Unknown, sizeof(GDALDataType) * info->nband_count);
@@ -3205,7 +3257,8 @@ convert_raster(int idx,
 			rterror(
 			    _("The pixel type of band %d is a complex data type.  PostGIS raster does not support complex data types"),
 			    i + 1);
-			GDALClose(hdsSrc);
+			if (owns_source)
+				GDALClose(hdsSrc);
 			return 0;
 		}
 		GDALGetBlockSize(hbandSrc, &naturalx, &naturaly);
@@ -3235,13 +3288,15 @@ convert_raster(int idx,
 			int pixbytes = rt_pixtype_size_for(__func__, info->bandtype[i]);
 			if (pixbytes < 1)
 			{
-				GDALClose(hdsSrc);
+				if (owns_source)
+					GDALClose(hdsSrc);
 				return 0;
 			}
 			if (!rt_util_size_add(&tilesize, rt_util_size_from_signed(pixbytes), SIZE_MAX))
 			{
 				rterror(_("Combined pixel size is too large"));
-				GDALClose(hdsSrc);
+				if (owns_source)
+					GDALClose(hdsSrc);
 				return 0;
 			}
 		}
@@ -3270,7 +3325,8 @@ convert_raster(int idx,
 	if (info->tile_size[0] < 1 || info->tile_size[1] < 1)
 	{
 		rterror(_("Invalid tile size: %dx%d"), info->tile_size[0], info->tile_size[1]);
-		GDALClose(hdsSrc);
+		if (owns_source)
+			GDALClose(hdsSrc);
 		return 0;
 	}
 
@@ -3280,7 +3336,8 @@ convert_raster(int idx,
 	    !rt_tile_grid_init(&grid, info->tile_origin_cell, dim, info->tile_size) ||
 	    !check_tile_padding_nodata(config, info, &grid, dim))
 	{
-		GDALClose(hdsSrc);
+		if (owns_source)
+			GDALClose(hdsSrc);
 		return 0;
 	}
 	ntiles[0] = grid.count[0];
@@ -3294,9 +3351,10 @@ convert_raster(int idx,
 		rtwarn(_("The size of each output tile may exceed 1 GB. Use -t to specify a reasonable tile size"));
 
 	/* out-db raster */
-	if (config->outdb)
+	if (allow_outdb && config->outdb)
 	{
-		GDALClose(hdsSrc);
+		if (owns_source)
+			GDALClose(hdsSrc);
 
 		/* each tile is a raster */
 		for (ytile = 0; ytile < ntiles[1]; ytile++)
@@ -3385,7 +3443,7 @@ convert_raster(int idx,
 				/* flush if tileset gets too big */
 				if (tileset->length >= config->max_tiles_per_copy)
 				{
-					if (!write_base_tiles(idx, config, tileset, buffer))
+					if (!write_base_tiles(idx, filename_override, config, tileset, buffer))
 					{
 						rterror(_("Could not write raster tile statements"));
 						return 0;
@@ -3436,7 +3494,8 @@ convert_raster(int idx,
 				if (!rast)
 				{
 					rterror(_("Could not read raster tile"));
-					GDALClose(hdsSrc);
+					if (owns_source)
+						GDALClose(hdsSrc);
 					return 0;
 				}
 
@@ -3456,7 +3515,8 @@ convert_raster(int idx,
 				if (!hex && !tile_is_nodata)
 				{
 					rterror(_("Could not convert PostGIS raster to hex WKB"));
-					GDALClose(hdsSrc);
+					if (owns_source)
+						GDALClose(hdsSrc);
 					return 0;
 				}
 
@@ -3466,7 +3526,8 @@ convert_raster(int idx,
 					if (!append_stringbuffer(tileset, hex))
 					{
 						rtdealloc(hex);
-						GDALClose(hdsSrc);
+						if (owns_source)
+							GDALClose(hdsSrc);
 						return 0;
 					}
 					*has_tiles = true;
@@ -3475,10 +3536,11 @@ convert_raster(int idx,
 				/* flush if tileset gets too big */
 				if (tileset->length >= config->max_tiles_per_copy)
 				{
-					if (!write_base_tiles(idx, config, tileset, buffer))
+					if (!write_base_tiles(idx, filename_override, config, tileset, buffer))
 					{
 						rterror(_("Could not write raster tile statements"));
-						GDALClose(hdsSrc);
+						if (owns_source)
+							GDALClose(hdsSrc);
 						return 0;
 					}
 
@@ -3487,9 +3549,106 @@ convert_raster(int idx,
 			}
 		}
 
-		GDALClose(hdsSrc);
+		if (owns_source)
+			GDALClose(hdsSrc);
 	}
 
+	return 1;
+}
+
+static int
+convert_raster(int idx,
+	       RTLOADERCFG *config,
+	       RASTERINFO *info,
+	       RASTERINFO *refinfo,
+	       bool *align_to_ref,
+	       bool *has_tiles,
+	       STRINGBUFFER *tileset,
+	       STRINGBUFFER *buffer,
+	       char **xmp_out)
+{
+	GDALDatasetH hdsSrc;
+	info->srid = config->warp ? config->out_srid : config->srid;
+	hdsSrc = open_input_raster(config, idx);
+	if (hdsSrc == NULL)
+	{
+		rterror(_("Could not open raster: %s"), config->rt_file[idx]);
+		return 0;
+	}
+	return convert_raster_dataset(
+	    idx, NULL, hdsSrc, true, true, config, info, refinfo, align_to_ref, has_tiles, tileset, buffer, xmp_out);
+}
+
+typedef struct video_frame_cb_ctx {
+	int idx;
+	RTLOADERCFG *config;
+	RASTERINFO *refinfo;
+	bool *have_ref;
+	bool *base_has_tiles;
+	STRINGBUFFER *buffer;
+} video_frame_cb_ctx;
+
+static int
+emit_video_frame_cb(GDALDatasetH hds_mem, int frame_index, void *userdata)
+{
+	video_frame_cb_ctx *ctx = (video_frame_cb_ctx *)userdata;
+	char frame_name[4128];
+	RASTERINFO frame_info;
+	STRINGBUFFER tileset;
+	bool align_to_ref = false;
+
+	if (!rtloader_video_format_frame_name(
+		ctx->config->rt_filename[ctx->idx], frame_index, frame_name, sizeof(frame_name)))
+	{
+		rterror(_("Frame filename exceeds maximum length for: %s"), ctx->config->rt_filename[ctx->idx]);
+		return 0;
+	}
+
+	init_rastinfo(&frame_info);
+	frame_info.srid = ctx->config->srid;
+	init_stringbuffer(&tileset);
+
+	if (!convert_raster_dataset(ctx->idx,
+				    frame_name,
+				    hds_mem,
+				    false,
+				    false,
+				    ctx->config,
+				    &frame_info,
+				    *ctx->have_ref ? ctx->refinfo : NULL,
+				    &align_to_ref,
+				    ctx->base_has_tiles,
+				    &tileset,
+				    ctx->buffer,
+				    NULL))
+	{
+		rtdealloc_rastinfo(&frame_info);
+		rtdealloc_stringbuffer(&tileset, 0);
+		return 0;
+	}
+
+	if (tileset.length && !write_base_tiles(ctx->idx, frame_name, ctx->config, &tileset, ctx->buffer))
+	{
+		rterror(_("Could not write video frame tile statements"));
+		rtdealloc_rastinfo(&frame_info);
+		rtdealloc_stringbuffer(&tileset, 0);
+		return 0;
+	}
+
+	rtdealloc_stringbuffer(&tileset, 0);
+	flush_stringbuffer(ctx->buffer);
+
+	if (!*ctx->have_ref)
+	{
+		copy_rastinfo(ctx->refinfo, &frame_info);
+		*ctx->have_ref = true;
+	}
+	else
+	{
+		diff_rastinfo(&frame_info, ctx->refinfo, align_to_ref);
+	}
+
+	rtdealloc_rastinfo(&frame_info);
 	return 1;
 }
 
@@ -3605,102 +3764,180 @@ process_rasters(RTLOADERCFG *config, STRINGBUFFER *buffer)
 	if (config->plan.load_data)
 	{
 		RASTERINFO refinfo;
+		bool have_ref = false;
+		rtloader_video_options motion_opts;
+		rtloader_video_options standalone_opts;
 		init_rastinfo(&refinfo);
 
-		/* process each raster */
+		motion_opts.max_frames = config->motion_frame_limit;
+		motion_opts.fps = config->video_fps;
+		standalone_opts.max_frames = config->standalone_frame_limit;
+		standalone_opts.fps = config->video_fps;
+
+		/* process each raster or video input */
 		for (i = 0; i < config->rt_file_count; i++)
 		{
-			RASTERINFO rastinfo;
-			STRINGBUFFER tileset;
-			bool align_to_ref = false;
+			GDALDriverH drv = GDALIdentifyDriver(config->rt_file[i], NULL);
+			video_frame_cb_ctx cb_ctx;
 
 			fprintf(stderr, _("Processing %u/%u: %s\n"), i + 1, config->rt_file_count, config->rt_file[i]);
 
-			init_rastinfo(&rastinfo);
-			init_stringbuffer(&tileset);
+			cb_ctx.idx = (int)i;
+			cb_ctx.config = config;
+			cb_ctx.refinfo = &refinfo;
+			cb_ctx.have_ref = &have_ref;
+			cb_ctx.base_has_tiles = &base_has_tiles;
+			cb_ctx.buffer = buffer;
 
-			/* convert raster */
-			if (!convert_raster(i,
-					    config,
-					    &rastinfo,
-					    i > 0 ? &refinfo : NULL,
-					    &align_to_ref,
-					    &base_has_tiles,
-					    &tileset,
-					    buffer))
+			if (drv != NULL)
 			{
-				rterror(_("Could not process raster: %s"), config->rt_file[i]);
-				rtdealloc_rastinfo(&refinfo);
-				rtdealloc_rastinfo(&rastinfo);
-				rtdealloc_stringbuffer(&tileset, 0);
-				return 0;
-			}
+				RASTERINFO rastinfo;
+				STRINGBUFFER tileset;
+				bool align_to_ref = false;
+				char *xmp = NULL;
 
-			/* Write any remaining base tiles. */
-			if (tileset.length && !write_base_tiles(i, config, &tileset, buffer))
-			{
-				rterror(_("Could not write raster tile statements"));
-				rtdealloc_rastinfo(&rastinfo);
-				rtdealloc_stringbuffer(&tileset, 0);
-				return 0;
-			}
+				init_rastinfo(&rastinfo);
+				init_stringbuffer(&tileset);
 
-			rtdealloc_stringbuffer(&tileset, 0);
-
-			/* flush buffer after every raster */
-			flush_stringbuffer(buffer);
-
-			/* overviews */
-			if (config->overview_count)
-			{
-				for (uint32_t j = 0; j < config->overview_count; j++)
+				/* convert raster */
+				if (!convert_raster(i,
+						    config,
+						    &rastinfo,
+						    have_ref ? &refinfo : NULL,
+						    &align_to_ref,
+						    &base_has_tiles,
+						    &tileset,
+						    buffer,
+						    config->motion_frames ? &xmp : NULL))
 				{
-					if (!build_overview(i,
-							    config,
-							    &rastinfo,
-							    &refinfo,
-							    align_to_ref,
-							    j,
-							    &overview_has_tiles[config->overview[j]],
-							    &tileset,
-							    buffer))
-					{
-						rterror(_("Could not create overview of factor %d for raster %s"),
-							config->overview[j],
-							config->rt_file[i]);
-						rtdealloc_rastinfo(&rastinfo);
-						rtdealloc_stringbuffer(&tileset, 0);
-						return 0;
-					}
-
-					if (tileset.length &&
-					    !insert_records(i, config, config->overview_table[j], &tileset, buffer))
-					{
-						rterror(_(
-						    "Could not convert overview tiles into INSERT or COPY statements"));
-						rtdealloc_rastinfo(&rastinfo);
-						rtdealloc_stringbuffer(&tileset, 0);
-						return 0;
-					}
-
+					rterror(_("Could not process raster: %s"), config->rt_file[i]);
+					free(xmp);
+					rtdealloc_rastinfo(&refinfo);
+					rtdealloc_rastinfo(&rastinfo);
 					rtdealloc_stringbuffer(&tileset, 0);
-
-					/* flush buffer after every raster */
-					flush_stringbuffer(buffer);
+					return 0;
 				}
-			}
 
-			if (config->rt_file_count > 1)
-			{
-				if (i < 1)
-					copy_rastinfo(&refinfo, &rastinfo);
+				/* Write any remaining base tiles. */
+				if (tileset.length && !write_base_tiles(i, NULL, config, &tileset, buffer))
+				{
+					rterror(_("Could not write raster tile statements"));
+					free(xmp);
+					rtdealloc_rastinfo(&refinfo);
+					rtdealloc_rastinfo(&rastinfo);
+					rtdealloc_stringbuffer(&tileset, 0);
+					return 0;
+				}
+
+				rtdealloc_stringbuffer(&tileset, 0);
+
+				/* flush buffer after every raster */
+				flush_stringbuffer(buffer);
+
+				/* overviews */
+				if (config->overview_count)
+				{
+					for (uint32_t j = 0; j < config->overview_count; j++)
+					{
+						if (!build_overview(i,
+								    config,
+								    &rastinfo,
+								    &refinfo,
+								    align_to_ref,
+								    j,
+								    &overview_has_tiles[config->overview[j]],
+								    &tileset,
+								    buffer))
+						{
+							rterror(
+							    _("Could not create overview of factor %d for raster %s"),
+							    config->overview[j],
+							    config->rt_file[i]);
+							free(xmp);
+							rtdealloc_rastinfo(&refinfo);
+							rtdealloc_rastinfo(&rastinfo);
+							rtdealloc_stringbuffer(&tileset, 0);
+							return 0;
+						}
+
+						if (tileset.length &&
+						    !insert_records(
+							i, NULL, config, config->overview_table[j], &tileset, buffer))
+						{
+							rterror(_(
+							    "Could not convert overview tiles into INSERT or COPY statements"));
+							free(xmp);
+							rtdealloc_rastinfo(&refinfo);
+							rtdealloc_rastinfo(&rastinfo);
+							rtdealloc_stringbuffer(&tileset, 0);
+							return 0;
+						}
+
+						rtdealloc_stringbuffer(&tileset, 0);
+
+						/* flush buffer after every raster */
+						flush_stringbuffer(buffer);
+					}
+				}
+
+				if (!have_ref)
+				{
+					if (config->rt_file_count > 1 || config->motion_frames)
+					{
+						copy_rastinfo(&refinfo, &rastinfo);
+						have_ref = true;
+					}
+				}
 				else
 				{
 					diff_rastinfo(&rastinfo, &refinfo, align_to_ref);
 				}
-			}
 
-			rtdealloc_rastinfo(&rastinfo);
+				rtdealloc_rastinfo(&rastinfo);
+
+				if (config->motion_frames)
+				{
+					rtloader_video_source vsrc;
+					int found = rtloader_video_detect_motion_source(config->rt_file[i], xmp, &vsrc);
+					free(xmp);
+					if (found)
+					{
+						int emitted = 0;
+						if (config->overview_count)
+							rtwarn(
+							    _("Skipping overview generation for Motion Photo frames: %s"),
+							    config->rt_file[i]);
+						if (!rtloader_video_process_source(
+							&vsrc, &motion_opts, emit_video_frame_cb, &cb_ctx, &emitted))
+						{
+							rterror(_("Could not extract motion frames from: %s"),
+								config->rt_file[i]);
+							rtdealloc_rastinfo(&refinfo);
+							return 0;
+						}
+					}
+					else
+					{
+						rtwarn(
+						    _("No embedded Motion Photo or sibling Live Photo video found for: %s"),
+						    config->rt_file[i]);
+					}
+				}
+			}
+			else
+			{
+				int emitted = 0;
+				if (config->overview_count)
+					rtwarn(_("Skipping overview generation for video input: %s"),
+					       config->rt_file[i]);
+				if (!rtloader_video_process_standalone(
+					config->rt_file[i], &standalone_opts, emit_video_frame_cb, &cb_ctx, &emitted))
+				{
+					rterror(_("Could not process video: %s"), config->rt_file[i]);
+					rtdealloc_rastinfo(&refinfo);
+					return 0;
+				}
+			}
 		}
 
 		rtdealloc_rastinfo(&refinfo);
@@ -3891,6 +4128,8 @@ main(int argc, char **argv)
 {
 	RTLOADERCFG *config = NULL;
 	bool overview_resampling_set = false;
+	int frames_limit = 0;
+	int motion_limit = 0;
 	STRINGBUFFER *buffer = NULL;
 	uint32_t i = 0;
 	uint32_t j = 0;
@@ -4471,6 +4710,65 @@ main(int argc, char **argv)
 			}
 		}
 
+		/* Motion Photo / Live Photo frame extraction */
+		else if (CSEQUAL(argv[argit], "--motion-frames"))
+		{
+			config->motion_frames = 1;
+		}
+		else if (strncmp(argv[argit], "--motion-frames=", strlen("--motion-frames=")) == 0)
+		{
+			char *endptr = NULL;
+			long val;
+			optarg = argv[argit] + strlen("--motion-frames=");
+			errno = 0;
+			if (*optarg == '\0' || lw_ascii_isspace(*optarg))
+			{
+				rterror(_("--motion-frames requires a positive integer frame count"));
+				exit_config_error(config);
+			}
+			val = strtol(optarg, &endptr, 10);
+			if (endptr == optarg || *endptr != '\0' || errno == ERANGE || val < 1 || val > INT_MAX)
+			{
+				rterror(_("--motion-frames requires a positive integer frame count"));
+				exit_config_error(config);
+			}
+			config->motion_frames = 1;
+			config->motion_limit_set = 1;
+			motion_limit = (int)val;
+		}
+		/* General frame count sampling for video and Motion Photos */
+		else if (option_matches(argv[argit], NULL, "--frames"))
+		{
+			char *endptr = NULL;
+			long val;
+			optarg = option_value(argc, argv, &argit, "--frames");
+			if (!optarg || *optarg == '\0' || lw_ascii_isspace(*optarg))
+			{
+				rterror(_("--frames requires a positive integer frame count"));
+				exit_config_error(config);
+			}
+			errno = 0;
+			val = strtol(optarg, &endptr, 10);
+			if (endptr == optarg || *endptr != '\0' || errno == ERANGE || val < 1 || val > INT_MAX)
+			{
+				rterror(_("--frames requires a positive integer frame count"));
+				exit_config_error(config);
+			}
+			config->frames_set = 1;
+			frames_limit = (int)val;
+		}
+		/* Timestamp-interval sampling rate for video and Motion Photos */
+		else if (option_matches(argv[argit], NULL, "--fps"))
+		{
+			double rate = 0.0;
+			optarg = option_value(argc, argv, &argit, "--fps");
+			if (!optarg || !rtloader_parse_coord(optarg, &rate) || rate <= 0.0)
+			{
+				rterror(_("--fps requires a positive finite frame rate"));
+				exit_config_error(config);
+			}
+			config->video_fps = rate;
+		}
 		/* GDAL formats */
 		else if (CSEQUAL(argv[argit], "-G") || CSEQUAL(argv[argit], "--gdal-formats"))
 		{
@@ -4529,6 +4827,42 @@ main(int argc, char **argv)
 
 	if (overview_resampling_set && config->overview_count == 0)
 		rtwarn(_("--overview-resampling has no effect without -l/--overview-factor"));
+
+	if (config->video_fps > 0.0 && (config->frames_set || config->motion_limit_set))
+	{
+		rterror(_("Invalid argument combination - cannot use --fps with --frames or --motion-frames=N"));
+		exit_config_error(config);
+	}
+	if (config->frames_set && config->motion_limit_set && frames_limit != motion_limit)
+	{
+		rterror(_("Conflicting frame counts specified by --frames and --motion-frames"));
+		exit_config_error(config);
+	}
+	if (config->frames_set)
+	{
+		config->motion_frame_limit = frames_limit;
+		config->standalone_frame_limit = frames_limit;
+	}
+	else if (config->motion_limit_set)
+	{
+		config->motion_frame_limit = motion_limit;
+	}
+
+	if (!rtloader_video_have_ffmpeg() && (config->motion_frames || config->frames_set || config->video_fps > 0.0))
+	{
+		rterror(_("Video and --motion-frames support requires FFmpeg (rebuild with --with-ffmpeg)"));
+		exit_config_error(config);
+	}
+	if (config->outdb && (config->motion_frames || config->frames_set || config->video_fps > 0.0))
+	{
+		rterror(_("Invalid argument combination - cannot use -R with video or --motion-frames"));
+		exit_config_error(config);
+	}
+	if (config->warp && (config->motion_frames || config->frames_set || config->video_fps > 0.0))
+	{
+		rterror(_("Invalid argument combination - cannot use --warp with video or --motion-frames"));
+		exit_config_error(config);
+	}
 
 	if (config->target_aligned_pixels && config->warp_resolution[0] == 0)
 	{
@@ -4623,7 +4957,7 @@ main(int argc, char **argv)
 	{
 		drv = GDALIdentifyDriver(config->rt_file[config->rt_file_count - 1], NULL);
 
-		if (drv == NULL)
+		if (drv == NULL && !rtloader_video_can_open(config->rt_file[config->rt_file_count - 1]))
 		{
 			char *ptr;
 			ptr = strchr(config->rt_file[config->rt_file_count - 1], '.');
@@ -4693,15 +5027,40 @@ main(int argc, char **argv)
 		exit_config_error(config);
 	}
 
-	/* check that GDAL recognizes all files */
+	/* check that GDAL (or FFmpeg for standalone video) recognizes all files */
 	for (i = 0; i < config->rt_file_count; i++)
 	{
 		drv = GDALIdentifyDriver(config->rt_file[i], NULL);
 
 		if (drv == NULL)
 		{
-			rterror(_("Unable to read raster file: %s"), config->rt_file[i]);
-			exit_config_error(config);
+			if (rtloader_video_can_open(config->rt_file[i]))
+			{
+				if (config->outdb)
+				{
+					rterror(_("Invalid argument combination - cannot use -R with video input: %s"),
+						config->rt_file[i]);
+					exit_config_error(config);
+				}
+				if (config->warp)
+				{
+					rterror(_("Invalid argument combination - cannot use --warp with video input: %s"),
+						config->rt_file[i]);
+					exit_config_error(config);
+				}
+			}
+			else if (!rtloader_video_have_ffmpeg() && rtloader_video_is_video_ext(config->rt_file[i]))
+			{
+				rterror(
+				    _("Unable to read video file (rebuild with --with-ffmpeg for video support): %s"),
+				    config->rt_file[i]);
+				exit_config_error(config);
+			}
+			else
+			{
+				rterror(_("Unable to read raster file: %s"), config->rt_file[i]);
+				exit_config_error(config);
+			}
 		}
 	}
 

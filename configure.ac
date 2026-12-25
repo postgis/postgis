@@ -1781,6 +1781,37 @@ AC_SUBST([SHP2PGSQL_ZIP_CFLAGS])
 AC_SUBST([SHP2PGSQL_ZIP_LIBS])
 
 dnl ===========================================================================
+dnl Optional FFmpeg support for raster2pgsql video and --motion-frames import
+dnl ===========================================================================
+FFMPEG_CFLAGS=""
+FFMPEG_LIBS=""
+HAVE_FFMPEG=no
+AC_ARG_WITH([ffmpeg],
+	AS_HELP_STRING([--with-ffmpeg@<:@=yes|no|auto@:>@],
+		[Enable optional FFmpeg video and Motion Photo decoding in raster2pgsql (default: auto)]),
+	[], [with_ffmpeg=auto])
+if test "x$RASTER" = "xraster" && test "x$with_ffmpeg" != "xno"; then
+	PKG_CHECK_MODULES([FFMPEG], [libavformat >= 60.0.0 libavcodec >= 60.30.100 libavutil >= 59.5.100],
+		[HAVE_FFMPEG=yes],
+		[
+			if test "x$with_ffmpeg" = "xyes"; then
+				AC_MSG_ERROR([FFmpeg libraries (libavformat >= 60.0, libavcodec >= 60.30.100, libavutil >= 59.5.100) not found. Use --without-ffmpeg to build without video and --motion-frames support.])
+			fi
+			HAVE_FFMPEG=no
+			FFMPEG_CFLAGS=""
+			FFMPEG_LIBS=""
+		])
+elif test "x$with_ffmpeg" = "xyes" && test "x$RASTER" != "xraster"; then
+	AC_MSG_ERROR([--with-ffmpeg requires raster support])
+fi
+if test "x$HAVE_FFMPEG" = "xyes"; then
+	AC_DEFINE([HAVE_FFMPEG], [1], [Define to 1 if FFmpeg (libavformat, libavcodec, libavutil) is available for raster2pgsql])
+fi
+AC_SUBST([HAVE_FFMPEG])
+AC_SUBST([FFMPEG_CFLAGS])
+AC_SUBST([FFMPEG_LIBS])
+
+dnl ===========================================================================
 dnl Deps folder
 dnl ===========================================================================
 

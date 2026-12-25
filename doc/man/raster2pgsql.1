@@ -236,6 +236,30 @@ For example, \fB\-Y 1\fR sends one tile per COPY.
 \fB\-G\fR, \fB\-\-gdal\-formats\fR
 Print the supported GDAL raster formats.
 .TP
+\fB\-\-motion\-frames\fR[=<\fIN\fR>]
+Extract embedded Samsung or Google Motion Photo MP4 frames, or sibling Apple
+Live Photo \fB.mov\fR/\fB.MOV\fR frames, alongside the primary still image.
+When \fIN\fR is given, sample up to \fIN\fR evenly spaced frames across the
+attached clip (does not limit separate standalone video inputs); omit \fIN\fR
+to import all frames. Requires in-db loading and a build with FFmpeg support.
+Overviews (\fB\-l\fR) are generated only for primary still rasters, not for
+decoded video or Motion Photo frames. With \fB\-F\fR, the primary still keeps
+its basename and decoded frames are recorded as
+\fI<basename>#frame=<index>\fR (1-based).
+.TP
+\fB\-\-frames\fR=<\fIN\fR>
+Sample up to \fIN\fR evenly spaced frames from standalone video inputs (such as
+\fB.mp4\fR, \fB.mov\fR, \fB.mkv\fR, \fB.webm\fR, \fB.avi\fR, \fB.m4v\fR, or
+\fB.ts\fR) or Motion Photo clips enabled with \fB\-\-motion\-frames\fR.
+Standalone video files are detected automatically when built with FFmpeg.
+Incompatible with \fB\-\-fps\fR and \fB\-R\fR.
+.TP
+\fB\-\-fps\fR=<\fIrate\fR>
+Sample frames from standalone video inputs or Motion Photo clips at the given
+positive rate in frames per second, based on presentation timestamps.
+Incompatible with \fB\-\-frames\fR, \fB\-\-motion\-frames=\fR\fIN\fR, and
+\fB\-R\fR.
+.TP
 \fB\-?\fR, \fB\-\-help\fR
 Display version and usage information.
 
@@ -288,6 +312,18 @@ find data/mid/night_lights \-type f \-name '*.tif' \-print0 |
 List the raster formats supported by the GDAL library used by raster2pgsql:
 
 # \fBraster2pgsql \-G\fR
+.PP
+Import frames from a standalone video at 1 frame per second:
+.PP
+.nf
+raster2pgsql \-\-fps=1 \-F drone.mp4 video_frames | psql \-q \-v ON_ERROR_STOP=1
+.fi
+.PP
+Import the primary still and 5 evenly spaced Motion Photo frames:
+.PP
+.nf
+raster2pgsql \-\-motion\-frames=5 \-F photo.jpg motion_frames | psql \-q \-v ON_ERROR_STOP=1
+.fi
 
 .SH "AUTHORS"
 .LP
