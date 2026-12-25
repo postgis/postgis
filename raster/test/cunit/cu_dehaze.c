@@ -1264,6 +1264,129 @@ test_dehaze_antibanding_and_depth_edges(void)
 }
 
 static void
+test_dehaze_range_shared_k_fallback(void)
+{
+	/*
+	 * Reproduce the oblique aerial failure mode: G/B follow Beer-Lambert cleanly,
+	 * while R has a mid-range dark albedo dip and a far-range bright jump so the
+	 * independent per-channel R fit collapses onto the flat (k->0, A->1) valley.
+	 * The shared-k fallback with q10/(1-exp(-k*u_max)) asymptote floor must:
+	 *  - remove far-range haze substantially at 0.80 and 0.95/1.00,
+	 *  - avoid far-range magenta shift (R > G+15 and B > G+15 on dark/cool pixels),
+	 *  - stay bit-identical under range unit rescaling.
+	 */
+	const uint16_t w = 256;
+	const uint16_t h = 96;
+	const double air[3] = {0.48, 0.65, 0.87};
+	const double k[3] = {1.80, 2.00, 2.20};
+	uint32_t rng_state = 0x51A7B3C1U;
+	rt_raster rgb = cu_make_dehaze_rast(w, h, 3, PT_8BUI, 0, 0.0);
+	rt_raster rng_m = cu_make_dehaze_rast(w, h, 1, PT_32BF, 1, -1.0);
+	rt_raster rng_km = cu_make_dehaze_rast(w, h, 1, PT_32BF, 1, -1.0);
+	double *clear_lin = malloc((size_t)w * (size_t)h * 3U * sizeof(double));
+	rt_raster out80, out95, out100, out95_km, blind95;
+	size_t far_cnt = 0U, mag95 = 0U, mag100 = 0U;
+	double raw_far_b = 0.0, out80_far_b = 0.0, out95_far_b = 0.0;
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(clear_lin);
+	for (uint16_t y = 0; y < h; y++)
+	{
+		uint16_t bin = (uint16_t)((uint32_t)y * 24U / (uint32_t)h);
+		double u = 0.20 + (0.78 * (double)bin) / 23.0;
+
+		for (uint16_t x = 0; x < w; x++)
+		{
+			size_t idx = (size_t)y * (size_t)w + (size_t)x;
+			double j[3];
+			double enc[3];
+
+			j[0] = 0.02 + 0.14 * cu_lcg_unit(&rng_state);
+			j[1] = 0.04 + 0.16 * cu_lcg_unit(&rng_state);
+			j[2] = 0.05 + 0.18 * cu_lcg_unit(&rng_state);
+			/* Mid-range red dip and far-range red albedo jump (non-constant albedo). */
+			if (u < 0.36)
+				j[0] += 0.16;
+			else if (u >= 0.90)
+				j[0] += 0.35;
+
+			for (uint32_t c = 0U; c < 3U; c++)
+			{
+				double tc = exp(-k[c] * u);
+				double obs = j[c] * tc + air[c] * (1.0 - tc);
+
+				clear_lin[idx * 3U + c] = j[c];
+				enc[c] = floor((double)cu_lin_to_srgb((float)obs) * 255.0 + 0.5);
+				if (enc[c] > 255.0)
+					enc[c] = 255.0;
+			}
+			cu_set_rgb(rgb, x, y, enc[0], enc[1], enc[2]);
+			CU_ASSERT_TRUE(rt_band_set_pixel(rt_raster_get_band(rng_m, 0), x, y, u * 20000.0, NULL));
+			CU_ASSERT_TRUE(rt_band_set_pixel(rt_raster_get_band(rng_km, 0), x, y, u * 20.0, NULL));
+		}
+	}
+
+	out80 = rt_raster_dehaze(rgb, 0.80, 0.15, 15, rng_m, 0);
+	out95 = rt_raster_dehaze(rgb, 0.95, 0.15, 15, rng_m, 0);
+	out100 = rt_raster_dehaze(rgb, 1.00, 0.15, 15, rng_m, 0);
+	out95_km = rt_raster_dehaze(rgb, 0.95, 0.15, 15, rng_km, 0);
+	blind95 = rt_raster_dehaze(rgb, 0.95, 0.15, 15, NULL, 0);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(out80);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(out95);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(out100);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(out95_km);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(blind95);
+
+	/* Scale invariance across meters vs kilometers. */
+	CU_ASSERT_TRUE(cu_rasters_equal(out95, out95_km, w, h));
+
+	/* Check far-range haze reduction and absence of magenta shift on non-jump pixels. */
+	for (uint16_t y = 0; y < h; y++)
+	{
+		uint16_t bin = (uint16_t)((uint32_t)y * 24U / (uint32_t)h);
+		double u = 0.20 + (0.78 * (double)bin) / 23.0;
+
+		if (u < 0.72 || u >= 0.90)
+			continue;
+		for (uint16_t x = 0; x < w; x++)
+		{
+			double rr, rg, rb, r80, g80, b80, r95, g95, b95, r100, g100, b100;
+
+			cu_get_rgb(rgb, x, y, &rr, &rg, &rb);
+			cu_get_rgb(out80, x, y, &r80, &g80, &b80);
+			cu_get_rgb(out95, x, y, &r95, &g95, &b95);
+			cu_get_rgb(out100, x, y, &r100, &g100, &b100);
+			raw_far_b += rb;
+			out80_far_b += b80;
+			out95_far_b += b95;
+			if (r95 > g95 + 15.0 && b95 > g95 + 15.0)
+				mag95++;
+			if (r100 > g100 + 15.0 && b100 > g100 + 15.0)
+				mag100++;
+			far_cnt++;
+		}
+	}
+	CU_ASSERT_TRUE(far_cnt > 0U);
+	CU_ASSERT_TRUE((out80_far_b / (double)far_cnt) < (raw_far_b / (double)far_cnt) - 25.0);
+	CU_ASSERT_TRUE((out95_far_b / (double)far_cnt) < (raw_far_b / (double)far_cnt) - 55.0);
+	CU_ASSERT_TRUE(mag95 * 100U < far_cnt * 2U);
+	CU_ASSERT_TRUE(mag100 * 100U < far_cnt * 2U);
+
+	/* Blind DCP without range does much worse on overall fidelity here. */
+	CU_ASSERT_TRUE(cu_mae_codes(out95, clear_lin, w, h, PT_8BUI, false) <
+		       cu_mae_codes(blind95, clear_lin, w, h, PT_8BUI, false));
+
+	cu_free_raster(blind95);
+	cu_free_raster(out95_km);
+	cu_free_raster(out100);
+	cu_free_raster(out95);
+	cu_free_raster(out80);
+	cu_free_raster(rng_km);
+	cu_free_raster(rng_m);
+	cu_free_raster(rgb);
+	free(clear_lin);
+}
+
+static void
 test_dehaze_min_transmission_underflow(void)
 {
 	rt_raster src = cu_make_dehaze_rast(2, 1, 3, PT_8BUI, 0, 0.0);
@@ -1286,6 +1409,7 @@ dehaze_suite_setup(void)
 	PG_ADD_TEST(suite, test_dehaze_snow_alpha_nodata_and_interrupt);
 	PG_ADD_TEST(suite, test_dehaze_angstrom_rayleigh_and_green_guard);
 	PG_ADD_TEST(suite, test_dehaze_range_fit_and_controls);
+	PG_ADD_TEST(suite, test_dehaze_range_shared_k_fallback);
 	PG_ADD_TEST(suite, test_dehaze_antibanding_and_depth_edges);
 	PG_ADD_TEST(suite, test_dehaze_min_transmission_underflow);
 }

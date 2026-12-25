@@ -672,6 +672,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
+ - GT-1709, [raster] Fix range-guided ST_Dehaze under-dehazing and far-range
+          magenta cast by adding a shared-extinction Beer-Lambert fit fallback
+          and per-channel shadow/highlight clamping (Darafei Praliaskouski)
  - #5786, GT-1693, [topology] Validate rounded crossing targets before
           moving edges in TopoGeo_AddLineString and preserve exact
           endpoints at explicit zero tolerance (reported by Lars Aksel

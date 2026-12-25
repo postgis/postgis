@@ -674,6 +674,60 @@ dh_solve_range(solver_ctx_t *ctx, uint32_t max_int, range_model_t *m, bool *intr
 	{
 		uint32_t en = 0U, i;
 
+		/* When independent per-channel fits stay loose (e.g. a mid-range albedo dip or
+		 * far-range jump creates a flat k*A valley in one channel), fall back to a shared
+		 * Beer-Lambert extinction k minimizing the summed RGB L1 error. Floor each channel's
+		 * asymptote by max(q10) / (1 - exp(-k * u_max)) so an albedo jump cannot place A
+		 * below the observed far-range dark quantile and cause a magenta/red blowup. */
+		if (ord[2] < RT_DEHAZE_K_CANDS)
+		{
+			double e0_tot = ctx->err[0][0] + ctx->err[1][0] + ctx->err[2][0];
+			double best_tot = DBL_MAX;
+			uint32_t best_ik = 0U;
+
+			for (uint32_t jk = 1U; jk < RT_DEHAZE_K_CANDS - 1U; jk++)
+			{
+				double tot = ctx->err[0][jk] + ctx->err[1][jk] + ctx->err[2][jk];
+
+				if (tot < best_tot)
+				{
+					best_tot = tot;
+					best_ik = jk;
+				}
+			}
+			if (best_ik > 0U && 2.5 * best_tot <= e0_tot)
+			{
+				double k = (double)best_ik / 128.0;
+				double vmax = -expm1(-k * ctx->u[ctx->nbins - 1U]);
+				double air_s[3];
+				bool air_ok = (vmax > 1e-9);
+
+				for (uint32_t ch = 0U; ch < 3U && air_ok; ch++)
+				{
+					double qmax = 0.0;
+					double a_floor;
+
+					for (uint32_t bi = 0U; bi < ctx->nbins; bi++)
+						if (ctx->q10[ch][bi] > qmax)
+							qmax = ctx->q10[ch][bi];
+					a_floor = qmax / vmax;
+					air_s[ch] = (ctx->air[ch][best_ik] > a_floor) ? ctx->air[ch][best_ik] : a_floor;
+					if (!(air_s[ch] > 1e-6 && air_s[ch] < 1.0 - 1e-6))
+						air_ok = false;
+				}
+				if (air_ok)
+				{
+					m->mode = RANGE_FIT;
+					for (uint32_t ch = 0U; ch < 3U; ch++)
+					{
+						m->fit_k[ch] = k;
+						m->fit_air[ch] = air_s[ch];
+					}
+					return true;
+				}
+			}
+		}
+
 		m->mode = RANGE_HYBRID;
 		for (i = 0U; i < ctx->nbins; i++)
 		{
@@ -1354,7 +1408,7 @@ dh_render_fit(const dehaze_src_t *s, const range_model_t *m, double strength, do
 		{
 			size_t idx = (size_t)y * s->w + x;
 			uint32_t raw[3];
-			double d = 0.0, u, ht, f, v[3], obs[3];
+			double d = 0.0, u, ht, f_base, v[3], obs[3], f_ch[3];
 
 			if (!dh_rgb_valid(s, idx, raw) || dh_read_range(&s->rview, idx, &d) != 2)
 			{
@@ -1364,10 +1418,10 @@ dh_render_fit(const dehaze_src_t *s, const range_model_t *m, double strength, do
 			u = (d / m->d_scale > 1.0) ? 1.0 : (d / m->d_scale);
 			ht = dh_smoothstep(((float)dh_min3(raw) * s->inv_scale - RT_DEHAZE_HI_KNEE) /
 					   (RT_DEHAZE_HI_WHITE - RT_DEHAZE_HI_KNEE));
-			f = strength * (1.0 - ht);
+			f_base = strength * (1.0 - ht);
 			for (c = 0; c < 3; c++)
 			{
-				double ac = m->fit_air[c], vc = -expm1(-m->fit_k[c] * u);
+				double vc = -expm1(-m->fit_k[c] * u);
 
 				v[c] = (vc > 0.0) ? vc : 0.0;
 				obs[c] = s->dq_data[c]
@@ -1377,19 +1431,36 @@ dh_render_fit(const dehaze_src_t *s, const range_model_t *m, double strength, do
 				{
 					double lim = (1.0 - min_t) / v[c];
 
-					if (lim < f) f = lim;
-					if (ac > 0.0 && (lim = (double)RT_DEHAZE_SHADOW_KEEP * obs[c] / (ac * v[c])) < f) f = lim;
-					if (1.0 - ac > 0.0 && (lim = (1.0 - obs[c]) / ((1.0 - ac) * v[c])) < f) f = lim;
+					if (lim < f_base)
+						f_base = lim;
 				}
 			}
-			if (f <= 0.0 || v[2] <= 1e-9)
+			/* Apply shadow/highlight headroom clamps per channel so a dark-red water or
+			 * forest pixel does not freeze green/blue haze removal into an electric cyan cast. */
+			for (c = 0; c < 3; c++)
+			{
+				double ac = m->fit_air[c], fc = f_base;
+
+				if (v[c] > 0.0)
+				{
+					double lim;
+
+					if (ac > 0.0 &&
+					    (lim = (double)RT_DEHAZE_SHADOW_KEEP * obs[c] / (ac * v[c])) < fc)
+						fc = lim;
+					if (1.0 - ac > 0.0 && (lim = (1.0 - obs[c]) / ((1.0 - ac) * v[c])) < fc)
+						fc = lim;
+				}
+				f_ch[c] = (fc > 0.0) ? fc : 0.0;
+			}
+			if (f_base <= 0.0 || v[2] <= 1e-9)
 			{
 				for (c = 0; c < 3; c++) dh_write(dd[c], s->pixtype, idx, raw[c]);
 				continue;
 			}
 			for (c = 0; c < 3; c++)
 			{
-				double fv = f * v[c];
+				double fv = f_ch[c] * v[c];
 				double rec = (1.0 - fv > 1e-9) ? ((obs[c] - m->fit_air[c] * fv) / (1.0 - fv)) : obs[c];
 
 				rec = (rec < 0.0) ? 0.0 : ((rec > 1.0) ? 1.0 : rec);
