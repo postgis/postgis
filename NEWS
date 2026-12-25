@@ -90,6 +90,11 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
  * New Features *
 
+ - GT-1712, [raster] Add ST_RadiometricNormalize(rast, ref, method, bands) for
+          per-band radiometric normalization using robust Huber-weighted
+          reduced major axis (RMA) regression, Welford mean/stddev matching, or
+          empirical CDF histogram matching over georeferenced spatial overlap
+          (Darafei Praliaskouski)
  - GT-1710, [raster] Combine JPEG DCT-POCS base decoding with HDR gain-map
           reconstruction in raster2pgsql when built with libjpeg (falling back
           to GDAL + ST_Dequantize for --no-jpeg-pocs, HEIC, or without
