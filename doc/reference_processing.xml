@@ -91,14 +91,14 @@ This is only applicable to LINESTRING geometry and does not affect POINT or POLY
 </itemizedlist>
                 </para>
 
-            <note><para>&geography_transform;
+            <para>&geography_transform;
             It determines a planar spatial reference system that best fits the bounding box of the geography object
             (trying UTM, Lambert Azimuthal Equal Area (LAEA) North/South pole, and finally Mercator ).
             The buffer is computed in the planar space, and then transformed back to WGS84.
             This may not produce the desired behavior if the input object is much larger than a UTM zone or crosses the dateline
-            </para></note>
+            </para>
 
-            <note><para>Buffer can handle invalid inputs and the output is always a valid polygonal geometry.
+            <para>Buffer can handle invalid inputs and the output is always a valid polygonal geometry.
             Buffering by distance 0 is sometimes used as a way of repairing invalid polygons.
             Buffering by distance 0 and <xref linkend="ST_MakeValid"/> use different algorithms and can
             return different component types and counts for the same invalid input. Buffer(0) always
@@ -106,13 +106,14 @@ This is only applicable to LINESTRING geometry and does not affect POINT or POLY
             or point components. For a MultiPolygon, MakeValid repairs the complete input, so members
             that overlap can merge rather than remain separate. See <xref linkend="ST_MakeValid"/>
             for choosing a repair method and preserving members individually.
-            </para></note>
+            </para>
 
-            <note><para>Buffering is sometimes used to perform a within-distance search.
-            For this use case it is more efficient to use <xref linkend="ST_DWithin"/>.</para></note>
-
-            <note><para>This function ignores the Z dimension.
-It always gives a 2D result even when used on a 3D geometry.</para></note>
+            <note>
+              <para>Buffering is sometimes used to perform a within-distance search.
+              For this use case it is more efficient to use <xref linkend="ST_DWithin"/>.</para>
+              <para>This function ignores the Z dimension.
+It always gives a 2D result even when used on a 3D geometry.</para>
+            </note>
 
                 <para role="enhanced" conformance="2.5.0">Enhanced: 2.5.0 - ST_Buffer geometry support was enhanced to allow for side buffering specification <code>side=both|left|right</code>.</para>
                 <para role="availability" conformance="1.5">Availability: 1.5 - ST_Buffer was enhanced to support different endcaps and join types. These are useful for example to convert road linestrings
@@ -1341,10 +1342,12 @@ draped     | LINESTRING Z (-4 0 7,0 0 0,8 0 2,12 0 9)</screen>
         <para>Use this function with <xref linkend="ST_SetEffectiveArea"/> to simplify
             a geometry by filtering its previously calculated effective areas.</para>
 
-        <note><para>There is a difference in what ST_SimplifyVW returns when not enough points meet the criteria compared to ST_FilterByM.
-                ST_SimplifyVW returns the geometry with enough points while ST_FilterByM returns an empty geometry</para></note>
-        <note><para>Note that the returned geometry might be invalid</para></note>
-        <note><para>This function returns all dimensions, including the Z and M values</para></note>
+        <note>
+          <para>There is a difference in what ST_SimplifyVW returns when not enough points meet the criteria compared to ST_FilterByM.
+                ST_SimplifyVW returns the geometry with enough points while ST_FilterByM returns an empty geometry</para>
+          <para>Note that the returned geometry might be invalid</para>
+          <para>This function returns all dimensions, including the Z and M values</para>
+        </note>
         <para role="availability" conformance="2.5.0">Availability: 2.5.0</para>
       </refsection>
 
@@ -1631,8 +1634,8 @@ FROM sample;</programlisting>
 			will not change point order within LineStrings, so lines with opposite directions
 			will not be merged</para>
 
-			<note><para>Only use with MultiLineString/LineStrings. Other geometry types
-			return an empty GeometryCollection</para></note>
+			<para>Only use with MultiLineString/LineStrings. Other geometry types
+			return an empty GeometryCollection</para>
 			<para>Performed by the GEOS module.</para>
 			<para role="enhanced" conformance="3.3.0">Enhanced: 3.3.0 accept a directed parameter.</para>
             <para role="geos_requirement" conformance="3.11.0">Requires GEOS &gt;= 3.11.0 to use the directed parameter.</para>
@@ -2388,9 +2391,6 @@ SELECT ST_PointOnSurface(geom) AS pt_on_surf, ST_Centroid(geom) AS centroid
                 To ensure input is noded use <xref linkend="ST_Node"/> on the input geometry
                 before polygonizing.
                 </para>
-            </note>
-
-            <note>
                 <para>GeometryCollections can be difficult to handle with external tools.
                 Use <xref linkend="ST_Dump"/> to convert the polygonized result
                 into separate polygons.</para>
@@ -2759,14 +2759,15 @@ MULTILINESTRING((76 175,101 150),(126 125,126 156.25)))</screen>
           This flag is useful for rendering purposes, to prevent
           very small features disappearing from a map.</para>
 
-        <note><para>The returned geometry may lose its simplicity (see <xref linkend="ST_IsSimple"/>),
+        <note>
+          <para>The returned geometry may lose its simplicity (see <xref linkend="ST_IsSimple"/>),
          topology may not be preserved, and polygonal results may be invalid (see <xref linkend="ST_IsValid"/>).
-         Use <xref linkend="ST_SimplifyPreserveTopology"/> to preserve topology and ensure validity.</para></note>
-        <note><para>This function does not preserve boundaries shared between polygons.  Use <xref linkend="ST_CoverageSimplify"/> if this is required.</para></note>
-
-        <note><para>When a candidate shortcut connects antipodal or nearly antipodal
+         Use <xref linkend="ST_SimplifyPreserveTopology"/> to preserve topology and ensure validity.</para>
+          <para>This function does not preserve boundaries shared between polygons.  Use <xref linkend="ST_CoverageSimplify"/> if this is required.</para>
+          <para>When a candidate shortcut connects antipodal or nearly antipodal
          vertices, its great-circle arc is ambiguous, so simplification splits at
-         the midpoint vertex rather than simplifying across it.</para></note>
+         the midpoint vertex rather than simplifying across it.</para>
+        </note>
 
         <para role="availability" conformance="1.2.2">Availability: 1.2.2</para>
         <para role="enhanced" conformance="3.8.0">Enhanced: 3.8.0 support for geography was introduced.</para>
@@ -3116,11 +3117,13 @@ SELECT ST_SimplifyVW(geom, 30) simplified
             </para>
 
 
-        <note><para>Note that returned geometry might lose its
-                simplicity (see <xref linkend="ST_IsSimple"/>)</para></note>
-        <note><para>Note topology may not be preserved and may result in invalid geometries.  Use  (see <xref linkend="ST_SimplifyPreserveTopology"/>) to preserve topology.</para></note>
-        <note><para>The output geometry will lose all previous information in the M-values</para></note>
-        <note><para>This function handles 3D and the third dimension will affect the effective area</para></note>
+        <note>
+          <para>Note that returned geometry might lose its
+                simplicity (see <xref linkend="ST_IsSimple"/>)</para>
+          <para>Note topology may not be preserved and may result in invalid geometries.  Use  (see <xref linkend="ST_SimplifyPreserveTopology"/>) to preserve topology.</para>
+          <para>The output geometry will lose all previous information in the M-values</para>
+          <para>This function handles 3D and the third dimension will affect the effective area</para>
+        </note>
         <para role="availability" conformance="2.2.0">Availability: 2.2.0</para>
       </refsection>
 

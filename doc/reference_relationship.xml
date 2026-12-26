@@ -39,8 +39,10 @@
         returns true, then the geometries also spatially intersect.
         Disjoint implies false for spatial intersection.</para>
 
-      <note><para>&index_aware;</para></note>
-      <note><para>Because of floating robustness failures, geometries don't always intersect as you'd expect them to after geometric processing. For example the closest point on a LineString to a geometry may not lie on the LineString. For these kind of issues where a distance of a centimeter you want to just consider as intersecting, use <xref linkend="ST_3DDWithin"/>.</para></note>
+      <note>
+        <para>&index_aware;</para>
+        <para>Because of floating robustness failures, geometries don't always intersect as you'd expect them to after geometric processing. For example the closest point on a LineString to a geometry may not lie on the LineString. For these kind of issues where a distance of a centimeter you want to just consider as intersecting, use <xref linkend="ST_3DDWithin"/>.</para>
+      </note>
 
       <para role="changed" conformance="3.0.0">Changed: 3.0.0 SFCGAL backend removed, GEOS backend supports TINs.</para>
       <para role="availability" conformance="2.0.0">Availability: 2.0.0</para>
@@ -114,14 +116,14 @@ FROM (SELECT 'POINT(0 0 2)'::geometry As pt, 'LINESTRING (0 0 1,0 2 3)'::geometr
     <para>ST_Contains is the converse of <xref linkend="ST_Within"/>.
     So, <code>ST_Contains(A,B) = ST_Within(B,A)</code>.</para>
 
-    <note><para>Because the interiors must have a common point, a subtlety of the definition is that
+    <para>Because the interiors must have a common point, a subtlety of the definition is that
     polygons and lines do <emphasis>not</emphasis> contain lines and points lying fully in their boundary.
     For further details see <link xlink:href="http://lin-ear-th-inking.blogspot.com/2007/06/subtleties-of-ogc-covers-spatial.html">Subtleties of OGC Covers, Contains, Within</link>.
     The <xref linkend="ST_Covers"/> predicate provides a more inclusive relationship.
-    </para></note>
+    </para>
 
-    <note><para>&index_aware;
-    To avoid index use, use the function <function>_ST_Contains</function>.</para></note>
+    <para>&index_aware;
+    To avoid index use, use the function <function>_ST_Contains</function>.</para>
 
     <para>Performed by the GEOS module</para>
     <para role="enhanced" conformance="2.3.0">Enhanced: 2.3.0 Enhancement to PIP short-circuit extended to support MultiPoints with few points. Prior versions only supported point in polygon.</para>
@@ -306,13 +308,11 @@ ST_Point      | t          | t              | f           | f
       fully inside the area.  In these cases the intersection is known a priori to be exactly the original test geometry.
       </para>
 
-    <note><para>&index_aware;
-         To avoid index use, use the function <function>_ST_ContainsProperly</function>.</para></note>
+    <para>&index_aware;
+         To avoid index use, use the function <function>_ST_ContainsProperly</function>.</para>
 
-    <note>
       <para>The advantage of this predicate over <xref linkend="ST_Contains"/> and <xref linkend="ST_Intersects"/> is that it can be computed
           more efficiently, with no need to compute topology at individual points.</para>
-    </note>
     <para>Performed by the GEOS module.</para>
     <para role="availability" conformance="1.4.0">Availability: 1.4.0</para>
 
@@ -423,8 +423,8 @@ ST_Point      | t          | t              | f           | f
     since it has a simpler definition
     which does not have the quirk that "boundaries are not within their geometry".</para>
 
-    <note><para>&index_aware;
-         To avoid index use, use the function <function>_ST_CoveredBy</function>.</para></note>
+    <para>&index_aware;
+         To avoid index use, use the function <function>_ST_CoveredBy</function>.</para>
 
     <para role="enhanced" conformance="3.0.0">Enhanced: 3.0.0 enabled support for <varname>GEOMETRYCOLLECTION</varname></para>
 
@@ -518,8 +518,8 @@ FROM circles;</programlisting>
     which does not have the quirk that "geometries do not contain their boundary".</para>
 
 
-    <note><para>&index_aware;
-         To avoid index use, use the function <function>_ST_Covers</function>.</para></note>
+    <para>&index_aware;
+         To avoid index use, use the function <function>_ST_Covers</function>.</para>
 
     <para role="enhanced" conformance="3.0.0">Enhanced: 3.0.0 enabled support for <varname>GEOMETRYCOLLECTION</varname></para>
 
@@ -631,12 +631,13 @@ SELECT ST_Covers(geog_poly, geog_pt) As poly_covers_pt,
     </listitem>
     </itemizedlist>
 
-  <note><para>The OpenGIS Simple Features Specification defines this predicate
+  <note>
+    <para>The OpenGIS Simple Features Specification defines this predicate
     only for Point/Line, Point/Area, Line/Line, and Line/Area situations.
     JTS / GEOS extends the definition to apply to Line/Point, Area/Point and
-    Area/Line situations as well. This makes the relation symmetric.</para></note>
-
-  <note><para>&index_aware;</para></note>
+    Area/Line situations as well. This makes the relation symmetric.</para>
+    <para>&index_aware;</para>
+  </note>
 
     <para role="enhanced" conformance="3.0.0">Enhanced: 3.0.0 enabled support for <varname>GEOMETRYCOLLECTION</varname></para>
 
@@ -770,8 +771,6 @@ WHERE ST_Crosses(roads.geom, highways.geom);</programlisting>
           another table, put the positive <xref linkend="ST_Intersects"/> predicate
           inside a <code>NOT EXISTS</code> subquery. See
           <xref linkend="using-query-indexes"/> for an example.</para>
-      </note>
-      <note>
         <para>NOTE: this is the "allowable" version that returns a
       boolean, not an integer.</para>
       </note>
@@ -942,8 +941,6 @@ WHERE ST_Crosses(roads.geom, highways.geom);</programlisting>
       <note>
         <para>For geography, this function has a distance tolerance of about 0.00001 meters and uses the sphere rather
         than spheroid calculation.</para>
-      </note>
-      <note>
         <para>NOTE: this is the "allowable" version that returns a
       boolean, not an integer.</para>
       </note>
@@ -1465,19 +1462,20 @@ FROM (SELECT 'POLYGON ((40 170,90 30,180 100,40 170))'::geometry AS a,
             according to the given <varname>intersectionMatrixPattern</varname>.
             </para>
 
-      <note><para>Unlike most of the named spatial relationship predicates,
+      <note>
+        <para>Unlike most of the named spatial relationship predicates,
                 this does NOT automatically include an index call.
                 The reason is that some relationships are true for geometries
                 which do NOT intersect (e.g. Disjoint).  If you are
         using a relationship pattern that requires intersection, then include the &amp;&amp;
         index call.
-                </para></note>
-
-      <note><para>It is better to use a named relationship function if available,
+                </para>
+        <para>It is better to use a named relationship function if available,
             since they automatically use a spatial index where one exists.
             Also, they may implement performance optimizations which are not available
             with full relate evaluation.
-                </para></note>
+                </para>
+      </note>
 
       <para><emphasis role="bold">Variant 2:</emphasis> Returns the DE-9IM matrix string for the
             spatial relationship between the two input geometries.
@@ -1828,14 +1826,14 @@ FROM (SELECT
     <para>ST_Within is the converse of <xref linkend="ST_Contains"/>.
     So, <code>ST_Within(A,B) = ST_Contains(B,A)</code>.</para>
 
-    <note><para>Because the interiors must have a common point, a subtlety of the definition is that
+    <para>Because the interiors must have a common point, a subtlety of the definition is that
     lines and points lying fully in the boundary of polygons or lines are <emphasis>not</emphasis> within the geometry.
     For further details see <link xlink:href="http://lin-ear-th-inking.blogspot.com/2007/06/subtleties-of-ogc-covers-spatial.html">Subtleties of OGC Covers, Contains, Within</link>.
     The <xref linkend="ST_CoveredBy"/> predicate provides a more inclusive relationship.
-    </para></note>
+    </para>
 
-    <note><para>&index_aware;
-        To avoid index use, use the function <function>_ST_Within</function>.</para></note>
+    <para>&index_aware;
+        To avoid index use, use the function <function>_ST_Within</function>.</para>
 
     <para>Performed by the GEOS module</para>
 
@@ -2167,9 +2165,8 @@ FROM (VALUES
     For faster evaluation use <varname>use_spheroid = false</varname> to measure on the sphere.
     </para>
 
-    <note><para>Use <xref linkend="ST_3DDWithin"/> for 3D geometries.</para></note>
-
     <note>
+      <para>Use <xref linkend="ST_3DDWithin"/> for 3D geometries.</para>
       <para>This function call includes a bounding box
       comparison that makes use of any indexes that are available on
       the geometries.</para>

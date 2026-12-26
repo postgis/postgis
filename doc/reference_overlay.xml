@@ -208,20 +208,21 @@ Computes a geometry representing the shared portion of geometries A and B.
             <para>ST_Intersection in conjunction with <xref linkend="ST_Intersects"/> is useful for clipping geometries such as in bounding box, buffer, or region
                 queries where you only require the portion of a geometry that is inside a country or region of interest.</para>
 
-            <note><para>Spatial predicates such as <xref linkend="ST_Intersects"/> and overlay functions such as
+            <para>Spatial predicates such as <xref linkend="ST_Intersects"/> and overlay functions such as
                 <function>ST_Intersection</function> are computed by different algorithms. For very close or nearly
                 coincident coordinates, floating-point precision and geometric robustness may make a predicate
                 return true while the computed intersection is empty, or place an intersection point slightly away
                 from the input line. For repeatable overlay results, snap inputs to a suitable grid first, for example
                 with <xref linkend="ST_ReducePrecision"/>, or use the <varname>gridSize</varname> parameter when all
-                input vertices already lie on the grid.</para></note>
+                input vertices already lie on the grid.</para>
 
-            <note><para>&geography_transform; It first determines the best SRID that
-                    fits the bounding box of the 2 geography objects (if geography objects are within one half zone UTM but not same UTM will pick one of those) (favoring UTM or Lambert Azimuthal Equal Area (LAEA) north/south pole, and falling back on mercator in worst case scenario)  and then intersection in that best fit planar spatial ref and retransforms back to WGS84 geography.</para></note>
+            <para>&geography_transform; It first determines the best SRID that
+                    fits the bounding box of the 2 geography objects (if geography objects are within one half zone UTM but not same UTM will pick one of those) (favoring UTM or Lambert Azimuthal Equal Area (LAEA) north/south pole, and falling back on mercator in worst case scenario)  and then intersection in that best fit planar spatial ref and retransforms back to WGS84 geography.</para>
 
-        <warning><para>This function will drop the M coordinate values if present.</para></warning>
-
-        <warning><para>If working with 3D geometries, you may want to use SFCGAL based <xref linkend="CG_3DIntersection"/> which does a proper 3D intersection for 3D geometries.  Although this function works with Z-coordinate, it does an averaging of Z-Coordinate.</para></warning>
+        <warning>
+          <para>This function will drop the M coordinate values if present.</para>
+          <para>If working with 3D geometries, you may want to use SFCGAL based <xref linkend="CG_3DIntersection"/> which does a proper 3D intersection for 3D geometries.  Although this function works with Z-coordinate, it does an averaging of Z-Coordinate.</para>
+        </warning>
 
         <para>Performed by the GEOS module</para>
 
@@ -613,17 +614,19 @@ FROM input CROSS JOIN LATERAL ST_Dump(ST_Split(area, blade)) AS piece;</programl
             The "hit" cases are faster because the spatial operations
             executed by the index recheck process fewer points.
         </para>
-        <note><para>
+        <note>
+          <para>
             When casting a subdivided geometry to geography, the resulting geography may differ from the original.
             Subdivision adds vertices in planar (geometry) space. If vertices are inserted along the boundary, they will alter the geographical representation, where edges are interpreted as geodesic segments.
             To minimize distortion, first densify the geography using <xref linkend="ST_Segmentize"/> to add geodesic vertices, then cast to geometry before subdivision.
-        </para></note>
-        <note><para>
+          </para>
+          <para>
             This is a <link xlink:href="https://www.postgresql.org/docs/current/queries-table-expressions.html#QUERIES-TABLEFUNCTIONS">set-returning function</link>
             (SRF) that return a set of rows containing single geometry values.
             It can be used in a SELECT list or a FROM clause
             to produce a result set with one record for each result geometry.
-        </para></note>
+          </para>
+        </note>
 
         <para>Performed by the GEOS module.</para>
         <para role="availability" conformance="2.2.0">Availability: 2.2.0</para>

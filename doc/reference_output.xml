@@ -57,19 +57,15 @@
             <para>To perform the inverse conversion of EWKT representation to PostGIS geometry
                 use <xref linkend="ST_GeomFromEWKT"/>.</para>
 
+      <para>The WKT spec does not include the SRID.  To get the OGC WKT format use <xref linkend="ST_AsText"/>.</para>
+
       <warning>
       <para>Using the <parameter>maxdecimaldigits</parameter> parameter
             can cause output geometry to become invalid.
             To avoid this use <xref linkend="ST_ReducePrecision"/>
             with a suitable gridsize first.
             </para>
-      </warning>
-
-      <note>
-        <para>The WKT spec does not include the SRID.  To get the OGC WKT format use <xref linkend="ST_AsText"/>.</para>
-      </note>
-      <warning>
-        <para>WKT format does not maintain precision so to prevent floating truncation,
+      <para>WKT format does not maintain precision so to prevent floating truncation,
         use <xref linkend="ST_AsBinary"/> or <xref linkend="ST_AsEWKB"/> format for transport.</para>
       </warning>
 
@@ -143,19 +139,14 @@
       <para>To perform the inverse conversion of WKT representation to PostGIS geometry
             use <xref linkend="ST_GeomFromText"/>.</para>
 
-      <note>
-        <para>The standard OGC WKT representation does not include the SRID.
-              To include the SRID as part of the output representation, use the non-standard
-        PostGIS function <xref linkend="ST_AsEWKT"/></para>
-      </note>
+      <para>The standard OGC WKT representation does not include the SRID.
+            To include the SRID as part of the output representation, use the non-standard
+      PostGIS function <xref linkend="ST_AsEWKT"/></para>
       <warning>
       <para>The textual representation of numbers in WKT may not maintain full floating-point precision.
             To ensure full accuracy for data storage or transport it is best to use
             <link linkend="OpenGISWKBWKT">Well-Known Binary</link> (WKB) format
             (see  <xref linkend="ST_AsBinary"/> and <parameter>maxdecimaldigits</parameter>).</para>
-      </warning>
-
-      <warning>
       <para>Using the <parameter>maxdecimaldigits</parameter> parameter
             can cause output geometry to become invalid.
             To avoid this use <xref linkend="ST_ReducePrecision"/>
@@ -244,9 +235,6 @@
 
       <note>
         <para>The OGC/ISO WKB format does not include the SRID.  To get the EWKB format which does include the SRID use <xref linkend="ST_AsEWKB"/></para>
-      </note>
-
-      <note>
         <para>PostgreSQL outputs <varname>bytea</varname> values in hex encoding by default.
                 If your GUI tools require the old behavior, then SET <code>bytea_output='escape'</code> in your database.</para>
       </note>
@@ -1033,6 +1021,10 @@ SELECT ST_AsGML(
       default maximum number of decimal places is 15,
       default namespace is no prefix.</para>
 
+      <para>Requires PostGIS be compiled with Proj support.  Use <xref linkend="PostGIS_Full_Version"/> to confirm you have proj support compiled in.</para>
+
+      <para>AsKML output will not work with geometries that do not have an SRID</para>
+
       <warning>
       <para>Using the <parameter>maxdecimaldigits</parameter> parameter
             can cause output geometry to become invalid.
@@ -1044,14 +1036,6 @@ SELECT ST_AsGML(
     <para role="availability" conformance="1.2.2">Availability: 1.2.2 - later variants that include version param came in 1.3.2</para>
     <para role="enhanced" conformance="2.0.0">Enhanced: 2.0.0 - Add prefix namespace, use default and named args</para>
     <para role="changed" conformance="3.0.0">Changed: 3.0.0 - Removed the "versioned" variant signature</para>
-
-    <note>
-      <para>Requires PostGIS be compiled with Proj support.  Use <xref linkend="PostGIS_Full_Version"/> to confirm you have proj support compiled in.</para>
-    </note>
-
-    <note>
-      <para>AsKML output will not work with geometries that do not have an SRID</para>
-    </note>
 
     <para role="enhanced" conformance="3.8.0">Enhanced: 3.8.0 - Polyhedral surfaces are written as
       a <literal>MultiGeometry</literal> with one <literal>Polygon</literal> per nonempty face.
@@ -1228,9 +1212,6 @@ FROM dms;]]></programlisting>
 
             <note>
                 <para>This function does not support non lon/lat geometries, as they are not supported by the MARC21/XML standard (Coded Cartographic Mathematical Data).</para>
-            </note>
-
-            <note>
                 <para>
                     The MARC21/XML Standard does not provide any means to annotate the spatial reference system for Coded Cartographic Mathematical Data, which means that this information will be lost after conversion to MARC21/XML.
                 </para>

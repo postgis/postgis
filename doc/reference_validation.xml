@@ -72,12 +72,10 @@ This version does not print a NOTICE explaining invalidity.
 		<para>&sfs_compliant;</para>
 		<para>&sqlmm_compliant; SQL-MM 3: 5.1.9</para>
 
-		<note>
-			<para>
+		<para>
 Neither OGC-SFS nor SQL-MM specifications include a flag argument
 for ST_IsValid. The flag is a PostGIS extension.
-			</para>
-		</note>
+		</para>
 
 
 	  </refsection>

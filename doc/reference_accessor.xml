@@ -396,7 +396,7 @@ SELECT ST_X(ST_StartPoint(ST_BoundingDiagonal(
 		  </para>
 		</note>
 		<para role="enhanced" conformance="2.0.0">Enhanced: 2.0.0 support for Polyhedral surfaces and TINs was introduced. No longer throws an exception if given empty geometry.</para>
-		<note> <para>Prior to 2.0.0, this function throws an exception if used with empty geometry. </para></note>
+		<para>Prior to 2.0.0, this function throws an exception if used with empty geometry.</para>
 		<para>&P_support;</para>
 		<para>&T_support;</para>
 	  </refsection>
@@ -1291,9 +1291,6 @@ CROSS JOIN LATERAL ST_Dump(ST_ExteriorRing(geom)) AS ring;</programlisting>
 		<note>
 		  <para>Index is 1-based as for OGC specs since version 0.8.0.
 		  Previous versions implemented this as 0-based instead.</para>
-		</note>
-
-		<note>
 		  <para>To extract all elements of a geometry, <xref linkend="ST_Dump"/> is more efficient and works for atomic geometries.</para>
 		</note>
 		<para role="enhanced" conformance="2.0.0">Enhanced: 2.0.0 support for Polyhedral surfaces, Triangles and TIN was introduced.</para>
@@ -1975,9 +1972,6 @@ SELECT ST_IsClosed('POLYHEDRALSURFACE( ((0 0 0,0 0 1,0 1 1,0 1 0,0 0 0)),
 					so you would still get a true return by passing
           a single closed LineString no matter its orientation.
 				</para>
-			</note>
-
-			<note>
 				<para>
 					If a polygonal geometry does not use reversed orientation
 					for interior rings (i.e., if one or more interior rings
@@ -2041,9 +2035,6 @@ SELECT ST_IsClosed('POLYHEDRALSURFACE( ((0 0 0,0 0 1,0 1 1,0 1 0,0 0 0)),
 					so you would still get a true return by passing
           a single closed LineString no matter its orientation.
 				</para>
-			</note>
-
-			<note>
 				<para>
 					If a polygonal geometry does not use reversed orientation
 					for interior rings (i.e., if one or more interior rings
@@ -2777,9 +2768,6 @@ GROUP BY gid, field1, field2;
 
 		<note>
 		  <para>Index is 1-based.</para>
-		</note>
-
-		<note>
 		  <para>If you want to extract all elements of a geometry <xref linkend="ST_Dump"/> is more efficient.</para>
 		</note>
 
@@ -2866,9 +2854,6 @@ VALUES ('POLYHEDRALSURFACE( ((0 0 0,0 0 1,0 1 1,0 1 0,0 0 0)),
 			  <para>Index is 1-based as for OGC specs since version 0.8.0.
               Backward indexing (negative index) is not in OGC.
 			  Previous versions implemented this as 0-based instead.</para>
-		</note>
-
-		<note>
 			  <para>If you want to get the Nth point of each LineString in a MultiLineString, use in conjunction
 			  with ST_Dump</para>
 		</note>

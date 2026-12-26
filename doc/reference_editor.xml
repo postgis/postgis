@@ -119,13 +119,13 @@ Given a geometry collection, returns a multi-geometry containing only elements o
             This situation can be checked with <xref linkend="ST_IsValid"/> and repaired with <xref linkend="ST_MakeValid"/>.
             </para></warning>
 
-			<para role="availability" conformance="1.5.0">Availability: 1.5.0</para>
-
-			<note><para>
+			<para>
             Prior to 1.5.3 this function returned atomic inputs unchanged, no matter type.
             In 1.5.3 non-matching single geometries returned a NULL result.
             In 2.0.0 non-matching single geometries return an EMPTY result of the requested type.
-			</para></note>
+			</para>
+
+			<para role="availability" conformance="1.5.0">Availability: 1.5.0</para>
 
 		</refsection>
 
@@ -2073,9 +2073,9 @@ FROM data;</programlisting>
                 </para></listitem>
             </itemizedlist>
 
-			<note><para>This only shortens long segments.
+			<para>This only shortens long segments.
             It does not lengthen segments shorter than the maximum length.
-            </para></note>
+            </para>
 
             <para>The result retains the input geometry type. To return the
             individual segments of a geometry as rows, use
@@ -2229,8 +2229,8 @@ FROM ST_GeomFromText('LINESTRING(0 0,1 1,2 2,3 3,4 4)') AS g
         <para>Reads every point/vertex in a geometry, and shifts its longitude coordinate from -180..0 to 180..360 and vice versa if between these ranges.
             This function is symmetrical so the result is a 0..360 representation of a -180..180 data and a -180..180 representation of a 0..360 data.
             </para>
-        <note><para>This is only useful for data with coordinates in
-        longitude/latitude; e.g. SRID 4326 (WGS 84 geographic)</para></note>
+        <para>This is only useful for data with coordinates in
+        longitude/latitude; e.g. SRID 4326 (WGS 84 geographic)</para>
 
         <warning>
             <para>Pre-1.3.4 bug prevented this from working for MULTIPOINT. 1.3.4+ works with MULTIPOINT as well.</para>
@@ -2391,9 +2391,6 @@ of interest not spawned from one side to the other.
 		  <para>The returned geometry can lose simplicity or validity as
 		  coordinates move. Use <xref linkend="ST_ReducePrecision"/> if a
 		  valid result is required from valid input.</para>
-		</note>
-
-		<note>
 		  <para>Before release 1.1.0 this function always returned a 2d
 		  geometry. Starting at 1.1.0 the returned geometry will have same
 		  dimensionality as the input one with higher dimension values

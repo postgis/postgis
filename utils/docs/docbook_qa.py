@@ -654,13 +654,33 @@ def add_source_findings(root: ET.Element, path: Path) -> list[Finding]:
                 f"{local_name(node)} contains a TAB character; tabs render at 8 columns and can break alignment",
             ))
 
+    for parent in root.iter():
+        children = list(parent)
+        prev_admonition: tuple[int, ET.Element] | None = None
+        for idx, child in enumerate(children):
+            tag = local_name(child)
+            if tag not in ADMONITIONS:
+                continue
+            if prev_admonition is not None:
+                prev_idx, prev_node = prev_admonition
+                between = children[prev_idx + 1:idx]
+                first_tag = local_name(prev_node)
+                if not between:
+                    findings.append(Finding(
+                        "warning", "stacked-admonitions", source_location(path, child),
+                        f"adjacent {first_tag} and {tag} admonitions should be consolidated or moved into prose",
+                    ))
+                elif all(local_name(sib) == "para" for sib in between):
+                    words = sum(len(normalized_text(sib).split()) for sib in between)
+                    if words < 40:
+                        findings.append(Finding(
+                            "warning", "nearby-admonitions", source_location(path, child),
+                            f"{first_tag} and {tag} admonitions are separated by only {words} word(s) of prose; "
+                            "consolidate them or move one into prose",
+                        ))
+            prev_admonition = (idx, child)
+
     for node in named_descendants(root, *ADMONITIONS):
-        sibling = next_element_sibling(node)
-        if sibling is not None and local_name(sibling) in ADMONITIONS:
-            findings.append(Finding(
-                "info", "stacked-admonitions", source_location(path, sibling),
-                f"adjacent {local_name(node)} and {local_name(sibling)} admonitions should be consolidated or moved into prose",
-            ))
         verbatim = next(named_descendants(node, "programlisting", "screen"), None)
         if verbatim is not None:
             findings.append(Finding(

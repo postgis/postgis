@@ -1009,7 +1009,6 @@ FROM
 			are the same as the coordinates and coordinate order of geometry/geography B.  PostgreSQL uses the =, &lt;, and &gt; operators defined for geometries to
 			perform internal orderings and comparison of geometries (ie. in a GROUP BY or ORDER BY clause).</para>
 
-			<note>
 			  <para>Only geometry/geography that are exactly equal in all respects,
           with the same coordinates, in the same order, are considered
           equal by this operator. For "spatial equality", that ignores
@@ -1017,7 +1016,6 @@ FROM
           cover the same spatial area with different representations,
           use <xref linkend="ST_OrderingEquals"/>
           or <xref linkend="ST_Equals"/></para>
-			</note>
 
 			<caution><para>This operand will NOT make use of any indexes that may be available on the
 				geometries. For an index assisted exact equality test, combine &#61; with &amp;&amp;.</para></caution>
@@ -1832,8 +1830,8 @@ FROM
 			<para>The <varname>~=</varname> operator returns <varname>TRUE</varname> if the bounding box of geometry/geography A
 			is the same as the bounding box of geometry/geography B.</para>
 
-			<note><para>This operand will make use of any indexes that may be available on the
-			  geometries.</para></note>
+			<para>This operand will make use of any indexes that may be available on the
+			  geometries.</para>
 
 			 <para role="availability" conformance="1.5.0">Availability: 1.5.0 changed behavior</para>
 			 <para>&P_support;</para>
@@ -1922,11 +1920,13 @@ nearest-neighbor result sets with true KNN distance search for geometries,
 and distance on the sphere for geographies.
       </para>
 
-			<note><para>This operand will make use of 2D GiST indexes that may be available on the geometries.  It is different from other operators that use spatial indexes in that the spatial index is only used when the operator is in the ORDER BY clause.</para></note>
-			<note><para>A GiST distance-ordered scan compares the indexed column
+			<note>
+			  <para>This operand will make use of 2D GiST indexes that may be available on the geometries.  It is different from other operators that use spatial indexes in that the spatial index is only used when the operator is in the ORDER BY clause.</para>
+			  <para>A GiST distance-ordered scan compares the indexed column
 			to a value that is fixed for that scan. This can be a literal,
 			a query parameter, or a value supplied by an outer row in a
-			<literal>LATERAL</literal> join.</para></note>
+			<literal>LATERAL</literal> join.</para>
+			</note>
 			<para>Refer to <link xlink:href="https://postgis.net/workshops/postgis-intro/knn.html">PostGIS workshop: Nearest-Neighbor Searching</link> for a detailed example.</para>
 
                          <para role="enhanced" conformance="2.2.0">Enhanced: 2.2.0 -- True KNN ("K nearest neighbor") behavior for geometry and geography. Note for geography KNN is based on sphere rather than spheroid.</para>
@@ -2103,8 +2103,10 @@ it can be used for doing nearest neighbor searches using an N-dimensional
 index.
       </para>
 
-			<note><para>This operand will make use of ND GiST indexes that may be available on the geometries.  It is different from other operators that use spatial indexes in that the spatial index is only used when the operator is in the ORDER BY clause.</para></note>
-			<note><para>Index only kicks in if one of the geometries is a constant (not in a subquery/cte).  e.g. 'SRID=3005;LINESTRINGM(0 0 0,0 0 1)'::geometry instead of a.geom</para></note>
+			<note>
+			  <para>This operand will make use of ND GiST indexes that may be available on the geometries.  It is different from other operators that use spatial indexes in that the spatial index is only used when the operator is in the ORDER BY clause.</para>
+			  <para>Index only kicks in if one of the geometries is a constant (not in a subquery/cte).  e.g. 'SRID=3005;LINESTRINGM(0 0 0,0 0 1)'::geometry instead of a.geom</para>
+			</note>
 
                          <para role="availability" conformance="2.2.0.">Availability: 2.2.0.</para>
 
@@ -2176,10 +2178,12 @@ Returns the 2D distance between A and B bounding boxes.
 
                         <para>The <varname>&lt;#&gt;</varname> operator returns distance between two floating point bounding boxes, possibly reading them from a spatial index.   Useful for doing nearest neighbor <emphasis role="strong">approximate</emphasis> distance ordering.</para>
 
-			<note><para>This operand will make use of any indexes that may be available on the
+			<note>
+			  <para>This operand will make use of any indexes that may be available on the
 			  geometries.  It is different from other operators that use spatial indexes in that the spatial index is only used when the operator
-			  is in the ORDER BY clause.</para></note>
-			<note><para>Index only kicks in if one of the geometries is a constant e.g. ORDER BY (ST_GeomFromText('POINT(1 2)') &lt;#&gt; geom)  instead of g1.geom &lt;#&gt;.</para></note>
+			  is in the ORDER BY clause.</para>
+			  <para>Index only kicks in if one of the geometries is a constant e.g. ORDER BY (ST_GeomFromText('POINT(1 2)') &lt;#&gt; geom)  instead of g1.geom &lt;#&gt;.</para>
+			</note>
 
                          <para role="availability" conformance="2.0.0">Availability: 2.0.0.</para>
 
@@ -2262,17 +2266,19 @@ Useful for doing nearest neighbor
 <emphasis role="strong">approximate</emphasis> distance ordering.
       </para>
 
-			<note><para>
+			<note>
+			  <para>
 This operand will make use of n-D GiST indexes that may be available on
 the geometries.  It is different from other operators that use spatial
 indexes in that the spatial index is only used when the operator is in
 the ORDER BY clause.
-      </para></note>
-			<note><para>
+      </para>
+			  <para>
 Index only kicks in if one of the geometries is a constant (not in a
 subquery/cte).  e.g. 'SRID=3005;POINT(1011102 450541)'::geometry instead
 of a.geom
-      </para></note>
+      </para>
+			</note>
 
                          <para role="availability" conformance="2.2.0">Availability: 2.2.0.</para>
 

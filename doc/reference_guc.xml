@@ -61,14 +61,11 @@ ORDER BY 1;
                     <para>
                         This option can be set in PostgreSQL's configuration file postgresql.conf. It can also be set by connection or transaction.
                     </para>
-                </note>
-                <para role="availability" conformance="2.2.0">Availability: 2.2.0</para>
-
-                <note>
                     <para>
                         Additional information about GDAL_DATA is available at GDAL's <link xlink:href="https://gdal.org/user/configoptions.html">Configuration Options</link>.
                     </para>
                 </note>
+                <para role="availability" conformance="2.2.0">Availability: 2.2.0</para>
 
             </refsection>
 
@@ -116,7 +113,6 @@ SET postgis.gdal_datapath = 'C:/Program Files/PostgreSQL/9.3/gdal-data';</progra
                     Enabled GDAL specified drivers can be specified by the driver's short-name or code. Driver short-names or codes can be found at <link xlink:href="http://www.gdal.org/formats_list.html">GDAL Raster Formats</link>. Multiple drivers can be specified by putting a space between each driver.
                 </para>
 
-                <note>
                     <para>
                         There are three special codes available for <varname>postgis.gdal_enabled_drivers</varname>. The codes are case-sensitive.
 
@@ -138,7 +134,6 @@ SET postgis.gdal_datapath = 'C:/Program Files/PostgreSQL/9.3/gdal-data';</progra
                     <para>
                         When <varname>postgis.gdal_enabled_drivers</varname> is set to DISABLE_ALL, attempts to use out-db rasters, ST_FromGDALRaster(), ST_AsGDALRaster(), ST_AsTIFF(), ST_AsJPEG() and ST_AsPNG() will result in error messages.
                     </para>
-                </note>
 
                 <warning>
                     <para>
@@ -146,17 +141,13 @@ SET postgis.gdal_datapath = 'C:/Program Files/PostgreSQL/9.3/gdal-data';</progra
                     </para>
                 </warning>
 
-                <note>
                     <para>
                         In the standard PostGIS installation, <varname>postgis.gdal_enabled_drivers</varname> is set to DISABLE_ALL.
                     </para>
-                </note>
 
-                <note>
                     <para>
                         Additional information about GDAL_SKIP is available at GDAL's <link xlink:href="https://gdal.org/user/configoptions.html">Configuration Options</link>.
                     </para>
-                </note>
 
                 <para role="availability" conformance="2.2.0">Availability: 2.2.0</para>
 
@@ -215,11 +206,9 @@ SET postgis.gdal_enabled_drivers = default;
                     The initial value of <varname>postgis.enable_outdb_rasters</varname> may also be set by passing the environment variable <varname>POSTGIS_ENABLE_OUTDB_RASTERS</varname> with a non-zero value to the process starting PostgreSQL.
                 </para>
 
-                <note>
                     <para>
                         Even if <varname>postgis.enable_outdb_rasters</varname> is True, the GUC <varname>postgis.gdal_enabled_drivers</varname> determines the accessible raster formats.
                     </para>
-                </note>
 
                 <warning>
                     <para>
@@ -227,11 +216,9 @@ SET postgis.gdal_enabled_drivers = default;
                     </para>
                 </warning>
 
-                <note>
                     <para>
                         In the standard PostGIS installation, <varname>postgis.enable_outdb_rasters</varname> is set to False.
                     </para>
-                </note>
 
                 <para role="availability" conformance="2.2.0">Availability: 2.2.0</para>
 

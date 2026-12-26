@@ -685,8 +685,6 @@
             <para>This function infers the constraints from the data already present in the table.  As such for it to work, you must create the raster column first
             and then load it with data.
             </para>
-        </note>
-        <note>
             <para>If you need to load more data in your tables after you have already applied constraints, you may want to run the DropRasterConstraints
                 if the extent of your data has changed.
             </para>
@@ -4100,14 +4098,9 @@ FROM dummy_rast;</programlisting>
                     <para>
                         If raster contains no bands then an error is thrown.
                     </para>
-                </note>
-
-                <note>
                     <para>
                         If band has no NODATA value, nodatavalue are NULL.
                     </para>
-                </note>
-                <note>
                     <para>
                         If isoutdb is False, path, outdbbandnum, filesize and filetimestamp are NULL. If outdb access is disabled, filesize and filetimestamp will also be NULL.
                     </para>
@@ -6068,8 +6061,6 @@ FROM test_raster</programlisting>
                     <para>
                         The number of elements along each axis of the returning 2-D array is 2 * (<varname>distanceX</varname>|<varname>distanceY</varname>) + 1.  So for a <varname>distanceX</varname> and <varname>distanceY</varname> of 1, the returning array will be 3x3.
                     </para>
-                </note>
-                <note>
                     <para>
                         The 2-D array output can be passed to any of the raster processing builtin functions, e.g. ST_Min4ma, ST_Sum4ma, ST_Mean4ma.
                     </para>
@@ -7963,9 +7954,10 @@ SELECT ST_DumpValues(ST_ResampleToGrid(rast, grid), 1) FROM src, ref;</programli
 
                 <para><varname>maxerr</varname> is the threshold for transformation approximation by the resampling algorithm (in pixel units). A default of 0.125 is used if no <varname>maxerr</varname> is specified, which is the same value used in GDAL gdalwarp utility. If set to zero, no approximation takes place.</para>
 
-                <note><para>Refer to: <link xlink:href="http://www.gdal.org/gdalwarp.html">GDAL Warp resampling methods</link> for more details. </para></note>
-
-                <note><para>ST_Rescale is different from <xref linkend="RT_ST_SetScale"/> in that ST_SetScale do not resample the raster to match the raster extent. ST_SetScale only changes the metadata (or georeference) of the raster to correct an originally mis-specified scaling. ST_Rescale results in a raster having different width and height computed to fit the geographic extent of the input raster. ST_SetScale do not modify the width, nor the height of the raster.</para></note>
+                <note>
+                  <para>Refer to: <link xlink:href="http://www.gdal.org/gdalwarp.html">GDAL Warp resampling methods</link> for more details. </para>
+                  <para>ST_Rescale is different from <xref linkend="RT_ST_SetScale"/> in that ST_SetScale do not resample the raster to match the raster extent. ST_SetScale only changes the metadata (or georeference) of the raster to correct an originally mis-specified scaling. ST_Rescale results in a raster having different width and height computed to fit the geographic extent of the input raster. ST_SetScale do not modify the width, nor the height of the raster.</para>
+                </note>
 
                 <para role="availability" conformance="2.0.0">Availability: 2.0.0  Requires GDAL 1.6.1+</para>
                 <para role="enhanced" conformance="3.8.0">Enhanced: 3.8.0 Average, Mode, Med, Q1, Q3, Sum, and RMS resampling options added</para>
@@ -8132,9 +8124,10 @@ FROM src;</programlisting>
 
                 <para>A maxerror percent of 0.125 if no <varname>maxerr</varname> is specified.</para>
 
-                <note><para>Refer to: <link xlink:href="http://www.gdal.org/gdalwarp.html">GDAL Warp resampling methods</link> for more details. </para></note>
-
-                <note><para>ST_Reskew is different from <xref linkend="RT_ST_SetSkew"/> in that ST_SetSkew do not resample the raster to match the raster extent. ST_SetSkew only changes the metadata (or georeference) of the raster to correct an originally mis-specified skew. ST_Reskew results in a raster having different width and height computed to fit the geographic extent of the input raster. ST_SetSkew do not modify the width, nor the height of the raster.</para></note>
+                <note>
+                  <para>Refer to: <link xlink:href="http://www.gdal.org/gdalwarp.html">GDAL Warp resampling methods</link> for more details. </para>
+                  <para>ST_Reskew is different from <xref linkend="RT_ST_SetSkew"/> in that ST_SetSkew do not resample the raster to match the raster extent. ST_SetSkew only changes the metadata (or georeference) of the raster to correct an originally mis-specified skew. ST_Reskew results in a raster having different width and height computed to fit the geographic extent of the input raster. ST_SetSkew do not modify the width, nor the height of the raster.</para>
+                </note>
 
                 <para role="availability" conformance="2.0.0">Availability: 2.0.0  Requires GDAL 1.6.1+</para>
                 <para role="changed" conformance="2.1.0">Changed: 2.1.0 Works on rasters with no SRID</para>
@@ -8223,9 +8216,10 @@ SELECT ST_Rotation(ST_AddBand(ST_MakeEmptyRaster(100, 100, 0, 0, 0.001, -0.001, 
 
                 <para>A maxerror percent of 0.125 if no <varname>maxerr</varname> is specified.</para>
 
-                <note><para>Refer to: <link xlink:href="http://www.gdal.org/gdalwarp.html">GDAL Warp resampling methods</link> for more details. </para></note>
-
-                <note><para>Use <xref linkend="RT_ST_Resample"/> if you need more control over the grid parameters.</para></note>
+                <note>
+                  <para>Refer to: <link xlink:href="http://www.gdal.org/gdalwarp.html">GDAL Warp resampling methods</link> for more details. </para>
+                  <para>Use <xref linkend="RT_ST_Resample"/> if you need more control over the grid parameters.</para>
+                </note>
 
                 <para role="availability" conformance="2.0.0">Availability: 2.0.0  Requires GDAL 1.6.1+</para>
                 <para role="changed" conformance="2.1.0">Changed: 2.1.0 Works on rasters with no SRID</para>
@@ -8437,11 +8431,9 @@ ORDER BY rid</programlisting>
                 <para>Variant 4 passes <varname>scalexy</varname> as both
                     <varname>scalex</varname> and <varname>scaley</varname>.</para>
 
-                <note>
                     <para>
                         If you find your transformation support is not working right, you may need to set the environment variable PROJSO to the projection library your PostGIS build is using.  This just needs to have the name of the file. So for example on windows, you would in Control Panel -&gt; System -&gt; Environment Variables add a system variable called <varname>PROJSO</varname> and set it to <varname>libproj.dll</varname>.  You'll have to restart your PostgreSQL service/daemon after this change.
                     </para>
-                </note>
 
                 <warning>
                     <para>
@@ -8859,9 +8851,6 @@ ORDER BY 1, 2;</programlisting>
                     <para>
                         If <varname>force</varname> is set to true, no tests are done to ensure compatibility (e.g. alignment, pixel support) between the external raster file and the PostGIS raster. This mode is intended for where bands are moved around in the external raster file.
                     </para>
-                </note>
-
-                <note>
                     <para>
                         Internally, this method replaces the PostGIS raster's band at index <varname>band</varname> with a new band instead of updating the existing path information.
                     </para>
@@ -9771,11 +9760,12 @@ ORDER BY value, quantile, rid
 
                 <para>Returns <xref linkend="summarystats"/> consisting of count, sum, mean, stddev, min, max for a given raster band of a raster or raster coverage.  If no band is specified <varname>nband</varname> defaults to 1.</para>
 
-                <note><para>By default only considers pixel values not equal to the <varname>nodata</varname> value. Set <varname>exclude_nodata_value</varname> to false to get count of all pixels.</para></note>
-
-                <note><para>This function examines all selected pixels. To sample
+                <note>
+                  <para>By default only considers pixel values not equal to the <varname>nodata</varname> value. Set <varname>exclude_nodata_value</varname> to false to get count of all pixels.</para>
+                  <para>This function examines all selected pixels. To sample
                 a fraction of the pixels in a coverage, use
-                <xref linkend="RT_ST_SummaryStatsAgg"/> with a sample percentage.</para></note>
+                <xref linkend="RT_ST_SummaryStatsAgg"/> with a sample percentage.</para>
+                </note>
 
                 <para>With a geometry, only pixels selected by the geometry mask contribute.
                 The geometry and raster must use the same SRID. Polygon masks select pixel
@@ -12106,11 +12096,9 @@ nv 0 0 0 0
                         </listitem>
                     </itemizedlist>
 
-                    <note>
                         <para>
                             A great reference for colormaps is <link xlink:href="http://www.colorbrewer2.org">ColorBrewer</link>.
                         </para>
-                    </note>
                     <warning>
                         <para>
                             The resulting bands of new raster will have no NODATA value set.  Use <xref linkend="RT_ST_SetBandNoDataValue"/> to set a NODATA value if one is needed.
@@ -15403,9 +15391,6 @@ Note that the argument contains the name of the function, the types of the funct
 
                     <note>
                         <para>For more information about the VARIADIC keyword, please refer to the PostgreSQL documentation and the "SQL Functions with Variable Numbers of Arguments" section of <link xlink:href="http://www.postgresql.org/docs/current/static/xfunc-sql.html">Query Language (SQL) Functions</link>.</para>
-                    </note>
-
-                    <note>
                         <para>The <type>text[]</type> argument to the <varname>userfunction</varname> is required, regardless of whether you choose to pass any arguments to your user function for processing or not.</para>
                     </note>
 
@@ -15639,9 +15624,6 @@ Note that the argument contains the name of the function, the types of the funct
 
                     <note>
                         <para>For more information about the VARIADIC keyword, please refer to the PostgreSQL documentation and the "SQL Functions with Variable Numbers of Arguments" section of <link xlink:href="http://www.postgresql.org/docs/current/static/xfunc-sql.html">Query Language (SQL) Functions</link>.</para>
-                    </note>
-
-                    <note>
                         <para>The <type>text[]</type> argument to the <varname>tworastuserfunc</varname> is required, regardless of whether you choose to pass any arguments to your user function for processing or not.</para>
                     </note>
 
@@ -16615,15 +16597,11 @@ FROM datacube;</programlisting>
 
                 <para>Calculate the number of unique pixel values in a neighborhood of pixels.</para>
 
-                <note>
                     <para>Variant 1 is a specialized callback function for use as a callback parameter to <xref linkend="RT_ST_MapAlgebraFctNgb"/>.</para>
-                </note>
 
-                <note>
                     <para>
                         Variant 2 is a specialized callback function for use as a callback parameter to <xref linkend="RT_ST_MapAlgebra"/>.
                     </para>
-                </note>
 
                 <warning>
                     <para>
@@ -16858,15 +16836,11 @@ FROM foo;</programlisting>
                     For Variant 2, a substitution value for NODATA pixels can be specified by passing that value to userargs.
                 </para>
 
-                <note>
                     <para>Variant 1 is a specialized callback function for use as a callback parameter to <xref linkend="RT_ST_MapAlgebraFctNgb"/>.</para>
-                </note>
 
-                <note>
                     <para>
                         Variant 2 is a specialized callback function for use as a callback parameter to <xref linkend="RT_ST_MapAlgebra"/>.
                     </para>
-                </note>
 
                 <warning>
                     <para>
@@ -16942,15 +16916,11 @@ WHERE rid = 2;</programlisting>
                     For Variant 2, a substitution value for NODATA pixels can be specified by passing that value to userargs.
                 </para>
 
-                <note>
                     <para>Variant 1 is a specialized callback function for use as a callback parameter to <xref linkend="RT_ST_MapAlgebraFctNgb"/>.</para>
-                </note>
 
-                <note>
                     <para>
                         Variant 2 is a specialized callback function for use as a callback parameter to <xref linkend="RT_ST_MapAlgebra"/>.
                     </para>
-                </note>
 
                 <warning>
                     <para>
@@ -17046,17 +17016,13 @@ FROM dummy_rast
                     For Variant 2, a substitution value for NODATA pixels can be specified by passing that value to userargs.
                 </para>
 
-                <note>
                     <para>
                         Variant 1 is a specialized callback function for use as a callback parameter to <xref linkend="RT_ST_MapAlgebraFctNgb"/>.
                     </para>
-                </note>
 
-                <note>
                     <para>
                         Variant 2 is a specialized callback function for use as a callback parameter to <xref linkend="RT_ST_MapAlgebra"/>.
                     </para>
-                </note>
 
                 <warning>
                     <para>
@@ -17125,9 +17091,6 @@ WHERE rid = 2;</programlisting>
                     <para>
                         The intent of this function is to provide an informative data point that helps infer the usefulness of the pixel of interest's interpolated value from <xref linkend="RT_ST_InvDistWeight4ma"/>. This function is particularly useful when the neighborhood is sparsely populated.
                     </para>
-                </note>
-
-                <note>
                     <para>This function is a specialized callback function for use as a callback parameter to <xref linkend="RT_ST_MapAlgebra"/>.</para>
                 </note>
 
@@ -17204,15 +17167,11 @@ FROM foo;</programlisting>
                     For Variant 2, a substitution value for NODATA pixels can be specified by passing that value to userargs.
                 </para>
 
-                <note>
                     <para>Variant 1 is a specialized callback function for use as a callback parameter to <xref linkend="RT_ST_MapAlgebraFctNgb"/>.</para>
-                </note>
 
-                <note>
                     <para>
                         Variant 2 is a specialized callback function for use as a callback parameter to <xref linkend="RT_ST_MapAlgebra"/>.
                     </para>
-                </note>
 
                 <warning>
                     <para>
@@ -17284,15 +17243,11 @@ WHERE rid = 2;</programlisting>
 
                 <para>Calculate the standard deviation of pixel values in a neighborhood of pixels.</para>
 
-                <note>
                     <para>Variant 1 is a specialized callback function for use as a callback parameter to <xref linkend="RT_ST_MapAlgebraFctNgb"/>.</para>
-                </note>
 
-                <note>
                     <para>
                         Variant 2 is a specialized callback function for use as a callback parameter to <xref linkend="RT_ST_MapAlgebra"/>.
                     </para>
-                </note>
 
                 <warning>
                     <para>
@@ -17368,15 +17323,11 @@ WHERE rid = 2;</programlisting>
                     For Variant 2, a substitution value for NODATA pixels can be specified by passing that value to userargs.
                 </para>
 
-                <note>
                     <para>Variant 1 is a specialized callback function for use as a callback parameter to <xref linkend="RT_ST_MapAlgebraFctNgb"/>.</para>
-                </note>
 
-                <note>
                     <para>
                         Variant 2 is a specialized callback function for use as a callback parameter to <xref linkend="RT_ST_MapAlgebra"/>.
                     </para>
-                </note>
 
                 <warning>
                     <para>
@@ -19230,11 +19181,9 @@ FROM ortho, drape;]]></programlisting>
                     zero variance. Raises an error if <varname>max_shift</varname> is negative or if
                     <varname>band1</varname> / <varname>band2</varname> is out of range for a non-empty raster.</para>
 
-                    <note>
-                        <para>For multi-sensor, lighting-invariant, or cross-modal registration where raw
-                        intensities differ nonlinearly, correlate edge magnitudes produced by
-                        <literal>ST_EdgeDetect(r, 'Sobel')</literal> instead of raw band values.</para>
-                    </note>
+                    <para>For multi-sensor, lighting-invariant, or cross-modal registration where raw
+                    intensities differ nonlinearly, correlate edge magnitudes produced by
+                    <literal>ST_EdgeDetect(r, 'Sobel')</literal> instead of raw band values.</para>
 
                     <note>
                         <para>Applying <literal>(dx, dy)</literal> directly with
@@ -21421,12 +21370,12 @@ FROM (SELECT ST_SetSkew(rast, 0.1, 0.1) As rast
                     <para>Changed 3.3.0, validation and fixing is disabled to improve performance. May result invalid geometries.</para>
                     <para>Changed 3.7.0, the polygonization honours PostgreSQL interrupts so cancellations and statement timeouts halt processing promptly.</para>
                     <para role="availability" conformance="1.7">Availability: Requires GDAL 1.7 or higher.</para>
-                    <note><para>If there is a no data value set for a band, pixels with that value will not be returned except in the case of exclude_nodata_value=false.</para></note>
-                    <note><para>If you only care about count of pixels with a given value in a raster, it is faster to use <xref linkend="RT_ST_ValueCount"/>.</para></note>
                     <note>
-                        <para>
+                      <para>If there is a no data value set for a band, pixels with that value will not be returned except in the case of exclude_nodata_value=false.</para>
+                      <para>If you only care about count of pixels with a given value in a raster, it is faster to use <xref linkend="RT_ST_ValueCount"/>.</para>
+                      <para>
                             This is different than ST_PixelAsPolygons where one geometry is returned for each pixel regardless of pixel value.
-                        </para>
+                      </para>
                     </note>
               </refsection>
 
@@ -22262,15 +22211,9 @@ FROM prec INNER JOIN alt ON (prec.rast ~= alt.rast);
                 <para>
                     This function will make use of any indexes that may be available on the rasters.
                 </para>
-            </note>
-
-            <note>
                 <para>
                     To test the spatial relationship of a raster and a geometry, use ST_Polygon on the raster, e.g. ST_Contains(ST_Polygon(raster), geometry) or ST_Contains(geometry, ST_Polygon(raster)).
                 </para>
-            </note>
-
-            <note>
                 <para>
                     ST_Contains() is the inverse of ST_Within().  So, ST_Contains(rastA, rastB) implies ST_Within(rastB, rastA).
                 </para>
@@ -22366,9 +22309,6 @@ FROM prec INNER JOIN alt ON (prec.rast ~= alt.rast);
                 <para>
                     This function will make use of any indexes that may be available on the rasters.
                 </para>
-            </note>
-
-            <note>
                 <para>
                     To test the spatial relationship of a raster and a geometry, use ST_Polygon on the raster, e.g. ST_ContainsProperly(ST_Polygon(raster), geometry) or ST_ContainsProperly(geometry, ST_Polygon(raster)).
                 </para>
@@ -22451,9 +22391,6 @@ FROM prec INNER JOIN alt ON (prec.rast ~= alt.rast);
                 <para>
                     This function will make use of any indexes that may be available on the rasters.
                 </para>
-            </note>
-
-            <note>
                 <para>
                     To test the spatial relationship of a raster and a geometry, use ST_Polygon on the raster, e.g. ST_Covers(ST_Polygon(raster), geometry) or ST_Covers(geometry, ST_Polygon(raster)).
                 </para>
@@ -22536,9 +22473,6 @@ FROM prec INNER JOIN alt ON (prec.rast ~= alt.rast);
                 <para>
                     This function will make use of any indexes that may be available on the rasters.
                 </para>
-            </note>
-
-            <note>
                 <para>
                     To test the spatial relationship of a raster and a geometry, use ST_Polygon on the raster, e.g. ST_CoveredBy(ST_Polygon(raster), geometry) or ST_CoveredBy(geometry, ST_Polygon(raster)).
                 </para>
@@ -22621,9 +22555,6 @@ FROM prec INNER JOIN alt ON (prec.rast ~= alt.rast);
                 <para>
                     This function does NOT use any indexes.
                 </para>
-            </note>
-
-            <note>
                 <para>
                     To test the spatial relationship of a raster and a geometry, use ST_Polygon on the raster, e.g. ST_Disjoint(ST_Polygon(raster), geometry).
                 </para>
@@ -22757,11 +22688,9 @@ FROM prec INNER JOIN alt ON (prec.rast ~= alt.rast);
                 Return true if raster rastA spatially intersects raster rastB. If the band number is not provided (or set to NULL), only the convex hull of the raster is considered in the test. If the band number is provided, only those pixels with value (not NODATA) are considered in the test.
             </para>
 
-            <note>
                 <para>
                     This function will make use of any indexes that may be available on the rasters.
                 </para>
-            </note>
 
             <para>
                 Enhanced: 2.0.0 support raster/raster intersects was introduced.
@@ -22847,9 +22776,6 @@ FROM prec INNER JOIN alt ON (prec.rast ~= alt.rast);
                 <para>
                     This function will make use of any indexes that may be available on the rasters.
                 </para>
-            </note>
-
-            <note>
                 <para>
                     To test the spatial relationship of a raster and a geometry, use ST_Polygon on the raster, e.g. ST_Overlaps(ST_Polygon(raster), geometry).
                 </para>
@@ -22929,9 +22855,6 @@ FROM prec INNER JOIN alt ON (prec.rast ~= alt.rast);
                 <para>
                     This function will make use of any indexes that may be available on the rasters.
                 </para>
-            </note>
-
-            <note>
                 <para>
                     To test the spatial relationship of a raster and a geometry, use ST_Polygon on the raster, e.g. ST_Touches(ST_Polygon(raster), geometry).
                 </para>
@@ -23193,15 +23116,9 @@ SELECT
                 <para>
                     This operand will make use of any indexes that may be available on the rasters.
                 </para>
-            </note>
-
-            <note>
                 <para>
                     To test the spatial relationship of a raster and a geometry, use ST_Polygon on the raster, e.g. ST_Within(ST_Polygon(raster), geometry) or ST_Within(geometry, ST_Polygon(raster)).
                 </para>
-            </note>
-
-            <note>
                 <para>
                     ST_Within() is the inverse of ST_Contains().  So, ST_Within(rastA, rastB) implies ST_Contains(rastB, rastA).
                 </para>
@@ -23298,9 +23215,6 @@ SELECT
                 <para>
                     This operand will make use of any indexes that may be available on the rasters.
                 </para>
-            </note>
-
-            <note>
                 <para>
                     To test the spatial relationship of a raster and a geometry, use ST_Polygon on the raster, e.g. ST_DWithin(ST_Polygon(raster), geometry).
                 </para>
@@ -23395,9 +23309,6 @@ SELECT
                 <para>
                     This operand will make use of any indexes that may be available on the rasters.
                 </para>
-            </note>
-
-            <note>
                 <para>
                     To test the spatial relationship of a raster and a geometry, use ST_Polygon on the raster, e.g. ST_DFullyWithin(ST_Polygon(raster), geometry).
                 </para>

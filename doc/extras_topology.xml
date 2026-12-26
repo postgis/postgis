@@ -3252,27 +3252,27 @@ snap existing edges to vertices of the input line before adding the
 line, provided the snap does not violate topology invariants.
                 </para>
 
-                <note><para>
+                <note>
+                  <para>
 When <varname>tolerance</varname> is omitted or <literal>-1</literal>, the
 function uses the topology's <varname>precision</varname> if non-zero, or
 derives an automatic minimum floating-point tolerance when
 <varname>precision</varname> is <literal>0</literal>. Pass <literal>0</literal>
 to disable snapping.
-                </para></note>
-
-                <note><para>
+                  </para>
+                  <para>
 When adding many lines, the load order can have a large impact on
 performance because each call checks the line against topology elements
 already loaded. In bulk workflows, adding large closed or enclosing
 lines before smaller contained lines can avoid expensive later splits.
 For loading a collection in one call, see
 <xref linkend="TopoGeo_LoadGeometry"/>.
-                </para></note>
-
-                <note><para>
+                  </para>
+                  <para>
 Updating statistics about topologies being loaded via this function is
 up to caller, see <xref linkend="Topology_StatsManagement"/>.
-                </para></note>
+                  </para>
+                </note>
 
                 <!-- use this format if new function -->
                 <para role="availability" conformance="2.0.0">Availability: 2.0.0</para>
@@ -3495,18 +3495,19 @@ Existing edges and faces may be split by the boundary of the new polygon.
 The input polygon SRID must match the SRID of the topology.
                 </para>
 
-                <note><para>
+                <note>
+                  <para>
 When <varname>tolerance</varname> is omitted or <literal>-1</literal>, the
 function uses the topology's <varname>precision</varname> if non-zero, or
 derives an automatic minimum floating-point tolerance when
 <varname>precision</varname> is <literal>0</literal>. Pass <literal>0</literal>
 to disable snapping.
-                </para></note>
-
-                <note><para>
+                  </para>
+                  <para>
 Updating statistics about topologies being loaded via this function is
 up to caller, see <xref linkend="Topology_StatsManagement"/>.
-                </para></note>
+                  </para>
+                </note>
 
                 <!-- use this format if new function -->
                 <para role="availability" conformance="2.0.0">Availability: 2.0.0</para>
@@ -5531,10 +5532,12 @@ FROM topology.FindVertexSegmentPairsBelowDistance('fvsp_example', 0.2);</program
                 <para>Registers all faces that can be built out of topology edge primitives. When the optional <parameter>bbox</parameter> parameter is passed, only edge primitives whose bounding boxes intersect the given rectangle are considered, and only faces covered by that rectangle are registered.</para>
                 <para>The <parameter>bbox</parameter> value, when provided, must be a rectangular polygon with the same SRID as the topology.</para>
                 <para>The target topology is assumed to contain no self-intersecting edges.</para>
-                <note><para>Already known faces are recognized, so it is safe to call Polygonize multiple times on the same topology.</para></note>
-		<note><para>
+                <note>
+                  <para>Already known faces are recognized, so it is safe to call Polygonize multiple times on the same topology.</para>
+                  <para>
 This function does not use nor set the next_left_edge and next_right_edge fields of the edge table.
-                </para></note>
+                  </para>
+                </note>
 
 
                 <!-- use this format if new function -->
@@ -5590,10 +5593,10 @@ its containing face computed; otherwise <varname>containing_face</varname> is
 left <literal>NULL</literal>.
 	</para>
 
-                <note><para>If the <varname>apoint</varname> geometry already exists as a node, the node is not added but the existing nodeid is returned.</para></note>
+                <para>If the <varname>apoint</varname> geometry already exists as a node, the node is not added but the existing nodeid is returned.</para>
 
+                <para>This function uses exact geometry matching and ignores the topology's <varname>precision</varname>. Use <xref linkend="TopoGeo_AddPoint"/> for tolerance-based snapping.</para>
                 <warning><para><xref linkend="AddNode"/> is deprecated as of 3.8.0. Use <xref linkend="TopoGeo_AddPoint"/> or <xref linkend="ST_AddIsoNode"/> instead.</para></warning>
-                <note><para>This function uses exact geometry matching and ignores the topology's <varname>precision</varname>. Use <xref linkend="TopoGeo_AddPoint"/> for tolerance-based snapping.</para></note>
                 <!-- use this format if new function -->
                 <para role="availability" conformance="2.0.0">Availability: 2.0.0</para>
 			</refsection>
@@ -5634,9 +5637,9 @@ left <literal>NULL</literal>.
 
 					<para>Adds an edge to the edge table and associated nodes to the nodes table of the specified <varname>toponame</varname> schema using the specified LineString geometry and returns the edgeid of the new or existing record.
 					The newly added edge has "universe" face on both sides and links to itself.</para>
-					<note><para>If the <varname>aline</varname> geometry crosses, overlaps, contains or is contained by an existing LineString edge, then an error is thrown and the edge is not added.</para></note>
-					<note><para>The geometry of <varname>aline</varname> must have the same <varname>srid</varname> as defined for the topology otherwise an invalid spatial reference sys error will be thrown.</para></note>
-					<note><para>This function uses exact geometry matching and ignores the topology's <varname>precision</varname>.</para></note>
+					<para>If the <varname>aline</varname> geometry crosses, overlaps, contains or is contained by an existing LineString edge, then an error is thrown and the edge is not added.</para>
+					<para>The geometry of <varname>aline</varname> must have the same <varname>srid</varname> as defined for the topology otherwise an invalid spatial reference sys error will be thrown.</para>
+					<para>This function uses exact geometry matching and ignores the topology's <varname>precision</varname>.</para>
 					<para>Performed by the GEOS module.</para>
 					<warning><para><xref linkend="AddEdge"/> is deprecated as of 3.5.0. Use <xref linkend="TopoGeo_AddLineString"/> instead.</para></warning>
 					<para role="availability" conformance="2.0.0">Availability: 2.0.0</para>
@@ -5711,17 +5714,17 @@ if <varname>force_new</varname> is true a new id will be assigned to
 the newly registered face.
                 </para>
 
-		<note><para>
+		<para>
 When a new registration of an existing face is performed (force_new=true),
 no action will be taken to resolve dangling references to the existing
 face in the edge, node an relation tables, nor will the MBR field of the
 existing face record be updated. It is up to the caller to deal with that.
-                </para></note>
+                </para>
 
-                <note><para>The <varname>apolygon</varname> geometry must have the same <varname>srid</varname> as defined for the topology otherwise an invalid spatial reference sys error will be thrown.</para></note>
+                <para>The <varname>apolygon</varname> geometry must have the same <varname>srid</varname> as defined for the topology otherwise an invalid spatial reference sys error will be thrown.</para>
 
+                <para>This function uses exact geometry matching and ignores the topology's <varname>precision</varname>.</para>
                 <warning><para><xref linkend="AddFace"/> is deprecated as of 3.8.0. Use <xref linkend="TopoGeo_AddPolygon"/> instead.</para></warning>
-                <note><para>This function uses exact geometry matching and ignores the topology's <varname>precision</varname>.</para></note>
                 <!-- use this format if new function -->
                 <para role="availability" conformance="2.0.0">Availability: 2.0.0</para>
 			</refsection>

@@ -216,10 +216,9 @@ using the PostGIS package and update scripts for the new server. Recheck
     installed extensions through the intermediate version
     <literal>ANY</literal> and then updates them to the target version.</para>
 
-			<note><para>If you installed PostGIS originally without a version specified, you can often skip the reinstallation of postgis extension before restoring since the backup just has <code>CREATE EXTENSION postgis</code> and thus
-			picks up the newest latest version during restore.</para></note>
-
 	    <note>
+	    <para>If you installed PostGIS originally without a version specified, you can often skip the reinstallation of postgis extension before restoring since the backup just has <code>CREATE EXTENSION postgis</code> and thus
+	    picks up the newest latest version during restore.</para>
 	    <para>If you are upgrading PostGIS extension from a version prior to 3.0.0, you will have a new extension <emphasis>postgis_raster</emphasis>
 	    which you can safely drop, if you don't need raster support.</para>
 	    </note>

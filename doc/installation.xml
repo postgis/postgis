@@ -781,13 +781,11 @@ CREATE EXTENSION postgis_topology FROM unpackaged;
     using the generated library against an actual PostgreSQL database.
     </para>
 
-    <note>
     <para>
       If you configured PostGIS using non-standard PostgreSQL, GEOS, or
       Proj locations, you may need to add their library locations to the
       <varname>LD_LIBRARY_PATH</varname> environment variable.
     </para>
-    </note>
 
           <caution>
                 <para>
@@ -802,7 +800,6 @@ CREATE EXTENSION postgis_topology FROM unpackaged;
                 </para>
           </caution>
 
-          <note>
                 <para>
                   Sandboxed build accounts that are not PostgreSQL superusers can
                   delegate database ownership during the regression cycle by exporting
@@ -818,7 +815,6 @@ CREATE EXTENSION postgis_topology FROM unpackaged;
                   account to superuser, provided the target PostgreSQL instance permits
                   extension installation by those delegate roles.
                 </para>
-          </note>
 
           <para>
                 If successful, make check will produce the output of almost 500 tests.  The results will look similar to the

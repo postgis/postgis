@@ -622,9 +622,9 @@ FROM (SELECT 'LINESTRING (50 160,50 50,100 50)'::geometry AS geom) AS foo;</prog
 
 		<para>Rotates a geometry geomA - rotRadians about the Z axis.</para>
 
-		<note><para>This is a synonym for ST_Rotate</para></note>
-		<note><para><code>ST_RotateZ(geomA,  rotRadians)</code>
-			is short-hand for <code>SELECT ST_Affine(geomA,  cos(rotRadians), -sin(rotRadians), 0,  sin(rotRadians), cos(rotRadians), 0,  0, 0, 1,  0, 0, 0)</code>.</para></note>
+		<para>This is a synonym for ST_Rotate</para>
+		<para><code>ST_RotateZ(geomA,  rotRadians)</code>
+			is short-hand for <code>SELECT ST_Affine(geomA,  cos(rotRadians), -sin(rotRadians), 0,  sin(rotRadians), cos(rotRadians), 0,  0, 0, 1,  0, 0, 0)</code>.</para>
 
 		<para role="enhanced" conformance="2.0.0">Enhanced: 2.0.0 support for Polyhedral surfaces, Triangles and TIN was introduced.</para>
 
@@ -946,9 +946,9 @@ FROM params;</programlisting>
 		<para>Translates the geometry using the deltaX and deltaY args,
 			then scales it using the XFactor, YFactor args, working in 2D only.</para>
 
-		<note><para><code>ST_TransScale(geomA, deltaX, deltaY, XFactor, YFactor)</code>
+		<para><code>ST_TransScale(geomA, deltaX, deltaY, XFactor, YFactor)</code>
 			is short-hand for <code>ST_Affine(geomA, XFactor, 0, 0, 0, YFactor, 0,
-			0, 0, 1, deltaX*XFactor, deltaY*YFactor, 0)</code>.</para></note>
+			0, 0, 1, deltaX*XFactor, deltaY*YFactor, 0)</code>.</para>
 
 		<note><para>Prior to 1.3.4, this function crashes if used with geometries that contain CURVES.  This is fixed in 1.3.4+</para></note>
 
