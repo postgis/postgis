@@ -57,6 +57,8 @@ bool rt_band_write_masked(rt_band dst,
 
 bool rt_band_find_masked_nodata_checked(rt_band band, const uint8_t *selected, double *nodata, bool *exhausted);
 
+bool rt_radnorm_median_mad(const double *vals, size_t n, double *scratch, double *med_out, double *mad_out);
+
 void *rt_register_cleanup(void *state, size_t size, void (*cleanup)(void *));
 
 typedef struct rt_gdal_cleanup_node rt_gdal_cleanup_node;

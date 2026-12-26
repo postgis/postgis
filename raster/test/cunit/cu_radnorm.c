@@ -19,6 +19,7 @@
  *
  */
 
+#include <float.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -26,6 +27,138 @@
 
 #include "CUnit/Basic.h"
 #include "cu_tester.h"
+#include "librtcore_internal.h"
+
+static int
+rn_cmp_double(const void *pa, const void *pb)
+{
+	double a = *(const double *)pa;
+	double b = *(const double *)pb;
+	return (a > b) - (a < b);
+}
+
+static double
+rn_sorted_median(const double *vals, size_t n)
+{
+	size_t mid = n / 2;
+	return n % 2 ? vals[mid] : 0.5 * vals[mid - 1] + 0.5 * vals[mid];
+}
+
+static void
+rn_check_median_mad(const double *vals, size_t n)
+{
+	double *scratch = malloc(n * sizeof(*scratch));
+	double med = -123.25, mad = -123.25, med_only = -123.25;
+	double expected_med, expected_mad;
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(scratch);
+	memcpy(scratch, vals, n * sizeof(*scratch));
+	qsort(scratch, n, sizeof(*scratch), rn_cmp_double);
+	expected_med = rn_sorted_median(scratch, n);
+	for (size_t i = 0; i < n; i++)
+		scratch[i] = fabs(vals[i] - expected_med);
+	qsort(scratch, n, sizeof(*scratch), rn_cmp_double);
+	expected_mad = rn_sorted_median(scratch, n);
+
+	CU_ASSERT_TRUE(rt_radnorm_median_mad(vals, n, scratch, &med, &mad));
+	CU_ASSERT_TRUE(rt_radnorm_median_mad(vals, n, scratch, &med_only, NULL));
+	free(scratch);
+
+	CU_ASSERT_DOUBLE_EQUAL(med, expected_med, 0.0);
+	CU_ASSERT_DOUBLE_EQUAL(mad, expected_mad, 0.0);
+	CU_ASSERT_DOUBLE_EQUAL(med_only, expected_med, 0.0);
+}
+
+static void
+test_radnorm_median_mad(void)
+{
+	double vals[1025];
+	double adv[2049];
+	const size_t n = sizeof(vals) / sizeof(*vals);
+	const size_t adv_n = sizeof(adv) / sizeof(*adv);
+
+	rn_check_median_mad((const double[]){7}, 1);
+	rn_check_median_mad((const double[]){9, -3}, 2);
+	rn_check_median_mad((const double[]){5, -7, 1, 0, 1}, 5);
+	rn_check_median_mad((const double[]){8, -3, 1, 13, 20, 10}, 6);
+
+	/* Extreme finite values. */
+	rn_check_median_mad((const double[]){DBL_MAX}, 1);
+	rn_check_median_mad((const double[]){-DBL_MAX}, 1);
+	rn_check_median_mad((const double[]){DBL_TRUE_MIN}, 1);
+	rn_check_median_mad((const double[]){0.0}, 1);
+	rn_check_median_mad((const double[]){DBL_MAX, -DBL_MAX}, 2);
+	rn_check_median_mad((const double[]){DBL_TRUE_MIN, 2.0 * DBL_TRUE_MIN}, 2);
+	rn_check_median_mad((const double[]){DBL_MAX, 0.0, -DBL_MAX, 0.0, DBL_TRUE_MIN}, 5);
+
+	for (size_t i = 0; i < n; i++)
+		vals[i] = 7;
+	rn_check_median_mad(vals, n - 1);
+	for (size_t i = 0; i < n; i++)
+		vals[i] = (double)i;
+	rn_check_median_mad(vals, n);
+	for (size_t i = 0; i < n; i++)
+		vals[i] = (double)(n - i);
+	rn_check_median_mad(vals, n - 1);
+	for (size_t i = 0; i < n; i++)
+		vals[i] = (double)(i <= n / 2 ? i : n - i - 1);
+	rn_check_median_mad(vals, n);
+	for (size_t i = 0; i < n; i++)
+		vals[i] = (double)(i % 3);
+	rn_check_median_mad(vals, n - 1);
+	for (size_t i = 0; i < n; i++)
+		vals[i] = (double)((i * 619) % n);
+	rn_check_median_mad(vals, n - 1);
+
+	/* Larger median-of-3 killer and alternating sawtooth to exercise median-of-medians. */
+	for (size_t i = 0; i < adv_n; i++)
+	{
+		size_t half = adv_n / 2;
+		if (i < half)
+			adv[i] = (double)(i % 2 == 0 ? 2 * i + 1 : adv_n - 2 * i);
+		else
+			adv[i] = (double)(2 * (i - half) + 2);
+	}
+	rn_check_median_mad(adv, adv_n);
+	for (size_t i = 0; i < adv_n; i++)
+		adv[i] = (double)(i <= adv_n / 2 ? i : adv_n - 1 - i);
+	rn_check_median_mad(adv, adv_n);
+	for (size_t i = 0; i < adv_n; i++)
+		adv[i] = (double)(i % 2 == 0 ? i / 2 : adv_n - 1 - i / 2);
+	rn_check_median_mad(adv, adv_n);
+}
+
+static uint32_t rn_interrupt_calls;
+
+static void
+rn_interrupt_select(void)
+{
+	if (++rn_interrupt_calls == 2)
+		lwgeom_request_interrupt();
+}
+
+static void
+test_radnorm_median_mad_interrupt(void)
+{
+	double vals[4096] = {0}, scratch[4096], med = -1, mad = -1;
+	lwinterrupt_callback *prev;
+
+	lwgeom_request_interrupt();
+	CU_ASSERT_FALSE(rt_radnorm_median_mad(vals, 0, scratch, &med, &mad));
+	lwgeom_cancel_interrupt();
+
+	/* The second callback on this input occurs during partitioning. */
+	rn_interrupt_calls = 0;
+	prev = lwgeom_register_interrupt_callback(rn_interrupt_select);
+	CU_ASSERT_FALSE(rt_radnorm_median_mad(vals, 4096, scratch, &med, &mad));
+	lwgeom_register_interrupt_callback(prev);
+	lwgeom_cancel_interrupt();
+	CU_ASSERT_EQUAL(med, -1);
+	CU_ASSERT_EQUAL(mad, -1);
+	CU_ASSERT_TRUE(rt_radnorm_median_mad(vals, 4096, scratch, &med, &mad));
+	CU_ASSERT_EQUAL(med, 0);
+	CU_ASSERT_EQUAL(mad, 0);
+}
 
 static rt_raster
 rn_make_raster(uint16_t w, uint16_t h, double ipx, double ipy, double sx, double sy, int32_t srid)
@@ -506,6 +639,53 @@ test_radnorm_multires_rotated_overlap(void)
 	}
 
 	cu_free_raster(out);
+	cu_free_raster(rast);
+	cu_free_raster(ref);
+}
+
+static void
+test_radnorm_sample_cap(void)
+{
+	const uint16_t width = 1001, height = 1000;
+	rt_raster rast = rn_make_raster(width, height, 0.25, 0.0, 1.0, -1.0, 0);
+	rt_raster ref = rn_make_raster(width + 1, height, 0.0, 0.0, 1.0, -1.0, 0);
+	rt_band b_src = cu_add_band(rast, PT_8BUI, 1, 0.0);
+	rt_band b_ref = cu_add_band(ref, PT_8BUI, 0, 0.0);
+	uint8_t *ref_data = rt_band_get_data(b_ref);
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(ref_data);
+	rt_band_init_value(b_src, 25.0);
+	for (uint32_t y = 0; y < height; y++)
+		for (uint32_t x = 0; x <= width; x++)
+			ref_data[y * (width + 1U) + x] = (x + y) % 2 ? 120 : 40;
+
+	/*
+	 * Above the sample cap, take every second valid pair. The quarter-pixel
+	 * offset gives 60 on even positions and 100 on odd ones. Skipping the
+	 * second source pixel switches the parity for the remaining pairs.
+	 */
+	for (uint32_t masked = 0; masked < 2; masked++)
+	{
+		rt_raster out = NULL;
+		double actual = 0.0;
+		bool nd = false;
+
+		if (masked)
+			CU_ASSERT_TRUE(rt_band_set_pixel(b_src, 1, 0, 0.0, NULL));
+		CU_ASSERT_TRUE(rt_raster_radiometric_normalize(rast, ref, RT_RADNORM_LINEAR, NULL, 0, &out));
+		CU_ASSERT_PTR_NOT_NULL_FATAL(out);
+		rt_band b_out = rt_raster_get_band(out, 0);
+		CU_ASSERT_TRUE(rt_band_get_pixel(b_out, 0, 0, &actual, &nd));
+		CU_ASSERT_FALSE(nd);
+		CU_ASSERT_EQUAL(actual, masked ? 100.0 : 60.0);
+		if (masked)
+		{
+			CU_ASSERT_TRUE(rt_band_get_pixel(b_out, 1, 0, &actual, &nd));
+			CU_ASSERT_TRUE(nd);
+		}
+		cu_free_raster(out);
+	}
+
 	cu_free_raster(rast);
 	cu_free_raster(ref);
 }
@@ -1228,6 +1408,8 @@ void
 radnorm_suite_setup(void)
 {
 	CU_pSuite suite = CU_add_suite("radnorm", NULL, NULL);
+	CU_add_test(suite, "test_radnorm_median_mad", test_radnorm_median_mad);
+	CU_add_test(suite, "test_radnorm_median_mad_interrupt", test_radnorm_median_mad_interrupt);
 	CU_add_test(suite, "test_radnorm_method_parsing", test_radnorm_method_parsing);
 	CU_add_test(suite, "test_radnorm_linear_exact_and_outliers", test_radnorm_linear_exact_and_outliers);
 	CU_add_test(
@@ -1236,6 +1418,7 @@ radnorm_suite_setup(void)
 	CU_add_test(suite, "test_radnorm_mean_std", test_radnorm_mean_std);
 	CU_add_test(suite, "test_radnorm_histogram_monotonic", test_radnorm_histogram_monotonic);
 	CU_add_test(suite, "test_radnorm_multires_rotated_overlap", test_radnorm_multires_rotated_overlap);
+	CU_add_test(suite, "test_radnorm_sample_cap", test_radnorm_sample_cap);
 	CU_add_test(suite, "test_radnorm_zero_overlap_and_nodata_multiband", test_radnorm_zero_overlap_and_nodata_multiband);
 	CU_add_test(suite, "test_radnorm_nodata_collision_avoidance", test_radnorm_nodata_collision_avoidance);
 	CU_add_test(suite, "test_radnorm_errors", test_radnorm_errors);
