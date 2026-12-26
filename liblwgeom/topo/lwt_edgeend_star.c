@@ -83,9 +83,10 @@ lwt_edgeEndStar_addEdge( LWT_EDGEEND_STAR *star, const LWT_ISO_EDGE *edge )
   {
     LWT_EDGEEND *ee = lwt_edgeEnd_fromEdge( edge, 0 );
     if ( ! ee ) {
-      lwerror("Could not construct outgoing incoming for edge %"
-        LWTFMT_ELEMID, edge->edge_id);
-      return;
+	    for (int i = 0; i < numEdgeEnds; ++i)
+		    lwt_edgeEnd_release(edgeEnds[i]);
+	    lwerror("Could not construct outgoing incoming for edge %" LWTFMT_ELEMID, edge->edge_id);
+	    return;
     }
     edgeEnds[numEdgeEnds++] = ee;
   }

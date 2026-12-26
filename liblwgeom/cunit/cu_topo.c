@@ -18,6 +18,9 @@
 #include "liblwgeom_internal.h"
 #include "topo/liblwgeom_topo.h"
 #include "topo/liblwgeom_topo_internal.h"
+#include "topo/lwt_edgeend.h"
+#include "topo/lwt_edgeend_star.h"
+#include "topo/lwt_node_edges.h"
 #include "lwgeom_geos.h"
 #include "cu_tester.h"
 
@@ -3871,6 +3874,389 @@ test_lwt_TopoSnap_tree_and_interrupt(void)
 	me_ctx_free(&ctx);
 }
 
+typedef struct {
+	int fail_closest_edge;
+	int fail_check_rem_edge;
+	int fail_get_edge_by_node;
+	int fail_get_face_by_id;
+	int fail_insert_edges;
+	int fail_update_edges_call;
+	int update_edges_calls;
+	int fail_delete_edges;
+	int return_one_pt_edge;
+	int return_null_geom_pair;
+} ErrorPathMockCtx;
+
+static const char *
+ep_lastErrorMessage(const LWT_BE_DATA *be)
+{
+	(void)be;
+	return "mock error path";
+}
+
+static LWT_ISO_NODE *
+ep_getNodeWithinDistance2D(const LWT_BE_TOPOLOGY *t,
+			   const LWPOINT *pt,
+			   double dist,
+			   uint64_t *numelems,
+			   int fields,
+			   int64_t limit)
+{
+	(void)t;
+	(void)pt;
+	(void)dist;
+	(void)fields;
+	(void)limit;
+	*numelems = 0;
+	return NULL;
+}
+
+static LWT_ISO_NODE *
+ep_getNodeById(const LWT_BE_TOPOLOGY *t, const LWT_ELEMID *ids, uint64_t *numelems, int fields)
+{
+	LWT_ISO_NODE *node;
+	(void)t;
+	(void)fields;
+	node = lwalloc(sizeof(*node));
+	node->node_id = ids[0];
+	node->containing_face = 0;
+	node->geom = NULL;
+	*numelems = 1;
+	return node;
+}
+
+static LWT_ISO_EDGE *
+ep_getClosestEdge(const LWT_BE_TOPOLOGY *t, const LWPOINT *pt, uint64_t *numelems, int fields)
+{
+	const ErrorPathMockCtx *ctx = (const ErrorPathMockCtx *)t;
+	(void)pt;
+	(void)fields;
+	if (ctx->fail_closest_edge)
+	{
+		*numelems = UINT64_MAX;
+		return NULL;
+	}
+	*numelems = 0;
+	return NULL;
+}
+
+static LWT_ISO_EDGE *
+ep_getEdgeById(const LWT_BE_TOPOLOGY *t, const LWT_ELEMID *ids, uint64_t *numelems, int fields)
+{
+	const ErrorPathMockCtx *ctx = (const ErrorPathMockCtx *)t;
+	LWT_ISO_EDGE *edge;
+	(void)fields;
+	edge = lwalloc(sizeof(*edge));
+	memset(edge, 0, sizeof(*edge));
+	edge->edge_id = ids[0];
+	edge->start_node = 1;
+	edge->end_node = 2;
+	edge->face_left = 1;
+	edge->face_right = 2;
+	edge->next_left = -ids[0];
+	edge->next_right = ids[0];
+	if (ctx->return_one_pt_edge)
+	{
+		POINTARRAY *pa = ptarray_construct(0, 0, 1);
+		POINT4D p = {0, 0, 0, 0};
+		ptarray_set_point4d(pa, 0, &p);
+		edge->geom = lwline_construct(SRID_UNKNOWN, NULL, pa);
+	}
+	else
+	{
+		edge->geom = (LWLINE *)lwgeom_from_text("LINESTRING(0 0, 4 0, 4 2, 0 2, 0 -2)");
+	}
+	*numelems = 1;
+	return edge;
+}
+
+static int
+ep_checkTopoGeomRemEdge(const LWT_BE_TOPOLOGY *t, LWT_ELEMID edge, LWT_ELEMID left, LWT_ELEMID right)
+{
+	const ErrorPathMockCtx *ctx = (const ErrorPathMockCtx *)t;
+	(void)edge;
+	(void)left;
+	(void)right;
+	return ctx->fail_check_rem_edge ? 0 : 1;
+}
+
+static LWT_ISO_EDGE *
+ep_getEdgeByNode(const LWT_BE_TOPOLOGY *t, const LWT_ELEMID *ids, uint64_t *numelems, int fields)
+{
+	const ErrorPathMockCtx *ctx = (const ErrorPathMockCtx *)t;
+	(void)ids;
+	(void)fields;
+	if (ctx->fail_get_edge_by_node)
+	{
+		*numelems = UINT64_MAX;
+		return NULL;
+	}
+	*numelems = 0;
+	return NULL;
+}
+
+static LWT_ISO_FACE *
+ep_getFaceById(const LWT_BE_TOPOLOGY *t, const LWT_ELEMID *ids, uint64_t *numelems, int fields)
+{
+	const ErrorPathMockCtx *ctx = (const ErrorPathMockCtx *)t;
+	(void)ids;
+	(void)fields;
+	if (ctx->fail_get_face_by_id)
+	{
+		*numelems = UINT64_MAX;
+		return NULL;
+	}
+	*numelems = 0;
+	return NULL;
+}
+
+static int
+ep_insertNodes(const LWT_BE_TOPOLOGY *t, LWT_ISO_NODE *nodes, uint64_t numelems)
+{
+	(void)t;
+	for (uint64_t i = 0; i < numelems; i++)
+		nodes[i].node_id = (LWT_ELEMID)(i + 10);
+	return (int)numelems;
+}
+
+static LWT_ELEMID
+ep_getNextEdgeId(const LWT_BE_TOPOLOGY *t)
+{
+	static LWT_ELEMID next_id = 10;
+	(void)t;
+	return next_id++;
+}
+
+static int
+ep_insertEdges(const LWT_BE_TOPOLOGY *t, LWT_ISO_EDGE *edges, uint64_t numelems)
+{
+	const ErrorPathMockCtx *ctx = (const ErrorPathMockCtx *)t;
+	(void)edges;
+	return ctx->fail_insert_edges ? -1 : (int)numelems;
+}
+
+static int
+ep_updateEdges(const LWT_BE_TOPOLOGY *t,
+	       const LWT_ISO_EDGE *sel,
+	       int sel_fields,
+	       const LWT_ISO_EDGE *upd,
+	       int upd_fields,
+	       const LWT_ISO_EDGE *exc,
+	       int exc_fields)
+{
+	ErrorPathMockCtx *ctx = (ErrorPathMockCtx *)t;
+	(void)sel;
+	(void)sel_fields;
+	(void)upd;
+	(void)upd_fields;
+	(void)exc;
+	(void)exc_fields;
+	ctx->update_edges_calls++;
+	if (ctx->fail_update_edges_call && ctx->update_edges_calls == ctx->fail_update_edges_call)
+		return -1;
+	return 0;
+}
+
+static int
+ep_deleteEdges(const LWT_BE_TOPOLOGY *t, const LWT_ISO_EDGE *sel, int fields)
+{
+	const ErrorPathMockCtx *ctx = (const ErrorPathMockCtx *)t;
+	(void)sel;
+	(void)fields;
+	return ctx->fail_delete_edges ? -1 : 1;
+}
+
+static LWT_ISO_EDGE *
+ep_getEdgeWithinDistance2D(const LWT_BE_TOPOLOGY *t,
+			   const LWPOINT *pt,
+			   double dist,
+			   uint64_t *numelems,
+			   int fields,
+			   int64_t limit)
+{
+	const ErrorPathMockCtx *ctx = (const ErrorPathMockCtx *)t;
+	(void)pt;
+	(void)dist;
+	(void)fields;
+	(void)limit;
+	if (ctx->return_null_geom_pair)
+	{
+		LWT_ISO_EDGE *res = lwalloc(sizeof(*res) * 2);
+		memset(res, 0, sizeof(*res) * 2);
+		res[0].edge_id = 1;
+		res[0].geom = NULL;
+		res[1].edge_id = 2;
+		res[1].face_left = 0;
+		res[1].face_right = 5;
+		res[1].geom = (LWLINE *)lwgeom_from_text("LINESTRING(0 0, 1 0)");
+		*numelems = 2;
+		return res;
+	}
+	*numelems = 0;
+	return NULL;
+}
+
+static void
+test_lwt_error_path_cleanup(void)
+{
+	ErrorPathMockCtx ctx;
+	LWT_BE_CALLBACKS cb;
+	LWT_BE_IFACE iface;
+	LWT_TOPOLOGY topo;
+	LWPOINT *pt;
+	LWLINE *line;
+	LWT_ISO_EDGE bad_edge;
+	POINTARRAY *pa;
+	POINT4D p;
+
+	memset(&cb, 0, sizeof(cb));
+	cb.lastErrorMessage = ep_lastErrorMessage;
+	cb.getNodeWithinDistance2D = ep_getNodeWithinDistance2D;
+	cb.getNodeById = ep_getNodeById;
+	cb.getClosestEdge = ep_getClosestEdge;
+	cb.getEdgeById = ep_getEdgeById;
+	cb.checkTopoGeomRemEdge = ep_checkTopoGeomRemEdge;
+	cb.getEdgeByNode = ep_getEdgeByNode;
+	cb.getFaceById = ep_getFaceById;
+	cb.insertNodes = ep_insertNodes;
+	cb.getNextEdgeId = ep_getNextEdgeId;
+	cb.insertEdges = ep_insertEdges;
+	cb.updateEdges = ep_updateEdges;
+	cb.deleteEdges = ep_deleteEdges;
+	cb.getEdgeWithinDistance2D = ep_getEdgeWithinDistance2D;
+	iface = (LWT_BE_IFACE){.cb = &cb};
+	topo = (LWT_TOPOLOGY){.be_iface = &iface, .be_topo = (LWT_BE_TOPOLOGY *)&ctx, .srid = SRID_UNKNOWN};
+
+	/* 1. lwt_MoveIsoNode when lwt_GetFaceContainingPoint fails */
+	memset(&ctx, 0, sizeof(ctx));
+	ctx.fail_closest_edge = 1;
+	pt = (LWPOINT *)lwgeom_from_text("POINT(0 0)");
+	cu_error_msg_reset();
+	CU_ASSERT_EQUAL(lwt_MoveIsoNode(&topo, 1, pt), -1);
+	CU_ASSERT_PTR_NOT_NULL(strstr(cu_error_msg, "Backend error: mock error path"));
+	lwpoint_free(pt);
+
+	/* 2. lwt_RemEdgeModFace error paths */
+	memset(&ctx, 0, sizeof(ctx));
+	ctx.fail_check_rem_edge = 1;
+	cu_error_msg_reset();
+	CU_ASSERT_EQUAL(lwt_RemEdgeModFace(&topo, 1), -1);
+	CU_ASSERT_PTR_NOT_NULL(strstr(cu_error_msg, "mock error path"));
+
+	memset(&ctx, 0, sizeof(ctx));
+	ctx.fail_get_edge_by_node = 1;
+	cu_error_msg_reset();
+	CU_ASSERT_EQUAL(lwt_RemEdgeModFace(&topo, 1), -1);
+	CU_ASSERT_PTR_NOT_NULL(strstr(cu_error_msg, "mock error path"));
+
+	memset(&ctx, 0, sizeof(ctx));
+	ctx.fail_get_face_by_id = 1;
+	cu_error_msg_reset();
+	CU_ASSERT_EQUAL(lwt_RemEdgeModFace(&topo, 1), -1);
+	CU_ASSERT_PTR_NOT_NULL(strstr(cu_error_msg, "mock error path"));
+
+	/* 3. lwt_NewEdgesSplit error paths */
+	memset(&ctx, 0, sizeof(ctx));
+	ctx.fail_insert_edges = 1;
+	pt = (LWPOINT *)lwgeom_from_text("POINT(2 0)");
+	cu_error_msg_reset();
+	CU_ASSERT_EQUAL(lwt_NewEdgesSplit(&topo, 1, pt, 1), -1);
+	CU_ASSERT_PTR_NOT_NULL(strstr(cu_error_msg, "Backend error: mock error path"));
+
+	memset(&ctx, 0, sizeof(ctx));
+	ctx.fail_delete_edges = 1;
+	cu_error_msg_reset();
+	CU_ASSERT_EQUAL(lwt_NewEdgesSplit(&topo, 1, pt, 1), -1);
+	CU_ASSERT_PTR_NOT_NULL(strstr(cu_error_msg, "Backend error: mock error path"));
+
+	memset(&ctx, 0, sizeof(ctx));
+	ctx.fail_update_edges_call = 4;
+	cu_error_msg_reset();
+	CU_ASSERT_EQUAL(lwt_NewEdgesSplit(&topo, 1, pt, 1), -1);
+	CU_ASSERT_EQUAL(ctx.update_edges_calls, 4);
+	CU_ASSERT_PTR_NOT_NULL(strstr(cu_error_msg, "Backend error: mock error path"));
+	lwpoint_free(pt);
+
+	/* 4. lwt_ModEdgeSplit hitting former endpoint node check */
+	memset(&ctx, 0, sizeof(ctx));
+	pt = (LWPOINT *)lwgeom_from_text("POINT(4 1)");
+	cu_error_msg_reset();
+	CU_ASSERT_EQUAL(lwt_ModEdgeSplit(&topo, 1, pt, 1), -1);
+	CU_ASSERT_STRING_EQUAL(
+	    cu_error_msg,
+	    "_lwt_ModEdgeSplitApply: SQL/MM Spatial exception - split edge crosses its former endpoint node");
+	lwpoint_free(pt);
+
+	/* 5. lwt_ChangeEdgeGeom reading edge_id on a <2-vertex edge */
+	memset(&ctx, 0, sizeof(ctx));
+	ctx.return_one_pt_edge = 1;
+	line = (LWLINE *)lwgeom_from_text("LINESTRING(0 0, 1 0)");
+	cu_error_msg_reset();
+	CU_ASSERT_EQUAL(lwt_ChangeEdgeGeom(&topo, 42, line), -1);
+	CU_ASSERT_STRING_EQUAL(cu_error_msg,
+			       "_lwt_ChangeEdgeGeom_internal: Corrupted topology: edge 42 has less than 2 vertices");
+	lwline_free(line);
+
+	/* 6. lwt_GetFaceByPoint skipping an edge with NULL geometry */
+	memset(&ctx, 0, sizeof(ctx));
+	ctx.return_null_geom_pair = 1;
+	pt = (LWPOINT *)lwgeom_from_text("POINT(0.5 0)");
+	cu_error_msg_reset();
+	CU_ASSERT_EQUAL(lwt_GetFaceByPoint(&topo, pt, 0.1), 5);
+	lwpoint_free(pt);
+
+	/* 7. lwt_edgeEnd_fromEdge on degenerate and non-finite edges */
+	memset(&bad_edge, 0, sizeof(bad_edge));
+	bad_edge.edge_id = 7;
+	bad_edge.geom = (LWLINE *)lwgeom_from_text("LINESTRING(0 0, 0 0)");
+	cu_error_msg_reset();
+	CU_ASSERT_PTR_NULL(lwt_edgeEnd_fromEdge(&bad_edge, 1));
+	CU_ASSERT_PTR_NOT_NULL(strstr(cu_error_msg, "No distinct vertices found in edge 7"));
+	lwline_free(bad_edge.geom);
+
+	pa = ptarray_construct(0, 0, 2);
+	p = (POINT4D){0, 0, 0, 0};
+	ptarray_set_point4d(pa, 0, &p);
+	p = (POINT4D){INFINITY, 0, 0, 0};
+	ptarray_set_point4d(pa, 1, &p);
+	bad_edge.geom = lwline_construct(SRID_UNKNOWN, NULL, pa);
+	cu_error_msg_reset();
+	CU_ASSERT_PTR_NULL(lwt_edgeEnd_fromEdge(&bad_edge, 1));
+	CU_ASSERT_PTR_NOT_NULL(strstr(cu_error_msg, "error computing azimuth of endpoint"));
+	lwline_free(bad_edge.geom);
+
+	/* 8. lwt_nodeEdges_loadFromDB on backend error */
+	memset(&ctx, 0, sizeof(ctx));
+	ctx.fail_get_edge_by_node = 1;
+	cu_error_msg_reset();
+	CU_ASSERT_PTR_NULL(lwt_nodeEdges_loadFromDB(&topo, 1, LWT_COL_EDGE_EDGE_ID));
+	CU_ASSERT_PTR_NOT_NULL(strstr(cu_error_msg, "Backend error: mock error path"));
+
+	/* 9. lwt_edgeEndStar_addEdge when outgoing succeeds and incoming fails */
+	{
+		LWT_EDGEEND_STAR *star = lwt_edgeEndStar_init(1);
+		memset(&bad_edge, 0, sizeof(bad_edge));
+		bad_edge.edge_id = 7;
+		bad_edge.start_node = 1;
+		bad_edge.end_node = 1;
+		pa = ptarray_construct(0, 0, 3);
+		p = (POINT4D){0, 0, 0, 0};
+		ptarray_set_point4d(pa, 0, &p);
+		p = (POINT4D){1, 0, 0, 0};
+		ptarray_set_point4d(pa, 1, &p);
+		p = (POINT4D){INFINITY, 0, 0, 0};
+		ptarray_set_point4d(pa, 2, &p);
+		bad_edge.geom = lwline_construct(SRID_UNKNOWN, NULL, pa);
+		cu_error_msg_reset();
+		lwt_edgeEndStar_addEdge(star, &bad_edge);
+		CU_ASSERT_PTR_NOT_NULL(strstr(cu_error_msg, "Could not construct outgoing incoming for edge 7"));
+		lwt_edgeEndStar_release(star);
+		lwline_free(bad_edge.geom);
+	}
+
+	cu_error_msg_reset();
+}
+
 void
 topo_suite_setup(void)
 {
@@ -3906,4 +4292,5 @@ topo_suite_setup(void)
 	PG_ADD_TEST(suite, test_lwt_TopoSnap);
 	PG_ADD_TEST(suite, test_lwt_TopoSnap_bounds);
 	PG_ADD_TEST(suite, test_lwt_TopoSnap_tree_and_interrupt);
+	PG_ADD_TEST(suite, test_lwt_error_path_cleanup);
 }
