@@ -16,5 +16,17 @@ disjoint|8|t
 oblique|8|t
 shared start|8|t
 grid|2|t|t|0
+sep_cross|f|t|t|t
+sep_cross|t|t|t|t
+past_edge|f|t|t|t
+past_edge|t|t|t|t
+past_node_neg1|f|t|t|t
+past_node_neg1|t|t|t|t
+past_node_zero|f|t|t|t
+past_node_zero|t|t|t|t
+report_cross|f|t|t|t
+report_cross|t|t|t|t
+report_cross_order|t|t|0
+bent_edge|0|t|1|8
 ERROR:  _lwt_SnapEdgeMotionIsInvalid: snapping edge 2 to new node moves it past node 3
 guard|5|2|0
