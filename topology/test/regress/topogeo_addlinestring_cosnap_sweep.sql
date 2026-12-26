@@ -400,3 +400,59 @@ ROLLBACK TO nccw_before;
 SELECT 'nextccw.rev_edges', count(*) > 0 FROM topology.TopoGeo_AddLineString('cosnap_nextccw', ST_Reverse(ST_GeomFromText('LINESTRING(5.763286136203493 58.82708135939731,5.763339382385123 58.82708467264498)', 4258)), 0);
 SELECT 'nextccw.rev_valid', count(*) FROM topology.ValidateTopology('cosnap_nextccw');
 ROLLBACK;
+
+-- zero_motion_collapse: co-snapping a 2-point edge onto the middle vertex of a 3-point
+-- sliver edge leaves the 3-point edge unmoved (zero net swept area). Identify the
+-- collapsed face from the shared face label between the edge and its replacements.
+BEGIN;
+SET LOCAL client_min_messages = warning;
+SELECT NULL FROM topology.CreateTopology('cosnap_zero_collapse', 4258, 1e-6);
+SELECT NULL FROM topology.ST_AddIsoNode('cosnap_zero_collapse', 0,
+  'SRID=4258;POINT(5.756424588324707 58.824433441971436)');
+SELECT NULL FROM topology.ST_AddIsoNode('cosnap_zero_collapse', 0,
+  'SRID=4258;POINT(5.756428079889149 58.82439425341792)');
+SELECT NULL FROM topology.ST_AddEdgeModFace('cosnap_zero_collapse', 1, 2,
+  'SRID=4258;LINESTRING(5.756424588324707 58.824433441971436,5.756428079889149 58.82439425341792)');
+SELECT NULL FROM topology.ST_AddEdgeModFace('cosnap_zero_collapse', 1, 2,
+  'SRID=4258;LINESTRING(5.756424588324707 58.824433441971436,5.756425623963335 58.824421818190615,5.756428079889149 58.82439425341792)');
+SAVEPOINT zc_before;
+CREATE TEMP TABLE zc_ids AS
+  SELECT array_agg(DISTINCT abs(e)) AS ids
+  FROM topology.TopoGeo_AddLineString('cosnap_zero_collapse',
+    'SRID=4258;LINESTRING(5.756425169318129 58.8244217776833,5.756426 58.82442185)', 1e-6) e;
+SELECT 'zero_collapse.fwd',
+       coalesce(cardinality(zc_ids.ids) > 0, false),
+       (SELECT count(e.edge_id) = cardinality(zc_ids.ids)
+               AND ST_NumGeometries(ST_LineMerge(ST_Collect(e.geom))) = 1
+               AND ST_HausdorffDistance(ST_Collect(e.geom),
+                     'SRID=4258;LINESTRING(5.756425169318129 58.8244217776833,5.756426 58.82442185)'::geometry,
+                     0.05) <= 1e-6
+        FROM cosnap_zero_collapse.edge_data e WHERE e.edge_id = ANY(zc_ids.ids))
+  FROM zc_ids;
+SELECT 'zero_collapse.fwd_valid', count(*) FROM topology.ValidateTopology('cosnap_zero_collapse');
+SELECT 'zero_collapse.fwd_faces', count(*) FROM cosnap_zero_collapse.face WHERE face_id > 0;
+SELECT 'zero_collapse.fwd_boundary',
+       ST_Equals(ST_UnaryUnion(ST_Collect(e.geom)),
+         'SRID=4258;LINESTRING(5.756424588324707 58.824433441971436,5.756425623963335 58.824421818190615,5.756428079889149 58.82439425341792)'::geometry)
+  FROM cosnap_zero_collapse.edge_data e, zc_ids WHERE NOT (e.edge_id = ANY(zc_ids.ids));
+ROLLBACK TO zc_before;
+CREATE TEMP TABLE zc_ids AS
+  SELECT array_agg(DISTINCT abs(e)) AS ids
+  FROM topology.TopoGeo_AddLineString('cosnap_zero_collapse',
+    'SRID=4258;LINESTRING(5.756426 58.82442185,5.756425169318129 58.8244217776833)', 1e-6) e;
+SELECT 'zero_collapse.rev',
+       coalesce(cardinality(zc_ids.ids) > 0, false),
+       (SELECT count(e.edge_id) = cardinality(zc_ids.ids)
+               AND ST_NumGeometries(ST_LineMerge(ST_Collect(e.geom))) = 1
+               AND ST_HausdorffDistance(ST_Collect(e.geom),
+                     'SRID=4258;LINESTRING(5.756426 58.82442185,5.756425169318129 58.8244217776833)'::geometry,
+                     0.05) <= 1e-6
+        FROM cosnap_zero_collapse.edge_data e WHERE e.edge_id = ANY(zc_ids.ids))
+  FROM zc_ids;
+SELECT 'zero_collapse.rev_valid', count(*) FROM topology.ValidateTopology('cosnap_zero_collapse');
+SELECT 'zero_collapse.rev_faces', count(*) FROM cosnap_zero_collapse.face WHERE face_id > 0;
+SELECT 'zero_collapse.rev_boundary',
+       ST_Equals(ST_UnaryUnion(ST_Collect(e.geom)),
+         'SRID=4258;LINESTRING(5.756424588324707 58.824433441971436,5.756425623963335 58.824421818190615,5.756428079889149 58.82439425341792)'::geometry)
+  FROM cosnap_zero_collapse.edge_data e, zc_ids WHERE NOT (e.edge_id = ANY(zc_ids.ids));
+ROLLBACK;

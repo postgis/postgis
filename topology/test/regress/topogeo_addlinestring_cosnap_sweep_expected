@@ -92,3 +92,11 @@ nextccw.fwd_valid|0
 nextccw.fwd_spokes_valid|t
 nextccw.rev_edges|t
 nextccw.rev_valid|0
+zero_collapse.fwd|t|t
+zero_collapse.fwd_valid|0
+zero_collapse.fwd_faces|0
+zero_collapse.fwd_boundary|t
+zero_collapse.rev|t|t
+zero_collapse.rev_valid|0
+zero_collapse.rev_faces|0
+zero_collapse.rev_boundary|t

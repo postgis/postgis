@@ -28,5 +28,11 @@ report_cross|f|t|t|t
 report_cross|t|t|t|t
 report_cross_order|t|t|0
 bent_edge|0|t|1|8
+nearest_only_sliver.fwd|t|t|t
+nearest_only_sliver.fwd_valid|0
+nearest_only_sliver.rev|t|t|t
+nearest_only_sliver.rev_valid|0
+nearest_only_sliver.bent|t|t
+nearest_only_sliver.bent_valid|0
 ERROR:  _lwt_SnapEdgeMotionIsInvalid: snapping edge 2 to new node moves it past node 3
 guard|5|2|0

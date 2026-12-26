@@ -313,6 +313,74 @@ SELECT 'bent_edge',
 DROP TABLE bent_ids;
 SELECT NULL FROM topology.DropTopology('bent_edge');
 
+-- nearest_only_sliver: two edges 5.45e-17 apart; projecting the start endpoint onto
+-- edge 2 rounds 1 ULP down across edge 3. Alternate float64 target search must recover.
+SELECT NULL FROM topology.CreateTopology('nearest_only_sliver', 4258, 1e-6);
+SELECT NULL FROM topology.ST_AddIsoNode('nearest_only_sliver', 0,
+  'SRID=4258;POINT(5.757037081187722 58.82221253068979)');
+SELECT NULL FROM topology.ST_AddIsoNode('nearest_only_sliver', 0,
+  'SRID=4258;POINT(5.757051557784506 58.82221298676916)');
+SELECT NULL FROM topology.ST_AddIsoNode('nearest_only_sliver', 0,
+  'SRID=4258;POINT(5.757037081185021 58.822212530689704)');
+SELECT NULL FROM topology.ST_AddEdgeModFace('nearest_only_sliver', 3, 1,
+  'SRID=4258;LINESTRING(5.757037081185021 58.822212530689704,5.757037081187722 58.82221253068979)');
+SELECT NULL FROM topology.ST_AddEdgeModFace('nearest_only_sliver', 1, 2,
+  'SRID=4258;LINESTRING(5.757037081187722 58.82221253068979,5.757051557784506 58.82221298676916)');
+SELECT NULL FROM topology.ST_AddEdgeModFace('nearest_only_sliver', 3, 2,
+  'SRID=4258;LINESTRING(5.757037081185021 58.822212530689704,5.757051557784506 58.82221298676916)');
+SAVEPOINT sliver_before;
+CREATE TEMP TABLE sliver_ids AS
+  SELECT array_agg(DISTINCT abs(e)) AS ids
+  FROM topology.TopoGeo_AddLineString('nearest_only_sliver',
+    'SRID=4258;LINESTRING(5.7570469883790567 58.822212842811879,5.757047 58.822212842815)', 2e-13) e;
+SELECT 'nearest_only_sliver.fwd',
+       coalesce(cardinality(sliver_ids.ids) > 0, false),
+       (SELECT count(e.edge_id) = cardinality(sliver_ids.ids)
+               AND ST_HausdorffDistance(ST_Collect(e.geom),
+                     'SRID=4258;LINESTRING(5.7570469883790567 58.822212842811879,5.757047 58.822212842815)'::geometry,
+                     0.05) <= 2e-13
+        FROM nearest_only_sliver.edge_data e WHERE e.edge_id = ANY(sliver_ids.ids)),
+       (SELECT ST_HausdorffDistance(ST_Collect(e.geom),
+          'SRID=4258;MULTILINESTRING((5.757037081185021 58.822212530689704,5.757037081187722 58.82221253068979),(5.757037081187722 58.82221253068979,5.757051557784506 58.82221298676916),(5.757037081185021 58.822212530689704,5.757051557784506 58.82221298676916))'::geometry,
+          0.05) <= 2e-13
+        FROM nearest_only_sliver.edge_data e WHERE NOT (e.edge_id = ANY(sliver_ids.ids)))
+  FROM sliver_ids;
+SELECT 'nearest_only_sliver.fwd_valid', count(*) FROM topology.ValidateTopology('nearest_only_sliver');
+ROLLBACK TO sliver_before;
+CREATE TEMP TABLE sliver_ids AS
+  SELECT array_agg(DISTINCT abs(e)) AS ids
+  FROM topology.TopoGeo_AddLineString('nearest_only_sliver',
+    'SRID=4258;LINESTRING(5.757047 58.822212842815,5.7570469883790567 58.822212842811879)', 2e-13) e;
+SELECT 'nearest_only_sliver.rev',
+       coalesce(cardinality(sliver_ids.ids) > 0, false),
+       (SELECT count(e.edge_id) = cardinality(sliver_ids.ids)
+               AND ST_HausdorffDistance(ST_Collect(e.geom),
+                     'SRID=4258;LINESTRING(5.757047 58.822212842815,5.7570469883790567 58.822212842811879)'::geometry,
+                     0.05) <= 2e-13
+        FROM nearest_only_sliver.edge_data e WHERE e.edge_id = ANY(sliver_ids.ids)),
+       (SELECT ST_HausdorffDistance(ST_Collect(e.geom),
+          'SRID=4258;MULTILINESTRING((5.757037081185021 58.822212530689704,5.757037081187722 58.82221253068979),(5.757037081187722 58.82221253068979,5.757051557784506 58.82221298676916),(5.757037081185021 58.822212530689704,5.757051557784506 58.82221298676916))'::geometry,
+          0.05) <= 2e-13
+        FROM nearest_only_sliver.edge_data e WHERE NOT (e.edge_id = ANY(sliver_ids.ids)))
+  FROM sliver_ids;
+SELECT 'nearest_only_sliver.rev_valid', count(*) FROM topology.ValidateTopology('nearest_only_sliver');
+ROLLBACK TO sliver_before;
+CREATE TEMP TABLE sliver_ids AS
+  SELECT array_agg(DISTINCT abs(e)) AS ids
+  FROM topology.TopoGeo_AddLineString('nearest_only_sliver',
+    'SRID=4258;LINESTRING(5.757039257985612 58.822212808720316,5.757039557985612 58.822212608720314,5.757046988379057 58.82221284281188)', 2e-13) e;
+SELECT 'nearest_only_sliver.bent',
+       coalesce(cardinality(sliver_ids.ids) > 0, false),
+       (SELECT count(e.edge_id) = cardinality(sliver_ids.ids)
+               AND ST_HausdorffDistance(ST_Collect(e.geom),
+                     'SRID=4258;LINESTRING(5.757039257985612 58.822212808720316,5.757039557985612 58.822212608720314,5.757046988379057 58.82221284281188)'::geometry,
+                     0.05) <= 2e-13
+        FROM nearest_only_sliver.edge_data e WHERE e.edge_id = ANY(sliver_ids.ids))
+  FROM sliver_ids;
+SELECT 'nearest_only_sliver.bent_valid', count(*) FROM topology.ValidateTopology('nearest_only_sliver');
+DROP TABLE sliver_ids;
+SELECT NULL FROM topology.DropTopology('nearest_only_sliver');
+
 -- Caller-supplied points must still fail a motion sweep.
 SELECT NULL FROM topology.CreateTopology('guard', 0, 0);
 SELECT NULL FROM topology.TopoGeo_AddLineString('guard', 'LINESTRING(-2 0,2 0)', 0);
