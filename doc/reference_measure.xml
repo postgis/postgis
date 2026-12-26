@@ -976,8 +976,6 @@ When the optional densifyFrac is specified, this function performs a segment den
 			<para>
 The current implementation supports only vertices as the discrete locations. This could be extended to allow an arbitrary density of points to be used.
 			</para>
-		</note>
-		<note>
 			<para>
 The smaller densifyFrac we specify, the more accurate Fréchet distance we get. But, the computation time and the memory usage increase with the square of the number of subsegments.
 			</para>

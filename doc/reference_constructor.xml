@@ -536,13 +536,14 @@ GROUP BY gps.track_id;</programlisting>
             and <xref linkend="ST_PointFromText"/>.
             It is also easier to use for numeric coordinate values.</para>
 
-            <note><para>For geodetic coordinates, <varname>X</varname> is longitude and <varname>Y</varname> is latitude</para></note>
-
-            <note><para>
-            The functions
-            <xref linkend="ST_Point"/>, <xref linkend="ST_PointZ"/>, <xref linkend="ST_PointM"/>, and <xref linkend="ST_PointZM"/>
-            can be used to create points with a given SRID.
-            </para></note>
+            <note>
+              <para>For geodetic coordinates, <varname>X</varname> is longitude and <varname>Y</varname> is latitude</para>
+              <para>
+              The functions
+              <xref linkend="ST_Point"/>, <xref linkend="ST_PointZ"/>, <xref linkend="ST_PointM"/>, and <xref linkend="ST_PointZM"/>
+              can be used to create points with a given SRID.
+              </para>
+            </note>
 
             <para>&Z_support;</para>
         </refsection>
@@ -594,13 +595,14 @@ GROUP BY gps.track_id;</programlisting>
 
             <para>Use <xref linkend="ST_SetSRID"/> to specify a SRID for the created point.</para>
 
-            <note><para>For geodetic coordinates, <varname>X</varname> is longitude and <varname>Y</varname> is latitude</para></note>
-
-            <note><para>
-            The functions
-            <xref linkend="ST_PointM"/>, and <xref linkend="ST_PointZM"/>
-            can be used to create points with an M value and a given SRID.
-            </para></note>
+            <note>
+              <para>For geodetic coordinates, <varname>X</varname> is longitude and <varname>Y</varname> is latitude</para>
+              <para>
+              The functions
+              <xref linkend="ST_PointM"/>, and <xref linkend="ST_PointZM"/>
+              can be used to create points with an M value and a given SRID.
+              </para>
+            </note>
 
         </refsection>
 

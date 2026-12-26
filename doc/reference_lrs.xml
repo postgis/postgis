@@ -53,9 +53,6 @@
               values for Z and M,
               while <xref linkend="ST_3DLineInterpolatePoint"/> computes points in 3D
               and only interpolates the M value.</para>
-			</note>
-
-			<note>
 			  <para>Since release 1.1.1 this function also interpolates M and
 			  Z values (when present), while prior releases set them to
 			  0.0.</para>
@@ -508,9 +505,6 @@ LIMIT 1;</programlisting>
 			  <para>This only works with LINESTRINGs.
 			    To use on contiguous MULTILINESTRINGs
                 first join them with <xref linkend="ST_LineMerge"/>.</para>
-			</note>
-
-			<note>
 			  <para>Since release 1.1.1 this function interpolates M and
 			  Z values.  Prior releases set Z and M to
 			  unspecified values.</para>

@@ -471,12 +471,30 @@ class DocBookSourceLintTest(_DocBookQATestCase):
         )
 
     def test_stacked_admonitions_violation_and_clean_case(self):
-        self.assertInfoCategory(
-            '<refentry xml:id="f"><note><para>First</para></note><!-- gap --><tip><para>Second</para></tip></refentry>',
-            "stacked-admonitions",
+        findings = self.source_findings(
+            '<refentry xml:id="f"><note><para>First</para></note><!-- gap --><tip><para>Second</para></tip></refentry>'
         )
+        self.assertEqual([("stacked-admonitions", "warning")], [(f.category, f.severity) for f in findings])
+        findings = self.source_findings(
+            '<refentry xml:id="f"><note><para>First</para></note><note><para>Second</para></note></refentry>'
+        )
+        self.assertEqual([("stacked-admonitions", "warning")], [(f.category, f.severity) for f in findings])
+        long_bridge = " ".join(f"word{i}" for i in range(40))
         self.assertCategories(
-            '<refentry xml:id="f"><note><para>First</para></note><para>Bridge</para><tip><para>Second</para></tip></refentry>',
+            f'<refentry xml:id="f"><note><para>First</para></note><para>{long_bridge}</para>'
+            '<tip><para>Second</para></tip></refentry>',
+            set(),
+        )
+
+    def test_nearby_admonitions_violation_and_clean_case(self):
+        findings = self.source_findings(
+            '<refentry xml:id="f"><note><para>First</para></note>'
+            '<para>Short bridge.</para><warning><para>Second</para></warning></refentry>'
+        )
+        self.assertEqual([("nearby-admonitions", "warning")], [(f.category, f.severity) for f in findings])
+        self.assertCategories(
+            '<refentry xml:id="f"><note><para>First</para></note>'
+            '<programlisting>SELECT 1;</programlisting><note><para>Second</para></note></refentry>',
             set(),
         )
 

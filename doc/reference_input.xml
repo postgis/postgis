@@ -400,12 +400,9 @@ FROM ST_GeomFromEWKT('POLYHEDRALSURFACE(
                     The MARC21/XML Coded Cartographic Mathematical Data currently does not provide any means to describe the Spatial Reference System of the encoded coordinates, so
                     this function will always return a geometry with <varname>SRID 0</varname>.
                 </para>
-            </note>
-
-            <note>
-            <para>
+                <para>
                     Returned <varname>POLYGON</varname> geometries will always be clockwise oriented.
-            </para>
+                </para>
             </note>
 
         </refsection>
@@ -538,12 +535,10 @@ FROM ST_GeomFromEWKT('POLYHEDRALSURFACE(
 			<para>Constructs a PostGIS ST_Geometry object from the OGC Well-Known text representation.</para>
 
 			<!-- optionally mention that this function uses indexes if appropriate -->
-			<note>
 				<para>There are two variants of ST_GeomFromText function.  The first takes no SRID and returns a geometry
 					with no defined spatial reference system (SRID=0).  The second takes a SRID as the second argument
 					and returns a geometry that includes this SRID as part of its metadata.
 				</para>
-			</note>
 
 			<para>&sfs_compliant; s3.2.6.2 - option SRID is from the conformance suite.</para>
 			<para>&sqlmm_compliant; SQL-MM 3: 5.1.40</para>
@@ -646,9 +641,6 @@ FROM ST_GeomFromEWKT('POLYHEDRALSURFACE(
 		<note>
 		  <para>OGC SPEC 3.2.6.2 - optional SRID is from the conformance
 				suite.</para>
-		</note>
-
-		<note>
 		  <para>If you know all your geometries are LINESTRINGS, its more efficient to just use ST_GeomFromText.
 			This just calls ST_GeomFromText and adds additional validation that it returns a LineString.</para>
 		</note>
@@ -922,9 +914,6 @@ SELECT ST_MPointFromText('MULTIPOINT((-70.9590 42.1180),(-70.9611 42.1223))', 43
 					with no defined spatial reference system.  The second takes a spatial reference id as the second argument
 					and returns an ST_Geometry that includes this srid as part of its meta-data.  The srid must be defined
 					in the spatial_ref_sys table.</para>
-			</note>
-
-			<note>
 				<para>If you are absolutely sure all your WKT geometries are points, don't use this function.
 					It is slower than ST_GeomFromText since it adds an additional validation step.  If you are building points from long lat coordinates and care more about performance and accuracy than OGC compliance, use <xref linkend="ST_MakePoint"/> or OGC compliant alias <xref linkend="ST_Point"/>.   </para>
 			</note>
@@ -1252,9 +1241,6 @@ SELECT ST_MPointFromText('MULTIPOINT((-70.9590 42.1180),(-70.9611 42.1223))', 43
 		<note>
 		  <para>OGC SPEC 3.2.6.2 - optional SRID is from the conformance
 				suite.</para>
-		</note>
-
-		<note>
 		  <para>If you know all your geometries are <varname>LINESTRING</varname>s, it is more
 		  efficient to use <xref linkend="ST_GeomFromWKB"/> directly.  This function
 		  calls <xref linkend="ST_GeomFromWKB"/> and adds validation that the result is
@@ -1328,9 +1314,6 @@ ST_LineFromWKB(
 
 		<note>
 		  <para>OGC SPEC 3.2.6.2 - optional SRID is from the conformance suite.</para>
-		</note>
-
-		<note>
 		  <para>If you know all your geometries are <varname>LINESTRING</varname>s, it is more
 		  efficient to use <xref linkend="ST_GeomFromWKB"/> directly.  This function
 		  calls <xref linkend="ST_GeomFromWKB"/> and adds validation that the result is

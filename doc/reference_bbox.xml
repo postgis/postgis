@@ -455,9 +455,6 @@ FROM input;</programlisting>
         <note>
           <para>ST_Extent returns boxes with only X and Y ordinates even with 3D geometries.
           To return XYZ ordinates use <xref linkend="ST_3DExtent"/>.</para>
-        </note>
-
-        <note>
           <para>The one-argument form returns a <code>box2d</code> with no SRID
             and requires all nonempty input geometries to share the same SRID,
             raising an error on mixed SRIDs.

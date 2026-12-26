@@ -317,7 +317,10 @@ Preserve the actual query output. For the WKT above, `ST_GeometryType` returns
 Run `make check-spell` from the repository root with codespell installed, and
 `make -C doc check` (which validates geometry-type casing rules via
 `utils/docs/docbook_qa.py`). Check capitalization separately when reviewing
-examples.
+examples. Avoid stacked or nearby admonitions (separate `<note>`, `<warning>`,
+`<caution>`, `<important>`, or `<tip>` blocks with fewer than 40 words of
+prose between them); consolidate them or move explanatory text into ordinary
+`<para>` paragraphs.
 
 ## SQL Parameter Names
 
