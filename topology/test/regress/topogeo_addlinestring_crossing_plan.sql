@@ -146,6 +146,173 @@ SELECT 'grid', parts, ST_IsValid(shape), ST_Area(ST_SymDifference(shape, geom)) 
        (SELECT count(*) FROM topology.ValidateTopology('grid'))
 FROM result, input_grid;
 
+-- Reduced SRID 4258 crossing fixtures (precision 1e-6).
+CREATE FUNCTION pg_temp.check_fixture(label text, nodes_in geometry[], edges_in geometry[],
+                                      input geometry, tol float8, max_gap float8,
+                                      min_parts int DEFAULT 1, min_nodes int DEFAULT 0)
+RETURNS TABLE(test text, rev boolean, valid boolean, covered boolean, distinct_order boolean)
+LANGUAGE plpgsql AS $$
+DECLARE
+  g geometry;
+  ids bigint[];
+  parts int;
+  nnodes int;
+  ndistinct int;
+BEGIN
+  test := label;
+  FOREACH rev IN ARRAY ARRAY[false,true] LOOP
+    PERFORM topology.CreateTopology('crossing_plan', 4258, 1e-6);
+    FOREACH g IN ARRAY nodes_in LOOP
+      PERFORM topology.ST_AddIsoNode('crossing_plan', 0, g);
+    END LOOP;
+    FOREACH g IN ARRAY edges_in LOOP
+      PERFORM topology.ST_AddEdgeModFace('crossing_plan',
+        topology.GetNodeByPoint('crossing_plan', ST_StartPoint(g), 0),
+        topology.GetNodeByPoint('crossing_plan', ST_EndPoint(g), 0), g);
+    END LOOP;
+    SELECT array_agg(DISTINCT abs(e)) INTO ids FROM topology.TopoGeo_AddLineString(
+      'crossing_plan', CASE WHEN rev THEN ST_Reverse(input) ELSE input END, tol) e;
+    SELECT count(*), count(*) = cardinality(ids) AND
+      CASE WHEN max_gap = 0 THEN ST_Equals(input, ST_Collect(geom))
+           ELSE ST_HausdorffDistance(input, ST_Collect(geom), 0.1) <= max_gap END
+      AND bool_and(ST_Length(geom) > 0)
+      INTO parts, covered FROM crossing_plan.edge_data WHERE edge_id = ANY(ids);
+    SELECT count(*), count(DISTINCT geom) INTO nnodes, ndistinct FROM crossing_plan.node;
+    distinct_order := parts >= min_parts AND (min_nodes = 0 OR (nnodes >= min_nodes AND ndistinct = nnodes));
+    valid := NOT EXISTS (SELECT FROM topology.ValidateTopology('crossing_plan'));
+    PERFORM topology.DropTopology('crossing_plan');
+    RETURN NEXT;
+  END LOOP;
+END $$;
+
+-- sep_cross: three distinct crossings around node 5322 must stay clear of edge 10882.
+SELECT * FROM pg_temp.check_fixture('sep_cross',
+  ARRAY[
+    'SRID=4258;POINT(5.758211124580709 58.82602505799899)',
+    'SRID=4258;POINT(5.758211461057041 58.82602504351429)',
+    'SRID=4258;POINT(5.758225352347282 58.825941795883125)',
+    'SRID=4258;POINT(5.758203412955634 58.826007427358974)',
+    'SRID=4258;POINT(5.758209407273251 58.82603786631321)'
+  ]::geometry[],
+  ARRAY[
+    'SRID=4258;LINESTRING(5.758211124580709 58.82602505799899,5.758211461057041 58.82602504351429)',
+    'SRID=4258;LINESTRING(5.758225352347282 58.825941795883125,5.758211069677965 58.825966691914665,5.758208439651631 58.82597813054773,5.75821043795211 58.82600127701652,5.758211461057041 58.82602504351429)',
+    'SRID=4258;LINESTRING(5.758211461057041 58.82602504351429,5.758203412955634 58.826007427358974)',
+    'SRID=4258;LINESTRING(5.758209407273251 58.82603786631321,5.758211461057041 58.82602504351429)'
+  ]::geometry[],
+  'SRID=4258;LINESTRING(5.758211967961064 58.826036818780935,5.75821043795211 58.82600127701652)'::geometry,
+  0, 1e-12, 4, 8);
+
+-- past_edge: crossing on edge 15905 must not sweep past edge 15908.
+SELECT * FROM pg_temp.check_fixture('past_edge',
+  ARRAY[
+    'SRID=4258;POINT(5.763299926657671 58.827082217509364)',
+    'SRID=4258;POINT(5.763300931162386 58.82708228001474)',
+    'SRID=4258;POINT(5.763302095079312 58.82708235243957)',
+    'SRID=4258;POINT(5.763300370368792 58.82708224511932)',
+    'SRID=4258;POINT(5.763301214488756 58.82708229764475)'
+  ]::geometry[],
+  ARRAY[
+    'SRID=4258;LINESTRING(5.763299926657671 58.827082217509364,5.763302095079312 58.82708235243957)',
+    'SRID=4258;LINESTRING(5.763300370368792 58.82708224511932,5.763300931162386 58.82708228001474)',
+    'SRID=4258;LINESTRING(5.763300370368792 58.82708224511932,5.763301214488756 58.82708229764475)'
+  ]::geometry[],
+  'SRID=4258;LINESTRING(5.763286136203493 58.82708135939731,5.76333938055111 58.82708467253086)'::geometry,
+  0, 1e-12, 2, 6);
+
+-- past_node_neg1: crossing on edge 4491 must not sweep past node 2686 or merge with 4484.
+SELECT * FROM pg_temp.check_fixture('past_node_neg1',
+  ARRAY[
+    'SRID=4258;POINT(5.757266192391226 58.823982561727725)',
+    'SRID=4258;POINT(5.757266208824694 58.823982670915264)',
+    'SRID=4258;POINT(5.75726622068137 58.8239827496936)',
+    'SRID=4258;POINT(5.757266222236776 58.82398276002806)',
+    'SRID=4258;POINT(5.75726622278174 58.82398276364892)'
+  ]::geometry[],
+  ARRAY[
+    'SRID=4258;LINESTRING(5.757266192391226 58.823982561727725,5.757266208824694 58.823982670915264)',
+    'SRID=4258;LINESTRING(5.757266222236776 58.82398276002806,5.75726622278174 58.82398276364892)',
+    'SRID=4258;LINESTRING(5.75726622068137 58.8239827496936,5.75726622278174 58.82398276364892)'
+  ]::geometry[],
+  'SRID=4258;LINESTRING(5.757266191097906 58.82398267074911,5.757310223994013 58.82398377638176,5.757309982002576 58.823983081203544,5.757265327536305 58.82398255146796,5.757266941007925 58.82398753570015)'::geometry,
+  -1, 1e-6, 2, 6);
+
+-- past_node_zero: exact interior midpoint avoids sweeping edge 15493 past node 10158.
+SELECT * FROM pg_temp.check_fixture('past_node_zero',
+  ARRAY[
+    'SRID=4258;POINT(5.758127535969209 58.8260871844159)',
+    'SRID=4258;POINT(5.758101007324132 58.82609283434348)',
+    'SRID=4258;POINT(5.758127535969208 58.8260871844159)'
+  ]::geometry[],
+  ARRAY[
+    'SRID=4258;LINESTRING(5.758101007324132 58.82609283434348,5.758127535969209 58.8260871844159)',
+    'SRID=4258;LINESTRING(5.758127535969209 58.8260871844159,5.758127535969208 58.8260871844159)'
+  ]::geometry[],
+  'SRID=4258;LINESTRING(5.758127535969156 58.82608718441591,5.758127535969208 58.8260871844159)'::geometry,
+  0, 0, 2, 4);
+
+-- report_cross: two crossings competing for one slot west of node 10148 step inward to -2/-1 ULP
+-- (along the dy/dx ~ 165 edge, 1 X-ULP shifts Y by ~1.42e-13).
+SELECT * FROM pg_temp.check_fixture('report_cross',
+  ARRAY[
+    'SRID=4258;POINT(5.757914080267482 58.82611205156156)',
+    'SRID=4258;POINT(5.757914085175216 58.82611282691147)',
+    'SRID=4258;POINT(5.757914080483824 58.826112051617784)',
+    'SRID=4258;POINT(5.757914085175142 58.82611282691146)',
+    'SRID=4258;POINT(5.757914085175216 58.82611282691146)'
+  ]::geometry[],
+  ARRAY[
+    'SRID=4258;LINESTRING(5.757914080267482 58.82611205156156,5.757914085175216 58.82611282691147)',
+    'SRID=4258;LINESTRING(5.757914085175216 58.82611282691147,5.757914080483824 58.826112051617784)'
+  ]::geometry[],
+  'SRID=4258;LINESTRING(5.757914085175142 58.82611282691146,5.757914085175216 58.82611282691146)'::geometry,
+  0, 2e-13, 3, 7);
+
+SELECT NULL FROM topology.CreateTopology('report_cross_order', 4258, 1e-6);
+SELECT NULL FROM unnest(ARRAY[
+  'SRID=4258;POINT(5.757914080267482 58.82611205156156)',
+  'SRID=4258;POINT(5.757914085175216 58.82611282691147)',
+  'SRID=4258;POINT(5.757914080483824 58.826112051617784)',
+  'SRID=4258;POINT(5.757914085175142 58.82611282691146)',
+  'SRID=4258;POINT(5.757914085175216 58.82611282691146)'
+]::geometry[]) g WHERE topology.ST_AddIsoNode('report_cross_order', 0, g) IS NULL;
+SELECT NULL FROM unnest(ARRAY[
+  'SRID=4258;LINESTRING(5.757914080267482 58.82611205156156,5.757914085175216 58.82611282691147)',
+  'SRID=4258;LINESTRING(5.757914085175216 58.82611282691147,5.757914080483824 58.826112051617784)'
+]::geometry[]) g WHERE topology.ST_AddEdgeModFace('report_cross_order',
+  topology.GetNodeByPoint('report_cross_order', ST_StartPoint(g), 0),
+  topology.GetNodeByPoint('report_cross_order', ST_EndPoint(g), 0), g) IS NULL;
+SELECT NULL FROM topology.TopoGeo_AddLineString('report_cross_order',
+  'SRID=4258;LINESTRING(5.757914085175142 58.82611282691146,5.757914085175216 58.82611282691146)'::geometry, 0);
+SELECT 'report_cross_order',
+       (SELECT ST_X(geom) FROM report_cross_order.node WHERE node_id = 6) <
+         (SELECT ST_X(geom) FROM report_cross_order.node WHERE node_id = 7),
+       EXISTS (SELECT FROM report_cross_order.edge_data
+               WHERE (start_node = 6 AND end_node = 7) OR (start_node = 7 AND end_node = 6)),
+       (SELECT count(*) FROM topology.ValidateTopology('report_cross_order'));
+SELECT NULL FROM topology.DropTopology('report_cross_order');
+
+-- Bent candidate whose nearest segment to a contact does not intersect the input must only split segment 1.
+SELECT NULL FROM topology.CreateTopology('bent_edge', 0, 0);
+SELECT NULL FROM topology.ST_AddIsoNode('bent_edge', 0, 'POINT(0.5 -1)');
+SELECT NULL FROM topology.ST_AddIsoNode('bent_edge', 0, 'POINT(-0.5 1)');
+SELECT NULL FROM topology.ST_AddIsoNode('bent_edge', 0, 'POINT(0 7.105427357601002e-15)');
+SELECT NULL FROM topology.ST_AddIsoNode('bent_edge', 0, 'POINT(0.5 -7.105427357601002e-15)');
+SELECT NULL FROM topology.ST_AddEdgeModFace('bent_edge', 1, 2, 'LINESTRING(0.5 -1, -0.5 1)');
+SELECT NULL FROM topology.ST_AddEdgeModFace('bent_edge', 3, 4,
+  'LINESTRING(0 7.105427357601002e-15, 0.5 7.105427357601002e-15, 0.5 -7.105427357601002e-15)');
+CREATE TEMP TABLE bent_ids AS
+  SELECT array_agg(DISTINCT abs(e)) AS ids
+  FROM topology.TopoGeo_AddLineString('bent_edge', 'LINESTRING(-10 0, 10 0)', 0) e;
+SELECT 'bent_edge',
+       (SELECT count(*) FROM topology.ValidateTopology('bent_edge')),
+       (SELECT ST_Equals(ST_Collect(geom), 'LINESTRING(-10 0, 10 0)'::geometry)
+        FROM bent_edge.edge_data, bent_ids WHERE edge_id = ANY(bent_ids.ids)),
+       (SELECT count(*) FROM bent_edge.node WHERE ST_Equals(geom, 'POINT(0.5 0)'::geometry)),
+       (SELECT count(*) FROM bent_edge.node);
+DROP TABLE bent_ids;
+SELECT NULL FROM topology.DropTopology('bent_edge');
+
 -- Caller-supplied points must still fail a motion sweep.
 SELECT NULL FROM topology.CreateTopology('guard', 0, 0);
 SELECT NULL FROM topology.TopoGeo_AddLineString('guard', 'LINESTRING(-2 0,2 0)', 0);

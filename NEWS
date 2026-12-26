@@ -695,6 +695,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
+ - GT-1720, [topology] Fix co-snap ordering, face retention, edge linking, and
+          crossing separation during TopoGeo_AddLineString (reported by
+          Lars Aksel Opsahl; fixed by Darafei Praliaskouski)
  - GT-1709, [raster] Fix range-guided ST_Dehaze under-dehazing and far-range
           magenta cast by adding a shared-extinction Beer-Lambert fit fallback
           and per-channel shadow/highlight clamping (Darafei Praliaskouski)
