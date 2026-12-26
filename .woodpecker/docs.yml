@@ -811,6 +811,6 @@ steps:
     pull: true
     commands:
       - make -C build-docs/doc pdf-localized
-    depends_on: build-images
+    depends_on: [ build-images, check-xml-be ]
     when:
       - path: *when_localized

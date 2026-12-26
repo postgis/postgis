@@ -19584,9 +19584,14 @@ _lwt_SnapSegmentToVertices(const LWLINE *line, const LWT_ADDLINE_NEARBY_STATE *s
 	double best[2] = {tol, tol};
 
 	*trial = NULL;
+	if (!src[0] || !src[1])
+		return false;
+
 	for (int i = 0; i < state->nearbyedgecount; i++)
 	{
 		const POINTARRAY *pa = state->nearby_edges[i]->geom->points;
+		if (!pa || !pa->serialized_pointlist)
+			continue;
 		for (uint32_t j = 0; j < pa->npoints; j++)
 		{
 			LW_ON_INTERRUPT(return false);

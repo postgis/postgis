@@ -2342,10 +2342,11 @@ _rt_corr_max_overlap_const(const struct _rt_corr_buf *b1,
 
 			for (y1 = y1_start; y1 < y1_end; y1++)
 			{
-				const uint8_t *v1 =
-				    b1->any_missing ? (b1->valid + (size_t)y1 * (size_t)w1 + (size_t)x1_start) : NULL;
+				const uint8_t *v1 = (b1->any_missing && b1->valid)
+							? (b1->valid + (size_t)y1 * (size_t)w1 + (size_t)x1_start)
+							: NULL;
 				const uint8_t *v2 =
-				    b2->any_missing
+				    (b2->any_missing && b2->valid)
 					? (b2->valid + (size_t)(y1 + sy) * (size_t)w2 + (size_t)(x1_start + sx))
 					: NULL;
 				int64_t x;

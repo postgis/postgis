@@ -67,19 +67,22 @@ do
     sed "s/@LANG@/${lang}/;s/@TARGET@/${target}/;s/@DEP@/${depends_on}/" docs-localized.yml.in
     previous_step=${target}-${lang}
   done
+  if test "${target}" = "check-xml"; then
+    last_check_xml=${previous_step}
+  fi
 done
 
 # Build all localized PDFs sequentially inside one honest job.  The Makefile's
 # pdf-localized target already performs the language loop, so expressing the
 # memory limit there avoids fake dependencies between unrelated languages.
-cat <<'EOF'
+cat <<EOF
 ### TARGET pdf
   pdf-localized:
     image: *test_image
     pull: true
     commands:
       - make -C build-docs/doc pdf-localized
-    depends_on: build-images
+    depends_on: [ build-images, ${last_check_xml} ]
     when:
       - path: *when_localized
 EOF

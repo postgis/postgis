@@ -36,15 +36,15 @@ PO2XML=po2xml
 # markup mistakes cannot break full localized builds.
 $(SANITIZED_PO): postgis-manual.po $(abs_top_srcdir)/utils/docs/check_po_xml.py $(abs_top_srcdir)/doc/postgis.xml
 ifneq ($(PYTHON3),)
-	$(PYTHON3) $(abs_top_srcdir)/utils/docs/check_po_xml.py --doc-dir "$(abs_srcdir)" --sanitize $< $@.tmp && mv $@.tmp $@
+	$(PYTHON3) $(abs_top_srcdir)/utils/docs/check_po_xml.py --doc-dir "$(abs_srcdir)" --sanitize $< $@.tmp.$$$$ && mv $@.tmp.$$$$ $@
 else
 	cp $< $@
 endif
 
 $(XML_SOURCES): %.xml: $(SANITIZED_PO) $(abs_srcdir)/%.xml
-	$(PO2XML) $(abs_srcdir)/$@ $< > $@.tmp
+	$(PO2XML) $(abs_srcdir)/$@ $< > $@.tmp.$$$$
 	if test "$@" = "postgis.xml"; then \
-		$(PERL) -0pi -e 's/(<book\b)(?![^>]*\bxml:lang=)/$$1 xml:lang="$(XML_LANG)"/' $@.tmp; \
+		$(PERL) -0pi -e 's/(<book\b)(?![^>]*\bxml:lang=)/$$1 xml:lang="$(XML_LANG)"/' $@.tmp.$$$$; \
 	fi
-	mv $@.tmp $@
+	mv $@.tmp.$$$$ $@
 

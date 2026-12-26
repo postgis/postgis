@@ -48,7 +48,7 @@
 #define RT_DEHAZE_MIN_BIN_N 64U
 #define RT_DEHAZE_MIN_BINS 8U
 #define RT_DEHAZE_MIN_MED_Q 16384U /* 0.25 * 65536 */
-#define RT_DEHAZE_EXP_MIN -1075
+#define RT_DEHAZE_EXP_MIN (-1075)
 #define RT_DEHAZE_EXP_BINS 2101U
 
 typedef enum {
@@ -680,6 +680,9 @@ dh_eval_q(const double *q, const double *t, const double *w, uint32_t nb, double
 {
 	double val[RT_DEHAZE_RANGE_BINS], bw[RT_DEHAZE_RANGE_BINS], tw = 0.0, cw = 0.0, jp, cost = 0.0;
 	uint32_t i;
+
+	if (nb == 0U || nb > RT_DEHAZE_RANGE_BINS)
+		return 0.0;
 
 	for (i = 0U; i < nb; i++)
 	{

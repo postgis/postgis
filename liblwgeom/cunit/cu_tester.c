@@ -408,6 +408,7 @@ cu_xml_record(CuXmlUnwindHost *host, void *ptr)
 			cu_xml_restore(host);
 			cu_xml_free_scratch(host);
 			CU_FAIL_FATAL("failed to grow XML unwind allocation tracker");
+			return;
 		}
 		host->allocations = grown;
 		host->cap = new_cap;

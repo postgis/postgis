@@ -345,7 +345,8 @@ test_dequantize_rgb_alpha_and_scale257(void)
 	ba = cu_add_band(src, PT_8BUI, 0, 0.0);
 	for (x = 0; x < 12; x++)
 	{
-		double q = 100.0 + (double)(x / 3);
+		uint16_t step = x / 3;
+		double q = 100.0 + (double)step;
 		rt_band_set_pixel(b0, (int)x, 0, q, NULL);
 		rt_band_set_pixel(b1, (int)x, 0, q, NULL);
 		rt_band_set_pixel(b2, (int)x, 0, q, NULL);
@@ -454,7 +455,10 @@ test_dequantize_linear_ramps(void)
 		uint16_t x;
 
 		for (x = 0; x < w; x++)
-			rt_band_set_pixel(sb, (int)x, 0, (double)(100 + x / tw), NULL);
+		{
+			uint16_t step = x / tw;
+			rt_band_set_pixel(sb, (int)x, 0, (double)(100 + step), NULL);
+		}
 
 		out = rt_raster_dequantize(src, PT_32BF, NULL);
 		CU_ASSERT_PTR_NOT_NULL_FATAL(out);
@@ -727,7 +731,8 @@ test_dequantize_rgb_rgba_32bf(void)
 				rt_band band = cu_add_band(src, pt, b == 3 ? 1 : 0, 0.0);
 				for (x = 0; x < 12; x++)
 				{
-					double v = (b == 3) ? (x == 10 ? 0.0 : alpha) : (base + (double)(x / 3));
+					uint16_t step = x / 3;
+					double v = (b == 3) ? (x == 10 ? 0.0 : alpha) : (base + (double)step);
 					rt_band_set_pixel(band, (int)x, 0, v, NULL);
 				}
 			}
@@ -741,7 +746,8 @@ test_dequantize_rgb_rgba_32bf(void)
 			d0 = (const float *)rt_band_get_data(rt_raster_get_band(out, 0));
 			for (x = 0; x < 12; x++)
 			{
-				double expected = base + (double)(x / 3);
+				uint16_t step = x / 3;
+				double expected = base + (double)step;
 				if (nb == 4 && x == 10)
 				{
 					double v = 0.0;
