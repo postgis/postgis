@@ -28,6 +28,10 @@ if command -v xml2-config >/dev/null 2>&1; then
 else
     XML2_LIBS=$(pkg-config --libs libxml-2.0)
 fi
+GMP_LIBS=$(sed -n 's/^GMP_LIBS = //p' "$POSTGIS_BUILD_DIR/raster/rt_core/Makefile" 2>/dev/null || true)
+if [ -z "$GMP_LIBS" ]; then
+    GMP_LIBS=$(pkg-config --libs gmp 2>/dev/null || echo "-lgmp")
+fi
 
 seed_builder="$OUT/build_gserialized_seed_corpus"
 mkdir -p "$OUT"
@@ -36,7 +40,7 @@ mkdir -p "$OUT"
     -I"$POSTGIS_SOURCE_DIR/liblwgeom" -I"$POSTGIS_BUILD_DIR/liblwgeom" $CPPFLAGS \
     "$FUZZERS_DIR/build_gserialized_seed_corpus.cpp" -o "$seed_builder" \
     $LDFLAGS "$POSTGIS_BUILD_DIR/liblwgeom/.libs/liblwgeom.a" \
-    $JSON_C_LIBS $GEOS_LIBS $PROJ_LIBS $XML2_LIBS
+    $JSON_C_LIBS $GEOS_LIBS $PROJ_LIBS $XML2_LIBS $GMP_LIBS
 
 "$seed_builder" "$OUT" "$FUZZERS_DIR/gserialized_seed_corpus.in"
 

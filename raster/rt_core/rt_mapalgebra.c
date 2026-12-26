@@ -1926,7 +1926,7 @@ _rti_pixel_rows(rt_raster_grid grid,
 			if (!(x & 255))
 				LW_ON_INTERRUPT(return false);
 			bool out_nodata = false;
-			for (uint16_t i = 0; i < grid->count; i++)
+			for (uint32_t i = 0; i < grid->count; i++)
 			{
 				int64_t ox = grid->offset_x[i], oy = grid->offset_y[i];
 				/* Check first, since subtracting a distant offset can overflow. */

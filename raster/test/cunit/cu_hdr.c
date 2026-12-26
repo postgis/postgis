@@ -1358,7 +1358,7 @@ test_hdr_auto_detect_and_non_hdr_passthrough(void)
 	GDALDatasetH ds;
 	const char *tif_path = "/vsimem/cu_hdr_non_hdr_8bui.tif";
 	const char *plain_jpg_path = "/vsimem/cu_hdr_plain.jpg";
-	const char *hdr_jpg_path = "../regress/loader/hdr_synthetic.jpg";
+	const char *hdr_jpg_path = POSTGIS_TOP_SRC_DIR "/raster/test/regress/loader/hdr_synthetic.jpg";
 	unsigned char plain_jpg[8] = {0xFF, 0xD8, 0xFF, 0xDA, 0x00, 0x02, 0xFF, 0xD9};
 	unsigned char px[4] = {10, 20, 30, 40};
 	VSILFILE *fp;
@@ -1471,7 +1471,7 @@ test_hdr_jpeg_pocs_reconstruct(void)
 	rt_hdr_metadata meta;
 	float out_f[16];
 	uint16_t out_u[12];
-	const char *hdr_jpg_path = "../regress/loader/hdr_synthetic.jpg";
+	const char *hdr_jpg_path = POSTGIS_TOP_SRC_DIR "/raster/test/regress/loader/hdr_synthetic.jpg";
 	GDALDatasetH ds_pocs, ds_dq, ds_raw_pocs, ds_raw_gdal;
 
 	rtloader_hdr_metadata_init(&meta);
@@ -1524,7 +1524,7 @@ test_hdr_jpeg_pocs_reconstruct(void)
 		char pri_xmp[768];
 		long fsz;
 
-		fp_in = fopen("../regress/loader/JpegPocsSample.jpg", "rb");
+		fp_in = fopen(POSTGIS_TOP_SRC_DIR "/raster/test/regress/loader/JpegPocsSample.jpg", "rb");
 		CU_ASSERT_PTR_NOT_NULL_FATAL(fp_in);
 		CU_ASSERT_EQUAL(fseek(fp_in, 0, SEEK_END), 0);
 		fsz = ftell(fp_in);

@@ -531,7 +531,7 @@ cam_dsm_subseg_hit(rt_band band,
 	int32_t y0 = (int32_t)floor(my);
 	double z00 = 0.0, z10 = 0.0, z01 = 0.0, z11 = 0.0;
 	double ax, ay, bx, by, dx, dy, az, bz;
-	double d10, d01, mixed, qa, qb, qc;
+	double d10, d01, mixed, qa = 0.0, qb = 0.0, qc = 0.0;
 	double s_hit = -1.0;
 	double t_hit;
 	int it;

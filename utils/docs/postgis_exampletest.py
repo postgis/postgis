@@ -318,10 +318,12 @@ UNION ALL
 SELECT 'intersects', name, other FROM conflicts"""
 FUNCTION_CAPABILITY_REQUIREMENTS = (
     ("raster", (1, 0, 0), re.compile(
-        r"\b(?:ST_(?:AddBand|AsAPNG|AsPNG|AsRaster|AsWebP|Band|Clip|ColorMap|ConvexHull|"
+        r"\b(?:ST_(?:AddBand|AsAPNG|AsPNG|AsRaster|AsWebP|Band|CameraFromMetadata|"
+        r"CameraRay|Clip|ColorMap|ConvexHull|Correlate|Dehaze|Dequantize|"
         r"FromGDALRaster|GDALDrivers|Grayscale|MapAlgebra|MakeEmptyRaster|"
-        r"MinConvexHull|Pixel|Polygon|Raster|Resample|Rescale|Resize|"
-        r"SetBand|SetM|SetValue|SetValues|SetZ|Transform|Value)|PostGIS_Raster_)",
+        r"MinConvexHull|Orthorectify|Pixel|Polygon|RadiometricNormalize|Raster|"
+        r"Resample|Rescale|Resize|SetBand|SetM|SetValue|SetValues|SetZ|"
+        r"SkyViewFactor|SolveCamera|Transform|Value)|PostGIS_Raster_)",
         re.I,
     )),
     ("gdal_apng", (1, 0, 0), re.compile(r"\bST_AsAPNG\s*\(", re.I)),

@@ -2722,13 +2722,21 @@ copy_dataset_metadata(GDALDatasetH src, GDALDatasetH dst, int copy_nodata)
 			GDALSetGCPs(dst, gcp_count, gcps, gcp_proj ? gcp_proj : "");
 	}
 
+	/* GDAL < 3.10 JPEG drivers omit the default domain from GetMetadataDomainList()
+	 * until GetMetadata(NULL) triggers lazy EXIF loading. */
+	{
+		char **def_md = GDALGetMetadata(src, NULL);
+		if (def_md)
+			GDALSetMetadata(dst, def_md, NULL);
+	}
+
 	domains = GDALGetMetadataDomainList(src);
 	if (domains)
 	{
 		for (i = 0; domains[i]; i++)
 		{
 			char **md;
-			if (strcmp(domains[i], "IMAGE_STRUCTURE") == 0)
+			if (domains[i][0] == '\0' || strcmp(domains[i], "IMAGE_STRUCTURE") == 0)
 				continue;
 			md = GDALGetMetadata(src, domains[i]);
 			if (md)

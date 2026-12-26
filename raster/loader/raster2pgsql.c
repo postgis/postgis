@@ -4999,7 +4999,7 @@ main(int argc, char **argv)
 			config->hdr_explicit = 0;
 			config->hdr_mode = RT_HDR_NONE;
 		}
-		else if (strncmp(argv[argit], "--hdr=", strlen("--hdr=")) == 0)
+		else if (argv[argit] && strncmp(argv[argit], "--hdr=", strlen("--hdr=")) == 0)
 		{
 			const char *hdr_val = argv[argit] + strlen("--hdr=");
 			if (CSEQUAL(hdr_val, "32BF"))
@@ -5048,7 +5048,7 @@ main(int argc, char **argv)
 		{
 			config->motion_frames = 1;
 		}
-		else if (strncmp(argv[argit], "--motion-frames=", strlen("--motion-frames=")) == 0)
+		else if (argv[argit] && strncmp(argv[argit], "--motion-frames=", strlen("--motion-frames=")) == 0)
 		{
 			char *endptr = NULL;
 			long val;
@@ -5109,7 +5109,7 @@ main(int argc, char **argv)
 			config->jpeg_pocs_explicit = 1;
 			config->jpeg_pocs_disabled = 0;
 		}
-		else if (strncmp(argv[argit], "--jpeg-pocs=", strlen("--jpeg-pocs=")) == 0)
+		else if (argv[argit] && strncmp(argv[argit], "--jpeg-pocs=", strlen("--jpeg-pocs=")) == 0)
 		{
 			optarg = argv[argit] + strlen("--jpeg-pocs=");
 			if (CSEQUAL(optarg, "16BUI"))

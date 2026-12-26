@@ -519,7 +519,7 @@ test_snap_segment_preserves_ordinates(void)
 		LWGEOM *input = lwgeom_from_wkt(fixtures[i].input, LW_PARSER_CHECK_ALL);
 		LWGEOM *original = lwgeom_clone_deep(input);
 		LWGEOM *expected = lwgeom_from_wkt(fixtures[i].expected, LW_PARSER_CHECK_ALL);
-		LWGEOM *candidate;
+		LWGEOM *candidate = NULL;
 
 		CU_ASSERT_TRUE(_lwt_SnapSegmentToVertices(lwgeom_as_lwline(input), &state, 1.0, &candidate));
 		CU_ASSERT_TRUE(candidate && lwgeom_same(candidate, expected));
