@@ -49,9 +49,9 @@ lwt_nodeEdges_loadFromDB( LWT_TOPOLOGY *topo, LWT_ELEMID node_id, int fields )
   star->edges = lwt_be_getEdgeByNode( topo, &node_id, &(star->numEdges), fields );
   if (star->numEdges == UINT64_MAX)
   {
-	  PGTOPO_BE_ERROR();
     lwfree(star);
-	  return NULL;
+    PGTOPO_BE_ERROR();
+    return NULL;
   }
   star->fields = fields;
   return star;

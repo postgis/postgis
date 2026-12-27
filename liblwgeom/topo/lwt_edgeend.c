@@ -67,34 +67,35 @@ _lwt_DistinctVertexes2D(const POINTARRAY* pa, int from, int dir, POINT2D *p0, PO
 LWT_EDGEEND *
 lwt_edgeEnd_fromEdge( const LWT_ISO_EDGE *edge, int outgoing )
 {
-  LWT_EDGEEND *ee = lwalloc(sizeof(LWT_EDGEEND));
-  ee->edge = edge;
-  ee->outgoing = outgoing;
-  const POINTARRAY *pa = edge->geom->points;
+	POINT2D p0, p1;
+	LWT_EDGEEND *ee;
+	const POINTARRAY *pa = edge->geom->points;
 
-  int ret = _lwt_DistinctVertexes2D(
-    edge->geom->points,
-    outgoing ? 0 : pa->npoints-1, // from,
-    outgoing ? 1 : -1, // dir,
-    &(ee->p0),
-    &(ee->p1)
-  );
-  if (!ret)
-  {
-    lwerror("No distinct vertices found in edge %" LWTFMT_ELEMID, edge->edge_id);
-    return NULL;
-  }
+	int ret = _lwt_DistinctVertexes2D(edge->geom->points,
+					  outgoing ? 0 : pa->npoints - 1, // from,
+					  outgoing ? 1 : -1,              // dir,
+					  &p0,
+					  &p1);
+	if (!ret)
+	{
+		lwerror("No distinct vertices found in edge %" LWTFMT_ELEMID, edge->edge_id);
+		return NULL;
+	}
 
-  if (!isfinite(ee->p0.x) || !isfinite(ee->p0.y) || !isfinite(ee->p1.x) || !isfinite(ee->p1.y) ||
-      (ee->p0.x == ee->p1.x && ee->p0.y == ee->p1.y))
-  {
-	  lwerror(
-	      "error computing azimuth of endpoint [%.15g %.15g,%.15g %.15g]", ee->p0.x, ee->p0.y, ee->p1.x, ee->p1.y);
-	  return NULL;
-  }
+	if (!isfinite(p0.x) || !isfinite(p0.y) || !isfinite(p1.x) || !isfinite(p1.y) || (p0.x == p1.x && p0.y == p1.y))
+	{
+		lwerror("error computing azimuth of endpoint [%.15g %.15g,%.15g %.15g]", p0.x, p0.y, p1.x, p1.y);
+		return NULL;
+	}
 
-  LWDEBUGF(1, "Direction of segment [%.15g %.15g,%.15g %.15g]", ee->p0.x, ee->p0.y, ee->p1.x, ee->p1.y);
+	LWDEBUGF(1, "Direction of segment [%.15g %.15g,%.15g %.15g]", p0.x, p0.y, p1.x, p1.y);
 
-  return ee;
+	ee = lwalloc(sizeof(LWT_EDGEEND));
+	ee->edge = edge;
+	ee->outgoing = outgoing;
+	ee->p0 = p0;
+	ee->p1 = p1;
+
+	return ee;
 }
 
