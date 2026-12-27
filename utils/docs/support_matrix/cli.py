@@ -762,7 +762,9 @@ def main(argv: list[str] | None = None) -> int:
         return update_matrix()
     try:
         output = validated_output(load_cached_matrix())
-    except (OSError, json.JSONDecodeError, ValueError) as exc:
+        if args.command == "check":
+            update_module.scan_source_feature_gates()
+    except (OSError, json.JSONDecodeError, update_module.RefreshError, ValueError) as exc:
         print_errors("support-matrix", exc)
         return 1
     if args.command == "build":
