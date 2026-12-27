@@ -123,6 +123,13 @@ SOURCE_GATE_CLASSIFICATION = {
         "compatibility",
         "PostgreSQL 20 changes the TOAST pointer type to varatt_external_oid.",
     ),
+    (
+        "libpgcommon/pgis_proj.c",
+        "POSTGIS_PROJ_VERSION>=90600&&(defined(WIN32)||(defined(HAVE_OPENAT)&&defined(HAVE_FSTATAT)&&defined(O_NOFOLLOW)&&defined(O_DIRECTORY)&&defined(O_CLOEXEC)&&defined(AT_SYMLINK_NOFOLLOW)))",
+    ): (
+        "behavior",
+        "PROJ 9.6 enables the bundled file API to restrict server-file access during CRS parsing.",
+    ),
     ("liblwgeom/lwgeom_geos.c", "POSTGIS_GEOS_VERSION>=31600"): (
         "diagnostic",
         "GEOS 3.16 exposes the revision used in version reporting.",
@@ -147,6 +154,10 @@ SOURCE_GATE_CLASSIFICATION = {
         "performance",
         "GEOS 3.12 adds GEOSPreparedIntersectsXY fast point-in-polygon sampling.",
     ),
+    ("liblwgeom/lwgeom_geos.c", "POSTGIS_GEOS_VERSION>=31500"): (
+        "performance",
+        "GEOS 3.15 enables rectangle overlay shortcuts and Voronoi flag compatibility checks.",
+    ),
     ("liblwgeom/lwgeom_geos.h", "POSTGIS_GEOS_VERSION<31300"): (
         "compatibility",
         "GEOS before 3.13 needs a local GEOSMessageHandler typedef.",
@@ -158,6 +169,14 @@ SOURCE_GATE_CLASSIFICATION = {
     ("liblwgeom/lwgeom_geos_split.c", "POSTGIS_GEOS_VERSION>=31500"): (
         "behavior",
         "GEOS 3.15 adds explicit line and polygon split support and GEOSSplit-specific errors.",
+    ),
+    ("liblwgeom/lwgeom_transform.c", "POSTGIS_PROJ_VERSION>=80100"): (
+        "feature",
+        "PROJ 8.1 exposes CRS celestial body names used by solar and lunar position functions.",
+    ),
+    ("liblwgeom/topo/lwgeom_topo.c", "POSTGIS_GEOS_VERSION>=31200"): (
+        "performance",
+        "GEOS 3.12 adds GEOSPreparedContainsXY and GEOSPreparedIntersectsXY fast point-in-face checks.",
     ),
     ("liblwgeom/lwgeom_sfcgal.c", "POSTGIS_SFCGAL_VERSION>=10308"): (
         "feature",
@@ -210,9 +229,25 @@ SOURCE_GATE_CLASSIFICATION = {
         "optional",
         "Geobuf support is compiled only with protobuf-c.",
     ),
+    ("postgis/gserialized_supportfn.c", "POSTGIS_GEOS_VERSION>=31500"): (
+        "feature",
+        "GEOS 3.15 enables index support for ST_InteriorsIntersect.",
+    ),
+    ("postgis/lwgeom_astro.c", "POSTGIS_PROJ_VERSION<80100"): (
+        "feature",
+        "PROJ 8.1 is required for ST_SunPosition and ST_MoonPosition.",
+    ),
+    ("postgis/lwgeom_astro.c", "POSTGIS_PROJ_VERSION>=80100"): (
+        "feature",
+        "PROJ 8.1 enables ST_SunPosition and ST_MoonPosition helpers.",
+    ),
     ("postgis/lwgeom_geos.c", "POSTGIS_GEOS_VERSION<31100"): (
         "feature",
         "GEOS 3.11 is required for directed ST_LineMerge, polygonal ST_ConcaveHull, and ST_TriangulatePolygon.",
+    ),
+    ("postgis/lwgeom_geos_predicates.c", "POSTGIS_GEOS_VERSION<31500"): (
+        "feature",
+        "GEOS 3.15 is required for ST_InteriorsIntersect.",
     ),
     ("postgis/lwgeom_geos_predicates.c", "POSTGIS_GEOS_VERSION>=31300"): (
         "performance",
@@ -286,6 +321,10 @@ SOURCE_GATE_CLASSIFICATION = {
         "feature",
         "GEOS 3.11 switches ST_ConcaveHull to the C implementation.",
     ),
+    ("postgis/postgis.sql.in", "POSTGIS_GEOS_VERSION>=31500"): (
+        "feature",
+        "GEOS 3.15 exposes ST_InteriorsIntersect in SQL.",
+    ),
     ("postgis/postgis_libprotobuf.c", "HAVE_LIBPROTOBUF"): (
         "optional",
         "PostGIS reports protobuf support and version only when compiled with protobuf-c.",
@@ -298,13 +337,21 @@ SOURCE_GATE_CLASSIFICATION = {
         "diagnostic",
         "PROJ 6 and later logs PROJ messages through PostgreSQL.",
     ),
+    ("raster/loader/raster2pgsql.c", "GDAL_VERSION_NUM>=3050000"): (
+        "feature",
+        "GDAL 3.5 enables configurable resampling algorithms for raster2pgsql overview generation.",
+    ),
+    ("raster/loader/rtloader_encoding.c", "POSTGIS_PGSQL_VERSION"): (
+        "compatibility",
+        "Uses libpq client encoding helpers when compiled against PostgreSQL headers.",
+    ),
+    ("raster/loader/rtloader_encoding.h", "POSTGIS_PGSQL_VERSION"): (
+        "compatibility",
+        "Exposes libpq-backed client encoding helpers when compiled against PostgreSQL headers.",
+    ),
     ("raster/rt_core/librtcore.h", "POSTGIS_GEOS_VERSION>=31400"): (
         "feature",
         "GEOS 3.14 exposes raster intersection-fraction declarations.",
-    ),
-    ("raster/rt_core/rt_gdal.c", "POSTGIS_GDAL_VERSION>=20400"): (
-        "feature",
-        "GDAL 2.4 adds polygon contour output; older GDAL only produces contour lines.",
     ),
     (
         "raster/rt_core/rt_raster.c",
@@ -317,9 +364,9 @@ SOURCE_GATE_CLASSIFICATION = {
         "feature",
         "GDAL before 3.7 lacks native signed 8-bit MEM band mapping.",
     ),
-    ("raster/rt_core/rt_raster.c", "POSTGIS_GDAL_VERSION>10800"): (
-        "behavior",
-        "GDAL 1.9 and later supports half-pixel extent padding for point and line rasterization.",
+    ("raster/rt_core/rt_raster.c", "POSTGIS_GDAL_VERSION<31100"): (
+        "compatibility",
+        "GDAL before 3.11 lacks native 16-bit float MEM bands and uses widened Float32 conversion.",
     ),
     (
         "raster/rt_core/rt_spatial_relationship.c",
@@ -328,20 +375,49 @@ SOURCE_GATE_CLASSIFICATION = {
         "feature",
         "GEOS 3.14 is required for raster intersection fractions.",
     ),
+    ("raster/rt_core/rt_util.c", "GDAL_VERSION_NUM>=3080000"): (
+        "behavior",
+        "GDAL 3.8 adds GDALGetSubdatasetInfo to inspect out-db subdataset paths.",
+    ),
+    ("raster/rt_core/rt_util.c", "POSTGIS_GDAL_VERSION>=30100"): (
+        "feature",
+        "GDAL 3.1 adds SUM raster resampling support.",
+    ),
+    ("raster/rt_core/rt_util.c", "POSTGIS_GDAL_VERSION>=30300"): (
+        "feature",
+        "GDAL 3.3 adds RMS raster resampling support.",
+    ),
+    ("raster/rt_core/rt_util.c", "POSTGIS_GDAL_VERSION>=30600"): (
+        "behavior",
+        "GDAL 3.6 adds VSIIsLocal to distinguish local virtual file systems from network ones.",
+    ),
     ("raster/rt_core/rt_util.c", "POSTGIS_GDAL_VERSION>=30700"): (
         "feature",
         "GDAL 3.7 adds Int8 raster datatype mapping.",
     ),
-    (
-        "raster/rt_core/rt_util.c",
-        "POSTGIS_GDAL_VERSION>=31100&&defined(GDT_Float16)",
-    ): (
+    ("raster/rt_core/rt_util.c", "POSTGIS_GDAL_VERSION>=31100"): (
         "feature",
-        "GDAL 3.11 adds Float16 raster datatype mapping when the GDAL header exposes it.",
+        "GDAL 3.11 adds Float16 raster datatype mapping.",
+    ),
+    ("raster/rt_core/rt_warp.c", "POSTGIS_GDAL_VERSION<31100"): (
+        "compatibility",
+        "GDAL before 3.11 warps 16-bit float rasters through Float32.",
     ),
     ("raster/rt_core/rt_warp.c", "POSTGIS_GDAL_VERSION>=30302"): (
         "behavior",
         "GDAL 3.3.2 changes UNIFIED_SRC_NODATA handling for raster warp.",
+    ),
+    ("raster/rt_core/rt_warp.c", "POSTGIS_GDAL_VERSION>=30800"): (
+        "behavior",
+        "GDAL 3.8 adds double-precision Average and RMS RasterIO resampling for 64-bit float rasters.",
+    ),
+    ("raster/rt_pg/rtpg_anim.c", "POSTGIS_GDAL_VERSION<31200"): (
+        "feature",
+        "GDAL 3.12 is required for ST_AsAPNG.",
+    ),
+    ("raster/rt_pg/rtpg_anim.c", "POSTGIS_GDAL_VERSION>=31200"): (
+        "feature",
+        "GDAL 3.12 enables ST_AsAPNG animated PNG output.",
     ),
     (
         "raster/rt_pg/rtpg_geometry.c",
@@ -350,13 +426,13 @@ SOURCE_GATE_CLASSIFICATION = {
         "behavior",
         "GDAL 3.14 rasterizes curve line types as their linear counterparts.",
     ),
+    ("raster/rt_pg/rtpg_geometry.c", "POSTGIS_GDAL_VERSION<30500"): (
+        "compatibility",
+        "GDAL before 3.5 reads UInt32 polygonize values into signed Int32 buffers.",
+    ),
     ("raster/rt_pg/rtpg_spatial_relationship.c", "POSTGIS_GEOS_VERSION<31400"): (
         "feature",
         "GEOS 3.14 is required for ST_IntersectionFractions.",
-    ),
-    ("raster/rt_pg/rtpostgis.c", "POSTGIS_GDAL_VERSION<20300"): (
-        "compatibility",
-        "GDAL before 2.3 uses an older driver registration path.",
     ),
 }
 
@@ -1176,6 +1252,13 @@ def source_gate_threshold(expression: str) -> str | None:
     match = re.search(r"GDAL_COMPUTE_VERSION\((\d+),\s*(\d+),\s*(\d+)\)", expression)
     if match:
         return ".".join(match.groups())
+    match = re.search(r"GDAL_VERSION_NUM\s*(?:>=|>|<|<=)\s*(\d+)", expression)
+    if match:
+        value = int(match.group(1))
+        major = value // 1000000
+        minor = (value % 1000000) // 10000
+        patch = (value % 10000) // 100
+        return f"{major}.{minor}.{patch}"
     match = re.search(r"JSON_C_VERSION_(\d)(\d{2})", expression)
     if match:
         return f"{int(match.group(1))}.{int(match.group(2))}"
@@ -1263,7 +1346,7 @@ def classify_source_gate(rel: str, expression: str) -> tuple[str, str] | None:
                 "feature",
                 "SFCGAL 2.0 is required for newer CGAL-backed 3D and partition functions.",
             )
-        if "<20100" in normalized:
+        if "<20100" in normalized or ">=20100" in normalized:
             return (
                 "compatibility",
                 "SFCGAL 2.1 changes patch/geometry collection APIs.",
@@ -1295,6 +1378,8 @@ def iter_source_gate_lines() -> list[dict[str, Any]]:
             continue
         for path in sorted(root.rglob("*")):
             if path.suffix not in {".c", ".h", ".in"}:
+                continue
+            if path.suffix != ".in" and path.with_name(path.name + ".in").exists():
                 continue
             if any(part in {"deps", "test", "cunit"} for part in path.relative_to(ROOT).parts):
                 continue
@@ -1597,9 +1682,9 @@ def enrich_series_with_source_gates(series: list[dict[str, Any]], gates: list[di
     enriched = json.loads(json.dumps(series))
     feature_summaries = {
         "postgresql": "PostgreSQL 15 and later has the full PostGIS feature set recorded by current source gates: PostgreSQL 14 adds planner support-function API arguments, and PostgreSQL 15 enables GiST sort support declarations. PostgreSQL 16 through 20 gates are compatibility shims for PostgreSQL API changes, not PostGIS feature degradations on PostgreSQL 15.",
-        "geos": "GEOS gates include 3.11 directed line merge/triangulate/concave-hull paths, 3.12 coverage operations, 3.13 prepared relate/cluster paths, 3.14 coverage-clean and raster intersection fractions, 3.15 split/coverage-edge/minimum-spanning-tree functions, and 3.16 ST_IsSimpleDetail.",
-        "proj": "PROJ gates include GeographicLib geodesic behavior, PROJ 7.1 proj-version network diagnostics, and PROJ 8.1 CRS search filtering by celestial body.",
-        "gdal": "GDAL gates include 2.4 polygon contour output, 3.3.2 raster warp nodata behavior, 3.7 signed Int8 raster datatype mapping, 3.11 Float16 mapping, and 3.14 curve rasterization behavior.",
+        "geos": "GEOS gates include 3.11 directed line merge/triangulate/concave-hull paths, 3.12 coverage operations, 3.13 prepared relate/cluster paths, 3.14 coverage-clean and raster intersection fractions, 3.15 split/coverage-edge/minimum-spanning-tree functions and ST_InteriorsIntersect, and 3.16 ST_IsSimpleDetail.",
+        "proj": "PROJ gates include GeographicLib geodesic behavior, PROJ 7.1 proj-version network diagnostics, PROJ 8.1 CRS search filtering by celestial body and ST_SunPosition/ST_MoonPosition, and PROJ 9.6 server-file access restriction.",
+        "gdal": "GDAL gates include 3.3.2 raster warp nodata behavior, 3.7 signed Int8 raster datatype mapping, 3.11 Float16 mapping, 3.12 ST_AsAPNG output, and 3.14 curve rasterization behavior.",
         "sfcgal": "SFCGAL gates include 1.3.8 measured-coordinate support, 1.5 XYM/XYZM point construction, 2.1 API renames, and 2.3 NURBSCURVE support.",
         "json-c": "JSON-C is optional; GeoJSON input paths error out when PostGIS is compiled without it.",
         "protobuf-c": "protobuf-c is optional; MVT and Geobuf output paths error out when PostGIS is compiled without it.",

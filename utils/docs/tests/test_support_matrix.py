@@ -88,3 +88,10 @@ class SupportMatrixTest(unittest.TestCase):
         self.assertEqual(date["text"], "Planned for 2029")
         self.assertNotIn("First release", date["title"])
         self.assertEqual(lifecycle["text"], "development")
+
+    def test_source_feature_gates_classified(self):
+        gates = update.scan_source_feature_gates()
+        self.assertTrue(gates)
+        self.assertFalse([gate for gate in gates if gate["class"] == "unclassified"])
+        self.assertEqual(update.source_gate_threshold("GDAL_VERSION_NUM >= 3050000"), "3.5.0")
+        self.assertEqual(update.source_gate_threshold("GDAL_VERSION_NUM >= 3080000"), "3.8.0")
