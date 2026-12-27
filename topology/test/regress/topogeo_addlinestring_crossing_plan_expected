@@ -34,5 +34,9 @@ nearest_only_sliver.rev|t|t|t
 nearest_only_sliver.rev_valid|0
 nearest_only_sliver.bent|t|t
 nearest_only_sliver.bent_valid|0
+stale_crossing_fallback|f|t|t
+stale_crossing_fallback|t|t|t
+stale_crossing_motion|f|t|t
+stale_crossing_motion|t|t|t
 ERROR:  _lwt_SnapEdgeMotionIsInvalid: snapping edge 2 to new node moves it past node 3
 guard|5|2|0
