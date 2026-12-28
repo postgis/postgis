@@ -158,4 +158,70 @@ BEGIN
 END
 $long_house_number$;
 
+DO $lexeme_bounds$
+DECLARE
+	standardized stdaddr;
+BEGIN
+	standardized := standardize_address(
+		'us_lex', 'us_gaz', 'us_rules',
+		'1 ' || repeat('MAIN ', 61) || 'ST', 'BOSTON MA');
+	IF standardized IS NULL
+	   OR standardized.house_num IS DISTINCT FROM '1'
+	   OR standardized.suftype IS DISTINCT FROM 'STREET'
+	   OR standardized.city IS DISTINCT FROM 'BOSTON'
+	   OR standardized.state IS DISTINCT FROM 'MASSACHUSETTS' THEN
+		RAISE EXCEPTION '63-word address failed: %', standardized;
+	END IF;
+
+	standardized := standardize_address(
+		'us_lex', 'us_gaz', 'us_rules',
+		'1 ' || repeat('MAIN ', 62) || 'ST', 'BOSTON MA');
+	IF NOT (standardized IS NULL) THEN
+		RAISE EXCEPTION '64-word address was accepted: %', standardized;
+	END IF;
+
+	standardized := standardize_address(
+		'us_lex', 'us_gaz', 'us_rules',
+		(SELECT string_agg(i::text, ' ') FROM generate_series(1, 64) i),
+		'BOSTON MA');
+	IF NOT (standardized IS NULL) THEN
+		RAISE EXCEPTION '64-number address was accepted: %', standardized;
+	END IF;
+END
+$lexeme_bounds$;
+SET statement_timeout = '250ms';
+DO $interrupt_check$
+DECLARE
+	t0 timestamptz := clock_timestamp();
+	elapsed interval;
+BEGIN
+	BEGIN
+		PERFORM standardize_address(
+			'us_lex', 'us_gaz', 'us_rules',
+			'ONE YTIPMA0 YTPIMA ST STE ?9WEST VIRON, A=, PIMA ST STE ?9WEST VIRON00 YTPIMA ST STE ?9WESTONE YTIPMA0 YTPIMA ST STE ?9WEST VIRON, A=, PIMA ST STE ?9WEST VIRON00 YTPIMA ST STE ?9WEST VIRON, A=, PIMA ST STE ?9WEST VIRO VIRON, A=, PIMA ST STE ?9WEST VIRON\UCSON, A&');
+		RAISE EXCEPTION 'expected statement_timeout cancellation';
+	EXCEPTION
+		WHEN query_canceled THEN
+			elapsed := clock_timestamp() - t0;
+			IF elapsed > interval '5 seconds' THEN
+				RAISE EXCEPTION 'interrupt cancellation took too long: %', elapsed;
+			END IF;
+	END;
+END
+$interrupt_check$;
+RESET statement_timeout;
+DO $post_interrupt_check$
+DECLARE
+	standardized stdaddr;
+BEGIN
+	standardized := standardize_address(
+		'us_lex', 'us_gaz', 'us_rules', '1 MAIN ST', 'BOSTON MA');
+	IF standardized IS NULL
+	   OR standardized.house_num IS DISTINCT FROM '1'
+	   OR standardized.name IS DISTINCT FROM 'MAIN'
+	   OR standardized.suftype IS DISTINCT FROM 'STREET' THEN
+		RAISE EXCEPTION 'standardizer unhealthy after cancellation: %', standardized;
+	END IF;
+END
+$post_interrupt_check$;
 SELECT 'security_bounds_ok' AS security_bounds_ok;
