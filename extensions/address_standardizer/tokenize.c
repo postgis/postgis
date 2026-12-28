@@ -911,8 +911,8 @@ static int set_lexeme( STAND_PARAM *s_p ,
    LEXEME *L ;
    int n ;
 
-   /* -- we need a limit -- */
-   if ( ( n = s_p -> LexNum ) >= MAXLEX ) {
+   /* -- reserve the final slot for FAIL/NULL sentinels written at LexNum -- */
+   if ( ( n = s_p -> LexNum ) < 0 || n >= MAXLEX - 1 ) {
       CLIENT_ERR( s_p -> errors ) ;
       RET_ERR1( "set_lexeme: %s is one too many lexemes" ,
                 text ,
