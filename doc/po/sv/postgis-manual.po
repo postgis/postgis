@@ -5,7 +5,7 @@ msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
 "POT-Creation-Date: 2026-10-17 07:16+0000\n"
-"PO-Revision-Date: 2026-12-28 19:15+0000\n"
+"PO-Revision-Date: 2026-12-28 21:05+0000\n"
 "Last-Translator: Daniel Nylander <daniel@danielnylander.se>\n"
 "Language-Team: Swedish <https://weblate.osgeo.org/projects/postgis/postgis-"
 "manual/sv/>\n"
@@ -956,12 +956,13 @@ msgid ""
 "trail of what changes have been made, by whom, and what the past state of "
 "the data is?"
 msgstr ""
-"Anta att du har en tabell med data som beskriver det aktuella tillståndet "
-"för ett visst geografiskt objekt. Det kan vara en tabell med skiften, vägar "
-"eller fruktträd. GIS-verktyg ser i regel en tabell som en enda enhet där de "
-"kan uppdatera, infoga och radera rader. Hur låter du vanliga GIS-verktyg "
-"arbeta med dina data och bevarar samtidigt en ändringslogg över vilka "
-"ändringar som gjorts, av vem och hur data såg ut tidigare?"
+"Anta att du har en tabell med data som representerar det aktuella "
+"tillståndet för en viss geografiskt objekt. En tabell med skiften, vägar "
+"eller fruktträd, eller vad som helst. I allmänhet förstår GIS-verktyg en "
+"tabell som en enda enhet i vilken de kan uppdatera, infoga och radera rader "
+"från. Hur tillåter du vanliga GIS-verktyg att arbeta mot dina data, "
+"samtidigt som du upprätthåller ett granskningsspår av vilka ändringar som "
+"har gjorts, av vem och vad det tidigare tillståndet för data är?"
 
 #. Tag: para
 #, no-c-format
@@ -1799,7 +1800,7 @@ msgid ""
 msgstr ""
 "Varje TopoGeometry-objekt hör till ett specifikt lager i en specifik "
 "topologi. Innan du skapar ett TopoGeometry-objekt måste du skapa dess "
-"TopologyLayer. Ett Topology Layer är en association av en feature-tabell med "
+"TopologyLayer. Ett Topology Layer är en association av en objekttabell med "
 "topologin. Det innehåller också information om typ och hierarki. Vi skapar "
 "ett lager med hjälp av funktionen AddTopoGeometryColumn():"
 
@@ -11041,7 +11042,7 @@ msgid ""
 "additional data associated with spatial features."
 msgstr ""
 "Geometriobjekt med en M-dimension representerar vanligtvis mätningar eller "
-"ytterligare data som hör till rumsliga objekt."
+"ytterligare data som är associerade med geografiska objekt."
 
 #. Tag: para
 #, no-c-format
@@ -16417,8 +16418,8 @@ msgid ""
 "This is useful to \"recenter\" long-lat input to have features of interest "
 "not spawned from one side to the other."
 msgstr ""
-"Detta är användbart för att \"omcentrera\" Long-Lat Input så att intressanta "
-"funktioner inte skapas från den ena sidan till den andra."
+"Detta är användbart för att ”centrera om” indata i longitud och latitud så "
+"att intressanta geografiska objekt inte hamnar på motsatt sida av kartan."
 
 #. Tag: para
 #, no-c-format
@@ -23515,7 +23516,7 @@ msgstr ""
 #. Tag: refpurpose
 #, no-c-format
 msgid "Return a geometry or feature in GeoJSON format."
-msgstr "Returnerar en geometri eller ett objekt i GeoJSON-format."
+msgstr "Returnerar en geometri eller ett geografiskt objekt i GeoJSON-format."
 
 #. Tag: para
 #, no-c-format
@@ -23539,9 +23540,9 @@ msgid ""
 "attached by default. 2D and 3D Geometries are both supported. GeoJSON only "
 "supports SFS 1.1 geometry types (no curve support for example)."
 msgstr ""
-"De resulterande GeoJSON-geometri- och funktionsrepresentationerna "
-"överensstämmer med <link xlink:href=\"https://tools.ietf.org/html/"
-"rfc7946\">GeoJSON-specifikationerna RFC 7946</link>, utom när de analyserade "
+"De resulterande GeoJSON-geometri- och objektrepresentationerna "
+"överensstämmer med <link xlink:href=\"https://tools.ietf.org/html/rfc7946\">"
+"GeoJSON-specifikationerna RFC 7946</link>, utom när de analyserade "
 "geometrierna refereras med en annan CRS än WGS84-longitud och latitud<link "
 "xlink:href=\"https://epsg.io/4326\">(EPSG:4326</link>, <link "
 "xlink:href=\"http://epsg.io/4326.gml\">urn:ogc:def:crs:OGC</link>::CRS84); "
@@ -23619,13 +23620,12 @@ msgid ""
 "any columns other than the geometry, including any potential keys, will just "
 "end up inside the feature’s \"properties\" member."
 msgstr ""
-"Parametern <varname>id_column</varname> används för att ställa in medlemmen "
-"\"id\" i de returnerade GeoJSON-funktionerna. Enligt GeoJSON RFC BÖR detta "
-"användas när en funktion har en allmänt använd identifierare, t.ex. en "
-"primärnyckel. Om den inte anges kommer de producerade funktionerna inte att "
-"få någon \"id\"-medlem och alla andra kolumner än geometrin, inklusive "
-"eventuella nycklar, kommer bara att hamna i funktionens \"properties\"-"
-"medlem."
+"Parametern <varname>id_column</varname> används för att ange medlemmen "
+"\"id\" i de returnerade GeoJSON-objekten. Enligt GeoJSON RFC BÖR detta "
+"användas när ett objekt har en allmänt använd identifierare, t.ex. en "
+"primärnyckel. Om parametern inte anges får de skapade objekten ingen \"id\"-"
+"medlem. Alla andra kolumner än geometrin, inklusive eventuella nycklar, "
+"hamnar då i objektets \"properties\"-medlem."
 
 #. Tag: para
 #, no-c-format
@@ -23709,7 +23709,8 @@ msgstr "Ändrat: 3.0.0 mata ut SRID om inte EPSG:4326."
 #, no-c-format
 msgid "Changed: 3.5.0 allow specifying the column containing the feature id"
 msgstr ""
-"Ändrad: 3.5.0 gör det möjligt att ange kolumnen som innehåller funktionens id"
+"Ändrad: 3.5.0 gör det möjligt att ange kolumnen som innehåller det "
+"geografiska objektets id"
 
 #. Tag: para
 #, no-c-format
@@ -23724,7 +23725,7 @@ msgstr "Generera en FeatureCollection:"
 #. Tag: para
 #, no-c-format
 msgid "Generate a Feature:"
-msgstr "Skapa ett objekt:"
+msgstr "Skapa ett geografiskt objekt:"
 
 #. Tag: para
 #, no-c-format
@@ -24393,11 +24394,11 @@ msgid ""
 "objects one level deep. The keys and values in the JSONB values will be "
 "encoded as feature attributes."
 msgstr ""
-"<link xlink:href=\"https://www.mapbox.com/vector-tiles/\">Mapbox Vector Tile-"
-"format</link> kan lagra funktioner med varierande uppsättningar attribut. "
-"För att använda den här funktionen måste du ange en JSONB-kolumn i raddata "
-"som innehåller Json-objekt på en nivås djup. Nycklarna och värdena i JSONB-"
-"värdena kommer att kodas som funktionsattribut."
+"<link xlink:href=\"https://www.mapbox.com/vector-tiles/\">Mapbox Vector "
+"Tile</link> kan lagra geografiska objekt med olika uppsättningar attribut. "
+"För att använda den här möjligheten anger du en JSONB-kolumn i raddata som "
+"innehåller JSON-objekt med en enda nivå. Nycklarna och värdena i JSONB-"
+"värdena kodas som objektattribut."
 
 #. Tag: para
 #, no-c-format
@@ -45049,7 +45050,7 @@ msgstr "<entry>box2d</entry>"
 #. Tag: refpurpose
 #, no-c-format
 msgid "The type representing spatial features with planar coordinate systems."
-msgstr "Den typ som representerar rumsliga objekt med plana koordinatsystem."
+msgstr "Den typ som representerar geografiska objekt med plana koordinatsystem."
 
 #. Tag: para
 #, no-c-format
@@ -45139,7 +45140,7 @@ msgid ""
 "The type representing spatial features with geodetic (ellipsoidal) "
 "coordinate systems."
 msgstr ""
-"Den typ som representerar rumsliga objekt med geodetiska (ellipsoidiska) "
+"Den typ som representerar geografiska objekt med geodetiska (ellipsoidiska) "
 "koordinatsystem."
 
 #. Tag: para
@@ -45150,8 +45151,8 @@ msgid ""
 "the earth using an ellipsoid."
 msgstr ""
 "<varname>geography</varname> är en spatial datatyp som används för att "
-"representera en funktion i geodetiska koordinatsystem. Geodetiska "
-"koordinatsystem modellerar jorden med hjälp av en ellipsoid."
+"representera ett geografiskt objekt i geodetiska koordinatsystem. Geodetiska "
+"koordinatsystem modellerar jorden med en ellipsoid."
 
 #. Tag: para
 #, no-c-format
@@ -47106,8 +47107,8 @@ msgid ""
 "the documentation is in error or deficient."
 msgstr ""
 "Dokumentationen ska på ett korrekt sätt återspegla programvarans funktioner "
-"och beteende. Om den inte gör det kan det bero på en programvarufel eller på "
-"att dokumentationen är felaktig eller bristfällig."
+"och beteende. Om den inte gör det kan det bero på ett programvarufel eller "
+"på att dokumentationen är felaktig eller bristfällig."
 
 #. Tag: para
 #, no-c-format
@@ -47225,7 +47226,7 @@ msgid ""
 "linkend=\"PostGIS_Geography\">geography</link>."
 msgstr ""
 "Open Geospatial Consortium (OGC) har utvecklat <link xlink:href=\"https://"
-"www.ogc.org/standards/sfa\"><emphasis>Enkel åtkomst till funktioner</"
+"www.ogc.org/standards/sfa\"><emphasis>Åtkomst till enkla geografiska objekt</"
 "emphasis></link> (SFA) för att tillhandahålla en modell för geospatiala "
 "data. Den definierar den grundläggande spatiala typen av <emphasis "
 "role=\"bold\">geometri</emphasis>, tillsammans med operationer som "
@@ -48246,10 +48247,11 @@ msgid ""
 "called \"geodetic\" coordinates, or \"lat/lon\", or \"lon/lat\"). Geographic "
 "coordinates are spherical coordinates expressed in angular units (degrees)."
 msgstr ""
-"Datatypen <varname>geography</varname> i PostGIS ger inbyggt stöd för "
-"rumsliga objekt som representeras med ”geografiska” koordinater (ibland "
-"kallade ”geodetiska” koordinater, ”lat/lon” eller ”lon/lat”). Geografiska "
-"koordinater är sfäriska koordinater uttryckta i vinkelenheter (grader)."
+"Datatypen PostGIS <varname>geography</varname> ger inbyggt stöd för "
+"geografiska objekt som representeras av \"geografiska\" koordinater (ibland "
+"kallade \"geodetiska\" koordinater, eller \"lat/lon\", eller \"lon/lat\"). "
+"Geografiska koordinater är sfäriska koordinater uttryckta i vinkelenheter "
+"(grader)."
 
 #. Tag: para
 #, no-c-format
@@ -48729,12 +48731,11 @@ msgid ""
 "containment) have to traverse the vertex list at least once and sometimes N "
 "times (with N being the number of vertices in the other candidate feature)."
 msgstr ""
-"Polygonen är så stor! Stora områden är problematiska av två skäl. Deras "
-"begränsningsrutor är så stora att indexet tenderar att välja objektet "
-"oavsett vilken fråga du kör. Antalet hörnpunkter är också stort, och tester "
-"(avstånd, inneslutning) måste gå igenom listan med hörnpunkter minst en gång "
-"och ibland N gånger (där N är antalet hörnpunkter i det andra "
-"kandidatobjektet)."
+"Eftersom polygonen är så jäkla stor! Stora områden är dåliga av två skäl: "
+"deras gränser är enorma, så indexet tenderar att hämta objektet oavsett "
+"vilken fråga du kör; antalet toppar är enormt och tester (avstånd, "
+"inneslutning) måste korsa topplistan minst en gång och ibland N gånger (med "
+"N som antalet toppar i den andra kandidatfunktionen)."
 
 #. Tag: para
 #, no-c-format
@@ -48766,8 +48767,8 @@ msgid ""
 "computation. (Note: the OGC SF and SQL/MM have the same definitions for "
 "simple and valid.)"
 msgstr ""
-"PostGIS är förenligt med Open Geospatial Consortiums (OGC) specifikation för "
-"enkla funktioner. Denna standard definierar begreppen <emphasis>enkel</"
+"PostGIS är förenligt med Open Geospatial Consortiums (OGC) specifikation "
+"Simple Features. Denna standard definierar begreppen <emphasis>enkel</"
 "emphasis> och <emphasis>giltig</emphasis> geometri. Dessa definitioner gör "
 "det möjligt för geometrimodellen Simple Features att representera spatiala "
 "objekt på ett konsekvent och otvetydigt sätt som stöder effektiva "
@@ -49688,10 +49689,10 @@ msgid ""
 "left blank. For \"schema\" the PostgreSQL schema name is used "
 "(<varname>public</varname> is the default)."
 msgstr ""
-"Det fullständigt kvalificerade namnet på funktionstabellen som innehåller "
+"Det fullständigt kvalificerade namnet på objekttabellen som innehåller "
 "geometrikolumnen. Det finns ingen PostgreSQL-analog av \"katalog\" så den "
-"kolumnen lämnas tom. För \"schema\" används PostgreSQL-"
-"schemanamnet<varname>(offentligt</varname> är standard)."
+"kolumnen lämnas tom. För \"schema\" används PostgreSQL-schemanamnet<varname>"
+"(offentligt</varname> är standard)."
 
 #. Tag: para
 #, no-c-format
@@ -50373,8 +50374,8 @@ msgid ""
 "its bounding box will be used for the comparison."
 msgstr ""
 "När du använder operatorn \"&amp;&amp;\" kan du ange antingen en BOX3D som "
-"jämförelsefunktion eller en GEOMETRY. När du anger en GEOMETRY kommer dock "
-"dess bounding box att användas för jämförelsen."
+"jämförelseobjekt eller en GEOMETRY. När du anger en GEOMETRY kommer dock "
+"dess avgränsningsruta att användas för jämförelsen."
 
 #. Tag: para
 #, no-c-format
@@ -50487,7 +50488,7 @@ msgid ""
 "into a structure which can be quickly traversed to find matching records."
 msgstr ""
 "Spatiala index gör det möjligt att använda en spatial databas för stora "
-"datamängder. Utan indexering kräver en sökning efter funktioner en "
+"datamängder. Utan indexering kräver en sökning efter geografiska objekt en "
 "sekventiell genomsökning av varje post i databasen. Indexering snabbar upp "
 "sökningen genom att organisera data i en struktur som snabbt kan genomgås "
 "för att hitta matchande poster."
@@ -53680,8 +53681,8 @@ msgid ""
 "</link>"
 msgstr ""
 "Denna metod implementerar <link xlink:href=\"http://www.opengeospatial.org/"
-"standards/sfs\">OGC:s implementeringsspecifikation för enkla funktioner för "
-"SQL 1.1.</link>"
+"standards/sfs\">OGC:s implementeringsspecifikation för enkla geografiska "
+"objekt för SQL 1.1.</link>"
 
 #. Tag: para
 #, no-c-format
