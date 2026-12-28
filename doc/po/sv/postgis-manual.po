@@ -5,7 +5,7 @@ msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
 "POT-Creation-Date: 2026-10-17 07:16+0000\n"
-"PO-Revision-Date: 2026-12-28 21:37+0000\n"
+"PO-Revision-Date: 2026-12-28 21:39+0000\n"
 "Last-Translator: Daniel Nylander <daniel@danielnylander.se>\n"
 "Language-Team: Swedish <https://weblate.osgeo.org/projects/postgis/postgis-"
 "manual/sv/>\n"
@@ -2596,9 +2596,8 @@ msgid ""
 "Snapping could make the topology invalid, so it is recommended to check the "
 "outcome of operation with <xref linkend=\"ValidateTopology\"/>."
 msgstr ""
-"Snapping kan göra topologin ogiltig, så det rekommenderas att du "
-"kontrollerar resultatet av operationen med <xref "
-"linkend=\"ValidateTopology\"/>."
+"Snäppning kan göra topologin ogiltig. Kontrollera därför resultatet av "
+"operationen med <xref linkend=\"ValidateTopology\"/>."
 
 #. Tag: para
 #, no-c-format
@@ -12938,8 +12937,8 @@ msgid ""
 "Enhanced: 2.0: Ability to specify an envelope without specifying an SRID was "
 "introduced."
 msgstr ""
-"Förbättrad: 2.0: Möjlighet att ange ett kuvert utan att ange en SRID "
-"infördes."
+"Förbättrad i 2.0: Nu går det att ange en omslutande rektangel utan att ange "
+"en SRID."
 
 #. Tag: para
 #, no-c-format
@@ -13630,7 +13629,7 @@ msgid ""
 "geometry that has the SRID and extent of the \"Zoom Level zero\" square "
 "within which the XYZ tile system is inscribed."
 msgstr ""
-"Som standard är plattans kuvert i koordinatsystemet <link "
+"Som standard är plattans omslutande rektangel i koordinatsystemet <link "
 "xlink:href=\"https://en.wikipedia.org/wiki/Web_Mercator_projection\">Web "
 "Mercator</link> (SRID:3857) med standardintervallet för systemet Web "
 "Mercator (-20037508.342789, 20037508.342789). Detta är det vanligaste "
@@ -23826,7 +23825,7 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid "32: Output the box of the geometry (envelope)."
-msgstr "32: Utdata av geometrins box (kuvert)."
+msgstr "32: Mata ut geometrins begränsningsruta (omslutande rektangel)."
 
 #. Tag: para
 #, no-c-format
