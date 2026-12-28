@@ -5,7 +5,7 @@ msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
 "POT-Creation-Date: 2026-10-17 07:16+0000\n"
-"PO-Revision-Date: 2026-12-28 21:36+0000\n"
+"PO-Revision-Date: 2026-12-28 21:37+0000\n"
 "Last-Translator: Daniel Nylander <daniel@danielnylander.se>\n"
 "Language-Team: Swedish <https://weblate.osgeo.org/projects/postgis/postgis-"
 "manual/sv/>\n"
@@ -9735,8 +9735,8 @@ msgid ""
 "still get a true return by passing a single closed linestring no matter its "
 "orientation."
 msgstr ""
-"Slutna linestrings betraktas inte som polygonala komponenter, så du skulle "
-"fortfarande få ett sant resultat genom att skicka en enda sluten linestrings "
+"Slutna linjesträngar betraktas inte som polygonala komponenter, så du skulle "
+"fortfarande få ett sant resultat genom att skicka en enda sluten linjesträng "
 "oavsett dess orientering."
 
 #. Tag: para
@@ -10360,10 +10360,10 @@ msgid ""
 "LineString, so that -1 is the last point. Returns NULL if there is no "
 "linestring in the geometry."
 msgstr ""
-"Returnerar den N:te punkten i en enkel linestrings eller cirkulär "
-"linestrings i geometrin. Negativa värden räknas baklänges från slutet av "
-"LineString, så att -1 är den sista punkten. Returnerar NULL om det inte "
-"finns någon linestrings i geometrin."
+"Returnerar den N:te punkten i en linjesträng eller cirkulär linjesträng i "
+"geometrin. Negativa värden räknas baklänges från slutet av LineString, så "
+"att -1 är den sista punkten. Returnerar NULL om det inte finns någon "
+"linjesträngar i geometrin."
 
 #. Tag: para
 #, no-c-format
@@ -10398,7 +10398,7 @@ msgid ""
 "happily with this function and return the start point. In 2.0.0 it just "
 "returns NULL like any other multilinestring."
 msgstr ""
-"Ändrad: 2.0.0 fungerar inte längre med multilinestrings med en geometri. I "
+"Ändrad: 2.0.0 fungerar inte längre med multilinjesträngar med en geometri. I "
 "äldre versioner av PostGIS -- skulle en multilinestring med en enda linje "
 "fungera bra med den här funktionen och returnera startpunkten. I 2.0.0 "
 "returnerar den bara NULL som vilken annan multilinjesträng som helst."
@@ -11683,7 +11683,7 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid "10-meter expanded box around bbox of a linestring."
-msgstr "10 meter utvidgad ruta runt begränsningsrutan för en linestring."
+msgstr "10 meter utvidgad ruta runt begränsningsrutan för en linjesträng."
 
 #. Tag: para
 #, no-c-format
@@ -12439,7 +12439,7 @@ msgid ""
 "linkend=\"ST_ClusterRelateWin\"/> can be clustered into three groups that "
 "connect only via their end points."
 msgstr ""
-"Denna samling linestrings skulle bilda ett enda kluster med <xref "
+"Denna samling linjesträngar skulle bilda ett enda kluster med <xref "
 "linkend=\"ST_ClusterIntersectingWin\"/>, men kan med <xref "
 "linkend=\"ST_ClusterRelateWin\"/> klustras i tre grupper som endast "
 "sammanlänkas via sina slutpunkter."
@@ -12472,7 +12472,7 @@ msgid ""
 "cluster number that the geometry argument participates in, or zero if it is "
 "not part of the minimum tree."
 msgstr ""
-"En fönsterfunktion som bygger sammanhängande grafer av linestrings utifrån "
+"En fönsterfunktion som bygger sammanhängande grafer av linjesträngar utifrån "
 "indatageometriernas Minimum Spanning Tree (MST). Returvärdet är "
 "klusternumret som geometriargumentet ingår i, eller noll om det inte är del "
 "av det minimala trädet."
@@ -12801,8 +12801,8 @@ msgstr ""
 "<function>ST_Collect</function> löser inte upp gränser eller överlappningar. "
 "Att samla överlappande polygoner kan skapa en ogiltig <type>MultiPolygon</"
 "type>. Använd i stället <xref linkend=\"ST_Union\"/> om resultatet måste "
-"vara en giltig polygonal geometri med sammanslagna överlappningar. "
-"<function>ST_Union</function> delar också linestrings vid skärningar och kan "
+"vara en giltig polygonal geometri med sammanslagna överlappningar. <function>"
+"ST_Union</function> delar också linjesträngar vid skärningar och kan "
 "returnera en enda geometri efter att gränser lösts upp."
 
 #. Tag: para
@@ -12903,7 +12903,7 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid "Create a 3D line string from a 3D MultiPoint"
-msgstr "Skapa en 3D-linestrings från en 3D MultiPoint"
+msgstr "Skapa en 3D-linjesträng från en 3D MultiPoint"
 
 #. Tag: para
 #, no-c-format
@@ -15775,7 +15775,7 @@ msgstr ""
 #. Tag: refpurpose
 #, no-c-format
 msgid "Remove a point from a linestring."
-msgstr "Ta bort en punkt från en linestrings."
+msgstr "Ta bort en punkt från en linjesträng."
 
 #. Tag: para
 #, no-c-format
@@ -15784,7 +15784,7 @@ msgid ""
 "turning a closed line (ring) into an open linestring."
 msgstr ""
 "Tar bort en punkt från en LineString, givet dess index (0-baserat). "
-"Användbar för att förvandla en sluten linje (ring) till en öppen linestrings."
+"Användbar för att förvandla en sluten linje (ring) till en öppen linjesträng."
 
 #. Tag: para
 #, no-c-format
@@ -15999,7 +15999,7 @@ msgstr ", <xref linkend=\"ST_Intersection\"/>"
 #. Tag: refpurpose
 #, no-c-format
 msgid "Removes small parts (polygon rings or linestrings) of a geometry."
-msgstr "Tar bort små delar (polygonringar eller linestrings) av en geometri."
+msgstr "Tar bort små delar (polygonringar eller linjesträngar) av en geometri."
 
 #. Tag: para
 #, no-c-format
@@ -16008,7 +16008,7 @@ msgid ""
 "interior polygon rings, or linestrings)."
 msgstr ""
 "Returnerar en <xref linkend=\"geometry\"/> utan små delar (yttre eller inre "
-"polygonringar eller linestrings)."
+"polygonringar eller linjesträngar)."
 
 #. Tag: para
 #, no-c-format
@@ -16108,7 +16108,7 @@ msgid ""
 "For linestring types, evaluation is done for each linestring which can lead "
 "to one of the following results:"
 msgstr ""
-"För linestringstyper görs utvärderingen för varje linestrings, vilket kan "
+"För linestringstyper görs utvärderingen för varje linjesträng, vilket kan "
 "leda till något av följande resultat:"
 
 #. Tag: para
@@ -16277,7 +16277,7 @@ msgstr ""
 #. Tag: refpurpose
 #, no-c-format
 msgid "Replace point of a linestring with a given point."
-msgstr "Ersätt punkten i en linestrings med en given punkt."
+msgstr "Ersätt punkten i en linjesträng med en given punkt."
 
 #. Tag: para
 #, no-c-format
@@ -16287,10 +16287,10 @@ msgid ""
 "useful in triggers when trying to maintain relationship of joints when one "
 "vertex moves."
 msgstr ""
-"Ersätter punkt N i linestrings med given punkt. Index är 0-baserat. Negativa "
-"index räknas baklänges, så att -1 är sista punkten. Detta är särskilt "
-"användbart i triggers när man försöker bibehålla relationen mellan lederna "
-"när en vertex flyttas."
+"Ersätter punkt N i linjesträngen med given punkt. Index är 0-baserat. "
+"Negativa index räknas baklänges, så att -1 är sista punkten. Detta är "
+"särskilt användbart i triggers när man försöker bibehålla relationen mellan "
+"lederna när en vertex flyttas."
 
 #. Tag: para
 #, no-c-format
@@ -17261,8 +17261,9 @@ msgid ""
 "Construct a MultiPolygon given an arbitrary collection of closed linestrings "
 "as a MultiLineString text representation Well-Known text representation."
 msgstr ""
-"Konstruera en MultiPolygon givet en godtycklig samling av slutna linestrings "
-"som en MultiLineString text representation Well-Known text representation."
+"Konstruera en MultiPolygon givet en godtycklig samling av slutna "
+"linjesträngar som en MultiLineString text representation Well-Known text "
+"representation."
 
 #. Tag: para
 #, no-c-format
@@ -17270,7 +17271,7 @@ msgid ""
 "Construct a Polygon given an arbitrary collection of closed linestrings, "
 "polygons, MultiLineStrings as Well-Known text representation."
 msgstr ""
-"Konstruera en polygon givet en godtycklig samling av slutna linestrings, "
+"Konstruera en polygon givet en godtycklig samling av slutna linjesträngar, "
 "polygoner, MultiLineStrings som Well-Known text representation."
 
 #. Tag: para
@@ -17707,7 +17708,7 @@ msgid ""
 msgstr ""
 "Om du vet att alla dina geometrier är LINESTRINGS är det mer effektivt att "
 "bara använda ST_GeomFromText. Detta anropar bara ST_GeomFromText och lägger "
-"till ytterligare validering att den returnerar en linestrings."
+"till ytterligare validering att den returnerar en linjesträng."
 
 #. Tag: para
 #, no-c-format
@@ -21027,8 +21028,8 @@ msgid ""
 "Returns the 2D length of the geometry if it is a linestring or multi-"
 "linestring. This is an alias for <varname>ST_Length</varname>"
 msgstr ""
-"Returnerar geometrins 2D-längd om det är en linestrings eller "
-"multilinestrings. Detta är ett alias för <varname>ST_Length</varname>"
+"Returnerar geometrins 2D-längd om det är en linjesträng eller "
+"multilinjesträng. Detta är ett alias för <varname>ST_Length</varname>"
 
 #. Tag: para
 #, no-c-format
@@ -25225,7 +25226,7 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid "The difference of 2D linestrings."
-msgstr "Skillnaden mellan 2D-linestrings."
+msgstr "Skillnaden mellan 2D-linjesträngar."
 
 #. Tag: para
 #, no-c-format
@@ -25475,7 +25476,7 @@ msgid ""
 "dissolved (duplicate lines are removed)."
 msgstr ""
 "Returnerar en (Multi)LineString som representerar den fullständigt nodade "
-"versionen av en samling linestrings. Nodningen bevarar alla indatans noder "
+"versionen av en samling linjesträngar. Nodningen bevarar alla indatans noder "
 "och introducerar minsta möjliga antal nya noder. Det resulterande "
 "linjeverket är upplöst (dubbletter av linjer tas bort)."
 
@@ -25507,7 +25508,7 @@ msgid ""
 "order and direction compared to PostGIS &lt; 2.4."
 msgstr ""
 "Ändrad: 2.4.0 denna funktion använder GEOSNode internt istället för "
-"GEOSUnaryUnion. Detta kan leda till att de resulterande linestrings har en "
+"GEOSUnaryUnion. Detta kan leda till att de resulterande linjesträngar har en "
 "annan ordning och riktning jämfört med PostGIS &lt; 2.4."
 
 #. Tag: para
@@ -25846,7 +25847,7 @@ msgid ""
 "does this, but it does not provide the <code>gridSize</code> option.)"
 msgstr ""
 "En annan användning av denna funktion är att nodera och lösa upp en samling "
-"linestrings som korsar eller överlappar varandra för att göra dem <link "
+"linjesträngar som korsar eller överlappar varandra för att göra dem <link "
 "linkend=\"Simple_Geometry\">enkla.</link>(<xref linkend=\"ST_Node\"/> gör "
 "också detta, men det ger inte <code>gridSize-alternativet</code>.)"
 
@@ -26031,7 +26032,7 @@ msgstr "Det här exemplet utför en union på en matris som byggts från en frå
 #. Tag: para
 #, no-c-format
 msgid "This example unions an array of linestrings."
-msgstr "Det här exemplet utför en union på en matris av linestrings."
+msgstr "Det här exemplet utför en union på en matris av linjesträngar."
 
 #. Tag: para
 #, no-c-format
@@ -27203,7 +27204,7 @@ msgstr "Denna funktion returnerar alla dimensioner, inklusive Z- och M-värden"
 #. Tag: para
 #, no-c-format
 msgid "A linestring is filtered"
-msgstr "En linestrings är filtrerad"
+msgstr "En linjesträng är filtrerad"
 
 #. Tag: para
 #, no-c-format
@@ -28028,7 +28029,7 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid "Polygonizing a table of linestrings:"
-msgstr "Polygonisera en tabell med linestrings:"
+msgstr "Polygonisera en tabell med linjesträngar:"
 
 #. Tag: para
 #, no-c-format
@@ -28135,7 +28136,7 @@ msgid ""
 "multilinestrings."
 msgstr ""
 "Returnerar en samling som innehåller sökvägar som delas av de två inmatade "
-"linestrings/multilinestrings."
+"linjesträngar/multilinjesträngar."
 
 #. Tag: para
 #, no-c-format
@@ -39191,7 +39192,7 @@ msgid ""
 "linestrings, polygons, polyhedral surface (area)"
 msgstr ""
 "Testar om två geometrier korsar varandra spatialt i 3D - endast för punkter, "
-"linestrings, polygoner, polyedrisk yta (area)"
+"linjesträngar, polygoner, polyedrisk yta (area)"
 
 #. Tag: para
 #, no-c-format
@@ -39220,8 +39221,8 @@ msgid ""
 msgstr ""
 "På grund av brister i den flytande robustheten korsar geometrier inte alltid "
 "varandra på det sätt som man förväntar sig efter geometrisk bearbetning. "
-"Till exempel kanske den närmaste punkten på en linestrings till en geometri "
-"inte ligger på linestringsen. För den här typen av problem, där ett avstånd "
+"Till exempel kanske den närmaste punkten på en linjesträng till en geometri "
+"inte ligger på linjesträngen. För den här typen av problem, där ett avstånd "
 "på en centimeter bara ska betraktas som en skärningspunkt, använder du <xref "
 "linkend=\"ST_3DDWithin\"/>."
 
@@ -41686,7 +41687,7 @@ msgstr "Returnerar en geometri som är den delade delen mellan geom1 och geom2."
 #. Tag: para
 #, no-c-format
 msgid "3D linestrings and polygons can intersect in a 3D segment."
-msgstr "3D-linestrings och polygoner kan skära varandra i ett 3D-segment."
+msgstr "3D-linjesträngar och polygoner kan skära varandra i ett 3D-segment."
 
 #. Tag: para
 #, no-c-format
@@ -42495,7 +42496,7 @@ msgid ""
 "leading to possible cases of invalidity. The second parameter must be a 2D "
 "polygon."
 msgstr ""
-"Den första parametern kan vara en 2D-geometri (punkt, linestrings, polygon). "
+"Den första parametern kan vara en 2D-geometri (punkt, linjesträng, polygon). "
 "Om en 3D-geometri skickas in kommer den att konverteras till 2D genom att "
 "tvinga Z till 0, vilket kan leda till ogiltiga fall. Den andra parametern "
 "måste vara en 2D-polygon."
@@ -45504,7 +45505,7 @@ msgid ""
 "linestring will be dropped."
 msgstr ""
 "Keep collapsed med ”false” är standard och innebär att geometrikomponenter "
-"som kollapsar till en lägre dimensionalitet, till exempel en linestring med "
+"som kollapsar till en lägre dimensionalitet, till exempel en linjesträng med "
 "en punkt, tas bort."
 
 #. Tag: para
@@ -48367,13 +48368,13 @@ msgid ""
 "third dimension as a measure. Similarly, 'POINTZM' requires four dimensional "
 "(XYZM) data."
 msgstr ""
-"modifieraren spatial type begränsar vilka typer av former och dimensioner "
+"modifieraren för rumslig typ begränsar vilka typer av former och dimensioner "
 "som tillåts i kolumnen. Tillåtna värden för den spatiala typen är: POINT, "
 "LINESTRING, POLYGON, MULTIPOINT, MULTILINESTRING, MULTIPOLYGON, "
 "GEOMETRYCOLLECTION. Geografitypen stöder inte kurvor, TINS eller "
 "POLYHEDRALSURFACEs. Modifieraren stöder begränsningar av "
 "koordinatdimensionalitet genom att lägga till suffix: Z, M och ZM. En "
-"modifierare av typen \"LINESTRINGM\" tillåter t.ex. endast linestrings med "
+"modifierare av typen \"LINESTRINGM\" tillåter t.ex. endast linjesträngar med "
 "tre dimensioner och behandlar den tredje dimensionen som ett mått. På samma "
 "sätt kräver \"POINTZM\" fyrdimensionella (XYZM) data."
 
@@ -49073,7 +49074,7 @@ msgstr ""
 "PostGIS tillåter skapande och lagring av både giltig och ogiltig geometri. "
 "Detta gör att ogiltig geometri kan upptäckas och flaggas eller fixas. Det "
 "finns också situationer där OGC:s giltighetsregler är strängare än önskat "
-"(exempel på detta är linestrings med noll längd och polygoner med "
+"(exempel på detta är linjesträngar med noll längd och polygoner med "
 "inverterade hål)"
 
 #. Tag: para
@@ -49591,8 +49592,8 @@ msgstr ""
 "MULTILINESTRING, MULTIPOLYGON, GEOMETRYCOLLECTION etc.). Modifieraren stöder "
 "begränsningar av koordinatdimensionalitet genom att lägga till suffix: Z, M "
 "och ZM. En modifierare av typen \"LINESTRINGM\" tillåter t.ex. endast "
-"linestrings med tre dimensioner och behandlar den tredje dimensionen som ett "
-"mått. På samma sätt kräver \"POINTZM\" fyrdimensionella (XYZM) data."
+"linjesträngar med tre dimensioner och behandlar den tredje dimensionen som "
+"ett mått. På samma sätt kräver \"POINTZM\" fyrdimensionella (XYZM) data."
 
 #. Tag: para
 #, no-c-format
