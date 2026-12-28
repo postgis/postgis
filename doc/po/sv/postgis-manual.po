@@ -5,7 +5,7 @@ msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
 "POT-Creation-Date: 2026-10-17 07:16+0000\n"
-"PO-Revision-Date: 2026-10-05 07:39+0000\n"
+"PO-Revision-Date: 2026-12-28 14:19+0000\n"
 "Last-Translator: Daniel Nylander <daniel@danielnylander.se>\n"
 "Language-Team: Swedish <https://weblate.osgeo.org/projects/postgis/postgis-"
 "manual/sv/>\n"
@@ -14,7 +14,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 5.16.2\n"
+"X-Generator: Weblate 2026.10.1\n"
 
 #. Tag: chapter
 #, no-c-format
@@ -4288,6 +4288,8 @@ msgid ""
 ", <xref linkend=\"GetNodeEdges\"/> <xref linkend=\"getfaceedges_returntype\"/"
 ">"
 msgstr ""
+", <xref linkend=\"GetNodeEdges\"/> <xref "
+"linkend=\"getfaceedges_returntype\"/>"
 
 #. Tag: refpurpose
 #, no-c-format
@@ -9866,6 +9868,8 @@ msgstr "&sqlmm_compliant; SQL-MM 3: 5.1.8"
 #, no-c-format
 msgid "Report locations of self-intersection or self-tangency, if any."
 msgstr ""
+"Rapportera platser där geometrin skär eller tangerar sig själv, om det finns "
+"några."
 
 #. Tag: para
 #, no-c-format
@@ -9874,6 +9878,9 @@ msgid ""
 "(<varname>simple</varname>) stating if a geometry is simple and a geometry "
 "(<varname>location</varname>) pointing out where it is non-simple."
 msgstr ""
+"Returnerar en <varname>simple_detail</varname>-rad med ett booleskt värde "
+"(<varname>simple</varname>) som anger om geometrin är enkel och en geometri "
+"(<varname>location</varname>) som visar var den är icke-enkel."
 
 #. Tag: para
 #, no-c-format
@@ -9881,11 +9888,15 @@ msgid ""
 "The optional <varname>findAllLocations</varname> parameter can be set to 1 "
 "to report all non-simple locations, rather than just one."
 msgstr ""
+"Den valfria parametern <varname>findAllLocations</varname> kan sättas till 1 "
+"för att rapportera alla icke-enkla platser i stället för bara en."
 
 #. Tag: para
 #, no-c-format
 msgid "The optional <varname>boundaryNodeRule</varname> values are:"
 msgstr ""
+"Följande värden kan anges för den valfria parametern <varname>"
+"boundaryNodeRule</varname>:"
 
 #. Tag: para
 #, no-c-format
@@ -46047,6 +46058,11 @@ msgid ""
 "PostgreSQL instance; they are then generated automatically when building the "
 "docs (or explicitly with `make -C regress visual-examples`)."
 msgstr ""
+"Visuella exempel är avstängda som standard i dokumentationen. För att bygga "
+"dokumentationen med dem, konfigurera med `--with-visual-examples` och se "
+"till att en PostgreSQL-instans körs. Exemplen skapas då automatiskt när "
+"dokumentationen byggs, eller uttryckligen med `make -C regress visual-"
+"examples`."
 
 #. Tag: title
 #, no-c-format
@@ -46392,6 +46408,10 @@ msgid ""
 "6124\">#6124</link> --with-visual-examples opt-in configure switch to build "
 "dynamic images (Regina Obe)"
 msgstr ""
+"<link xlink:href=\"https://git.osgeo.org/postgis/postgis/pull/806\">GT-806</"
+"link>, <link xlink:href=\"https://trac.osgeo.org/postgis/ticket/6124\">"
+"#6124</link> --with-visual-examples opt-in configure switch to build dynamic "
+"images (Regina Obe)"
 
 #. Tag: title
 #, no-c-format
@@ -53713,7 +53733,7 @@ msgstr "Utdata"
 #. Tag: para
 #, no-c-format
 msgid "Rows"
-msgstr ""
+msgstr "Rader"
 
 #. Tag: para
 #, no-c-format
@@ -53723,12 +53743,12 @@ msgstr "Figur"
 #. Tag: para
 #, no-c-format
 msgid "Show figure"
-msgstr ""
+msgstr "Visa figur"
 
 #. Tag: para
 #, no-c-format
 msgid "Hide figure"
-msgstr ""
+msgstr "Dölj figur"
 
 #. Tag: para
 #, no-c-format
@@ -53768,57 +53788,57 @@ msgstr "Dölj utmatad text"
 #. Tag: para
 #, no-c-format
 msgid "shown as WKT or EWKT"
-msgstr ""
+msgstr "visas som WKT eller EWKT"
 
 #. Tag: para
 #, no-c-format
 msgid "shown as HEXEWKB"
-msgstr ""
+msgstr "visas som HEXEWKB"
 
 #. Tag: para
 #, no-c-format
 msgid "Output format"
-msgstr ""
+msgstr "Utdataformat"
 
 #. Tag: para
 #, no-c-format
 msgid "WKT / EWKT"
-msgstr ""
+msgstr "WKT / EWKT"
 
 #. Tag: para
 #, no-c-format
 msgid "HEXEWKB, as psql prints it"
-msgstr ""
+msgstr "HEXEWKB, som psql skriver ut det"
 
 #. Tag: para
 #, no-c-format
 msgid "Language"
-msgstr ""
+msgstr "Språk"
 
 #. Tag: para
 #, no-c-format
 msgid "Translate this page"
-msgstr ""
+msgstr "Översätt den här sidan"
 
 #. Tag: para
 #, no-c-format
 msgid "Translate this section"
-msgstr ""
+msgstr "Översätt det här avsnittet"
 
 #. Tag: para
 #, no-c-format
 msgid "Translate the manual"
-msgstr ""
+msgstr "Översätt handboken"
 
 #. Tag: para
 #, no-c-format
 msgid "Edit on Gitea"
-msgstr ""
+msgstr "Redigera på Gitea"
 
 #. Tag: para
 #, no-c-format
 msgid "View source"
-msgstr ""
+msgstr "Visa källa"
 
 #. Tag: para
 #, no-c-format
@@ -53883,7 +53903,7 @@ msgstr "Stödjer geografi"
 #. Tag: title
 #, no-c-format
 msgid "Deprecated SFCGAL Function Aliases"
-msgstr ""
+msgstr "Utfasade alias för SFCGAL-funktioner"
 
 #. Tag: para
 #, no-c-format
@@ -53893,11 +53913,15 @@ msgid ""
 "migration link. Use the corresponding <code>CG_</code> pages for behavior, "
 "examples, and geometry support details."
 msgstr ""
+"Dessa <code>ST_</code>-namn finns kvar för kompatibilitet och ger "
+"utfasningsmeddelanden. Deras poster innehåller endast den äldre signaturen "
+"och en migreringslänk. Se motsvarande <code>CG_</code>-sidor för beteende, "
+"exempel och information om geometrstödöd."
 
 #. Tag: refpurpose
 #, no-c-format
 msgid "Deprecated alias for <function>CG_3DIntersection</function>."
-msgstr ""
+msgstr "Utfasat alias för <function>CG_3DIntersection</function>."
 
 #. Tag: para
 #, no-c-format
@@ -53905,11 +53929,13 @@ msgid ""
 "<function>ST_3DIntersection</function> is deprecated as of 3.5.0. Use <xref "
 "linkend=\"CG_3DIntersection\"/> instead."
 msgstr ""
+"<function>ST_3DIntersection</function> är utfasad från och med 3.5.0. Använd "
+"<xref linkend=\"CG_3DIntersection\"/> i stället."
 
 #. Tag: refpurpose
 #, no-c-format
 msgid "Deprecated alias for <function>CG_3DDifference</function>."
-msgstr ""
+msgstr "Utfasat alias för <function>CG_3DDifference</function>."
 
 #. Tag: para
 #, no-c-format
@@ -53917,11 +53943,13 @@ msgid ""
 "<function>ST_3DDifference</function> is deprecated as of 3.5.0. Use <xref "
 "linkend=\"CG_3DDifference\"/> instead."
 msgstr ""
+"<function>ST_3DDifference</function> är utfasad från och med 3.5.0. Använd "
+"<xref linkend=\"CG_3DDifference\"/> i stället."
 
 #. Tag: refpurpose
 #, no-c-format
 msgid "Deprecated alias for <function>CG_3DUnion</function>."
-msgstr ""
+msgstr "Utfasat alias för <function>CG_3DUnion</function>."
 
 #. Tag: para
 #, no-c-format
@@ -53929,11 +53957,13 @@ msgid ""
 "<function>ST_3DUnion</function> is deprecated as of 3.5.0. Use <xref "
 "linkend=\"CG_3DUnion\"/> instead."
 msgstr ""
+"<function>ST_3DUnion</function> är utfasad från och med 3.5.0. Använd <xref "
+"linkend=\"CG_3DUnion\"/> i stället."
 
 #. Tag: refpurpose
 #, no-c-format
 msgid "Deprecated alias for <function>CG_Tesselate</function>."
-msgstr ""
+msgstr "Utfasat alias för <function>CG_Tesselate</function>."
 
 #. Tag: para
 #, no-c-format
@@ -53941,11 +53971,13 @@ msgid ""
 "<function>ST_Tesselate</function> is deprecated as of 3.5.0. Use <xref "
 "linkend=\"CG_Tesselate\"/> instead."
 msgstr ""
+"<function>ST_Tesselate</function> är utfasad från och med 3.5.0. Använd "
+"<xref linkend=\"CG_Tesselate\"/> i stället."
 
 #. Tag: refpurpose
 #, no-c-format
 msgid "Deprecated alias for <function>CG_3DArea</function>."
-msgstr ""
+msgstr "Utfasat alias för <function>CG_3DArea</function>."
 
 #. Tag: para
 #, no-c-format
@@ -53953,11 +53985,13 @@ msgid ""
 "<function>ST_3DArea</function> is deprecated as of 3.5.0. Use <xref "
 "linkend=\"CG_3DArea\"/> instead."
 msgstr ""
+"<function>ST_3DArea</function> är utfasad från och med 3.5.0. Använd <xref "
+"linkend=\"CG_3DArea\"/> i stället."
 
 #. Tag: refpurpose
 #, no-c-format
 msgid "Deprecated alias for <function>CG_Extrude</function>."
-msgstr ""
+msgstr "Utfasat alias för <function>CG_Extrude</function>."
 
 #. Tag: para
 #, no-c-format
@@ -53965,11 +53999,13 @@ msgid ""
 "<function>ST_Extrude</function> is deprecated as of 3.5.0. Use <xref "
 "linkend=\"CG_Extrude\"/> instead."
 msgstr ""
+"<function>ST_Extrude</function> är utfasad från och med 3.5.0. Använd <xref "
+"linkend=\"CG_Extrude\"/> i stället."
 
 #. Tag: refpurpose
 #, no-c-format
 msgid "Deprecated alias for <function>CG_ForceLHR</function>."
-msgstr ""
+msgstr "Utfasat alias för <function>CG_ForceLHR</function>."
 
 #. Tag: para
 #, no-c-format
@@ -53977,11 +54013,13 @@ msgid ""
 "<function>ST_ForceLHR</function> is deprecated as of 3.5.0. Use <xref "
 "linkend=\"CG_ForceLHR\"/> instead."
 msgstr ""
+"<function>ST_ForceLHR</function> är utfasad från och med 3.5.0. Använd <xref "
+"linkend=\"CG_ForceLHR\"/> i stället."
 
 #. Tag: refpurpose
 #, no-c-format
 msgid "Deprecated alias for <function>CG_Orientation</function>."
-msgstr ""
+msgstr "Utfasat alias för <function>CG_Orientation</function>."
 
 #. Tag: para
 #, no-c-format
@@ -53989,11 +54027,13 @@ msgid ""
 "<function>ST_Orientation</function> is deprecated as of 3.5.0. Use <xref "
 "linkend=\"CG_Orientation\"/> instead."
 msgstr ""
+"<function>ST_Orientation</function> är utfasad från och med 3.5.0. Använd "
+"<xref linkend=\"CG_Orientation\"/> i stället."
 
 #. Tag: refpurpose
 #, no-c-format
 msgid "Deprecated alias for <function>CG_MinkowskiSum</function>."
-msgstr ""
+msgstr "Utfasat alias för <function>CG_MinkowskiSum</function>."
 
 #. Tag: para
 #, no-c-format
@@ -54001,11 +54041,13 @@ msgid ""
 "<function>ST_MinkowskiSum</function> is deprecated as of 3.5.0. Use <xref "
 "linkend=\"CG_MinkowskiSum\"/> instead."
 msgstr ""
+"<function>ST_MinkowskiSum</function> är utfasad från och med 3.5.0. Använd "
+"<xref linkend=\"CG_MinkowskiSum\"/> i stället."
 
 #. Tag: refpurpose
 #, no-c-format
 msgid "Deprecated alias for <function>CG_StraightSkeleton</function>."
-msgstr ""
+msgstr "Utfasat alias för <function>CG_StraightSkeleton</function>."
 
 #. Tag: para
 #, no-c-format
@@ -54013,6 +54055,8 @@ msgid ""
 "<function>ST_StraightSkeleton</function> is deprecated as of 3.1.0. Use "
 "<xref linkend=\"CG_StraightSkeleton\"/> instead."
 msgstr ""
+"<function>ST_StraightSkeleton</function> är utfasad från och med 3.1.0. "
+"Använd <xref linkend=\"CG_StraightSkeleton\"/> i stället."
 
 #. Tag: para
 #, no-c-format
@@ -54020,11 +54064,14 @@ msgid ""
 "Like <function>CG_StraightSkeleton</function>, this function ignores the Z "
 "dimension and always gives a 2D result, even when used on a 3D geometry."
 msgstr ""
+"Precis som <function>CG_StraightSkeleton</function> ignorerar den här "
+"funktionen Z-dimensionen och ger alltid ett 2D-resultat, även för en 3D-"
+"geometri."
 
 #. Tag: refpurpose
 #, no-c-format
 msgid "Deprecated alias for <function>CG_ApproximateMedialAxis</function>."
-msgstr ""
+msgstr "Utfasat alias för <function>CG_ApproximateMedialAxis</function>."
 
 #. Tag: para
 #, no-c-format
@@ -54032,6 +54079,8 @@ msgid ""
 "<function>ST_ApproximateMedialAxis</function> is deprecated as of 3.5.0. Use "
 "<xref linkend=\"CG_ApproximateMedialAxis\"/> instead."
 msgstr ""
+"<function>ST_ApproximateMedialAxis</function> är utfasad från och med 3.5.0. "
+"Använd <xref linkend=\"CG_ApproximateMedialAxis\"/> i stället."
 
 #. Tag: para
 #, no-c-format
@@ -54040,11 +54089,14 @@ msgid ""
 "the Z dimension and always gives a 2D result, even when used on a 3D "
 "geometry."
 msgstr ""
+"Precis som <function>CG_ApproximateMedialAxis</function> ignorerar den här "
+"funktionen Z-dimensionen och ger alltid ett 2D-resultat, även för en 3D-"
+"geometri."
 
 #. Tag: refpurpose
 #, no-c-format
 msgid "Deprecated alias for <function>CG_IsPlanar</function>."
-msgstr ""
+msgstr "Utfasat alias för <function>CG_IsPlanar</function>."
 
 #. Tag: para
 #, no-c-format
@@ -54052,6 +54104,8 @@ msgid ""
 "<function>ST_IsPlanar</function> is deprecated as of 3.5.0. Use <xref "
 "linkend=\"CG_IsPlanar\"/> instead."
 msgstr ""
+"<function>ST_IsPlanar</function> är utfasad från och med 3.5.0. Använd <xref "
+"linkend=\"CG_IsPlanar\"/> i stället."
 
 #. Tag: para
 #, no-c-format
@@ -54065,7 +54119,7 @@ msgstr ""
 #. Tag: refpurpose
 #, no-c-format
 msgid "Deprecated alias for <function>CG_Volume</function>."
-msgstr ""
+msgstr "Utfasat alias för <function>CG_Volume</function>."
 
 #. Tag: para
 #, no-c-format
@@ -54073,11 +54127,13 @@ msgid ""
 "<function>ST_Volume</function> is deprecated as of 3.5.0. Use <xref "
 "linkend=\"CG_Volume\"/> instead."
 msgstr ""
+"<function>ST_Volume</function> är utfasad från och med 3.5.0. Använd <xref "
+"linkend=\"CG_Volume\"/> i stället."
 
 #. Tag: refpurpose
 #, no-c-format
 msgid "Deprecated alias for <function>CG_MakeSolid</function>."
-msgstr ""
+msgstr "Utfasat alias för <function>CG_MakeSolid</function>."
 
 #. Tag: para
 #, no-c-format
@@ -54085,11 +54141,13 @@ msgid ""
 "<function>ST_MakeSolid</function> is deprecated as of 3.5.0. Use <xref "
 "linkend=\"CG_MakeSolid\"/> instead."
 msgstr ""
+"<function>ST_MakeSolid</function> är utfasad från och med 3.5.0. Använd "
+"<xref linkend=\"CG_MakeSolid\"/> i stället."
 
 #. Tag: refpurpose
 #, no-c-format
 msgid "Deprecated alias for <function>CG_IsSolid</function>."
-msgstr ""
+msgstr "Utfasat alias för <function>CG_IsSolid</function>."
 
 #. Tag: para
 #, no-c-format
@@ -54097,12 +54155,14 @@ msgid ""
 "<function>ST_IsSolid</function> is deprecated as of 3.5.0. Use <xref "
 "linkend=\"CG_IsSolid\"/> instead."
 msgstr ""
+"<function>ST_IsSolid</function> är utfasad från och med 3.5.0. Använd <xref "
+"linkend=\"CG_IsSolid\"/> i stället."
 
 #. Tag: refpurpose
 #, no-c-format
 msgid ""
 "Deprecated alias for <function>CG_ConstrainedDelaunayTriangles</function>."
-msgstr ""
+msgstr "Utfasat alias för <function>CG_ConstrainedDelaunayTriangles</function>."
 
 #. Tag: para
 #, no-c-format
@@ -54110,11 +54170,13 @@ msgid ""
 "<function>ST_ConstrainedDelaunayTriangles</function> is deprecated as of "
 "3.5.0. Use <xref linkend=\"CG_ConstrainedDelaunayTriangles\"/> instead."
 msgstr ""
+"<function>ST_ConstrainedDelaunayTriangles</function> är utfasad från och med "
+"3.5.0. Använd <xref linkend=\"CG_ConstrainedDelaunayTriangles\"/> i stället."
 
 #. Tag: refpurpose
 #, no-c-format
 msgid "Deprecated alias for <function>CG_3DConvexHull</function>."
-msgstr ""
+msgstr "Utfasat alias för <function>CG_3DConvexHull</function>."
 
 #. Tag: para
 #, no-c-format
@@ -54122,11 +54184,13 @@ msgid ""
 "<function>ST_3DConvexHull</function> is deprecated as of 3.5.0. Use <xref "
 "linkend=\"CG_3DConvexHull\"/> instead."
 msgstr ""
+"<function>ST_3DConvexHull</function> är utfasad från och med 3.5.0. Använd "
+"<xref linkend=\"CG_3DConvexHull\"/> i stället."
 
 #. Tag: refpurpose
 #, no-c-format
 msgid "Deprecated alias for <function>CG_AlphaShape</function>."
-msgstr ""
+msgstr "Utfasat alias för <function>CG_AlphaShape</function>."
 
 #. Tag: para
 #, no-c-format
@@ -54134,11 +54198,13 @@ msgid ""
 "<function>ST_AlphaShape</function> is deprecated as of 3.5.0. Use <xref "
 "linkend=\"CG_AlphaShape\"/> instead."
 msgstr ""
+"<function>ST_AlphaShape</function> är utfasad från och med 3.5.0. Använd "
+"<xref linkend=\"CG_AlphaShape\"/> i stället."
 
 #. Tag: refpurpose
 #, no-c-format
 msgid "Deprecated alias for <function>CG_OptimalAlphaShape</function>."
-msgstr ""
+msgstr "Utfasat alias för <function>CG_OptimalAlphaShape</function>."
 
 #. Tag: para
 #, no-c-format
@@ -54146,6 +54212,8 @@ msgid ""
 "<function>ST_OptimalAlphaShape</function> is deprecated as of 3.5.0. Use "
 "<xref linkend=\"CG_OptimalAlphaShape\"/> instead."
 msgstr ""
+"<function>ST_OptimalAlphaShape</function> är utfasad från och med 3.5.0. "
+"Använd <xref linkend=\"CG_OptimalAlphaShape\"/> i stället."
 
 #. Tag: para
 #, no-c-format
