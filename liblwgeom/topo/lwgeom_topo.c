@@ -21852,6 +21852,74 @@ _lwt_CleanLineForLoading(const LWLINE *line, double tolerance)
 	return clean;
 }
 
+/*
+ * Inputs with NaN Z fall back to lwgeom_unaryunion so OverlayNG's
+ * ElevationModel still populates missing Z ordinates from adjacent vertices.
+ */
+static bool
+_lwt_LineworkHasNanZ(const LWGEOM *geom)
+{
+	if (!FLAGS_GET_Z(geom->flags))
+		return false;
+	LWPOINTITERATOR *it = lwpointiterator_create(geom);
+	POINT4D pt;
+	bool has_nan = false;
+	while (lwpointiterator_next(it, &pt) == LW_SUCCESS)
+	{
+		if (isnan(pt.z))
+		{
+			has_nan = true;
+			break;
+		}
+	}
+	lwpointiterator_destroy(it);
+	return has_nan;
+}
+
+/*
+ * Self-node snapped linework with GEOSNode + GEOSLineMerge (preserving
+ * degree-2 chains without re-splitting at original endpoints like lwgeom_node).
+ * Avoids OverlayNG UnaryUnion's snap-rounding fallback, which can drop snapped
+ * sliver vertices by ~1 ULP and turn a snapped chain back into chords crossing
+ * existing edges. Falls back to lwgeom_unaryunion for empty, non-linear, NaN-Z
+ * (needing OverlayNG ElevationModel Z-fill), or sub-scale inputs, or on GEOS
+ * failure.
+ */
+static LWGEOM *
+_lwt_NodeSnappedLinework(const LWGEOM *geom)
+{
+	if (!geom || lwgeom_is_empty(geom) || (geom->type != LINETYPE && geom->type != MULTILINETYPE) ||
+	    _lwt_LineworkHasNanZ(geom) || !_lwt_LineNodingScaleSupported(geom))
+		return lwgeom_unaryunion(geom);
+
+	lwgeom_geos_init(lwgeom_geos_error);
+	GEOSContextHandle_t ctx = lwgeom_geos_context();
+	GEOSGeometry *g1 = LWGEOM2GEOS(geom, 1);
+	GEOSGeometry *gn = g1 ? GEOSNode_r(ctx, g1) : NULL;
+	GEOSGeometry *gm = gn ? GEOSLineMerge_r(ctx, gn) : NULL;
+	LWGEOM *res = gm ? GEOS2LWGEOM(gm, FLAGS_GET_Z(geom->flags)) : NULL;
+
+	if (gm)
+		GEOSGeom_destroy_r(ctx, gm);
+	if (gn)
+		GEOSGeom_destroy_r(ctx, gn);
+	if (g1)
+		GEOSGeom_destroy_r(ctx, g1);
+
+	if (!res)
+	{
+		LW_ON_INTERRUPT(return NULL);
+		return lwgeom_unaryunion(geom);
+	}
+	if (lwgeom_is_empty(res))
+	{
+		lwgeom_free(res);
+		return lwgeom_construct_empty(LINETYPE, geom->srid, FLAGS_GET_Z(geom->flags), 0);
+	}
+	lwgeom_set_srid(res, geom->srid);
+	return res;
+}
+
 typedef enum
 {
 	LWT_SHORT_LINE_CONTINUE,
@@ -22605,10 +22673,11 @@ _lwt_AddLine(LWT_TOPOLOGY *topo,
 			/*
 			-- re-node to account for ST_Snap introduced self-intersections
 			-- See http://trac.osgeo.org/postgis/ticket/1714
-			-- TODO: consider running UnaryUnion once after all noding
+			-- Use GEOSNode + GEOSLineMerge instead of UnaryUnion so OverlayNG
+			-- snap-rounding does not drop snapped sliver vertices.
 			*/
 			const LWGEOM *orient_ref = load.clean_ref ? load.clean_ref : lwline_as_lwgeom(line);
-			tmp = lwgeom_unaryunion(load.noded);
+			tmp = _lwt_NodeSnappedLinework(load.noded);
 			if (tmp && !_lwt_OrientLinesFromReference(tmp, orient_ref))
 				_lwt_OrientLinesFromReference(tmp, load.noded);
 			lwgeom_free(load.noded);
@@ -22617,7 +22686,7 @@ _lwt_AddLine(LWT_TOPOLOGY *topo,
 			{
 				return _lwt_FinishAddLine(&load, NULL);
 			}
-			LWDEBUGG(1, load.noded, "Unary-unioned");
+			LWDEBUGG(1, load.noded, "Self-noded");
 
 			/*
 			 * Step 2.2 snapping may pull the input onto an existing edge inside

@@ -323,7 +323,8 @@ SELECT 'fk23503.rev_area_kept',
 ROLLBACK;
 
 -- Reduced adj_face fixture (edges 9194..9302 plus closing edges 9285, 9301,
--- vertices 108-126): ordered co-snap preserves all three intervening faces.
+-- vertices 108-126): preserving snapped nodes splits face 1 into two valid
+-- faces; track all three intervening faces via TopoGeometry.
 BEGIN;
 SET LOCAL client_min_messages = warning;
 SELECT NULL FROM topology.CreateTopology('cosnap_adj_face', 4258, 1e-6);
@@ -355,21 +356,34 @@ SELECT NULL FROM topology.ST_AddEdgeModFace('cosnap_adj_face', 10, 13, ST_GeomFr
 SELECT NULL FROM topology.ST_AddEdgeModFace('cosnap_adj_face', 13, 14, ST_GeomFromText('LINESTRING(5.763155935629204 58.82706339323432,5.763155935631461 58.82706339323474)', 4258));
 SELECT NULL FROM topology.ST_AddEdgeModFace('cosnap_adj_face', 13, 8, ST_GeomFromText('LINESTRING(5.763155935629204 58.82706339323432,5.763155935624006 58.827063393233345)', 4258));
 SELECT 'adj_face.valid_before', count(*) FROM topology.ValidateTopology('cosnap_adj_face');
-CREATE TEMP TABLE adj_face_ids AS
-  SELECT DISTINCT fid FROM (
-    SELECT right_face AS fid FROM cosnap_adj_face.edge_data WHERE edge_id = 2
-    UNION ALL SELECT left_face FROM cosnap_adj_face.edge_data WHERE edge_id = 2
-    UNION ALL SELECT right_face FROM cosnap_adj_face.edge_data WHERE edge_id = 13
-  ) s WHERE fid > 0;
-SELECT 'adj_face.faces_before', count(*) FROM adj_face_ids;
+CREATE TABLE cosnap_adj_face.areas (id int primary key);
+SELECT NULL FROM topology.AddTopoGeometryColumn('cosnap_adj_face', 'cosnap_adj_face', 'areas', 'tg', 'POLYGON');
+INSERT INTO cosnap_adj_face.areas (id, tg)
+  SELECT fid, topology.CreateTopoGeom('cosnap_adj_face', 3, 1, topology.TopoElementArray_Agg(ARRAY[fid, 3]))
+  FROM (
+    SELECT DISTINCT fid FROM (
+      SELECT right_face AS fid FROM cosnap_adj_face.edge_data WHERE edge_id = 2
+      UNION ALL SELECT left_face FROM cosnap_adj_face.edge_data WHERE edge_id = 2
+      UNION ALL SELECT right_face FROM cosnap_adj_face.edge_data WHERE edge_id = 13
+    ) s WHERE fid > 0
+  ) f GROUP BY fid;
+SELECT 'adj_face.faces_before', count(*) FROM cosnap_adj_face.areas;
 SAVEPOINT adj_before;
 SELECT 'adj_face.fwd_edges', count(*) > 0 FROM topology.TopoGeo_AddLineString('cosnap_adj_face', ST_GeomFromText('LINESTRING(5.763128492239259 58.827058260384185,5.763182321247063 58.82706832898238,5.763246106749801 58.82707756887358,5.763286136203493 58.82708135939731,5.763339382385123 58.82708467264498,5.763415252331542 58.82708513823438,5.763437533067496 58.82708596688177,5.763491067087823 58.8270858173177,5.763471956363412 58.827085870315145,5.763437533577641 58.82708596460626,5.763415252464846 58.827085137680264,5.76333938058627 58.8270846719658,5.763298879398569 58.8270821508704,5.763298738749479 58.82708214252927,5.76329853656084 58.82708212974786,5.763286136237922 58.82708135881434,5.763246106493421 58.827077567822734,5.763182320945769 58.827068328154226,5.763130877611665 58.827058705829906)', 4258), -1);
 SELECT 'adj_face.fwd_valid', count(*) FROM topology.ValidateTopology('cosnap_adj_face');
-SELECT 'adj_face.fwd_faces', count(*) FROM cosnap_adj_face.face WHERE face_id IN (SELECT fid FROM adj_face_ids);
+SELECT 'adj_face.fwd_faces', count(DISTINCT a.id)
+FROM cosnap_adj_face.areas a
+JOIN cosnap_adj_face.relation r ON r.layer_id = (a.tg).layer_id AND r.topogeo_id = (a.tg).id AND r.element_type = 3
+JOIN cosnap_adj_face.face f ON f.face_id = r.element_id
+WHERE ST_Area(a.tg::geometry) > 0;
 ROLLBACK TO adj_before;
 SELECT 'adj_face.rev_edges', count(*) > 0 FROM topology.TopoGeo_AddLineString('cosnap_adj_face', ST_Reverse(ST_GeomFromText('LINESTRING(5.763128492239259 58.827058260384185,5.763182321247063 58.82706832898238,5.763246106749801 58.82707756887358,5.763286136203493 58.82708135939731,5.763339382385123 58.82708467264498,5.763415252331542 58.82708513823438,5.763437533067496 58.82708596688177,5.763491067087823 58.8270858173177,5.763471956363412 58.827085870315145,5.763437533577641 58.82708596460626,5.763415252464846 58.827085137680264,5.76333938058627 58.8270846719658,5.763298879398569 58.8270821508704,5.763298738749479 58.82708214252927,5.76329853656084 58.82708212974786,5.763286136237922 58.82708135881434,5.763246106493421 58.827077567822734,5.763182320945769 58.827068328154226,5.763130877611665 58.827058705829906)', 4258)), -1);
 SELECT 'adj_face.rev_valid', count(*) FROM topology.ValidateTopology('cosnap_adj_face');
-SELECT 'adj_face.rev_faces', count(*) FROM cosnap_adj_face.face WHERE face_id IN (SELECT fid FROM adj_face_ids);
+SELECT 'adj_face.rev_faces', count(DISTINCT a.id)
+FROM cosnap_adj_face.areas a
+JOIN cosnap_adj_face.relation r ON r.layer_id = (a.tg).layer_id AND r.topogeo_id = (a.tg).id AND r.element_type = 3
+JOIN cosnap_adj_face.face f ON f.face_id = r.element_id
+WHERE ST_Area(a.tg::geometry) > 0;
 ROLLBACK;
 
 -- Reduced nextccw fixture (edges 15899, 16018, 16479, 16481, vertices 111-112):
