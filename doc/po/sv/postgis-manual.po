@@ -5,7 +5,7 @@ msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
 "POT-Creation-Date: 2026-10-17 07:16+0000\n"
-"PO-Revision-Date: 2026-12-28 19:04+0000\n"
+"PO-Revision-Date: 2026-12-28 19:15+0000\n"
 "Last-Translator: Daniel Nylander <daniel@danielnylander.se>\n"
 "Language-Team: Swedish <https://weblate.osgeo.org/projects/postgis/postgis-"
 "manual/sv/>\n"
@@ -956,13 +956,12 @@ msgid ""
 "trail of what changes have been made, by whom, and what the past state of "
 "the data is?"
 msgstr ""
-"Anta att du har en tabell med data som representerar det aktuella "
-"tillståndet för en viss geografisk funktion. En tabell med skiften, vägar "
-"eller fruktträd, eller vad som helst. I allmänhet förstår GIS-verktyg en "
-"tabell som en enda enhet i vilken de kan uppdatera, infoga och radera rader "
-"från. Hur tillåter du vanliga GIS-verktyg att arbeta mot dina data, "
-"samtidigt som du upprätthåller en verifieringsspår av vilka ändringar som "
-"har gjorts, av vem och vad det tidigare tillståndet för data är?"
+"Anta att du har en tabell med data som beskriver det aktuella tillståndet "
+"för ett visst geografiskt objekt. Det kan vara en tabell med skiften, vägar "
+"eller fruktträd. GIS-verktyg ser i regel en tabell som en enda enhet där de "
+"kan uppdatera, infoga och radera rader. Hur låter du vanliga GIS-verktyg "
+"arbeta med dina data och bevarar samtidigt en ändringslogg över vilka "
+"ändringar som gjorts, av vem och hur data såg ut tidigare?"
 
 #. Tag: para
 #, no-c-format
@@ -11042,7 +11041,7 @@ msgid ""
 "additional data associated with spatial features."
 msgstr ""
 "Geometriobjekt med en M-dimension representerar vanligtvis mätningar eller "
-"ytterligare data som är associerade med spatiala egenskaper."
+"ytterligare data som hör till rumsliga objekt."
 
 #. Tag: para
 #, no-c-format
@@ -13049,7 +13048,7 @@ msgstr "Skapa en linje från två åtskilda LineStrings."
 #. Tag: para
 #, no-c-format
 msgid "Create a line from an array formed by a subquery with ordering."
-msgstr "Skapa en rad från en matris som bildas av en underfråga med ordning."
+msgstr "Skapa en linje från en matris som bildas av en ordnad underfråga."
 
 #. Tag: para
 #, no-c-format
@@ -14679,9 +14678,8 @@ msgid ""
 "Guarantee all lines in a table are closed by adding the start point of each "
 "line to the end of the line only for those that are not closed."
 msgstr ""
-"Garantera att alla rader i en tabell är slutna genom att lägga till "
-"startpunkten för varje rad till slutet av raden endast för de rader som inte "
-"är slutna."
+"Se till att alla linjer i en tabell är slutna genom att lägga till varje "
+"öppen linjes startpunkt i dess slut."
 
 #. Tag: para
 #, no-c-format
@@ -23517,7 +23515,7 @@ msgstr ""
 #. Tag: refpurpose
 #, no-c-format
 msgid "Return a geometry or feature in GeoJSON format."
-msgstr "Returnerar en geometri eller funktion i GeoJSON-format."
+msgstr "Returnerar en geometri eller ett objekt i GeoJSON-format."
 
 #. Tag: para
 #, no-c-format
@@ -23726,7 +23724,7 @@ msgstr "Generera en FeatureCollection:"
 #. Tag: para
 #, no-c-format
 msgid "Generate a Feature:"
-msgstr "Skapa en funktion:"
+msgstr "Skapa ett objekt:"
 
 #. Tag: para
 #, no-c-format
@@ -45051,8 +45049,7 @@ msgstr "<entry>box2d</entry>"
 #. Tag: refpurpose
 #, no-c-format
 msgid "The type representing spatial features with planar coordinate systems."
-msgstr ""
-"Den typ som representerar spatiala egenskaper med plana koordinatsystem."
+msgstr "Den typ som representerar rumsliga objekt med plana koordinatsystem."
 
 #. Tag: para
 #, no-c-format
@@ -45142,7 +45139,7 @@ msgid ""
 "The type representing spatial features with geodetic (ellipsoidal) "
 "coordinate systems."
 msgstr ""
-"Den typ som representerar spatiala egenskaper med geodetiska (ellipsoidiska) "
+"Den typ som representerar rumsliga objekt med geodetiska (ellipsoidiska) "
 "koordinatsystem."
 
 #. Tag: para
@@ -48249,11 +48246,10 @@ msgid ""
 "called \"geodetic\" coordinates, or \"lat/lon\", or \"lon/lat\"). Geographic "
 "coordinates are spherical coordinates expressed in angular units (degrees)."
 msgstr ""
-"Datatypen PostGIS <varname>geography</varname> ger inbyggt stöd för spatiala "
-"egenskaper som representeras av \"geografiska\" koordinater (ibland kallade "
-"\"geodetiska\" koordinater, eller \"lat/lon\", eller \"lon/lat\"). "
-"Geografiska koordinater är sfäriska koordinater uttryckta i vinkelenheter "
-"(grader)."
+"Datatypen <varname>geography</varname> i PostGIS ger inbyggt stöd för "
+"rumsliga objekt som representeras med ”geografiska” koordinater (ibland "
+"kallade ”geodetiska” koordinater, ”lat/lon” eller ”lon/lat”). Geografiska "
+"koordinater är sfäriska koordinater uttryckta i vinkelenheter (grader)."
 
 #. Tag: para
 #, no-c-format
@@ -48733,11 +48729,12 @@ msgid ""
 "containment) have to traverse the vertex list at least once and sometimes N "
 "times (with N being the number of vertices in the other candidate feature)."
 msgstr ""
-"Eftersom polygonen är så jäkla stor! Stora områden är dåliga av två skäl: "
-"deras gränser är enorma, så indexet tenderar att dra funktionen oavsett "
-"vilken fråga du kör; antalet toppar är enormt och tester (avstånd, "
-"inneslutning) måste korsa topplistan minst en gång och ibland N gånger (med "
-"N som antalet toppar i den andra kandidatfunktionen)."
+"Polygonen är så stor! Stora områden är problematiska av två skäl. Deras "
+"begränsningsrutor är så stora att indexet tenderar att välja objektet "
+"oavsett vilken fråga du kör. Antalet hörnpunkter är också stort, och tester "
+"(avstånd, inneslutning) måste gå igenom listan med hörnpunkter minst en gång "
+"och ibland N gånger (där N är antalet hörnpunkter i det andra "
+"kandidatobjektet)."
 
 #. Tag: para
 #, no-c-format
