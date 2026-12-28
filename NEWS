@@ -3,6 +3,7 @@ PostGIS 3.6.6dev
 
 * Fixes *
 
+- [address_standardizer] Fix typo "COUNY ROAD" -> "COUNTY ROAD" in us_lex (postgis/address_standardizer GH-22, m777z)
 - [address_standardizer] Reject addresses reaching MAXLEX lexemes before
   sentinel writes overrun STZ and STAND_PARAM buffers, and check for query
   interrupts during clause analysis (reported by Sang Nguyễn;
