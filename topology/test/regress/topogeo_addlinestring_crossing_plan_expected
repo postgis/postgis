@@ -40,3 +40,25 @@ stale_crossing_motion|f|t|t
 stale_crossing_motion|t|t|t
 ERROR:  _lwt_SnapEdgeMotionIsInvalid: snapping edge 2 to new node moves it past node 3
 guard|5|2|0
+bug_a_spec_zero|line|f|t|t
+bug_a_spec_zero|line|t|t|t
+bug_a_spec_zero|details|f|t|t
+bug_a_spec_zero|details|t|t|t
+bug_b_isolated_snap|line|f|t|t
+bug_b_isolated_snap|line|t|t|t
+bug_b_isolated_snap|details|f|t|t
+bug_b_isolated_snap|details|t|t|t
+bug_b_isolated_face|line|f|t|t
+bug_b_isolated_face|line|t|t|t
+bug_b_isolated_face|details|f|t|t
+bug_b_isolated_face|details|t|t|t
+bug_c_contact_motion|line|f|t|t
+bug_c_contact_motion|line|t|t|t
+bug_c_contact_motion|details|f|t|t
+bug_c_contact_motion|details|t|t|t
+bug_d_subulp_pinch|line|f|t|t
+bug_d_subulp_pinch|line|t|t|t
+bug_e_resplit_131|line|f|t|t
+bug_e_resplit_131|line|t|t|t
+bug_e_resplit_137|line|f|t|t
+bug_e_resplit_137|line|t|t|t
