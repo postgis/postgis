@@ -5,7 +5,7 @@ msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
 "POT-Creation-Date: 2026-10-17 07:16+0000\n"
-"PO-Revision-Date: 2026-12-28 21:33+0000\n"
+"PO-Revision-Date: 2026-12-28 21:34+0000\n"
 "Last-Translator: Daniel Nylander <daniel@danielnylander.se>\n"
 "Language-Team: Swedish <https://weblate.osgeo.org/projects/postgis/postgis-"
 "manual/sv/>\n"
@@ -956,13 +956,12 @@ msgid ""
 "trail of what changes have been made, by whom, and what the past state of "
 "the data is?"
 msgstr ""
-"Anta att du har en tabell med data som representerar det aktuella "
-"tillståndet för en viss geografiskt objekt. En tabell med skiften, vägar "
-"eller fruktträd, eller vad som helst. I allmänhet förstår GIS-verktyg en "
-"tabell som en enda enhet i vilken de kan uppdatera, infoga och radera rader "
-"från. Hur tillåter du vanliga GIS-verktyg att arbeta mot dina data, "
-"samtidigt som du upprätthåller ett granskningsspår av vilka ändringar som "
-"har gjorts, av vem och vad det tidigare tillståndet för data är?"
+"Anta att du har en tabell med data som beskriver det aktuella tillståndet "
+"för ett visst geografiskt objekt. Det kan vara en tabell med fastigheter, "
+"vägar eller fruktträd. GIS-verktyg ser i regel en tabell som en enda enhet "
+"där de kan uppdatera, infoga och radera rader. Hur låter du vanliga GIS-"
+"verktyg arbeta med dina data samtidigt som du bevarar ett granskningsspår "
+"över vilka ändringar som gjorts, av vem och hur data såg ut tidigare?"
 
 #. Tag: para
 #, no-c-format
@@ -3027,8 +3026,8 @@ msgid ""
 "Adds a linestring to an existing topology using a tolerance and possibly "
 "splitting existing edges/faces."
 msgstr ""
-"Lägger till en linestrings till en befintlig topologi med hjälp av en "
-"tolerans och eventuellt delning av befintliga kanter/ytor."
+"Lägger till en linjesträng i en befintlig topologi med hjälp av en tolerans "
+"och delar vid behov befintliga kanter eller ytor."
 
 #. Tag: para
 #, no-c-format
@@ -3037,9 +3036,8 @@ msgid ""
 "identifiers forming it up (negative identifies mean the edge goes in the "
 "opposite direction of the input linestring)."
 msgstr ""
-"Lägger till en linjesträng i en befintlig topologi och returnerar en mängd "
-"kantidentifierare med tecken som bildar den. Negativa identifierare betyder "
-"att kanten går i motsatt riktning mot indatans linjesträng."
+"Lägger till en linjesträng i en befintlig topologi med hjälp av en tolerans "
+"och delar vid behov befintliga kanter eller ytor."
 
 #. Tag: para
 #, no-c-format
@@ -4470,10 +4468,10 @@ msgid ""
 "specified linestring geometry and returns the edgeid of the new (or "
 "existing) edge."
 msgstr ""
-"Lägger till en linestringskant i tabellen edge och associerade start- och "
-"slutpunkter i tabellen point nodes i det angivna topologischemat med hjälp "
-"av den angivna linestringsgeometrin och returnerar edgeid för den nya (eller "
-"befintliga) kanten."
+"Lägger till en linjesträng som kant i kanttabellen och tillhörande start- "
+"och slutpunkter i nodtabellen i det angivna topologischemat. Använder den "
+"angivna linjesträngsgeometrin och returnerar edgeid för den nya eller "
+"befintliga kanten."
 
 #. Tag: para
 #, no-c-format
@@ -5801,9 +5799,9 @@ msgid ""
 "many cases compilation is only necessary if you want the most bleeding edge "
 "versions or you are a package maintainer."
 msgstr ""
-"Många OS-system innehåller nu förbyggda paket för PostgreSQL / PostGIS. I "
-"många fall är kompilering endast nödvändig om du vill ha de mest blödande "
-"kantversionerna eller om du är en paketunderhållare."
+"Många operativsystem innehåller nu färdigbyggda paket för PostgreSQL/"
+"PostGIS. I många fall behöver du bara kompilera om du vill ha de allra "
+"senaste utvecklingsversionerna eller om du underhåller paketen."
 
 #. Tag: para
 #, no-c-format
@@ -6546,8 +6544,8 @@ msgid ""
 "command> is not necessary as <command>configure</command> has already been "
 "generated."
 msgstr ""
-"Om du istället fick PostGIS som en tarball är det inte nödvändigt att köra "
-"<command>./autogen.sh</command> eftersom <command>configure</command> redan "
+"Om du i stället hämtade PostGIS som ett tar-arkiv behöver du inte köra "
+"<command>./autogen.sh</command>, eftersom <command>configure</command> redan "
 "har genererats."
 
 #. Tag: title
@@ -8901,7 +8899,7 @@ msgstr "Förbättrad: 2.1.0 Snabbare hastighet. Återimplementerad som native-C.
 #. Tag: para
 #, no-c-format
 msgid "Explode a table of LineStrings into their vertices."
-msgstr "Dela upp en tabell med LineStrings i deras hörn."
+msgstr "Dela upp linjesträngarna i en tabell i deras hörnpunkter."
 
 #. Tag: para
 #, no-c-format
@@ -44784,7 +44782,7 @@ msgstr "Flytta en punkt 1 grads longitud"
 #. Tag: para
 #, no-c-format
 msgid "Move a linestring 1 degree longitude and 1/2 degree latitude"
-msgstr "Flytta en linestrings 1 grads longitud och 1/2 grads latitud"
+msgstr "Flytta en linjesträng 1 längdgrad och 1/2 breddgrad"
 
 #. Tag: para
 #, no-c-format
