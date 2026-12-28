@@ -62,3 +62,7 @@ bug_e_resplit_131|line|f|t|t
 bug_e_resplit_131|line|t|t|t
 bug_e_resplit_137|line|f|t|t
 bug_e_resplit_137|line|t|t|t
+bug_f_snap_selfnode|line|f|t|t
+bug_f_snap_selfnode|line|t|t|t
+bug_f_snap_selfnode|details|f|t|t
+bug_f_snap_selfnode|details|t|t|t
