@@ -5,7 +5,7 @@ msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
 "POT-Creation-Date: 2026-10-17 07:16+0000\n"
-"PO-Revision-Date: 2026-12-28 22:11+0000\n"
+"PO-Revision-Date: 2026-12-28 23:07+0000\n"
 "Last-Translator: Daniel Nylander <daniel@danielnylander.se>\n"
 "Language-Team: Swedish <https://weblate.osgeo.org/projects/postgis/postgis-"
 "manual/sv/>\n"
@@ -555,7 +555,7 @@ msgid ""
 "postgis_restore. Unexpected errors, if any, will be printed to the standard "
 "error stream by psql. Keep a log of those."
 msgstr ""
-"Återställ din säkerhetskopia till din <varname>nya newdb-databas</varname> "
+"Återställ din säkerhetskopia till din nya databas <varname>newdb</varname> "
 "med postgis_restore. Oväntade fel, om några, kommer att skrivas ut till "
 "standardfelströmmen av psql. Förvara en logg över dessa."
 
@@ -914,13 +914,13 @@ msgid ""
 "may be inefficient. Setting this value to 0, which is the default, disables "
 "parallel query execution."
 msgstr ""
-"Ställer in det maximala antalet arbetare som kan startas av en enda "
-"<varname>Gather-nod</varname>. Parallella arbetare hämtas från den pool av "
-"processer som fastställs av <varname>max_worker_processes</varname>. "
-"Observera att det begärda antalet arbetare kanske inte är tillgängligt vid "
-"körningstillfället. Om detta inträffar kommer planen att köras med färre "
-"arbetare än förväntat, vilket kan vara ineffektivt. Om detta värde sätts "
-"till 0, vilket är standard, inaktiveras parallell frågeexekvering."
+"Ställer in det maximala antalet arbetare som kan startas av en enda <varname>"
+"Gather</varname>. Parallella arbetare hämtas från den pool av processer som "
+"fastställs av <varname>max_worker_processes</varname>. Observera att det "
+"begärda antalet arbetare kanske inte är tillgängligt vid körningstillfället. "
+"Om detta inträffar kommer planen att köras med färre arbetare än förväntat, "
+"vilket kan vara ineffektivt. Om detta värde sätts till 0, vilket är "
+"standard, inaktiveras parallell frågeexekvering."
 
 #. Tag: title
 #, no-c-format
@@ -1063,8 +1063,8 @@ msgid ""
 "tables. Creates a table called <varname>historic_information</varname>"
 msgstr ""
 "Skapar en tabell som kommer att innehålla några intressanta värden för "
-"hantering av historiktabeller. Skapar en tabell som heter "
-"<varname>historisk_information</varname>"
+"hantering av historiktabeller. Skapar en tabell som heter <varname>"
+"historic_information</varname>"
 
 #. Tag: para
 #, no-c-format
@@ -1117,7 +1117,7 @@ msgid ""
 msgstr ""
 "Denna funktion är för närvarande beroende av att en geometrikolumn är "
 "registrerad i <varname>geometry_columns</varname> och misslyckas om "
-"geometrikolumnen inte finns i <varname>geometry_columns-tabellen</varname>."
+"geometrikolumnen inte finns i <varname>geometry_columns</varname>."
 
 #. Tag: para
 #, no-c-format
@@ -1217,7 +1217,7 @@ msgid ""
 "schema called <varname>topology</varname>."
 msgstr ""
 "Alla funktioner och tabeller som är kopplade till denna modul är "
-"installerade i ett schema som kallas <varname>topologi</varname>."
+"installerade i ett schema som kallas <varname>topology</varname>."
 
 #. Tag: para
 #, no-c-format
@@ -1840,8 +1840,8 @@ msgid ""
 "Valid <varname>feature_type</varname>s are: POINT, MULTIPOINT, LINE, "
 "MULTILINE, POLYGON, MULTIPOLYGON, COLLECTION"
 msgstr ""
-"Giltiga <varname>feature_types</varname>är: PUNKT, MULTIPOINT, LINE, "
-"MULTILINE, POLYGON, MULTIPOLYGON, COLLECTION"
+"Giltiga värden för <varname>feature_type</varname> är: POINT, MULTIPOINT, "
+"LINE, MULTILINE, POLYGON, MULTIPOLYGON, COLLECTION"
 
 #. Tag: para
 #, no-c-format
@@ -2779,7 +2779,7 @@ msgid ""
 "reference system</link> SRID for the topology. The SRID defaults to -1 "
 "(unknown) if not specified."
 msgstr ""
-"<varname>Srid</varname> är det <link linkend=\"spatial_ref_sys\">spatiala "
+"<varname>srid</varname> är det <link linkend=\"spatial_ref_sys\">spatiala "
 "referenssystemets</link> SRID för topologin. Standardvärdet för SRID är -1 "
 "(okänt) om det inte anges."
 
@@ -3218,8 +3218,8 @@ msgid ""
 "<varname>atopology</varname> and returns the nodeid of the new node."
 msgstr ""
 "Lägger till en isolerad nod med punktläge <varname>apoint</varname> till en "
-"befintlig yta med faceid <varname>aface</varname> till en topologi "
-"<varname>atopologi</varname> och returnerar den nya nodens nodeid."
+"befintlig yta med faceid <varname>aface</varname> till en topologi <varname>"
+"atopology</varname> och returnerar den nya nodens nodeid."
 
 #. Tag: para
 #, no-c-format
@@ -3293,10 +3293,10 @@ msgid ""
 "null, or the nodes are contained in more than one face, or the nodes are "
 "start or end nodes of an existing edge, then an exception is thrown."
 msgstr ""
-"Om det spatiala referenssystemet (srid) för <varname>alinestring-geometrin</"
-"varname> inte är detsamma som topologin, om något av indatagumenten är null, "
-"om noderna finns i mer än en yta eller om noderna är start- eller slutnoder "
-"för en befintlig kant, så kastas ett undantag."
+"Om det spatiala referenssystemet (srid) för <varname>alinestring</varname> "
+"inte är detsamma som topologin, om något av indatagumenten är null, om "
+"noderna finns i mer än en yta eller om noderna är start- eller slutnoder för "
+"en befintlig kant, så kastas ett undantag."
 
 #. Tag: para
 #, no-c-format
@@ -3305,9 +3305,9 @@ msgid ""
 "<varname>anode</varname> and <varname>anothernode</varname> belong to, then "
 "an exception is thrown."
 msgstr ""
-"Om <varname>alinestringen</varname> inte ligger inom ytan för den yta som "
-"<varname>anoden</varname> och <varname>anothernoden</varname> tillhör, "
-"kastas ett undantag."
+"Om <varname>alinestring</varname> inte ligger inom ytan för den yta som "
+"<varname>anode</varname> och <varname>anothernode</varname> tillhör, kastas "
+"ett undantag."
 
 #. Tag: para
 #, no-c-format
@@ -3316,8 +3316,8 @@ msgid ""
 "the start and end points of the <varname>alinestring</varname> then an "
 "exception is thrown."
 msgstr ""
-"Om <varname>anoden</varname> och <varname>anothernoden</varname> inte är "
-"start- och slutpunkterna för <varname>alinestringen</varname> kastas ett "
+"Om <varname>anode</varname> och <varname>anothernode</varname> inte är "
+"start- och slutpunkterna för <varname>alinestring</varname> kastas ett "
 "undantag."
 
 #. Tag: para
@@ -3381,8 +3381,8 @@ msgid ""
 "If the spatial reference system (srid) of the <varname>acurve</varname> "
 "geometry is not the same as the topology an exception is thrown."
 msgstr ""
-"Om det spatiala referenssystemet (srid) för <varname>acurve-geometrin</"
-"varname> inte är detsamma som topologin kastas ett undantag."
+"Om det spatiala referenssystemet (srid) för <varname>acurve</varname> inte "
+"är detsamma som topologin kastas ett undantag."
 
 #. Tag: para
 #, no-c-format
@@ -3484,8 +3484,8 @@ msgid ""
 "is invalid then an error is thrown."
 msgstr ""
 "Om något av argumenten är null, den angivna kanten är okänd (måste redan "
-"finnas i <varname>kanttabellen</varname> i topologischemat), topologinamnet "
-"är ogiltigt, kastas ett fel."
+"finnas i <varname>edge</varname> i topologischemat), topologinamnet är "
+"ogiltigt, kastas ett fel."
 
 #. Tag: para
 #, no-c-format
@@ -3551,16 +3551,16 @@ msgid ""
 "varname> is not a <varname>LINESTRING</varname>, or the modification would "
 "change the underlying topology then an error is thrown."
 msgstr ""
-"Om något av argumenten är null, den angivna kanten inte finns i "
-"<varname>kanttabellen</varname> i topologischemat, <varname>acurvan</"
-"varname> inte är en <varname>LINESTRING</varname> eller om modifieringen "
-"skulle ändra den underliggande topologin, så kastas ett fel."
+"Om något av argumenten är null, den angivna kanten inte finns i <varname>"
+"edge</varname> i topologischemat, <varname>acurve</varname> inte är en "
+"<varname>LINESTRING</varname> eller om modifieringen skulle ändra den "
+"underliggande topologin, så kastas ett fel."
 
 #. Tag: para
 #, no-c-format
 msgid ""
 "If the new <varname>acurve</varname> is not simple, then an error is thrown."
-msgstr "Om den nya <varname>akurvan</varname> inte är enkel, kastas ett fel."
+msgstr "Om den nya <varname>acurve</varname> inte är enkel, kastas ett fel."
 
 #. Tag: para
 #, no-c-format
@@ -3699,7 +3699,7 @@ msgid ""
 "Returns description of move."
 msgstr ""
 "Flyttar en isolerad nod i en topologi från en punkt till en annan. Om den "
-"nya <varname>apoint-geometrin</varname> existerar som en nod kastas ett fel. "
+"nya <varname>apoint</varname> existerar som en nod kastas ett fel. "
 "Returnerar beskrivning av förflyttning."
 
 #. Tag: para
@@ -3709,8 +3709,7 @@ msgid ""
 "<varname>apoint</varname> geometry exists as a node an error is thrown."
 msgstr ""
 "Flyttar en isolerad nod i en topologi från en punkt till en annan. Om den "
-"nya <varname>apoint-geometrin</varname> finns som en nod kommer ett fel att "
-"uppstå."
+"nya <varname>apoint</varname> finns som en nod kommer ett fel att uppstå."
 
 #. Tag: para
 #, no-c-format
@@ -4147,7 +4146,7 @@ msgstr ""
 #, no-c-format
 msgid "Returns a set of ordered edges that bound <varname>aface</varname>."
 msgstr ""
-"Returnerar en uppsättning ordnade kanter som <varname>avgränsar en yta.</"
+"Returnerar en uppsättning ordnade kanter som avgränsar <varname>aface</"
 "varname>."
 
 #. Tag: para
@@ -4157,8 +4156,8 @@ msgid ""
 "output consists of a sequence and edgeid. Sequence numbers start with value "
 "1."
 msgstr ""
-"Returnerar en uppsättning ordnade kanter som <varname>avgränsar en yta.</"
-"varname> Varje utdata består av en sekvens och edgeid. Sekvensnummer börjar "
+"Returnerar en uppsättning ordnade kanter som avgränsar <varname>aface</"
+"varname>. Varje utdata består av en sekvens och edgeid. Sekvensnummer börjar "
 "med värde 1."
 
 #. Tag: para
@@ -4451,8 +4450,8 @@ msgid ""
 "If the <varname>apoint</varname> geometry already exists as a node, the node "
 "is not added but the existing nodeid is returned."
 msgstr ""
-"Om <varname>apoint-geometrin</varname> redan finns som en nod, läggs inte "
-"noden till utan det befintliga nodeid returneras."
+"Om <varname>apoint</varname> redan finns som en nod, läggs inte noden till "
+"utan det befintliga nodeid returneras."
 
 #. Tag: para
 #, no-c-format
@@ -4481,8 +4480,7 @@ msgid ""
 "The newly added edge has \"universe\" face on both sides and links to itself."
 msgstr ""
 "Lägger till en kant i kanttabellen och tillhörande noder i nodtabellen i det "
-"angivna <varname>toponame-schemat</varname> med hjälp av den angivna "
-"geometrin."
+"angivna <varname>toponame</varname> med hjälp av den angivna geometrin."
 
 #. Tag: para
 #, no-c-format
@@ -4581,10 +4579,10 @@ msgid ""
 "existing face is returned; if <varname>force_new</varname> is true a new id "
 "will be assigned to the newly registered face."
 msgstr ""
-"Om <varname>apolygongeometrin</varname> redan finns som en yta, gäller "
-"följande: om <varname>force_new</varname> är false (standard) returneras den "
-"befintliga ytans id; om <varname>force_new</varname> är true tilldelas en ny "
-"id till den nyregistrerade ytan."
+"Om <varname>apolygon</varname> redan finns som en yta, gäller följande: om "
+"<varname>force_new</varname> är false (standard) returneras den befintliga "
+"ytans id; om <varname>force_new</varname> är true tilldelas en ny id till "
+"den nyregistrerade ytan."
 
 #. Tag: para
 #, no-c-format
@@ -4606,9 +4604,9 @@ msgid ""
 "varname> as defined for the topology otherwise an invalid spatial reference "
 "sys error will be thrown."
 msgstr ""
-"<varname>Apolygongeometrin</varname> måste ha samma <varname>srid</varname> "
-"som definierats för topologin, annars kommer ett ogiltigt sys-fel för "
-"spatial referens att uppstå."
+"Geometrin <varname>apolygon</varname> måste ha samma <varname>srid</varname> "
+"som anges för topologin, annars uppstår ett fel om ogiltigt spatialt "
+"referenssystem."
 
 #. Tag: para
 #, no-c-format
@@ -4741,9 +4739,9 @@ msgid ""
 "varname> and registers it in the relations table in the <varname>toponame</"
 "varname> schema."
 msgstr ""
-"Skapar ett topogeometriobjekt för det lager som betecknas med "
-"<varname>layer_id</varname> och registrerar det i relationstabellen i "
-"<varname>toponame-schemat</varname>."
+"Skapar ett topogeometriobjekt för det lager som betecknas med <varname>"
+"layer_id</varname> och registrerar det i relationstabellen i <varname>"
+"toponame</varname>."
 
 #. Tag: para
 #, no-c-format
@@ -4904,9 +4902,9 @@ msgid ""
 "(<varname>layer_id</varname>) of the given topology (<varname>toponame</"
 "varname>)."
 msgstr ""
-"I det första formuläret skapas en ny TopoGeometry för det givna "
-"lagret<varname>(layer_id) i</varname> den givna "
-"topologin<varname>(toponame)</varname>."
+"I den första formen skapas en ny TopoGeometry för det angivna lagret "
+"(<varname>layer_id</varname>) i den angivna topologin (<varname>toponame</"
+"varname>)."
 
 #. Tag: para
 #, no-c-format
@@ -5250,8 +5248,8 @@ msgid ""
 msgstr ""
 "Returnerar en uppsättning element_id,element_type (topoelements) som "
 "motsvarar primitiva topologielement <xref linkend=\"topoelement\"/> (1: "
-"noder, 2: kanter, 3: ytor) som ett givet topogeometriobjekt i "
-"<varname>toponame-schema</varname> består av."
+"noder, 2: kanter, 3: ytor) som ett givet topogeometriobjekt i <varname>"
+"toponame</varname> består av."
 
 #. Tag: para
 #, no-c-format
@@ -5640,7 +5638,7 @@ msgid ""
 "Invoking <filename>pgtopo_export</filename> with the <code>--help</code> (or "
 "<code>-h</code> for short) switch will always print short usage string."
 msgstr ""
-"Om <filename>pgtopo_export an</filename> ropas med kommandot <code>--help</"
+"Om <filename>pgtopo_export</filename> ropas med kommandot <code>--help</"
 "code> (eller <code>-h</code> förkortat) skrivs alltid en kort "
 "användningssträng ut."
 
@@ -5656,14 +5654,14 @@ msgid ""
 "<code>--skip-layers</code> is given) a custom-format PostgreSQL dump of "
 "tables reported as being layers of the given topology."
 msgstr ""
-"Dumpfilformatet är ett komprimerat tar-arkiv med en <filename>pgtopo_export-"
-"katalog</filename> som innehåller minst en <filename>pgtopo_dump_version-"
-"fil</filename> med information om formatversion. Från och med version "
-"<code>1</code> innehåller katalogen tabbavgränsade CSV-filer med data från "
-"de primitiva tabellerna för topologi (nod, kantdata, yta, relation), "
-"topologi- och lagerposterna som är associerade med den och (om inte <code>--"
-"skip-layers</code> ges) en PostgreSQL-dump i anpassat format av tabeller som "
-"rapporteras som lager i den givna topologin."
+"Dumpfilformatet är ett komprimerat tar-arkiv med en <filename>pgtopo_export</"
+"filename> som innehåller minst en <filename>pgtopo_dump_version</filename> "
+"med information om formatversion. Från och med version <code>1</code> "
+"innehåller katalogen tabbavgränsade CSV-filer med data från de primitiva "
+"tabellerna för topologi (nod, kantdata, yta, relation), topologi- och "
+"lagerposterna som är associerade med den och (om inte <code>--skip-layers</"
+"code> ges) en PostgreSQL-dump i anpassat format av tabeller som rapporteras "
+"som lager i den givna topologin."
 
 #. Tag: title
 #, no-c-format
@@ -5677,10 +5675,9 @@ msgid ""
 "code> format topology dump and a name to give to the topology to be created "
 "and outputs an SQL script reconstructing the topology and associated layers."
 msgstr ""
-"Skriptet <filename>pgtopo_import</filename> tar en topologidump i "
-"<code>pgtopo_export-format</code> och ett namn på den topologi som ska "
-"skapas och matar ut ett SQL-skript som rekonstruerar topologin och "
-"tillhörande lager."
+"Skriptet <filename>pgtopo_import</filename> tar en topologidump i <code>"
+"pgtopo_export</code> och ett namn på den topologi som ska skapas och matar "
+"ut ett SQL-skript som rekonstruerar topologin och tillhörande lager."
 
 #. Tag: para
 #, no-c-format
@@ -6761,7 +6758,7 @@ msgstr ""
 "omnämnande i kolumnen <varname>installed_version</varname>. Om du inte får "
 "några poster tillbaka betyder det att du inte har några postgis-tillägg "
 "installerade på servern alls. PgAdmin III 1.14+ kommer också att "
-"tillhandahålla denna information i <varname>tilläggsavsnittet</varname> i "
+"tillhandahålla denna information i avsnittet <varname>extensions</varname> i "
 "databasbläddrarträdet och kommer till och med att tillåta uppgradering eller "
 "avinstallation genom att högerklicka."
 
@@ -6980,9 +6977,8 @@ msgid ""
 "running"
 msgstr ""
 "Om du tidigare körde kommandot <command>make comments</command> för att "
-"generera filen <filename>postgis_comments.sq</filename>l, "
-"<filename>raster_comments.sq</filename> l, installerar du sql-filen genom "
-"att köra"
+"generera filen <filename>postgis_comments.sql</filename>l, <filename>"
+"raster_comments.sql</filename> l, installerar du sql-filen genom att köra"
 
 #. Tag: para
 #, no-c-format
@@ -7080,10 +7076,10 @@ msgid ""
 "varname> and <varname>POSTGIS_GEOS_VERSION</varname> variables have been set "
 "correctly."
 msgstr ""
-"Utdata från configure används för att generera filen "
-"<filename>postgis_config.h.</filename> Kontrollera att variablerna "
-"<varname>POSTGIS_PGSQL_VERSION</varname>, <varname>POSTGIS_PROJ_VERSION</"
-"varname> och <varname>POSTGIS_GEOS_VERSION</varname> har ställts in korrekt."
+"Utdata från configure används för att generera filen <filename>"
+"postgis_config.h</filename> Kontrollera att variablerna <varname>"
+"POSTGIS_PGSQL_VERSION</varname>, <varname>POSTGIS_PROJ_VERSION</varname> och "
+"<varname>POSTGIS_GEOS_VERSION</varname> har ställts in korrekt."
 
 #. Tag: title
 #, no-c-format
@@ -8738,8 +8734,8 @@ msgid ""
 "Returns a set of <varname>geometry_dump</varname> rows for the components of "
 "a geometry."
 msgstr ""
-"Returnerar en uppsättning <varname>geometry_dump-rader</varname> för "
-"komponenterna i en geometri."
+"Returnerar en uppsättning rader av typen <varname>geometry_dump</varname> "
+"för komponenterna i en geometri."
 
 #. Tag: para
 #, no-c-format
@@ -8832,8 +8828,8 @@ msgid ""
 "Returns a set of <varname>geometry_dump</varname> rows for the coordinates "
 "in a geometry."
 msgstr ""
-"Returnerar en uppsättning <varname>geometry_dump-rader</varname> för "
-"koordinaterna i en geometri."
+"Returnerar en uppsättning rader av typen <varname>geometry_dump</varname> "
+"för koordinaterna i en geometri."
 
 #. Tag: para
 #, no-c-format
@@ -8870,14 +8866,14 @@ msgid ""
 "(1 is outer; inner rings follow) and <varname>j</varname> is the coordinate "
 "position in the ring."
 msgstr ""
-"<parameter>path-fältet</parameter> (ett <varname>integer[]</varname>) är ett "
+"<parameter>path</parameter>-fältet (ett <varname>integer[]</varname>) är ett "
 "index som räknar upp koordinatpositionerna i elementen i den angivna "
 "geometrin. Indexen är 1-baserade. Till exempel för en <varname>LINESTRING</"
 "varname> är banorna <varname>{i}</varname> där <varname>i</varname> är den "
-"<varname>n:te</varname> koordinaten i <varname>LINESTRING</varname>. För en "
-"<varname>POLYGON</varname> är banorna <varname>{i,j}</varname> där "
-"<varname>i</varname> är ringnumret (1 är den yttre ringen; de inre ringarna "
-"följer) och <varname>j</varname> är koordinatpositionen i ringen."
+"<varname>nth</varname> koordinaten i <varname>LINESTRING</varname>. För en "
+"<varname>POLYGON</varname> är banorna <varname>{i,j}</varname> där <varname>"
+"i</varname> är ringnumret (1 är den yttre ringen; de inre ringarna följer) "
+"och <varname>j</varname> är koordinatpositionen i ringen."
 
 #. Tag: para
 #, no-c-format
@@ -8936,8 +8932,8 @@ msgid ""
 "Returns a set of <varname>geometry_dump</varname> rows for the segments in a "
 "geometry."
 msgstr ""
-"Returnerar en uppsättning <varname>geometry_dump-rader</varname> för "
-"segmenten i en geometri."
+"Returnerar en uppsättning rader av typen <varname>geometry_dump</varname> "
+"för segmenten i en geometri."
 
 #. Tag: para
 #, no-c-format
@@ -8978,13 +8974,13 @@ msgid ""
 msgstr ""
 "<parameter>path</parameter>-fältet (ett <varname>integer[]</varname>) är ett "
 "index som räknar upp segmentets startpunktspositioner i elementen i den "
-"angivna geometrin. Indexen är 1-baserade. Till exempel för en "
-"<varname>LINESTRING</varname> är banorna <varname>{i}</varname> där "
-"<varname>i</varname> är den <varname>n:te</varname> startpunkten för "
-"segmentet i <varname>LINESTRING</varname>. För en <varname>POLYGON</varname> "
-"är banorna <varname>{i,j}</varname> där <varname>i</varname> är ringnumret "
-"(1 är yttre; inre ringar följer) och <varname>j</varname> är segmentets "
-"startpunktsposition i ringen."
+"angivna geometrin. Indexen är 1-baserade. Till exempel för en <varname>"
+"LINESTRING</varname> är banorna <varname>{i}</varname> där <varname>i</"
+"varname> är den <varname>nth</varname> startpunkten för segmentet i <varname>"
+"LINESTRING</varname>. För en <varname>POLYGON</varname> är banorna <varname>"
+"{i,j}</varname> där <varname>i</varname> är ringnumret (1 är yttre; inre "
+"ringar följer) och <varname>j</varname> är segmentets startpunktsposition i "
+"ringen."
 
 #. Tag: title
 #, no-c-format
@@ -9011,8 +9007,8 @@ msgid ""
 "Returns a set of <varname>geometry_dump</varname> rows for the exterior and "
 "interior rings of a Polygon."
 msgstr ""
-"Returnerar en uppsättning <varname>geometry_dump-rader</varname> för de "
-"yttre och inre ringarna i en polygon."
+"Returnerar en uppsättning rader av typen <varname>geometry_dump</varname> "
+"för de yttre och inre ringarna i en polygon."
 
 #. Tag: para
 #, no-c-format
@@ -12293,11 +12289,11 @@ msgid ""
 "code> clause in the window definition. Ambiguous cluster assignments may "
 "differ from other DBSCAN implementations."
 msgstr ""
-"Observera att gränsgeometrier kan ligga inom <varname>eps-avstånd</varname> "
+"Observera att gränsgeometrier kan ligga inom <varname>eps</varname>-avstånd "
 "från kärngeometrier i mer än ett kluster. Båda tilldelningarna skulle vara "
 "korrekta, så gränsgeometrin kommer godtyckligt att tilldelas ett av de "
 "tillgängliga klustren. I den här situationen är det möjligt att ett korrekt "
-"kluster genereras med färre än <varname>minpunktsgeometrier</varname>. För "
+"kluster genereras med färre än <varname>minpoints</varname> geometrier. För "
 "att säkerställa deterministisk tilldelning av gränsgeometrier (så att "
 "upprepade anrop till ST_ClusterDBSCAN ger identiska resultat), använd en "
 "<code>ORDER BY-klausul</code> i fönsterdefinitionen. Tvetydiga "
@@ -12702,7 +12698,7 @@ msgid ""
 msgstr ""
 "En fönsterfunktion som returnerar ett klusternummer för varje "
 "indatageometri. Klusterindelningen delar in geometrierna i uppsättningar där "
-"varje geometri ligger inom det angivna <varname>avståndet</varname> från "
+"varje geometri ligger inom det angivna <varname>distance</varname> från "
 "minst en annan geometri i samma kluster. Avstånden är kartesiska avstånd i "
 "SRID-enheterna."
 
@@ -14724,7 +14720,7 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid "1 == POINT"
-msgstr "1 == PUNKT"
+msgstr "1 == POINT"
 
 #. Tag: para
 #, no-c-format
@@ -15083,8 +15079,8 @@ msgid ""
 "coordinate is tacked on."
 msgstr ""
 "Forcerar geometrierna till XYZ-läge. Detta är ett alias för ST_Force3DZ. Om "
-"en geometri inte har någon Z-komponent läggs en Z-koordinat med <parameter>Z-"
-"värde</parameter> till."
+"en geometri inte har någon Z-komponent läggs en Z-koordinat med <parameter>"
+"Zvalue</parameter> till."
 
 #. Tag: para
 #, no-c-format
@@ -15123,7 +15119,7 @@ msgid ""
 "a <parameter>Zvalue</parameter> Z coordinate is tacked on."
 msgstr ""
 "Tvingar geometrierna till XYZ-läge. Om en geometri inte har någon Z-"
-"komponent läggs en Z-koordinat med <parameter>Z-värde</parameter> till."
+"komponent läggs en Z-koordinat med <parameter>Zvalue</parameter> till."
 
 #. Tag: para
 #, no-c-format
@@ -15152,7 +15148,7 @@ msgid ""
 "component, then Z is removed"
 msgstr ""
 "Forcerar geometrierna till XYM-läge. Om en geometri inte har någon M-"
-"komponent läggs en M-koordinat med <parameter>M-värde</parameter> till. Om "
+"komponent läggs en M-koordinat med <parameter>Mvalue</parameter> till. Om "
 "den har en Z-komponent tas Z bort"
 
 #. Tag: para
@@ -15187,8 +15183,8 @@ msgid ""
 "<parameter>Mvalue</parameter> is tacked on for missing Z and M dimensions, "
 "respectively."
 msgstr ""
-"Forcerar geometrierna till XYZM-läge. <parameter>Z-värde</parameter> och "
-"<parameter>M-värde</parameter> läggs till för saknade Z- respektive M-"
+"Forcerar geometrierna till XYZM-läge. <parameter>Zvalue</parameter> och "
+"<parameter>Mvalue</parameter> läggs till för saknade Z- respektive M-"
 "dimensioner."
 
 #. Tag: para
@@ -17528,8 +17524,8 @@ msgid ""
 "Converting MARC21/XML geographic data containing a single <varname>POINT</"
 "varname> encoded as <varname>hddd.dddddd</varname>"
 msgstr ""
-"Konvertering av MARC21/XML geografiska data som innehåller en enda "
-"<varname>POINT</varname> kodad som <varname>hddd.dddddddd</varname>"
+"Konvertering av MARC21/XML geografiska data som innehåller en enda <varname>"
+"POINT</varname> kodad som <varname>hddd.dddddd</varname>"
 
 #. Tag: para
 #, no-c-format
@@ -18241,8 +18237,8 @@ msgstr ""
 "Funktionen <varname>ST_PointFromWKB</varname> tar en välkänd binär "
 "representation av geometri och ett<varname>SRID</varname>(Spatial Reference "
 "System ID) och skapar en instans av lämplig geometrityp - i detta fall en "
-"<varname>POINT-geometri</varname>. Denna funktion har samma roll som "
-"Geometry Factory i SQL."
+"<varname>POINT</varname>. Denna funktion har samma roll som Geometry Factory "
+"i SQL."
 
 #. Tag: para
 #, no-c-format
@@ -18252,8 +18248,8 @@ msgid ""
 "<varname>POINT</varname> geometry."
 msgstr ""
 "Om en SRID inte anges är standardvärdet 0. <varname>NULL</varname> "
-"returneras om <varname>indatabytea</varname> inte representerar en "
-"<varname>POINT-geometri</varname>."
+"returneras om <varname>bytea</varname> inte representerar en <varname>POINT</"
+"varname>-geometri."
 
 #. Tag: para
 #, no-c-format
@@ -18808,7 +18804,7 @@ msgstr "<varname>tabletype</varname> referens till en tabelltyp."
 #. Tag: para
 #, no-c-format
 msgid "<varname>data</varname> input FlatGeobuf data."
-msgstr "<varname>datainmatning</varname> FlatGeobuf-data."
+msgstr "<varname>data</varname> FlatGeobuf-data."
 
 #. Tag: title
 #, no-c-format
@@ -19120,7 +19116,7 @@ msgid ""
 "the same value this is equivalent to <xref "
 "linkend=\"ST_LineInterpolatePoint\"/>."
 msgstr ""
-"Om <varname>startfraktion</varname> och <varname>slutfraktion</varname> har "
+"Om <varname>startfraction</varname> och <varname>endfraction</varname> har "
 "samma värde är detta likvärdigt med <xref "
 "linkend=\"ST_LineInterpolatePoint\"/>."
 
@@ -19522,13 +19518,13 @@ msgid ""
 "current search_path) or the specified SRID, geometry type, or dimension is "
 "invalid."
 msgstr ""
-"Lägger till en geometrikolumn i en befintlig tabell med attribut. "
-"<varname>Schema_name</varname> är namnet på tabellschemat. <varname>Srid</"
-"varname> måste vara en heltalsreferens till en post i tabellen "
-"SPATIAL_REF_SYS. <varname>Type</varname> måste vara en sträng som motsvarar "
-"geometritypen, t.ex. \"POLYGON\" eller \"MULTILINESTRING\". Ett fel uppstår "
-"om schemanamnet inte finns (eller inte är synligt i den aktuella sökvägen) "
-"eller om den angivna SRID:en, geometritypen eller dimensionen är ogiltig."
+"Lägger till en geometrikolumn i en befintlig tabell med attribut. <varname>"
+"schema_name</varname> är namnet på tabellschemat. <varname>srid</varname> "
+"måste vara en heltalsreferens till en post i tabellen SPATIAL_REF_SYS. "
+"<varname>type</varname> måste vara en sträng som motsvarar geometritypen, "
+"t.ex. \"POLYGON\" eller \"MULTILINESTRING\". Ett fel uppstår om schemanamnet "
+"inte finns (eller inte är synligt i den aktuella sökvägen) eller om den "
+"angivna SRID:en, geometritypen eller dimensionen är ogiltig."
 
 #. Tag: para
 #, no-c-format
@@ -20177,7 +20173,7 @@ msgstr ""
 "Azimuten är ett matematiskt koncept definierat som vinkeln mellan en "
 "referensvektor och en punkt, med vinkelenheter i radianer. Resultatvärdet i "
 "radianer kan konverteras till grader med hjälp av PostgreSQL-funktionen "
-"<varname>grader ().</varname>."
+"<varname>degrees()</varname>."
 
 #. Tag: para
 #, no-c-format
@@ -26857,8 +26853,8 @@ msgstr ""
 "konkava skrovet en polygon. Det konkava skrovet av två eller flera "
 "kollinjära punkter är en LineString med två punkter. Det konkava skrovet av "
 "en eller flera identiska punkter är en Point. Polygonen kommer inte att "
-"innehålla hål om inte det valfria <varname>param_allow_holes-argumentet</"
-"varname> anges som true."
+"innehålla hål om inte det valfria <varname>param_allow_holes</varname>-"
+"argumentet anges som true."
 
 #. Tag: para
 #, no-c-format
@@ -26885,7 +26881,7 @@ msgid ""
 "depends on the nature of the input data, but often values between 0.3 and "
 "0.1 produce reasonable results."
 msgstr ""
-"<varname>Param_pctconvex</varname> styr den beräknade skrovets konkavitet. "
+"<varname>param_pctconvex</varname> styr den beräknade skrovets konkavitet. "
 "Ett värde på 1 ger det konvexa skrovet. Värden mellan 1 och 0 ger skrov med "
 "ökande konkavitet. Ett värde på 0 ger ett skrov med maximal konkavitet (men "
 "fortfarande en enda polygon). Valet av ett lämpligt värde beror på hur "
@@ -27085,11 +27081,11 @@ msgid ""
 msgstr ""
 "Beräknar <link xlink:href=\"http://en.wikipedia.org/wiki/"
 "Delaunay_triangulation\">Delaunay-trianguleringen</link> av hörnen i "
-"indatageometrin. Den valfria <varname>toleransen</varname> kan användas för "
+"indatageometrin. Den valfria <varname>tolerance</varname> kan användas för "
 "att fästa ihop närliggande indatavertikaler, vilket förbättrar robustheten i "
 "vissa situationer. Resultatgeometrin avgränsas av den konvexa skrovet av "
-"indatapunkterna. Representationen av resultatgeometrin bestäms av "
-"<varname>flaggkoden</varname>:"
+"indatapunkterna. Representationen av resultatgeometrin bestäms av <varname>"
+"flaggkoden</varname>:"
 
 #. Tag: para
 #, no-c-format
@@ -27230,7 +27226,7 @@ msgid ""
 msgstr ""
 "ST_GeneratePoints genererar en multipunkt som består av ett givet antal "
 "pseudoslumpmässiga punkter som ligger inom inmatningsområdet. Det valfria "
-"<varname>fröet</varname> används för att återskapa en deterministisk sekvens "
+"<varname>seed</varname> används för att återskapa en deterministisk sekvens "
 "av punkter och måste vara större än noll."
 
 #. Tag: para
@@ -27297,8 +27293,8 @@ msgid ""
 "default)."
 msgstr ""
 "Algoritmen itererar tills avståndsförändringen mellan på varandra följande "
-"iterationer är mindre än den angivna <varname>toleransparametern</varname>. "
-"Om detta villkor inte har uppfyllts efter <varname>max_iterations</varname> "
+"iterationer är mindre än den angivna <varname>tolerance</varname>. Om detta "
+"villkor inte har uppfyllts efter <varname>max_iterations</varname> "
 "iterationer, producerar funktionen ett fel och avslutas, såvida inte "
 "<varname>fail_if_not_converged</varname> är satt till <code>false</code> "
 "(standard)."
@@ -27309,8 +27305,8 @@ msgid ""
 "If a <varname>tolerance</varname> argument is not provided, the tolerance "
 "value is calculated based on the extent of the input geometry."
 msgstr ""
-"Om inget <varname>toleransargument</varname> anges beräknas toleransvärdet "
-"baserat på omfattningen av indatageometrin."
+"Om inget <varname>tolerance</varname> anges beräknas toleransvärdet baserat "
+"på omfattningen av indatageometrin."
 
 #. Tag: para
 #, no-c-format
@@ -27471,7 +27467,7 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid "<varname>radius</varname> - radius of the circle"
-msgstr "<varname>radie</varname> - cirkelns radie"
+msgstr "<varname>radius</varname> - cirkelns radie"
 
 #. Tag: para
 #, no-c-format
@@ -28761,7 +28757,7 @@ msgstr ""
 "geometrin och returnerar gränserna mellan cellerna i diagrammet som en "
 "MultiLineString. Returnerar null om indatageometrin är null. Returnerar en "
 "tom geometrisamling om indatageometrin endast innehåller ett vertex. "
-"Returnerar en tom geometrisamling om <varname>extend_to-kuvertet</varname> "
+"Returnerar en tom geometrisamling om <varname>extend_to</varname>-kuvertet "
 "har noll area."
 
 #. Tag: para
@@ -28776,7 +28772,7 @@ msgid ""
 "considered equivalent. Robustness of the algorithm can be improved by "
 "supplying a nonzero tolerance distance. (default = 0.0)"
 msgstr ""
-"<varname>tolerans</varname>: Det avstånd inom vilket hörn anses vara "
+"<varname>tolerance</varname>: Det avstånd inom vilket hörn anses vara "
 "likvärdiga. Algoritmens robusthet kan förbättras genom att ange ett "
 "toleransavstånd som inte är noll. (standard = 0,0)"
 
@@ -28825,7 +28821,7 @@ msgstr ""
 "kuvert som är större än omfattningen av de ingående hörnen. Returnerar null "
 "om indatageometrin är null. Returnerar en tom geometrisamling om "
 "indatageometrin endast innehåller en vertex. Returnerar en tom "
-"geometrisamling om <varname>extend_to-kuvertet</varname> har noll area."
+"geometrisamling om <varname>extend_to</varname>-kuvertet har noll area."
 
 #. Tag: para
 #, no-c-format
@@ -29303,10 +29299,10 @@ msgid ""
 "to an entry in the SPATIAL_REF_SYS table."
 msgstr ""
 "Skapar begränsningar för en rasterkolumn som används för att visa "
-"information i rasterkatalogen <varname>raster_columns</varname>. "
-"<varname>Rastschema</varname> är namnet på det tabellschema som tabellen "
-"finns i. <varname>Srid</varname> måste vara en heltalsreferens till en post "
-"i tabellen SPATIAL_REF_SYS."
+"information i rasterkatalogen <varname>raster_columns</varname>. <varname>"
+"rastschema</varname> är namnet på det tabellschema som tabellen finns i. "
+"<varname>srid</varname> måste vara en heltalsreferens till en post i "
+"tabellen SPATIAL_REF_SYS."
 
 #. Tag: para
 #, no-c-format
@@ -29314,8 +29310,8 @@ msgid ""
 "<varname>raster2pgsql</varname> loader uses this function to register raster "
 "tables"
 msgstr ""
-"<varname>raster2pgsql-laddaren</varname> använder denna funktion för att "
-"registrera rastertabeller"
+"<varname>raster2pgsql</varname> använder denna funktion för att registrera "
+"rastertabeller"
 
 #. Tag: para
 #, no-c-format
@@ -29544,8 +29540,8 @@ msgid ""
 "<varname>search_path</varname> will be used."
 msgstr ""
 "När parametrarna <varname>ovschema</varname> och <varname>refschema</"
-"varname> utelämnas används den första tabellen som hittas när "
-"<varname>sökvägen</varname> skannas."
+"varname> utelämnas används den första tabellen som hittas när <varname>"
+"search_path</varname> skannas."
 
 #. Tag: para
 #, no-c-format
@@ -29586,7 +29582,7 @@ msgid ""
 "found scanning the <varname>search_path</varname> will be used."
 msgstr ""
 "Om parametern <varname>ovschema</varname> utelämnas används den första "
-"tabellen som hittas när <varname>sökvägen</varname> skannas."
+"tabellen som hittas när <varname>search_path</varname> skannas."
 
 #. Tag: para
 #, no-c-format
@@ -29882,7 +29878,7 @@ msgid ""
 "of each raster in the array is accumulated into a new raster."
 msgstr ""
 "För den variant som tar en array av raster (variant 5), om <varname>torast</"
-"varname> är NULL, ackumuleras <varname>fromband-bandet</varname> för varje "
+"varname> är NULL, ackumuleras <varname>fromband</varname>-bandet för varje "
 "raster i arrayen till ett nytt raster."
 
 #. Tag: para
@@ -29892,9 +29888,9 @@ msgid ""
 "the value must include the full path to the raster file. The file must also "
 "be accessible to the postgres server process."
 msgstr ""
-"För de varianter som tar <varname>utdbfile</varname> (variant 6 och 7) måste "
-"värdet innehålla den fullständiga sökvägen till rasterfilen. Filen måste "
-"också vara tillgänglig för postgres-serverprocessen."
+"För de varianter som tar <varname>outdbfile</varname> (variant 6 och 7) "
+"måste värdet innehålla den fullständiga sökvägen till rasterfilen. Filen "
+"måste också vara tillgänglig för postgres-serverprocessen."
 
 #. Tag: para
 #, no-c-format
@@ -30026,11 +30022,11 @@ msgid ""
 "double precision so that PostgreSQL choose the right variant."
 msgstr ""
 "Den andra gruppen, som består av fyra varianter, låter dig ställa in "
-"rastrets dimensioner genom att ange parametrarna för en "
-"pixelstorlek<varname>(scalex</varname> &amp; <varname>scaley</varname> och "
-"<varname>skewx</varname> &amp; <varname>skewy</varname>). <varname>Bredden</"
-"varname> och <varname>höjden</varname> på det resulterande rastret kommer "
-"att justeras för att passa geometrins omfattning. I de flesta fall måste du "
+"rastrets dimensioner genom att ange parametrarna för en pixelstorlek "
+"(<varname>scalex</varname> &amp; <varname>scaley</varname> och <varname>"
+"skewx</varname> &amp; <varname>skewy</varname>). <varname>width</varname> "
+"och <varname>height</varname> på det resulterande rastret kommer att "
+"justeras för att passa geometrins omfattning. I de flesta fall måste du "
 "kasta heltal <varname>scalex</varname> &amp; <varname>scaley-argument</"
 "varname> till dubbel precision så att PostgreSQL väljer rätt variant."
 
@@ -30080,8 +30076,8 @@ msgstr ""
 "flerbandsraster. För att producera ett raster med flera band måste du "
 "tillhandahålla en array med pixeltyper<varname>(pixeltype[])</varname>, en "
 "array med initiala värden (<varname>value</varname>) och en array "
-"med<varname>nodatavärden (nodataval)</varname>. Om pixeltyped inte "
-"tillhandahålls är standardvärdet 8BUI, värdena 1 och nodataval 0."
+"med<varname>nodataval</varname>. Om pixeltyped inte tillhandahålls är "
+"standardvärdet 8BUI, värdena 1 och nodataval 0."
 
 #. Tag: para
 #, no-c-format
@@ -31862,7 +31858,7 @@ msgstr ""
 "linkend=\"RT_ST_PixelAsCentroid\"/>"
 
 #. Tag: refpurpose
-#, no-c-format
+#, fuzzy, no-c-format
 msgid ""
 "Returns the value of a given band in a given columnx, rowy pixel or at a "
 "particular geometric point. Band numbers start at 1 and assumed to be 1 if "
@@ -31871,12 +31867,13 @@ msgid ""
 "intersect and return value. If <varname>exclude_nodata_value</varname> is "
 "not passed in then reads it from metadata of raster."
 msgstr ""
-"Returnerar värdet för ett visst band i en viss kolumnx, radpixel eller vid "
-"en viss geometrisk punkt. Bandnummer börjar på 1 och antas vara 1 om det "
-"inte anges. Om <varname>exclude_nodata_value</varname> är satt till false, "
-"anses alla pixlar inklusive <varname>nodata-pixlar</varname> korsa varandra "
-"och returnerar värdet. Om <varname>värdet exclude_nodata_value</varname> "
-"inte anges läses det från rastrets metadata."
+"Returnerar värdet för ett visst band i pixeln vid <varname>columnx</varname>"
+", <varname>rowy</varname> eller vid en viss geometrisk punkt. Bandnumren "
+"börjar på 1 och antas vara 1 om de inte anges. Om <varname>"
+"exclude_nodata_value</varname> är satt till false anses alla pixlar, även "
+"<varname>nodata</varname>-pixlar, skära punkten och deras värden returneras. "
+"Om <varname>exclude_nodata_value</varname> inte anges läses värdet från "
+"rastrets metadata."
 
 #. Tag: para
 #, no-c-format
@@ -31885,9 +31882,9 @@ msgid ""
 "given geometry point. Band numbers start at 1 and band is assumed to be 1 if "
 "not specified."
 msgstr ""
-"Returnerar värdet för ett givet band i en given kolumnx, radpixel eller vid "
-"en given geometripunkt. Bandnummer börjar på 1 och band antas vara 1 om det "
-"inte specificeras."
+"Returnerar värdet för ett visst band i pixeln vid <varname>columnx</varname>"
+", <varname>rowy</varname> eller vid en viss geometrisk punkt. Bandnumren "
+"börjar på 1 och antas vara 1 om de inte anges."
 
 #. Tag: para
 #, no-c-format
@@ -31897,8 +31894,8 @@ msgid ""
 "<varname>exclude_nodata_value</varname> is set to false, then all pixels are "
 "considered."
 msgstr ""
-"Om <varname>värdet exclude_nodata_value</varname> är satt till true beaktas "
-"endast pixlar som inte är <varname>nodata</varname>. Om <varname>värdet "
+"Om <varname>exclude_nodata_value</varname> är satt till true beaktas endast "
+"pixlar som inte är <varname>nodata</varname>. Om <varname>"
 "exclude_nodata_value</varname> är satt till false beaktas alla pixlar."
 
 #. Tag: para
@@ -32054,9 +32051,9 @@ msgid ""
 msgstr ""
 "Bandnumren börjar på 1 och <varname>bandnum</varname> antas vara 1 om det "
 "inte anges. Om <varname>exclude_nodata_value</varname> är satt till false "
-"anses alla pixlar inklusive <varname>nodata-pixlar</varname> skära varandra "
-"och returnerar värdet. Om <varname>värdet exclude_nodata_value</varname> "
-"inte anges läses det från rastrets metadata."
+"anses alla pixlar, även <varname>nodata</varname>-pixlar, skära punkten och "
+"deras värden returneras. Om <varname>exclude_nodata_value</varname> inte "
+"anges läses värdet från rastrets metadata."
 
 #. Tag: para
 #, no-c-format
@@ -32178,14 +32175,14 @@ msgid ""
 "interest. The center value of the 2-D array will be the value at the pixel "
 "specified by the columnX and rowY or the geometric point."
 msgstr ""
-"Returnerar en 2D-matris med dubbel precision av värden som inte är "
-"<varname>NODATA</varname> runt en pixel i ett angivet band. Pixeln anges "
-"antingen med columnX och rowY eller med en geometrisk punkt i samma spatiala "
+"Returnerar en 2D-matris med dubbel precision av värden som inte är <varname>"
+"NODATA</varname> runt en pixel i ett angivet band. Pixeln anges antingen med "
+"columnX och rowY eller med en geometrisk punkt i samma spatiala "
 "referenskoordinatsystem som rastret. Parametrarna <varname>distanceX</"
 "varname> och <varname>distanceY</varname> anger antalet pixlar runt den "
 "angivna pixeln längs X- respektive Y-axeln. Om du till exempel vill ha alla "
 "värden inom tre pixlars avstånd längs X-axeln och två pixlars avstånd längs "
-"Y-axeln runt en intressant pixel, blir mittvärdet i 2D-matrisen värdet vid "
+"Y-axeln runt den aktuella pixeln, blir mittvärdet i 2D-matrisen värdet vid "
 "den pixel som anges av columnX och rowY eller den geometriska punkten."
 
 #. Tag: para
@@ -32317,12 +32314,12 @@ msgid ""
 "<varname>newvalueset</varname> from being set (due to PostgreSQL not "
 "permitting ragged/jagged arrays). See example Variant 1."
 msgstr ""
-"För variant 1 bestäms de specifika pixlarna som ska ställas in av "
-"<varname>kolumnx</varname>, <varname>rowy-pixelkoordinaterna</varname> och "
-"dimensionerna för <varname>newvalueset-arrayen</varname>. <varname>noset</"
-"varname> kan användas för att förhindra att pixlar med värden som finns i "
-"<varname>newvalueset</varname> ställs in (på grund av att PostgreSQL inte "
-"tillåter ragged / jagged arrays). Se exempel Variant 1."
+"För variant 1 avgörs vilka pixlar som ska ändras av pixelkoordinaterna "
+"<varname>columnx</varname> och <varname>rowy</varname> samt dimensionerna "
+"hos arrayen <varname>newvalueset</varname>. Med <varname>noset</varname> kan "
+"du förhindra att pixlar med värden som finns i <varname>newvalueset</"
+"varname> ändras (eftersom PostgreSQL inte tillåter arrayer med ojämna "
+"dimensioner). Se exemplet för variant 1."
 
 #. Tag: para
 #, no-c-format
@@ -32332,10 +32329,10 @@ msgid ""
 "array. Elements in <varname>newvalueset</varname> with the "
 "<varname>nosetvalue</varname> value with be skipped. See example Variant 2."
 msgstr ""
-"Variant 2 är som variant 1 men med ett enkelt <varname>nosetvärde</varname> "
-"med dubbel precision i stället för en boolesk <varname>noset-array</"
-"varname>. Element i <varname>newvalueset</varname> med värdet "
-"<varname>nosetvalue</varname> hoppas över. Se exempel Variant 2."
+"Variant 2 är som variant 1 men med ett enkelt <varname>nosetvalue</varname> "
+"med dubbel precision i stället för en boolesk <varname>noset</varname>-"
+"array. Element i <varname>newvalueset</varname> med värdet <varname>"
+"nosetvalue</varname> hoppas över. Se exempel Variant 2."
 
 #. Tag: para
 #, no-c-format
@@ -33644,7 +33641,7 @@ msgid ""
 "all pixels"
 msgstr ""
 "Om <varname>exclude_nodata_value</varname> är satt till true räknas endast "
-"pixlar med ett värde som inte är lika med <varname>NODATA-värdet</varname> i "
+"pixlar med ett värde som inte är lika med <varname>NODATA</varname>-värdet i "
 "rastret. Ställ in <varname>exclude_nodata_value</varname> till false för att "
 "räkna alla pixlar"
 
@@ -33686,9 +33683,9 @@ msgid ""
 "varname> value . Set <varname>exclude_nodata_value</varname> to false to get "
 "count all pixels."
 msgstr ""
-"Som standard beaktas endast pixelvärden som inte är lika med "
-"<varname>nodatavärdet</varname>. Ställ in <varname>exclude_nodata_value</"
-"varname> på false för att räkna alla pixlar."
+"Som standard beaktas endast pixelvärden som inte är lika med <varname>"
+"nodata</varname>-värdet. Ställ in <varname>exclude_nodata_value</varname> på "
+"false för att räkna alla pixlar."
 
 #. Tag: para
 #, no-c-format
@@ -33793,8 +33790,8 @@ msgid ""
 "If <varname>exclude_nodata_value</varname> is set to false, will also count "
 "pixels with no data."
 msgstr ""
-"Om <varname>värdet för exclude_nodata_value</varname> är satt till false "
-"räknas även pixlar utan data."
+"Om <varname>exclude_nodata_value</varname> är satt till false räknas även "
+"pixlar utan data."
 
 #. Tag: para
 #, no-c-format
@@ -33858,9 +33855,9 @@ msgid ""
 "varname> value. Set <varname>exclude_nodata_value</varname> to false to get "
 "count of all pixels."
 msgstr ""
-"Som standard beaktas endast pixelvärden som inte är lika med "
-"<varname>nodatavärdet</varname>. Ställ in <varname>exclude_nodata_value</"
-"varname> på false för att få en räkning av alla pixlar."
+"Som standard beaktas endast pixelvärden som inte är lika med <varname>"
+"nodata</varname>-värdet. Ställ in <varname>exclude_nodata_value</varname> på "
+"false för att få en räkning av alla pixlar."
 
 #. Tag: para
 #, no-c-format
@@ -33951,9 +33948,9 @@ msgid ""
 "varname> value. Set <varname>exclude_nodata_value</varname> to False to get "
 "count of all pixels."
 msgstr ""
-"Som standard beaktas endast pixelvärden som inte är lika med <varname>NODATA-"
-"värdet</varname>. Ställ in <varname>exclude_nodata_value</varname> på False "
-"för att få en räkning av alla pixlar."
+"Som standard beaktas endast pixelvärden som inte är lika med <varname>"
+"NODATA</varname>-värdet. Ställ in <varname>exclude_nodata_value</varname> på "
+"False för att få en räkning av alla pixlar."
 
 #. Tag: para
 #, no-c-format
@@ -34351,8 +34348,8 @@ msgid ""
 "<varname>quality</varname> number from 0 to 100. The higher the number the "
 "crisper the image."
 msgstr ""
-"<varname>kvalitetssiffra</varname> från 0 till 100. Ju högre siffra desto "
-"skarpare blir bilden."
+"<varname>quality</varname> från 0 till 100. Ju högre siffra desto skarpare "
+"blir bilden."
 
 #. Tag: para
 #, no-c-format
@@ -34454,8 +34451,8 @@ msgid ""
 "<varname>compression</varname> number from 1 to 9. The higher the number the "
 "greater the compression."
 msgstr ""
-"<varname>kompressionsnummer</varname> från 1 till 9. Ju högre siffra desto "
-"större kompression."
+"<varname>compression</varname> från 1 till 9. Ju högre siffra desto större "
+"kompression."
 
 #. Tag: para
 #, no-c-format
@@ -34541,7 +34538,7 @@ msgid ""
 "<varname>compression</varname> Compression expression -- JPEG90 (or some "
 "other percent), LZW, JPEG, DEFLATE9."
 msgstr ""
-"<varname>komprimering</varname> Kompressionsuttryck -- JPEG90 (eller någon "
+"<varname>compression</varname> Kompressionsuttryck -- JPEG90 (eller någon "
 "annan procent), LZW, JPEG, DEFLATE9."
 
 #. Tag: para
@@ -34757,7 +34754,7 @@ msgid ""
 "8BUI bands. The number of 8BUI bands in the new raster is determined by the "
 "number of color components defined in <varname>colormap</varname>."
 msgstr ""
-"Tillämpa en <varname>färgkarta</varname> på bandet vid <varname>nband</"
+"Tillämpa en <varname>colormap</varname> på bandet vid <varname>nband</"
 "varname> i <varname>rast</varname>, vilket resulterar i ett nytt raster som "
 "består av upp till fyra 8BUI-band. Antalet 8BUI-band i det nya rastret "
 "bestäms av antalet färgkomponenter som definieras i <varname>colormap</"
@@ -34781,7 +34778,7 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid "Valid pre-defined <varname>colormap</varname> keyword:"
-msgstr "Giltigt fördefinierat nyckelord för <varname>färgkartor</varname>:"
+msgstr "Giltigt fördefinierat nyckelord för <varname>colormap</varname>:"
 
 #. Tag: para
 #, no-c-format
@@ -34789,7 +34786,7 @@ msgid ""
 "<varname>grayscale</varname> or <varname>greyscale</varname> for a one 8BUI "
 "band raster of shades of gray."
 msgstr ""
-"<varname>gråskala</varname> eller <varname>gråskala</varname> för ett 8BUI-"
+"<varname>grayscale</varname> eller <varname>greyscale</varname> för ett 8BUI-"
 "bandraster av nyanser av grått."
 
 #. Tag: para
@@ -34798,7 +34795,7 @@ msgid ""
 "<varname>pseudocolor</varname> for a four 8BUI (RGBA) band raster with "
 "colors going from blue to green to red."
 msgstr ""
-"<varname>pseudofärg</varname> för ett raster med fyra 8BUI (RGBA)-band med "
+"<varname>pseudocolor</varname> för ett raster med fyra 8BUI (RGBA)-band med "
 "färger från blått till grönt till rött."
 
 #. Tag: para
@@ -34856,7 +34853,7 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid "Valid keywords for <varname>method</varname>:"
-msgstr "Giltiga nyckelord för <varname>metod</varname>:"
+msgstr "Giltiga nyckelord för <varname>method</varname>:"
 
 #. Tag: para
 #, no-c-format
@@ -35550,8 +35547,8 @@ msgid ""
 "width, and height as the original raster but will only have one band."
 msgstr ""
 "Skapar ett nytt raster med ett band som bildas genom att tillämpa en giltig "
-"PostgreSQL-algebraisk operation som definieras av <varname>uttrycket</"
-"varname> på inmatningsrastret<varname>(rast).</varname> Om <varname>nband</"
+"PostgreSQL-algebraisk operation som definieras av <varname>expression</"
+"varname> på indatarastret (<varname>rast</varname>). Om <varname>nband</"
 "varname> inte tillhandahålls antas band 1. Den nya rastern kommer att ha "
 "samma georeferens, bredd och höjd som den ursprungliga rastern men kommer "
 "bara att ha ett band."
@@ -35563,7 +35560,7 @@ msgid ""
 "a band of that pixeltype. If pixeltype is passed NULL, then the new raster "
 "band will have the same pixeltype as the input <varname>rast</varname> band."
 msgstr ""
-"Om <varname>pixeltyp</varname> skickas in kommer det nya rastret att ha ett "
+"Om <varname>pixeltype</varname> skickas in kommer det nya rastret att ha ett "
 "band av den pixeltypen. Om pixeltyp skickas till NULL kommer det nya "
 "rasterbandet att ha samma pixeltyp som det ingående <varname>rasterbandet</"
 "varname>."
@@ -35571,7 +35568,7 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid "Keywords permitted for <varname>expression</varname>"
-msgstr "Nyckelord som är tillåtna för <varname>uttryck</varname>"
+msgstr "Nyckelord som är tillåtna för <varname>expression</varname>"
 
 #. Tag: para
 #, no-c-format
@@ -35616,14 +35613,13 @@ msgid ""
 "<varname>extenttype</varname> parameter."
 msgstr ""
 "Skapar en ny enbandsraster som bildas genom att tillämpa en giltig "
-"PostgreSQL-algebraisk operation på de två banden som definieras av "
-"<varname>uttrycket</varname> på de två inmatningsrasterbanden "
-"<varname>rast1</varname>,<varname>(rast2)</varname>. Om inget "
-"<varname>band1</varname>, <varname>band2</varname> anges antas band 1. Det "
-"resulterande rastret kommer att vara justerat (skala, skevhet och pixelhörn) "
-"på det rutnät som definieras av det första rastret. Det resulterande rastret "
-"kommer att ha den utsträckning som definieras av parametern "
-"<varname>extenttype</varname>."
+"PostgreSQL-algebraisk operation på de två banden som definieras av <varname>"
+"expression</varname> på de två inmatningsrasterbanden <varname>rast1</"
+"varname>,<varname>(rast2)</varname>. Om inget <varname>band1</varname>, "
+"<varname>band2</varname> anges antas band 1. Det resulterande rastret kommer "
+"att vara justerat (skala, skevhet och pixelhörn) på det rutnät som "
+"definieras av det första rastret. Det resulterande rastret kommer att ha den "
+"utsträckning som definieras av parametern <varname>extenttype</varname>."
 
 #. Tag: para
 #, no-c-format
@@ -35728,7 +35724,7 @@ msgid ""
 "Keywords permitted in <varname>expression</varname>, <varname>nodata1expr</"
 "varname> and <varname>nodata2expr</varname>"
 msgstr ""
-"Nyckelord tillåtna i <varname>uttryck</varname>, <varname>nodata1expr</"
+"Nyckelord tillåtna i <varname>expression</varname>, <varname>nodata1expr</"
 "varname> och <varname>nodata2expr</varname>"
 
 #. Tag: para
@@ -35849,11 +35845,10 @@ msgid ""
 "width, and height as the original raster but will only have one band."
 msgstr ""
 "Skapar en ny raster med ett band som bildas genom att tillämpa en giltig "
-"PostgreSQL-algebraisk operation definierad av <varname>uttrycket</varname> "
-"på inmatningsrastern<varname>(rast).</varname> Om inget <varname>band</"
-"varname> anges antas band 1. Den nya rastern kommer att ha samma "
-"georeferens, bredd och höjd som den ursprungliga rastern men kommer bara att "
-"ha ett band."
+"PostgreSQL-algebraisk operation definierad av <varname>expression</varname> "
+"på indatarastret (<varname>rast</varname>). Om inget <varname>band</varname> "
+"anges antas band 1. Den nya rastern kommer att ha samma georeferens, bredd "
+"och höjd som den ursprungliga rastern men kommer bara att ha ett band."
 
 #. Tag: para
 #, no-c-format
@@ -35961,7 +35956,7 @@ msgstr ""
 "Om <varname>pixeltype</varname> skickas in kommer det nya rastret att ha ett "
 "band av den pixeltypen. Om pixeltype skickas till NULL eller ingen pixeltyp "
 "anges, kommer det nya rasterbandet att ha samma pixeltyp som det inmatade "
-"<varname>rast1-bandet</varname>."
+"<varname>rast1</varname>-bandet."
 
 #. Tag: para
 #, no-c-format
@@ -36103,7 +36098,7 @@ msgid ""
 msgstr ""
 "Skapar ett nytt ettbandsraster som bildas genom att tillämpa en giltig "
 "PostgreSQL-funktion som anges av <varname>onerasteruserfunc</varname> på "
-"inmatningsrastret<varname>(rast).</varname> Om inget <varname>band</varname> "
+"indatarastret (<varname>rast</varname>). Om inget <varname>band</varname> "
 "anges antas band 1. Det nya rastret kommer att ha samma georeferens, bredd "
 "och höjd som det ursprungliga rastret men kommer bara att ha ett band."
 
@@ -36130,13 +36125,13 @@ msgid ""
 "parameters to <xref linkend=\"RT_ST_MapAlgebraFct\"/> shall be passed "
 "through to the <varname>userfunction</varname>."
 msgstr ""
-"<varname>Användarfunktionen</varname> kan ta emot två eller tre argument: "
-"ett floatvärde, en valfri heltalsarray och en variadisk textarray. Det "
-"första argumentet är värdet för en enskild rastercell (oberoende av "
-"rasterdatatyp). Det andra argumentet är positionen för den aktuella "
-"bearbetningscellen i formen '{x,y}'. Det tredje argumentet anger att alla "
-"återstående parametrar till <xref linkend=\"RT_ST_MapAlgebraFct\"/> ska "
-"skickas vidare till <varname>användarfunktionen</varname>."
+"<varname>userfunction</varname> kan ta emot två eller tre argument: ett "
+"floatvärde, en valfri heltalsarray och en variadisk textarray. Det första "
+"argumentet är värdet för en enskild rastercell (oberoende av rasterdatatyp). "
+"Det andra argumentet är positionen för den aktuella bearbetningscellen i "
+"formen '{x,y}'. Det tredje argumentet anger att alla återstående parametrar "
+"till <xref linkend=\"RT_ST_MapAlgebraFct\"/> ska skickas vidare till "
+"<varname>userfunction</varname>."
 
 #. Tag: para
 #, no-c-format
@@ -36171,11 +36166,11 @@ msgid ""
 "<varname>userfunction</varname>, and are contained in the <varname>args</"
 "varname> argument."
 msgstr ""
-"Det tredje argumentet till <varname>användarfunktionen</varname> är en "
-"<type>variadisk textmatris</type>. Alla efterföljande textargument i ett "
-"anrop till <xref linkend=\"RT_ST_MapAlgebraFct\"/> skickas vidare till den "
-"angivna <varname>användarfunktionen</varname> och ingår i argumentet "
-"<varname>args</varname>."
+"Det tredje argumentet till <varname>userfunction</varname> är en <type>"
+"variadisk textmatris</type>. Alla efterföljande textargument i ett anrop "
+"till <xref linkend=\"RT_ST_MapAlgebraFct\"/> skickas vidare till den angivna "
+"<varname>userfunction</varname> och ingår i argumentet <varname>args</"
+"varname>."
 
 #. Tag: para
 #, no-c-format
@@ -36184,7 +36179,7 @@ msgid ""
 "required, regardless of whether you choose to pass any arguments to your "
 "user function for processing or not."
 msgstr ""
-"Argumentet <type>text[]</type> till <varname>användarfunktionen</varname> är "
+"Argumentet <type>text[]</type> till <varname>userfunction</varname> är "
 "obligatoriskt, oavsett om du väljer att skicka några argument till din "
 "användarfunktion för bearbetning eller inte."
 
@@ -36261,8 +36256,8 @@ msgid ""
 msgstr ""
 "Om <varname>pixeltype</varname> skickas in kommer det nya rastret att ha ett "
 "band av den pixeltypen. Om pixeltype skickas som NULL eller utelämnas kommer "
-"det nya rasterbandet att ha samma pixeltype som det ingående <varname>rast1-"
-"bandet</varname>."
+"det nya rasterbandet att ha samma pixeltype som det ingående <varname>rast1</"
+"varname>-bandet."
 
 #. Tag: para
 #, no-c-format
@@ -36288,7 +36283,7 @@ msgid ""
 "parameters to <xref linkend=\"RT_ST_MapAlgebraFct2\"/> shall be passed "
 "through to the <varname>tworastuserfunc</varname>."
 msgstr ""
-"<varname>Tworastuserfunc</varname> kan acceptera tre eller fyra argument: "
+"<varname>tworastuserfunc</varname> kan acceptera tre eller fyra argument: "
 "ett värde med dubbel precision, ett värde med dubbel precision, en valfri "
 "heltalsarray och en variadisk textarray. Det första argumentet är värdet för "
 "en enskild rastercell i <varname>rast1</varname> (oavsett rasterdatatyp). "
@@ -36701,10 +36696,10 @@ msgid ""
 "to the <varname>nodatavalue</varname>."
 msgstr ""
 "Skapar ett nytt raster som bildas genom att tillämpa en "
-"omklassificeringsoperation som definieras av matriserna "
-"<varname>inputvalues</varname> och <varname>outputvalues</varname>. "
-"Pixelvärden som finns i input-arrayen mappas till motsvarande värde i output-"
-"arrayen. Alla andra pixelvärden mappas till <varname>nodatavärdet</varname>."
+"omklassificeringsoperation som definieras av matriserna <varname>"
+"inputvalues</varname> och <varname>outputvalues</varname>. Pixelvärden som "
+"finns i input-arrayen mappas till motsvarande värde i output-arrayen. Alla "
+"andra pixelvärden mappas till <varname>nodata</varname>-värdet."
 
 #. Tag: para
 #, no-c-format
@@ -37372,7 +37367,7 @@ msgid ""
 "<varname>altitude</varname> is a value between 0 and 90 degrees where 0 "
 "degrees is at the horizon and 90 degrees is directly overhead."
 msgstr ""
-"<varname>höjden</varname> är ett värde mellan 0 och 90 grader där 0 grader "
+"<varname>altitude</varname> är ett värde mellan 0 och 90 grader där 0 grader "
 "är vid horisonten och 90 grader är rakt ovanför."
 
 #. Tag: para
@@ -40632,11 +40627,11 @@ msgid ""
 "<varname>intersectionMatrixPattern</varname>. Intersection matrix values can "
 "be computed by <xref linkend=\"ST_Relate\"/>."
 msgstr ""
-"Testar om ett <varname>intersectionMatrix-värde</varname> enligt <link "
+"Testar om ett <varname>intersectionMatrix</varname>-värde enligt <link "
 "xlink:href=\"http://en.wikipedia.org/wiki/DE-9IM\">Dimensionally Extended 9-"
-"Intersection Model</link> (DE-9IM) uppfyller ett "
-"<varname>intersectionMatrixPattern</varname>. Värden för "
-"intersektionsmatriser kan beräknas med <xref linkend=\"ST_Relate\"/>."
+"Intersection Model</link> (DE-9IM) uppfyller ett <varname>"
+"intersectionMatrixPattern</varname>. Värden för intersektionsmatriser kan "
+"beräknas med <xref linkend=\"ST_Relate\"/>."
 
 #. Tag: para
 #, no-c-format
@@ -41058,9 +41053,8 @@ msgid ""
 "use <varname>use_spheroid = false</varname> to measure on the sphere."
 msgstr ""
 "För <type>geografi</type>: enheterna är i meter och avståndsmätning sker som "
-"standard med <varname>use_spheroid = true.</varname> För snabbare "
-"utvärdering, <varname>använd use_spheroid = false</varname> för att mäta på "
-"sfären."
+"standard med <varname>use_spheroid = true</varname>. För snabbare "
+"utvärdering, <varname>use_spheroid = false</varname> för att mäta på sfären."
 
 #. Tag: para
 #, no-c-format
@@ -41186,8 +41180,8 @@ msgid ""
 "<varname>radius</varname>."
 msgstr ""
 "Returnerar true om geometrin är en punkt och ligger inom cirkeln med centrum "
-"<varname>center_x</varname><varname>,center_y</varname> och radie "
-"<varname>radius</varname>."
+"<varname>center_x</varname>, <varname>center_y</varname> och radie <varname>"
+"radius</varname>."
 
 #. Tag: para
 #, no-c-format
@@ -43863,10 +43857,10 @@ msgstr ""
 "misslyckas, t.ex. om PROJ.4 inte har byggts med rutnätsförskjutningsfiler "
 "eller om koordinaten inte ligger inom det område för vilket "
 "rutnätsförskjutningen är definierad. Som standard kommer PostGIS att ge ett "
-"felmeddelande om det inte finns någon gridskiftfil, men detta beteende kan "
-"konfigureras per SRID antingen genom att testa olika <varname>to_proj-"
-"värden</varname> för PROJ.4-text eller genom att ändra <varname>proj4text-"
-"värdet</varname> i tabellen <varname>spatial_ref_sys</varname>."
+"felmeddelande om det inte finns någon rutnätsförskjutningsfil, men detta "
+"beteende kan konfigureras per SRID antingen genom att testa olika värden för "
+"<varname>to_proj</varname> i PROJ.4-text eller genom att ändra <varname>"
+"proj4text</varname> i tabellen <varname>spatial_ref_sys</varname>."
 
 #. Tag: para
 #, no-c-format
@@ -44954,8 +44948,8 @@ msgid ""
 msgstr ""
 "<varname>box2d</varname> är en spatial datatyp som används för att "
 "representera den tvådimensionella begränsningsbox som omsluter en geometri "
-"eller en samling geometrier. Aggregatfunktionen <xref linkend=\"ST_Extent\"/"
-"> returnerar t.ex. ett <varname>box2d-objekt</varname>."
+"eller en samling geometrier. Aggregatfunktionen <xref "
+"linkend=\"ST_Extent\"/> returnerar t.ex. ett <varname>box2d</varname>."
 
 #. Tag: para
 #, no-c-format
@@ -45009,7 +45003,7 @@ msgstr ""
 "<varname>box3d</varname> är en spatial datatyp i PostGIS som används för att "
 "representera den tredimensionella begränsningsbox som omsluter en geometri "
 "eller en samling geometrier. Aggregatfunktionen <xref "
-"linkend=\"ST_3DExtent\"/> returnerar till exempel ett <varname>box3d-objekt</"
+"linkend=\"ST_3DExtent\"/> returnerar till exempel ett <varname>box3d</"
 "varname>."
 
 #. Tag: para
@@ -45126,8 +45120,8 @@ msgid ""
 "It is used by the <varname>ST_Dump*</varname> family of functions as an "
 "output type to explode a complex geometry into its constituent parts."
 msgstr ""
-"Den används av <varname>ST_Dump*-familjen</varname> av funktioner som "
-"utdatatyp för att bryta ner en komplex geometri i sina beståndsdelar."
+"Den används av funktionsfamiljen <varname>ST_Dump*</varname> som utdatatyp "
+"för att dela upp en komplex geometri i dess beståndsdelar."
 
 #. Tag: refpurpose
 #, no-c-format
@@ -45270,8 +45264,8 @@ msgid ""
 "Returns a <varname>valid_detail</varname> row stating if a geometry is valid "
 "or if not a reason and a location."
 msgstr ""
-"Returnerar en <varname>valid_detail-rad</varname> som anger om en geometri "
-"är giltig eller om den inte är det, en orsak och en plats."
+"Returnerar en <varname>valid_detail</varname> som anger om en geometri är "
+"giltig eller om den inte är det, en orsak och en plats."
 
 #. Tag: para
 #, no-c-format
@@ -45281,10 +45275,10 @@ msgid ""
 "(<varname>reason</varname>) stating a reason why it is invalid and a "
 "geometry (<varname>location</varname>) pointing out where it is invalid."
 msgstr ""
-"Returnerar en <varname>valid_detail-rad</varname> som innehåller en boolean "
-"(<varname>valid)</varname> som anger om en geometri är giltig, en varchar "
-"(<varname>reason)</varname> som anger varför den är ogiltig och en "
-"geometri<varname>(location)</varname> som pekar ut var den är ogiltig."
+"Returnerar en rad av typen <varname>valid_detail</varname> med ett booleskt "
+"värde (<varname>valid</varname>) som anger om geometrin är giltig, en "
+"varchar (<varname>reason</varname>) som anger varför den är ogiltig och en "
+"geometri (<varname>location</varname>) som anger var den är ogiltig."
 
 #. Tag: para
 #, no-c-format
@@ -45374,7 +45368,7 @@ msgid ""
 "Allowed <varname>flags</varname> are documented in <xref "
 "linkend=\"ST_IsValidDetail\"/>."
 msgstr ""
-"Tillåtna <varname>flaggor</varname> finns dokumenterade i <xref "
+"Tillåtna <varname>flags</varname> finns dokumenterade i <xref "
 "linkend=\"ST_IsValidDetail\"/>."
 
 #. Tag: para
@@ -47758,22 +47752,22 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid "POINT(0 0)"
-msgstr "PUNKT(0 0)"
+msgstr "POINT(0 0)"
 
 #. Tag: para
 #, no-c-format
 msgid "POINT Z (0 0 0)"
-msgstr "PUNKT Z (0 0 0)"
+msgstr "POINT Z (0 0 0)"
 
 #. Tag: para
 #, no-c-format
 msgid "POINT ZM (0 0 0 0)"
-msgstr "PUNKT ZM (0 0 0 0)"
+msgstr "POINT ZM (0 0 0 0)"
 
 #. Tag: para
 #, no-c-format
 msgid "POINT EMPTY"
-msgstr "PUNKT EMPTY"
+msgstr "POINT EMPTY"
 
 #. Tag: para
 #, no-c-format
@@ -47861,7 +47855,7 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid "WKT: POINT(1 1)"
-msgstr "WKT: PUNKT(1 1)"
+msgstr "WKT: POINT(1 1)"
 
 #. Tag: para
 #, no-c-format
@@ -48053,12 +48047,12 @@ msgstr "För 3DZ-geometrier utelämnas Z-kvalificeraren:"
 #. Tag: para
 #, no-c-format
 msgid "OGC: POINT Z (1 2 3)"
-msgstr "OGC: PUNKT Z (1 2 3)"
+msgstr "OGC: POINT Z (1 2 3)"
 
 #. Tag: para
 #, no-c-format
 msgid "EWKT: POINT (1 2 3)"
-msgstr "EWKT: PUNKT (1 2 3)"
+msgstr "EWKT: POINT (1 2 3)"
 
 #. Tag: para
 #, no-c-format
@@ -48068,7 +48062,7 @@ msgstr "För 3DM-geometrier inkluderas M-kvalificeraren:"
 #. Tag: para
 #, no-c-format
 msgid "OGC: POINT M (1 2 3)"
-msgstr "OGC: PUNKT M (1 2 3)"
+msgstr "OGC: POINT M (1 2 3)"
 
 #. Tag: para
 #, no-c-format
@@ -48083,12 +48077,12 @@ msgstr "För 4D-geometrier utelämnas ZM-kvalificeraren:"
 #. Tag: para
 #, no-c-format
 msgid "OGC: POINT ZM (1 2 3 4)"
-msgstr "OGC: PUNKT ZM (1 2 3 4)"
+msgstr "OGC: POINT ZM (1 2 3 4)"
 
 #. Tag: para
 #, no-c-format
 msgid "EWKT: POINT (1 2 3 4)"
-msgstr "EWKT: PUNKT (1 2 3 4)"
+msgstr "EWKT: POINT (1 2 3 4)"
 
 #. Tag: para
 #, no-c-format
@@ -48107,12 +48101,12 @@ msgstr "POINT ZM (1 1)"
 #. Tag: para
 #, no-c-format
 msgid "POINT ZM (1 1 1)"
-msgstr "PUNKT ZM (1 1 1)"
+msgstr "POINT ZM (1 1 1)"
 
 #. Tag: para
 #, no-c-format
 msgid "POINT (1 1 1 1)"
-msgstr "PUNKT (1 1 1 1 1)"
+msgstr "POINT (1 1 1 1)"
 
 #. Tag: para
 #, no-c-format
@@ -48135,7 +48129,7 @@ msgstr "Exempel på EWKT-textrepresentation av spatiala objekt är:"
 #. Tag: para
 #, no-c-format
 msgid "POINT(0 0 0) -- XYZ"
-msgstr "PUNKT(0 0 0) -- XYZ"
+msgstr "POINT(0 0 0) -- XYZ"
 
 #. Tag: para
 #, no-c-format
@@ -48150,7 +48144,7 @@ msgstr "POINTM(0 0 0) -- XYM"
 #. Tag: para
 #, no-c-format
 msgid "POINT(0 0 0 0) -- XYZM"
-msgstr "PUNKT(0 0 0 0) -- XYZM"
+msgstr "POINT(0 0 0 0) -- XYZM"
 
 #. Tag: para
 #, no-c-format
@@ -48181,7 +48175,7 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid "GEOMETRYCOLLECTIONM( POINTM(2 3 9), LINESTRINGM(2 3 4, 3 4 5) )"
-msgstr "GEOMETRYCOLLECTIONM( PUNKTM(2 3 9), LINESTRINGM(2 3 4, 3 4 5) )"
+msgstr "GEOMETRYCOLLECTIONM( POINTM(2 3 9), LINESTRINGM(2 3 4, 3 4 5) )"
 
 #. Tag: para
 #, no-c-format
@@ -51916,10 +51910,10 @@ msgid ""
 "raster table. It is capable of loading folders of raster files as well as "
 "creating overviews of rasters."
 msgstr ""
-"<varname>Raster2pgsql</varname> är en körbar rasterläsa inre som läsa inr "
-"GDAL-stödda rasterformat till SQL som lämpar sig för laddning i en PostGIS-"
-"rastertabell. Den kan läsa in mappar med rasterfiler samt skapa översikter "
-"över raster."
+"<varname>raster2pgsql</varname> är ett inläsningsprogram för raster som "
+"omvandlar rasterformat som stöds av GDAL till SQL som kan läsas in i en "
+"PostGIS-rastertabell. Det kan läsa in mappar med rasterfiler och skapa "
+"översikter över raster."
 
 #. Tag: para
 #, no-c-format
@@ -51934,8 +51928,7 @@ msgstr ""
 "kompilerar ditt eget GDAL-bibliotek), kommer de rastertyper som stöds av den "
 "körbara filen att vara desamma som de som kompileras i GDAL-"
 "beroendebiblioteket. För att få en lista över rastertyper som just din "
-"<varname>raster2pgsql</varname> stöder, använd <varname>-G-omkopplaren</"
-"varname>."
+"<varname>raster2pgsql</varname> stöder, använd <varname>-G</varname>."
 
 #. Tag: para
 #, no-c-format
@@ -52555,11 +52548,11 @@ msgid ""
 "pairs."
 msgstr ""
 "För icke-publika raster kan du behöva ange åtkomstnycklar för att läsa från "
-"molnrastern. Samma nycklar som du använde för att skriva "
-"<varname>raster2pgsql-anropet</varname> kan ställas in för användning i "
-"databasen med <xref linkend=\"postgis_gdal_vsi_options\"/> -konfigurationen. "
-"Observera att flera alternativ kan ställas in genom att mellanslag separerar "
-"<varname>nyckel=värde-paren</varname>."
+"molnrastern. Samma nycklar som du använde för att skriva <varname>"
+"raster2pgsql</varname>-anropet kan ställas in för användning i databasen med "
+"<xref linkend=\"postgis_gdal_vsi_options\"/> -konfigurationen. Observera att "
+"flera alternativ kan ställas in genom att mellanslag separerar <varname>"
+"key=value</varname>-paren."
 
 #. Tag: para
 #, no-c-format
@@ -52948,12 +52941,12 @@ msgid ""
 "you restore one raster table from a backup of another database. The "
 "following columns exist in the <varname>raster_columns</varname> catalog."
 msgstr ""
-"<varname>Raster_columns</varname> är en katalog över alla kolumner i "
+"<varname>raster_columns</varname> är en katalog över alla kolumner i "
 "rastertabeller i databasen som är av typen raster. Det är en vy som "
 "utnyttjar begränsningarna i tabellerna så att informationen alltid är "
 "konsekvent även om du återställer en rastertabell från en säkerhetskopia av "
-"en annan databas. Följande kolumner finns i katalogen "
-"<varname>raster_columns</varname>."
+"en annan databas. Följande kolumner finns i katalogen <varname>"
+"raster_columns</varname>."
 
 #. Tag: para
 #, no-c-format
@@ -52967,9 +52960,8 @@ msgstr ""
 "Om du inte skapade dina tabeller med inläsningsprogrammet eller glömde att "
 "ange flaggan <varname>-C</varname> under inläsningen kan du genomdriva "
 "begränsningarna i efterhand med hjälp av <xref "
-"linkend=\"RT_AddRasterConstraints\"/> så att <varname>raster_columns-"
-"katalogen</varname> registrerar den gemensamma informationen om dina "
-"rasterplattor."
+"linkend=\"RT_AddRasterConstraints\"/> så att <varname>raster_columns</"
+"varname> registrerar den gemensamma informationen om dina rasterplattor."
 
 #. Tag: para
 #, no-c-format
@@ -52992,7 +52984,7 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid "<varname>r_table_name</varname> raster table"
-msgstr "<varname>r_table_namn</varname> rastertabell"
+msgstr "<varname>r_table_name</varname> rastertabell"
 
 #. Tag: para
 #, no-c-format
@@ -53042,7 +53034,7 @@ msgid ""
 msgstr ""
 "<varname>scale_y</varname> Skalningen mellan geometriska rumskoordinater och "
 "pixel. Detta är endast tillgängligt om alla tiles i rasterkolumnen har samma "
-"<varname>scale_y</varname> och <varname>scale_y-begränsningen</varname> "
+"<varname>scale_y</varname> och <varname>scale_y</varname>-begränsningen "
 "tillämpas. Se <xref linkend=\"RT_ST_ScaleY\"/> för mer information."
 
 #. Tag: para
@@ -53118,11 +53110,10 @@ msgid ""
 "linkend=\"RT_ST_BandNoDataValue\"/>."
 msgstr ""
 "<varname>nodata_values</varname> En matris med tal med dubbel precision som "
-"anger <varname>nodata_värdet</varname> för varje band. Du kommer att ha "
-"samma antal element i den här matrisen som du har antal band. Dessa siffror "
-"definierar pixelvärdet för varje band som bör ignoreras för de flesta "
-"operationer. Detta är liknande information som tillhandahålls av <xref "
-"linkend=\"RT_ST_BandNoDataValue\"/>."
+"anger <varname>nodata_value</varname> för varje band. Matrisen har lika "
+"många element som rastret har band. Talen anger det pixelvärde för varje "
+"band som ska ignoreras vid de flesta operationer. Liknande information ges "
+"av <xref linkend=\"RT_ST_BandNoDataValue\"/>."
 
 #. Tag: para
 #, no-c-format
@@ -53185,8 +53176,8 @@ msgstr ""
 "<varname>raster_overviews</varname> eftersom de är rastertabeller i sig "
 "själva men också har ett särskilt syfte, nämligen att vara en karikatyr med "
 "lägre upplösning av en tabell med högre upplösning. Dessa genereras "
-"tillsammans med huvudrastertabellen när du använder <varname>-l-omkopplaren</"
-"varname> i rasterladdningen eller kan genereras manuellt med <xref "
+"tillsammans med huvudrastertabellen när du använder <varname>-l</varname> i "
+"rasterladdningen eller kan genereras manuellt med <xref "
 "linkend=\"RT_AddOverviewConstraints\"/>."
 
 #. Tag: para
@@ -53338,17 +53329,17 @@ msgstr ""
 "översiktstabellen. Ju högre siffra desto lägre upplösning på tabellen. "
 "raster2pgsql kommer, om den får en mapp med bilder, att beräkna översikten "
 "för varje bildfil och läsa in den separat. Nivå 1 antas alltid vara "
-"originalfilen. Nivå 2 är att varje platta representerar 4 av originalet. Så "
-"om du till exempel har en mapp med bildfiler på 5000x5000 pixlar som du valt "
-"att dela upp i 125x125, kommer din bastabell för varje bildfil att ha "
-"(5000*5000)/(125*125) poster = 1600, din (l=2) <varname>o_2-tabell</varname> "
-"kommer att ha tak(1600/Power(2,2)) = 400 rader, din (l=3) <varname>o_3</"
-"varname> kommer att ha tak(1600/Power(2,3)) = 200 rader. Om dina pixlar inte "
-"är delbara med storleken på dina brickor kommer du att få några skrotbrickor "
-"(brickor som inte är helt fyllda). Observera att varje översiktsplatta som "
-"genereras av raster2pgsql har samma antal pixlar som sin förälder, men har "
-"en lägre upplösning där varje pixel i den representerar "
-"(Power(2,overview_factor) pixlar av originalet)."
+"originalfilen. Nivå 2 är att varje ruta representerar fyra rutor i "
+"originalet. Så om du till exempel har en mapp med bildfiler på 5000x5000 "
+"pixlar som du valt att dela upp i 125x125, kommer din bastabell för varje "
+"bildfil att ha (5000*5000)/(125*125) poster = 1600, din (l=2) <varname>o_2</"
+"varname> kommer att ha tak(1600/Power(2,2)) = 400 rader, din (l=3) <varname>"
+"o_3</varname> kommer att ha tak(1600/Power(2,3)) = 200 rader. Om dina pixlar "
+"inte är delbara med storleken på dina brickor kommer du att få några "
+"ofullständiga rutor (rutor som inte är helt fyllda). Observera att varje "
+"översiktsplatta som genereras av raster2pgsql har samma antal pixlar som "
+"ursprungsrutan, men har en lägre upplösning där varje pixel i den "
+"representerar (Power(2,overview_factor) pixlar av originalet)."
 
 #. Tag: title
 #, no-c-format
