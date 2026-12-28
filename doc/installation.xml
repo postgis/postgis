@@ -236,8 +236,7 @@ sh autogen.sh
 
     <listitem>
     <para>
-      GDAL, version 2.4 or higher, is required for raster support.
-      GDAL 3+ is preferred.
+      GDAL, version 3.5 or higher, is required for raster support.
       <link xlink:href="https://gdal.org/download.html">https://gdal.org/download.html</link>.
     </para>
     </listitem>
