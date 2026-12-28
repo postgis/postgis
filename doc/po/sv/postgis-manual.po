@@ -5,7 +5,7 @@ msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
 "POT-Creation-Date: 2026-10-17 07:16+0000\n"
-"PO-Revision-Date: 2026-12-28 21:05+0000\n"
+"PO-Revision-Date: 2026-12-28 21:31+0000\n"
 "Last-Translator: Daniel Nylander <daniel@danielnylander.se>\n"
 "Language-Team: Swedish <https://weblate.osgeo.org/projects/postgis/postgis-"
 "manual/sv/>\n"
@@ -46023,7 +46023,7 @@ msgstr ""
 #. Tag: title
 #, no-c-format
 msgid "Release Notes"
-msgstr "Anteckningar för release"
+msgstr "Versionsinformation"
 
 #. Tag: title
 #, no-c-format
@@ -47540,7 +47540,7 @@ msgstr ""
 #. Tag: title
 #, no-c-format
 msgid "GeometryCollection"
-msgstr "GeometriSamling"
+msgstr "GeometryCollection"
 
 #. Tag: para
 #, no-c-format
