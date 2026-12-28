@@ -5,7 +5,7 @@ msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
 "POT-Creation-Date: 2026-10-17 07:16+0000\n"
-"PO-Revision-Date: 2026-12-28 23:15+0000\n"
+"PO-Revision-Date: 2026-12-29 00:39+0000\n"
 "Last-Translator: Daniel Nylander <daniel@danielnylander.se>\n"
 "Language-Team: Swedish <https://weblate.osgeo.org/projects/postgis/postgis-"
 "manual/sv/>\n"
@@ -3035,8 +3035,10 @@ msgid ""
 "identifiers forming it up (negative identifies mean the edge goes in the "
 "opposite direction of the input linestring)."
 msgstr ""
-"Lägger till en linjesträng i en befintlig topologi med hjälp av en tolerans "
-"och delar vid behov befintliga kanter eller ytor."
+"Lägger till en linjesträng i en befintlig topologi och returnerar en mängd "
+"kantidentifierare med tecken som tillsammans bildar linjesträngen. En "
+"negativ identifierare betyder att kanten går i motsatt riktning mot "
+"indatalinjesträngen."
 
 #. Tag: para
 #, no-c-format
@@ -3892,8 +3894,7 @@ msgstr ""
 #, no-c-format
 msgid ""
 "If <varname>apoint</varname> doesn't intersect an edge, returns 0 (zero)."
-msgstr ""
-"Om <varname>en punkt</varname> inte korsar en kant returneras 0 (noll)."
+msgstr "Om <varname>apoint</varname> inte korsar en kant returneras 0 (noll)."
 
 #. Tag: para
 #, no-c-format
@@ -4041,7 +4042,7 @@ msgstr ""
 #, no-c-format
 msgid ""
 "If <varname>apoint</varname> doesn't intersect a node, returns 0 (zero)."
-msgstr "Om <varname>en punkt</varname> inte korsar en nod returneras 0 (noll)."
+msgstr "Om <varname>apoint</varname> inte korsar en nod returneras 0 (noll)."
 
 #. Tag: para
 #, no-c-format
@@ -4479,8 +4480,11 @@ msgid ""
 "linestring geometry and returns the edgeid of the new or existing record. "
 "The newly added edge has \"universe\" face on both sides and links to itself."
 msgstr ""
-"Lägger till en kant i kanttabellen och tillhörande noder i nodtabellen i det "
-"angivna <varname>toponame</varname> med hjälp av den angivna geometrin."
+"Lägger till en kant i kanttabellen och tillhörande noder i nodtabellen för "
+"det angivna schemat <varname>toponame</varname> med hjälp av den angivna "
+"linjesträngsgeometrin. Returnerar kant-id för den nya eller befintliga "
+"posten. Den nytillagda kanten har en ”universe”-yta på båda sidor och länkar "
+"till sig själv."
 
 #. Tag: para
 #, no-c-format
@@ -7282,7 +7286,7 @@ msgid ""
 "These projects have their own release cycles, installation instructions, and "
 "documentation; installing the core extension does not install them."
 msgstr ""
-"Den här handboken omfattar huvuddistrobutionen <literal>postgis/postgis</"
+"Den här handboken omfattar huvuddistributionen <literal>postgis/postgis</"
 "literal>. Den officiella <link xlink:href=\"https://gitea.osgeo.org/postgis/"
 "\">PostGIS-källkodsorganisationen</link> är även värd för eller speglar "
 "kompletterande projekt. Projekten har egna utgåvecykler, "
@@ -7974,7 +7978,7 @@ msgid ""
 "<code>average</code>."
 msgstr ""
 "Funktionerna nedan är spatiala aggregatfunktioner som används på samma sätt "
-"som SQL-aggregatfunktioner <code>som summa</code> och <code>genomsnitt</"
+"som SQL-aggregatfunktioner, till exempel <code>sum</code> och <code>average</"
 "code>."
 
 #. Tag: title
@@ -14228,9 +14232,9 @@ msgid ""
 msgstr ""
 "Villkoren tillåter att en giltig täckning innehåller hål (mellanrum mellan "
 "polygoner), så länge som de omgivande polygonerna är kantmatchade. Mycket "
-"smala luckor är dock ofta inte önskvärda. Om <parameter>toleransparametern</"
-"parameter> anges med ett avstånd som inte är noll, kommer kanter som bildar "
-"smalare luckor också att returneras som ogiltiga."
+"smala luckor är dock ofta inte önskvärda. Om <parameter>tolerance</"
+"parameter>-parametern anges med ett avstånd som inte är noll, kommer kanter "
+"som bildar smalare luckor också att returneras som ogiltiga."
 
 #. Tag: para
 #, no-c-format
@@ -15014,7 +15018,7 @@ msgid ""
 "<parameter>point</parameter>."
 msgstr ""
 "Ändrar start-/slutpunkten för en sluten LineString till den angivna "
-"<parameter>toppunkten</parameter>."
+"toppunkten <parameter>point</parameter>."
 
 #. Tag: para
 #, no-c-format
@@ -18090,9 +18094,9 @@ msgid ""
 "This is an alternate name for ST_WKBToSQL."
 msgstr ""
 "Funktionen <varname>ST_GeomFromWKB</varname> tar en välkänd binär "
-"representation av en geometri och ett<varname>SRID</varname>(Spatial "
-"Reference System ID) och skapar en instans av lämplig geometrityp. Denna "
-"funktion spelar samma roll som Geometry Factory i SQL. Detta är ett "
+"representation av en geometri och ett <varname>SRID</varname> (identifierare "
+"för rumsligt referenssystem) och skapar en instans av lämplig geometrityp. "
+"Denna funktion spelar samma roll som Geometry Factory i SQL. Detta är ett "
 "alternativt namn för ST_WKBToSQL."
 
 #. Tag: para
@@ -18399,7 +18403,7 @@ msgid ""
 "ST_GeomFromGML works only for GML Geometry fragments. It throws an error if "
 "you try to use it on a whole GML document."
 msgstr ""
-"ST_GeomFromGML fungerar endast för GML Geometry-fragment. Den ger ett "
+"ST_GeomFromGML fungerar endast för GML-geometrifragment. Den ger ett "
 "felmeddelande om du försöker använda den på ett helt GML-dokument."
 
 #. Tag: para
@@ -18514,7 +18518,7 @@ msgid ""
 "ST_GeomFromGeoJSON works only for JSON Geometry fragments. It throws an "
 "error if you try to use it on a whole JSON document."
 msgstr ""
-"ST_GeomFromGeoJSON fungerar endast för JSON Geometry-fragment. Den ger ett "
+"ST_GeomFromGeoJSON fungerar endast för JSON-geometrifragment. Den ger ett "
 "felmeddelande om du försöker använda den på ett helt JSON-dokument."
 
 #. Tag: para
@@ -18583,7 +18587,7 @@ msgid ""
 "ST_GeomFromKML works only for KML Geometry fragments. It throws an error if "
 "you try to use it on a whole KML document."
 msgstr ""
-"ST_GeomFromKML fungerar endast för KML Geometry-fragment. Den ger ett "
+"ST_GeomFromKML fungerar endast för KML-geometrifragment. Den ger ett "
 "felmeddelande om du försöker använda den på ett helt KML-dokument."
 
 #. Tag: para
@@ -23465,7 +23469,7 @@ msgstr ""
 #. Tag: para
 #, no-c-format
 msgid "<varname>row</varname> row data with at least a geometry column."
-msgstr "<varname>rad</varname> raddata med minst en geometrikolumn."
+msgstr "<varname>row</varname> Raddata med minst en geometrikolumn."
 
 #. Tag: para
 #, no-c-format
@@ -25779,7 +25783,7 @@ msgid ""
 "ST_Intersection(A,B)</code>. It is called a symmetric difference because "
 "<code>ST_SymDifference(A,B) = ST_SymDifference(B,A)</code>."
 msgstr ""
-"Returnerar en geometri som representerar de delar av geonetrierna A och B "
+"Returnerar en geometri som representerar de delar av geometrierna A och B "
 "som inte skär varandra. Detta är likvärdigt med <code>ST_Union(A,B) - "
 "ST_Intersection(A,B)</code>. Det kallas en symmetrisk differens eftersom "
 "<code>ST_SymDifference(A,B) = ST_SymDifference(B,A)</code>."
@@ -26550,17 +26554,17 @@ msgid ""
 "supplied, they are converted to linestring with CurveToLine first, then same "
 "than for <varname>LINESTRING</varname>"
 msgstr ""
-"Beräknar en punkt som är den geometriska tyngdpunkten för en geometri. "
-"För<varname>[MULTI</varname><varname>]POINTs</varname>är centroiden det "
-"aritmetiska medelvärdet av de inmatade koordinaterna. För [<varname>MULTI</"
-"varname><varname>]LINESTRINGs</varname>beräknas centroiden med hjälp av den "
-"viktade längden för varje linjesegment. För [<varname>MULTI</"
-"varname><varname>]POLYGONER</varname>beräknas centroiden i termer av area. "
-"Om en tom geometri anges, returneras en tom <varname>GEOMETRYCOLLECTION</"
-"varname>. Om <varname>NULL</varname> anges, returneras <varname>NULL</"
-"varname>. Om <varname>CIRCULARSTRING</varname> eller <varname>COMPOUNDCURVE</"
-"varname> anges konverteras de till linestring med CurveToLine först, sedan "
-"på samma sätt som för <varname>LINESTRING</varname>"
+"Beräknar en punkt som är geometrins tyngdpunkt. För [<varname>MULTI</varname>"
+"]<varname>POINT</varname> beräknas centroiden som det aritmetiska "
+"medelvärdet av indatakoordinaterna. För [<varname>MULTI</varname>]<varname>"
+"LINESTRING</varname> beräknas centroiden med hjälp av varje linjesegments "
+"viktade längd. För [<varname>MULTI</varname>]<varname>POLYGON</varname> "
+"beräknas centroiden utifrån arean. Om en tom geometri anges returneras en "
+"tom <varname>GEOMETRYCOLLECTION</varname>. Om <varname>NULL</varname> anges "
+"returneras <varname>NULL</varname>. Om <varname>CIRCULARSTRING</varname> "
+"eller <varname>COMPOUNDCURVE</varname> anges konverteras de först till en "
+"linestring med CurveToLine. Därefter behandlas de som <varname>LINESTRING</"
+"varname>."
 
 #. Tag: para
 #, no-c-format
@@ -27238,7 +27242,7 @@ msgid ""
 "1996."
 msgstr ""
 "Generera 12 punkter inuti en buffrad LineString med det deterministiska "
-"fröet 1996."
+"slumptalsfröet 1996."
 
 #. Tag: para
 #, no-c-format
@@ -34797,7 +34801,7 @@ msgid ""
 "<varname>fire</varname> for a four 8BUI (RGBA) band raster with colors going "
 "from black to red to pale yellow."
 msgstr ""
-"<varname>brand</varname> för ett raster med fyra 8BUI (RGBA)-band med färger "
+"<varname>fire</varname> för ett raster med fyra 8BUI (RGBA)-band med färger "
 "från svart till rött till ljusgult."
 
 #. Tag: para
@@ -35063,13 +35067,13 @@ msgid ""
 "words, any pixel intersecting with a nodata value pixel becomes a nodata "
 "value pixel in the result."
 msgstr ""
-"Det resulterande rastrets utsträckning motsvarar den geometriska "
-"skärningspunkten mellan de två rasterutsträckningarna. Det resulterande "
-"rastret innehåller \"BAND1\", \"BAND2\" eller \"BOTH\" band, enligt vad som "
-"skickas som <varname>returbandparameter</varname>. Nodatavärdesområden som "
-"finns i något band resulterar i nodatavärdesområden i alla band i "
-"resultatet. Med andra ord blir varje pixel som korsas av en "
-"nodatavärdespixel en nodatavärdespixel i resultatet."
+"Det resulterande rastrets utsträckning motsvarar det geometriska snittet av "
+"de två rasterutsträckningarna. Det resulterande rastret innehåller band av "
+"typen \"BAND1\", \"BAND2\" eller \"BOTH\", enligt vad som skickas som "
+"<varname>returnband</varname>-parametern. Nodatavärdesområden som finns i "
+"något band resulterar i nodatavärdesområden i alla band i resultatet. Med "
+"andra ord blir varje pixel som korsas av en nodatavärdespixel en "
+"nodatavärdespixel i resultatet."
 
 #. Tag: para
 #, no-c-format
@@ -36590,9 +36594,9 @@ msgid ""
 msgstr ""
 "Skapar ett nytt raster som bildas genom att tillämpa en "
 "omklassificeringsoperation som definieras av <varname>reclassexpr</varname> "
-"på indatarastret<varname>(rast).</varname> Se <xref linkend=\"reclassarg\"/> "
-"för en beskrivning av omklassificeringsuttryck. Om inget <varname>band</"
-"varname> anges antas band 1."
+"på indatarastret (<varname>rast</varname>). Se <xref "
+"linkend=\"reclassarg\"/> för en beskrivning av omklassificeringsuttryck. Om "
+"inget <varname>band</varname> anges antas band 1."
 
 #. Tag: para
 #, no-c-format
@@ -37351,7 +37355,7 @@ msgid ""
 "<varname>azimuth</varname> is a value between 0 and 360 degrees measured "
 "clockwise from North."
 msgstr ""
-"<varname>azimut</varname> är ett värde mellan 0 och 360 grader mätt medurs "
+"<varname>azimuth</varname> är ett värde mellan 0 och 360 grader mätt medurs "
 "från norr."
 
 #. Tag: para
@@ -39473,7 +39477,7 @@ msgid ""
 "Returns <varname>true</varname> if every point of B lies in the interior of "
 "A (or equivalently, no point of B lies in the the boundary or exterior of A)."
 msgstr ""
-"Returnerar <varname>sant</varname> om varje punkt i B ligger i A:s inre "
+"Returnerar <varname>true</varname> om varje punkt i B ligger i A:s inre "
 "(eller motsvarande, ingen punkt i B ligger i A:s gräns eller yttre)."
 
 #. Tag: para
@@ -39790,7 +39794,7 @@ msgid ""
 "the result is <varname>false</varname> for Point/Point and Area/Area "
 "situations"
 msgstr ""
-"resultatet är <varname>falskt</varname> för Point/Point- och Area/Area-"
+"resultatet är <varname>false</varname> för Point/Point- och Area/Area-"
 "situationer"
 
 #. Tag: para
@@ -39886,7 +39890,7 @@ msgid ""
 "Returns <varname>true</varname> if two geometries are disjoint. Geometries "
 "are disjoint if they have no point in common."
 msgstr ""
-"Returnerar <varname>sant</varname> om två geometrier är disjunkta. "
+"Returnerar <varname>true</varname> om två geometrier är disjunkta. "
 "Geometrier är disjunkta om de inte har någon gemensam punkt."
 
 #. Tag: para
@@ -39947,7 +39951,7 @@ msgid ""
 "ST_OrderingEquals is a little more stringent than simply verifying order of "
 "points are the same)."
 msgstr ""
-"Returnerar <varname>sant</varname> om de givna geometrierna är \"topologiskt "
+"Returnerar <varname>true</varname> om de givna geometrierna är \"topologiskt "
 "lika\". Använd detta för ett \"bättre\" svar än \"=\". Topologisk likhet "
 "innebär att geometrierna har samma dimension och att deras "
 "punktuppsättningar upptar samma utrymme. Detta innebär att ordningen på "
@@ -40659,11 +40663,11 @@ msgid ""
 "relationship is always <varname>FALSE</varname>, since points do not have a "
 "boundary."
 msgstr ""
-"Returnerar <varname>TRUE</varname> om A och B skär varandra, men deras "
-"interiörer inte skär varandra. På motsvarande sätt har A och B minst en "
-"gemensam punkt och de gemensamma punkterna ligger inom minst en gräns. För "
-"Point/Point-indata är relationen alltid <varname>FALSK</varname>, eftersom "
-"punkter inte har någon gräns."
+"Returnerar <varname>TRUE</varname> om A och B skär varandra, men deras inre "
+"inte skär varandra. På motsvarande sätt har A och B minst en gemensam punkt "
+"och de gemensamma punkterna ligger inom minst en gräns. För Point/Point-"
+"indata är relationen alltid <varname>FALSE</varname>, eftersom punkter inte "
+"har någon gräns."
 
 #. Tag: para
 #, no-c-format
@@ -41770,7 +41774,7 @@ msgid ""
 "produce more concave results. Alpha values greater than some data-dependent "
 "value produce the convex hull of the input."
 msgstr ""
-"\"Passningsgraden\" styrs av <varname>alfaparametern</varname>, som kan ha "
+"\"Passningsgraden\" styrs av <varname>alpha</varname>-parametern, som kan ha "
 "värden från 0 till oändligt. Mindre alfavärden ger mer konkava resultat. "
 "Alphavärden som är större än ett visst databeroende värde ger ett konvext "
 "skrov av indata."
@@ -42829,8 +42833,8 @@ msgid ""
 "(default) 1: Flat buffer 2: Square buffer"
 msgstr ""
 "Genererar en 3D-buffert runt indatageometrin <parameter>geom</parameter> med "
-"en angiven <parameter>radie</parameter>. Bufferten konstrueras i 3D-rymd och "
-"skapar en volymetrisk representation av geometrins omgivning. Parametern "
+"en angiven <parameter>radius</parameter>. Bufferten konstrueras i 3D-rymd "
+"och skapar en volymetrisk representation av geometrins omgivning. Parametern "
 "<parameter>segments</parameter> definierar antalet segment som används för "
 "att approximera de krökta delarna av bufferten, med ett minimivärde på 4 "
 "segment. Parametern <parameter>buffer_type</parameter> anger vilken typ av "
@@ -42885,10 +42889,10 @@ msgid ""
 "in 2D space; Z coordinates are not modified. Positive angles rotate the "
 "geometry counter-clockwise."
 msgstr ""
-"Roterar indatageometrin <parameter>geom</parameter> med "
-"<parameter>vinkelradianer</parameter> runt ursprungspunkten (0,0). "
-"Rotationen utförs i 2D-rymden; Z-koordinaterna ändras inte. Positiva vinklar "
-"roterar geometrin moturs."
+"Roterar indatageometrin <parameter>geom</parameter> med <parameter>angle</"
+"parameter> radianer runt ursprungspunkten (0,0). Rotationen utförs i 2D-"
+"rymden; Z-koordinaterna ändras inte. Positiva vinklar roterar geometrin "
+"moturs."
 
 #. Tag: para
 #, no-c-format
@@ -42932,10 +42936,10 @@ msgid ""
 "parameter>, <parameter>ay</parameter>, <parameter>az</parameter>) passing "
 "through the origin (0,0,0)."
 msgstr ""
-"Roterar indatageometrin <parameter>geom</parameter> med "
-"<parameter>vinkelradianer</parameter> runt en axel som definieras av "
-"vektorn<parameter>(ax,</parameter> <parameter>ay</parameter>, <parameter>az</"
-"parameter>) som passerar genom origo (0,0,0)."
+"Roterar indatageometrin <parameter>geom</parameter> med <parameter>angle</"
+"parameter> radianer runt en axel som definieras av vektorn (<parameter>ax</"
+"parameter>, <parameter>ay</parameter>, <parameter>az</parameter>) som "
+"passerar genom origo (0,0,0)."
 
 #. Tag: para
 #, no-c-format
@@ -42953,8 +42957,8 @@ msgid ""
 "Rotates the input geometry <parameter>geom</parameter> by <parameter>angle</"
 "parameter> radians around the X-axis."
 msgstr ""
-"Roterar indatageometrin <parameter>geom</parameter> med "
-"<parameter>vinkelradianer</parameter> runt X-axeln."
+"Roterar indatageometrin <parameter>geom</parameter> med <parameter>angle</"
+"parameter> radianer runt X-axeln."
 
 #. Tag: para
 #, no-c-format
@@ -42972,8 +42976,8 @@ msgid ""
 "Rotates the input geometry <parameter>geom</parameter> by <parameter>angle</"
 "parameter> radians around the Y-axis passing."
 msgstr ""
-"Roterar indatageometrin <parameter>geom</parameter> med "
-"<parameter>vinkelradianer</parameter> runt Y-axeln passerar."
+"Roterar indatageometrin <parameter>geom</parameter> med <parameter>angle</"
+"parameter> radianer runt Y-axeln."
 
 #. Tag: refpurpose
 #, no-c-format
@@ -42986,8 +42990,8 @@ msgid ""
 "Rotates the input geometry <parameter>geom</parameter> by <parameter>angle</"
 "parameter> radians around the Z-axis."
 msgstr ""
-"Roterar indatageometrin <parameter>geom</parameter> med "
-"<parameter>vinkelradianer</parameter> runt Z-axeln."
+"Roterar indatageometrin <parameter>geom</parameter> med <parameter>angle</"
+"parameter> radianer runt Z-axeln."
 
 #. Tag: para
 #, no-c-format
@@ -43007,8 +43011,8 @@ msgid ""
 "is performed relative to the origin point (0,0,0)."
 msgstr ""
 "Skalar inmatningsgeometrin <parameter>geom</parameter> med en enhetlig "
-"<parameter>skalfaktor</parameter> i alla dimensioner (X, Y och Z). "
-"Skalningen utförs i förhållande till ursprungspunkten (0,0,0)."
+"<parameter>factor</parameter> i alla dimensioner (X, Y och Z). Skalningen "
+"utförs i förhållande till ursprungspunkten (0,0,0)."
 
 #. Tag: para
 #, no-c-format
@@ -44658,10 +44662,10 @@ msgid ""
 "supported dimensions. Missing dimensions in the <varname>factor</varname> "
 "point are equivalent to no scaling the corresponding dimension."
 msgstr ""
-"Den version som tar en geometri som <varname>faktorparameter</varname> gör "
+"Den version som tar en geometri som parametern <varname>factor</varname> gör "
 "det möjligt att skicka en 2d-, 3dm-, 3dz- eller 4d-punkt för att ställa in "
 "skalningsfaktorn för alla dimensioner som stöds. Saknade dimensioner i "
-"<varname>faktorpunkten</varname> motsvarar ingen skalning av motsvarande "
+"<varname>factor</varname>-punkten motsvarar ingen skalning av motsvarande "
 "dimension."
 
 #. Tag: para
@@ -48787,9 +48791,9 @@ msgid ""
 "coordinates (<varname>POINT</varname>s) are equal (have identical coordinate "
 "values)."
 msgstr ""
-"<varname>MULTIPOINTs</varname>är <emphasis>enkla</emphasis> om inte två "
-"koordinater<varname>(POINTs)</varname>är lika (har identiska "
-"koordinatvärden)."
+"<varname>MULTIPOINT</varname>-geometrier är <emphasis>enkla</emphasis> om "
+"inga två koordinater (<varname>POINT</varname>) är lika, det vill säga har "
+"identiska koordinatvärden."
 
 #. Tag: para
 #, no-c-format
@@ -48848,8 +48852,8 @@ msgid ""
 "<varname>POLYGON</varname>s are formed from linear rings, so valid polygonal "
 "geometry is always <emphasis>simple</emphasis>."
 msgstr ""
-"<varname>POLYGONER</varname>bildas av linjära ringar, så giltig polygonal "
-"geometri är alltid <emphasis>enkel</emphasis>."
+"<varname>POLYGON</varname>-geometrier bildas av linjära ringar, så en giltig "
+"polygonal geometri är alltid <emphasis>enkel</emphasis>."
 
 #. Tag: para
 #, no-c-format
@@ -48881,10 +48885,10 @@ msgid ""
 "Validity is defined by rules that allow polygonal geometry to model planar "
 "areas unambiguously."
 msgstr ""
-"Geometrisk validitet gäller främst för 2-dimensionella "
-"geometrier<varname>(POLYGONER</varname>och <varname>MULTIPOLYGONER</"
-"varname>). Validiteten definieras av regler som gör att polygonal geometri "
-"kan modellera plana områden på ett otvetydigt sätt."
+"Geometrisk giltighet gäller främst tvådimensionella geometrier (<varname>"
+"POLYGON</varname> och <varname>MULTIPOLYGON</varname>). Giltigheten "
+"definieras av regler som gör att polygonal geometri kan återge plana områden "
+"entydigt."
 
 #. Tag: para
 #, no-c-format
@@ -48985,7 +48989,7 @@ msgstr "En <varname>MULTIPOLYGON</varname> är <emphasis>giltig</emphasis> om:"
 #. Tag: para
 #, no-c-format
 msgid "its element <varname>POLYGON</varname>s are valid"
-msgstr "dess element <varname>POLYGONER</varname>är giltiga"
+msgstr "dess element <varname>POLYGON</varname> är giltiga"
 
 #. Tag: para
 #, no-c-format
@@ -49554,7 +49558,7 @@ msgid ""
 "The <varname>geometry</varname> type supports two optional <emphasis "
 "role=\"bold\">type modifiers</emphasis>:"
 msgstr ""
-"<varname>Geometritypen</varname> har stöd för två valfria <emphasis "
+"<varname>geometry</varname>-typen har stöd för två valfria <emphasis "
 "role=\"bold\">typmodifierare</emphasis>:"
 
 #. Tag: para
@@ -49887,7 +49891,7 @@ msgid ""
 msgstr ""
 "Om spatiala data kan konverteras till en textrepresentation (som antingen "
 "WKT eller WKB) kan SQL vara det enklaste sättet att få in data i PostGIS. "
-"Data kan bulk-laddas in i PostGIS/PostgreSQL genom att ladda en textfil med "
+"Data kan massinläsas in i PostGIS/PostgreSQL genom att ladda en textfil med "
 "SQL <code>INSERT</code>-satser med hjälp av SQL-verktyget <code>psql</code>."
 
 #. Tag: para
@@ -49917,7 +49921,7 @@ msgid ""
 "or geography format. The loader has several operating modes selected by "
 "command line flags."
 msgstr ""
-"<filename>Shp2pgsql-dataladdaren</filename> konverterar Shapefiles till SQL "
+"<filename>shp2pgsql</filename>-dataladdaren konverterar Shapefiles till SQL "
 "som är lämplig för införande i en PostGIS / PostgreSQL-databas antingen i "
 "geometri- eller geografiformat. Laddaren har flera driftlägen som väljs med "
 "kommandoradsflaggor."
@@ -50780,7 +50784,7 @@ msgstr ""
 msgid ""
 "The syntax for building a BRIN index on a <code>geometry</code> column is:"
 msgstr ""
-"Syntaxen för att bygga ett BRIN-index på en <code>geometrikolumn</code> är:"
+"Syntaxen för att bygga ett BRIN-index på en <code>geometry</code>-kolumn är:"
 
 #. Tag: para
 #, no-c-format
@@ -51233,11 +51237,11 @@ msgid ""
 "is the two endpoints. For <varname>POLYGON</varname>s, the boundary is the "
 "linework of the exterior and interior rings."
 msgstr ""
-"Gränsen för en geometri är uppsättningen av geometrier med nästa lägre "
-"dimension. För <varname>POINT</varname>, som har dimensionen 0, är gränsen "
-"den tomma mängden. Gränsen för en <varname>LINESTRING</varname> är de två "
-"ändpunkterna. För <varname>POLYGONER</varname>är gränsen linjeverket för de "
-"yttre och inre ringarna."
+"Gränsen för en geometri är mängden geometrier av närmast lägre dimension. "
+"För <varname>POINT</varname>, som har dimensionen 0, är gränsen den tomma "
+"mängden. Gränsen för <varname>LINESTRING</varname> är de två ändpunkterna. "
+"För <varname>POLYGON</varname> utgörs gränsen av de yttre och inre ringarnas "
+"linjer."
 
 #. Tag: glossterm
 #, no-c-format
@@ -51253,11 +51257,10 @@ msgid ""
 "between the endpoints. For <varname>POLYGON</varname>s, the interior is the "
 "areal surface inside the polygon."
 msgstr ""
-"Det inre av en geometri är de punkter i en geometri som inte ligger i "
-"begränsningen. För <varname>POINT</varname>är det inre själva punkten. Det "
-"inre av en <varname>LINESTRING</varname> är den uppsättning punkter som "
-"finns mellan ändpunkterna. För <varname>POLYGONER</varname>är det inre den "
-"areella ytan inuti polygonen."
+"En geometris inre består av de punkter i geometrin som inte ligger på dess "
+"gräns. För <varname>POINT</varname> är det inre själva punkten. Det inre av "
+"<varname>LINESTRING</varname> är mängden punkter mellan ändpunkterna. För "
+"<varname>POLYGON</varname> är det inre ytan inuti polygonen."
 
 #. Tag: glossterm
 #, no-c-format
