@@ -31,6 +31,22 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #include <stddef.h>
 #include <string.h>
 #include "pagc_api.h"
+#ifndef PAGC_STANDALONE
+#include "miscadmin.h"
+#define PAGC_CHECK_FOR_INTERRUPTS() CHECK_FOR_INTERRUPTS()
+#else
+#define PAGC_CHECK_FOR_INTERRUPTS() ((void) 0)
+#endif
+
+static int
+bounded_lex_count(const STAND_PARAM *stand_param)
+{
+	int n = stand_param->LexNum;
+
+	if (n < FIRST_LEX_POS)
+		return FIRST_LEX_POS;
+	return (n >= MAXLEX) ? (MAXLEX - 1) : n;
+}
 
 
 /* ------------------------------------------------------------
@@ -265,7 +281,7 @@ int get_next_stz( STAND_PARAM *__stand_param__ , int request_stz_in )
 	DEF **__best_defs__ = __stand_param__->best_defs ;
 	SYMB *__best_output__ = __stand_param__->best_output ;
 	STZ_PARAM *__stz_info__ = __stand_param__->stz_info ;
-	int n = __stand_param__->LexNum ;
+	int n = bounded_lex_count(__stand_param__) ;
 	int request_stz = request_stz_in ;
     STZ * __cur_stz__ ;
 	if (request_stz_in != FAIL)
@@ -419,8 +435,10 @@ static int delete_duplicate_stz(STZ_PARAM *__stz_info__, int request_stz)
 		SYMB *__prev_sym_ptr__ = __stz_list__[i]->output ;
 		DEF **__prev_stz_definitions__ = __stz_list__[i]->definitions ;
 
-		while (( a = *__prev_sym_ptr__++ ) == *__cur_sym_ptr__++ )
+		int pos = 0 ;
+		while (( pos < MAXLEX ) && (( a = *__prev_sym_ptr__++ ) == *__cur_sym_ptr__++ ))
 		{
+			pos++ ;
 			/* -------------------------------------------------------------
 				A differing definition, even if the output token is the same
 			could lead to a different result
@@ -455,7 +473,7 @@ static int evaluate_micro_l( STAND_PARAM *__stand_param__ )
 	int *__sym_sel__ = __stand_param__->cur_sym_sel ;
 	int *__num_defs__ = __stand_param__->def_cnt ;
 	LEXEME *__lexeme__ = __stand_param__->lex_vector ;
-	int n = __stand_param__->LexNum ;
+	int n = bounded_lex_count(__stand_param__) ;
 	/* 2009-08-15 : use lexicon types */
 	switch ( __stand_param__->start_state )
 	{
@@ -502,6 +520,7 @@ static int evaluate_micro_l( STAND_PARAM *__stand_param__ )
 	{
 		int marked ;
 		double seg_score ;
+		PAGC_CHECK_FOR_INTERRUPTS() ;
 		/* one duplicated def disqualifies this composition */
 		for (i = n-1 , marked = TRUE; i >= FIRST_LEX_POS; i --)
 		{
@@ -560,6 +579,7 @@ int evaluator(STAND_PARAM *__stand_param__)
 		do
 		{
 			int target_len ;
+			PAGC_CHECK_FOR_INTERRUPTS() ;
 			if ((target_len = prepare_target_pattern(__stand_param__)) == TARG_START)
 			{
 				continue ;
@@ -671,9 +691,9 @@ static int prepare_target_pattern(STAND_PARAM *__stand_param__)
 	int *__sym_sel__ = __stand_param__->cur_sym_sel ;
 	SYMB *__p_target__ = __stand_param__->target ;
 	int *__orig_pos__ = __stand_param__->orig_str_pos ;
-	int n = __stand_param__->LexNum ;
+	int n = bounded_lex_count(__stand_param__) ;
 	NODE **__g_function__ = __stand_param__->rules->gamma_matrix ;
-	for ( lex_pos = FIRST_LEX_POS , target_pos = TARG_START ; lex_pos < n ;lex_pos++ )
+	for ( lex_pos = FIRST_LEX_POS , target_pos = TARG_START ; lex_pos < n && target_pos < MAXLEX - 1 ;lex_pos++ )
 	{
 		SYMB in_symb = __stand_param__->comp_lex_sym[lex_pos][__sym_sel__[lex_pos]] ;
 		/* ------------------------------------------------------------
@@ -813,6 +833,7 @@ static void scan_clause_tree(STAND_PARAM *__stand_param__,int start_state,int st
 		while (TRUE)
 		{
             SEG *__inner_seg__ ;
+			PAGC_CHECK_FOR_INTERRUPTS() ;
 			if (__keyw__ == NULL)
 			{
 				/*-- when we're out of keys for this class, get next class --*/
@@ -1073,7 +1094,7 @@ static STZ * copy_stz(STAND_PARAM *__stand_param__ ,double current_score)
 	__cur_stz__->raw_score = current_score ;
 
 	/*-- Initialize the output vector - but is this necessary ? --*/
-	for (i = FIRST_LEX_POS;i <= __stand_param__->LexNum;i++)
+	for (i = FIRST_LEX_POS;i <= bounded_lex_count(__stand_param__);i++)
 	{
 		__cur_stz__->output[i] = FAIL ;
 	}
@@ -1132,7 +1153,7 @@ static void save_current_composition(STAND_PARAM *__stand_param__,SEG *__segment
 		as W if a SINGLE or WEST if a DIRECT </remarks> --*/
 
 	/* -- use the whole target -- */
-	for ( lex_pos = FIRST_LEX_POS ; lex_pos < __stand_param__->LexNum ; lex_pos++ )
+	for ( lex_pos = FIRST_LEX_POS ; lex_pos < bounded_lex_count(__stand_param__) ; lex_pos++ )
 	{
 		__best_defs__[lex_pos] = __stand_param__->def_array[lex_pos][__sym_sel__[lex_pos]] ;
 	}
@@ -1165,16 +1186,20 @@ called by analyze.c (save_current_composition)
 static int copy_best( STAND_PARAM *__stand_param__ , int *__sym_sel__ , SYMB output_symb , int beg , SYMB *__best_output__ )
 {
 	int lex_pos ;
+	int max_lex = (__stand_param__->LexNum > MAXLEX) ? MAXLEX : __stand_param__->LexNum ;
+	int next_target_pos ;
 	int *__orig_pos__ = __stand_param__->orig_str_pos ;
+
+	if (beg < FIRST_LEX_POS || beg >= max_lex)
+		return beg ;
 
 	/*-- <remarks> <code>orig_pos</code> has the (multiple) LEXEME positions to which the
       (single) output symbol corresponds - so we add that symbol to each of
       the positions </remarks> --*/
 
-	int next_target_pos = __orig_pos__[beg] + 1 ;
-	for ( lex_pos = beg ; __orig_pos__[lex_pos] < next_target_pos ; lex_pos ++ )
+	next_target_pos = __orig_pos__[beg] + 1 ;
+	for ( lex_pos = beg ; lex_pos < max_lex && __orig_pos__[lex_pos] < next_target_pos ; lex_pos ++ )
 	{
-		if ( lex_pos == __stand_param__->LexNum ) break ;
 
 		/*-- <remarks> Check for errant RIGHT_COMPRESS - put it back into STREET
 			if possible </remarks> --*/
