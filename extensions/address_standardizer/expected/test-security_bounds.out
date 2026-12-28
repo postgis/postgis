@@ -18,6 +18,16 @@ CREATE TEMP TABLE scanner_rules (
 	rule text
 );
 INSERT INTO scanner_rules VALUES (1, '0 1 -1 1 5 -1 1 7');
+-- A caller may supply its own temporary lexicon. Reject an input token equal
+-- to the allocated gamma row count before it can index the transducer.
+INSERT INTO scanner_lex VALUES (2, 1, 'ST', 'STREET', 2147483647);
+DO $lexicon_token_bounds$
+BEGIN
+	PERFORM standardize_address(
+		'scanner_lex', 'scanner_gaz', 'scanner_rules', '1 ST', '');
+END
+$lexicon_token_bounds$;
+DELETE FROM scanner_lex WHERE id = 2;
 DO $scanner_bounds$
 DECLARE
 	standardized stdaddr;
@@ -115,6 +125,37 @@ END
 $$;
 NOTICE:  load_roles: failed to add rule 1 (7): 1 -1 5 -1 5 0
 NOTICE:  bad-rule-type: CreateStd: failed to load 't_bad_rule_type' for rules
+CREATE TEMP TABLE t_bad_input_sym(id serial, rule text);
+INSERT INTO t_bad_input_sym(rule) VALUES ('30 -1 5 -1 2 7');
+DO $$
+DECLARE
+	rejected boolean := false;
+BEGIN
+	BEGIN
+		PERFORM standardize_address('us_lex', 'us_gaz', 't_bad_input_sym', '1 Main St', 'Boston, MA');
+	EXCEPTION WHEN OTHERS THEN
+		rejected := true;
+		RAISE NOTICE 'bad-input-sym: %', SQLERRM;
+	END;
+
+	IF NOT rejected THEN
+		RAISE EXCEPTION 'input symbol MAXINSYM was accepted';
+	END IF;
+END
+$$;
+NOTICE:  load_roles: failed to add rule 1 (7): 30 -1 5 -1 2 7
+NOTICE:  bad-input-sym: CreateStd: failed to load 't_bad_input_sym' for rules
+DO $long_house_number$
+DECLARE
+	standardized stdaddr;
+BEGIN
+	standardized := standardize_address(
+		'us_lex', 'us_gaz', 'us_rules', repeat('0', 249) || ' Main St', 'Boston MA 02101');
+	IF standardized IS NULL OR standardized.house_num IS DISTINCT FROM '0' THEN
+		RAISE EXCEPTION 'long house number was not safely truncated: %', standardized;
+	END IF;
+END
+$long_house_number$;
 SELECT 'security_bounds_ok' AS security_bounds_ok;
  security_bounds_ok 
 --------------------

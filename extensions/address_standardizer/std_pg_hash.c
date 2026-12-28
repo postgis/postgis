@@ -671,7 +671,12 @@ static int load_lex(LEXICON *lex, char *tab)
             elog(NOTICE, "load_lex: table \"%s\" does not exist", tab);
             return -1;
         }
-        sql = psprintf("select seq, word, stdword, token from %s order by id", safe_tab);
+        /*
+         * The parser treats lexicon definition load order as priority, so the
+         * order this query returns is semantic, not cosmetic.  Order by the
+         * documented lexicon columns instead of id.
+         */
+        sql = psprintf("select seq, word, stdword, token from %s order by word, seq, token, stdword", safe_tab);
     }
 
     /* get the sql for the lexicon records and prepare the query */
