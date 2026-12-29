@@ -395,10 +395,17 @@ uses macro SPACE_APPEND_WITH_LEN
 -------------------------------------------*/
 static void _copy_standard_( STAND_PARAM *__stand_param__ , SYMB output_sym , int fld , int lex_pos )
 {
+	char *__stan_str__ ;
+	char *__dest_buf__ ;
+
+	if (lex_pos < FIRST_LEX_POS || lex_pos >= MAXLEX)
+	{
+		return ;
+	}
 
 	/*-- Retrieve the standardized string --*/
-	char *__stan_str__ = _get_standard_( __stand_param__ , lex_pos , output_sym ) ;
-	char *__dest_buf__ = __stand_param__->standard_fields[fld] ;
+	__stan_str__ = _get_standard_( __stand_param__ , lex_pos , output_sym ) ;
+	__dest_buf__ = __stand_param__->standard_fields[fld] ;
 	if (( strlen( __stan_str__ ) + strlen( __dest_buf__ )) > MAXFLDLEN )
 	{
 		/*-- Truncate without warning --*/

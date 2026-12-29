@@ -654,7 +654,26 @@ STAND_PARAM *init_stand_context(PAGC_GLOBAL *__pagc_global__,ERR_PARAM *__err_pa
 		FREE_AND_NULL(__stand_param__);
 		return NULL ;
 	}
-	PAGC_CALLOC_2D_ARRAY(__stand_param__->standard_fields, char, MAXOUTSYM, MAXFLDLEN, __err_param__, NULL) ;
+	__stand_param__->standard_fields = (char **) calloc(MAXOUTSYM, sizeof(char *)) ;
+	if (__stand_param__->standard_fields == NULL)
+	{
+		LOG_MESS("Insufficient Memory", __err_param__) ;
+		close_stand_context(__stand_param__) ;
+		return NULL ;
+	}
+	{
+		int row_num ;
+		for (row_num = 0 ; row_num < MAXOUTSYM ; row_num++)
+		{
+			__stand_param__->standard_fields[row_num] = (char *) calloc(MAXFLDLEN, sizeof(char)) ;
+			if (__stand_param__->standard_fields[row_num] == NULL)
+			{
+				LOG_MESS("Insufficient Memory", __err_param__) ;
+				close_stand_context(__stand_param__) ;
+				return NULL ;
+			}
+		}
+	}
 	__stand_param__->analyze_complete = exhaustive_flag ;
 	__stand_param__->errors = __err_param__ ;
 	__stand_param__->have_ref_att = NULL  ;

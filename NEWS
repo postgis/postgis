@@ -2,6 +2,8 @@ PostGIS 3.4.8dev
 xxxx-xx-xx
 * Bug Fixes and Enhancements *
 
+- [address_standardizer] Fix allocation-failure leaks, address field and PCRE2
+  bounds checks, and uninitialized token selection state (Darafei Praliaskouski)
 - [address_standardizer] Fix typo "COUNY ROAD" -> "COUNTY ROAD" in us_lex (postgis/address_standardizer GH-22, m777z)
 - [address_standardizer] Reject addresses reaching MAXLEX lexemes before
   sentinel writes overrun STZ and STAND_PARAM buffers, and check for query

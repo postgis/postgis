@@ -17,6 +17,7 @@
  *
  */
 
+#include <limits.h>
 #include <string.h>
 #include <ctype.h>
 #include <stdio.h>
@@ -125,13 +126,17 @@ int match(char *pattern, char *s, int *ovect, int options)
     pcre2_match_data *match_data;
     PCRE2_SIZE *ovect2;
     int i;
+    size_t length = strlen(s);
+
+    if (length > INT_MAX)
+        return -99;
 
     re = pcre2_compile((PCRE2_SPTR8)pattern, PCRE2_ZERO_TERMINATED, options, &errorcode, &erroffset, NULL);
     if (!re) return -99;
 
     match_data = pcre2_match_data_create(OVECPAIRS, NULL);
 
-    rc = pcre2_match(re, (PCRE2_SPTR8)s, strlen(s), 0, 0, match_data, NULL);
+    rc = pcre2_match(re, (PCRE2_SPTR8)s, length, 0, 0, match_data, NULL);
 
     if (rc < 0) { // no match or error
         pcre2_code_free(re);
@@ -147,8 +152,11 @@ int match(char *pattern, char *s, int *ovect, int options)
     // before returning
     ovect2 = pcre2_get_ovector_pointer(match_data);
     for (i = 0; i < rc; i++) {
-        ovect[2*i] = ovect2[2*i];
-        ovect[2*i + 1] = ovect2[2*i + 1];
+        size_t start = 2 * (size_t)i;
+        size_t end = start + 1;
+
+        ovect[start] = ovect2[start] == PCRE2_UNSET ? -1 : (int)ovect2[start];
+        ovect[end] = ovect2[end] == PCRE2_UNSET ? -1 : (int)ovect2[end];
     }
 
     pcre2_code_free(re);
@@ -373,7 +381,7 @@ ADDRESS *parseaddress(HHash *stH, char *s, int *reterr)
        ampersand is used in both street names and landmarks so it is highly
        ambiguous -- */
     rc = match("^([^@]+)\\s*[@]\\s*([^@]+)$", s, ovect, 0);
-    if (rc > 0) {
+    if (rc >= 3) {
         s[ovect[3]] = '\0';
         clean_trailing_punct(s+ovect[2]);
         ret->street = pstrdup(s+ovect[2]);
