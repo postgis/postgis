@@ -397,7 +397,14 @@ static int add_dict_entry( ERR_PARAM *err_p ,
 
       PAGC_ALLOC_STRUC(E,ENTRY,err_p,ERR_FAIL);
       /* -- add the Lookup string to the record -- */
-      PAGC_STORE_STR(E->Lookup,lookup_str,err_p,ERR_FAIL) ;
+      E->Lookup = (char *) malloc( sizeof( char ) * ( strlen( lookup_str ) + 1 ) ) ;
+      if ( E->Lookup == NULL ) {
+         FREE_AND_NULL( E ) ;
+         LOG_MESS("Insufficient Memory", err_p) ;
+         return ERR_FAIL ;
+      }
+      BLANK_STRING( E->Lookup ) ;
+      strcpy( E->Lookup , lookup_str ) ;
       /* -- add new entry to beginning of table -- */
       hash_index = calc_hash( lookup_str ) ;
 
@@ -408,6 +415,9 @@ static int add_dict_entry( ERR_PARAM *err_p ,
                                         def_num ,
                                         FALSE ,
                                         err_p ) ) == NULL ) {
+          hash_table[ hash_index ] = E -> Next ;
+          FREE_AND_NULL( E -> Lookup ) ;
+          FREE_AND_NULL( E ) ;
           return ERR_FAIL ;
       }
   } else {
@@ -493,7 +503,14 @@ DEF *create_def ( SYMB s ,
                                    true for default definitions -- */
    if ( !PFlag ) {
       /* -- initialization-time allocation -- */
-      PAGC_STORE_STR(cur_def->Standard,standard_str,err_p,NULL) ;
+      cur_def->Standard = (char *) malloc( sizeof( char ) * ( strlen( standard_str ) + 1 ) ) ;
+      if ( cur_def->Standard == NULL ) {
+         FREE_AND_NULL( cur_def ) ;
+         LOG_MESS("Insufficient Memory", err_p) ;
+         return NULL ;
+      }
+      BLANK_STRING( cur_def->Standard ) ;
+      strcpy( cur_def->Standard , standard_str ) ;
    } else
       cur_def -> Standard = NULL ;
    cur_def -> Order = def_num ;
