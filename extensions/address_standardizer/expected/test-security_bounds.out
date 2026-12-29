@@ -18,6 +18,16 @@ CREATE TEMP TABLE scanner_rules (
 	rule text
 );
 INSERT INTO scanner_rules VALUES (1, '0 1 -1 1 5 -1 1 7');
+-- A caller may supply its own temporary lexicon. Reject an input token equal
+-- to the allocated gamma row count before it can index the transducer.
+INSERT INTO scanner_lex VALUES (2, 1, 'ST', 'STREET', 2147483647);
+DO $lexicon_token_bounds$
+BEGIN
+	PERFORM standardize_address(
+		'scanner_lex', 'scanner_gaz', 'scanner_rules', '1 ST', '');
+END
+$lexicon_token_bounds$;
+DELETE FROM scanner_lex WHERE id = 2;
 DO $scanner_bounds$
 DECLARE
 	standardized stdaddr;
@@ -115,6 +125,103 @@ END
 $$;
 NOTICE:  load_roles: failed to add rule 1 (7): 1 -1 5 -1 5 0
 NOTICE:  bad-rule-type: CreateStd: failed to load 't_bad_rule_type' for rules
+CREATE TEMP TABLE t_bad_input_sym(id serial, rule text);
+INSERT INTO t_bad_input_sym(rule) VALUES ('30 -1 5 -1 2 7');
+DO $$
+DECLARE
+	rejected boolean := false;
+BEGIN
+	BEGIN
+		PERFORM standardize_address('us_lex', 'us_gaz', 't_bad_input_sym', '1 Main St', 'Boston, MA');
+	EXCEPTION WHEN OTHERS THEN
+		rejected := true;
+		RAISE NOTICE 'bad-input-sym: %', SQLERRM;
+	END;
+
+	IF NOT rejected THEN
+		RAISE EXCEPTION 'input symbol MAXINSYM was accepted';
+	END IF;
+END
+$$;
+NOTICE:  load_roles: failed to add rule 1 (7): 30 -1 5 -1 2 7
+NOTICE:  bad-input-sym: CreateStd: failed to load 't_bad_input_sym' for rules
+DO $long_house_number$
+DECLARE
+	standardized stdaddr;
+BEGIN
+	standardized := standardize_address(
+		'us_lex', 'us_gaz', 'us_rules', repeat('0', 249) || ' Main St', 'Boston MA 02101');
+	IF standardized IS NULL OR standardized.house_num IS DISTINCT FROM '0' THEN
+		RAISE EXCEPTION 'long house number was not safely truncated: %', standardized;
+	END IF;
+END
+$long_house_number$;
+DO $lexeme_bounds$
+DECLARE
+	standardized stdaddr;
+BEGIN
+	standardized := standardize_address(
+		'us_lex', 'us_gaz', 'us_rules',
+		'1 ' || repeat('MAIN ', 61) || 'ST', 'BOSTON MA');
+	IF standardized IS NULL
+	   OR standardized.house_num IS DISTINCT FROM '1'
+	   OR standardized.suftype IS DISTINCT FROM 'STREET'
+	   OR standardized.city IS DISTINCT FROM 'BOSTON'
+	   OR standardized.state IS DISTINCT FROM 'MASSACHUSETTS' THEN
+		RAISE EXCEPTION '63-word address failed: %', standardized;
+	END IF;
+
+	standardized := standardize_address(
+		'us_lex', 'us_gaz', 'us_rules',
+		'1 ' || repeat('MAIN ', 62) || 'ST', 'BOSTON MA');
+	IF NOT (standardized IS NULL) THEN
+		RAISE EXCEPTION '64-word address was accepted: %', standardized;
+	END IF;
+
+	standardized := standardize_address(
+		'us_lex', 'us_gaz', 'us_rules',
+		(SELECT string_agg(i::text, ' ') FROM generate_series(1, 64) i),
+		'BOSTON MA');
+	IF NOT (standardized IS NULL) THEN
+		RAISE EXCEPTION '64-number address was accepted: %', standardized;
+	END IF;
+END
+$lexeme_bounds$;
+SET statement_timeout = '250ms';
+DO $interrupt_check$
+DECLARE
+	t0 timestamptz := clock_timestamp();
+	elapsed interval;
+BEGIN
+	BEGIN
+		PERFORM standardize_address(
+			'us_lex', 'us_gaz', 'us_rules',
+			'ONE YTIPMA0 YTPIMA ST STE ?9WEST VIRON, A=, PIMA ST STE ?9WEST VIRON00 YTPIMA ST STE ?9WESTONE YTIPMA0 YTPIMA ST STE ?9WEST VIRON, A=, PIMA ST STE ?9WEST VIRON00 YTPIMA ST STE ?9WEST VIRON, A=, PIMA ST STE ?9WEST VIRO VIRON, A=, PIMA ST STE ?9WEST VIRON\UCSON, A&');
+		RAISE EXCEPTION 'expected statement_timeout cancellation';
+	EXCEPTION
+		WHEN query_canceled THEN
+			elapsed := clock_timestamp() - t0;
+			IF elapsed > interval '5 seconds' THEN
+				RAISE EXCEPTION 'interrupt cancellation took too long: %', elapsed;
+			END IF;
+	END;
+END
+$interrupt_check$;
+RESET statement_timeout;
+DO $post_interrupt_check$
+DECLARE
+	standardized stdaddr;
+BEGIN
+	standardized := standardize_address(
+		'us_lex', 'us_gaz', 'us_rules', '1 MAIN ST', 'BOSTON MA');
+	IF standardized IS NULL
+	   OR standardized.house_num IS DISTINCT FROM '1'
+	   OR standardized.name IS DISTINCT FROM 'MAIN'
+	   OR standardized.suftype IS DISTINCT FROM 'STREET' THEN
+		RAISE EXCEPTION 'standardizer unhealthy after cancellation: %', standardized;
+	END IF;
+END
+$post_interrupt_check$;
 SELECT 'security_bounds_ok' AS security_bounds_ok;
  security_bounds_ok 
 --------------------
