@@ -470,3 +470,49 @@ SELECT 'zero_collapse.rev_boundary',
          'SRID=4258;LINESTRING(5.756424588324707 58.824433441971436,5.756425623963335 58.824421818190615,5.756428079889149 58.82439425341792)'::geometry)
   FROM cosnap_zero_collapse.edge_data e, zc_ids WHERE NOT (e.edge_id = ANY(zc_ids.ids));
 ROLLBACK;
+
+-- cosnap_star_order: co-snapping a stack of 3 triangles sharing an equal half
+-- must follow cyclic star and sector-face order around the target node instead
+-- of matching any shared enclosing face id (both universe 0 and non-zero F > 0).
+BEGIN;
+SET LOCAL client_min_messages = warning;
+SELECT NULL FROM topology.CreateTopology('cosnap_star_order', 0, 1e-6);
+SELECT NULL FROM topology.TopoGeo_AddLineString('cosnap_star_order', 'LINESTRING(-120 10.000000000000018, 11 10.000000000000007)', 0);
+SELECT NULL FROM topology.TopoGeo_AddLineString('cosnap_star_order', 'LINESTRING(-120 10.000000000000018, -15 10.000000000000007, 0 10.000000000000007, 10 10.000000000000007, 11 10.000000000000007)', 0);
+SELECT NULL FROM topology.TopoGeo_AddLineString('cosnap_star_order', 'LINESTRING(0 10.000000000000007, 4 10.000000000000005, 10 10.000000000000007)', 0);
+SELECT NULL FROM topology.TopoGeo_AddLineString('cosnap_star_order', 'LINESTRING(0 10.000000000000007, 5 10.000000000000004, 4 10.000000000000005)', 0);
+SELECT NULL FROM topology.ST_AddIsoNode('cosnap_star_order', 1, 'POINT(-15 10.000000000000009)');
+SELECT 'star_order.valid_before', count(*) FROM topology.ValidateTopology('cosnap_star_order');
+SAVEPOINT so_before;
+SELECT 'star_order.fwd', count(*) > 0 FROM topology.TopoGeo_AddLineString('cosnap_star_order', 'LINESTRING(1 11, 1 9)', -1);
+SELECT 'star_order.fwd_valid', count(*) FROM topology.ValidateTopology('cosnap_star_order');
+SELECT 'star_order.fwd_faces', count(*) FROM cosnap_star_order.face WHERE face_id > 0;
+ROLLBACK TO so_before;
+SELECT 'star_order.rev', count(*) > 0 FROM topology.TopoGeo_AddLineString('cosnap_star_order', 'LINESTRING(1 9, 1 11)', -1);
+SELECT 'star_order.rev_valid', count(*) FROM topology.ValidateTopology('cosnap_star_order');
+SELECT 'star_order.rev_faces', count(*) FROM cosnap_star_order.face WHERE face_id > 0;
+ROLLBACK TO so_before;
+SELECT 'star_order.det', count(*) > 0 FROM topology.TopoGeo_AddLineStringDetails('cosnap_star_order', 'LINESTRING(1 11, 1 9)', -1);
+SELECT 'star_order.det_valid', count(*) FROM topology.ValidateTopology('cosnap_star_order');
+ROLLBACK;
+
+-- Same 3-triangle stack enclosed in a box so the shared outer face is non-zero.
+BEGIN;
+SET LOCAL client_min_messages = warning;
+SELECT NULL FROM topology.CreateTopology('cosnap_star_order_enc', 0, 1e-6);
+SELECT NULL FROM topology.TopoGeo_AddLineString('cosnap_star_order_enc', 'LINESTRING(-200 0, 200 0, 200 20, -200 20, -200 0)', 0);
+SELECT NULL FROM topology.TopoGeo_AddLineString('cosnap_star_order_enc', 'LINESTRING(-120 10.000000000000018, 11 10.000000000000007)', 0);
+SELECT NULL FROM topology.TopoGeo_AddLineString('cosnap_star_order_enc', 'LINESTRING(-120 10.000000000000018, -15 10.000000000000007, 0 10.000000000000007, 10 10.000000000000007, 11 10.000000000000007)', 0);
+SELECT NULL FROM topology.TopoGeo_AddLineString('cosnap_star_order_enc', 'LINESTRING(0 10.000000000000007, 4 10.000000000000005, 10 10.000000000000007)', 0);
+SELECT NULL FROM topology.TopoGeo_AddLineString('cosnap_star_order_enc', 'LINESTRING(0 10.000000000000007, 5 10.000000000000004, 4 10.000000000000005)', 0);
+SELECT NULL FROM topology.ST_AddIsoNode('cosnap_star_order_enc', NULL, 'POINT(-15 10.000000000000009)');
+SELECT 'star_order_enc.valid_before', count(*) FROM topology.ValidateTopology('cosnap_star_order_enc');
+SAVEPOINT soe_before;
+SELECT 'star_order_enc.fwd', count(*) > 0 FROM topology.TopoGeo_AddLineString('cosnap_star_order_enc', 'LINESTRING(1 11, 1 9)', -1);
+SELECT 'star_order_enc.fwd_valid', count(*) FROM topology.ValidateTopology('cosnap_star_order_enc');
+SELECT 'star_order_enc.fwd_faces', count(*) FROM cosnap_star_order_enc.face WHERE face_id > 0;
+ROLLBACK TO soe_before;
+SELECT 'star_order_enc.rev', count(*) > 0 FROM topology.TopoGeo_AddLineString('cosnap_star_order_enc', 'LINESTRING(1 9, 1 11)', -1);
+SELECT 'star_order_enc.rev_valid', count(*) FROM topology.ValidateTopology('cosnap_star_order_enc');
+SELECT 'star_order_enc.rev_faces', count(*) FROM cosnap_star_order_enc.face WHERE face_id > 0;
+ROLLBACK;
