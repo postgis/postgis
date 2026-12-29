@@ -202,13 +202,31 @@ STZ_PARAM *create_segments( ERR_PARAM *__err_param__ )
 	STZ_PARAM *__stz_info__ ;
 	int i ;
 	/* -- we're going to be re-sorting these pointers -- */
-    PAGC_ALLOC_STRUC(__stz_info__,STZ_PARAM,__err_param__,NULL) ;
-	PAGC_CALLOC_STRUC(__stz_info__->stz_array,STZ *,MAX_STZ,__err_param__,NULL) ;
+	PAGC_CALLOC_STRUC(__stz_info__,STZ_PARAM,1,__err_param__,NULL) ;
+	__stz_info__->stz_array = (STZ **) calloc(MAX_STZ, sizeof(STZ *)) ;
+	if (__stz_info__->stz_array == NULL)
+	{
+		LOG_MESS("Insufficient Memory", __err_param__) ;
+		destroy_segments(__stz_info__) ;
+		return NULL ;
+	}
 	for ( i = FIRST_STZ ; i < MAX_STZ ; i++ )
 	{
-		PAGC_ALLOC_STRUC(__stz_info__->stz_array[i],STZ,__err_param__,NULL) ;
+		__stz_info__->stz_array[i] = (STZ *) malloc(sizeof(STZ)) ;
+		if (__stz_info__->stz_array[i] == NULL)
+		{
+			LOG_MESS("Insufficient Memory", __err_param__) ;
+			destroy_segments(__stz_info__) ;
+			return NULL ;
+		}
 	}
-	PAGC_CALLOC_STRUC(__stz_info__->segs,SEG,MAXLEX,__err_param__,NULL) ;
+	__stz_info__->segs = (SEG *) calloc(MAXLEX, sizeof(SEG)) ;
+	if (__stz_info__->segs == NULL)
+	{
+		LOG_MESS("Insufficient Memory", __err_param__) ;
+		destroy_segments(__stz_info__) ;
+		return NULL ;
+	}
 	return __stz_info__ ;
 }
 
@@ -224,7 +242,10 @@ void destroy_segments( STZ_PARAM *__stz_info__ )
 	{
 		return ;
 	}
-	PAGC_DESTROY_2D_ARRAY( __stz_info__->stz_array , STZ,MAX_STZ )
+	if ( __stz_info__->stz_array != NULL )
+	{
+		PAGC_DESTROY_2D_ARRAY( __stz_info__->stz_array , STZ,MAX_STZ )
+	}
 	FREE_AND_NULL( __stz_info__->segs ) ;
 	FREE_AND_NULL( __stz_info__ ) ;
 }
@@ -468,7 +489,7 @@ called by evaluator
 static int evaluate_micro_l( STAND_PARAM *__stand_param__ )
 {
 	int i , desired_type , output_field ;
-	int __def_marked__[MAXLEX][MAXDEF] ;
+	int __def_marked__[MAXLEX][MAXDEF] = {{0}} ;
 	int *__orig_pos__ = __stand_param__->orig_str_pos ;
 	int *__sym_sel__ = __stand_param__->cur_sym_sel ;
 	int *__num_defs__ = __stand_param__->def_cnt ;
@@ -503,6 +524,8 @@ static int evaluate_micro_l( STAND_PARAM *__stand_param__ )
 		into the array -- */
 		for (j = 0, __def__ = __lexeme__[i].DefList; __def__ != NULL; __def__ = __def__->Next, j++)
 		{
+			if (j >= MAXDEF)
+				break ;
 			__stand_param__->comp_lex_sym[i][j] = __def__->Type ;
 			__stand_param__->def_array[i][j] = __def__ ;
 			/* 2009-08-30 : filter out non-default non-desired */
@@ -672,6 +695,8 @@ static void first_composition( STAND_PARAM *__stand_param__ )
 			into the array </remarks> --*/
 		for (j = 0, __def__ = __lexemes__[i].DefList; __def__ != NULL; __def__ = __def__->Next, j++)
 		{
+			if (j >= MAXDEF)
+				break ;
 			__stand_param__->comp_lex_sym[i][j] = __def__->Type ;
 			__stand_param__->def_array[i][j] = __def__ ;
 		}
@@ -1292,6 +1317,8 @@ at depth in __seg__
 static int _modify_position_(STAND_PARAM *__stand_param__, SEG *__seg__, int depth, int pos, SYMB in_sym, SYMB out_sym)
 {
 	int sel ;
+	if (pos < FIRST_LEX_POS || pos >= MAXLEX || depth < START_DEPTH || depth >= MAXLEX)
+		return FALSE ;
 	if ((sel = lex_has_def(__stand_param__, pos, in_sym)) != FAIL)
 	{
 		__seg__[depth].sub_sym = out_sym ;
