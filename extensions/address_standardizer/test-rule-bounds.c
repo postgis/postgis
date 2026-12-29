@@ -17,18 +17,15 @@ enum
 	AFTER_CANARY = 0x5a17beef
 };
 
-struct guarded_rule
-{
+struct guarded_rule {
 	volatile int before;
 	int rule[MAX_RULE_LENGTH];
 	volatile int after;
 };
 
-_Static_assert(
-	offsetof(struct guarded_rule, after) ==
-		offsetof(struct guarded_rule, rule) +
-			sizeof(((struct guarded_rule *) 0)->rule),
-	"the after canary must immediately follow the rule array");
+_Static_assert(offsetof(struct guarded_rule, after) ==
+		   offsetof(struct guarded_rule, rule) + sizeof(((struct guarded_rule *)0)->rule),
+	       "the after canary must immediately follow the rule array");
 
 static void
 make_rule(char *text, size_t text_size, size_t terms)
@@ -64,18 +61,17 @@ check_case(size_t terms, int expected_return)
 	make_rule(text, sizeof(text), terms);
 
 	actual_return = parse_rule(text, guarded.rule);
-	passed = actual_return == expected_return &&
-		guarded.before == BEFORE_CANARY && guarded.after == AFTER_CANARY;
+	passed = actual_return == expected_return && guarded.before == BEFORE_CANARY && guarded.after == AFTER_CANARY;
 
 	printf(
-		"terms=%zu expected_return=%d actual_return=%d "
-		"before_canary=%s after_canary=%s result=%s\n",
-		terms,
-		expected_return,
-		actual_return,
-		guarded.before == BEFORE_CANARY ? "intact" : "changed",
-		guarded.after == AFTER_CANARY ? "intact" : "changed",
-		passed ? "PASS" : "FAIL");
+	    "terms=%zu expected_return=%d actual_return=%d "
+	    "before_canary=%s after_canary=%s result=%s\n",
+	    terms,
+	    expected_return,
+	    actual_return,
+	    guarded.before == BEFORE_CANARY ? "intact" : "changed",
+	    guarded.after == AFTER_CANARY ? "intact" : "changed",
+	    passed ? "PASS" : "FAIL");
 
 	return passed;
 }
