@@ -12997,6 +12997,175 @@ typedef struct {
 	uint64_t slot;
 } LWT_COSNAP_SLOT_KEY;
 
+/*
+ * Simulated cyclic star of split-edge halves already placed around the target
+ * node, kept sorted clockwise from north (matching lwt_edgeEnd_compareDirection).
+ *
+ * _lwt_FaceSetHas alone only checks whether two edges share any face id. When
+ * stacked faces sit inside a shared outer face (universe 0 or a non-zero face),
+ * an outer edge ties with an adjacent inner edge on that shared id and can be
+ * split into the wrong interior sector before the intervening edges, causing
+ * _lwt_FindAdjacentEdges_skip to see adjacent edges binding different faces.
+ *
+ * face[0] is the face immediately CCW of the ray and face[1] immediately CW
+ * when looking outward from target; -1 is a wildcard (batch-mode unlabelled
+ * faces or a sector disturbed by a fallback insertion).
+ */
+typedef struct {
+	POINT2D pt;
+	uint64_t cls;
+	LWT_ELEMID face[2]; /* 0: ccw, 1: cw */
+} LWT_COSNAP_STAR_RAY;
+
+/* Treat -1 as a wildcard so batch-mode unlabelled faces and fallback-cleared
+ * sectors stay permissive rather than rejecting valid orderings. */
+static bool
+_lwt_CosnapFacesMatch(LWT_ELEMID a, LWT_ELEMID b)
+{ return a == b || a < 0 || b < 0; }
+
+/* Insertion index in [0..len], or UINT64_MAX if pt shares a ray direction. */
+static uint64_t
+_lwt_CosnapStarLocate(const LWT_COSNAP_STAR_RAY *rays, uint64_t len, const POINT2D *target, const POINT2D *pt)
+{
+	uint64_t p = 0;
+	while (p < len)
+	{
+		int c = lwt_edgeEnd_compareDirection(target, &rays[p].pt, pt);
+		if (!c)
+			return UINT64_MAX;
+		if (c > 0)
+			return p;
+		p++;
+	}
+	return p;
+}
+
+static void
+_lwt_CosnapStarInsert(LWT_COSNAP_STAR_RAY *rays, uint64_t *len, uint64_t pos, const LWT_COSNAP_STAR_RAY *ray)
+{
+	if (pos < *len)
+		memmove(&rays[pos + 1], &rays[pos], (*len - pos) * sizeof(*rays));
+	rays[pos] = *ray;
+	(*len)++;
+}
+
+/*
+ * Test whether splitting an edge (whose incoming/outgoing halves around target
+ * are halves[0] and halves[1]) is compatible with the current partial star,
+ * and optionally record that split in the star.
+ *
+ * mode 0: dry-run check used to rank candidates.
+ * mode 2: apply the chosen edge; if it failed the strict check (fallback pick),
+ *         still insert its unseen rays in azimuth order and wildcard the
+ *         disturbed sector so later steps remain permissive.
+ */
+static bool
+_lwt_CosnapStarStep(LWT_COSNAP_STAR_RAY *rays,
+		    uint64_t *len,
+		    const POINT2D *target,
+		    const LWT_COSNAP_STAR_RAY halves[2],
+		    int mode)
+{
+	uint64_t n = *len, idx[2] = {UINT64_MAX, UINT64_MAX};
+	for (uint64_t k = 0; k < n; ++k)
+		for (uint32_t j = 0; j < 2; ++j)
+			if (rays[k].cls == halves[j].cls)
+				idx[j] = k;
+
+	bool ok = false;
+	bool in0 = idx[0] != UINT64_MAX, in1 = idx[1] != UINT64_MAX;
+	if (!in0 && !in1)
+	{
+		/* Neither half is placed yet: both rays must land inside the same
+		 * sector (prev -> n0) so this split subdivides only one face, and
+		 * their outer sides (ordered CW across north) must match it. */
+		uint64_t p0 = n ? _lwt_CosnapStarLocate(rays, n, target, &halves[0].pt) : 0;
+		uint64_t p1 = n ? _lwt_CosnapStarLocate(rays, n, target, &halves[1].pt) : 0;
+		uint64_t n0 = p0 == n ? 0 : p0, n1 = p1 == n ? 0 : p1;
+		if (!n)
+			ok = lwt_edgeEnd_compareDirection(target, &halves[0].pt, &halves[1].pt) != 0;
+		else if (p0 != UINT64_MAX && p1 != UINT64_MAX && n0 == n1)
+		{
+			uint64_t prev = n0 ? n0 - 1 : n - 1;
+			/* Across north, pos == n comes CW before pos == 0. */
+			int c = p0 != p1 ? (p0 > p1 ? -1 : 1)
+					 : lwt_edgeEnd_compareDirection(target, &halves[0].pt, &halves[1].pt);
+			uint32_t f = c < 0 ? 0 : 1;
+			ok = c && _lwt_CosnapFacesMatch(rays[prev].face[1], halves[f].face[0]) &&
+			     _lwt_CosnapFacesMatch(halves[1 - f].face[1], rays[n0].face[0]);
+		}
+		if (ok && mode)
+		{
+			_lwt_CosnapStarInsert(rays, len, p0, &halves[0]);
+			p1 = _lwt_CosnapStarLocate(rays, *len, target, &halves[1].pt);
+			if (p1 != UINT64_MAX)
+				_lwt_CosnapStarInsert(rays, len, p1, &halves[1]);
+		}
+	}
+	else if (in0 != in1)
+	{
+		/* One half collapses onto existing ray r: the new ray nh must enter
+		 * a sector adjacent to r (side == 1 CW, side == 0 CCW) whose two
+		 * bounding faces match each other and nh's outer side, mirroring the
+		 * invariant enforced by _lwt_FindAdjacentEdges_skip. */
+		uint64_t r = in0 ? idx[0] : idx[1];
+		const LWT_COSNAP_STAR_RAY *nh = &halves[in0 ? 1 : 0];
+		uint64_t pos = _lwt_CosnapStarLocate(rays, n, target, &nh->pt);
+		uint64_t next = pos == n ? 0 : pos, prev = next ? next - 1 : n - 1;
+		int side = prev == r ? 1 : (next == r ? 0 : -1);
+		if (pos != UINT64_MAX && side >= 0)
+		{
+			uint64_t o = side ? next : prev;
+			ok = _lwt_CosnapFacesMatch(rays[r].face[side], rays[o].face[1 - side]) &&
+			     _lwt_CosnapFacesMatch(nh->face[side], rays[o].face[1 - side]);
+			if (ok && mode)
+			{
+				rays[r].face[side] = nh->face[1 - side];
+				_lwt_CosnapStarInsert(rays, len, pos, nh);
+			}
+		}
+	}
+	else if (idx[0] != idx[1])
+	{
+		/* Both halves reuse existing rays: they must already be adjacent on
+		 * the side being swept away, so collapsing the edge replaces that
+		 * sliver face with the edge's opposite face between them. */
+		bool m[2];
+		for (uint32_t s = 0; s < 2; ++s)
+			m[s] = (idx[s] + 1) % n == idx[1 - s] &&
+			       _lwt_CosnapFacesMatch(rays[idx[s]].face[1], halves[s].face[1]) &&
+			       _lwt_CosnapFacesMatch(rays[idx[1 - s]].face[0], halves[1 - s].face[0]);
+		ok = m[0] || m[1];
+		if (ok && !mode)
+			return true;
+		if (ok && m[0] != m[1])
+		{
+			uint32_t w = m[0] ? 0 : 1;
+			rays[idx[w]].face[1] = halves[w].face[0];
+			rays[idx[1 - w]].face[0] = halves[1 - w].face[1];
+		}
+		else if (ok) /* 2-ray lens: collapse side depends on motion, leave permissive */
+			rays[idx[0]].face[0] = rays[idx[0]].face[1] = rays[idx[1]].face[0] = rays[idx[1]].face[1] = -1;
+	}
+	if (!ok && mode == 2)
+		/* Fallback pick (e.g. existing_node with unplaced neighbours): keep
+		 * rays sorted and mark the disturbed sector unknown (-1). */
+		for (uint32_t h = 0; h < 2; ++h)
+		{
+			uint64_t pos = _lwt_CosnapStarLocate(rays, *len, target, &halves[h].pt);
+			if (idx[h] != UINT64_MAX || pos == UINT64_MAX)
+				continue;
+			if (*len)
+			{
+				uint64_t next = pos == *len ? 0 : pos, prev = next ? next - 1 : *len - 1;
+				rays[prev].face[1] = rays[next].face[0] = -1;
+			}
+			LWT_COSNAP_STAR_RAY u = {.pt = halves[h].pt, .cls = halves[h].cls, .face = {-1, -1}};
+			_lwt_CosnapStarInsert(rays, len, pos, &u);
+		}
+	return ok;
+}
+
 static int
 _lwt_CompareCosnapSlotKey(const void *a, const void *b)
 {
@@ -13095,13 +13264,14 @@ _lwt_FaceSetHas(const LWT_ELEMID *tab, size_t mask, LWT_ELEMID fid)
 /*
  * A sweep against another moving edge compares incompatible stages of the
  * same operation. Exempt participants only after checking their final halves,
- * ordering connected equal-half participants in signed adjacency order before
- * binding replacements so intermediate splits keep valid faces and links.
+ * ordering participants so each split matches the cyclic star and adjacent
+ * sector faces around the target node before binding replacements.
  */
 static bool
 _lwt_CheckCosnapPairs(const LWT_ISO_EDGE *edges,
 		      LWT_COSNAP_EDGE *plan,
 		      uint64_t num,
+		      const POINT2D *target,
 		      uint64_t *order,
 		      bool existing_node,
 		      bool report_errors,
@@ -13186,7 +13356,9 @@ _lwt_CheckCosnapPairs(const LWT_ISO_EDGE *edges,
 		return false;
 	}
 
-	if (!has_equal)
+	/* 3+ co-snapped edges still need star-consistent ordering even without
+	 * equal halves so outer edges are not split into interior face sectors. */
+	if (!has_equal && num <= 2 && !existing_node)
 	{
 		lwfree(parity);
 		lwfree(parent);
@@ -13270,6 +13442,33 @@ _lwt_CheckCosnapPairs(const LWT_ISO_EDGE *edges,
 	for (size_t f = 0; f < face_cap; ++f)
 		placed_faces[f] = -1;
 
+	/* Precompute outward rays and sector faces around target for each split
+	 * edge. Incoming half (h=0) looks backward along the edge, so CCW is
+	 * face_right and CW is face_left; outgoing half (h=1) is the reverse.
+	 * Mark degenerate halves with cls = UINT64_MAX to skip the star check. */
+	LWT_COSNAP_STAR_RAY(*edge_rays)[2] = lwalloc0(num * sizeof(*edge_rays));
+	LWT_COSNAP_STAR_RAY *star_rays = lwalloc(nslots * sizeof(*star_rays));
+	uint64_t star_len = 0;
+	for (uint64_t i = 0; i < num; ++i)
+	{
+		if (!plan[i].split)
+			continue;
+		for (uint32_t h = 0; h < 2; ++h)
+		{
+			const POINTARRAY *pa = lwgeom_as_lwline(plan[i].split->geoms[h])->points;
+			LWT_COSNAP_STAR_RAY *ray = &edge_rays[i][h];
+			ray->cls = parent[2 * i + h];
+			ray->face[1 - h] = edges[i].face_left;
+			ray->face[h] = edges[i].face_right;
+			int from = h ? 0 : pa->npoints - 1, dir = h ? 1 : -1;
+			if (!_lwt_FirstDistinctVertex2D(pa, target, from, dir, &ray->pt))
+			{
+				edge_rays[i][0].cls = UINT64_MAX;
+				break;
+			}
+		}
+	}
+
 	uint64_t *placed_rank = lwalloc(num * sizeof(*placed_rank));
 	uint8_t *adj_halves = lwalloc0(num * sizeof(*adj_halves));
 	uint8_t *signed_adj = lwalloc0(num * sizeof(*signed_adj));
@@ -13313,6 +13512,11 @@ _lwt_CheckCosnapPairs(const LWT_ISO_EDGE *edges,
 					tier = 4; /* single-half equal neighbour */
 				else
 					tier = 5; /* single-half signed-linked neighbour */
+				/* Prefer star-consistent candidates over any fallback pick while
+				 * keeping the existing adjacency priority within each group. */
+				if (plan[u].split && edge_rays[u][0].cls != UINT64_MAX &&
+				    _lwt_CosnapStarStep(star_rays, &star_len, target, edge_rays[u], 0))
+					tier += 6;
 				if (tier > best_tier)
 				{
 					best_tier = tier;
@@ -13326,6 +13530,9 @@ _lwt_CheckCosnapPairs(const LWT_ISO_EDGE *edges,
 
 		if (!plan[chosen].split)
 			continue;
+
+		if (edge_rays[chosen][0].cls != UINT64_MAX)
+			_lwt_CosnapStarStep(star_rays, &star_len, target, edge_rays[chosen], 2);
 
 		_lwt_FaceSetInsert(placed_faces, face_mask, edges[chosen].face_left);
 		_lwt_FaceSetInsert(placed_faces, face_mask, edges[chosen].face_right);
@@ -13365,6 +13572,8 @@ _lwt_CheckCosnapPairs(const LWT_ISO_EDGE *edges,
 	lwfree(adj_halves);
 	lwfree(placed_rank);
 	lwfree(placed_faces);
+	lwfree(star_rays);
+	lwfree(edge_rays);
 	lwfree(by_next);
 	lwfree(by_signed);
 	lwfree(cls_size);
@@ -13640,8 +13849,14 @@ _lwt_BuildAndCheckCosnapPlan(LWT_TOPOLOGY *topo,
 		ctx->ids[ctx->n_ids++] = edges[i].edge_id;
 	}
 
-	if (num > 1 &&
-	    !_lwt_CheckCosnapPairs(edges, ctx->entries, num, ctx->order, existing_node, !silent_fallback, abort_out))
+	if (num > 1 && !_lwt_CheckCosnapPairs(edges,
+					      ctx->entries,
+					      num,
+					      getPoint2d_cp(target->point, 0),
+					      ctx->order,
+					      existing_node,
+					      !silent_fallback,
+					      abort_out))
 		return false;
 
 	/* A single snapped edge can move past a node or cross a
