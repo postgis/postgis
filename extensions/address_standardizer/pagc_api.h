@@ -394,8 +394,8 @@ typedef struct stz
     DS_Score_t score ; /* -- standardization score -- */
     DS_Score_t raw_score ;
     KW *build_key ; /* -- use to collect statistics -- */
-    DEF *definitions[MAXLEX] ; /* -- lexical or input definitions -- */
-    SYMB output[MAXLEX] ; /* -- output tokens -- */
+    DEF *definitions[MAXLEX + 1] ; /* -- lexical or input definitions -- */
+    SYMB output[MAXLEX + 1] ; /* -- output tokens -- */
 } STZ ;
 
 /* 2006-11-02 */
@@ -438,8 +438,8 @@ typedef struct stand_param
 	DEF **default_def ;
 	char **standard_fields ;
 	struct morph morph_array[MAXMORPHS] ;
-	SYMB best_output[MAXLEX] ;
-	SYMB target[MAXLEX] ; /* -- target for Aho-Corasick -- */
+	SYMB best_output[MAXLEX + 1] ;
+	SYMB target[MAXLEX + 1] ; /* -- target for Aho-Corasick -- */
 	LEXEME lex_vector[MAXLEX] ;
 	int cur_sym_sel[MAXLEX] ; /* -- currently selected symbol
                                   for each lexeme -- */
@@ -447,7 +447,7 @@ typedef struct stand_param
 	int def_cnt[MAXLEX] ; /* -- number of symbols for each lexeme -- */
 	NODE registry[MAXLEX + 1] ; /* -- Aho-Corasick : offsets to output
                                          links -- */
-	DEF *best_defs[MAXLEX] ;
+	DEF *best_defs[MAXLEX + 1] ;
 	DEF *def_array[MAXLEX][MAXDEF] ; /* -- the definitions for each
                                                lexeme -- */
 	SYMB comp_lex_sym[MAXLEX][MAXDEF] ; /* -- symbols for each lexeme -- */
