@@ -36,27 +36,25 @@ pg_sprintf(char *dest, const char *format, ...)
 
 void
 register_error(ERR_PARAM *errors)
-{
-	(void) errors;
-}
+{ (void)errors; }
 
 int
 new_morph(STAND_PARAM *stand, DEFDEF token, const char *text, int length)
 {
-	(void) stand;
+	(void)stand;
 	morph_calls++;
 	morph_token = token;
 	morph_length = length;
 	if (length < 0 || length >= MAXSTRLEN)
 		return FALSE;
-	memcpy(morph_text, text, (size_t) length + 1);
+	memcpy(morph_text, text, (size_t)length + 1);
 	return TRUE;
 }
 
 void
 set_term(STAND_PARAM *stand, int kind, const char *text)
 {
-	(void) stand;
+	(void)stand;
 	term_calls++;
 	term_kind = kind;
 	strncpy(term_text, text, sizeof(term_text) - 1);
@@ -66,7 +64,7 @@ static void
 reset_observations(void)
 {
 	morph_calls = 0;
-	morph_token = (DEFDEF) -1;
+	morph_token = (DEFDEF)-1;
 	morph_length = -1;
 	memset(morph_text, 0, sizeof(morph_text));
 	term_calls = 0;
@@ -75,9 +73,14 @@ reset_observations(void)
 }
 
 static int
-scan(const char *label, const char *input, int expect_null,
-     int expect_morph_token, int expect_morph_length,
-     int expect_term_calls, int expect_term_kind, int expect_offset)
+scan(const char *label,
+     const char *input,
+     int expect_null,
+     int expect_morph_token,
+     int expect_morph_length,
+     int expect_term_calls,
+     int expect_term_kind,
+     int expect_offset)
 {
 	static STAND_PARAM stand;
 	static ERR_PARAM errors;
@@ -98,27 +101,27 @@ scan(const char *label, const char *input, int expect_null,
 		return 99;
 	result = _Scan_Next_(&stand, copy);
 
-	if ((result == NULL) != expect_null ||
-	    morph_calls != expected_morph_calls ||
-	    (int) morph_token != expect_morph_token ||
-	    morph_length != expect_morph_length ||
-	    term_calls != expect_term_calls ||
-	    term_kind != expect_term_kind ||
+	if ((result == NULL) != expect_null || morph_calls != expected_morph_calls ||
+	    (int)morph_token != expect_morph_token || morph_length != expect_morph_length ||
+	    term_calls != expect_term_calls || term_kind != expect_term_kind ||
 	    (!expect_null && result != copy + expect_offset) ||
 	    (expected_morph_calls == 1 &&
-	     (memcmp(morph_text, copy, (size_t) expect_morph_length) != 0 ||
-	      morph_text[expect_morph_length] != '\0')) ||
+	     (memcmp(morph_text, copy, (size_t)expect_morph_length) != 0 || morph_text[expect_morph_length] != '\0')) ||
 	    (expect_term_calls == 1 && term_text[0] != '\0') ||
-	    (expect_null &&
-	     strcmp(error_text,
-	            "_Scan_Next_: Token exceeds maximum length") != 0))
+	    (expect_null && strcmp(error_text, "_Scan_Next_: Token exceeds maximum length") != 0))
 	{
 		fprintf(stderr,
-		        "%s: result_null=%d morph_calls=%d token=%d length=%d "
-		        "term_calls=%d term_kind=%d offset=%td error=%s\n",
-		        label, result == NULL, morph_calls, (int) morph_token,
-		        morph_length, term_calls, term_kind,
-		        result == NULL ? -1 : result - copy, error_text);
+			"%s: result_null=%d morph_calls=%d token=%d length=%d "
+			"term_calls=%d term_kind=%d offset=%td error=%s\n",
+			label,
+			result == NULL,
+			morph_calls,
+			(int)morph_token,
+			morph_length,
+			term_calls,
+			term_kind,
+			result == NULL ? -1 : result - copy,
+			error_text);
 		free(copy);
 		return 1;
 	}
@@ -190,14 +193,12 @@ run_case(const char *selected)
 int
 main(int argc, char **argv)
 {
-	static const char *const cases[] = {
-		"collect-while-safe",
-		"collect-while-over",
-		"collect-lookahead-safe",
-		"collect-lookahead-over",
-		"spacers-newline",
-		"spacers-sentinel"
-	};
+	static const char *const cases[] = {"collect-while-safe",
+					    "collect-while-over",
+					    "collect-lookahead-safe",
+					    "collect-lookahead-over",
+					    "spacers-newline",
+					    "spacers-sentinel"};
 	size_t i;
 
 	if (argc == 2)

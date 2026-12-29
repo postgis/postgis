@@ -12,10 +12,12 @@ void *test_malloc(size_t size);
 void *test_calloc(size_t count, size_t size);
 void test_free(void *pointer);
 
-enum { MAX_TRACKED_ALLOCATIONS = 1024 };
-
-struct tracked_allocation
+enum
 {
+	MAX_TRACKED_ALLOCATIONS = 1024
+};
+
+struct tracked_allocation {
 	void *pointer;
 	size_t size;
 	int active;
@@ -137,9 +139,7 @@ static char test_error_buffer[MAXSTRLEN + 1];
 
 void
 register_error(ERR_PARAM *err_p)
-{
-	(void) err_p;
-}
+{ (void)err_p; }
 
 static void
 reset_errors(void)
@@ -192,16 +192,16 @@ finish_case(const char *name, int operation_ok)
 	int passed = operation_ok && active_allocations == 0 && invalid_frees == 0;
 
 	printf(
-		"case=%s operation=%s allocations=%zu frees=%zu active=%zu "
-		"active_bytes=%zu invalid_frees=%zu result=%s\n",
-		name,
-		operation_ok ? "expected" : "unexpected",
-		successful_allocations,
-		frees,
-		active_allocations,
-		active_bytes,
-		invalid_frees,
-		passed ? "PASS" : "FAIL");
+	    "case=%s operation=%s allocations=%zu frees=%zu active=%zu "
+	    "active_bytes=%zu invalid_frees=%zu result=%s\n",
+	    name,
+	    operation_ok ? "expected" : "unexpected",
+	    successful_allocations,
+	    frees,
+	    active_allocations,
+	    active_bytes,
+	    invalid_frees,
+	    passed ? "PASS" : "FAIL");
 	release_test_leaks();
 	return passed;
 }
@@ -229,8 +229,7 @@ check_add_free(void)
 	rules = rules_init(&test_errors);
 	if (rules)
 	{
-		add_result = rules_add_rule(
-			rules, sizeof(rule) / sizeof(rule[0]), rule);
+		add_result = rules_add_rule(rules, sizeof(rule) / sizeof(rule[0]), rule);
 		rules_free(rules);
 	}
 	return finish_case("add-free", rules != NULL && add_result == 0);
@@ -248,14 +247,12 @@ check_ready_free(void)
 	rules = rules_init(&test_errors);
 	if (rules)
 	{
-		add_result = rules_add_rule(
-			rules, sizeof(rule) / sizeof(rule[0]), rule);
+		add_result = rules_add_rule(rules, sizeof(rule) / sizeof(rule[0]), rule);
 		if (add_result == 0)
 			ready_result = rules_ready(rules);
 		rules_free(rules);
 	}
-	return finish_case(
-		"ready-free", rules != NULL && add_result == 0 && ready_result == 0);
+	return finish_case("ready-free", rules != NULL && add_result == 0 && ready_result == 0);
 }
 
 static int
@@ -287,8 +284,7 @@ check_add_failure(size_t relative_failure)
 	if (rules)
 	{
 		fail_at_attempt = allocation_attempts + relative_failure;
-		add_result = rules_add_rule(
-			rules, sizeof(rule) / sizeof(rule[0]), rule);
+		add_result = rules_add_rule(rules, sizeof(rule) / sizeof(rule[0]), rule);
 		fail_at_attempt = 0;
 		rules_free(rules);
 	}
@@ -307,8 +303,7 @@ check_malformed_add(void)
 	rules = rules_init(&test_errors);
 	if (rules)
 	{
-		add_result = rules_add_rule(
-			rules, sizeof(rule) / sizeof(rule[0]), rule);
+		add_result = rules_add_rule(rules, sizeof(rule) / sizeof(rule[0]), rule);
 		rules_free(rules);
 	}
 	return finish_case("add-malformed", rules != NULL && add_result != 0);
@@ -327,8 +322,7 @@ check_ready_failure(size_t relative_failure)
 	rules = rules_init(&test_errors);
 	if (rules)
 	{
-		add_result = rules_add_rule(
-			rules, sizeof(rule) / sizeof(rule[0]), rule);
+		add_result = rules_add_rule(rules, sizeof(rule) / sizeof(rule[0]), rule);
 		if (add_result == 0)
 		{
 			fail_at_attempt = allocation_attempts + relative_failure;
@@ -338,8 +332,7 @@ check_ready_failure(size_t relative_failure)
 		rules_free(rules);
 	}
 	snprintf(name, sizeof(name), "ready-failure-%zu", relative_failure);
-	return finish_case(
-		name, rules != NULL && add_result == 0 && ready_result != 0);
+	return finish_case(name, rules != NULL && add_result == 0 && ready_result != 0);
 }
 
 static int
@@ -374,13 +367,11 @@ main(int argc, char **argv)
 {
 	int passed;
 
-	if (argc != 2 ||
-	    (strcmp(argv[1], "normal") && strcmp(argv[1], "failures")))
+	if (argc != 2 || (strcmp(argv[1], "normal") && strcmp(argv[1], "failures")))
 	{
 		fprintf(stderr, "usage: %s normal|failures\n", argv[0]);
 		return 2;
 	}
-	passed = !strcmp(argv[1], "normal") ?
-		run_normal_cases() : run_failure_cases();
+	passed = !strcmp(argv[1], "normal") ? run_normal_cases() : run_failure_cases();
 	return passed ? 0 : 1;
 }

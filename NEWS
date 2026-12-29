@@ -3,6 +3,24 @@ PostGIS 3.6.6dev
 
 * Fixes *
 
+- [address_standardizer] Fix allocation-failure leaks, address field and PCRE2
+  bounds checks, and uninitialized token selection state (Darafei Praliaskouski)
+- [address_standardizer] Fix typo "COUNY ROAD" -> "COUNTY ROAD" in us_lex (postgis/address_standardizer GH-22, m777z)
+- [address_standardizer] Reject addresses reaching MAXLEX lexemes before
+  sentinel writes overrun STZ and STAND_PARAM buffers, and check for query
+  interrupts during clause analysis (reported by Sang Nguyễn;
+  fixed by Darafei Praliaskouski)
+- [address_standardizer] Reject out-of-range lexicon tokens before transducer
+  lookup (reported by Dickson Wu; fixed by Darafei Praliaskouski)
+- [address_standardizer] Reject addresses with too many morphemes before
+  writing beyond the scanner array (reported by Zachariah Mithani, AploSec;
+  fixed by Darafei Praliaskouski)
+- [address_standardizer] Safely truncate full address fields
+  (reported by Bill Sahar; fixed by Darafei Praliaskouski)
+- [address_standardizer] Reject MAXINSYM rule input tokens in is_input_symbol()
+  (reported by Eric Ridge, PlanetScale; rule-type fix by Mehmet Ince;
+  fixed by Darafei Praliaskouski)
+
 PostGIS 3.6.5
 2026/12/22
 
