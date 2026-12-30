@@ -3,7 +3,6 @@
 #include "funcapi.h"
 #include "catalog/pg_type.h"
 #include "utils/memutils.h"
-#include "executor/spi.h"
 #include "utils/builtins.h"
 #include "utils/json.h"
 
@@ -32,6 +31,42 @@ append_json_string(StringInfo buf, const char *str)
 		return;
 	}
 	escape_json(buf, str);
+}
+
+/* Emit rule metadata directly from the winning KW recorded on STZ::build_key. */
+static void
+debug_append_rule_metadata(StringInfo result, const KW *kw)
+{
+	StringInfoData rule_str;
+
+	if (!kw)
+	{
+		appendStringInfoString(result, ", \"rule_id\": -1, \"rule_string\": null");
+		return;
+	}
+
+	initStringInfo(&rule_str);
+	if (kw->Input && kw->Output)
+	{
+		for (int i = 0; i < kw->Length && kw->Input[i] != FAIL; i++)
+		{
+			if (i > 0)
+				appendStringInfoChar(&rule_str, ' ');
+			appendStringInfo(&rule_str, "%d", kw->Input[i]);
+		}
+		appendStringInfoString(&rule_str, " -1 ");
+		for (int i = 0; i < kw->Length && kw->Output[i] != FAIL; i++)
+		{
+			if (i > 0)
+				appendStringInfoChar(&rule_str, ' ');
+			appendStringInfo(&rule_str, "%d", kw->Output[i]);
+		}
+		appendStringInfo(&rule_str, " -1 %d %d", kw->Type, kw->Weight);
+	}
+
+	appendStringInfo(result, ", \"rule_id\": " INT64_FORMAT ", \"rule_string\": ", kw->rule_id);
+	append_json_string(result, rule_str.len > 0 ? rule_str.data : NULL);
+	pfree(rule_str.data);
 }
 
 /*
@@ -265,42 +300,16 @@ debug_standardize_address(PG_FUNCTION_ARGS)
 		StringInfoData rule_in;
 		StringInfoData rule_out;
 		StringInfoData rule_stub;
-		StringInfo sql;
-		SPIPlanPtr plan;
-		Oid argtypes[1] = {CSTRINGOID};
-		char *safe_rultab;
 
 		initStringInfo(&rule_in);
 		initStringInfo(&rule_out);
 		initStringInfo(&rule_stub);
-		sql = makeStringInfo();
-		safe_rultab = resolve_and_quote_tabname(rultab);
-		if (!safe_rultab)
-			ereport(
-			    ERROR,
-			    (errcode(ERRCODE_UNDEFINED_TABLE), errmsg("rules table \"%s\" does not exist", rultab)));
-		appendStringInfo(
-		    sql, "SELECT id::bigint, rule FROM %s WHERE rule LIKE $1::varchar ORDER BY id", safe_rultab);
-
-		if (SPI_connect() != SPI_OK_CONNECT)
-			ereport(ERROR, (errcode(ERRCODE_INTERNAL_ERROR), errmsg("could not connect to SPI manager")));
-
-		plan = SPI_prepare(sql->data, 1, argtypes);
-		if (!plan)
-		{
-			SPI_finish();
-			ereport(ERROR,
-				(errcode(ERRCODE_INTERNAL_ERROR),
-				 errmsg("could not prepare rules lookup query (SPI error %d)", SPI_result)));
-		}
 
 		for (int stz_no = 0; stz_no < n; stz_no++)
 		{
 			STZ *cur_stz = stz_list[stz_no];
 			int started = 0;
 			bool sparse = false;
-			Datum values[1];
-			int spi_result;
 
 			if (stz_no > 0)
 				appendStringInfoChar(result, ',');
@@ -382,63 +391,11 @@ debug_standardize_address(PG_FUNCTION_ARGS)
 				appendStringInfo(&rule_stub, "%s -1 %s -1 %%", rule_in.data, rule_out.data);
 				appendStringInfoString(result, ", \"rule_stub_string\": ");
 				append_json_string(result, rule_stub.data);
-
-				values[0] = CStringGetDatum(rule_stub.data);
-				spi_result = SPI_execute_plan(plan, values, NULL, true, 1);
-				if (spi_result != SPI_OK_SELECT)
-					ereport(ERROR,
-						(errcode(ERRCODE_INTERNAL_ERROR),
-						 errmsg("unexpected SPI return code %d while querying rules table",
-							spi_result)));
-
-				elog(DEBUG2,
-				     "%s: query success, sql: %s, parameter: %s",
-				     __func__,
-				     sql->data,
-				     rule_stub.data);
-
-				if (SPI_processed > 0 && SPI_tuptable != NULL)
-				{
-					bool isnull;
-					Datum datrul =
-					    SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 1, &isnull);
-
-					if (isnull)
-					{
-						SPI_freetuptable(SPI_tuptable);
-						ereport(ERROR,
-							(errcode(ERRCODE_NULL_VALUE_NOT_ALLOWED),
-							 errmsg("rules table lookup returned NULL id")));
-					}
-					appendStringInfo(result, ", \"rule_id\": " INT64_FORMAT, DatumGetInt64(datrul));
-					datrul =
-					    SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 2, &isnull);
-					appendStringInfoString(result, ", \"rule_string\": ");
-					if (isnull)
-						appendStringInfoString(result, "null");
-					else
-					{
-						char *matched = TextDatumGetCString(datrul);
-
-						append_json_string(result, matched);
-						pfree(matched);
-					}
-					SPI_freetuptable(SPI_tuptable);
-				}
-				else
-				{
-					elog(DEBUG2,
-					     "%s: no match found for, sql: %s, parameter: %s",
-					     __func__,
-					     sql->data,
-					     rule_stub.data);
-					appendStringInfoString(result, ", \"rule_id\": -1");
-				}
+				debug_append_rule_metadata(result, cur_stz->build_key);
 			}
 
 			appendStringInfoChar(result, '}');
 		}
-		SPI_finish();
 	}
 	appendStringInfoChar(result, ']');
 	elog(DEBUG2, "%s: setup values json", __func__);
