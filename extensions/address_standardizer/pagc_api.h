@@ -430,7 +430,10 @@ typedef struct stand_param {
 	int start_state;
 	ERR_PARAM *errors;
 	STZ_PARAM *stz_info; /* structure created by analyze.c (create_segments) */
+#define NUM_DEF_BLOCKERS 2
+
 	DEF **default_def;
+	DEF **def_block_defs;
 	char **standard_fields;
 	struct morph morph_array[MAXMORPHS];
 	SYMB best_output[MAXLEX + 1];
@@ -508,6 +511,7 @@ typedef struct pagc_global {
 	int log_init;
 	RULE_PARAM *rules;
 	DEF **default_def;
+	DEF *def_block_defs[NUM_DEF_BLOCKERS];
 	/*-- <revision date='2009-08-13'> Support multiple lexicons </revision> --*/
 	ENTRY **addr_lexicon; /*-- 2006-11-20 --*/
 	ENTRY **poi_lexicon;
@@ -801,7 +805,7 @@ int sym_to_field(SYMB);
 void send_fields_to_stream(char **, FILE *, int, int);
 
 /* -- analyze.c -- */
-int install_def_block_table(ENTRY **, ERR_PARAM *);
+int install_def_block_table(PAGC_GLOBAL *);
 STZ_PARAM *create_segments(ERR_PARAM *);
 void destroy_segments(STZ_PARAM *);
 int get_next_stz(STAND_PARAM *, int);
