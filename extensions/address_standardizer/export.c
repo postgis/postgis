@@ -36,7 +36,7 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 /* -- local prototypes -- */
 static void _copy_standard_(STAND_PARAM *, SYMB, int, int);
 static void _scan_target_(STAND_PARAM *, SYMB, int);
-static char *_get_standard_(STAND_PARAM *, int, int);
+static const char *_get_standard_(STAND_PARAM *, int, int);
 static char *_get_definition_text_(STAND_PARAM *, int);
 
 // #ifndef BUILD_API
@@ -317,7 +317,7 @@ export.c (_get_standard_)
 -- calls _get_definition_text_ , find_def_type
 uses MACRO BLANK_STRING
 -------------------------------------------*/
-static char *
+static const char *
 _get_standard_(STAND_PARAM *__stand_param__, int lex_pos, int output_sym)
 {
 	char *__selected_standardization__;
@@ -351,21 +351,13 @@ _get_standard_(STAND_PARAM *__stand_param__, int lex_pos, int output_sym)
 	__selected_standardization__ = _get_definition_text_(__stand_param__, lex_pos);
 	if ((output_sym == HOUSE) && (*__selected_standardization__ == '0'))
 	{
-		/*-- Remove leading zeroes to simplify match comparisons
-			on the house number that use strings rather than integers -
-			we won't do this on zip codes. There may arise some need to
-			do it for unit and box numbers in the future. --*/
-		char *__zero_pointer__;
-		char *__buffer_pointer__ = __zero_pointer__ = __selected_standardization__;
-		while (*__zero_pointer__ == '0')
-			__zero_pointer__++; /*-- Move to first nonzero character --*/
-		while (*__zero_pointer__ != SENTINEL)
-			*__buffer_pointer__++ = *__zero_pointer__++; /*-- Move down in buffer --*/
-		/*-- Trim down all-zeroes to a single zero: if deleting all
-			the zeros leaves an empty buffer, put a zero back --*/
-		if (__buffer_pointer__ == __selected_standardization__)
-			*__buffer_pointer__++ = '0';
-		BLANK_STRING(__buffer_pointer__);
+		/* Return the zero-stripped suffix without copying or mutating the
+		 * cached lexicon definition so _copy_standard_() checks its full length. */
+		const char *src = __selected_standardization__;
+
+		while (*src == '0')
+			src++;
+		return (*src == SENTINEL) ? "0" : src;
 	}
 	return (__selected_standardization__);
 }
@@ -405,8 +397,11 @@ uses macro SPACE_APPEND_WITH_LEN
 static void
 _copy_standard_(STAND_PARAM *__stand_param__, SYMB output_sym, int fld, int lex_pos)
 {
-	char *__stan_str__;
+	const char *__stan_str__;
 	char *__dest_buf__;
+	size_t dest_len;
+	size_t text_len;
+	size_t extra = 0;
 
 	if (lex_pos < FIRST_LEX_POS || lex_pos >= MAXLEX)
 	{
@@ -416,9 +411,16 @@ _copy_standard_(STAND_PARAM *__stand_param__, SYMB output_sym, int fld, int lex_
 	/*-- Retrieve the standardized string --*/
 	__stan_str__ = _get_standard_(__stand_param__, lex_pos, output_sym);
 	__dest_buf__ = __stand_param__->standard_fields[fld];
-	if ((strlen(__stan_str__) + strlen(__dest_buf__)) > MAXFLDLEN)
+	dest_len = strlen(__dest_buf__);
+	text_len = strlen(__stan_str__);
+	if (*__dest_buf__ != SENTINEL)
+		extra = 1;
+	else if (output_sym == UNITT)
+		extra = 2;
+	else if (output_sym == BOXT)
+		extra = 4;
+	if (dest_len + extra + text_len >= MAXFLDLEN)
 	{
-		/*-- Truncate without warning --*/
 		return;
 	}
 	if (*__dest_buf__ != SENTINEL)
@@ -427,22 +429,16 @@ _copy_standard_(STAND_PARAM *__stand_param__, SYMB output_sym, int fld, int lex_
 	}
 	else if (output_sym == UNITT)
 	{
-		/*-- If the unit id type is missing, one needs to be provided.
-	 This might result in a mismatch, when the type is implicit
-	 in one of the compared addresses, and explicit in the
-	 other. Not much you can do with implicit. Better a generic
-	 identifier than nothing at all --*/
-
-		strcpy(__dest_buf__, "# "); /* -- reconsider this -- */
+		append_string_to_max(__dest_buf__, "# ", MAXFLDLEN);
 		append_string_to_max(__dest_buf__, __stan_str__, MAXFLDLEN);
 	}
 	else if (output_sym == BOXT)
 	{
-		strcpy(__dest_buf__, "BOX ");
+		append_string_to_max(__dest_buf__, "BOX ", MAXFLDLEN);
 		append_string_to_max(__dest_buf__, __stan_str__, MAXFLDLEN);
 	}
 	else
 	{
-		strcpy(__dest_buf__, __stan_str__);
+		append_string_to_max(__dest_buf__, __stan_str__, MAXFLDLEN);
 	}
 }

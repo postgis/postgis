@@ -31,6 +31,9 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 #include <ctype.h>
 #include <unistd.h>
 #ifndef PAGC_STANDALONE
+#include "postgres.h"
+#include "mb/pg_wchar.h"
+#undef IS_DIR_SEP
 #ifndef BUILD_API
 #define BUILD_API
 #endif
@@ -149,11 +152,19 @@ char_append(const char *div, char *dest, const char *src, int max_wid)
 
 const char *
 out_symb_name(int i)
-{ return (OutSymbNames[i]); }
+{
+	if (i < 0 || (size_t)i >= sizeof(OutSymbNames) / sizeof(OutSymbNames[0]))
+		return NULL;
+	return OutSymbNames[i];
+}
 
 const char *
 in_symb_name(int i)
-{ return (InSymbNames[i]); }
+{
+	if (i < 0 || (size_t)i >= sizeof(InSymbNames) / sizeof(InSymbNames[0]))
+		return NULL;
+	return InSymbNames[i];
+}
 
 int
 out_symb_value(const char *src)
@@ -283,7 +294,9 @@ upper_case(char *d, const char *s)
 	/* -- make an uppercase copy in d of string in s -- */
 	for (; *s != SENTINEL; s++)
 	{
-		*d++ = (islower(*s) ? toupper(*s) : *s);
+		unsigned char ch = (unsigned char)*s;
+
+		*d++ = (islower(ch) ? (char)toupper(ch) : *s);
 	}
 	BLANK_STRING(d);
 }
@@ -319,17 +332,21 @@ fast_reverse_endian(char *location_to_reverse, int bytes_to_reverse)
 pagc_tools.c (append_string_to_max ) = format.c (format_ncat)
 =================================================================*/
 void
-append_string_to_max(char *dest_buf_start, char *src_str_start, int buf_size)
+append_string_to_max(char *dest_buf_start, const char *src_str_start, int buf_size)
 {
+	char *d_ptr;
+	char *buf_end;
+	size_t src_len;
+	size_t avail;
+	size_t copy_len;
 
-	char a;
-	char *d_ptr, *s_ptr, *buf_end;
-
+	if (buf_size <= 0)
+		return;
 	buf_end = dest_buf_start + buf_size - 1;
 
 	/* -- move to the end without reading beyond a full destination -- */
 	d_ptr = dest_buf_start;
-	while ((d_ptr < buf_end) && ((a = *d_ptr) != SENTINEL))
+	while ((d_ptr < buf_end) && (*d_ptr != SENTINEL))
 	{
 		d_ptr++;
 	}
@@ -348,12 +365,23 @@ append_string_to_max(char *dest_buf_start, char *src_str_start, int buf_size)
 		return;
 #endif
 	}
-	s_ptr = src_str_start;
-	while (((a = *s_ptr++) != SENTINEL) && (d_ptr != buf_end))
+	avail = (size_t)(buf_end - d_ptr);
+	src_len = strlen(src_str_start);
+	if (src_len > avail)
 	{
-		*d_ptr++ = a;
+#ifndef PAGC_STANDALONE
+		copy_len = (size_t)pg_mbcliplen(src_str_start, (int)src_len, (int)avail);
+#else
+		copy_len = avail;
+#endif
 	}
-	*d_ptr = SENTINEL;
+	else
+	{
+		copy_len = src_len;
+	}
+	if (copy_len > 0)
+		memcpy(d_ptr, src_str_start, copy_len);
+	d_ptr[copy_len] = SENTINEL;
 }
 
 /* ========================================================
@@ -381,7 +409,7 @@ establish_directory(char *c_w_d, char *p_s)
 
 #endif
 
-	if (isalpha(c_w_d[0]))
+	if (isalpha((unsigned char)c_w_d[0]))
 	{
 
 		/* ..... drive letter, colon, dir_sep ..... */
