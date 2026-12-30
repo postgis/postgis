@@ -383,10 +383,20 @@ rules_add_rule(RULES *rules, int num, int *rule)
 	*r = FAIL;
 
 	classify_link(rules->r_p, o_l, keyw, u, w, t);
+	keyw->rule_id = -1;
 
 	rules->rule_number++;
 	rules->r = ++r;
 	return 0;
+}
+
+void
+rules_set_last_rule_id(RULES *rules, int64 id)
+{
+	if (!rules || !rules->r_p || rules->ready || rules->rule_number <= 0)
+		return;
+
+	rules->r_p->key_space[rules->rule_number - 1].rule_id = id;
 }
 
 int
@@ -453,6 +463,8 @@ rules_free(RULES *rules)
 
 	if (!rules)
 		return;
+	if (rules->r_p && rules->rule_number > rules->r_p->rules_read)
+		rules->r_p->rules_read = rules->rule_number;
 	if (rules->Trie)
 	{
 		int num_nodes = rules->r_p ? rules->r_p->num_nodes : 0;

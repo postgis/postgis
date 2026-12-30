@@ -353,6 +353,7 @@ typedef struct keyword {
 	int Length; /* -- The number of symbols -- */
 	int hits;   /* -- if collecting statistics -- */
 	int best;   /* -- if collecting statistics -- */
+	int64 rule_id;
 	struct keyword *OutputNext;
 } KW;
 

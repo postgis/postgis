@@ -3,6 +3,10 @@ PostGIS 3.6.6dev
 
 * Fixes *
 
+- [address_standardizer] Validate rule integers strictly, attribute debug rules
+  directly from build_key with native id ordering, and avoid duplicate '#'
+  unit prefixes (GT-1737, postgis/address_standardizer GH-30,
+  Darafei Praliaskouski)
 - [address_standardizer] Isolate def_block state per standardizer, validate
   and deduplicate rules, bound composition search and UTF-8 truncation, emit
   valid debug JSON, key portal cache by OID/relcache generation, and dump US
