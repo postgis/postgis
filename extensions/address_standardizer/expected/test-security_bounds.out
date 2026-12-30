@@ -373,6 +373,39 @@ WHERE e.extname = 'address_standardizer_data_us'
                  3
 (1 row)
 
+-- Reject malformed integer tokens, overflow, and tokens after a leading -1 terminator.
+CREATE TEMP TABLE t_bad_parse_rule(id serial, rule text);
+INSERT INTO t_bad_parse_rule(rule) VALUES ('1 -1 5 -1 1 17abc');
+SELECT standardize_address('us_lex', 'us_gaz', 't_bad_parse_rule', '1 Main St', 'Boston, MA');
+NOTICE:  invalid integer token in rule 1: 1 -1 5 -1 1 17abc
+ERROR:  could not load rules table "t_bad_parse_rule"
+TRUNCATE t_bad_parse_rule;
+INSERT INTO t_bad_parse_rule(rule) VALUES ('1 -1 5 -1 1 17 abc');
+SELECT standardize_address('us_lex', 'us_gaz', 't_bad_parse_rule', '1 Main St', 'Boston, MA');
+NOTICE:  invalid integer token in rule 1: 1 -1 5 -1 1 17 abc
+ERROR:  could not load rules table "t_bad_parse_rule"
+TRUNCATE t_bad_parse_rule;
+INSERT INTO t_bad_parse_rule(rule) VALUES ('1 -1 5 -1 1 4294967313');
+SELECT standardize_address('us_lex', 'us_gaz', 't_bad_parse_rule', '1 Main St', 'Boston, MA');
+NOTICE:  invalid integer token in rule 1: 1 -1 5 -1 1 4294967313
+ERROR:  could not load rules table "t_bad_parse_rule"
+TRUNCATE t_bad_parse_rule;
+INSERT INTO t_bad_parse_rule(rule) VALUES ('-1 6');
+SELECT standardize_address('us_lex', 'us_gaz', 't_bad_parse_rule', '1 Main St', 'Boston, MA');
+NOTICE:  invalid integer token in rule 1: -1 6
+ERROR:  could not load rules table "t_bad_parse_rule"
+-- Already '#'-prefixed unit token must not produce '# #'.
+CREATE TEMP TABLE t_hash_unit_lex(seq int, word text, stdword text, token int);
+INSERT INTO t_hash_unit_lex VALUES (1, 'MAIN', 'MAIN', 1), (1, 'A', '#A', 18);
+CREATE TEMP TABLE t_hash_unit_rules(id serial, rule text);
+INSERT INTO t_hash_unit_rules(rule) VALUES ('0 1 18 -1 1 5 17 -1 1 17');
+SELECT house_num, name, unit
+FROM standardize_address('t_hash_unit_lex', 'us_gaz', 't_hash_unit_rules', '1 MAIN A', '');
+ house_num | name | unit 
+-----------+------+------
+ 1         | MAIN | #A
+(1 row)
+
 SELECT 'security_bounds_ok' AS security_bounds_ok;
  security_bounds_ok 
 --------------------

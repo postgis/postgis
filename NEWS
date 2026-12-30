@@ -2,6 +2,9 @@ PostGIS 3.3.12dev
 xxxx-xx-xx
 * Bug Fixes and Enhancements *
 
+- [address_standardizer] Validate rule integers strictly and avoid duplicate '#'
+  unit prefixes (GT-1740, postgis/address_standardizer GH-30,
+  Darafei Praliaskouski)
 - [address_standardizer] Isolate def_block state per standardizer, validate
   and deduplicate rules, bound composition search and UTF-8 truncation, key
   portal cache by OID/relcache generation, and dump US sequences
