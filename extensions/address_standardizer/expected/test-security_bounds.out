@@ -380,6 +380,109 @@ WHERE e.extname = 'address_standardizer_data_us'
                  3
 (1 row)
 
+-- Reject malformed integer tokens, overflow, and tokens after a leading -1 terminator.
+CREATE TEMP TABLE t_bad_parse_rule(id serial, rule text);
+INSERT INTO t_bad_parse_rule(rule) VALUES ('1 -1 5 -1 1 17abc');
+SELECT standardize_address('us_lex', 'us_gaz', 't_bad_parse_rule', '1 Main St', 'Boston, MA');
+NOTICE:  invalid integer token in rule 1: 1 -1 5 -1 1 17abc
+ERROR:  could not load rules table "t_bad_parse_rule"
+TRUNCATE t_bad_parse_rule;
+INSERT INTO t_bad_parse_rule(rule) VALUES ('1 -1 5 -1 1 17 abc');
+SELECT standardize_address('us_lex', 'us_gaz', 't_bad_parse_rule', '1 Main St', 'Boston, MA');
+NOTICE:  invalid integer token in rule 1: 1 -1 5 -1 1 17 abc
+ERROR:  could not load rules table "t_bad_parse_rule"
+TRUNCATE t_bad_parse_rule;
+INSERT INTO t_bad_parse_rule(rule) VALUES ('1 -1 5 -1 1 4294967313');
+SELECT standardize_address('us_lex', 'us_gaz', 't_bad_parse_rule', '1 Main St', 'Boston, MA');
+NOTICE:  invalid integer token in rule 1: 1 -1 5 -1 1 4294967313
+ERROR:  could not load rules table "t_bad_parse_rule"
+TRUNCATE t_bad_parse_rule;
+INSERT INTO t_bad_parse_rule(rule) VALUES ('-1 6');
+SELECT standardize_address('us_lex', 'us_gaz', 't_bad_parse_rule', '1 Main St', 'Boston, MA');
+NOTICE:  invalid integer token in rule 1: -1 6
+ERROR:  could not load rules table "t_bad_parse_rule"
+-- Already '#'-prefixed unit token must not produce '# #'.
+CREATE TEMP TABLE t_hash_unit_lex(seq int, word text, stdword text, token int);
+INSERT INTO t_hash_unit_lex VALUES (1, 'MAIN', 'MAIN', 1), (1, 'A', '#A', 18);
+CREATE TEMP TABLE t_hash_unit_rules(id serial, rule text);
+INSERT INTO t_hash_unit_rules(rule) VALUES ('0 1 18 -1 1 5 17 -1 1 17');
+SELECT house_num, name, unit
+FROM standardize_address('t_hash_unit_lex', 'us_gaz', 't_hash_unit_rules', '1 MAIN A', '');
+ house_num | name | unit 
+-----------+------+------
+ 1         | MAIN | #A
+(1 row)
+
+-- Debug rule attribution must report the winning build_key (not first LIKE match)
+-- and emit rule_id = -1 for composite multi-rule candidates.
+CREATE TEMP TABLE t_dbg_attr_rules(id serial, rule text);
+INSERT INTO t_dbg_attr_rules(id, rule) VALUES
+	(10, '0 1 -1 1 5 -1 1 16'),
+	(20, '0 1 -1 1 5 -1 1 17');
+SELECT (r->>'rule_id')::bigint AS win_id
+FROM jsonb(debug_standardize_address('us_lex', 'us_gaz', 't_dbg_attr_rules', '1 MAIN', '')) AS d,
+     jsonb_array_elements(d->'rules') AS r
+WHERE (r->>'no')::int = 0;
+ win_id 
+--------
+     20
+(1 row)
+
+CREATE TEMP TABLE t_dbg_comp_rules(id serial, rule text);
+INSERT INTO t_dbg_comp_rules(id, rule) VALUES
+	(1, '0 -1 1 -1 3 17'),
+	(2, '1 -1 5 -1 2 17');
+SELECT (r->>'rule_id')::bigint AS comp_rule_id, r->>'rule_string' IS NULL AS comp_rule_null
+FROM jsonb(debug_standardize_address('us_lex', 'us_gaz', 't_dbg_comp_rules', '1 MAIN', '')) AS d,
+     jsonb_array_elements(d->'rules') AS r
+WHERE (r->>'no')::int = 0;
+ comp_rule_id | comp_rule_null 
+--------------+----------------
+           -1 | t
+(1 row)
+
+CREATE TEMP TABLE t_dbg_text_id_rules(id text, rule text);
+INSERT INTO t_dbg_text_id_rules(id, rule) VALUES
+	('r01', '0 1 -1 1 5 -1 1 16'),
+	('r02', '0 1 -1 1 5 -1 1 17');
+SELECT house_num, name, (r->>'rule_id')::bigint AS text_rule_id, r->>'rule_string' AS text_rule_string
+FROM standardize_address('us_lex', 'us_gaz', 't_dbg_text_id_rules', '1 MAIN', ''),
+     jsonb(debug_standardize_address('us_lex', 'us_gaz', 't_dbg_text_id_rules', '1 MAIN', '')) AS d,
+     jsonb_array_elements(d->'rules') AS r
+WHERE (r->>'no')::int = 0;
+ house_num | name | text_rule_id |  text_rule_string  
+-----------+------+--------------+--------------------
+ 1         | MAIN |           -1 | 0 1 -1 1 5 -1 1 17
+(1 row)
+
+-- Equal-weight ties must follow native integer ORDER BY (2 before 10), not text order.
+CREATE TEMP TABLE t_dbg_order_rules(id int, rule text);
+INSERT INTO t_dbg_order_rules(id, rule) VALUES
+	(10, '0 1 -1 1 0 -1 1 17'),
+	(2, '0 1 -1 1 5 -1 1 17');
+SELECT house_num, name, building, (r->>'rule_id')::bigint AS order_rule_id
+FROM standardize_address('us_lex', 'us_gaz', 't_dbg_order_rules', '1 MAIN', ''),
+     jsonb(debug_standardize_address('us_lex', 'us_gaz', 't_dbg_order_rules', '1 MAIN', '')) AS d,
+     jsonb_array_elements(d->'rules') AS r
+WHERE (r->>'no')::int = 0;
+ house_num | name | building | order_rule_id 
+-----------+------+----------+---------------
+ 1         | MAIN |          |             2
+(1 row)
+
+-- Whole-value numeric(12,2) rule IDs preserve integer attribution.
+CREATE TEMP TABLE t_dbg_numeric_id_rules(id numeric(12,2), rule text);
+INSERT INTO t_dbg_numeric_id_rules(id, rule) VALUES
+	(10.00, '0 1 -1 1 5 -1 1 17');
+SELECT (r->>'rule_id')::bigint AS numeric_rule_id
+FROM jsonb(debug_standardize_address('us_lex', 'us_gaz', 't_dbg_numeric_id_rules', '1 MAIN', '')) AS d,
+     jsonb_array_elements(d->'rules') AS r
+WHERE (r->>'no')::int = 0;
+ numeric_rule_id 
+-----------------
+              10
+(1 row)
+
 SELECT 'security_bounds_ok' AS security_bounds_ok;
  security_bounds_ok 
 --------------------
