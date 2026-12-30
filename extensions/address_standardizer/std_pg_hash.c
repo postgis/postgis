@@ -28,6 +28,9 @@
 #include "std_pg_hash.h"
 
 /* C headers */
+#include <ctype.h>
+#include <errno.h>
+#include <limits.h>
 #include <sys/time.h>
 #include <string.h>
 #include <stdio.h>
@@ -615,23 +618,35 @@ static int
 parse_rule(char *buf, int *rule)
 {
 	int nr = 0;
-	int value;
 	char *p = buf;
-	char *q;
 
-	while (1)
+	for (;;)
 	{
+		char *q;
+		long value;
+
+		while (isspace((unsigned char)*p))
+			p++;
+		if (*p == '\0')
+			return nr;
+
+		errno = 0;
 		value = strtol(p, &q, 10);
-		if (p == q)
-			break;
+		if (p == q || errno == ERANGE || value < INT_MIN || value > INT_MAX)
+			return -2;
+		if (*q != '\0' && !isspace((unsigned char)*q))
+			return -2;
 		if (nr >= MAX_RULE_LENGTH)
 			return -1;
-		rule[nr] = value;
+		rule[nr++] = (int)value;
 		p = q;
-		nr++;
+		if (nr == 1 && rule[0] == FAIL)
+		{
+			while (isspace((unsigned char)*p))
+				p++;
+			return *p == '\0' ? nr : -2;
+		}
 	}
-
-	return nr;
 }
 
 #define FETCH_COL(TRGT, NAME, NAME2) \
@@ -983,6 +998,15 @@ load_rules(RULES *rules, char *tab)
 				if (nr == -1)
 				{
 					ereport(NOTICE, (errmsg("rule exceeds %d terms", MAX_RULE_LENGTH)));
+					status = -1;
+					break;
+				}
+				if (nr == -2)
+				{
+					ereport(NOTICE,
+						(errmsg("invalid integer token in rule %d: %s",
+							total_tuples + t + 1,
+							rule)));
 					status = -1;
 					break;
 				}
