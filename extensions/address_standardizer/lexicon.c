@@ -219,7 +219,7 @@ convert_field(char *buf, char *inp)
 
 	BLANK_STRING(d);
 	/* -- space at the beginning of a line will stop the read -- */
-	if (isspace(*s))
+	if (isspace((unsigned char)*s))
 		return NULL;
 	while ((c = *s++) != SENTINEL)
 	{

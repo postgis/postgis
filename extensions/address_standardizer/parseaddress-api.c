@@ -32,6 +32,10 @@
 #endif
 
 #include "parseaddress-api.h"
+#ifndef PAGC_STANDALONE
+#include "miscadmin.h"
+#include "utils/memutils.h"
+#endif
 
 #undef DEBUG
 // #define DEBUG 1
@@ -77,12 +81,19 @@ clean_trailing_punct(char *s)
 	size_t i;
 	int ret = 0;
 
-	i = strlen(s) - 1;
-	while (ispunct(s[i]) || isspace(s[i]))
+	if (!s || *s == '\0')
+		return 0;
+
+	i = strlen(s);
+	while (i > 0)
 	{
-		if (s[i] == ',')
+		unsigned char ch = (unsigned char)s[--i];
+
+		if (!(ispunct(ch) || isspace(ch)))
+			break;
+		if (ch == ',')
 			ret = 1;
-		s[i--] = '\0';
+		s[i] = '\0';
 	}
 	return ret;
 }
@@ -90,13 +101,13 @@ clean_trailing_punct(char *s)
 char *
 clean_leading_punct(char *s)
 {
-	size_t i;
+	if (!s)
+		return NULL;
 
-	for (i = 0; i < strlen(s); i++)
-		if (!(ispunct(s[i]) || isspace(s[i])))
-			break;
+	while (*s != '\0' && (ispunct((unsigned char)*s) || isspace((unsigned char)*s)))
+		s++;
 
-	return s + i;
+	return s;
 }
 
 void
@@ -122,7 +133,7 @@ match(char *pattern, char *s, int *ovect, int options)
 		return -99;
 
 	rc = pcre_exec(re, NULL, s, strlen(s), 0, 0, ovect, OVECCOUNT);
-	free(re);
+	pcre_free(re);
 
 	if (rc < 0)
 		return rc;
@@ -147,13 +158,35 @@ match(char *pattern, char *s, int *ovect, int options)
 	if (length > INT_MAX)
 		return -99;
 
+#ifndef PAGC_STANDALONE
+	CHECK_FOR_INTERRUPTS();
+#endif
+
 	re = pcre2_compile((PCRE2_SPTR8)pattern, PCRE2_ZERO_TERMINATED, options, &errorcode, &erroffset, NULL);
 	if (!re)
 		return -99;
 
 	match_data = pcre2_match_data_create(OVECPAIRS, NULL);
+	if (!match_data)
+	{
+		pcre2_code_free(re);
+		return -99;
+	}
 
-	rc = pcre2_match(re, (PCRE2_SPTR8)s, length, 0, 0, match_data, NULL);
+	{
+		pcre2_match_context *mctx = pcre2_match_context_create(NULL);
+
+		if (!mctx)
+		{
+			pcre2_match_data_free(match_data);
+			pcre2_code_free(re);
+			return -99;
+		}
+		pcre2_set_match_limit(mctx, 100000);
+		pcre2_set_depth_limit(mctx, 10000);
+		rc = pcre2_match(re, (PCRE2_SPTR8)s, length, 0, 0, match_data, mctx);
+		pcre2_match_context_free(mctx);
+	}
 
 	if (rc < 0)
 	{ // no match or error
@@ -220,12 +253,22 @@ parseaddress(HHash *stH, char *s, int *reterr)
 
 	/* check if we were passed a lat lon */
 	rc = match("^\\s*([-+]?\\d+(\\.\\d*)?)[\\,\\s]+([-+]?\\d+(\\.\\d*)?)\\s*$", s, ovect, 0);
-	if (rc >= 3)
+	if (rc >= 4 && ovect[2] >= 0 && ovect[3] >= 0 && ovect[6] >= 0)
 	{
-		*(s + ovect[3]) = '\0';
-		ret->lat = strtod(s + ovect[2], NULL);
-		ret->lon = strtod(s + ovect[6], NULL);
-		return ret;
+		char saved = s[ovect[3]];
+		double lat;
+		double lon;
+
+		s[ovect[3]] = '\0';
+		lat = strtod(s + ovect[2], NULL);
+		lon = strtod(s + ovect[6], NULL);
+		if (lat >= -90.0 && lat <= 90.0 && lon >= -180.0 && lon <= 180.0)
+		{
+			ret->lat = lat;
+			ret->lon = lon;
+			return ret;
+		}
+		s[ovect[3]] = saved;
 	}
 
 	/* clean the string of multiple white spaces and . */
@@ -235,14 +278,14 @@ parseaddress(HHash *stH, char *s, int *reterr)
 		c = s[ui];
 		if (c == '.')
 			c = s[ui] = ' ';
-		if (uj == 0 && isspace(c))
+		if (uj == 0 && isspace((unsigned char)c))
 			continue;
-		if (ui && isspace(c) && isspace(s[ui - 1]))
+		if (ui && isspace((unsigned char)c) && isspace((unsigned char)s[ui - 1]))
 			continue;
 		s[uj] = s[ui];
 		uj++;
 	}
-	if (isspace(s[uj - 1]))
+	if (uj > 0 && isspace((unsigned char)s[uj - 1]))
 		uj--;
 	s[uj] = '\0';
 
@@ -290,7 +333,7 @@ parseaddress(HHash *stH, char *s, int *reterr)
 
 	caregx = "^(?-xism:(?i:(?=[abmnopqsy])(?:n[ltsu]|[am]b|[bq]c|on|pe|sk|yt)))$";
 	stregx =
-	    "\\b(?-xism:(?i:(?=[abcdfghiklmnopqrstuvwy])(?:a(?:l(?:a(?:bam|sk)a|berta)?|mer(?:ican)?\\ samoa|r(?:k(?:ansas)?|izona)?|[kszb])|s(?:a(?:moa|skatchewan)|outh\\ (?:carolin|dakot)a|\\ (?:carolin|dakot)a|[cdk])|c(?:a(?:lif(?:ornia)?)?|o(?:nn(?:ecticut)?|lorado)?|t)|d(?:e(?:la(?:ware)?)?|istrict\\ of\\ columbia|c)|f(?:l(?:(?:orid)?a)?|ederal\\ states\\ of\\ micronesia|m)|m(?:i(?:c(?:h(?:igan)?|ronesia)|nn(?:esota)?|ss(?:(?:issipp|our)i)?)?|a(?:r(?:shall(?:\\ is(?:l(?:and)?)?)?|yland)|ss(?:achusetts)?|ine|nitoba)?|o(?:nt(?:ana)?)?|[ehdnstpb])|g(?:u(?:am)?|(?:eorgi)?a)|h(?:awai)?i|i(?:d(?:aho)?|l(?:l(?:inois)?)?|n(?:d(?:iana)?)?|(?:ow)?a)|k(?:(?:ansa)?s|(?:entuck)?y)|l(?:a(?:bordor)?|ouisiana)|n(?:e(?:w(?:\\ (?:foundland(?:\\ and\\ labordor)?|hampshire|jersey|mexico|(?:yor|brunswic)k)|foundland)|(?:brask|vad)a)?|o(?:rth(?:\\ (?:mariana(?:\\ is(?:l(?:and)?)?)?|(?:carolin|dakot)a)|west\\ territor(?:ies|y))|va\\ scotia)|\\ (?:carolin|dakot)a|u(?:navut)?|[vhjmycdblsf]|w?t)|o(?:h(?:io)?|k(?:lahoma)?|r(?:egon)?|n(?:t(?:ario)?)?)|p(?:a(?:lau)?|e(?:nn(?:sylvania)?|i)?|r(?:ince\\ edward\\ island)?|w|uerto\\ rico)|r(?:hode\\ island|i)|t(?:e(?:nn(?:essee)?|xas)|[nx])|ut(?:ah)?|v(?:i(?:rgin(?:\\ islands|ia))?|(?:ermon)?t|a)|w(?:a(?:sh(?:ington)?)?|i(?:sc(?:onsin)?)?|y(?:oming)?|(?:est)?\\ virginia|v)|b(?:ritish\\ columbia|c)|q(?:uebe)?c|y(?:ukon|t))))$";
+	    "\\b(?-xism:(?i:(?=[abcdfghiklmnopqrstuvwy])(?:a(?:l(?:a(?:bam|sk)a|berta)?|mer(?:ican)?\\ samoa|r(?:k(?:ansas)?|izona)?|[kszb])|s(?:a(?:moa|skatchewan)|outh\\ (?:carolin|dakot)a|\\ (?:carolin|dakot)a|[cdk])|c(?:a(?:lif(?:ornia)?)?|o(?:nn(?:ecticut)?|lorado)?|t)|d(?:e(?:la(?:ware)?)?|istrict\\ of\\ columbia|c)|f(?:l(?:(?:orid)?a)?|ederal\\ states\\ of\\ micronesia|m)|m(?:i(?:c(?:h(?:igan)?|ronesia)|nn(?:esota)?|ss(?:(?:issipp|our)i)?)?|a(?:r(?:shall(?:\\ is(?:l(?:and)?)?)?|yland)|ss(?:achusetts)?|ine|nitoba)?|o(?:nt(?:ana)?)?|[ehdnstpb])|g(?:u(?:am)?|(?:eorgi)?a)|h(?:awai)?i|i(?:d(?:aho)?|l(?:l(?:inois)?)?|n(?:d(?:iana)?)?|(?:ow)?a)|k(?:(?:ansa)?s|(?:entuck)?y)|l(?:a(?:b(?:ra|or)dor)?|ouisiana)|n(?:e(?:w(?:\\ (?:foundland(?:\\ and\\ lab(?:ra|or)dor)?|hampshire|jersey|mexico|(?:yor|brunswic)k)|foundland(?:\\ and\\ lab(?:ra|or)dor)?)|(?:brask|vad)a)?|o(?:rth(?:\\ (?:mariana(?:\\ is(?:l(?:and)?)?)?|(?:carolin|dakot)a)|west\\ territor(?:ies|y))|va\\ scotia)|\\ (?:carolin|dakot)a|u(?:navut)?|[vhjmycdblsf]|w?t)|o(?:h(?:io)?|k(?:lahoma)?|r(?:egon)?|n(?:t(?:ario)?)?)|p(?:a(?:lau)?|e(?:nn(?:sylvania)?|i)?|r(?:ince\\ edward\\ island)?|w|uerto\\ rico)|r(?:hode\\ island|i)|t(?:e(?:nn(?:essee)?|xas)|[nx])|ut(?:ah)?|v(?:i(?:rgin(?:\\ islands|ia))?|(?:ermon)?t|a)|w(?:a(?:sh(?:ington)?)?|i(?:sc(?:onsin)?)?|y(?:oming)?|(?:est)?\\ virginia|v)|b(?:ritish\\ columbia|c)|q(?:uebe)?c|y(?:ukon|t))))$";
 
 	rc = match(stregx, s, ovect, PARSE_CASELESS);
 	if (rc > 0)
@@ -436,8 +479,7 @@ parseaddress(HHash *stH, char *s, int *reterr)
 		ret->street = pstrdup(s + ovect[2]);
 
 		s[ovect[5]] = '\0';
-		clean_leading_punct(s + ovect[4]);
-		ret->street2 = pstrdup(s + ovect[4]);
+		ret->street2 = pstrdup(clean_leading_punct(s + ovect[4]));
 	}
 	else
 	{
@@ -555,9 +597,13 @@ load_state_hash(HHash *stH)
 			    {"MANITOBA", "MB"},
 			    {"NEW BRUNSWICK", "NB"},
 			    {"NEW FOUNDLAND AND LABORDOR", "NL"},
+			    {"NEW FOUNDLAND AND LABRADOR", "NL"},
+			    {"NEWFOUNDLAND AND LABORDOR", "NL"},
+			    {"NEWFOUNDLAND AND LABRADOR", "NL"},
 			    {"NEW FOUNDLAND", "NL"},
 			    {"NEWFOUNDLAND", "NL"},
 			    {"LABORDOR", "NL"},
+			    {"LABRADOR", "NL"},
 			    {"NORTHWEST TERRITORIES", "NT"},
 			    {"NORTHWEST TERRITORY", "NT"},
 			    {"NWT", "NT"},
@@ -636,4 +682,57 @@ free_state_hash(HHash *stH)
 		hash_free(stH);
 #endif
 	// #endif
+}
+
+typedef struct {
+	MemoryContextCallback cb;
+	HHash state_hash;
+	bool active;
+} StateHashCleanup;
+
+static void
+state_hash_cleanup_cb(void *arg)
+{
+	StateHashCleanup *cleanup = (StateHashCleanup *)arg;
+
+	if (cleanup->active)
+	{
+		free_state_hash(&cleanup->state_hash);
+		cleanup->active = false;
+	}
+}
+
+ADDRESS *
+parse_address_cstring(char *s)
+{
+	StateHashCleanup *cleanup;
+	ADDRESS *parsed;
+	int err;
+
+	/* Free the state hash via a reset callback rather than a catch frame so
+	 * MinGW builds running under MSVC PostgreSQL do not longjmp through
+	 * module-local stack state. */
+	cleanup = (StateHashCleanup *)palloc0(sizeof(*cleanup));
+	cleanup->cb.func = state_hash_cleanup_cb;
+	cleanup->cb.arg = cleanup;
+	cleanup->active = true;
+	MemoryContextRegisterResetCallback(CurrentMemoryContext, &cleanup->cb);
+
+	err = load_state_hash(&cleanup->state_hash);
+	if (err)
+	{
+		if (err == 1001)
+			cleanup->active = false;
+		else
+			state_hash_cleanup_cb(cleanup);
+		ereport(ERROR,
+			(errcode(ERRCODE_INTERNAL_ERROR), errmsg("could not load state lookup table (error %d)", err)));
+	}
+
+	parsed = parseaddress(&cleanup->state_hash, s, &err);
+	state_hash_cleanup_cb(cleanup);
+	if (!parsed)
+		ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("could not parse address")));
+
+	return parsed;
 }
