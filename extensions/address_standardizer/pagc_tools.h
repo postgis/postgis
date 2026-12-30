@@ -31,7 +31,7 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 
 void convert_latin_one(char *);
 void char_append(const char *, char *, const char *, int);
-void append_string_to_max(char *, char *, int);
+void append_string_to_max(char *, const char *, int);
 const char *out_symb_name(int);
 const char *in_symb_name(int);
 int out_symb_value(const char *);
