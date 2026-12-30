@@ -65,9 +65,9 @@ int clean_trailing_punct(char *s);
 void strtoupper(char *s);
 int match(char *pattern, char *s, int *ovect, int options);
 ADDRESS *parseaddress(HHash *stH, char *s, int *err);
+ADDRESS *parse_address_cstring(char *s);
 int load_state_hash(HHash *stH);
 void free_state_hash(HHash *stH);
-void free_address(ADDRESS *a);
 
 /*
  *  ERRORS

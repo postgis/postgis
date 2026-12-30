@@ -3,6 +3,10 @@ PostGIS 3.6.6dev
 
 * Fixes *
 
+- [address_standardizer] Isolate def_block state per standardizer, validate
+  and deduplicate rules, bound composition search and UTF-8 truncation, emit
+  valid debug JSON, key portal cache by OID/relcache generation, and dump US
+  sequences (GT-1733, postgis/address_standardizer GH-29, Darafei Praliaskouski)
 - [address_standardizer] Fix allocation-failure leaks, address field and PCRE2
   bounds checks, and uninitialized token selection state (Darafei Praliaskouski)
 - [address_standardizer] Fix typo "COUNY ROAD" -> "COUNTY ROAD" in us_lex (postgis/address_standardizer GH-22, m777z)
