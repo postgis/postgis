@@ -51,6 +51,7 @@ void lex_free(LEXICON *lex);
 
 RULES *rules_init(ERR_PARAM *err_p);
 int rules_add_rule(RULES *rules, int num, int *rule);
+void rules_set_last_rule_id(RULES *rules, int64 id);
 int rules_ready(RULES *rules);
 void rules_free(RULES *rules);
 
