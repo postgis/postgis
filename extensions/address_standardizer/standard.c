@@ -45,7 +45,7 @@ static int _Close_Stand_Field_(STAND_PARAM *);
 static int _Scan_String_(STAND_PARAM *, char *);
 static char *_Scan_Next_(STAND_PARAM *, char *);
 
-static char __spacer__[] = " \\-.)}>_";
+static char __spacer__[] = " \\-.)}>_\n\r";
 
 #define NO_STANDARDIZATION_PREFIX "std_standardize_mm: No standardization of "
 #define MAX_STANDARDIZATION_ERROR_INPUT ((int)(MAXSTRLEN - sizeof(NO_STANDARDIZATION_PREFIX) - 1))
@@ -146,6 +146,12 @@ standardize_field(STAND_PARAM *__stand_param__, char *__in_str__, int client_sta
 #endif
 	/*-- <revision date='2012-07-22'> Keep track of start_state </revision> --*/
 	__stand_param__->start_state = client_start_state;
+	__stand_param__->LexNum = 0;
+	if (__stand_param__->stz_info != NULL)
+	{
+		__stand_param__->stz_info->stz_list_size = 0;
+		__stand_param__->stz_info->last_stz_output = FAIL;
+	}
 	initialize_morphs(__stand_param__);
 	if (!_Scan_String_(__stand_param__, __in_str__))
 	{
@@ -163,7 +169,7 @@ _Scan_String_(STAND_PARAM *__stand_param__, char *__in_str__)
 	{
 		char a = *__src__;
 		/*-- <remarks> If we're done, process the tokens: </remarks> --*/
-		if ((a == '\n') || (a == SENTINEL))
+		if (a == SENTINEL)
 		{
 			return (process_input(__stand_param__));
 		}
@@ -202,12 +208,12 @@ _Scan_Next_(STAND_PARAM *__stand_param__, char *__in_ptr__)
 		return (__src__ + 1);
 	}
 	/*-- <remarks> Numeric sequences : ordinals, fractions and numbers </remarks> --*/
-	if (isdigit(a))
+	if (isdigit((unsigned char)a))
 	{
 		char b;
 		char last_digit;
 
-		COLLECT_WHILE(isdigit(a));
+		COLLECT_WHILE(isdigit((unsigned char)a));
 		/*-- <remarks> Get a character of lookahead and one of lookbehind </remarks> --*/
 		b = *(__src__ + 1);
 		last_digit = *(__dest__ - 1); /*-- last digit collected --*/
@@ -217,7 +223,7 @@ _Scan_Next_(STAND_PARAM *__stand_param__, char *__in_ptr__)
 			/*-- <remarks> Fractions </remarks> --*/
 		case '/':
 			/*-- <remarks> Collect the rest of the fraction </remarks> --*/
-			if (isdigit(b))
+			if (isdigit((unsigned char)b))
 			{
 				switch (b)
 				{
@@ -305,9 +311,9 @@ _Scan_Next_(STAND_PARAM *__stand_param__, char *__in_ptr__)
 		RETURN_NEW_MORPH(DSINGLE);
 	}
 	/*-- <remarks> Alphabetic sequence </remarks> --*/
-	if ((isalpha(a)) || (a == '\'') || (a == '#'))
+	if ((isalpha((unsigned char)a)) || (a == '\'') || (a == '#'))
 	{
-		COLLECT_WHILE((isalpha(a)) || (a == '\''));
+		COLLECT_WHILE((isalpha((unsigned char)a)) || (a == '\''));
 		TERM_AND_LENGTH;
 		/*-- <remarks> Retain position </remarks> --*/
 		switch (n)
@@ -390,7 +396,7 @@ std_use_lex(STANDARDIZER *std, LEXICON *lex)
 	lex_free(lex);
 	if (!setup_default_defs(std->pagc_p))
 		return FALSE;
-	return (install_def_block_table(std->pagc_p->addr_lexicon, std->pagc_p->process_errors));
+	return (install_def_block_table(std->pagc_p));
 }
 
 int
@@ -535,6 +541,13 @@ std_standardize_mm(STANDARDIZER *std, char *micro, char *macro, int options)
 	if (stand_address == NULL)
 		return NULL;
 
+	stand_address->LexNum = 0;
+	if (stand_address->stz_info != NULL)
+	{
+		stand_address->stz_info->stz_list_size = 0;
+		stand_address->stz_info->last_stz_output = FAIL;
+	}
+
 	if (!micro || (IS_BLANK(micro)))
 	{
 		RET_ERR("std_standardize_mm: micro attribute to standardize!", std->err_p, NULL);
@@ -659,7 +672,7 @@ init_stand_process(PAGC_GLOBAL *__pagc_global__,
 	{
 		return FALSE;
 	}
-	return (install_def_block_table(__pagc_global__->addr_lexicon, __pagc_global__->process_errors));
+	return (install_def_block_table(__pagc_global__));
 }
 
 #endif
@@ -750,6 +763,7 @@ init_stand_context(PAGC_GLOBAL *__pagc_global__, ERR_PARAM *__err_param__, int e
 	__stand_param__->gaz_lexicon = __pagc_global__->gaz_lexicon;
 #endif
 	__stand_param__->default_def = __pagc_global__->default_def;
+	__stand_param__->def_block_defs = __pagc_global__->def_block_defs;
 	return __stand_param__;
 }
 
