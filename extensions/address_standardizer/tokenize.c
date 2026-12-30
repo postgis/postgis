@@ -444,7 +444,7 @@ is_ordinal_suffix(LEXEME *cur_lex_p, LEXEME *prev_lex_p, struct morph *morph_p, 
 	{
 		return TRUE;
 	}
-	else if ((!strcmp(LT, "TH")) && (isdigit(Ult)))
+	else if ((!strcmp(LT, "TH")) && (isdigit((unsigned char)Ult)))
 	{
 		if (Ult == '1' || Ult == '2' || Ult == '3')
 		{
@@ -493,7 +493,7 @@ is_zip(STAND_PARAM *s_p, DEF **d_p, struct morph *morph_p)
 		{
 			return FALSE;
 		}
-		if (isalpha(*cur_txt))
+		if (isalpha((unsigned char)*cur_txt))
 		{
 
 			return FALSE;
@@ -512,13 +512,13 @@ is_zip(STAND_PARAM *s_p, DEF **d_p, struct morph *morph_p)
 	{
 		return FALSE;
 	}
-	if (isdigit(*cur_txt))
+	if (isdigit((unsigned char)*cur_txt))
 	{
 		alt_state = TRUE;
 	}
 	else
 	{
-		if (isalpha(*cur_txt))
+		if (isalpha((unsigned char)*cur_txt))
 		{
 			alt_state = FALSE;
 		}
@@ -547,11 +547,11 @@ is_zip(STAND_PARAM *s_p, DEF **d_p, struct morph *morph_p)
 		{
 			/* -- if the current character is a number, then the
 			   previous string must be number + letter -- */
-			if (!isdigit(*cur_txt))
+			if (!isdigit((unsigned char)*cur_txt))
 			{
 				return FALSE;
 			}
-			if (!isalpha(*(cur_txt + 1)))
+			if (!isalpha((unsigned char)*(cur_txt + 1)))
 			{
 				return FALSE;
 			}
@@ -560,11 +560,11 @@ is_zip(STAND_PARAM *s_p, DEF **d_p, struct morph *morph_p)
 		{
 			/* -- The FSA: if the current character is a letter,
 			   then the previous string must be letter + number -- */
-			if (!isalpha(*cur_txt))
+			if (!isalpha((unsigned char)*cur_txt))
 			{
 				return FALSE;
 			}
-			if (!isdigit(*(cur_txt + 1)))
+			if (!isdigit((unsigned char)*(cur_txt + 1)))
 			{
 				return FALSE;
 			}
@@ -584,14 +584,14 @@ is_zip(STAND_PARAM *s_p, DEF **d_p, struct morph *morph_p)
 	   be a number, and vice versa -- */
 	if (alt_state)
 	{
-		if (!isalpha(*cur_txt))
+		if (!isalpha((unsigned char)*cur_txt))
 		{
 			return FALSE;
 		}
 	}
 	else
 	{
-		if (!isdigit(*cur_txt))
+		if (!isdigit((unsigned char)*cur_txt))
 		{
 			return FALSE;
 		}
@@ -613,12 +613,12 @@ is_zip(STAND_PARAM *s_p, DEF **d_p, struct morph *morph_p)
 	}
 	if (!alt_state)
 	{
-		if (!isalpha(*cur_txt))
+		if (!isalpha((unsigned char)*cur_txt))
 		{
 			return FALSE;
 		}
 	}
-	else if (!isdigit(*cur_txt))
+	else if (!isdigit((unsigned char)*cur_txt))
 	{
 		return FALSE;
 	}

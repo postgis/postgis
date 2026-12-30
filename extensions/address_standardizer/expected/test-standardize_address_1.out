@@ -77,8 +77,8 @@ EXCEPTION WHEN OTHERS THEN
 	RAISE NOTICE 'overlong-rule: %', SQLERRM;
 END
 $$;
-NOTICE:  load_roles: rule exceeds 128 terms
-NOTICE:  overlong-rule: CreateStd: failed to load 't_overlong_rule' for rules
+NOTICE:  rule exceeds 128 terms
+NOTICE:  overlong-rule: could not load rules table "t_overlong_rule"
 -- OOB read: rule missing type/weight tokens must be rejected, not read past array end
 CREATE TEMP TABLE t_short_rule(id serial, rule text);
 INSERT INTO t_short_rule(rule) VALUES ('1 -1 5 -1');
@@ -89,5 +89,5 @@ EXCEPTION WHEN OTHERS THEN
 	RAISE NOTICE 'short-rule: %', SQLERRM;
 END
 $$;
-NOTICE:  load_roles: failed to add rule 1 (6): 1 -1 5 -1
-NOTICE:  short-rule: CreateStd: failed to load 't_short_rule' for rules
+NOTICE:  invalid rule 1 (error 6): 1 -1 5 -1
+NOTICE:  short-rule: could not load rules table "t_short_rule"
