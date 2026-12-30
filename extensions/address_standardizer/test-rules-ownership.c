@@ -336,6 +336,62 @@ check_ready_failure(size_t relative_failure)
 }
 
 static int
+check_duplicate_rule_dedup(void)
+{
+	int rule[] = {1, FAIL, 5, FAIL, 2, 7};
+	RULES *rules;
+	int r1 = -1;
+	int r2 = -1;
+	int count_after_first = -1;
+	int nodes_after_first = -1;
+	SYMB *space_after_first = NULL;
+
+	begin_case();
+	rules = rules_init(&test_errors);
+	if (rules)
+	{
+		r1 = rules_add_rule(rules, sizeof(rule) / sizeof(rule[0]), rule);
+		count_after_first = rules->rule_number;
+		nodes_after_first = rules->last_node;
+		space_after_first = rules->r;
+		r2 = rules_add_rule(rules, sizeof(rule) / sizeof(rule[0]), rule);
+		if (r1 == 0 && r2 == 0)
+		{
+			r2 = (rules->rule_number == count_after_first && rules->last_node == nodes_after_first &&
+			      rules->r == space_after_first)
+				 ? 0
+				 : -1;
+		}
+		rules_free(rules);
+	}
+	return finish_case("duplicate-rule-dedup", rules != NULL && r1 == 0 && r2 == 0);
+}
+
+static int
+check_rule_validation_bounds(void)
+{
+	int mismatched[] = {1, 2, FAIL, 5, FAIL, 2, 7};
+	int trailing[] = {1, FAIL, 5, FAIL, 2, 7, 99};
+	int bad_weight[] = {1, FAIL, 5, FAIL, 2, NUMBER_OF_WEIGHTS};
+	int valid_rule[] = {WORD, FAIL, STREET, FAIL, ARC_C, 0};
+	RULES *rules;
+	int ok = 1;
+
+	begin_case();
+	ok &= (!is_output_symbol(MAXOUTSYM) && is_output_symbol(MAXOUTSYM - 1));
+	rules = rules_init(&test_errors);
+	if (!rules)
+		return finish_case("rule-validation-bounds", 0);
+	ok &= (rules_add_rule(rules, sizeof(mismatched) / sizeof(mismatched[0]), mismatched) == 6);
+	ok &= (rules_add_rule(rules, sizeof(trailing) / sizeof(trailing[0]), trailing) == 6);
+	ok &= (rules_add_rule(rules, sizeof(bad_weight) / sizeof(bad_weight[0]), bad_weight) == 7);
+	rules->r = rules->rule_end - 2;
+	ok &= (rules_add_rule(rules, sizeof(valid_rule) / sizeof(valid_rule[0]), valid_rule) == 5);
+	rules_free(rules);
+	return finish_case("rule-validation-bounds", ok);
+}
+
+static int
 run_normal_cases(void)
 {
 	int passed = 1;
@@ -343,6 +399,8 @@ run_normal_cases(void)
 	passed &= check_init_free();
 	passed &= check_add_free();
 	passed &= check_ready_free();
+	passed &= check_duplicate_rule_dedup();
+	passed &= check_rule_validation_bounds();
 	return passed;
 }
 

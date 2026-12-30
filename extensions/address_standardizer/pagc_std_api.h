@@ -51,7 +51,6 @@ void lex_free(LEXICON *lex);
 
 RULES *rules_init(ERR_PARAM *err_p);
 int rules_add_rule(RULES *rules, int num, int *rule);
-int rules_add_rule_from_str(RULES *rules, char *rule);
 int rules_ready(RULES *rules);
 void rules_free(RULES *rules);
 
@@ -61,8 +60,6 @@ int std_use_gaz(STANDARDIZER *std, LEXICON *gaz);
 int std_use_rules(STANDARDIZER *std, RULES *rules);
 int std_ready_standardizer(STANDARDIZER *std);
 void std_free(STANDARDIZER *std);
-
-STDADDR *std_standardize_one(STANDARDIZER *std, char *address_one_line, int options);
 
 STDADDR *std_standardize_mm(STANDARDIZER *std, char *micro, char *macro, int options);
 

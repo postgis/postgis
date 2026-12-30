@@ -177,7 +177,7 @@ run_case(const char *selected)
 		fill(input, 300, ' ');
 		input[300] = '\n';
 		input[301] = '\0';
-		return scan(selected, input, 0, -1, -1, 1, 2, 300);
+		return scan(selected, input, 0, -1, -1, 1, 2, 301);
 	}
 
 	if (strcmp(selected, "spacers-sentinel") == 0)

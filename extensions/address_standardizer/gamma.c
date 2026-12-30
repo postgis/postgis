@@ -92,7 +92,7 @@ called by gamma.c (create_rules)
 int
 is_output_symbol(SYMB sym)
 {
-	if (sym > MAXOUTSYM || sym < 0)
+	if (sym >= MAXOUTSYM || sym < 0)
 		return FALSE;
 	return TRUE;
 }
@@ -208,7 +208,7 @@ fail:
 int
 rules_add_rule(RULES *rules, int num, int *rule)
 {
-	int i, w;
+	int i, in_len, out_len, sep2, w;
 	SYMB a, t;
 	SYMB *rule_start, *r;
 	NODE u;
@@ -222,52 +222,133 @@ rules_add_rule(RULES *rules, int num, int *rule)
 		return 2; /* RULE_PARAM not allocated */
 	if (rules->ready)
 		return 3; /* rules have already be readied */
-	if (rules->rule_number >= MAXRULES)
+	if (num <= 0 || !rule)
 	{
-		RET_ERR("rules_add_rule: Too many rules are being added.", rules->err_p, 4);
+		RET_ERR("rules_add_rule: invalid rule structure.", rules->err_p, 6);
+	}
+	if (rule[0] == FAIL)
+		return 0;
+
+	/* Validate full rule syntax, tokens, and arity before mutating trie or rule_space. */
+	for (i = 0; i < num && rule[i] != FAIL; i++)
+	{
+		if (!is_input_symbol(rule[i]))
+		{
+			RET_ERR2("rules_add_rule: Bad Input Token %d at rule %d",
+				 rule[i],
+				 rules->rule_number,
+				 rules->err_p,
+				 7);
+		}
+	}
+	if (i >= num)
+	{
+		RET_ERR("rules_add_rule: invalid rule structure.", rules->err_p, 6);
+	}
+	in_len = i;
+	if (in_len == 0)
+	{
+		RET_ERR1("rules_add_rule: Error 0 length rule #%d", rules->rule_number, rules->err_p, 11);
+	}
+
+	for (i = in_len + 1; i < num && rule[i] != FAIL; i++)
+	{
+		if (!is_output_symbol(rule[i]))
+		{
+			RET_ERR2("rules_add_rule: Rule File: Non-Token %d in Rule #%d\n",
+				 rule[i],
+				 rules->rule_number,
+				 rules->err_p,
+				 7);
+		}
+	}
+	if (i >= num)
+	{
+		RET_ERR("rules_add_rule: invalid rule structure.", rules->err_p, 6);
+	}
+	sep2 = i;
+	out_len = sep2 - (in_len + 1);
+	if (out_len != in_len)
+	{
+		RET_ERR2("rules_add_rule: input/output length mismatch (%d vs %d)", in_len, out_len, rules->err_p, 6);
+	}
+	if (sep2 + 2 >= num)
+	{
+		RET_ERR("rules_add_rule: rule too short, missing type/weight tokens.", rules->err_p, 6);
+	}
+	if (sep2 + 3 != num)
+	{
+		RET_ERR1("rules_add_rule: unexpected trailing tokens in rule %d", rules->rule_number, rules->err_p, 6);
+	}
+	t = rule[sep2 + 1];
+	w = rule[sep2 + 2];
+	if (t < 0 || t >= MAX_CL)
+	{
+		RET_ERR2(
+		    "rules_add_rule: Rule File: Bad Type %d in Rule #%d\n", t, rules->rule_number, rules->err_p, 7);
+	}
+	if (w < 0 || w >= NUMBER_OF_WEIGHTS)
+	{
+		RET_ERR2(
+		    "rules_add_rule: Rule File: Bad Weight %d in Rule #%d\n", w, rules->rule_number, rules->err_p, 7);
 	}
 
 	/* get local copies of stuff saved in RULES */
 	o_l = rules->r_p->output_link;
 	k_s = rules->r_p->key_space;
-
 	Trie = rules->Trie;
-	r = rules->r;
 
-	keyw = k_s + rules->rule_number;
-	MEM_ERR(keyw, rules->err_p, 5);
-
+	/* Skip exact duplicate rules without consuming MAXRULES, nodes, or rule_space. */
 	u = EPSILON;
-	rule_start = r; /* save rule start for inclusion in the record */
-	if (rule_start > rules->rule_end)
+	for (i = 0; i < in_len; i++)
+	{
+		u = Trie[u][rule[i]];
+		if (u == FAIL)
+			break;
+	}
+	if (u != FAIL)
+	{
+		KW *existing;
+
+		for (existing = o_l[u][t]; existing != NULL; existing = existing->OutputNext)
+		{
+			if (existing->Length == in_len && existing->Weight == w)
+			{
+				int j;
+				int match = TRUE;
+
+				for (j = 0; j < in_len; j++)
+				{
+					if (existing->Output[j] != rule[in_len + 1 + j])
+					{
+						match = FALSE;
+						break;
+					}
+				}
+				if (match)
+					return 0;
+			}
+		}
+	}
+
+	if (rules->rule_number >= MAXRULES)
+	{
+		RET_ERR("rules_add_rule: Too many rules are being added.", rules->err_p, 4);
+	}
+	if (rules->rule_end - rules->r < (ptrdiff_t)in_len + (ptrdiff_t)out_len + 2)
 	{
 		RET_ERR("rules_add_rule: Too many rules for allocated memory.", rules->err_p, 5);
 	}
 
-	for (i = 0;; i++, r++)
+	r = rules->r;
+	keyw = k_s + rules->rule_number;
+	MEM_ERR(keyw, rules->err_p, 5);
+	u = EPSILON;
+	rule_start = r; /* save rule start for inclusion in the record */
+
+	for (i = 0; i < in_len; i++, r++)
 	{
-		if (i >= num)
-		{
-			RET_ERR("rules_add_rule: invalid rule structure.", rules->err_p, 6);
-		}
-
 		*r = rule[i];
-		/* -- a fail at the beginning of a field indicates end of record
-		   unless it's at the beginning of the record, in which case
-		   it's the end of file -- */
-		if (*r == FAIL)
-		{
-			if (i == 0)
-				return 0;
-			break;
-		}
-
-		/* -- check the input -- */
-		if (!is_input_symbol(*r))
-		{
-			RET_ERR2(
-			    "rules_add_rule: Bad Input Token %d at rule %d", *r, rules->rule_number, rules->err_p, 7);
-		}
 
 		/* -- build the trie structure -- */
 		if (Trie[u][*r] == FAIL)
@@ -290,58 +371,21 @@ rules_add_rule(RULES *rules, int num, int *rule)
 		}
 		u = Trie[u][*r];
 	} /* end of for loop */
+	*r++ = FAIL;
 
 	keyw->Input = rule_start;
-	if ((keyw->Length = i) == 0)
-	{
-		RET_ERR1("rules_add_rule: Error 0 length rule #%d", rules->rule_number, rules->err_p, 11);
-	}
+	keyw->Length = in_len;
 
 	/* -- read the output tokens into the rule_space -- */
-	r++;            /* -- move to beginning of the output tokens -- */
-	rule_start = r; /* -- remember the beginning -- */
-	while (TRUE)
-	{
-		i++;
-		if (i >= num)
-		{
-			RET_ERR("rules_add_rule: invalid rule structure.", rules->err_p, 6);
-		}
+	keyw->Output = r;
+	for (i = in_len + 1; i < sep2; i++, r++)
 		*r = rule[i];
-		if (*r == FAIL)
-			break;
-		if (!is_output_symbol(*r))
-		{
-			RET_ERR2("rules_add_rule: Rule File: Non-Token %d in Rule #%d\n",
-				 *r,
-				 rules->rule_number,
-				 rules->err_p,
-				 7);
-		}
-		r++;
-	}
-	keyw->Output = rule_start;
-
-	/* -- classify the output -- */
-	if (i + 2 >= num)
-	{
-		RET_ERR("rules_add_rule: rule too short, missing type/weight tokens.", rules->err_p, 6);
-	}
-	i++;
-	t = rule[i];
-	i++;
-	w = rule[i];
-	if (t < 0 || t >= MAX_CL)
-	{
-		RET_ERR2(
-		    "rules_add_rule: Rule File: Bad Type %d in Rule #%d\n", t, rules->rule_number, rules->err_p, 7);
-	}
+	*r = FAIL;
 
 	classify_link(rules->r_p, o_l, keyw, u, w, t);
 
 	rules->rule_number++;
 	rules->r = ++r;
-	;
 	return 0;
 }
 

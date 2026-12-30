@@ -66,19 +66,8 @@ typedef struct def_blocker {
 	DEF *definition;
 } DEF_BLOCKER;
 
-#define NUM_DEF_BLOCKERS 2
-
-/* ---------------------------------------------------------------
-When adding to this list, increment NUM_DEF_BLOCKERS for each new
-   entry. This list blocks the use of the lookup string (first entry)
-   as the standardization (second entry) as an output symbol (third)
-   binding to the definition (fourth entry). The fourth entry is
-   added at initialization after the lexicon is read into memory.
-   Thus ST is blocked as STREET as a pretype. This occurs if the
-   rule attempts to move ST (as SAINT) left from STREET into PRETYP.
----------------------------------------------------------------- */
-static DEF_BLOCKER __def_block_table__[NUM_DEF_BLOCKERS] = {{"ST", "STREET", PRETYP, NULL},
-							    {"ST", "STREET", CITY, NULL}};
+static const DEF_BLOCKER __def_block_specs__[NUM_DEF_BLOCKERS] = {{"ST", "STREET", PRETYP, NULL},
+								  {"ST", "STREET", CITY, NULL}};
 
 /* -- local prototypes -- */
 
@@ -152,35 +141,30 @@ string.h (strcmp)
 uses macro RET_ERR1, LOG_MESS, CLIENT_ERR
 =======================================================================*/
 int
-install_def_block_table(ENTRY **__hash_table__, ERR_PARAM *__err_param__)
+install_def_block_table(PAGC_GLOBAL *glo)
 {
 	int i;
+
+	if (!glo)
+		return FALSE;
+	memset(glo->def_block_defs, 0, sizeof(glo->def_block_defs));
+	if (!glo->addr_lexicon)
+		return TRUE;
 	for (i = 0; i < NUM_DEF_BLOCKERS; i++)
 	{
 		DEF *__standard_def__;
-		ENTRY *__lookup_entry__ = find_entry(__hash_table__, __def_block_table__[i].lookup);
+		ENTRY *__lookup_entry__ = find_entry(glo->addr_lexicon, __def_block_specs__[i].lookup);
 		if (__lookup_entry__ == NULL)
-		{
-			RET_ERR1("install_def_block_table: Could not find def_block for %s\n",
-				 __def_block_table__[i].lookup,
-				 __err_param__,
-				 FALSE);
-		}
+			continue;
 		for (__standard_def__ = __lookup_entry__->DefList; __standard_def__ != NULL;
 		     __standard_def__ = __standard_def__->Next)
 		{
-			if (strcmp(__standard_def__->Standard, __def_block_table__[i].standard) == 0)
+			if (__standard_def__->Standard != NULL &&
+			    strcmp(__standard_def__->Standard, __def_block_specs__[i].standard) == 0)
 			{
-				__def_block_table__[i].definition = __standard_def__;
+				glo->def_block_defs[i] = __standard_def__;
+				break;
 			}
-			break;
-		}
-		if (__def_block_table__[i].definition == NULL)
-		{
-			RET_ERR1("install_def_block_table: Could not find def_block definition for %s\n",
-				 __def_block_table__[i].standard,
-				 __err_param__,
-				 FALSE);
 		}
 	}
 	return TRUE;
@@ -208,7 +192,7 @@ create_segments(ERR_PARAM *__err_param__)
 	}
 	for (i = FIRST_STZ; i < MAX_STZ; i++)
 	{
-		__stz_info__->stz_array[i] = (STZ *)malloc(sizeof(STZ));
+		__stz_info__->stz_array[i] = (STZ *)calloc(1, sizeof(STZ));
 		if (__stz_info__->stz_array[i] == NULL)
 		{
 			LOG_MESS("Insufficient Memory", __err_param__);
@@ -376,13 +360,16 @@ check_def_block(STAND_PARAM *__stand_param__, int request_stz)
 	SYMB *__cur_sym_ptr__ = __stz_info__->stz_array[request_stz]->output;
 	DEF **__stz_definitions__ = __stz_info__->stz_array[request_stz]->definitions;
 	int n = __stand_param__->LexNum;
+	if (__stand_param__->def_block_defs == NULL)
+		return FALSE;
 	for (i = FIRST_LEX_POS; i < n; i++)
 	{
 		for (j = 0; j < NUM_DEF_BLOCKERS; j++)
 		{
-			if (__cur_sym_ptr__[i] == __def_block_table__[j].output_symbol)
+			if (__stand_param__->def_block_defs[j] != NULL &&
+			    __cur_sym_ptr__[i] == __def_block_specs__[j].output_symbol)
 			{
-				if (__stz_definitions__[i] == __def_block_table__[j].definition)
+				if (__stz_definitions__[i] == __stand_param__->def_block_defs[j])
 				{
 					delete_stz(__stz_info__, request_stz);
 					return TRUE;
@@ -604,6 +591,9 @@ evaluator(STAND_PARAM *__stand_param__)
 	}
 	while (TRUE)
 	{
+		int composition_count = 0;
+		bool budget_exhausted = false;
+
 		first_composition(__stand_param__); /* 2007-08-09 */
 		/* -- cycle through all the possible compositions -- */
 		do
@@ -644,7 +634,20 @@ evaluator(STAND_PARAM *__stand_param__)
 			{
 				break;
 			}
+			if (++composition_count >= 100000)
+			{
+				if (select_next_composition(__stand_param__))
+					budget_exhausted = true;
+				break;
+			}
 		} while (select_next_composition(__stand_param__));
+		if (budget_exhausted)
+		{
+			__stz_info__->stz_list_size = FIRST_STZ;
+			__stz_info__->last_stz_output = FAIL;
+			LOG_MESS("evaluator: composition search limit exceeded", __stand_param__->errors);
+			return FALSE;
+		}
 		if ((__stz_info__->stz_list_size > FIRST_STZ) &&
 		    (__stz_info__->stz_array[FIRST_STZ]->score >= __load_value__[1]))
 		{
@@ -987,9 +990,9 @@ shallow_clause_scan(STAND_PARAM *__stand_param__, int cl, int pos)
 		/*-- fill in the rest of this definition for output if it forms part
 	 of a completed stz --*/
 		__seg__->Output = __kw__->Output;
+		__seg__->Key = __kw__;
 		if (__rules__->collect_statistics)
 		{
-			__seg__->Key = __kw__;
 			__kw__->hits++;
 			__rules__->total_key_hits++;
 		}
@@ -1063,6 +1066,7 @@ make_singleton(SEG *__segments__, SYMB sym, int pos, int depth, double score)
 	__seg__->End = pos;
 	__seg__->Value = score;
 	__seg__->Output = NULL;
+	__seg__->Key = NULL;
 	__seg__->sub_sym = sym;
 }
 
@@ -1090,13 +1094,10 @@ deposit_stz(STAND_PARAM *__stand_param__, double sum, int depth)
 	__cur_stz__ = copy_stz(__stand_param__, cur_score);
 
 	/*-- Then add the content, once we have a pointer -- */
-	if ((__stand_param__->rules->collect_statistics) && (depth == START_DEPTH))
+	if (depth == START_DEPTH)
 	{
 		SEG *__seg__ = __stz_info__->segs + START_DEPTH;
-		if (__seg__->Key != NULL)
-		{
-			__cur_stz__->build_key = __seg__->Key;
-		}
+		__cur_stz__->build_key = __seg__->Key;
 	}
 	save_current_composition(
 	    __stand_param__, __stz_info__->segs, depth, __cur_stz__->output, __cur_stz__->definitions);
@@ -1138,6 +1139,7 @@ copy_stz(STAND_PARAM *__stand_param__, double current_score)
 	__cur_stz__ = __stz_list__[last_on_list]; /* -- implicitly discard contents -- */
 	__cur_stz__->score = current_score;
 	__cur_stz__->raw_score = current_score;
+	__cur_stz__->build_key = NULL;
 
 	/*-- Initialize the output vector - but is this necessary ? --*/
 	for (i = FIRST_LEX_POS; i <= bounded_lex_count(__stand_param__); i++)
@@ -1460,7 +1462,7 @@ _force_macro_clause_(STAND_PARAM *__stand_param__)
 	int end = n - 1;
 	SEG *__segments__ = __stand_param__->stz_info->segs;
 
-	default_seg_val(__stand_param__->cur_sym_sel, n, __segments__, MACRO_C, POSTAL, VERY_LOW_WEIGHT);
+	default_seg_val(__stand_param__->cur_sym_sel, n, __segments__, TRUE, POSTAL, VERY_LOW_WEIGHT);
 	for (lex_sym_pos = 0, depth = end; lex_sym_pos <= end; lex_sym_pos++, depth--)
 	{
 		MODIFY_SEG_POS(PCH, POSTAL);
@@ -1593,6 +1595,12 @@ output_raw_elements(STAND_PARAM *__stand_param__, ERR_PARAM *__err_param__)
 			__def__ = __cur_stz__->definitions[lex_pos];
 			/*-- 2010-11-18 : handle end STOPWORD --*/
 			k = __cur_stz__->output[lex_pos];
+			if (__def__ == NULL)
+			{
+				if (k == FAIL)
+					break;
+				continue;
+			}
 			if (__err_param__ == NULL)
 			{
 				printf("\t(%d) Input %d (%s) text %s mapped to output %d (%s)\n",
