@@ -415,7 +415,7 @@ _copy_standard_(STAND_PARAM *__stand_param__, SYMB output_sym, int fld, int lex_
 	text_len = strlen(__stan_str__);
 	if (*__dest_buf__ != SENTINEL)
 		extra = 1;
-	else if (output_sym == UNITT)
+	else if (output_sym == UNITT && *__stan_str__ != '#')
 		extra = 2;
 	else if (output_sym == BOXT)
 		extra = 4;
@@ -427,7 +427,7 @@ _copy_standard_(STAND_PARAM *__stand_param__, SYMB output_sym, int fld, int lex_
 	{
 		SPACE_APPEND_WITH_LEN(__dest_buf__, __stan_str__, MAXFLDLEN);
 	}
-	else if (output_sym == UNITT)
+	else if (output_sym == UNITT && *__stan_str__ != '#')
 	{
 		append_string_to_max(__dest_buf__, "# ", MAXFLDLEN);
 		append_string_to_max(__dest_buf__, __stan_str__, MAXFLDLEN);
