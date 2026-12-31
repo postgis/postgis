@@ -1180,6 +1180,11 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Security *
 
+ - GT-1744, [topology,raster] Verify SPI column type OIDs before detoasting or
+          converting values across topology callbacks and raster coverage and
+          transform functions, and require topology primitive relations
+          (edge_data, node, face, relation) to be tables rather than views
+          (reported by Ilyes Abbas; fixed by Darafei Praliaskouski)
  - GT-1743, [sfcgal,raster,topology] Make postgis_sfcgal non-relocatable, keep
           @extschema@. qualification in extension scripts, and verify canonical
           PostGIS base type OIDs on install and upgrade (reported by Ilyes

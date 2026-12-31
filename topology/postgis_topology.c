@@ -30,6 +30,7 @@
 #include "utils/typcache.h"  /* for lookup_rowtype_tupdesc */
 #include "catalog/namespace.h" /* for get_namespace_oid, LookupExplicitNamespace */
 #include "catalog/pg_am_d.h"
+#include "catalog/pg_class.h"
 #include "catalog/pg_operator_d.h"
 #include "catalog/pg_type.h"   /* for INT4OID, TEXTOID, REGCLASSOID */
 #include "lib/stringinfo.h"
@@ -435,6 +436,25 @@ _box2d_to_hexwkb(const GBOX *bbox, int32_t srid)
 
 /* Backend callbacks */
 
+static void
+validate_topology_relations(const char *nspname)
+{
+	static const char *const relnames[] = {"edge_data", "node", "face", "relation"};
+	Oid nspoid = get_namespace_oid(nspname, true);
+	if (!OidIsValid(nspoid))
+		return;
+	for (size_t i = 0; i < lengthof(relnames); i++)
+	{
+		Oid relid = get_relname_relid(relnames[i], nspoid);
+		char relkind;
+		if (!OidIsValid(relid))
+			continue;
+		relkind = get_rel_relkind(relid);
+		if (relkind != RELKIND_RELATION && relkind != RELKIND_PARTITIONED_TABLE)
+			lwpgerror("Topology relation \"%s\".\"%s\" must be a table", nspname, relnames[i]);
+	}
+}
+
 static const char *
 cb_lastErrorMessage(const LWT_BE_DATA *be)
 {
@@ -698,6 +718,7 @@ cb_loadTopologyByName(const LWT_BE_DATA *be, const char *name)
 
 	SPI_freetuptable(SPI_tuptable);
 
+	validate_topology_relations(name);
 	postgis_initialize_cache();
 	topo->geometryOID = postgis_oid(GEOMETRYOID);
 
@@ -782,6 +803,7 @@ lwt_LoadTopologyByRecord(HeapTupleHeader rec)
 		be_topo->usesLargeIDs = DatumGetBool(dat);
 	}
 
+	validate_topology_relations(be_topo->name);
 	postgis_initialize_cache();
 	be_topo->geometryOID = postgis_oid(GEOMETRYOID);
 
@@ -1540,10 +1562,36 @@ addFaceValues(StringInfo str, LWT_ISO_FACE *face, int32_t srid)
 	}
 }
 
+static Oid
+tuple_col_type(TupleDesc desc, int col)
+{
+	if (col < 1 || col > desc->natts)
+		lwpgerror("Column index %d out of range (1..%d)", col, desc->natts);
+	return TupleDescAttr(desc, col - 1)->atttypid;
+}
+
+static void
+tuple_require_type(TupleDesc desc, int col, Oid expected_oid, const char *expected_name)
+{
+	Oid typid = tuple_col_type(desc, col);
+	if (!OidIsValid(expected_oid))
+		lwpgerror("Expected %s type OID is not initialized", expected_name);
+	if (typid != expected_oid)
+		lwpgerror("Unexpected type %u for column %d (expected %s)", typid, col, expected_name);
+}
+
+static GSERIALIZED *
+tuple_detoast_geometry(TupleDesc desc, int col, Datum dat)
+{
+	postgis_initialize_cache();
+	tuple_require_type(desc, col, postgis_oid(GEOMETRYOID), "geometry");
+	return (GSERIALIZED *)PG_DETOAST_DATUM(dat);
+}
+
 static int64
 tuple_get_int64(TupleDesc desc, int col, Datum dat)
 {
-	Oid typid = TupleDescAttr(desc, col - 1)->atttypid;
+	Oid typid = tuple_col_type(desc, col);
 
 	/*
 	 * Topology still defaults to INT4 primitive IDs unless usesLargeIDs is
@@ -1716,7 +1764,7 @@ fillEdgeFields(LWT_ISO_EDGE *edge, HeapTuple row, TupleDesc rowdesc, int fields)
 		if (!isnull)
 		{
 			{
-				geom = (GSERIALIZED *)PG_DETOAST_DATUM(dat);
+				geom = tuple_detoast_geometry(rowdesc, colno, dat);
 				lwg = lwgeom_from_gserialized(geom);
 				edge->geom = lwgeom_as_lwline(lwgeom_clone_deep(lwg));
 				lwgeom_free(lwg);
@@ -1759,7 +1807,7 @@ fillNodeFields(LWT_ISO_NODE *node, HeapTuple row, TupleDesc rowdesc, int fields)
 		dat = SPI_getbinval(row, rowdesc, ++colno, &isnull);
 		if (!isnull)
 		{
-			geom = (GSERIALIZED *)PG_DETOAST_DATUM(dat);
+			geom = tuple_detoast_geometry(rowdesc, colno, dat);
 			lwg = lwgeom_from_gserialized(geom);
 			node->geom = lwgeom_as_lwpoint(lwgeom_clone_deep(lwg));
 			lwgeom_free(lwg);
@@ -1795,7 +1843,7 @@ fillFaceFields(LWT_ISO_FACE *face, HeapTuple row, TupleDesc rowdesc, int fields)
 		if (!isnull)
 		{
 			/* NOTE: this is a geometry of which we want to take (and clone) the BBOX */
-			geom = (GSERIALIZED *)PG_DETOAST_DATUM(dat);
+			geom = tuple_detoast_geometry(rowdesc, colno, dat);
 			g = lwgeom_from_gserialized(geom);
 			lwgeom_refresh_bbox(g); /* Ensure we use a fit mbr, see #4941 */
 			box = lwgeom_get_bbox(g);
@@ -1831,6 +1879,7 @@ getNotNullInt32(HeapTuple row, TupleDesc desc, int col, int32 *val)
 	Datum dat = SPI_getbinval(row, desc, col, &isnull);
 	if (isnull)
 		return 0;
+	tuple_require_type(desc, col, INT4OID, "integer");
 	*val = DatumGetInt32(dat);
 	return 1;
 }
@@ -5603,6 +5652,7 @@ get_closest_edge_batch(const LWT_BE_TOPOLOGY *topo, const LWPOINT *pt, uint64_t 
 		}
 		else
 		{
+			tuple_require_type(rowdesc, rowdesc->natts, FLOAT8OID, "double precision");
 			row_dist = DatumGetFloat8(dat);
 		}
 
@@ -5749,7 +5799,7 @@ cb_computeFaceMBR(const LWT_BE_TOPOLOGY *topo, LWT_ELEMID face)
 		return NULL;
 	}
 
-	geom = (GSERIALIZED *)PG_DETOAST_DATUM(dat);
+	geom = tuple_detoast_geometry(SPI_tuptable->tupdesc, 1, dat);
 	lwg = lwgeom_from_gserialized(geom);
 
 	lwgeom_refresh_bbox(lwg); /* Ensure we use a fit mbr, see #4149 */
@@ -10455,7 +10505,16 @@ _ST_Extent_finalfn(PG_FUNCTION_ARGS)
 			bool isnull;
 			Datum box_datum = SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 1, &isnull);
 			if (!isnull)
+			{
+				Oid box2d_oid;
+				postgis_initialize_cache();
+				box2d_oid = GetSysCacheOid2(TYPENAMENSP,
+							    Anum_pg_type_oid,
+							    PointerGetDatum("box2d"),
+							    ObjectIdGetDatum(postgis_oid(POSTGISNSPOID)));
+				tuple_require_type(SPI_tuptable->tupdesc, 1, box2d_oid, "box2d");
 				topo_extent_merge_box2d(box_datum, &total_box, &has_box);
+			}
 		}
 		SPI_freetuptable(SPI_tuptable);
 	}
@@ -10830,11 +10889,14 @@ topo_bbox_validate_layer(TopoBBoxCache *cache, uint32_t topo_idx, int32 layer_id
 }
 
 static bool
-topo_bbox_merge_geom_datum(Datum geom_datum, GBOX *acc, bool *has_box, bool exact)
+topo_bbox_merge_geom_datum(TupleDesc tupdesc, int col, Datum geom_datum, GBOX *acc, bool *has_box, bool exact)
 {
 	GSERIALIZED *gpart;
 	GBOX elem_box;
 	int rc;
+
+	postgis_initialize_cache();
+	tuple_require_type(tupdesc, col, postgis_oid(GEOMETRYOID), "geometry");
 
 	if (exact)
 	{
@@ -10924,7 +10986,7 @@ topo_bbox_accumulate_face_edges(TopoBBoxTopoEntry *topo,
 		bool isnull;
 		Datum geom_datum = SPI_getbinval(tuptable->vals[i], tuptable->tupdesc, 1, &isnull);
 		if (!isnull)
-			topo_bbox_merge_geom_datum(geom_datum, acc, has_box, exact);
+			topo_bbox_merge_geom_datum(tuptable->tupdesc, 1, geom_datum, acc, has_box, exact);
 	}
 	SPI_freetuptable(tuptable);
 }
@@ -11061,7 +11123,7 @@ topo_bbox_compute_from_meta(TopoBBoxCache *cache,
 			bool isnull;
 			Datum geom_datum = SPI_getbinval(tuptable->vals[i], tuptable->tupdesc, 1, &isnull);
 			if (!isnull)
-				topo_bbox_merge_geom_datum(geom_datum, box_out, &has_box, exact);
+				topo_bbox_merge_geom_datum(tuptable->tupdesc, 1, geom_datum, box_out, &has_box, exact);
 		}
 	}
 	else if (level == 0 && info->type == 3)
@@ -11073,7 +11135,7 @@ topo_bbox_compute_from_meta(TopoBBoxCache *cache,
 			Datum face_datum = SPI_getbinval(tuptable->vals[i], tuptable->tupdesc, 1, &face_isnull);
 			Datum mbr_datum = SPI_getbinval(tuptable->vals[i], tuptable->tupdesc, 2, &mbr_isnull);
 			if (!mbr_isnull)
-				topo_bbox_merge_geom_datum(mbr_datum, box_out, &has_box, exact);
+				topo_bbox_merge_geom_datum(tuptable->tupdesc, 2, mbr_datum, box_out, &has_box, exact);
 			else if (!face_isnull)
 				topo_bbox_accumulate_face_edges(
 				    topo, tuple_get_int64(tuptable->tupdesc, 1, face_datum), box_out, &has_box, exact);
@@ -11091,8 +11153,8 @@ topo_bbox_compute_from_meta(TopoBBoxCache *cache,
 			Datum geom_datum = SPI_getbinval(tuptable->vals[i], tuptable->tupdesc, 3, &geom_isnull);
 
 			if (!geom_isnull)
-				topo_bbox_merge_geom_datum(geom_datum, box_out, &has_box, exact);
-			else if (!type_isnull && !id_isnull && DatumGetInt32(type_datum) == 3)
+				topo_bbox_merge_geom_datum(tuptable->tupdesc, 3, geom_datum, box_out, &has_box, exact);
+			else if (!type_isnull && !id_isnull && tuple_get_int64(tuptable->tupdesc, 1, type_datum) == 3)
 				topo_bbox_accumulate_face_edges(
 				    topo, tuple_get_int64(tuptable->tupdesc, 2, id_datum), box_out, &has_box, exact);
 		}

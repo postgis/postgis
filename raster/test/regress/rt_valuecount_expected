@@ -43,6 +43,7 @@ NOTICE:  Invalid band index (must use 1-based). Returning NULL
 ERROR:  relation "test1" does not exist at character 20
 ERROR:  column "rast1" does not exist at character 8
 ERROR:  RASTER_valueCountCoverage: Column i is not of type raster
+ERROR:  RASTER_valueCountCoverage: Column d is not of type raster
 all-nd-dup|4
 all-nd-round|7|4
 all-nd-masked|5|0|0
