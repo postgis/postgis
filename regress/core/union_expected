@@ -16,6 +16,10 @@ ERROR:  lwgeom_union_prec: Operation on mixed SRID geometries (3857 != 4326)
 ERROR:  lwgeom_union_prec: Operation on mixed SRID geometries (4326 != 3857)
 ERROR:  pgis_union_geometry_array: Operation on mixed SRID geometries Point 4326 != 3857
 SRID=4326;POINT(1 2)
+ERROR:  One of the geometries in the set could not be converted to GEOS: IllegalArgumentException: point array must contain 0 or >1 elements
+ERROR:  One of the geometries in the set could not be converted to GEOS: IllegalArgumentException: point array must contain 0 or >1 elements
+ERROR:  One of the geometries in the set could not be converted to GEOS: IllegalArgumentException: point array must contain 0 or >1 elements
+ERROR:  Geometry could not be converted to GEOS: IllegalArgumentException: point array must contain 0 or >1 elements
 ERROR:  gserialized_list_union: Operation on mixed SRID geometries PolyhedralSurface 3857 != 4326
 ERROR:  gserialized_list_union: Operation on mixed SRID geometries PolyhedralSurface 3857 != 4326
 ERROR:  pgis_union_geometry_array: Operation on mixed SRID geometries PolyhedralSurface 3857 != 4326

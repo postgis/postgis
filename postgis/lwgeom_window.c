@@ -121,6 +121,23 @@ read_geos_from_partition(WindowObject win_obj, uint32_t i, bool* is_null)
 	return gg;
 }
 
+static bool
+read_geos_partition(WindowObject win_obj, cluster_context *context, GEOSGeometry **geoms, uint32_t ngeoms)
+{
+	for (uint32_t i = 0; i < ngeoms; i++)
+	{
+		bool geom_is_null;
+		geoms[i] = read_geos_from_partition(win_obj, i, &geom_is_null);
+		if (!geoms[i])
+		{
+			geos_destroy_array(i, geoms);
+			return false;
+		}
+		context->clusters[i].is_null = geom_is_null;
+	}
+	return true;
+}
+
 typedef struct {
 	MemoryContextCallback cb;
 	struct DBSCANIndex *index;
@@ -348,7 +365,6 @@ Datum ST_ClusterIntersectingWin(PG_FUNCTION_ARGS)
 
 	if (row == 0) /* beginning of the partition; do all of the work now */
 	{
-		uint32_t i;
 		GEOSGeometry** geoms = lwalloc(ngeoms * sizeof(GEOSGeometry*));
 		UNIONFIND* uf = UF_create(ngeoms);
 
@@ -356,26 +372,18 @@ Datum ST_ClusterIntersectingWin(PG_FUNCTION_ARGS)
 
 		lwgeom_geos_init(lwpgnotice);
 
-		for (i = 0; i < ngeoms; i++)
+		if (!read_geos_partition(win_obj, context, geoms, ngeoms))
 		{
-			bool geom_is_null;
-			geoms[i] = read_geos_from_partition(win_obj, i, &geom_is_null);
-			context->clusters[i].is_null = geom_is_null;
-
-			if (!geoms[i])
-			{
-				lwpgerror("Error reading geometry.");
-				PG_RETURN_NULL();
-			}
+			lwfree(geoms);
+			UF_destroy(uf);
+			lwpgerror("Error reading geometry.");
+			PG_RETURN_NULL();
 		}
 
 		if (union_intersecting_pairs(geoms, ngeoms, uf) == LW_SUCCESS)
 			context->is_error = LW_FALSE;
 
-		for (i = 0; i < ngeoms; i++)
-		{
-			GEOSGeom_destroy_r(lwgeom_geos_context(), geoms[i]);
-		}
+		geos_destroy_array(ngeoms, geoms);
 		lwfree(geoms);
 
 		if (context->is_error)
@@ -519,26 +527,19 @@ Datum ST_ClusterRelateWin(PG_FUNCTION_ARGS)
 		context->is_error = LW_TRUE; /* until proven otherwise */
 		lwgeom_geos_init(lwpgnotice);
 
-		for (i = 0; i < ngeoms; i++)
+		if (!read_geos_partition(win_obj, context, geoms, ngeoms))
 		{
-			bool geom_is_null;
-			geoms[i] = read_geos_from_partition(win_obj, i, &geom_is_null);
-			context->clusters[i].is_null = geom_is_null;
-
-			if (!geoms[i])
-			{
-				elog(ERROR, "Error reading geometry");
-				PG_RETURN_NULL();
-			}
+			pfree(geoms);
+			pfree(matrix);
+			UF_destroy(uf);
+			elog(ERROR, "Error reading geometry");
+			PG_RETURN_NULL();
 		}
 
 		if (union_related_pairs(geoms, ngeoms, matrix, uf) == LW_SUCCESS)
 			context->is_error = LW_FALSE;
 
-		for (i = 0; i < ngeoms; i++)
-		{
-			GEOSGeom_destroy_r(lwgeom_geos_context(), geoms[i]);
-		}
+		geos_destroy_array(ngeoms, geoms);
 		pfree(geoms);
 		pfree(matrix);
 
@@ -952,22 +953,6 @@ ST_VoronoiCell(PG_FUNCTION_ARGS)
  *
  */
 
-/*
- * For CoverageUnion and CoverageSimplify, clean up
- * the start of a collection if things fail in mid-stream.
- */
-static void
-coverage_destroy_geoms(GEOSGeometry **geoms, uint32 ngeoms)
-{
-	if (!geoms) return;
-	if (!ngeoms) return;
-	for (uint32 i = 0; i < ngeoms; i++)
-	{
-		if(geoms[i])
-			GEOSGeom_destroy_r(lwgeom_geos_context(), geoms[i]);
-	}
-}
-
 #if POSTGIS_GEOS_VERSION >= 31200
 
 /*
@@ -1068,7 +1053,7 @@ coverage_read_partition_into_collection(
 			context->srid = srid;
 		else if (srid != context->srid)
 		{
-			coverage_destroy_geoms(geoms, ngeoms + 1);
+			geos_destroy_array(ngeoms + 1, geoms);
 			ereport(ERROR,
 				(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
 				 errmsg("Coverage requires matching SRIDs (%d and %d)", context->srid, srid)));
@@ -1093,7 +1078,7 @@ coverage_read_partition_into_collection(
 	 */
 	if (!geos)
 	{
-		coverage_destroy_geoms(geoms, ngeoms);
+		geos_destroy_array(ngeoms, geoms);
 		return NULL;
 	}
 
@@ -1244,6 +1229,11 @@ coverage_window_calculation(PG_FUNCTION_ARGS, int mode)
 			}
 
 			params = GEOSCoverageCleanParams_create_r(lwgeom_geos_context());
+			if (!params)
+			{
+				GEOSGeom_destroy_r(lwgeom_geos_context(), input);
+				return handle_geos_error(fcinfo, "GEOSCoverageCleanParams_create");
+			}
 			GEOSCoverageCleanParams_setGapMaximumWidth_r(lwgeom_geos_context(), params, gapMaximumWidth);
 			GEOSCoverageCleanParams_setSnappingDistance_r(lwgeom_geos_context(), params, snappingDistance);
 			if (!GEOSCoverageCleanParams_setOverlapMergeStrategy_r(
@@ -1380,36 +1370,27 @@ Datum ST_CoverageClean(PG_FUNCTION_ARGS)
 #endif
 }
 
-/**********************************************************************
- * ST_CoverageUnion(geometry[])
- *
- */
-
-Datum ST_CoverageUnion(PG_FUNCTION_ARGS);
-PG_FUNCTION_INFO_V1(ST_CoverageUnion);
-Datum ST_CoverageUnion(PG_FUNCTION_ARGS)
+static GEOSGeometry *
+coverage_array_to_geos(ArrayType *array, bool *failed)
 {
-	GSERIALIZED *result = NULL;
-
+	ArrayIterator iterator;
 	Datum value;
 	bool isnull;
-
-	GEOSGeometry **geoms = NULL;
-	GEOSGeometry *geos = NULL;
-	GEOSGeometry *geos_result = NULL;
+	GEOSGeometry **geoms;
+	GEOSGeometry *geos;
 	uint32 ngeoms = 0;
+	uint32 nelems = ArrayGetNItems(ARR_NDIM(array), ARR_DIMS(array));
 	int srid = SRID_UNKNOWN;
 
-	ArrayType *array = PG_GETARG_ARRAYTYPE_P(0);
-	uint32 nelems = ArrayGetNItems(ARR_NDIM(array), ARR_DIMS(array));
-	ArrayIterator iterator = array_create_iterator(array, 0, NULL);
+	*failed = false;
 
 	/* Return null on 0-elements input array */
 	if (nelems == 0)
-		PG_RETURN_NULL();
+		return NULL;
 
 	/* Convert all geometries into GEOSGeometry array */
 	geoms = palloc(sizeof(GEOSGeometry *) * nelems);
+	iterator = array_create_iterator(array, 0, NULL);
 
 	lwgeom_geos_init(lwpgnotice);
 
@@ -1417,11 +1398,13 @@ Datum ST_CoverageUnion(PG_FUNCTION_ARGS)
 	{
 		GSERIALIZED *gser;
 		/* Omit nulls */
-		if (isnull) continue;
+		if (isnull)
+			continue;
 
 		/* Omit empty */
 		gser = (GSERIALIZED *)DatumGetPointer(value);
-		if (gserialized_is_empty(gser)) continue;
+		if (gserialized_is_empty(gser))
+			continue;
 
 		/* Get SRID from first non-null element */
 		if (srid == SRID_UNKNOWN)
@@ -1429,7 +1412,8 @@ Datum ST_CoverageUnion(PG_FUNCTION_ARGS)
 
 		/* Omit unconvertible */
 		geos = POSTGIS2GEOS(gser);
-		if (!geos) continue;
+		if (!geos)
+			continue;
 
 		geoms[ngeoms++] = geos;
 	}
@@ -1437,18 +1421,46 @@ Datum ST_CoverageUnion(PG_FUNCTION_ARGS)
 
 	if (ngeoms == 0)
 	{
-		PG_RETURN_NULL();
+		pfree(geoms);
+		return NULL;
 	}
 
 	geos = GEOSGeom_createCollection_r(lwgeom_geos_context(), GEOS_GEOMETRYCOLLECTION, geoms, ngeoms);
+	if (!geos)
+	{
+		geos_destroy_array(ngeoms, geoms);
+		pfree(geoms);
+		*failed = true;
+		return NULL;
+	}
+	pfree(geoms);
+
+	GEOSSetSRID_r(lwgeom_geos_context(), geos, srid);
+	return geos;
+}
+
+/**********************************************************************
+ * ST_CoverageUnion(geometry[])
+ *
+ */
+
+Datum ST_CoverageUnion(PG_FUNCTION_ARGS);
+PG_FUNCTION_INFO_V1(ST_CoverageUnion);
+Datum
+ST_CoverageUnion(PG_FUNCTION_ARGS)
+{
+	GSERIALIZED *result = NULL;
+	ArrayType *array = PG_GETARG_ARRAYTYPE_P(0);
+	bool failed = false;
+	GEOSGeometry *geos = coverage_array_to_geos(array, &failed);
+	GEOSGeometry *geos_result = NULL;
 
 	if (!geos)
 	{
-		coverage_destroy_geoms(geoms, ngeoms);
-		return handle_geos_error(fcinfo, "Geometry could not be converted");
+		if (failed)
+			return handle_geos_error(fcinfo, "Geometry could not be converted");
+		PG_RETURN_NULL();
 	}
-
-	GEOSSetSRID_r(lwgeom_geos_context(), geos, srid);
 
 	geos_result = GEOSCoverageUnion_r(lwgeom_geos_context(), geos);
 	GEOSGeom_destroy_r(lwgeom_geos_context(), geos);
@@ -1460,7 +1472,6 @@ Datum ST_CoverageUnion(PG_FUNCTION_ARGS)
 
 	PG_RETURN_POINTER(result);
 }
-
 
 /**********************************************************************
  * ST_CoverageEdges(geometry, edgetype)
@@ -1518,66 +1529,18 @@ Datum ST_CoverageEdges_array(PG_FUNCTION_ARGS)
 	PG_RETURN_NULL();
 #else
 	GSERIALIZED *result = NULL;
-	int edgetype = PG_GETARG_INT32(1);
-
-	Datum value;
-	bool isnull;
-
-	GEOSGeometry **geoms = NULL;
-	GEOSGeometry *geos = NULL;
-	GEOSGeometry *geos_result = NULL;
-	uint32 ngeoms = 0;
-	int srid = SRID_UNKNOWN;
-
 	ArrayType *array = PG_GETARG_ARRAYTYPE_P(0);
-	uint32 nelems = ArrayGetNItems(ARR_NDIM(array), ARR_DIMS(array));
-	ArrayIterator iterator = array_create_iterator(array, 0, NULL);
-
-	/* Return null on 0-elements input array */
-	if (nelems == 0)
-		PG_RETURN_NULL();
-
-	/* Convert all geometries into GEOSGeometry array */
-	geoms = palloc(sizeof(GEOSGeometry *) * nelems);
-
-	lwgeom_geos_init(lwpgnotice);
-
-	while (array_iterate(iterator, &value, &isnull))
-	{
-		GSERIALIZED *gser;
-		/* Omit nulls */
-		if (isnull) continue;
-
-		/* Omit empty */
-		gser = (GSERIALIZED *)DatumGetPointer(value);
-		if (gserialized_is_empty(gser)) continue;
-
-		/* Get SRID from first non-null element */
-		if (srid == SRID_UNKNOWN)
-			srid = gserialized_get_srid(gser);
-
-		/* Omit unconvertible */
-		geos = POSTGIS2GEOS(gser);
-		if (!geos) continue;
-
-		geoms[ngeoms++] = geos;
-	}
-	array_free_iterator(iterator);
-
-	if (ngeoms == 0)
-	{
-		PG_RETURN_NULL();
-	}
-
-	geos = GEOSGeom_createCollection_r(lwgeom_geos_context(), GEOS_GEOMETRYCOLLECTION, geoms, ngeoms);
+	int edgetype = PG_GETARG_INT32(1);
+	bool failed = false;
+	GEOSGeometry *geos = coverage_array_to_geos(array, &failed);
+	GEOSGeometry *geos_result = NULL;
 
 	if (!geos)
 	{
-		coverage_destroy_geoms(geoms, ngeoms);
-		return handle_geos_error(fcinfo, "Geometry could not be converted");
+		if (failed)
+			return handle_geos_error(fcinfo, "Geometry could not be converted");
+		PG_RETURN_NULL();
 	}
-
-	GEOSSetSRID_r(lwgeom_geos_context(), geos, srid);
 
 	geos_result = GEOSCoverageEdges_r(lwgeom_geos_context(), geos, edgetype);
 	GEOSGeom_destroy_r(lwgeom_geos_context(), geos);
@@ -1619,20 +1582,11 @@ Datum ST_MinimumSpanningTree(PG_FUNCTION_ARGS)
 
 		lwgeom_geos_init(lwpgnotice);
 
-		for (i = 0; i < ngeoms; i++)
+		if (!read_geos_partition(win_obj, context, geoms, ngeoms))
 		{
-			bool geom_is_null;
-			geoms[i] = read_geos_from_partition(win_obj, i, &geom_is_null);
-
-			if (!geoms[i])
-			{
-				lwpgerror("Error reading geometry.");
-				PG_RETURN_NULL();
-			}
-
-			context->clusters[i].is_null = geom_is_null;
-			/* If read_geos_from_partition returned a value (even empty) for a
-			   non-null input, we keep it. If it was null, is_null is true. */
+			pfree(geoms);
+			lwpgerror("Error reading geometry.");
+			PG_RETURN_NULL();
 		}
 
 		/* Call GEOS */
@@ -1663,11 +1617,7 @@ Datum ST_MinimumSpanningTree(PG_FUNCTION_ARGS)
 				context->is_error = LW_FALSE; /* Empty set is fine */
 		}
 
-		for (i = 0; i < ngeoms; i++)
-		{
-			if (geoms[i])
-				GEOSGeom_destroy_r(lwgeom_geos_context(), geoms[i]);
-		}
+		geos_destroy_array(ngeoms, geoms);
 		pfree(geoms);
 
 		if (context->is_error)

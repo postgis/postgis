@@ -47,6 +47,7 @@ GEOSGeometry *lwmpoly_to_geos_checked(const LWCOLLECTION *polygons);
 GEOSGeometry* GBOX2GEOS(const GBOX* g);
 GEOSGeometry* make_geos_point(double x, double y);
 GEOSGeometry* make_geos_segment(double x1, double y1, double x2, double y2);
+void geos_destroy_array(size_t count, GEOSGeometry *const *geoms);
 
 int cluster_intersecting(GEOSGeometry **geoms, uint32_t num_geoms, GEOSGeometry ***clusterGeoms, uint32_t *num_clusters);
 int union_intersecting_pairs(GEOSGeometry** geoms, uint32_t num_geoms, UNIONFIND* uf);

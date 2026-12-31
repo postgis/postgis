@@ -19,6 +19,7 @@
  **********************************************************************
  *
  * Copyright (C) 2015-2024 Sandro Santilli <strk@kbt.io>
+ * Copyright 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  **********************************************************************
  *
@@ -991,8 +992,9 @@ _lwt_FindFaceContainingRing(LWT_TOPOLOGY* topo, LWT_EDGERING *ring,
     shells->tree = GEOSSTRtree_create_r(lwgeom_geos_context(), STRTREE_NODE_CAPACITY);
     if (shells->tree == NULL)
     {
-      lwerror("Could not create GEOS STRTree: %s", lwgeom_geos_errmsg);
-      return -1;
+	    GEOSGeom_destroy_r(lwgeom_geos_context(), ghole);
+	    lwerror("Could not create GEOS STRTree: %s", lwgeom_geos_errmsg);
+	    return -1;
     }
     for (i=0; i<shells->size; ++i)
     {
@@ -1015,6 +1017,14 @@ _lwt_FindFaceContainingRing(LWT_TOPOLOGY* topo, LWT_EDGERING *ring,
       /* making valid, probably not needed */
       sring->genv = LWGEOM2GEOS( lwline_as_lwgeom(diag), 1 );
       lwline_free(diag);
+      if (!sring->genv)
+      {
+	      GEOSSTRtree_destroy_r(lwgeom_geos_context(), shells->tree);
+	      shells->tree = NULL;
+	      GEOSGeom_destroy_r(lwgeom_geos_context(), ghole);
+	      lwerror("Could not convert shell envelope to GEOS: %s", lwgeom_geos_errmsg);
+	      return -1;
+      }
       GEOSSTRtree_insert_r(lwgeom_geos_context(), shells->tree, sring->genv, sring);
     }
     LWDEBUG(1, "STRtree build completed");

@@ -1258,6 +1258,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Hardening *
 
+ - GT-1741, Check for NULL GEOS conversions in single-element
+          ST_Union(geometry[]) and guard nearby GEOS conversion, preparation,
+          and error-cleanup paths across core, topology, and raster (reported
+          by Thomas Groeneveld; fixed by Darafei Praliaskouski)
  - GT-1108, ST_GeomFromGML now raises an error for documents with XLinks
           that expand more than 10000 times instead of exhausting memory
           (Darafei Praliaskouski)

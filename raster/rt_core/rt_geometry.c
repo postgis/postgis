@@ -392,25 +392,37 @@ rt_raster_surface(rt_raster raster, int nband, LWMPOLY **surface)
 			return false;
 		}
 		for (i = 0; i < gvcount; i++) {
-			if (gv[i].geom == NULL) {
-				for (k = 0; k < i; k++)
-					GEOSGeom_destroy_r(lwgeom_geos_context(), geoms[k]);
-				for (k = i; k < gvcount; k++) lwpoly_free(gv[k].geom);
-				rtdealloc(gv);
-				rtdealloc(geoms);
-				rterror("Could not convert pixel polygon to LWGEOM");
-				return false;
-			}
-#if POSTGIS_DEBUG_LEVEL > 3
+			const char *err = NULL;
+
+			if (!gv[i].geom)
+				err = "Could not convert pixel polygon to LWGEOM";
+			else
 			{
+#if POSTGIS_DEBUG_LEVEL > 3
 				char *wkt = lwgeom_to_wkt(lwpoly_as_lwgeom(gv[i].geom), WKT_ISO, DBL_DIG, NULL);
 				RASTER_DEBUGF(4, "geom %d = %s", i, wkt);
 				rtdealloc(wkt);
-			}
 #endif
+				geoms[i] = LWGEOM2GEOS(lwpoly_as_lwgeom(gv[i].geom), 0);
+				lwpoly_free(gv[i].geom);
+				gv[i].geom = NULL;
+				if (!geoms[i])
+					err = "Could not convert pixel polygon to GEOSGeometry";
+			}
 
-			geoms[i] = LWGEOM2GEOS(lwpoly_as_lwgeom(gv[i].geom), 0);
-			lwpoly_free(gv[i].geom);
+			if (err)
+			{
+				geos_destroy_array(i, geoms);
+				for (k = i; k < gvcount; k++)
+				{
+					if (gv[k].geom)
+						lwpoly_free(gv[k].geom);
+				}
+				rtdealloc(gv);
+				rtdealloc(geoms);
+				rterror("%s", err);
+				return false;
+			}
 		}
 		rtdealloc(gv);
 
@@ -420,8 +432,7 @@ rt_raster_surface(rt_raster raster, int nband, LWMPOLY **surface)
 		if (gc == NULL) {
 			rterror("Could not create GEOS GEOMETRYCOLLECTION from set of pixel polygons");
 
-			for (i = 0; i < geomscount; i++)
-				GEOSGeom_destroy_r(lwgeom_geos_context(), geoms[i]);
+			geos_destroy_array(geomscount, geoms);
 			rtdealloc(geoms);
 			return false;
 		}
@@ -439,9 +450,10 @@ rt_raster_surface(rt_raster raster, int nband, LWMPOLY **surface)
 
 		/* convert union result from GEOSGeometry to LWGEOM */
 		mpoly = GEOS2LWGEOM(gunion, 0);
-		if (mpoly == NULL) {
-			rterror("Could not convert union result from GEOS");
+		if (!mpoly)
+		{
 			GEOSGeom_destroy_r(lwgeom_geos_context(), gunion);
+			rterror("Could not convert union result from GEOS");
 			return false;
 		}
 		/*
