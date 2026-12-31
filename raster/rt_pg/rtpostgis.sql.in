@@ -46,33 +46,20 @@ DECLARE
   rec RECORD;
 BEGIN
   FOR rec IN
-    SELECT n.nspname, p.proname FROM pg_catalog.pg_proc p, pg_catalog.pg_namespace n
-    WHERE p.proname = 'postgis_raster_lib_version'
-    AND p.pronamespace = n.oid
+    SELECT n.nspname, p.proname
+    FROM pg_catalog.pg_proc p
+    JOIN pg_catalog.pg_namespace n ON n.oid OPERATOR(pg_catalog.=) p.pronamespace
+    JOIN pg_catalog.pg_language l ON l.oid OPERATOR(pg_catalog.=) p.prolang
+    WHERE p.proname OPERATOR(pg_catalog.=) 'postgis_raster_lib_version'
+      AND l.lanname OPERATOR(pg_catalog.=) 'c'
   LOOP
     RAISE EXCEPTION 'PostGIS Raster is already installed in schema ''%''', rec.nspname;
   END LOOP;
 END
 $$ LANGUAGE 'plpgsql';
 
--- Check that postgis raster is being installed in the same
--- schema as PostGIS
-DO $$
-DECLARE
-  nsp TEXT;
-BEGIN
-  SELECT n.nspname
-	INTO nsp FROM pg_catalog.pg_proc p, pg_catalog.pg_namespace n
-  WHERE p.proname = 'postgis_lib_version'
-  AND p.pronamespace = n.oid;
-
-	IF nsp != pg_catalog.current_schema() THEN
-    RAISE EXCEPTION
-			'PostGIS Raster must be in the same schema as PostGIS (%)',
-			nsp;
-	END IF;
-END
-$$ LANGUAGE 'plpgsql';
+#define POSTGIS_TYPE_CHECK_SAME_SCHEMA 'PostGIS Raster'
+#include "common_type_check.sql.in"
 
 ------------------------------------------------------------------------------
 -- RASTER Type
@@ -11573,4 +11560,5 @@ CREATE OR REPLACE FUNCTION postgis_noop(raster)
 -- make views public viewable --
 GRANT SELECT ON TABLE raster_columns TO public;
 GRANT SELECT ON TABLE raster_overviews TO public;
+#include "common_type_check.sql.in"
 COMMIT;

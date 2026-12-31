@@ -8357,4 +8357,6 @@ LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
 
 #include "postgis_nurbs.sql.in"
 
+#include "common_type_check.sql.in"
+
 COMMIT;

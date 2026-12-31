@@ -2,6 +2,15 @@ include @srcdir@/../upgradeable_versions.mk
 
 EXTENSION    = postgis_sfcgal
 EXTVERSION    = @POSTGIS_LIB_VERSION@
+MINORVERSION  = @POSTGIS_MAJOR_VERSION@.@POSTGIS_MINOR_VERSION@
+MODULEPATH    = $$libdir/$(EXTENSION)-@POSTGIS_MAJOR_VERSION@
+
+ifeq (@LIBINCLUDEMINORVERSION@,yes)
+MODULEPATH=$$libdir/$(EXTENSION)-$(MINORVERSION)
+endif
+
+# SQL preprocessor
+SQLPP = @SQLPP@
 
 DATA_built = \
 	$(EXTENSION).control \
@@ -37,8 +46,14 @@ sql/$(EXTENSION)--$(EXTVERSION).sql: $(EXTENSION_SCRIPTS) | sql
 	printf '\\echo Use "CREATE EXTENSION $(EXTENSION)" to load this file. \\quit\n' > $@
 	cat $^ >> $@
 
-sql/sfcgal.sql: ../../sfcgal/sfcgal.sql | sql
+sql/sfcgal.sql: sql/sfcgal_for_extension.sql | sql
 	$(PERL) -pe 's/BEGIN\;//g ; s/COMMIT\;//g' $< > $@
+
+sql/sfcgal_for_extension.sql: ../../sfcgal/sfcgal.sql.in ../../postgis_revision.h @top_srcdir@/postgis/common_type_check.sql.in | sql
+	$(SQLPP) -I@builddir@/../../postgis/ -I@top_srcdir@/postgis -I../../ $< > $@.tmp
+	grep -v '^#' $@.tmp | \
+	$(PERL) -lpe "s'MODULE_PATHNAME'\$(MODULEPATH)'g" > $@
+	rm -f $@.tmp
 
 sql/$(EXTENSION)--unpackaged.sql: Makefile | sql
 	echo "-- Nothing to do here" > $@
@@ -53,8 +68,16 @@ sql/$(EXTENSION)--unpackaged--$(EXTVERSION).sql: sql/sfcgal.sql sql/$(EXTENSION)
 	# Upgrade after packaging
 	cat sql/$(EXTENSION)--ANY--$(EXTVERSION).sql >> $@
 
-sql/sfcgal_upgrade.sql : ../../sfcgal/sfcgal_upgrade.sql | sql
+sql/sfcgal_upgrade.sql: sql/sfcgal_upgrade_for_extension.sql | sql
 	$(PERL) -pe 's/BEGIN\;//g ; s/COMMIT\;//g' $< > $@
+
+sql/sfcgal_upgrade_for_extension.sql: ../../sfcgal/sfcgal_before_upgrade.sql sql/sfcgal_upgrade_for_extension.sql.in ../../sfcgal/sfcgal_after_upgrade.sql | sql
+	echo 'BEGIN;' > $@
+	cat $^ | sed -e 's/^BEGIN;$$//' -e 's/^COMMIT;$$//' >> $@
+	echo 'COMMIT;' >> $@
+
+sql/sfcgal_upgrade_for_extension.sql.in: sql/sfcgal_for_extension.sql ../../utils/create_upgrade.pl | sql
+	$(PERL) @top_srcdir@/utils/create_upgrade.pl $< > $@
 
 sql/$(EXTENSION)--ANY--$(EXTVERSION).sql: $(EXTENSION_UPGRADE_SCRIPTS) | sql
 	printf '\\echo Use "CREATE EXTENSION $(EXTENSION)" to load this file. \\quit\n' > $@
