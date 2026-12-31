@@ -574,3 +574,41 @@ SELECT * FROM pg_temp.check_sliver_case('bug_f_snap_selfnode', -1, ARRAY[
   'SRID=4258;LINESTRING(5.761361724411874 58.82190627782004,5.761361724408999 58.82190627782056)'
 ]::geometry[],
   'SRID=4258;LINESTRING(5.7613565672134746 58.82190957312015,5.761361726113223 58.8219062873788,5.761367894346846 58.82190518399424,5.7613614133956075 58.8219063334306)'::geometry);
+
+-- Stationary blocking edge near a co-snap subset and sub-ULP needle endpoint fallback.
+BEGIN;
+SET LOCAL client_min_messages = warning;
+SELECT NULL FROM topology.CreateTopology('cp_subset_block', 0, 1e-6);
+SELECT NULL FROM topology.TopoGeo_AddLineString('cp_subset_block', 'LINESTRING(-10 0, 10 0)', 0);
+SELECT NULL FROM topology.TopoGeo_AddLineString('cp_subset_block', 'LINESTRING(-10 1e-13, 10 1e-13)', 0);
+SELECT NULL FROM topology.TopoGeo_AddLineString('cp_subset_block', 'LINESTRING(-2e-6 8e-7, 0 8e-7, 2e-6 8e-7)', 0);
+SELECT NULL FROM topology.TopoGeo_AddLineString('cp_subset_block', 'LINESTRING(1.1e-6 4e-7, 5e-6 4e-7)', 0);
+SAVEPOINT cpsb_before;
+SELECT 'subset_block.fwd', count(*) > 0 FROM topology.TopoGeo_AddLineString('cp_subset_block', 'LINESTRING(0 -1e-5, 0 1e-5)', -1);
+SELECT 'subset_block.fwd_valid', count(*) FROM topology.ValidateTopology('cp_subset_block');
+ROLLBACK TO cpsb_before;
+SELECT 'subset_block.rev', count(*) > 0 FROM topology.TopoGeo_AddLineString('cp_subset_block', 'LINESTRING(0 1e-5, 0 -1e-5)', -1);
+SELECT 'subset_block.rev_valid', count(*) FROM topology.ValidateTopology('cp_subset_block');
+ROLLBACK TO cpsb_before;
+SELECT 'subset_block.details', count(*) > 0 FROM topology.TopoGeo_AddLineStringDetails('cp_subset_block', 'LINESTRING(0 -1e-5, 0 1e-5)', -1) WHERE event = 'input';
+SELECT 'subset_block.details_valid', count(*) FROM topology.ValidateTopology('cp_subset_block');
+ROLLBACK TO cpsb_before;
+SELECT 'subset_block.point', topology.TopoGeo_AddPoint('cp_subset_block', 'POINT(0 0)', 1e-6) > 0;
+SELECT 'subset_block.point_valid', count(*) FROM topology.ValidateTopology('cp_subset_block');
+ROLLBACK;
+
+BEGIN;
+SET LOCAL client_min_messages = warning;
+SELECT NULL FROM topology.CreateTopology('cp_subulp_needle', 0, 1e-6);
+SELECT NULL FROM topology.TopoGeo_AddLineString('cp_subulp_needle', 'LINESTRING(12.75763 61.35999, 12.75764 61.36)', 0);
+SELECT NULL FROM topology.TopoGeo_AddLineString('cp_subulp_needle', 'LINESTRING(12.75763 61.359990000000007, 12.75764 61.360000000000007)', 0);
+SAVEPOINT cpsn_before;
+SELECT 'subulp_needle.fwd', count(*) > 0 FROM topology.TopoGeo_AddLineString('cp_subulp_needle', 'LINESTRING(12.757635 61.359995000000002, 12.757635 61.3601)', -1);
+SELECT 'subulp_needle.fwd_valid', count(*) FROM topology.ValidateTopology('cp_subulp_needle');
+ROLLBACK TO cpsn_before;
+SELECT 'subulp_needle.rev', count(*) > 0 FROM topology.TopoGeo_AddLineString('cp_subulp_needle', 'LINESTRING(12.757635 61.3601, 12.757635 61.359995000000002)', -1);
+SELECT 'subulp_needle.rev_valid', count(*) FROM topology.ValidateTopology('cp_subulp_needle');
+ROLLBACK TO cpsn_before;
+SELECT 'subulp_needle.details', count(*) > 0 FROM topology.TopoGeo_AddLineStringDetails('cp_subulp_needle', 'LINESTRING(12.757635 61.359995000000002, 12.757635 61.3601)', -1) WHERE event = 'input';
+SELECT 'subulp_needle.details_valid', count(*) FROM topology.ValidateTopology('cp_subulp_needle');
+ROLLBACK;

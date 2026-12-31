@@ -66,3 +66,17 @@ bug_f_snap_selfnode|line|f|t|t
 bug_f_snap_selfnode|line|t|t|t
 bug_f_snap_selfnode|details|f|t|t
 bug_f_snap_selfnode|details|t|t|t
+subset_block.fwd|t
+subset_block.fwd_valid|0
+subset_block.rev|t
+subset_block.rev_valid|0
+subset_block.details|t
+subset_block.details_valid|0
+subset_block.point|t
+subset_block.point_valid|0
+subulp_needle.fwd|t
+subulp_needle.fwd_valid|0
+subulp_needle.rev|t
+subulp_needle.rev_valid|0
+subulp_needle.details|t
+subulp_needle.details_valid|0

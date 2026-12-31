@@ -516,3 +516,92 @@ SELECT 'star_order_enc.rev', count(*) > 0 FROM topology.TopoGeo_AddLineString('c
 SELECT 'star_order_enc.rev_valid', count(*) FROM topology.ValidateTopology('cosnap_star_order_enc');
 SELECT 'star_order_enc.rev_faces', count(*) FROM cosnap_star_order_enc.face WHERE face_id > 0;
 ROLLBACK;
+
+-- Stacked parallel lens: TopoGeo_AddPoint must refuse leapfrog rather than
+-- corrupting face labels; TopoGeo_AddLineString (fwd/rev) and Details split cleanly.
+CREATE FUNCTION pg_temp.check_stacked_lens(label text, enclosed boolean)
+RETURNS TABLE(test text, op text, status text, valid bigint, faces bigint)
+LANGUAGE plpgsql AS $$
+DECLARE
+  v_err text;
+  v_cnt bigint;
+BEGIN
+  test := label;
+  PERFORM topology.CreateTopology('cosnap_stacked_lens', 0, 1e-6);
+  IF enclosed THEN
+    PERFORM topology.TopoGeo_AddLineString('cosnap_stacked_lens',
+      'LINESTRING(-20 -5, 20 -5, 20 5, -20 5, -20 -5)', 0);
+  END IF;
+  PERFORM topology.TopoGeo_AddLineString('cosnap_stacked_lens', 'LINESTRING(-10 0, 10 0)', 0);
+  PERFORM topology.TopoGeo_AddLineString('cosnap_stacked_lens', 'LINESTRING(-10 0, -2 1e-7, 2 1e-7, 10 0)', 0);
+  PERFORM topology.TopoGeo_AddLineString('cosnap_stacked_lens', 'LINESTRING(-10 0, -2 2e-7, 2 2e-7, 10 0)', 0);
+  PERFORM topology.TopoGeo_AddLineString('cosnap_stacked_lens', 'LINESTRING(-10 0, 0 3e-7, 10 0)', 0);
+
+  FOREACH op IN ARRAY ARRAY['point', 'line_fwd', 'line_rev', 'details_fwd', 'details_rev'] LOOP
+    BEGIN
+      BEGIN
+        IF op = 'point' THEN
+          PERFORM topology.TopoGeo_AddPoint('cosnap_stacked_lens', 'POINT(0 0)', 1e-6);
+          status := 'accepted';
+        ELSIF op = 'line_fwd' THEN
+          SELECT count(*) INTO v_cnt FROM topology.TopoGeo_AddLineString('cosnap_stacked_lens', 'LINESTRING(0 -1, 0 1)', -1);
+          status := 'split ' || v_cnt;
+        ELSIF op = 'line_rev' THEN
+          SELECT count(*) INTO v_cnt FROM topology.TopoGeo_AddLineString('cosnap_stacked_lens', 'LINESTRING(0 1, 0 -1)', -1);
+          status := 'split ' || v_cnt;
+        ELSIF op = 'details_fwd' THEN
+          SELECT count(*) INTO v_cnt FROM topology.TopoGeo_AddLineStringDetails('cosnap_stacked_lens', 'LINESTRING(0 -1, 0 1)', -1) WHERE event = 'input';
+          status := 'split ' || v_cnt;
+        ELSE
+          SELECT count(*) INTO v_cnt FROM topology.TopoGeo_AddLineStringDetails('cosnap_stacked_lens', 'LINESTRING(0 1, 0 -1)', -1) WHERE event = 'input';
+          status := 'split ' || v_cnt;
+        END IF;
+      EXCEPTION WHEN OTHERS THEN
+        GET STACKED DIAGNOSTICS v_err = RETURNED_SQLSTATE;
+        status := 'error ' || v_err;
+      END;
+      SELECT count(*) INTO valid FROM topology.ValidateTopology('cosnap_stacked_lens');
+      SELECT count(*) INTO faces FROM cosnap_stacked_lens.face WHERE face_id > 0;
+      RAISE EXCEPTION 'rollback' USING ERRCODE = 'P0001';
+    EXCEPTION WHEN SQLSTATE 'P0001' THEN
+      NULL;
+    END;
+    RETURN NEXT;
+  END LOOP;
+  PERFORM topology.DropTopology('cosnap_stacked_lens');
+END $$;
+
+BEGIN;
+SET LOCAL client_min_messages = warning;
+SELECT * FROM pg_temp.check_stacked_lens('stacked_lens_enc', true);
+SELECT * FROM pg_temp.check_stacked_lens('stacked_lens_u0', false);
+
+-- Zero-area collapse with 4-edge bounding faces on both sides.
+SELECT NULL FROM topology.CreateTopology('cosnap_zero_4edge', 0, 1e-6);
+SELECT NULL FROM topology.ST_AddIsoNode('cosnap_zero_4edge', 0, 'POINT(0 0)');
+SELECT NULL FROM topology.ST_AddIsoNode('cosnap_zero_4edge', 0, 'POINT(10 0)');
+SELECT NULL FROM topology.ST_AddEdgeModFace('cosnap_zero_4edge', 1, 2, 'LINESTRING(0 0, 0 5, 10 5, 10 0)');
+SELECT NULL FROM topology.ST_AddEdgeModFace('cosnap_zero_4edge', 1, 2, 'LINESTRING(0 0, 0 -5, 10 -5, 10 0)');
+SELECT NULL FROM topology.ST_AddEdgeModFace('cosnap_zero_4edge', 1, 2, 'LINESTRING(0 0, 10 0)');
+SELECT NULL FROM topology.ST_AddEdgeModFace('cosnap_zero_4edge', 1, 2, 'LINESTRING(0 0, 5 1e-7, 10 0)');
+SELECT NULL FROM topology.ST_AddEdgeModFace('cosnap_zero_4edge', 1, 2, 'LINESTRING(0 0, 5 -1e-7, 10 0)');
+SELECT 'zero_4edge.point', topology.TopoGeo_AddPoint('cosnap_zero_4edge', 'POINT(5 0)', 1e-6) > 0;
+SELECT 'zero_4edge.valid', count(*) FROM topology.ValidateTopology('cosnap_zero_4edge');
+SELECT NULL FROM topology.DropTopology('cosnap_zero_4edge');
+
+-- Closer outer arc in shared corridor face 0 (laminar outermost-first order).
+SELECT NULL FROM topology.CreateTopology('cosnap_closer_outer', 0, 1e-6);
+SELECT NULL FROM topology.TopoGeo_AddLineString('cosnap_closer_outer', 'LINESTRING(-10 5e-7, 10 5e-7)', 0);
+SELECT NULL FROM topology.TopoGeo_AddLineString('cosnap_closer_outer', 'LINESTRING(-10 0, 0 4e-7, 10 0)', 0);
+SELECT NULL FROM topology.TopoGeo_AddLineString('cosnap_closer_outer', 'LINESTRING(-10 0, -5 2e-7, 0 2e-7, 5 2e-7, 10 0)', 0);
+SELECT NULL FROM topology.TopoGeo_AddLineString('cosnap_closer_outer', 'LINESTRING(-5 2e-7, 0 2.5e-7, 5 2e-7)', 0);
+SAVEPOINT co_before;
+SELECT 'closer_outer.fwd', count(*) > 0 FROM topology.TopoGeo_AddLineString('cosnap_closer_outer', 'LINESTRING(0 1, 0 -1)', -1);
+SELECT 'closer_outer.fwd_valid', count(*) FROM topology.ValidateTopology('cosnap_closer_outer');
+ROLLBACK TO co_before;
+SELECT 'closer_outer.rev', count(*) > 0 FROM topology.TopoGeo_AddLineString('cosnap_closer_outer', 'LINESTRING(0 -1, 0 1)', -1);
+SELECT 'closer_outer.rev_valid', count(*) FROM topology.ValidateTopology('cosnap_closer_outer');
+ROLLBACK TO co_before;
+SELECT 'closer_outer.details', count(*) > 0 FROM topology.TopoGeo_AddLineStringDetails('cosnap_closer_outer', 'LINESTRING(0 1, 0 -1)', -1) WHERE event = 'input';
+SELECT 'closer_outer.details_valid', count(*) FROM topology.ValidateTopology('cosnap_closer_outer');
+ROLLBACK;
