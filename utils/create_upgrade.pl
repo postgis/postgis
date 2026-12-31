@@ -217,6 +217,24 @@ while(<INPUT>)
     }
 
     #
+    # Preserve DO $POSTGIS_TYPE_CHECK$ blocks automatically so upgrades enforce
+    # the same canonical PostGIS type checks as fresh installs.
+    #
+    if ( /^DO \$POSTGIS_TYPE_CHECK\$\s*$/ )
+    {
+        print;
+        while ( !/\$POSTGIS_TYPE_CHECK\$.*;\s*$/ )
+        {
+            $_ = <INPUT>;
+            die "ERROR: unterminated POSTGIS_TYPE_CHECK block\n"
+              if !defined;
+            print;
+        }
+        $comment = '';
+        next;
+    }
+
+    #
     # Allow through deprecations from postgis_drop.sql
     #
     print if (/^drop function /i);

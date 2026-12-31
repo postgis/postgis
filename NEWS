@@ -1180,6 +1180,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Security *
 
+ - GT-1743, [sfcgal,raster,topology] Make postgis_sfcgal non-relocatable, keep
+          @extschema@. qualification in extension scripts, and verify canonical
+          PostGIS base type OIDs on install and upgrade (reported by Ilyes
+          Abbas; fixed by Darafei Praliaskouski)
  - GT-1108, Legacy Estimated_Extent calls enforce table privileges after upgrade
           (Darafei Praliaskouski)
  - #3676, GT-1027, GiST indexes can serve geometry_overlaps queries through

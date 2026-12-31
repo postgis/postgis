@@ -144,7 +144,7 @@ endif
 #       in the extension/ folder
 #
 %.sql: %.sql.in
-	$(SQLPP) -I@top_builddir@/postgis/ $< > $@.tmp
+	$(SQLPP) -I@top_builddir@/postgis/ -I@top_srcdir@/postgis $< > $@.tmp
 	grep -v '^#' $@.tmp | \
 	$(PERL) -lpe "s'MODULE_PATHNAME'\$(MODULEPATH)'g;s'@extschema@\.''g" > $@
 	rm -f $@.tmp
@@ -165,6 +165,8 @@ $(OBJS): ../../liblwgeom/.libs/liblwgeom.a ../rt_core/librtcore.a ../../libpgcom
 
 # SQL objects deps here
 $(SQL_OBJS): ../../postgis/sqldefines.h ../../postgis_revision.h
+
+rtpostgis.sql: @top_srcdir@/postgis/common_type_check.sql.in
 
 #this is redundant but trying to fold in with the  other just hangs
 rtpostgis_upgrade.sql.in: rtpostgis.sql ../../utils/create_upgrade.pl
