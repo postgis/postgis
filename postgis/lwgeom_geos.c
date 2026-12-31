@@ -94,6 +94,101 @@ Datum pgis_union_geometry_array(PG_FUNCTION_ARGS);
 ** Prototypes end
 */
 
+static Datum
+pgis_circle_tuple(FunctionCallInfo fcinfo, GSERIALIZED *center, GSERIALIZED *nearest, double radius)
+{
+	TupleDesc resultTupleDesc;
+	Datum result_values[3];
+	bool result_is_null[3];
+
+	get_call_result_type(fcinfo, NULL, &resultTupleDesc);
+	BlessTupleDesc(resultTupleDesc);
+
+	result_values[0] = PointerGetDatum(center);
+	result_is_null[0] = false;
+	result_values[1] = PointerGetDatum(nearest);
+	result_is_null[1] = false;
+	result_values[2] = Float8GetDatum(radius);
+	result_is_null[2] = false;
+
+	PG_RETURN_DATUM(HeapTupleGetDatum(heap_form_tuple(resultTupleDesc, result_values, result_is_null)));
+}
+
+static Datum
+pgis_empty_circle_result(FunctionCallInfo fcinfo, int32_t srid)
+{
+	LWGEOM *lwempty = (LWGEOM *)lwpoint_construct_empty(srid, LW_FALSE, LW_FALSE);
+	GSERIALIZED *center = geometry_serialize(lwempty);
+	GSERIALIZED *nearest = geometry_serialize(lwempty);
+	lwgeom_free(lwempty);
+	return pgis_circle_tuple(fcinfo, center, nearest, 0.0);
+}
+
+static bool
+pgis_circle_check_input(GSERIALIZED *geom, double *tolerance)
+{
+	GBOX gbox;
+	LWGEOM *lwg = lwgeom_from_gserialized(geom);
+	if (!lwgeom_isfinite(lwg))
+	{
+		lwgeom_free(lwg);
+		lwpgerror("Geometry contains invalid coordinates");
+		return false;
+	}
+	lwgeom_free(lwg);
+
+	if (!gserialized_get_gbox_p(geom, &gbox))
+		return false;
+
+	if (*tolerance <= 0)
+	{
+		double width = gbox.xmax - gbox.xmin;
+		double height = gbox.ymax - gbox.ymin;
+		double size = width > height ? width : height;
+		*tolerance = size / 1000.0;
+	}
+	return true;
+}
+
+/* Extract center/nearest points and radius from a GEOS 2-point circle line,
+ * taking ownership of gcircle, and return the PostgreSQL record datum. */
+static Datum
+geos_circle_to_datum(FunctionCallInfo fcinfo, GEOSGeometry *gcircle, int32_t srid, bool is3d, const char *funcname)
+{
+	GEOSContextHandle_t ctx = lwgeom_geos_context();
+	GEOSGeometry *gcenter = GEOSGeomGetStartPoint_r(ctx, gcircle);
+	GEOSGeometry *gnearest = GEOSGeomGetEndPoint_r(ctx, gcircle);
+	GSERIALIZED *center = NULL;
+	GSERIALIZED *nearest = NULL;
+	double radius = 0.0;
+	int dist_ok = 0;
+
+	GEOSGeom_destroy_r(ctx, gcircle);
+	if (!gcenter || !gnearest)
+	{
+		if (gcenter)
+			GEOSGeom_destroy_r(ctx, gcenter);
+		if (gnearest)
+			GEOSGeom_destroy_r(ctx, gnearest);
+		return handle_geos_error(fcinfo, funcname);
+	}
+
+	dist_ok = GEOSDistance_r(ctx, gcenter, gnearest, &radius);
+	if (dist_ok)
+	{
+		GEOSSetSRID_r(ctx, gcenter, srid);
+		GEOSSetSRID_r(ctx, gnearest, srid);
+		center = GEOS2POSTGIS(gcenter, is3d);
+		nearest = GEOS2POSTGIS(gnearest, is3d);
+	}
+	GEOSGeom_destroy_r(ctx, gcenter);
+	GEOSGeom_destroy_r(ctx, gnearest);
+	if (!dist_ok)
+		return handle_geos_error(fcinfo, funcname);
+
+	return pgis_circle_tuple(fcinfo, center, nearest, radius);
+}
+
 PG_FUNCTION_INFO_V1(postgis_geos_version);
 Datum
 postgis_geos_version(PG_FUNCTION_ARGS)
@@ -279,16 +374,12 @@ Datum
 ST_MaximumInscribedCircle(PG_FUNCTION_ARGS)
 {
 	GSERIALIZED *geom;
-	GSERIALIZED *center;
-	GSERIALIZED *nearest;
-	TupleDesc resultTupleDesc;
-	HeapTuple resultTuple;
-	Datum result;
-	Datum result_values[3];
-	bool result_is_null[3];
-	double radius = 0.0;
-	int32 srid = SRID_UNKNOWN;
+	GEOSGeometry *ginput, *gcircle;
+	const char *funcname;
+	double tolerance = 0.0;
+	int32 srid;
 	bool is3d;
+	int gtype;
 
 	if (PG_ARGISNULL(0))
 		PG_RETURN_NULL();
@@ -297,94 +388,38 @@ ST_MaximumInscribedCircle(PG_FUNCTION_ARGS)
 	srid = gserialized_get_srid(geom);
 	is3d = gserialized_has_z(geom);
 
-	/* Empty geometry?  Return POINT EMPTY with zero radius */
+	/* Empty geometry? Return POINT EMPTY with zero radius */
 	if (gserialized_is_empty(geom))
+		return pgis_empty_circle_result(fcinfo, srid);
+
+	if (!pgis_circle_check_input(geom, &tolerance))
+		PG_RETURN_NULL();
+
+	lwgeom_geos_init(lwpgnotice);
+
+	ginput = POSTGIS2GEOS(geom);
+	if (!ginput)
+		return handle_geos_error(fcinfo, "Geometry could not be converted to GEOS");
+
+	gtype = gserialized_get_type(geom);
+	if (gtype == POLYGONTYPE || gtype == MULTIPOLYGONTYPE)
 	{
-		LWGEOM *lwcenter = (LWGEOM *)lwpoint_construct_empty(gserialized_get_srid(geom), LW_FALSE, LW_FALSE);
-		LWGEOM *lwnearest = (LWGEOM *)lwpoint_construct_empty(gserialized_get_srid(geom), LW_FALSE, LW_FALSE);
-		center = geometry_serialize(lwcenter);
-		nearest = geometry_serialize(lwnearest);
-		radius = 0.0;
+		funcname = "GEOSMaximumInscribedCircle";
+		gcircle = GEOSMaximumInscribedCircle_r(lwgeom_geos_context(), ginput, tolerance);
 	}
 	else
 	{
-		GEOSGeometry *ginput, *gcircle, *gcenter, *gnearest;
-		double width, height, size, tolerance;
-		GBOX gbox;
-		int gtype;
-		LWGEOM *lwg;
-		lwg = lwgeom_from_gserialized(geom);
-		if (!lwgeom_isfinite(lwg))
-		{
-			lwpgerror("Geometry contains invalid coordinates");
-			PG_RETURN_NULL();
-		}
-		lwgeom_free(lwg);
-
-		if (!gserialized_get_gbox_p(geom, &gbox))
-			PG_RETURN_NULL();
-
-		width = gbox.xmax - gbox.xmin;
-		height = gbox.ymax - gbox.ymin;
-		size = width > height ? width : height;
-		tolerance = size / 1000.0;
-
-		lwgeom_geos_init(lwpgnotice);
-
-		ginput = POSTGIS2GEOS(geom);
-		if (!ginput)
-			return handle_geos_error(fcinfo, "Geometry could not be converted to GEOS");
-
-		gtype = gserialized_get_type(geom);
-		if (gtype == POLYGONTYPE || gtype == MULTIPOLYGONTYPE)
-		{
-			gcircle = GEOSMaximumInscribedCircle_r(lwgeom_geos_context(), ginput, tolerance);
-			if (!gcircle)
-			{
-				lwpgerror("Error calculating GEOSMaximumInscribedCircle.");
-				GEOSGeom_destroy_r(lwgeom_geos_context(), ginput);
-				PG_RETURN_NULL();
-			}
-		}
-		else
-		{
-			gcircle = GEOSLargestEmptyCircle_r(lwgeom_geos_context(), ginput, NULL, tolerance);
-			if (!gcircle)
-			{
-				lwpgerror("Error calculating GEOSLargestEmptyCircle.");
-				GEOSGeom_destroy_r(lwgeom_geos_context(), ginput);
-				PG_RETURN_NULL();
-			}
-		}
-
-		gcenter = GEOSGeomGetStartPoint_r(lwgeom_geos_context(), gcircle);
-		gnearest = GEOSGeomGetEndPoint_r(lwgeom_geos_context(), gcircle);
-		GEOSDistance_r(lwgeom_geos_context(), gcenter, gnearest, &radius);
-		GEOSSetSRID_r(lwgeom_geos_context(), gcenter, srid);
-		GEOSSetSRID_r(lwgeom_geos_context(), gnearest, srid);
-
-		center = GEOS2POSTGIS(gcenter, is3d);
-		nearest = GEOS2POSTGIS(gnearest, is3d);
-		GEOSGeom_destroy_r(lwgeom_geos_context(), gcenter);
-		GEOSGeom_destroy_r(lwgeom_geos_context(), gnearest);
-		GEOSGeom_destroy_r(lwgeom_geos_context(), gcircle);
-		GEOSGeom_destroy_r(lwgeom_geos_context(), ginput);
+		funcname = "GEOSLargestEmptyCircle";
+		gcircle = GEOSLargestEmptyCircle_r(lwgeom_geos_context(), ginput, NULL, tolerance);
+	}
+	GEOSGeom_destroy_r(lwgeom_geos_context(), ginput);
+	if (!gcircle)
+	{
+		lwpgerror("Error calculating %s.", funcname);
+		PG_RETURN_NULL();
 	}
 
-	get_call_result_type(fcinfo, NULL, &resultTupleDesc);
-	BlessTupleDesc(resultTupleDesc);
-
-	result_values[0] = PointerGetDatum(center);
-	result_is_null[0] = false;
-	result_values[1] = PointerGetDatum(nearest);
-	result_is_null[1] = false;
-	result_values[2] = Float8GetDatum(radius);
-	result_is_null[2] = false;
-	resultTuple = heap_form_tuple(resultTupleDesc, result_values, result_is_null);
-
-	result = HeapTupleGetDatum(resultTuple);
-
-	PG_RETURN_DATUM(result);
+	return geos_circle_to_datum(fcinfo, gcircle, srid, is3d, "GEOSMaximumInscribedCircle");
 }
 
 /* ST_LargestEmptyCircle(geom, boundary, tolerance) */
@@ -394,16 +429,12 @@ ST_LargestEmptyCircle(PG_FUNCTION_ARGS)
 {
 	GSERIALIZED *geom;
 	GSERIALIZED *boundary;
-	GSERIALIZED *center;
-	GSERIALIZED *nearest;
-	TupleDesc resultTupleDesc;
-	HeapTuple resultTuple;
-	Datum result;
-	Datum result_values[3];
-	bool result_is_null[3];
-	double radius = 0.0, tolerance = 0.0;
-	int32 srid = SRID_UNKNOWN;
-	bool is3d = false, hasBoundary = false;
+	GEOSGeometry *ginput, *gcircle;
+	GEOSGeometry *gboundary = NULL;
+	GBOX boundary_gbox;
+	double tolerance = 0.0;
+	int32 srid;
+	bool is3d, hasBoundary = false;
 
 	if (PG_ARGISNULL(0))
 		PG_RETURN_NULL();
@@ -417,138 +448,81 @@ ST_LargestEmptyCircle(PG_FUNCTION_ARGS)
 	if (boundary && !gserialized_is_empty(boundary))
 		hasBoundary = true;
 
-	/* Empty geometry?  Return POINT EMPTY with zero radius */
+	/* Empty geometry? Return POINT EMPTY with zero radius */
 	if (gserialized_is_empty(geom))
-	{
-		LWGEOM *lwcenter = (LWGEOM *)lwpoint_construct_empty(gserialized_get_srid(geom), LW_FALSE, LW_FALSE);
-		LWGEOM *lwnearest = (LWGEOM *)lwpoint_construct_empty(gserialized_get_srid(geom), LW_FALSE, LW_FALSE);
-		center = geometry_serialize(lwcenter);
-		nearest = geometry_serialize(lwnearest);
-		radius = 0.0;
-	}
-	else
-	{
-		GEOSGeometry *ginput, *gcircle, *gcenter, *gnearest;
-		GEOSGeometry *gboundary = NULL;
-		double width, height, size;
-		double boundary_area;
-		GBOX gbox, boundary_gbox;
-		LWGEOM *lwg, *lwboundary;
+		return pgis_empty_circle_result(fcinfo, srid);
 
-		if (hasBoundary &&
-		    (!gserialized_get_gbox_p(boundary, &boundary_gbox) ||
-		     !(boundary_gbox.xmax > boundary_gbox.xmin && boundary_gbox.ymax > boundary_gbox.ymin)))
+	if (hasBoundary && (!gserialized_get_gbox_p(boundary, &boundary_gbox) ||
+			    !(boundary_gbox.xmax > boundary_gbox.xmin && boundary_gbox.ymax > boundary_gbox.ymin)))
+	{
+		lwpgerror("Boundary geometry must have positive area");
+		PG_RETURN_NULL();
+	}
+
+	if (!pgis_circle_check_input(geom, &tolerance))
+		PG_RETURN_NULL();
+
+	if (hasBoundary)
+	{
+		double boundary_area;
+		LWGEOM *lwboundary = lwgeom_from_gserialized(boundary);
+		if (!lwgeom_isfinite(lwboundary))
+		{
+			lwgeom_free(lwboundary);
+			lwpgerror("Boundary geometry contains invalid coordinates");
+			PG_RETURN_NULL();
+		}
+		boundary_area = lwgeom_area(lwboundary);
+		lwgeom_free(lwboundary);
+		if (!(boundary_area > 0.0))
 		{
 			lwpgerror("Boundary geometry must have positive area");
 			PG_RETURN_NULL();
 		}
-
-		lwg = lwgeom_from_gserialized(geom);
-		if (!lwgeom_isfinite(lwg))
-		{
-			lwpgerror("Geometry contains invalid coordinates");
-			PG_RETURN_NULL();
-		}
-		lwgeom_free(lwg);
-
-		if (!gserialized_get_gbox_p(geom, &gbox))
-			PG_RETURN_NULL();
-
-		if (tolerance <= 0)
-		{
-			width = gbox.xmax - gbox.xmin;
-			height = gbox.ymax - gbox.ymin;
-			size = width > height ? width : height;
-			tolerance = size / 1000.0;
-		}
-
-		if (hasBoundary)
-		{
-			lwboundary = lwgeom_from_gserialized(boundary);
-			if (!lwgeom_isfinite(lwboundary))
-			{
-				lwgeom_free(lwboundary);
-				lwpgerror("Boundary geometry contains invalid coordinates");
-				PG_RETURN_NULL();
-			}
-			boundary_area = lwgeom_area(lwboundary);
-			lwgeom_free(lwboundary);
-			if (!(boundary_area > 0.0))
-			{
-				lwpgerror("Boundary geometry must have positive area");
-				PG_RETURN_NULL();
-			}
-		}
-
-		lwgeom_geos_init(lwpgnotice);
-
-		ginput = POSTGIS2GEOS(geom);
-		if (!ginput)
-			return handle_geos_error(fcinfo, "Geometry could not be converted to GEOS");
-
-		if (hasBoundary)
-		{
-			char boundary_valid;
-			gboundary = POSTGIS2GEOS(boundary);
-			if (!gboundary)
-			{
-				GEOSGeom_destroy_r(lwgeom_geos_context(), ginput);
-				return handle_geos_error(fcinfo, "Boundary could not be converted to GEOS");
-			}
-			boundary_valid = GEOSisValid_r(lwgeom_geos_context(), gboundary);
-			if (boundary_valid == 2)
-			{
-				GEOSGeom_destroy_r(lwgeom_geos_context(), ginput);
-				GEOSGeom_destroy_r(lwgeom_geos_context(), gboundary);
-				return handle_geos_error(fcinfo, "GEOSisValid");
-			}
-			if (!boundary_valid)
-			{
-				GEOSGeom_destroy_r(lwgeom_geos_context(), ginput);
-				GEOSGeom_destroy_r(lwgeom_geos_context(), gboundary);
-				lwpgerror("Boundary geometry is invalid");
-				PG_RETURN_NULL();
-			}
-		}
-
-		gcircle = GEOSLargestEmptyCircle_r(lwgeom_geos_context(), ginput, gboundary, tolerance);
-		if (!gcircle)
-		{
-			lwpgerror("Error calculating GEOSLargestEmptyCircle.");
-			GEOSGeom_destroy_r(lwgeom_geos_context(), ginput);
-			PG_RETURN_NULL();
-		}
-
-		gcenter = GEOSGeomGetStartPoint_r(lwgeom_geos_context(), gcircle);
-		gnearest = GEOSGeomGetEndPoint_r(lwgeom_geos_context(), gcircle);
-		GEOSDistance_r(lwgeom_geos_context(), gcenter, gnearest, &radius);
-		GEOSSetSRID_r(lwgeom_geos_context(), gcenter, srid);
-		GEOSSetSRID_r(lwgeom_geos_context(), gnearest, srid);
-
-		center = GEOS2POSTGIS(gcenter, is3d);
-		nearest = GEOS2POSTGIS(gnearest, is3d);
-		GEOSGeom_destroy_r(lwgeom_geos_context(), gcenter);
-		GEOSGeom_destroy_r(lwgeom_geos_context(), gnearest);
-		GEOSGeom_destroy_r(lwgeom_geos_context(), gcircle);
-		GEOSGeom_destroy_r(lwgeom_geos_context(), ginput);
-		if (gboundary)
-			GEOSGeom_destroy_r(lwgeom_geos_context(), gboundary);
 	}
 
-	get_call_result_type(fcinfo, NULL, &resultTupleDesc);
-	BlessTupleDesc(resultTupleDesc);
+	lwgeom_geos_init(lwpgnotice);
 
-	result_values[0] = PointerGetDatum(center);
-	result_is_null[0] = false;
-	result_values[1] = PointerGetDatum(nearest);
-	result_is_null[1] = false;
-	result_values[2] = Float8GetDatum(radius);
-	result_is_null[2] = false;
-	resultTuple = heap_form_tuple(resultTupleDesc, result_values, result_is_null);
+	ginput = POSTGIS2GEOS(geom);
+	if (!ginput)
+		return handle_geos_error(fcinfo, "Geometry could not be converted to GEOS");
 
-	result = HeapTupleGetDatum(resultTuple);
+	if (hasBoundary)
+	{
+		char boundary_valid;
+		gboundary = POSTGIS2GEOS(boundary);
+		if (!gboundary)
+		{
+			GEOSGeom_destroy_r(lwgeom_geos_context(), ginput);
+			return handle_geos_error(fcinfo, "Boundary could not be converted to GEOS");
+		}
+		boundary_valid = GEOSisValid_r(lwgeom_geos_context(), gboundary);
+		if (boundary_valid == 2)
+		{
+			GEOSGeom_destroy_r(lwgeom_geos_context(), ginput);
+			GEOSGeom_destroy_r(lwgeom_geos_context(), gboundary);
+			return handle_geos_error(fcinfo, "GEOSisValid");
+		}
+		if (!boundary_valid)
+		{
+			GEOSGeom_destroy_r(lwgeom_geos_context(), ginput);
+			GEOSGeom_destroy_r(lwgeom_geos_context(), gboundary);
+			lwpgerror("Boundary geometry is invalid");
+			PG_RETURN_NULL();
+		}
+	}
 
-	PG_RETURN_DATUM(result);
+	gcircle = GEOSLargestEmptyCircle_r(lwgeom_geos_context(), ginput, gboundary, tolerance);
+	GEOSGeom_destroy_r(lwgeom_geos_context(), ginput);
+	if (gboundary)
+		GEOSGeom_destroy_r(lwgeom_geos_context(), gboundary);
+	if (!gcircle)
+	{
+		lwpgerror("Error calculating GEOSLargestEmptyCircle.");
+		PG_RETURN_NULL();
+	}
+
+	return geos_circle_to_datum(fcinfo, gcircle, srid, is3d, "GEOSLargestEmptyCircle");
 }
 
 /**
@@ -569,17 +543,15 @@ pgis_union_geometry_array(PG_FUNCTION_ARGS)
 	bool isnull;
 
 	int is3d = LW_FALSE;
-	int nelems = 0, geoms_size = 0, curgeom = 0, count = 0;
+	int nelems = 0, count = 0;
 
+	GSERIALIZED *first_gser = NULL;
 	GSERIALIZED *gser_out = NULL;
 
 	GEOSGeometry *g = NULL;
 	GEOSGeometry *g_union = NULL;
-	GEOSGeometry **geoms = NULL;
 
 	int32_t srid = SRID_UNKNOWN;
-
-	int empty_type = 0;
 
 	/* Null array, null geometry (should be empty?) */
 	if (PG_ARGISNULL(0))
@@ -603,7 +575,10 @@ pgis_union_geometry_array(PG_FUNCTION_ARGS)
 		gser_in = (GSERIALIZED *)DatumGetPointer(value);
 		srid = pgis_union_add_srid(srid, gser_in, __func__);
 		if (count == 0)
+		{
+			first_gser = gser_in;
 			is3d = gserialized_has_z(gser_in);
+		}
 		count++;
 	}
 	array_free_iterator(iterator);
@@ -618,126 +593,80 @@ pgis_union_geometry_array(PG_FUNCTION_ARGS)
 	/* Preserve the single-element array's existing GEOS output layout. */
 	if (count == 1 && nelems == 1)
 	{
-#if __GNUC__ > 4 || (__GNUC__ == 4 && __GNUC_MINOR__ >= 6)
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wsign-compare"
-#endif
-		g = POSTGIS2GEOS((GSERIALIZED *)(ARR_DATA_PTR(array)));
-#if __GNUC__ > 4 || (__GNUC__ == 4 && __GNUC_MINOR__ >= 6)
-#pragma GCC diagnostic pop
-#endif
-		srid = GEOSGetSRID_r(lwgeom_geos_context(), g);
-		g_union = GEOSUnaryUnion_r(lwgeom_geos_context(), g);
-		GEOSGeom_destroy_r(lwgeom_geos_context(), g);
-		if (!g_union)
-			return handle_geos_error(fcinfo, "GEOSUnaryUnion");
-		GEOSSetSRID_r(lwgeom_geos_context(), g_union, srid);
-		gser_out = GEOS2POSTGIS(g_union, LW_FALSE);
-		GEOSGeom_destroy_r(lwgeom_geos_context(), g_union);
-		PG_RETURN_POINTER(gser_out);
-	}
-
-	/*
-	** Collect the non-empty inputs and stuff them into a GEOS collection
-	*/
-	geoms_size = nelems;
-	geoms = palloc(sizeof(GEOSGeometry *) * geoms_size);
-
-	/*
-	** We need to convert the array of GSERIALIZED into a GEOS collection.
-	** First make an array of GEOS geometries.
-	*/
-	iterator = array_create_iterator(array, 0, NULL);
-	while (array_iterate(iterator, &value, &isnull))
-	{
-		GSERIALIZED *gser_in;
-
-		/* Skip null array items */
-		if (isnull)
-			continue;
-		gser_in = (GSERIALIZED *)DatumGetPointer(value);
-
-		/* Don't include empties in the union */
-		if (gserialized_is_empty(gser_in))
-		{
-			int gser_type = gserialized_get_type(gser_in);
-			if (gser_type > empty_type)
-			{
-				empty_type = gser_type;
-				POSTGIS_DEBUGF(4, "empty_type = %d  gser_type = %d", empty_type, gser_type);
-			}
-		}
-		else
-		{
-			g = POSTGIS2GEOS(gser_in);
-
-			/* Uh oh! Exception thrown at construction... */
-			if (!g)
-			{
-				for (int j = 0; j < curgeom; j++)
-					GEOSGeom_destroy_r(lwgeom_geos_context(), geoms[j]);
-				pfree(geoms);
-				array_free_iterator(iterator);
-				return handle_geos_error(fcinfo,
-							 "One of the geometries in the set "
-							 "could not be converted to GEOS");
-			}
-
-			/* Ensure we have enough space in our storage array */
-			if (curgeom == geoms_size)
-			{
-				geoms_size *= 2;
-				geoms = repalloc(geoms, sizeof(GEOSGeometry *) * geoms_size);
-			}
-
-			geoms[curgeom] = g;
-			curgeom++;
-		}
-	}
-	array_free_iterator(iterator);
-
-	/*
-	** Take our GEOS geometries and turn them into a GEOS collection,
-	** then pass that into cascaded union.
-	*/
-	if (curgeom > 0)
-	{
-		g = GEOSGeom_createCollection_r(lwgeom_geos_context(), GEOS_GEOMETRYCOLLECTION, geoms, curgeom);
+		is3d = LW_FALSE;
+		g = POSTGIS2GEOS(first_gser);
 		if (!g)
-		{
-			pfree(geoms);
-			return handle_geos_error(fcinfo, "Could not create GEOS COLLECTION from geometry array");
-		}
-
-		g_union = GEOSUnaryUnion_r(lwgeom_geos_context(), g);
-		GEOSGeom_destroy_r(lwgeom_geos_context(), g);
-		if (!g_union)
-			return handle_geos_error(fcinfo, "GEOSUnaryUnion");
-
-		GEOSSetSRID_r(lwgeom_geos_context(), g_union, srid);
-		gser_out = GEOS2POSTGIS(g_union, is3d);
-		GEOSGeom_destroy_r(lwgeom_geos_context(), g_union);
+			return handle_geos_error(fcinfo,
+						 "One of the geometries in the set "
+						 "could not be converted to GEOS");
 	}
-	/* No real geometries in our array, any empties? */
 	else
 	{
-		/* If it was only empties, we'll return the largest type number */
-		if (empty_type > 0)
+		/* Collect the non-empty inputs and stuff them into a GEOS collection */
+		GEOSGeometry **geoms = palloc(sizeof(GEOSGeometry *) * count);
+		int curgeom = 0;
+		int empty_type = 0;
+
+		iterator = array_create_iterator(array, 0, NULL);
+		while (array_iterate(iterator, &value, &isnull))
 		{
-			PG_RETURN_POINTER(geometry_serialize(lwgeom_construct_empty(empty_type, srid, is3d, 0)));
+			GSERIALIZED *gser_in;
+
+			if (isnull)
+				continue;
+			gser_in = (GSERIALIZED *)DatumGetPointer(value);
+
+			/* Don't include empties in the union */
+			if (gserialized_is_empty(gser_in))
+			{
+				int gser_type = gserialized_get_type(gser_in);
+				if (gser_type > empty_type)
+				{
+					empty_type = gser_type;
+					POSTGIS_DEBUGF(4, "empty_type = %d  gser_type = %d", empty_type, gser_type);
+				}
+			}
+			else
+			{
+				GEOSGeometry *gi = POSTGIS2GEOS(gser_in);
+				if (!gi)
+				{
+					geos_destroy_array(curgeom, geoms);
+					pfree(geoms);
+					array_free_iterator(iterator);
+					return handle_geos_error(fcinfo,
+								 "One of the geometries in the set "
+								 "could not be converted to GEOS");
+				}
+				geoms[curgeom++] = gi;
+			}
 		}
-		/* Nothing but NULL, returns NULL */
-		else
+		array_free_iterator(iterator);
+
+		/* No real geometries in our array: return empty of largest type number */
+		if (curgeom == 0)
 		{
-			PG_RETURN_NULL();
+			LWGEOM *lwempty = lwgeom_construct_empty(empty_type, srid, is3d, 0);
+			pfree(geoms);
+			gser_out = geometry_serialize(lwempty);
+			lwgeom_free(lwempty);
+			PG_RETURN_POINTER(gser_out);
 		}
+
+		g = GEOSGeom_createCollection_r(lwgeom_geos_context(), GEOS_GEOMETRYCOLLECTION, geoms, curgeom);
+		pfree(geoms);
+		if (!g)
+			return handle_geos_error(fcinfo, "Could not create GEOS COLLECTION from geometry array");
 	}
 
-	if (!gser_out)
-	{
-		/* Union returned a NULL geometry */
-		PG_RETURN_NULL();
-	}
+	g_union = GEOSUnaryUnion_r(lwgeom_geos_context(), g);
+	GEOSGeom_destroy_r(lwgeom_geos_context(), g);
+	if (!g_union)
+		return handle_geos_error(fcinfo, "GEOSUnaryUnion");
+
+	GEOSSetSRID_r(lwgeom_geos_context(), g_union, srid);
+	gser_out = GEOS2POSTGIS(g_union, is3d);
+	GEOSGeom_destroy_r(lwgeom_geos_context(), g_union);
 
 	PG_RETURN_POINTER(gser_out);
 }
@@ -1072,6 +1001,7 @@ Datum
 buffer(PG_FUNCTION_ARGS)
 {
 	GEOSBufferParams *bufferparams;
+	GEOSContextHandle_t ctx;
 	GEOSGeometry *g1, *g3 = NULL;
 	GSERIALIZED *result;
 	LWGEOM *lwg;
@@ -1125,12 +1055,6 @@ buffer(PG_FUNCTION_ARGS)
 		PG_RETURN_NULL();
 	}
 	lwgeom_free(lwg);
-
-	lwgeom_geos_init(lwpgnotice);
-
-	g1 = POSTGIS2GEOS(geom1);
-	if (!g1)
-		return handle_geos_error(fcinfo, "First argument geometry could not be converted to GEOS");
 
 	if (VARSIZE_ANY_EXHDR(params_text) > 0)
 	{
@@ -1257,29 +1181,29 @@ buffer(PG_FUNCTION_ARGS)
 
 	POSTGIS_DEBUGF(3, "endCap:%d joinStyle:%d mitreLimit:%g", endCapStyle, joinStyle, mitreLimit);
 
-	bufferparams = GEOSBufferParams_create_r(lwgeom_geos_context());
-	if (bufferparams)
+	lwgeom_geos_init(lwpgnotice);
+	ctx = lwgeom_geos_context();
+
+	g1 = POSTGIS2GEOS(geom1);
+	if (!g1)
+		return handle_geos_error(fcinfo, "First argument geometry could not be converted to GEOS");
+
+	bufferparams = GEOSBufferParams_create_r(ctx);
+	if (!bufferparams || !GEOSBufferParams_setEndCapStyle_r(ctx, bufferparams, endCapStyle) ||
+	    !GEOSBufferParams_setJoinStyle_r(ctx, bufferparams, joinStyle) ||
+	    !GEOSBufferParams_setMitreLimit_r(ctx, bufferparams, mitreLimit) ||
+	    !GEOSBufferParams_setQuadrantSegments_r(ctx, bufferparams, quadsegs) ||
+	    !GEOSBufferParams_setSingleSided_r(ctx, bufferparams, singleside))
 	{
-		if (GEOSBufferParams_setEndCapStyle_r(lwgeom_geos_context(), bufferparams, endCapStyle) &&
-		    GEOSBufferParams_setJoinStyle_r(lwgeom_geos_context(), bufferparams, joinStyle) &&
-		    GEOSBufferParams_setMitreLimit_r(lwgeom_geos_context(), bufferparams, mitreLimit) &&
-		    GEOSBufferParams_setQuadrantSegments_r(lwgeom_geos_context(), bufferparams, quadsegs) &&
-		    GEOSBufferParams_setSingleSided_r(lwgeom_geos_context(), bufferparams, singleside))
-		{
-			g3 = GEOSBufferWithParams_r(lwgeom_geos_context(), g1, bufferparams, size);
-		}
-		else
-		{
-			lwpgerror("Error setting buffer parameters.");
-		}
-		GEOSBufferParams_destroy_r(lwgeom_geos_context(), bufferparams);
-	}
-	else
-	{
+		if (bufferparams)
+			GEOSBufferParams_destroy_r(ctx, bufferparams);
+		GEOSGeom_destroy_r(ctx, g1);
 		lwpgerror("Error setting buffer parameters.");
 	}
 
-	GEOSGeom_destroy_r(lwgeom_geos_context(), g1);
+	g3 = GEOSBufferWithParams_r(ctx, g1, bufferparams, size);
+	GEOSBufferParams_destroy_r(ctx, bufferparams);
+	GEOSGeom_destroy_r(ctx, g1);
 
 	if (!g3)
 		return handle_geos_error(fcinfo, "GEOSBuffer");
@@ -1927,6 +1851,11 @@ issimpledetail(PG_FUNCTION_ARGS)
 
 	{
 		GEOSisSimpleParams *params = GEOSisSimpleParams_create_r(lwgeom_geos_context());
+		if (!params)
+		{
+			GEOSGeom_destroy_r(lwgeom_geos_context(), (GEOSGeometry *)g1);
+			return handle_geos_error(fcinfo, "GEOSisSimpleParams_create");
+		}
 		GEOSisSimpleParams_setBoundaryNodeRule_r(lwgeom_geos_context(), params, boundaryNodeRule);
 		GEOSisSimpleParams_setFindAllLocations_r(lwgeom_geos_context(), params, findAllLocations);
 		simple = GEOSisSimpleWithParams_r(lwgeom_geos_context(), g1, params, &geos_location);
@@ -1936,6 +1865,8 @@ issimpledetail(PG_FUNCTION_ARGS)
 
 	if (simple == 2)
 	{
+		if (geos_location)
+			GEOSGeom_destroy_r(lwgeom_geos_context(), geos_location);
 		/* NOTE: should only happen on OOM or similar */
 		lwpgerror("GEOSisSimpleDetail threw an exception!");
 		PG_RETURN_NULL(); /* never gets here */
@@ -2081,6 +2012,7 @@ ARRAY2LWGEOM(ArrayType *array, uint32_t nelems, int *is3d, int *srid)
 		lw_geoms[i] = lwgeom_from_gserialized(geom);
 		if (!lw_geoms[i]) /* error in creation */
 		{
+			array_free_iterator(iterator);
 			lwpgerror("Geometry deserializing geometry");
 			return NULL;
 		}
@@ -2095,6 +2027,7 @@ ARRAY2LWGEOM(ArrayType *array, uint32_t nelems, int *is3d, int *srid)
 		i++;
 	}
 
+	array_free_iterator(iterator);
 	return lw_geoms;
 }
 
@@ -2121,19 +2054,6 @@ ARRAY2GEOS(ArrayType *array, uint32_t nelems, int *is3d, int *srid)
 
 		*is3d = *is3d || gserialized_has_z(geom);
 
-		geos_geoms[i] = POSTGIS2GEOS(geom);
-		if (!geos_geoms[i])
-		{
-			uint32_t j;
-			lwpgerror("Geometry could not be converted to GEOS");
-
-			for (j = 0; j < i; j++)
-			{
-				GEOSGeom_destroy_r(lwgeom_geos_context(), geos_geoms[j]);
-			}
-			return NULL;
-		}
-
 		if (!gotsrid)
 		{
 			*srid = gserialized_get_srid(geom);
@@ -2141,12 +2061,18 @@ ARRAY2GEOS(ArrayType *array, uint32_t nelems, int *is3d, int *srid)
 		}
 		else if (*srid != gserialized_get_srid(geom))
 		{
-			uint32_t j;
-			for (j = 0; j <= i; j++)
-			{
-				GEOSGeom_destroy_r(lwgeom_geos_context(), geos_geoms[j]);
-			}
+			geos_destroy_array(i, geos_geoms);
+			array_free_iterator(iterator);
 			gserialized_error_if_srid_mismatch_reference(geom, *srid, __func__);
+			return NULL;
+		}
+
+		geos_geoms[i] = POSTGIS2GEOS(geom);
+		if (!geos_geoms[i])
+		{
+			geos_destroy_array(i, geos_geoms);
+			array_free_iterator(iterator);
+			lwpgerror("Geometry could not be converted to GEOS: %s", lwgeom_geos_errmsg);
 			return NULL;
 		}
 
@@ -2186,7 +2112,7 @@ polygonize_garray(PG_FUNCTION_ARGS)
 {
 	ArrayType *array;
 	int is3d = 0;
-	uint32 nelems, i;
+	uint32 nelems;
 	GSERIALIZED *result;
 	GEOSGeometry *geos_result;
 	const GEOSGeometry **vgeoms;
@@ -2216,8 +2142,7 @@ polygonize_garray(PG_FUNCTION_ARGS)
 
 	POSTGIS_DEBUG(3, "polygonize_garray: GEOSpolygonize returned");
 
-	for (i = 0; i < nelems; ++i)
-		GEOSGeom_destroy_r(lwgeom_geos_context(), (GEOSGeometry *)vgeoms[i]);
+	geos_destroy_array(nelems, (GEOSGeometry *const *)vgeoms);
 	pfree(vgeoms);
 
 	if (!geos_result)

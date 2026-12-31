@@ -205,8 +205,8 @@ rt_raster_geos_spatial_relationship(rt_raster rast1,
 	lwmpoly_free(surface1);
 	if (geom1 == NULL)
 	{
-		rterror("Could not convert surface of the specified band from the first raster to a GEOSGeometry");
 		lwmpoly_free(surface2);
+		rterror("Could not convert surface of the specified band from the first raster to a GEOSGeometry");
 		return false;
 	}
 
@@ -214,6 +214,7 @@ rt_raster_geos_spatial_relationship(rt_raster rast1,
 	lwmpoly_free(surface2);
 	if (geom2 == NULL)
 	{
+		GEOSGeom_destroy_r(lwgeom_geos_context(), geom1);
 		rterror("Could not convert surface of the specified band from the second raster to a GEOSGeometry");
 		return false;
 	}
@@ -239,9 +240,9 @@ rt_raster_geos_spatial_relationship(rt_raster rast1,
 		rtn = GEOSRelatePattern_r(lwgeom_geos_context(), geom1, geom2, "**F**F***");
 		break;
 	default:
-		rterror("Unknown or unsupported GEOS spatial relationship test");
 		GEOSGeom_destroy_r(lwgeom_geos_context(), geom1);
 		GEOSGeom_destroy_r(lwgeom_geos_context(), geom2);
+		rterror("Unknown or unsupported GEOS spatial relationship test");
 		return false;
 	}
 	GEOSGeom_destroy_r(lwgeom_geos_context(), geom1);

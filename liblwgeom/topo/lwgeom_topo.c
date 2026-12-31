@@ -21994,9 +21994,15 @@ static int
 _lwt_indexed_distance_to_line(const LWGEOM *edge_geom, const GEOSGeometry *noded_g, double *distance, int *equal)
 {
 	GEOSGeometry *edge_g = LWGEOM2GEOS(edge_geom, 0);
+	if (!edge_g)
+		return 0;
 	int result = GEOSDistanceIndexed_r(lwgeom_geos_context(), edge_g, noded_g, distance);
 	if (result && equal && *distance == 0.0)
+	{
 		*equal = GEOSEquals_r(lwgeom_geos_context(), edge_g, noded_g);
+		if (*equal == 2)
+			result = 0;
+	}
 	GEOSGeom_destroy_r(lwgeom_geos_context(), edge_g);
 	return result;
 }
@@ -22247,6 +22253,11 @@ _lwt_AddLineCollectNearbyEdges(LWT_ADDLINE_NEARBY_STATE *state,
 
 	lwgeom_geos_init(lwnotice);
 	GEOSGeometry *noded_g = LWGEOM2GEOS(noded, 0);
+	if (!noded_g)
+	{
+		lwerror("LWGEOM2GEOS failed: %s", lwgeom_geos_errmsg);
+		return false;
+	}
 	scored_edge *snap_order = NULL;
 	bool success = true;
 	bool interrupted = false;

@@ -113,11 +113,12 @@ lwgeom_geos_error_minversion(const char *functionality, const char *minver)
 	    lwgeom_geos_compiled_version());
 }
 
-static void
+void
 geos_destroy_array(size_t count, GEOSGeometry *const *geoms)
 {
-	size_t i;
-	for (i = 0; i < count; i++)
+	if (!geoms)
+		return;
+	for (size_t i = 0; i < count; i++)
 	{
 		if (geoms[i])
 			GEOSGeom_destroy_r(lwgeom_geos_context(), geoms[i]);
@@ -399,6 +400,8 @@ ptarray_to_GEOSLinearRing(const POINTARRAY *pa, uint8_t autofix)
 	GEOSCoordSeq sq;
 	GEOSGeom g;
 	sq = ptarray_to_GEOSCoordSeq(pa, autofix);
+	if (!sq)
+		return NULL;
 	g = GEOSGeom_createLinearRing_r(lwgeom_geos_context(), sq);
 	return g;
 }
@@ -651,6 +654,8 @@ LWGEOM2GEOS(const LWGEOM *lwgeom, uint8_t autofix)
 			if (lwgeom_has_z(lwgeom))
 			{
 				sq = ptarray_to_GEOSCoordSeq(lwp->point, 0);
+				if (!sq)
+					return NULL;
 				g = GEOSGeom_createPoint_r(lwgeom_geos_context(), sq);
 			}
 			else
@@ -680,6 +685,8 @@ LWGEOM2GEOS(const LWGEOM *lwgeom, uint8_t autofix)
 							       lwl->points->npoints);
 			}
 			sq = ptarray_to_GEOSCoordSeq(lwl->points, 0);
+			if (!sq)
+				return NULL;
 			g = GEOSGeom_createLineString_r(lwgeom_geos_context(), sq);
 		}
 		if (!g)
@@ -705,9 +712,7 @@ LWGEOM2GEOS(const LWGEOM *lwgeom, uint8_t autofix)
 				geoms[i - 1] = ptarray_to_GEOSLinearRing(lwpoly->rings[i], autofix);
 				if (!geoms[i - 1])
 				{
-					uint32_t k;
-					for (k = 0; k < i - 1; k++)
-						GEOSGeom_destroy_r(lwgeom_geos_context(), geoms[k]);
+					geos_destroy_array(i - 1, geoms);
 					lwfree(geoms);
 					GEOSGeom_destroy_r(lwgeom_geos_context(), shell);
 					return NULL;
@@ -764,8 +769,7 @@ LWGEOM2GEOS(const LWGEOM *lwgeom, uint8_t autofix)
 			GEOSGeometry *subg = LWGEOM2GEOS(lwc->geoms[i], 0);
 			if (!subg)
 			{
-				for (uint32_t k = 0; k < i; k++)
-					GEOSGeom_destroy_r(lwgeom_geos_context(), geoms[k]);
+				geos_destroy_array(i, geoms);
 				lwfree(geoms);
 				return NULL;
 			}
@@ -2220,19 +2224,6 @@ lwgeom_offsetcurve(const LWGEOM *geom, double size, int quadsegs, int joinStyle,
 	return result;
 }
 
-static GEOSGeometry *
-lwpoly_to_points_make_cell(double xmin, double ymin, double cell_size)
-{
-	GEOSCoordSequence *cs = GEOSCoordSeq_create_r(lwgeom_geos_context(), 5, 2);
-	GEOSCoordSeq_setXY_r(lwgeom_geos_context(), cs, 0, xmin, ymin);
-	GEOSCoordSeq_setXY_r(lwgeom_geos_context(), cs, 1, xmin + cell_size, ymin);
-	GEOSCoordSeq_setXY_r(lwgeom_geos_context(), cs, 2, xmin + cell_size, ymin + cell_size);
-	GEOSCoordSeq_setXY_r(lwgeom_geos_context(), cs, 3, xmin, ymin + cell_size);
-	GEOSCoordSeq_setXY_r(lwgeom_geos_context(), cs, 4, xmin, ymin);
-	return GEOSGeom_createPolygon_r(
-	    lwgeom_geos_context(), GEOSGeom_createLinearRing_r(lwgeom_geos_context(), cs), NULL, 0);
-}
-
 LWMPOINT *
 lwpoly_to_points(const LWPOLY *lwpoly, uint32_t npoints, int32_t seed)
 {
@@ -2323,6 +2314,12 @@ lwpoly_to_points(const LWPOLY *lwpoly, uint32_t npoints, int32_t seed)
 		return NULL;
 	}
 	gprep = GEOSPrepare_r(lwgeom_geos_context(), g);
+	if (!gprep)
+	{
+		GEOSGeom_destroy_r(lwgeom_geos_context(), g);
+		lwerror("Could not prepare geometry for GEOS: %s", lwgeom_geos_errmsg);
+		return NULL;
+	}
 
 	/* START_PROFILING(); */
 
@@ -2339,7 +2336,19 @@ lwpoly_to_points(const LWPOLY *lwpoly, uint32_t npoints, int32_t seed)
 			int intersects = 0;
 			double xmin = bbox.xmin + i * sample_cell_size;
 			double ymin = bbox.ymin + j * sample_cell_size;
-			GEOSGeometry *gcell = lwpoly_to_points_make_cell(xmin, ymin, sample_cell_size);
+			GBOX cell = {.xmin = xmin,
+				     .ymin = ymin,
+				     .xmax = xmin + sample_cell_size,
+				     .ymax = ymin + sample_cell_size};
+			GEOSGeometry *gcell = GBOX2GEOS(&cell);
+			if (!gcell)
+			{
+				lwfree(cells);
+				GEOSPreparedGeom_destroy_r(lwgeom_geos_context(), gprep);
+				GEOSGeom_destroy_r(lwgeom_geos_context(), g);
+				lwerror("GEOS exception creating cell geometry: %s", lwgeom_geos_errmsg);
+				return NULL;
+			}
 			intersects = GEOSPreparedIntersects_r(lwgeom_geos_context(), gprep, gcell);
 			GEOSGeom_destroy_r(lwgeom_geos_context(), gcell);
 			if (intersects == 2)
@@ -2401,13 +2410,14 @@ lwpoly_to_points(const LWPOLY *lwpoly, uint32_t npoints, int32_t seed)
 			contains = GEOSPreparedIntersectsXY_r(lwgeom_geos_context(), gprep, x, y);
 #else
 			{
-				GEOSGeometry *gpt;
-				GEOSCoordSequence *gseq = GEOSCoordSeq_create_r(lwgeom_geos_context(), 1, 2);
-				;
-				GEOSCoordSeq_setXY_r(lwgeom_geos_context(), gseq, 0, x, y);
-				gpt = GEOSGeom_createPoint_r(lwgeom_geos_context(), gseq);
-				contains = GEOSPreparedIntersects_r(lwgeom_geos_context(), gprep, gpt);
-				GEOSGeom_destroy_r(lwgeom_geos_context(), gpt);
+				GEOSGeometry *gpt = make_geos_point(x, y);
+				if (!gpt)
+					contains = 2;
+				else
+				{
+					contains = GEOSPreparedIntersects_r(lwgeom_geos_context(), gprep, gpt);
+					GEOSGeom_destroy_r(lwgeom_geos_context(), gpt);
+				}
 			}
 #endif
 			if (contains == 2)

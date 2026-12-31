@@ -19,6 +19,7 @@
  **********************************************************************
  *
  * Copyright 2015-2016 Daniel Baston <dbaston@gmail.com>
+ * Copyright 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  **********************************************************************/
 
@@ -267,6 +268,11 @@ union_intersecting_pairs(GEOSGeometry** geoms, uint32_t num_geoms, UNIONFIND* uf
 					if (prep == NULL)
 					{
 						prep = GEOSPrepare_r(lwgeom_geos_context(), geoms[p]);
+						if (!prep)
+						{
+							success = LW_FAILURE;
+							break;
+						}
 					}
 					geos_result = GEOSPreparedIntersects_r(lwgeom_geos_context(), prep, geoms[q]);
 				}
@@ -360,6 +366,11 @@ union_related_pairs(
 				if (prep == NULL)
 				{
 					prep = GEOSPrepare_r(lwgeom_geos_context(), geoms[p]);
+					if (!prep)
+					{
+						success = LW_FAILURE;
+						break;
+					}
 				}
 				geos_result =
 				    GEOSPreparedRelatePattern_r(lwgeom_geos_context(), prep, geoms[q], matrix);
@@ -406,6 +417,7 @@ cluster_intersecting(GEOSGeometry** geoms, uint32_t num_geoms, GEOSGeometry*** c
 
 	if (union_intersecting_pairs(geoms, num_geoms, uf) == LW_FAILURE)
 	{
+		geos_destroy_array(num_geoms, geoms);
 		UF_destroy(uf);
 		return LW_FAILURE;
 	}
@@ -938,8 +950,11 @@ combine_geometries(UNIONFIND *uf,
 		if ((i == num_geoms - 1) ||
 		        (UF_find(uf, ordered_components[i]) != UF_find(uf, ordered_components[i+1])))
 		{
-			if (k >= uf->num_clusters) {
+			if (k >= uf->num_clusters)
+			{
 				/* Should not get here - it means that we have more clusters than uf->num_clusters thinks we should. */
+				lwfree(geoms_in_cluster);
+				lwfree(ordered_components);
 				return LW_FAILURE;
 			}
 
@@ -956,6 +971,18 @@ combine_geometries(UNIONFIND *uf,
 										     GEOS_GEOMETRYCOLLECTION,
 										     (GEOSGeometry **)geoms_in_cluster,
 										     j);
+				if (!combined)
+				{
+					geos_destroy_array(k, (GEOSGeometry *const *)(*clusterGeoms));
+					for (size_t r = i + 1; r < num_geoms; r++)
+						GEOSGeom_destroy_r(lwgeom_geos_context(), geoms[ordered_components[r]]);
+					lwfree(geoms_in_cluster);
+					lwfree(ordered_components);
+					lwfree(*clusterGeoms);
+					*clusterGeoms = NULL;
+					*num_clusters = 0;
+					return LW_FAILURE;
+				}
 				GEOSSetSRID_r(lwgeom_geos_context(), combined, srid);
 				(*clusterGeoms)[k++] = combined;
 			}

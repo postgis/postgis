@@ -21,9 +21,9 @@
  * Copyright (C) 2012 Sandro Santilli <strk@kbt.io>
  * Copyright (C) 2008 Paul Ramsey <pramsey@cleverelephant.ca>
  * Copyright (C) 2007 Refractions Research Inc.
+ * Copyright 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  **********************************************************************/
-
 
 #include <assert.h>
 
@@ -273,7 +273,12 @@ PrepGeomCacheBuilder(const LWGEOM *lwgeom, GeomCache *cache)
 	prepcache->geom = LWGEOM2GEOS( lwgeom , 0);
 	if ( ! prepcache->geom ) return LW_FAILURE;
 	prepcache->prepared_geom = GEOSPrepare_r(lwgeom_geos_context(), prepcache->geom);
-	if ( ! prepcache->prepared_geom ) return LW_FAILURE;
+	if (!prepcache->prepared_geom)
+	{
+		GEOSGeom_destroy_r(lwgeom_geos_context(), (GEOSGeometry *)prepcache->geom);
+		prepcache->geom = NULL;
+		return LW_FAILURE;
+	}
 	prepcache->gcache.argnum = cache->argnum;
 
 	/*
