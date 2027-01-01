@@ -339,8 +339,6 @@ get_tuple_desc(mvt_agg_context *ctx)
 	Oid tupType = HeapTupleHeaderGetTypeId(ctx->row);
 	int32 tupTypmod = HeapTupleHeaderGetTypMod(ctx->row);
 	TupleDesc tupdesc = lookup_rowtype_tupdesc(tupType, tupTypmod);
-	ctx->column_cache.tuptype = tupType;
-	ctx->column_cache.tuptypmod = tupTypmod;
 	return tupdesc;
 }
 
@@ -358,10 +356,7 @@ get_tuple_desc(mvt_agg_context *ctx)
 static void
 check_tuple_desc(mvt_agg_context *ctx)
 {
-	if (!pg_rowtype_layout_matches(ctx->column_cache.tuptype,
-				       ctx->column_cache.tuptypmod,
-				       HeapTupleHeaderGetTypeId(ctx->row),
-				       HeapTupleHeaderGetTypMod(ctx->row)))
+	if (!pg_rowtype_layout_matches(ctx->column_cache.tupdesc, ctx->row))
 		elog(ERROR, "mvt_agg_transfn: all rows must share the same column layout");
 }
 

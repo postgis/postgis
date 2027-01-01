@@ -912,6 +912,33 @@ BEGIN
 END;
 $$;
 
+-- Reject named composite types altered mid-aggregate.
+CREATE TYPE pg_temp.mvt_mut AS (geom geometry, n int4);
+CREATE FUNCTION pg_temp.mvt_flip() RETURNS int LANGUAGE sql VOLATILE
+    AS 'ALTER TYPE pg_temp.mvt_mut ALTER ATTRIBUTE geom TYPE bigint; SELECT 1';
+DO $$
+DECLARE
+    error_message text;
+BEGIN
+    BEGIN
+        PERFORM ST_AsMVT(q.r) FROM (
+            SELECT CASE WHEN i = 2 THEN pg_temp.mvt_flip() END AS a,
+                   ('(' || CASE WHEN i < 2 THEN '010100000000000000000000000000000000000000' ELSE '1' END || ',1)')::pg_temp.mvt_mut AS r
+            FROM generate_series(1, 3) i OFFSET 0
+        ) q;
+    EXCEPTION WHEN SQLSTATE 'XX000' THEN
+        GET STACKED DIAGNOSTICS error_message = MESSAGE_TEXT;
+        IF error_message <> 'mvt_agg_transfn: all rows must share the same column layout' THEN
+            RAISE;
+        END IF;
+        RETURN;
+    END;
+    RAISE EXCEPTION 'MVT accepted mid-aggregate ALTER TYPE';
+END;
+$$;
+DROP FUNCTION pg_temp.mvt_flip();
+DROP TYPE pg_temp.mvt_mut;
+
 -- Repeated cstring values must not free memory owned by the input tuple.
 SELECT 'cstring ownership', length(ST_AsMVT(q, 'test', 4096, 'geom'))
 FROM (
