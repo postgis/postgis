@@ -71,3 +71,5 @@ sphere_area_40n|872084782500
 distance_empty_last|t
 distance_empty_first|MULTIPOINT(EMPTY,(50 50))|t
 distance_empty_first|MULTILINESTRING(EMPTY,(50 50,51 51))|t
+startpoint_nested_curve|POINT(1 2)
+startpoint_nested_surface|POINT(0 0)

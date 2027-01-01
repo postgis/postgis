@@ -147,12 +147,12 @@ encode_properties(struct geobuf_agg_context *ctx, Data__Feature *feature)
 			continue;
 		k++;
 
-		value = palloc(sizeof(*value));
-		data__value__init(value);
-
 		datum = GetAttributeByNum(ctx->row, i + 1, &isnull);
 		if (isnull)
 			continue;
+
+		value = palloc(sizeof(*value));
+		data__value__init(value);
 
 		/* Dispatch on the base type OID, not the type name: a domain named
 		 * e.g. "int8" over text would otherwise be read with DatumGetInt64,
