@@ -1202,11 +1202,11 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
  - GT-1747, [core,raster,topology,sfcgal] Pin search_path = pg_catalog and
           qualify operators across install, upgrade, and version helper
           functions and DO blocks to prevent search-path operator/function
-          shadowing (reported by Vinicius Akira Imaizumi, adrian1-dot; fixed
-          by Darafei Praliaskouski)
+          shadowing (reported by Sang Nguyễn, Vinicius Akira Imaizumi,
+          adrian1-dot; fixed by Darafei Praliaskouski)
  - GT-1746, [raster] Fix use-after-free and incorrect geometry return type in
-          postgis_noop(raster) (reported by Mar Dominguez, Ilyes Abbas,
-          Rafael Scheel; fixed by Darafei Praliaskouski)
+          postgis_noop(raster) (reported by Alexey Kondratov / Databricks, Mar
+          Dominguez, Ilyes Abbas, Rafael Scheel; fixed by Darafei Praliaskouski)
  - GT-1745, [topology] Execute user-object DDL/DML during integer-to-bigint
           upgrades as the object owner under SECURITY_RESTRICTED_OPERATION with
           isolated GUCs, disable ALWAYS/REPLICA triggers, ON UPDATE rules, and
@@ -1216,11 +1216,12 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           converting values across topology callbacks and raster coverage and
           transform functions, and require topology primitive relations
           (edge_data, node, face, relation) to be tables rather than views
-          (reported by Ilyes Abbas; fixed by Darafei Praliaskouski)
+          (reported by Alexey Kondratov / Databricks, Ilyes Abbas; fixed by
+          Darafei Praliaskouski)
  - GT-1743, [sfcgal,raster,topology] Make postgis_sfcgal non-relocatable, keep
           @extschema@. qualification in extension scripts, and verify canonical
-          PostGIS base type OIDs on install and upgrade (reported by Ilyes
-          Abbas; fixed by Darafei Praliaskouski)
+          PostGIS base type OIDs on install and upgrade (reported by Alexey
+          Kondratov / Databricks, Ilyes Abbas; fixed by Darafei Praliaskouski)
  - GT-1108, Legacy Estimated_Extent calls enforce table privileges after upgrade
           (Darafei Praliaskouski)
  - #3676, GT-1027, GiST indexes can serve geometry_overlaps queries through
