@@ -1180,6 +1180,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Security *
 
+ - GT-1759, [geobuf] Fix uninitialised heap reads and dropped Z coordinates for 4D
+          geometries in ST_AsGeobuf, skip EMPTY multipoint members, and avoid
+          llabs(INT64_MIN) overflow (Mar Dominguez)
  - GT-1756, [liblwgeom] Enforce nesting depth limits in GSERIALIZED v1 and v2
           readers using PostgreSQL check_stack_depth() (with a 1000-level
           standalone fallback) while keeping the 200-level serialization cap,

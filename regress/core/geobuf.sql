@@ -126,3 +126,27 @@ WITH geom AS (
 )
 SELECT 'empty_multipolygon_ring', encode(ST_AsGeobuf(q, 'geom'), 'hex')
 FROM (SELECT geom FROM geom) AS q;
+
+-- 4D (ZM) geometries announce len * 4 coordinates: x, y, z and m of every vertex must be written.
+SELECT 'zm_point', encode(ST_AsGeobuf(q, 'geom'), 'hex')
+FROM (SELECT 'POINT ZM (1 2 3 4)'::geometry AS geom) AS q;
+SELECT 'zm_line', encode(ST_AsGeobuf(q, 'geom'), 'hex')
+FROM (SELECT 'LINESTRING ZM (1 2 3 4, 5 6 7 8, 9 10 11 12)'::geometry AS geom) AS q;
+SELECT 'zm_polygon', encode(ST_AsGeobuf(q, 'geom'), 'hex')
+FROM (SELECT 'POLYGON ZM ((0 0 1 2, 0 5 1 2, 5 5 1 2, 0 0 1 2), (1 1 1 2, 1 2 1 2, 2 2 1 2, 1 1 1 2))'::geometry AS geom) AS q;
+SELECT 'zm_multipoint', encode(ST_AsGeobuf(q, 'geom'), 'hex')
+FROM (SELECT 'MULTIPOINT ZM ((1 2 3 4), (5 6 7 8))'::geometry AS geom) AS q;
+SELECT 'z_multipoint', encode(ST_AsGeobuf(q, 'geom'), 'hex')
+FROM (SELECT 'MULTIPOINT Z ((1 2 3), (4 5 6))'::geometry AS geom) AS q;
+
+-- MULTIPOINT members that are EMPTY are skipped; duplicate members are kept.
+SELECT 'mpoint_empty_member', encode(ST_AsGeobuf(q, 'geom'), 'hex')
+FROM (SELECT 'MULTIPOINT (EMPTY, (1 2))'::geometry AS geom) AS q;
+SELECT 'mpoint_all_empty', encode(ST_AsGeobuf(q, 'geom'), 'hex')
+FROM (SELECT 'MULTIPOINT (EMPTY, EMPTY)'::geometry AS geom) AS q;
+SELECT 'mpoint_duplicate', encode(ST_AsGeobuf(q, 'geom'), 'hex')
+FROM (SELECT 'MULTIPOINT ((1 2), (1 2))'::geometry AS geom) AS q;
+
+-- The most negative int8 property value must not overflow while taking its magnitude.
+SELECT 'int8_min_property', encode(ST_AsGeobuf(q, 'geom'), 'hex')
+FROM (SELECT 'POINT (1 2)'::geometry AS geom, (-9223372036854775807 - 1)::int8 AS v) AS q;
