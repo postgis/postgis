@@ -1111,6 +1111,7 @@ FOR EACH ROW EXECUTE FUNCTION upgrade_test.record_domain_update();
 
 -- Stored generated domain columns must be refreshed without assigning to them.
 CREATE TABLE upgrade_test.domain_generated_carrier (
+  id integer GENERATED ALWAYS AS IDENTITY,
   source topology.topoelementarray,
   val topology.topoelementarray
     GENERATED ALWAYS AS (source) STORED
@@ -1142,6 +1143,19 @@ BEGIN
 END
 $domain_generated_refusal$;
 DROP TABLE upgrade_test.domain_generated_carrier;
+\endif
+
+-- Empty partitioned parents with stored generated domain columns must pass
+-- preflight only when safe (direct copy); unsafe ones are refused on PG < 17.
+SELECT pg_catalog.current_setting('server_version_num')::integer >= 150000
+	AS pg15plus_domain_generated_part \gset
+\if :pg15plus_domain_generated_part
+CREATE TABLE upgrade_test.domain_generated_part (
+  id integer GENERATED ALWAYS AS IDENTITY,
+  source topology.topoelementarray,
+  val topology.topoelementarray
+    GENERATED ALWAYS AS (source) STORED
+) PARTITION BY RANGE (id);
 \endif
 
 DROP FUNCTION _postgis_drop_function_by_identity(text, text, text);

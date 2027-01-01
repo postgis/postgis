@@ -49,7 +49,7 @@ sql/$(EXTENSION)--$(EXTVERSION).sql: $(EXTENSION_SCRIPTS) | sql
 sql/sfcgal.sql: sql/sfcgal_for_extension.sql | sql
 	$(PERL) -pe 's/BEGIN\;//g ; s/COMMIT\;//g' $< > $@
 
-sql/sfcgal_for_extension.sql: ../../sfcgal/sfcgal.sql.in ../../postgis_revision.h @top_srcdir@/postgis/common_type_check.sql.in | sql
+sql/sfcgal_for_extension.sql: ../../sfcgal/sfcgal.sql.in ../../postgis/sqldefines.h ../../postgis_revision.h @top_srcdir@/postgis/common_type_check.sql.in Makefile | sql
 	$(SQLPP) -I@builddir@/../../postgis/ -I@top_srcdir@/postgis -I../../ $< > $@.tmp
 	grep -v '^#' $@.tmp | \
 	$(PERL) -lpe "s'MODULE_PATHNAME'\$(MODULEPATH)'g" > $@

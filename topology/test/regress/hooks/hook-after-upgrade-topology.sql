@@ -76,10 +76,27 @@ BEGIN
   IF pg_catalog.to_regclass('upgrade_test.domain_generated_carrier') IS NOT NULL THEN
     IF NOT EXISTS (
       SELECT 1 FROM upgrade_test.domain_generated_carrier
-      WHERE source::text = '{{2,3}}' AND val::text = '{{2,3}}'
+      WHERE source = '{{2,3}}'::bigint[][]
+        AND val = '{{2,3}}'::bigint[][]
+        AND pg_catalog.substring(pg_catalog.array_send(val), 9, 4) = E'\\x00000014'::bytea
     ) THEN
       RAISE EXCEPTION 'topology upgrade did not refresh a stored generated domain column';
     END IF;
+  END IF;
+  IF pg_catalog.to_regclass('upgrade_test.domain_generated_part') IS NOT NULL THEN
+    CREATE TABLE upgrade_test.domain_generated_part_p1
+      PARTITION OF upgrade_test.domain_generated_part FOR VALUES FROM (1) TO (100);
+    INSERT INTO upgrade_test.domain_generated_part (source)
+    VALUES ('{{2,3}}'::topology.topoelementarray);
+    IF NOT EXISTS (
+      SELECT 1 FROM upgrade_test.domain_generated_part
+      WHERE source = '{{2,3}}'::bigint[][]
+        AND val = '{{2,3}}'::bigint[][]
+        AND pg_catalog.substring(pg_catalog.array_send(val), 9, 4) = E'\\x00000014'::bytea
+    ) THEN
+      RAISE EXCEPTION 'topology upgrade corrupted partitioned stored generated domain column';
+    END IF;
+    DROP TABLE upgrade_test.domain_generated_part_p1;
   END IF;
 	IF (SELECT pg_catalog.count(*) FROM upgrade_test.topogeometry_upgrade_audit) <> 0 THEN
 		RAISE EXCEPTION 'application audit trigger fired during TopoGeometry migration';

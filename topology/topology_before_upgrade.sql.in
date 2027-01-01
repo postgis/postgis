@@ -31,6 +31,7 @@ DECLARE
   restore_ddl text[] := '{}';
   i integer;
   indirect_carriers text;
+  unrefreshable_generated text;
   other_temp_detail text;
   old_session_replication_role text;
 BEGIN
@@ -87,6 +88,59 @@ BEGIN
       AND c.relkind IN ('r', 'p')
       AND (c.relpersistence <> 't'
            OR c.relnamespace = pg_catalog.pg_my_temp_schema());
+
+    -- On PostgreSQL < 17, stored generated columns can only be refreshed by
+    -- self-assigning a referenced ordinary (non-identity-ALWAYS) column.
+    -- Refuse before mutating pg_type if any stored generated column lacks one.
+    IF pg_catalog.current_setting('server_version_num')::integer < 170000 THEN
+      SELECT pg_catalog.string_agg(
+        pg_catalog.format('%I.%I.%I', n.nspname, c.relname, a_gen.attname),
+        ', ' ORDER BY n.nspname, c.relname, a_gen.attnum
+      )
+      INTO unrefreshable_generated
+      FROM pg_catalog.pg_attribute AS a_gen
+      JOIN pg_catalog.pg_class AS c ON c.oid = a_gen.attrelid
+      JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
+      JOIN pg_catalog.pg_attrdef AS ad
+        ON ad.adrelid = a_gen.attrelid AND ad.adnum = a_gen.attnum
+      WHERE a_gen.atttypid = domain_oid
+        AND a_gen.attnum > 0 AND NOT a_gen.attisdropped
+        AND a_gen.attgenerated = 's'
+        AND c.relkind IN ('r', 'p')
+        AND (c.relpersistence <> 't'
+             OR c.relnamespace = pg_catalog.pg_my_temp_schema())
+        AND NOT (
+          -- Safe on PG < 17 only when the stored expression is a direct copy
+          -- of an updatable column of the same migrating domain (no
+          -- CoerceToDomain/Const or non-domain source baked with old_domain_type).
+          EXISTS (
+            SELECT 1
+            FROM pg_catalog.pg_depend AS d
+            JOIN pg_catalog.pg_attribute AS a_ref
+              ON a_ref.attrelid = d.refobjid
+             AND a_ref.attnum = d.refobjsubid
+            WHERE d.classid = 'pg_catalog.pg_attrdef'::pg_catalog.regclass::pg_catalog.oid
+              AND d.objid = ad.oid
+              AND d.refclassid = 'pg_catalog.pg_class'::pg_catalog.regclass::pg_catalog.oid
+              AND d.refobjid = c.oid
+              AND d.refobjsubid > 0
+              AND d.refobjsubid <> a_gen.attnum
+              AND NOT a_ref.attisdropped
+              AND a_ref.attgenerated = ''
+              AND a_ref.attidentity <> 'a'
+              AND a_ref.atttypid = domain_oid
+              AND pg_catalog.pg_get_expr(ad.adbin, ad.adrelid) = pg_catalog.quote_ident(a_ref.attname)
+          )
+          AND pg_catalog.strpos(ad.adbin::text, '{COERCETODOMAIN') = 0
+        );
+
+      IF unrefreshable_generated IS NOT NULL THEN
+        RAISE EXCEPTION
+          'Cannot upgrade topology.% on PostgreSQL < 17 with stored generated columns that cannot be safely refreshed: %',
+          domain_name, unrefreshable_generated
+          USING ERRCODE = '55000';
+      END IF;
+    END IF;
   END IF;
 
   UPDATE pg_catalog.pg_type
@@ -215,33 +269,60 @@ BEGIN
       END LOOP;
     ELSE
       -- PostgreSQL 13-16 cannot set the same generated expression explicitly;
-      -- updating an ordinary column to itself recomputes stored generated values.
+      -- self-assign each referenced updatable ordinary column (skipping
+      -- GENERATED ALWAYS AS IDENTITY columns, which reject direct assignment).
       FOR domain_column IN
-        SELECT DISTINCT ON (c.oid) n.nspname AS schema_name,
-          c.relname AS relation_name,
-          a.attname AS column_name,
-          c.relowner AS owner_oid
-        FROM pg_catalog.jsonb_array_elements(generated_columns) AS entry(value)
-        JOIN pg_catalog.pg_namespace AS n
-          ON n.nspname = entry.value ->> 'schema_name'
-        JOIN pg_catalog.pg_class AS c
-          ON c.relnamespace = n.oid
-         AND c.relname = entry.value ->> 'relation_name'
-        JOIN pg_catalog.pg_attribute AS a
-          ON a.attrelid = c.oid
-         AND a.attnum > 0 AND NOT a.attisdropped
-         AND a.attgenerated = ''
-        WHERE c.relkind = 'r'
-        ORDER BY c.oid, a.attnum
+        SELECT ref_cols.schema_name,
+          ref_cols.relation_name,
+          ref_cols.owner_oid,
+          pg_catalog.string_agg(
+            pg_catalog.format('%I = %I', ref_cols.attname, ref_cols.attname),
+            ', ' ORDER BY ref_cols.attnum
+          ) AS set_clause
+        FROM (
+          SELECT DISTINCT n.nspname AS schema_name,
+            c.relname AS relation_name,
+            c.relowner AS owner_oid,
+            a_ref.attnum,
+            a_ref.attname
+          FROM pg_catalog.jsonb_array_elements(generated_columns) AS entry(value)
+          JOIN pg_catalog.pg_namespace AS n
+            ON n.nspname = entry.value ->> 'schema_name'
+          JOIN pg_catalog.pg_class AS c
+            ON c.relnamespace = n.oid
+           AND c.relname = entry.value ->> 'relation_name'
+           AND c.relkind = 'r'
+          JOIN pg_catalog.pg_attribute AS a_gen
+            ON a_gen.attrelid = c.oid
+           AND a_gen.attname = entry.value ->> 'column_name'
+           AND a_gen.attnum > 0 AND NOT a_gen.attisdropped
+           AND a_gen.attgenerated = 's'
+          JOIN pg_catalog.pg_attrdef AS ad
+            ON ad.adrelid = a_gen.attrelid
+           AND ad.adnum = a_gen.attnum
+          JOIN pg_catalog.pg_depend AS d
+            ON d.classid = 'pg_catalog.pg_attrdef'::pg_catalog.regclass::pg_catalog.oid
+           AND d.objid = ad.oid
+           AND d.refclassid = 'pg_catalog.pg_class'::pg_catalog.regclass::pg_catalog.oid
+           AND d.refobjid = c.oid
+           AND d.refobjsubid > 0
+           AND d.refobjsubid <> a_gen.attnum
+          JOIN pg_catalog.pg_attribute AS a_ref
+            ON a_ref.attrelid = d.refobjid
+           AND a_ref.attnum = d.refobjsubid
+           AND NOT a_ref.attisdropped
+           AND a_ref.attgenerated = ''
+           AND a_ref.attidentity <> 'a'
+        ) AS ref_cols
+        GROUP BY ref_cols.schema_name, ref_cols.relation_name, ref_cols.owner_oid
       LOOP
         PERFORM topology._postgis_topology_upgrade_exec_as(
           domain_column.owner_oid,
           pg_catalog.format(
-            'UPDATE ONLY %I.%I SET %I = %I',
+            'UPDATE ONLY %I.%I SET %s',
             domain_column.schema_name,
             domain_column.relation_name,
-            domain_column.column_name,
-            domain_column.column_name
+            domain_column.set_clause
           )
         );
       END LOOP;

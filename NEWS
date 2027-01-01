@@ -1188,7 +1188,7 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           points in ST_Scale, <<->>, ST_LineLocatePoint, ST_LocateBetween, and
           ST_LocateBetweenElevations (Mar Dominguez, Darafei Praliaskouski)
  - GT-1771, [mvt,geobuf,flatgeobuf] Reject named composite types altered
-          mid-aggregate by comparing incoming rows against the pinned first-row
+          mid-aggregate by comparing incoming rows against the copied first-row
           TupleDesc (reported by Dawid Żak / Software Mansion; fixed by Darafei
           Praliaskouski)
  - GT-1759, [geobuf] Fix uninitialised heap reads and dropped Z coordinates for 4D

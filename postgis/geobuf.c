@@ -44,15 +44,6 @@ galloc(Data__Geometry__Type type)
 	return geometry;
 }
 
-static TupleDesc
-get_tuple_desc(struct geobuf_agg_context *ctx)
-{
-	Oid tupType = HeapTupleHeaderGetTypeId(ctx->row);
-	int32 tupTypmod = HeapTupleHeaderGetTypMod(ctx->row);
-	TupleDesc tupdesc = lookup_rowtype_tupdesc(tupType, tupTypmod);
-	return tupdesc;
-}
-
 /*
  * The key list and geom_index are taken from the first row, but a record
  * argument can change shape between rows (UNION ALL of differently shaped
@@ -66,19 +57,21 @@ get_tuple_desc(struct geobuf_agg_context *ctx)
 static void
 check_tuple_desc(struct geobuf_agg_context *ctx)
 {
-	if (!pg_rowtype_layout_matches(ctx->tupdesc, ctx->row))
+	if (!pg_rowtype_layout_matches(&ctx->layout, ctx->row))
 		elog(ERROR, "geobuf_agg_transfn: all rows must share the same column layout");
 }
 
 static void
 encode_keys(struct geobuf_agg_context *ctx)
 {
-	TupleDesc tupdesc = get_tuple_desc(ctx);
-	uint32_t natts = (uint32_t)tupdesc->natts;
+	TupleDesc tupdesc;
+	uint32_t natts;
 	char **keys;
 	uint32_t i, k = 0;
 	bool geom_found = false;
-	ctx->tupdesc = tupdesc;
+	pg_rowtype_layout_init(&ctx->layout, ctx->row);
+	tupdesc = ctx->layout.tupdesc;
+	natts = (uint32_t)tupdesc->natts;
 	keys = palloc(natts * sizeof(*keys));
 	for (i = 0; i < natts; i++)
 	{
@@ -136,7 +129,7 @@ encode_properties(struct geobuf_agg_context *ctx, Data__Feature *feature)
 	uint32_t *properties;
 	Data__Value **values;
 	uint32_t i, k = 0, c = 0;
-	TupleDesc tupdesc = ctx->tupdesc;
+	TupleDesc tupdesc = ctx->layout.tupdesc;
 	uint32_t natts = (uint32_t)tupdesc->natts;
 	properties = palloc(sizeof(*properties) * (natts - 1) * 2);
 	values = palloc(sizeof(*values) * (natts - 1));
@@ -622,7 +615,7 @@ geobuf_agg_init_context(struct geobuf_agg_context *ctx)
 	ctx->has_precision = 0;
 	ctx->precision = MAX_PRECISION;
 	ctx->e = 1;
-	ctx->tupdesc = NULL;
+	ctx->layout.tupdesc = NULL;
 	ctx->features_capacity = FEATURES_CAPACITY_INITIAL;
 
 	data = palloc(sizeof(*data));
@@ -667,7 +660,7 @@ geobuf_agg_transfn(struct geobuf_agg_context *ctx)
 	}
 
 	/* inspect row and encode keys assuming static schema */
-	if (!ctx->tupdesc)
+	if (!ctx->layout.tupdesc)
 		encode_keys(ctx);
 	else
 		check_tuple_desc(ctx);
@@ -723,6 +716,11 @@ geobuf_agg_finalfn(struct geobuf_agg_context *ctx)
 		data->has_precision = 1;
 		data->precision = ctx->precision;
 	}
+	else
+	{
+		data->has_precision = 0;
+		data->precision = 6;
+	}
 
 	for (i = 0; i < fc->n_features; i++)
 		fc->features[i]->geometry = encode_geometry(ctx, ctx->lwgeoms[i]);
@@ -730,12 +728,6 @@ geobuf_agg_finalfn(struct geobuf_agg_context *ctx)
 	len = data__get_packed_size(data);
 	buf = palloc(sizeof(*buf) * (len + VARHDRSZ));
 	data__pack(data, buf + VARHDRSZ);
-
-	if (ctx->tupdesc)
-	{
-		ReleaseTupleDesc(ctx->tupdesc);
-		ctx->tupdesc = NULL;
-	}
 
 	SET_VARSIZE(buf, VARHDRSZ + len);
 

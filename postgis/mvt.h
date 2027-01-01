@@ -51,7 +51,7 @@ typedef struct mvt_column_cache
     uint32_t *column_oid;
     Datum *values;
     bool *nulls;
-    TupleDesc tupdesc;
+    PostGISRowTypeLayout layout;
 } mvt_column_cache;
 
 typedef struct mvt_agg_context

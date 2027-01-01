@@ -40,6 +40,7 @@ CREATE OR REPLACE FUNCTION _postgis_drop_function_by_identity(
 DECLARE
 	sql text;
 	postgis_namespace OID;
+	postgis_nspname text;
 	matching_function pg_catalog.pg_proc;
 	detail TEXT;
 	deprecated_suffix TEXT := pg_catalog.concat('_deprecated_by_postgis_', deprecated_in_version);
@@ -67,12 +68,26 @@ BEGIN
 	)
 	INTO postgis_namespace;
 
-	-- Find a function matching the given signature
+	SELECT n.nspname
+	FROM pg_catalog.pg_namespace n
+	WHERE n.oid = postgis_namespace
+	INTO postgis_nspname;
+
+	-- Find a function matching the given signature. Under search_path = pg_catalog,
+	-- pg_get_function_identity_arguments() qualifies PostGIS types with the install
+	-- schema; normalize that prefix away so legacy unqualified callers still match.
 	SELECT *
 	FROM pg_catalog.pg_proc p
 	WHERE pronamespace = postgis_namespace
 	AND p.proname ILIKE function_name
-	AND pg_catalog.pg_get_function_identity_arguments(p.oid) ILIKE function_arguments
+	AND (
+		pg_catalog.pg_get_function_identity_arguments(p.oid) ILIKE function_arguments
+		OR pg_catalog.replace(
+			pg_catalog.pg_get_function_identity_arguments(p.oid),
+			pg_catalog.quote_ident(postgis_nspname) || '.',
+			''
+		) ILIKE function_arguments
+	)
 	INTO matching_function;
 
 	IF matching_function.oid IS NOT NULL THEN

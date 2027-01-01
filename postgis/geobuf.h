@@ -49,7 +49,7 @@
 struct geobuf_agg_context {
 	char *geom_name;
 	uint32_t geom_index;
-	TupleDesc tupdesc;
+	PostGISRowTypeLayout layout;
 	HeapTupleHeader row;
 	LWGEOM **lwgeoms;
         Data *data;

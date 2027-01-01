@@ -1192,3 +1192,71 @@ SELECT * FROM ST_FromMVT(''::bytea, 'LINESTRING(0 0,10 0)'::geometry);
 SELECT * FROM ST_FromMVT(''::bytea, -1, 0, 0);
 SELECT * FROM ST_FromMVT(''::bytea, 2, 4, 0);
 SELECT * FROM ST_FromMVT(decode('1a', 'hex'), 0, 0, 0);
+
+-- Preserve atthasmissing defaults on physically short rows (e.g. trigger OLD).
+CREATE TABLE mvt_missing_default (id int, geom geometry);
+CREATE TEMP TABLE mvt_missing_default_out (hex text);
+INSERT INTO mvt_missing_default VALUES (1, ST_MakePoint(0, 0));
+ALTER TABLE mvt_missing_default ADD COLUMN label text NOT NULL DEFAULT 'fallback';
+CREATE FUNCTION mvt_missing_default_trg() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+	INSERT INTO mvt_missing_default_out SELECT encode(ST_AsMVT(OLD, 't', 4096, 'geom'), 'hex');
+	RETURN NEW;
+END;
+$$;
+CREATE TRIGGER mvt_missing_default_trg BEFORE UPDATE ON mvt_missing_default
+FOR EACH ROW EXECUTE FUNCTION mvt_missing_default_trg();
+UPDATE mvt_missing_default SET id = 1;
+SELECT 'mvt_missing_default',
+       (SELECT hex FROM mvt_missing_default_out)
+       = encode((SELECT ST_AsMVT(q, 't', 4096, 'geom') FROM (SELECT id, geom, 'fallback'::text AS label FROM mvt_missing_default) q), 'hex');
+DROP TABLE mvt_missing_default;
+DROP TABLE mvt_missing_default_out;
+DROP FUNCTION mvt_missing_default_trg();
+
+CREATE TABLE mvt_md1 (geom geometry);
+CREATE TABLE mvt_md2 (geom geometry);
+CREATE TABLE mvt_md3 (geom geometry);
+INSERT INTO mvt_md1 VALUES (ST_MakePoint(0, 0));
+INSERT INTO mvt_md2 VALUES (ST_MakePoint(1, 1));
+INSERT INTO mvt_md3 VALUES (ST_MakePoint(2, 2));
+ALTER TABLE mvt_md1 ADD COLUMN tag int DEFAULT 11;
+ALTER TABLE mvt_md2 ADD COLUMN tag int DEFAULT 22;
+ALTER TABLE mvt_md3 ADD COLUMN tag int;
+CREATE FUNCTION mvt_md_rec(x anyelement) RETURNS record LANGUAGE sql AS $$ SELECT $1 $$;
+CREATE TEMP TABLE mvt_md_out (lbl text, hex text);
+CREATE FUNCTION mvt_md_trg() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+	INSERT INTO mvt_md_out
+	SELECT TG_TABLE_NAME, encode(ST_AsMVT(r, 't', 4096, 'geom'), 'hex')
+	FROM (
+		SELECT mvt_md_rec(m1) AS r FROM mvt_md1 m1
+		UNION ALL
+		SELECT mvt_md_rec(OLD) AS r
+	) s;
+	RETURN OLD;
+END;
+$$;
+CREATE TRIGGER mvt_md_t2 BEFORE UPDATE ON mvt_md2 FOR EACH ROW EXECUTE FUNCTION mvt_md_trg();
+CREATE TRIGGER mvt_md_t3 BEFORE UPDATE ON mvt_md3 FOR EACH ROW EXECUTE FUNCTION mvt_md_trg();
+SET max_parallel_workers_per_gather = 0;
+UPDATE mvt_md2 SET geom = geom;
+UPDATE mvt_md3 SET geom = geom;
+SELECT 'mvt_missing_default_compat_eq',
+       (SELECT hex FROM mvt_md_out WHERE lbl = 'mvt_md2')
+       = encode((SELECT ST_AsMVT(q, 't', 4096, 'geom') FROM (
+           SELECT geom, 11 AS tag FROM mvt_md1
+           UNION ALL SELECT geom, 22 AS tag FROM mvt_md2
+       ) q), 'hex'),
+       (SELECT hex FROM mvt_md_out WHERE lbl = 'mvt_md3')
+       = encode((SELECT ST_AsMVT(q, 't', 4096, 'geom') FROM (
+           SELECT geom, 11 AS tag FROM mvt_md1
+           UNION ALL SELECT geom, NULL::int AS tag FROM mvt_md3
+       ) q), 'hex');
+DROP TABLE mvt_md3;
+DROP TABLE mvt_md2;
+DROP TABLE mvt_md1;
+DROP TABLE mvt_md_out;
+DROP FUNCTION mvt_md_trg();
+RESET max_parallel_workers_per_gather;
+DROP FUNCTION mvt_md_rec(anyelement);
