@@ -303,6 +303,57 @@ BEGIN
 END;
 $$;
 
+-- Reject named composite types altered mid-aggregate, including flip-and-back.
+CREATE TYPE pg_temp.fgb_mut AS (geom geometry, n int4);
+CREATE FUNCTION pg_temp.fgb_flip() RETURNS int LANGUAGE sql VOLATILE
+    AS 'ALTER TYPE pg_temp.fgb_mut ALTER ATTRIBUTE geom TYPE bigint; SELECT 1';
+CREATE FUNCTION pg_temp.fgb_flip_back() RETURNS int LANGUAGE sql VOLATILE
+    AS 'ALTER TYPE pg_temp.fgb_mut ALTER ATTRIBUTE geom TYPE bigint; ALTER TYPE pg_temp.fgb_mut ALTER ATTRIBUTE geom TYPE geometry; SELECT 1';
+DO $$
+DECLARE
+    error_message text;
+BEGIN
+    BEGIN
+        PERFORM ST_AsFlatGeobuf(q.r) FROM (
+            SELECT CASE WHEN i = 2 THEN pg_temp.fgb_flip() END AS a,
+                   ('(' || CASE WHEN i < 2 THEN '010100000000000000000000000000000000000000' ELSE '1' END || ',1)')::pg_temp.fgb_mut AS r
+            FROM generate_series(1, 3) i OFFSET 0
+        ) q;
+    EXCEPTION WHEN SQLSTATE 'XX000' THEN
+        GET STACKED DIAGNOSTICS error_message = MESSAGE_TEXT;
+        IF error_message <> 'flatgeobuf_agg_transfn: all rows must share the same column layout' THEN
+            RAISE;
+        END IF;
+        RETURN;
+    END;
+    RAISE EXCEPTION 'FlatGeobuf accepted mid-aggregate ALTER TYPE';
+END;
+$$;
+ALTER TYPE pg_temp.fgb_mut ALTER ATTRIBUTE geom TYPE geometry;
+DO $$
+DECLARE
+    error_message text;
+BEGIN
+    BEGIN
+        PERFORM ST_AsFlatGeobuf(q.r) FROM (
+            SELECT CASE WHEN i = 2 THEN pg_temp.fgb_flip_back() END AS a,
+                   '(010100000000000000000000000000000000000000,1)'::pg_temp.fgb_mut AS r
+            FROM generate_series(1, 3) i OFFSET 0
+        ) q;
+    EXCEPTION WHEN SQLSTATE 'XX000' THEN
+        GET STACKED DIAGNOSTICS error_message = MESSAGE_TEXT;
+        IF error_message <> 'flatgeobuf_agg_transfn: all rows must share the same column layout' THEN
+            RAISE;
+        END IF;
+        RETURN;
+    END;
+    RAISE EXCEPTION 'FlatGeobuf accepted mid-aggregate flip-and-back ALTER TYPE';
+END;
+$$;
+DROP FUNCTION pg_temp.fgb_flip();
+DROP FUNCTION pg_temp.fgb_flip_back();
+DROP TYPE pg_temp.fgb_mut;
+
 -- Property indexes advance across NULL values, and varchar values are encoded.
 CREATE TEMP TABLE fgb_property_roundtrip (
     id integer, geom geometry, before_null integer, null_value text,
@@ -421,3 +472,26 @@ SELECT 'FG6', value FROM ST_FromFlatGeobuf(NULL::fgb_datetime_timestamp, (
 ));
 DROP TABLE fgb_datetime_date, fgb_datetime_time, fgb_datetime_timestamp;
 RESET TIME ZONE;
+
+-- Cumulative window aggregation must retain the first-row layout across frames.
+SELECT 'fgb_window_ok', count(*)
+FROM (
+	SELECT ST_AsFlatGeobuf(q, false, 'geom') OVER (ORDER BY q.id) AS buf
+	FROM (VALUES (1, 'POINT(0 0)'::geometry, 'a'), (2, 'POINT(1 1)'::geometry, 'b')) AS q(id, geom, label)
+) w
+WHERE buf IS NOT NULL;
+
+SELECT 'fgb_window_flip', count(buf)
+FROM (
+	SELECT ST_AsFlatGeobuf(CASE WHEN i = 1 THEN ROW('POINT(0 0)'::geometry, 1) ELSE ROW('POINT(1 1)'::geometry, 'x'::text) END, false, 'f1') OVER (ORDER BY i) AS buf
+	FROM generate_series(1, 2) i
+) w;
+
+-- Indexed cumulative window aggregation must preserve prior frame buffers.
+SELECT 'fgb_indexed_window_eq',
+       (SELECT buf FROM (
+           SELECT q.id, ST_AsFlatGeobuf(q, true, 'geom') OVER (ORDER BY q.id) AS buf
+           FROM (VALUES (1, 'POINT(0 0)'::geometry, 'a'), (2, 'POINT(1 1)'::geometry, 'b')) AS q(id, geom, label)
+       ) w WHERE id = 2)
+       = (SELECT ST_AsFlatGeobuf(q, true, 'geom')
+          FROM (VALUES (1, 'POINT(0 0)'::geometry, 'a'), (2, 'POINT(1 1)'::geometry, 'b')) AS q(id, geom, label));

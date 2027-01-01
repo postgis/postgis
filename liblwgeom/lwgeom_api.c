@@ -673,3 +673,12 @@ lwgeom_register_interrupt_callback(lwinterrupt_callback *cb) {
   _lwgeom_interrupt_callback = cb;
   return old;
 }
+
+lwstack_check_callback *_lwgeom_stack_check_callback = 0;
+lwstack_check_callback *
+lwgeom_register_stack_check_callback(lwstack_check_callback *cb)
+{
+	lwstack_check_callback *old = _lwgeom_stack_check_callback;
+	_lwgeom_stack_check_callback = cb;
+	return old;
+}

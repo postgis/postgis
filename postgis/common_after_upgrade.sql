@@ -33,7 +33,9 @@ DECLARE
     detail TEXT;
     hint TEXT;
     upgrade_extension CONSTANT TEXT := '@POSTGIS_UPGRADE_EXTENSION@';
+    old_search_path TEXT := pg_catalog.current_setting('search_path');
 BEGIN
+    PERFORM pg_catalog.set_config('search_path', 'pg_catalog', true);
 
     -- Try to drop all deprecated functions,
     -- and report failure to do so as a WARNING
@@ -59,7 +61,7 @@ BEGIN
                               JOIN pg_catalog.pg_proc i ON i.oid = t.typinput
                               JOIN pg_catalog.pg_language l ON l.oid = i.prolang
                               WHERE t.typname = 'geometry' AND t.typtype = 'b' AND l.lanname = 'c'
-                              ORDER BY pg_catalog.pg_type_is_visible(t.oid) DESC, t.oid
+                              ORDER BY t.oid
                               LIMIT 1)
                    END))
             OR (upgrade_extension = 'postgis_topology'
@@ -111,5 +113,6 @@ BEGIN
         END; --}
 
     END LOOP; --}
+    PERFORM pg_catalog.set_config('search_path', old_search_path, true);
 END
 $POSTGIS_PROC_UPGRADE$;

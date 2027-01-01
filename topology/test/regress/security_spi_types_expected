@@ -1,0 +1,19 @@
+t
+1
+1
+1
+1
+1
+Topology 'sec_topo_qual' dropped
+t
+NOTICE:  rejected_view: t
+t
+1
+2
+1
+NOTICE:  rejected_edge_geom_col: t
+Topology 'sec_topo_col' dropped
+t
+1
+1
+Topology 'sec_topo_ok' dropped
