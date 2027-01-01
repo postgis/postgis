@@ -77,3 +77,8 @@ SELECT ST_AsText(ST_Union(geom)) FROM geoms;
 DROP TABLE geoms;
 CALL p_force_parellel_mode('off');
 DROP PROCEDURE IF EXISTS p_force_parellel_mode(text);
+
+-- Single unconvertible geometry in ST_Union(geometry[]) must error cleanly instead of crashing.
+SELECT ST_Union(ARRAY['010300000001000000010000000000000000000000000000000000000000'::geometry]);
+SELECT ST_Union(ARRAY[NULL, '010300000001000000010000000000000000000000000000000000000000'::geometry]);
+SELECT ST_Union(ARRAY['POINT(0 0)'::geometry, '010300000001000000010000000000000000000000000000000000000000'::geometry]);

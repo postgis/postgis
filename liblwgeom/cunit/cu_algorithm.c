@@ -604,7 +604,7 @@ test_lwline_interpolate_point_3d(void)
 
 	/* distance = 0 -> first point */
 	pt = lwline_interpolate_point_3d(line, 0);
-	lwpoint_getPoint4d_p(pt, &point);
+	CU_ASSERT_TRUE(lwpoint_getPoint4d_p(pt, &point));
 	CU_ASSERT_DOUBLE_EQUAL(point.x, 0, 0.0001);
 	CU_ASSERT_DOUBLE_EQUAL(point.y, 0, 0.001);
 	CU_ASSERT_DOUBLE_EQUAL(point.z, 0, 0.001);
@@ -612,7 +612,7 @@ test_lwline_interpolate_point_3d(void)
 
 	/* distance = 1 -> last point */
 	pt = lwline_interpolate_point_3d(line, 1);
-	lwpoint_getPoint4d_p(pt, &point);
+	CU_ASSERT_TRUE(lwpoint_getPoint4d_p(pt, &point));
 	CU_ASSERT_DOUBLE_EQUAL(point.x, 2, 0.0001);
 	CU_ASSERT_DOUBLE_EQUAL(point.y, 2, 0.001);
 	CU_ASSERT_DOUBLE_EQUAL(point.z, 2, 0.001);
@@ -620,7 +620,7 @@ test_lwline_interpolate_point_3d(void)
 
 	/* simple where distance 50% -> second point */
 	pt = lwline_interpolate_point_3d(line, 0.5);
-	lwpoint_getPoint4d_p(pt, &point);
+	CU_ASSERT_TRUE(lwpoint_getPoint4d_p(pt, &point));
 	CU_ASSERT_DOUBLE_EQUAL(point.x, 1, 0.0001);
 	CU_ASSERT_DOUBLE_EQUAL(point.y, 1, 0.001);
 	CU_ASSERT_DOUBLE_EQUAL(point.z, 1, 0.001);
@@ -628,7 +628,7 @@ test_lwline_interpolate_point_3d(void)
 
 	/* simple where distance 80% -> between second and last point */
 	pt = lwline_interpolate_point_3d(line, 0.8);
-	lwpoint_getPoint4d_p(pt, &point);
+	CU_ASSERT_TRUE(lwpoint_getPoint4d_p(pt, &point));
 	CU_ASSERT_DOUBLE_EQUAL(point.x, 1.6, 0.0001);
 	CU_ASSERT_DOUBLE_EQUAL(point.y, 1.6, 0.001);
 	CU_ASSERT_DOUBLE_EQUAL(point.z, 1.6, 0.001);
@@ -1531,11 +1531,12 @@ do_median_test(char *input, char *expected, int fail_if_not_converged, int iter_
 	if (expected != NULL)
 	{
 		expected_result = lwgeom_as_lwpoint(lwgeom_from_wkt(expected, LW_PARSER_CHECK_NONE));
-		lwpoint_getPoint4d_p(expected_result, &expected_pt);
+		if (!lwgeom_is_empty((LWGEOM *)expected_result))
+			CU_ASSERT_TRUE(lwpoint_getPoint4d_p(expected_result, &expected_pt));
 	}
-	if (result != NULL)
+	if (result != NULL && !lwgeom_is_empty((LWGEOM *)result))
 	{
-		lwpoint_getPoint4d_p(result, &actual_pt);
+		CU_ASSERT_TRUE(lwpoint_getPoint4d_p(result, &actual_pt));
 	}
 
 	if (result != NULL && expected != NULL) /* got something, expecting something */
@@ -1969,6 +1970,63 @@ test_trim_bits(void)
 	lwline_free(line);
 }
 
+static void
+test_lwpoint_empty_getpoint_and_clip(void)
+{
+	LWPOINT *empty = lwpoint_construct_empty(0, LW_TRUE, LW_TRUE);
+	POINT2D p2d;
+	POINT3DZ p3dz;
+	POINT3DM p3dm;
+	POINT4D p4d;
+	LWGEOM *g;
+	LWCOLLECTION *c;
+
+	memset(&p2d, 0xA5, sizeof(p2d));
+	memset(&p3dz, 0xA5, sizeof(p3dz));
+	memset(&p3dm, 0xA5, sizeof(p3dm));
+	memset(&p4d, 0xA5, sizeof(p4d));
+
+	CU_ASSERT_EQUAL(lwpoint_getPoint2d_p(empty, &p2d), 0);
+	CU_ASSERT_EQUAL(p2d.x, 0.0);
+	CU_ASSERT_EQUAL(p2d.y, 0.0);
+
+	CU_ASSERT_EQUAL(lwpoint_getPoint3dz_p(empty, &p3dz), 0);
+	CU_ASSERT_EQUAL(p3dz.x, 0.0);
+	CU_ASSERT_EQUAL(p3dz.y, 0.0);
+	CU_ASSERT_EQUAL(p3dz.z, 0.0);
+
+	CU_ASSERT_EQUAL(lwpoint_getPoint3dm_p(empty, &p3dm), 0);
+	CU_ASSERT_EQUAL(p3dm.x, 0.0);
+	CU_ASSERT_EQUAL(p3dm.y, 0.0);
+	CU_ASSERT_EQUAL(p3dm.m, 0.0);
+
+	CU_ASSERT_EQUAL(lwpoint_getPoint4d_p(empty, &p4d), 0);
+	CU_ASSERT_EQUAL(p4d.x, 0.0);
+	CU_ASSERT_EQUAL(p4d.y, 0.0);
+	CU_ASSERT_EQUAL(p4d.z, 0.0);
+	CU_ASSERT_EQUAL(p4d.m, 0.0);
+
+	/* Clipping empty POINT or MULTIPOINT containing empty must return empty */
+	c = lwgeom_clip_to_ordinate_range(lwpoint_as_lwgeom(empty), 'M', -1e300, 1e300, 0);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(c);
+	CU_ASSERT_EQUAL(c->ngeoms, 0);
+	lwcollection_free(c);
+
+	c = lwgeom_clip_to_ordinate_range(lwpoint_as_lwgeom(empty), 'Z', -1e300, 1e300, 0);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(c);
+	CU_ASSERT_EQUAL(c->ngeoms, 0);
+	lwcollection_free(c);
+
+	g = lwgeom_from_wkt("MULTIPOINT M (EMPTY, (1 2 5))", LW_PARSER_CHECK_NONE);
+	c = lwgeom_clip_to_ordinate_range(g, 'M', -1e300, 1e300, 0);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(c);
+	CU_ASSERT_EQUAL(c->ngeoms, 1);
+	lwcollection_free(c);
+	lwgeom_free(g);
+
+	lwpoint_free(empty);
+}
+
 /*
 ** Used by test harness to register the tests in this file.
 */
@@ -2009,4 +2067,5 @@ algorithms_suite_setup(void)
 	PG_ADD_TEST(suite, test_lwpoly_construct_circle);
 	PG_ADD_TEST(suite, test_trim_bits);
 	PG_ADD_TEST(suite, test_lwgeom_remove_repeated_points);
+	PG_ADD_TEST(suite, test_lwpoint_empty_getpoint_and_clip);
 }

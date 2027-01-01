@@ -24,18 +24,22 @@
 DO $$
 DECLARE
     postgis_schema name;
+    cur_schema name := pg_catalog.current_schema();
+    old_search_path text := pg_catalog.current_setting('search_path');
 BEGIN
+    PERFORM pg_catalog.set_config('search_path', 'pg_catalog', true);
     SELECT n.nspname INTO postgis_schema
     FROM pg_extension e
     JOIN pg_namespace n ON n.oid = e.extnamespace
     WHERE e.extname = 'postgis';
-    postgis_schema := COALESCE(postgis_schema, current_schema());
+    postgis_schema := COALESCE(postgis_schema, cur_schema);
     IF to_regprocedure(format('%I.estimated_extent(text,text,text)', postgis_schema)) IS NOT NULL THEN
         EXECUTE format('ALTER FUNCTION %I.estimated_extent(text,text,text) SECURITY INVOKER', postgis_schema);
     END IF;
     IF to_regprocedure(format('%I.estimated_extent(text,text)', postgis_schema)) IS NOT NULL THEN
         EXECUTE format('ALTER FUNCTION %I.estimated_extent(text,text) SECURITY INVOKER', postgis_schema);
     END IF;
+    PERFORM pg_catalog.set_config('search_path', old_search_path, true);
 END;
 $$;
 
@@ -251,7 +255,52 @@ SELECT _postgis_retire_upgrade_function(pg_catalog.to_regprocedure('pgis_geometr
 SELECT _postgis_retire_upgrade_function(pg_catalog.to_regprocedure('pgis_geometry_union_finalfn(internal)'));
 
 -- #4394
-update pg_operator set oprcanhash = true, oprcanmerge = true where oprname = '=' and oprcode = 'geometry_eq'::regproc;
+DO language plpgsql
+$$
+DECLARE
+    n_schema oid;
+    old_search_path text := pg_catalog.current_setting('search_path');
+BEGIN
+    PERFORM pg_catalog.set_config('search_path', 'pg_catalog', true);
+    n_schema := COALESCE(
+        (SELECT e.extnamespace FROM pg_catalog.pg_extension e
+         WHERE e.extname = 'postgis'),
+        (SELECT t.typnamespace
+         FROM pg_catalog.pg_type t
+         JOIN pg_catalog.pg_proc i ON i.oid = t.typinput
+         JOIN pg_catalog.pg_language l ON l.oid = i.prolang
+         WHERE t.typname = 'geometry' AND t.typtype = 'b' AND l.lanname = 'c'
+         ORDER BY t.oid
+         LIMIT 1)
+    );
+
+    IF EXISTS (
+        SELECT 1
+        FROM pg_catalog.pg_operator o
+        JOIN pg_catalog.pg_proc p ON p.oid = o.oprcode
+        WHERE o.oprname = '='
+          AND o.oprnamespace = n_schema
+          AND p.proname = 'geometry_eq'
+          AND p.pronamespace = n_schema
+          AND (NOT o.oprcanhash OR NOT o.oprcanmerge)
+    ) THEN
+        BEGIN
+            UPDATE pg_catalog.pg_operator AS o
+            SET oprcanhash = true, oprcanmerge = true
+            FROM pg_catalog.pg_proc AS p
+            WHERE o.oprcode = p.oid
+              AND o.oprname = '='
+              AND o.oprnamespace = n_schema
+              AND p.proname = 'geometry_eq'
+              AND p.pronamespace = n_schema
+              AND (NOT o.oprcanhash OR NOT o.oprcanmerge);
+        EXCEPTION WHEN insufficient_privilege THEN
+            RAISE WARNING 'Could not update oprcanhash/oprcanmerge on geometry = operator: %. Re-run SELECT postgis_extensions_upgrade(); (or the PostGIS upgrade script) as a superuser to apply this fix.', SQLERRM;
+        END;
+    END IF;
+    PERFORM pg_catalog.set_config('search_path', old_search_path, true);
+END;
+$$;
 
 
 DO language 'plpgsql'
@@ -261,7 +310,7 @@ IF _postgis_scripts_pgsql_version()::integer >= 96 THEN
 -- mark ST_Union agg as parallel safe if it is not already
         BEGIN
             UPDATE pg_catalog.pg_proc SET proparallel = 's'
-            WHERE oid = 'st_union(geometry)'::regprocedure AND proparallel = 'u';
+            WHERE oid = 'st_union(geometry)'::pg_catalog.regprocedure::pg_catalog.oid AND proparallel = 'u';
         EXCEPTION WHEN OTHERS THEN
             RAISE DEBUG 'Could not update st_union(geometry): %', SQLERRM;
         END;

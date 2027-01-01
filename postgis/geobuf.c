@@ -44,15 +44,6 @@ galloc(Data__Geometry__Type type)
 	return geometry;
 }
 
-static TupleDesc
-get_tuple_desc(struct geobuf_agg_context *ctx)
-{
-	Oid tupType = HeapTupleHeaderGetTypeId(ctx->row);
-	int32 tupTypmod = HeapTupleHeaderGetTypMod(ctx->row);
-	TupleDesc tupdesc = lookup_rowtype_tupdesc(tupType, tupTypmod);
-	return tupdesc;
-}
-
 /*
  * The key list and geom_index are taken from the first row, but a record
  * argument can change shape between rows (UNION ALL of differently shaped
@@ -66,22 +57,21 @@ get_tuple_desc(struct geobuf_agg_context *ctx)
 static void
 check_tuple_desc(struct geobuf_agg_context *ctx)
 {
-	if (!pg_rowtype_layout_matches(
-		ctx->tuptype, ctx->tuptypmod, HeapTupleHeaderGetTypeId(ctx->row), HeapTupleHeaderGetTypMod(ctx->row)))
+	if (!pg_rowtype_layout_matches(&ctx->layout, ctx->row))
 		elog(ERROR, "geobuf_agg_transfn: all rows must share the same column layout");
 }
 
 static void
 encode_keys(struct geobuf_agg_context *ctx)
 {
-	TupleDesc tupdesc = get_tuple_desc(ctx);
-	uint32_t natts = (uint32_t)tupdesc->natts;
+	TupleDesc tupdesc;
+	uint32_t natts;
 	char **keys;
 	uint32_t i, k = 0;
 	bool geom_found = false;
-	/* remember the row type the keys and geom_index below are taken from */
-	ctx->tuptype = HeapTupleHeaderGetTypeId(ctx->row);
-	ctx->tuptypmod = HeapTupleHeaderGetTypMod(ctx->row);
+	pg_rowtype_layout_init(&ctx->layout, ctx->row);
+	tupdesc = ctx->layout.tupdesc;
+	natts = (uint32_t)tupdesc->natts;
 	keys = palloc(natts * sizeof(*keys));
 	for (i = 0; i < natts; i++)
 	{
@@ -115,7 +105,6 @@ encode_keys(struct geobuf_agg_context *ctx)
 		elog(ERROR, "encode_keys: no geometry column found");
 	ctx->data->n_keys = k;
 	ctx->data->keys = keys;
-	ReleaseTupleDesc(tupdesc);
 }
 
 static void
@@ -129,7 +118,8 @@ set_int_value(Data__Value *value, int64 intval)
 	else
 	{
 		value->value_type_case = DATA__VALUE__VALUE_TYPE_NEG_INT_VALUE;
-		value->neg_int_value = (uint64_t)llabs(intval);
+		/* Two's complement negation in unsigned arithmetic: llabs(INT64_MIN) is undefined behaviour */
+		value->neg_int_value = (uint64_t)0 - (uint64_t)intval;
 	}
 }
 
@@ -139,7 +129,7 @@ encode_properties(struct geobuf_agg_context *ctx, Data__Feature *feature)
 	uint32_t *properties;
 	Data__Value **values;
 	uint32_t i, k = 0, c = 0;
-	TupleDesc tupdesc = get_tuple_desc(ctx);
+	TupleDesc tupdesc = ctx->layout.tupdesc;
 	uint32_t natts = (uint32_t)tupdesc->natts;
 	properties = palloc(sizeof(*properties) * (natts - 1) * 2);
 	values = palloc(sizeof(*values) * (natts - 1));
@@ -202,8 +192,6 @@ encode_properties(struct geobuf_agg_context *ctx, Data__Feature *feature)
 		values[c++] = value;
 	}
 
-	ReleaseTupleDesc(tupdesc);
-
 	feature->n_values = c;
 	feature->values = values;
 	feature->n_properties = c * 2;
@@ -228,9 +216,11 @@ encode_coords(struct geobuf_agg_context *ctx, POINTARRAY *pa, int64_t *coords, i
 		getPoint4d_p(pa, i, &pt);
 		sum[0] += coords[c++] = (int64_t)(ceil(pt.x * ctx->e) - sum[0]);
 		sum[1] += coords[c++] = (int64_t)(ceil(pt.y * ctx->e) - sum[1]);
-		if (ctx->dimensions == 3)
+		/* Every slot of the len * dimensions buffer must be written: callers announce
+		 * n_coords = len * dimensions and protobuf-c serialises all of them. */
+		if (ctx->dimensions >= 3)
 			sum[2] += coords[c++] = (int64_t)(ceil(pt.z * ctx->e) - sum[2]);
-		else if (ctx->dimensions == 4)
+		if (ctx->dimensions == 4)
 			sum[3] += coords[c++] = (int64_t)(ceil(pt.m * ctx->e) - sum[3]);
 	}
 	return coords;
@@ -271,17 +261,27 @@ encode_mpoint(struct geobuf_agg_context *ctx, LWMPOINT *lwmpoint)
 	if (ngeoms == 0)
 		return geometry;
 
-	pa = ptarray_construct_empty(0, 0, ngeoms);
+	/* Keep the Z/M flags of the input so that z and m survive the copy below */
+	pa = ptarray_construct_empty(FLAGS_GET_Z(lwmpoint->flags), FLAGS_GET_M(lwmpoint->flags), ngeoms);
 
 	for (i = 0; i < ngeoms; i++)
 	{
-		POINT4D pt;
-		getPoint4d_p(lwmpoint->geoms[i]->point, 0, &pt);
-		ptarray_append_point(pa, &pt, 0);
+		POINT4D pt = {0.0, 0.0, 0.0, 0.0};
+		const POINTARRAY *member = lwmpoint->geoms[i]->point;
+
+		/* Skip EMPTY members instead of copying an uninitialised POINT4D */
+		if (!member || member->npoints == 0)
+			continue;
+		if (!getPoint4d_p(member, 0, &pt))
+			continue;
+		ptarray_append_point(pa, &pt, LW_TRUE);
 	}
 
-	geometry->n_coords = (size_t)ngeoms * ctx->dimensions;
-	geometry->coords = encode_coords(ctx, pa, NULL, ngeoms, 0);
+	if (pa->npoints == 0)
+		return geometry;
+
+	geometry->n_coords = (size_t)pa->npoints * ctx->dimensions;
+	geometry->coords = encode_coords(ctx, pa, NULL, pa->npoints, 0);
 
 	return geometry;
 }
@@ -530,7 +530,7 @@ analyze_pa(struct geobuf_agg_context *ctx, POINTARRAY *pa)
 		getPoint4d_p(pa, i, &pt);
 		analyze_val(ctx, pt.x);
 		analyze_val(ctx, pt.y);
-		if (ctx->dimensions == 3)
+		if (ctx->dimensions >= 3)
 			analyze_val(ctx, pt.z);
 		if (ctx->dimensions == 4)
 			analyze_val(ctx, pt.m);
@@ -613,6 +613,7 @@ geobuf_agg_init_context(struct geobuf_agg_context *ctx)
 	ctx->has_precision = 0;
 	ctx->precision = MAX_PRECISION;
 	ctx->e = 1;
+	ctx->layout.tupdesc = NULL;
 	ctx->features_capacity = FEATURES_CAPACITY_INITIAL;
 
 	data = palloc(sizeof(*data));
@@ -657,7 +658,7 @@ geobuf_agg_transfn(struct geobuf_agg_context *ctx)
 	}
 
 	/* inspect row and encode keys assuming static schema */
-	if (fc->n_features == 0)
+	if (!ctx->layout.tupdesc)
 		encode_keys(ctx);
 	else
 		check_tuple_desc(ctx);
@@ -712,6 +713,11 @@ geobuf_agg_finalfn(struct geobuf_agg_context *ctx)
 	{
 		data->has_precision = 1;
 		data->precision = ctx->precision;
+	}
+	else
+	{
+		data->has_precision = 0;
+		data->precision = 6;
 	}
 
 	for (i = 0; i < fc->n_features; i++)

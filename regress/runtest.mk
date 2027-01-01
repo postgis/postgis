@@ -36,5 +36,5 @@ check-regress:
 	fi
 
 check-long:
-	$(PERL) $(top_srcdir)/regress/run_test.pl $(RUNTESTFLAGS) $(TESTS) $(TESTS_SLOW)
+	$(PERL) $(top_srcdir)/regress/run_test.pl $(RUNTESTFLAGS) $(RUNTESTFLAGS_INTERNAL) $(TESTS) $(TESTS_SLOW)
 

@@ -117,12 +117,14 @@ $(OBJS): ../liblwgeom/.libs/liblwgeom.a ../libpgcommon/libpgcommon.a ../postgis_
 # version
 $(SQL_OBJS): ../postgis_config.h ../postgis_revision.h
 
+sfcgal.sql: @top_srcdir@/postgis/common_type_check.sql.in
 
 # Borrow the $libdir substitution from PGXS but customise by running the preprocessor
 # and adding the version number
 # replace @extschema@. with nothing, this is only used as placeholder for extension install
 %.sql: %.sql.in
-	$(SQLPP) -I@top_builddir@/postgis $< | grep -v '^#' | \
+	$(SQLPP) -I@top_builddir@/postgis -I@top_srcdir@/postgis $< > $@.tmp
+	grep -v '^#' $@.tmp | \
 	$(PERL) -lpe "s'MODULE_PATHNAME'\$(MODULEPATH)'g;s'@extschema@\.''g" > $@
 
 sfcgal_upgrade.sql.in: sfcgal.sql ../utils/create_upgrade.pl

@@ -2,6 +2,81 @@ PostGIS 3.3.12dev
 xxxx-xx-xx
 * Bug Fixes and Enhancements *
 
+- GT-1776, GT-1771, [mvt,geobuf,flatgeobuf] Reject named composite types
+         altered mid-aggregate by comparing incoming rows against the copied
+         first-row TupleDesc (reported by Dawid Żak / Software Mansion; fixed
+         by Darafei Praliaskouski)
+- GT-1776, GT-1763, GT-1507, [marc21] Reject non-finite and out-of-range
+         coordinates and locate decimal separators with strchr() in
+         ST_AsMARC21 (reported by Dawid Żak / Software Mansion, Alexey
+         Kondratov / Databricks; fixed by Darafei Praliaskouski)
+- GT-1776, GT-1507, [gml] Guard default-namespace XLink lookups and use
+         snprintf() in ST_GeomFromGML to prevent heap buffer overflows
+         (reported by Dawid Żak / Software Mansion; fixed by Darafei
+         Praliaskouski)
+- GT-1776, GT-1759, [geobuf] Fix uninitialised heap reads and dropped Z
+         coordinates for 4D geometries in ST_AsGeobuf, skip EMPTY multipoint
+         members, and avoid llabs(INT64_MIN) overflow (reported by Dawid Żak /
+         Software Mansion, Mar Dominguez; fixed by Mar Dominguez)
+- GT-1776, GT-1757, Fix uninitialised Z values and over-read in
+         ST_CombineBBox(box2d, geometry) and box3d(box2d) (Mar Dominguez,
+         Darafei Praliaskouski)
+- GT-1776, GT-1758, Zero output and require return-value checks in
+         lwpoint_getPoint*_p() to prevent uninitialised stack reads on EMPTY
+         points; REINDEX expression/partial indexes and refresh stored generated columns using ST_LineLocatePoint or <<->> on empty inputs (Mar Dominguez)
+- GT-1776, GT-1384, [raster] Replace custom quicksort in ST_Quantile with
+         qsort() and a NaN-safe comparator to fix -1 sorting and infinite loops
+         on NaN pixels (reported by Dawid Żak / Software Mansion; fixed by
+         Darafei Praliaskouski)
+- GT-1776, GT-1741, Check single-element ST_Union(geometry[]) GEOS conversion
+         for NULL and clean up failed GEOSPrepare results (reported by Thomas
+         Groeneveld; fixed by Darafei Praliaskouski)
+- GT-1776, GT-1743, [sfcgal,raster,topology] Prevent extension type shadowing
+         by making postgis_sfcgal non-relocatable and validating canonical
+         PostGIS type OIDs on install and upgrade (reported by Ilyes Abbas;
+         Alexey Kondratov / Databricks; fixed by Darafei Praliaskouski)
+- GT-1776, GT-1744, GT-1765, GT-1309, [topology,raster] Validate topology
+         relation kinds and SPI column types before detoasting, resolve
+         geometryOID from postgis_oid(GEOMETRYOID), and schema-qualify PostGIS
+         operators, functions, and casts in topology SPI queries (reported by
+         Ilyes Abbas, Alexey Kondratov / Databricks; fixed by Darafei
+         Praliaskouski)
+- GT-1776, GT-1746, [raster] Fix use-after-free and return type in
+         postgis_noop(raster) (reported by Rafael Scheel, Ilyes Abbas, Mar
+         Dominguez, Alexey Kondratov / Databricks; fixed by Darafei
+         Praliaskouski)
+- GT-1776, GT-1747, Pin search_path to pg_catalog across install, upgrade, and
+         version helpers and qualify o.oprcode operators (reported by Vinicius
+         Akira Imaizumi, adrian1-dot, Sang Nguyễn; fixed by Darafei
+         Praliaskouski)
+- GT-1776, GT-1755, [raster] Close the output GDAL dataset before the source
+         MEM dataset in rt_raster_to_gdal() and validate the driver first
+         (Midhush Karthic / Microsoft, Darafei Praliaskouski)
+- GT-1776, GT-1756, [liblwgeom] Enforce nesting depth limits in GSERIALIZED v1
+         and v2 readers using check_stack_depth() (1000-level standalone
+         fallback) while keeping the 200-level serialization cap (reported by
+         Wujun Wang; fixed by Darafei Praliaskouski)
+- GT-1776, GT-1762, [liblwgeom] Fix buffer overflow in gserialized2_drop_gbox
+         and extended-flags corruption in gserialized2_set_gbox, and reject
+         truncated inputs (Darafei Praliaskouski)
+- GT-1776, GT-1764, [raster,core] Qualify operators and catalog references in
+         raster_columns, raster_overviews, and populate_geometry_columns
+         (reported by Sang Nguyễn; fixed by Darafei Praliaskouski)
+- GT-1776, GT-1766, [raster] Deregister temporary VRT driver after GDALCreate
+         in rt_raster_gdal_warp() (reported by Alexey Kondratov / Databricks;
+         fixed by Darafei Praliaskouski)
+- GT-1776, GT-1723, [topology] Fix edge-lifetime use-after-free in
+         lwt_ChangeEdgeGeom() and lwt_GetFaceByPoint() (Darafei Praliaskouski)
+- GT-1776, GT-942, [mvt] Copy cstring attribute values in ST_AsMVT
+         (Aleksander Alekseev / Tiger Data)
+- GT-1776, GT-866, GT-1108, [raster] Reject file-naming options in
+         postgis.gdal_vsi_options while allowing AWS profile options
+         (Aleksander Alekseev / Tiger Data, Alexey Kondratov / Databricks,
+         Darafei Praliaskouski)
+- GT-1776, GT-1770, [tiger_geocoder] Harden AddToSearchPath and tiger_geocoder
+         search_path updates with pg_catalog.set_config() and qualify NOT IN
+         comparisons (reported by Shuhrat Uraimov, Alexey Kondratov /
+         Databricks; fixed by Darafei Praliaskouski)
 - [address_standardizer] Validate rule integers strictly and avoid duplicate '#'
   unit prefixes (GT-1740, postgis/address_standardizer GH-30,
   Darafei Praliaskouski)

@@ -1,5 +1,5 @@
-# postgis topology extension
+# postgis sfcgal extension
 comment = 'PostGIS SFCGAL functions'
 default_version = '@EXTVERSION@'
-relocatable = true
+relocatable = false
 requires = postgis

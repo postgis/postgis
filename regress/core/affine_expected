@@ -43,3 +43,5 @@ ST_Scale_bbox|BOX(2 0,4 0)
 ST_Scale_bbox|BOX(3 1,4 2)
 ST_RotZ_bbox|BOX(-1 0,0 0)
 ST_RotY_bbox|BOX(-1 0,0 0)
+ERROR:  Scale factor geometry parameter must be a non-empty point
+ST_Scale_empty_origin|POINT(2 6 12)

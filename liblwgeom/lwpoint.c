@@ -39,24 +39,44 @@
 int
 lwpoint_getPoint2d_p(const LWPOINT *point, POINT2D *out)
 {
-	return lwpoint_is_empty(point) ? 0 : getPoint2d_p(point->point, 0, out);
+	if (lwpoint_is_empty(point))
+	{
+		memset(out, 0, sizeof(*out));
+		return 0;
+	}
+	return getPoint2d_p(point->point, 0, out);
 }
 
 /* convenience functions to hide the POINTARRAY */
 int
 lwpoint_getPoint3dz_p(const LWPOINT *point, POINT3DZ *out)
 {
-	return lwpoint_is_empty(point) ? 0 : getPoint3dz_p(point->point,0,out);
+	if (lwpoint_is_empty(point))
+	{
+		memset(out, 0, sizeof(*out));
+		return 0;
+	}
+	return getPoint3dz_p(point->point, 0, out);
 }
 int
 lwpoint_getPoint3dm_p(const LWPOINT *point, POINT3DM *out)
 {
-	return lwpoint_is_empty(point) ? 0 : getPoint3dm_p(point->point,0,out);
+	if (lwpoint_is_empty(point))
+	{
+		memset(out, 0, sizeof(*out));
+		return 0;
+	}
+	return getPoint3dm_p(point->point, 0, out);
 }
 int
 lwpoint_getPoint4d_p(const LWPOINT *point, POINT4D *out)
 {
-	return lwpoint_is_empty(point) ? 0 : getPoint4d_p(point->point,0,out);
+	if (lwpoint_is_empty(point))
+	{
+		memset(out, 0, sizeof(*out));
+		return 0;
+	}
+	return getPoint4d_p(point->point, 0, out);
 }
 
 double

@@ -179,9 +179,10 @@ RASTER_noop(PG_FUNCTION_ARGS)
 	}
 	result = rt_raster_serialize(raster);
 	rt_raster_destroy(raster);
-	if (result == NULL)
+	PG_FREE_IF_COPY(pgraster, 0);
+	if (!result)
 		PG_RETURN_NULL();
 
-	SET_VARSIZE(result, raster->size);
+	SET_VARSIZE(result, result->size);
 	PG_RETURN_POINTER(result);
 }

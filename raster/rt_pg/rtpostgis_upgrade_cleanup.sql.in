@@ -339,39 +339,32 @@ DROP TYPE IF EXISTS geomvalxy;
 
 -- raster_columns and raster_overviews tables are deprecated
 SELECT _postgis_retire_upgrade_function(pg_catalog.to_regprocedure('_rename_raster_tables()'));
-CREATE OR REPLACE FUNCTION _rename_raster_tables()
+CREATE OR REPLACE FUNCTION _rename_raster_tables(target_schema name)
 	RETURNS void AS $$
 	DECLARE
-		cnt int;
+		tbl text;
 	BEGIN
-		SELECT count(*) INTO cnt
-		FROM pg_class c
-		JOIN pg_namespace n
-			ON c.relnamespace = n.oid
-		WHERE c.relname = 'raster_columns'
-			AND c.relkind = 'r'::char
-			AND NOT pg_is_other_temp_schema(c.relnamespace);
-
-		IF cnt > 0 THEN
-			EXECUTE 'ALTER TABLE raster_columns RENAME TO deprecated_raster_columns';
-		END IF;
-
-		SELECT count(*) INTO cnt
-		FROM pg_class c
-		JOIN pg_namespace n
-			ON c.relnamespace = n.oid
-		WHERE c.relname = 'raster_overviews'
-			AND c.relkind = 'r'::char
-			AND NOT pg_is_other_temp_schema(c.relnamespace);
-
-		IF cnt > 0 THEN
-			EXECUTE 'ALTER TABLE raster_overviews RENAME TO deprecated_raster_overviews';
-		END IF;
-
+		FOREACH tbl IN ARRAY ARRAY['raster_columns', 'raster_overviews']
+		LOOP
+			IF EXISTS (
+				SELECT 1
+				FROM pg_catalog.pg_class c
+				JOIN pg_catalog.pg_namespace n
+					ON c.relnamespace = n.oid
+				WHERE n.nspname = target_schema
+					AND c.relname = tbl
+					AND c.relkind = 'r'
+			) THEN
+				EXECUTE format(
+					'ALTER TABLE %I.%I RENAME TO %I',
+					target_schema, tbl, 'deprecated_' || tbl
+				);
+			END IF;
+		END LOOP;
 	END;
-	$$ LANGUAGE 'plpgsql' VOLATILE;
-SELECT _rename_raster_tables();
-DROP FUNCTION _rename_raster_tables();
+	$$ LANGUAGE 'plpgsql' VOLATILE SET search_path = pg_catalog;
+SELECT _rename_raster_tables(pg_catalog.current_schema());
+DROP FUNCTION _rename_raster_tables(name);
 
 -- inserted new column into view
 DROP VIEW IF EXISTS raster_columns;
@@ -394,28 +387,30 @@ SELECT _postgis_retire_upgrade_function(pg_catalog.to_regprocedure('DropRasterCo
 SELECT _postgis_retire_upgrade_function(pg_catalog.to_regprocedure('DropRasterConstraints(name, name, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean)'));
 
 -- function parameters renamed
-CREATE OR REPLACE FUNCTION _drop_st_samealignment()
+CREATE OR REPLACE FUNCTION _drop_st_samealignment(target_schema name)
 	RETURNS void AS $$
-	DECLARE
-		cnt int;
 	BEGIN
-		SELECT count(*) INTO cnt
-		FROM pg_proc
-		WHERE lower(proname) = 'st_samealignment'
-			AND pronargs = 2
-			AND (
-				proargnames = '{rasta,rastb}'::text[] OR
-				proargnames = '{rastA,rastB}'::text[]
-			);
-
-		IF cnt > 0 THEN
+		IF EXISTS (
+			SELECT 1
+			FROM pg_catalog.pg_proc
+			WHERE oid = pg_catalog.to_regprocedure(
+				pg_catalog.format('%I.st_samealignment(%I.raster, %I.raster)', target_schema, target_schema, target_schema)
+			)::pg_catalog.oid
+				AND (
+					proargnames = '{rasta,rastb}'::text[] OR
+					proargnames = '{rastA,rastB}'::text[]
+				)
+		) THEN
 			RAISE NOTICE 'Dropping ST_SameAlignment(raster, raster) due to parameter name changes.  Unfortunately, this is a DROP ... CASCADE as the alignment raster constraint uses ST_SameAlignment(raster, raster).  You will need to reapply AddRasterConstraint(''SCHEMA'', ''TABLE'', ''COLUMN'', ''alignment'') to any raster column that requires this constraint.';
-			DROP FUNCTION IF EXISTS st_samealignment(raster, raster) CASCADE;
+			EXECUTE pg_catalog.format(
+				'DROP FUNCTION IF EXISTS %I.st_samealignment(%I.raster, %I.raster) CASCADE',
+				target_schema, target_schema, target_schema
+			);
 		END IF;
 	END;
-	$$ LANGUAGE 'plpgsql' VOLATILE;
-SELECT _drop_st_samealignment();
-DROP FUNCTION _drop_st_samealignment();
+	$$ LANGUAGE 'plpgsql' VOLATILE SET search_path = pg_catalog;
+SELECT _drop_st_samealignment(pg_catalog.current_schema());
+DROP FUNCTION _drop_st_samealignment(name);
 
 
 -- functions have changed dramatically
@@ -549,10 +544,10 @@ DECLARE
 	cnt bigint;
 BEGIN
 	SELECT
-		count(*)
+		pg_catalog.count(*)
 	INTO cnt
-	FROM pg_proc f
-	JOIN pg_type t
+	FROM pg_catalog.pg_proc f
+	JOIN pg_catalog.pg_type t
 		ON f.prorettype = t.oid
 	WHERE pg_catalog.lower(f.proname) = '_raster_constraint_nodata_values'
 		AND f.pronargs = 1
@@ -568,3 +563,88 @@ $$;
 -- 2.5.0 signature changed
 SELECT _postgis_retire_upgrade_function(pg_catalog.to_regprocedure('st_bandmetadata(raster, int[])'));
 SELECT _postgis_retire_upgrade_function(pg_catalog.to_regprocedure('st_bandmetadata(raster, int)'));
+
+-- 3.3.12 postgis_noop(raster) return type fixed from geometry to raster
+DO $postgis_upgrade$
+DECLARE
+	raster_oid pg_catalog.oid;
+	noop_oid pg_catalog.oid;
+	noop_sig text;
+	owning_extension pg_catalog.name;
+BEGIN
+	SELECT t.oid
+	INTO raster_oid
+	FROM pg_catalog.pg_type t
+	JOIN pg_catalog.pg_proc i ON i.oid OPERATOR(pg_catalog.=) t.typinput
+	JOIN pg_catalog.pg_language l ON l.oid OPERATOR(pg_catalog.=) i.prolang
+	JOIN pg_catalog.pg_depend d
+	  ON d.classid OPERATOR(pg_catalog.=) 'pg_catalog.pg_type'::pg_catalog.regclass::pg_catalog.oid
+	 AND d.objid OPERATOR(pg_catalog.=) t.oid
+	 AND d.deptype OPERATOR(pg_catalog.=) 'e'
+	 AND d.refclassid OPERATOR(pg_catalog.=) 'pg_catalog.pg_extension'::pg_catalog.regclass::pg_catalog.oid
+	JOIN pg_catalog.pg_extension e
+	  ON e.oid OPERATOR(pg_catalog.=) d.refobjid
+	 AND (e.extname OPERATOR(pg_catalog.=) 'postgis_raster' OR e.extname OPERATOR(pg_catalog.=) 'postgis')
+	WHERE t.typname OPERATOR(pg_catalog.=) 'raster'
+	  AND t.typtype OPERATOR(pg_catalog.=) 'b'
+	  AND l.lanname OPERATOR(pg_catalog.=) 'c'
+	  AND i.proname OPERATOR(pg_catalog.=) 'raster_in'
+	ORDER BY (e.extname OPERATOR(pg_catalog.=) 'postgis_raster') DESC, t.oid
+	LIMIT 1;
+
+	IF raster_oid IS NULL THEN
+		-- Unpackaged fallback: accept only the current installation schema.
+		SELECT t.oid
+		INTO raster_oid
+		FROM pg_catalog.pg_type t
+		JOIN pg_catalog.pg_proc i ON i.oid OPERATOR(pg_catalog.=) t.typinput
+		JOIN pg_catalog.pg_language l ON l.oid OPERATOR(pg_catalog.=) i.prolang
+		JOIN pg_catalog.pg_namespace n ON n.oid OPERATOR(pg_catalog.=) t.typnamespace
+		WHERE n.nspname OPERATOR(pg_catalog.=) pg_catalog.current_schema()
+		  AND t.typname OPERATOR(pg_catalog.=) 'raster'
+		  AND t.typtype OPERATOR(pg_catalog.=) 'b'
+		  AND l.lanname OPERATOR(pg_catalog.=) 'c'
+		  AND i.proname OPERATOR(pg_catalog.=) 'raster_in'
+		ORDER BY t.oid
+		LIMIT 1;
+	END IF;
+
+	IF raster_oid IS NULL THEN
+		RETURN;
+	END IF;
+
+	SELECT p.oid,
+	       pg_catalog.format('%I.%I(%I.%I)', pn.nspname, p.proname, tn.nspname, rt.typname)
+	INTO noop_oid, noop_sig
+	FROM pg_catalog.pg_proc p
+	JOIN pg_catalog.pg_namespace pn ON pn.oid OPERATOR(pg_catalog.=) p.pronamespace
+	JOIN pg_catalog.pg_type rt ON rt.oid OPERATOR(pg_catalog.=) raster_oid
+	JOIN pg_catalog.pg_namespace tn ON tn.oid OPERATOR(pg_catalog.=) rt.typnamespace
+	WHERE p.pronamespace OPERATOR(pg_catalog.=) rt.typnamespace
+	  AND p.proname OPERATOR(pg_catalog.=) 'postgis_noop'
+	  AND p.pronargs OPERATOR(pg_catalog.=) 1
+	  AND p.proargtypes[0] OPERATOR(pg_catalog.=) raster_oid
+	  AND p.prorettype OPERATOR(pg_catalog.<>) raster_oid;
+
+	IF noop_oid IS NOT NULL THEN
+		SELECT e.extname
+		INTO owning_extension
+		FROM pg_catalog.pg_depend d
+		JOIN pg_catalog.pg_extension e ON e.oid OPERATOR(pg_catalog.=) d.refobjid
+		WHERE d.classid OPERATOR(pg_catalog.=) 'pg_catalog.pg_proc'::pg_catalog.regclass::pg_catalog.oid
+		  AND d.objid OPERATOR(pg_catalog.=) noop_oid
+		  AND d.refclassid OPERATOR(pg_catalog.=) 'pg_catalog.pg_extension'::pg_catalog.regclass::pg_catalog.oid
+		  AND d.deptype OPERATOR(pg_catalog.=) 'e';
+
+		BEGIN
+			IF owning_extension IS NOT NULL THEN
+				EXECUTE pg_catalog.format('ALTER EXTENSION %I DROP FUNCTION %s', owning_extension, noop_sig);
+			END IF;
+			EXECUTE pg_catalog.format('DROP FUNCTION %s', noop_sig);
+		EXCEPTION WHEN dependent_objects_still_exist THEN
+			RAISE EXCEPTION
+				'Cannot upgrade postgis_noop(raster) return type from geometry to raster because dependent objects still reference it; drop or recreate those objects and retry the upgrade';
+		END;
+	END IF;
+END
+$postgis_upgrade$;

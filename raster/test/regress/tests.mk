@@ -16,6 +16,7 @@ INTERRUPTTESTS=@INTERRUPTTESTS@
 override RUNTESTFLAGS := $(RUNTESTFLAGS) --raster
 
 override RUNTESTFLAGS_INTERNAL := \
+  --after-create-db-script $(top_srcdir)/raster/test/regress/hooks/hook-before-create-raster.sql \
   --before-upgrade-script $(top_srcdir)/raster/test/regress/hooks/hook-before-upgrade-raster.sql \
   $(RUNTESTFLAGS_INTERNAL) \
   --after-upgrade-script $(top_srcdir)/raster/test/regress/hooks/hook-after-upgrade-raster.sql
@@ -34,7 +35,8 @@ endif
 
 RASTER_TEST_METADATA = \
 	$(top_srcdir)/raster/test/regress/check_raster_columns \
-	$(top_srcdir)/raster/test/regress/check_raster_overviews
+	$(top_srcdir)/raster/test/regress/check_raster_overviews \
+	$(top_srcdir)/raster/test/regress/security_raster_columns
 
 RASTER_TEST_IO = \
 	$(top_srcdir)/raster/test/regress/rt_io

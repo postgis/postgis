@@ -148,7 +148,8 @@ TESTS += \
 	$(top_srcdir)/regress/core/oriented_envelope \
 	$(top_srcdir)/regress/core/point_coordinates \
 	$(top_srcdir)/regress/core/out_geojson \
-  $(top_srcdir)/regress/core/wrapx
+  $(top_srcdir)/regress/core/wrapx \
+	$(top_srcdir)/regress/core/security_search_path
 
 # Slow slow tests
 TESTS_SLOW = \
