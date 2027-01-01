@@ -8306,7 +8306,12 @@ TopoGeo_AddLinestring_common(PG_FUNCTION_ARGS, bool topology_record, bool allow_
 
 		if (!topogeo_addlinestring_run(
 			fcinfo, newcontext, NULL, topology_record, allow_snap_edges, allow_automatic, &elems, &nelems))
+		{
+			/* Drop the multi-call state, or the next row of the same
+			 * query would take the per-call path without a user_fctx */
+			end_MultiFuncCall(fcinfo, funcctx);
 			PG_RETURN_NULL();
+		}
 
 		oldcontext = MemoryContextSwitchTo(newcontext);
 		state = lwalloc(sizeof(FACEEDGESSTATE));
