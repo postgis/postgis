@@ -36,48 +36,29 @@
  * Convenience functions to hide the POINTARRAY
  * TODO: obsolete this
  */
+static int
+lwpoint_empty_zero(const LWPOINT *point, void *out, size_t size)
+{
+	if (!lwpoint_is_empty(point))
+		return LW_FALSE;
+	memset(out, 0, size);
+	return LW_TRUE;
+}
+
 int
 lwpoint_getPoint2d_p(const LWPOINT *point, POINT2D *out)
-{
-	if (lwpoint_is_empty(point))
-	{
-		memset(out, 0, sizeof(*out));
-		return 0;
-	}
-	return getPoint2d_p(point->point, 0, out);
-}
+{ return lwpoint_empty_zero(point, out, sizeof(*out)) ? 0 : getPoint2d_p(point->point, 0, out); }
 
 /* convenience functions to hide the POINTARRAY */
 int
 lwpoint_getPoint3dz_p(const LWPOINT *point, POINT3DZ *out)
-{
-	if (lwpoint_is_empty(point))
-	{
-		memset(out, 0, sizeof(*out));
-		return 0;
-	}
-	return getPoint3dz_p(point->point, 0, out);
-}
+{ return lwpoint_empty_zero(point, out, sizeof(*out)) ? 0 : getPoint3dz_p(point->point, 0, out); }
 int
 lwpoint_getPoint3dm_p(const LWPOINT *point, POINT3DM *out)
-{
-	if (lwpoint_is_empty(point))
-	{
-		memset(out, 0, sizeof(*out));
-		return 0;
-	}
-	return getPoint3dm_p(point->point, 0, out);
-}
+{ return lwpoint_empty_zero(point, out, sizeof(*out)) ? 0 : getPoint3dm_p(point->point, 0, out); }
 int
 lwpoint_getPoint4d_p(const LWPOINT *point, POINT4D *out)
-{
-	if (lwpoint_is_empty(point))
-	{
-		memset(out, 0, sizeof(*out));
-		return 0;
-	}
-	return getPoint4d_p(point->point, 0, out);
-}
+{ return lwpoint_empty_zero(point, out, sizeof(*out)) ? 0 : getPoint4d_p(point->point, 0, out); }
 
 double
 lwpoint_get_x(const LWPOINT *point)

@@ -1180,6 +1180,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Security *
 
+ - GT-1758, [liblwgeom,core] Zero output and require return-value checks in
+          lwpoint_getPoint*_p() to prevent uninitialised stack reads on EMPTY
+          points in ST_Scale, <<->>, ST_LineLocatePoint, ST_LocateBetween, and
+          ST_LocateBetweenElevations (Mar Dominguez, Darafei Praliaskouski)
  - GT-1759, [geobuf] Fix uninitialised heap reads and dropped Z coordinates for 4D
           geometries in ST_AsGeobuf, skip EMPTY multipoint members, and avoid
           llabs(INT64_MIN) overflow (Mar Dominguez)

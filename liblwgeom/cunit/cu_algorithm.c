@@ -1587,7 +1587,7 @@ do_median_test(char *input, char *expected, int fail_if_not_converged, int iter_
 		if (!lwgeom_is_empty((LWGEOM *)expected_result))
 			CU_ASSERT_TRUE(lwpoint_getPoint4d_p(expected_result, &expected_pt));
 	}
-	if (result != NULL && !lwgeom_is_empty((LWGEOM *)result))
+	if (result && !lwgeom_is_empty((LWGEOM *)result))
 	{
 		CU_ASSERT_TRUE(lwpoint_getPoint4d_p(result, &actual_pt));
 	}
