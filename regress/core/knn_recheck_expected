@@ -120,3 +120,4 @@ clamped|t
 #6026|4
 distance_nd_empty_lhs|t
 distance_nd_empty_rhs|t
+knn_empty_nd_indexed_empty|t

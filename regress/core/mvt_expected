@@ -233,3 +233,5 @@ ERROR:  ST_FromMVT: bounds must be a non-empty geometry with positive width and 
 ERROR:  ST_TileEnvelope: Invalid tile zoom value, -1
 ERROR:  ST_TileEnvelope: Invalid tile x value, 4
 ERROR:  ST_FromMVT: invalid vector tile
+mvt_missing_default|t
+mvt_missing_default_compat_eq|t|t

@@ -29,6 +29,7 @@
 #include "utils/lsyscache.h"
 #include "utils/memutils.h"
 #include "utils/syscache.h"
+#include "utils/typcache.h"
 
 #include "liblwgeom.h"
 
@@ -184,7 +185,7 @@ postgis_free_if_copy_p(void *ptrsrc, Datum ptrori)
 }
 
 /**
- * Compare an incoming row's descriptor against the cached TupleDesc pinned
+ * Compare an incoming row's descriptor against the copied TupleDesc saved
  * from the first row of an aggregate.
  *
  * A record Datum carries a (typeid, typmod) pair that identifies its row type,
@@ -193,10 +194,9 @@ postgis_free_if_copy_p(void *ptrsrc, Datum ptrori)
  * it also takes atttypmod and attcollation into account, neither of which says
  * anything about how the tuple is laid out or read.  Conversely, a named
  * composite type keeps its (typeid, typmod) across ALTER TYPE, so callers must
- * compare against the pinned TupleDesc rather than re-looking up the first
+ * compare against the copied TupleDesc rather than re-looking up the first
  * row's (typeid, typmod).
  */
-bool pg_rowtype_layout_matches(TupleDesc expected, HeapTupleHeader row);
 
 /**
  * Utility method to call the serialization and then set the
@@ -295,6 +295,17 @@ void lwpgnotice(const char *fmt, ...) __attribute((format(printf, 1, 2)));
 void lwpgwarning(const char *fmt, ...) __attribute((format(printf, 1, 2)));
 
 int pgis_compare_doubles(const void *a, const void *b);
+
+typedef struct PostGISRowTypeLayout
+{
+	TupleDesc tupdesc;
+	Oid typeid;
+	int32 typmod;
+	uint64 tupdesc_id;
+} PostGISRowTypeLayout;
+
+void pg_rowtype_layout_init(PostGISRowTypeLayout *layout, HeapTupleHeader row);
+bool pg_rowtype_layout_matches(const PostGISRowTypeLayout *expected, HeapTupleHeader row);
 
 Datum CallerFInfoFunctionCall3(PGFunction func, FmgrInfo *flinfo, Oid collation, Datum arg1, Datum arg2, Datum arg3);
 

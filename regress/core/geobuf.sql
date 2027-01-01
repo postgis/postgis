@@ -177,3 +177,31 @@ FROM (SELECT 'MULTIPOINT ((1 2), (1 2))'::geometry AS geom) AS q;
 -- The most negative int8 property value must not overflow while taking its magnitude.
 SELECT 'int8_min_property', encode(ST_AsGeobuf(q, 'geom'), 'hex')
 FROM (SELECT 'POINT (1 2)'::geometry AS geom, (-9223372036854775807 - 1)::int8 AS v) AS q;
+
+-- Cumulative window aggregation must retain the first-row layout and reset precision.
+SELECT 'window_ok', count(*)
+FROM (
+	SELECT ST_AsGeobuf(q, 'geom') OVER (ORDER BY q.id) AS buf
+	FROM (VALUES (1, 'POINT(0 0)'::geometry, 'a'), (2, 'POINT(1 1)'::geometry, 'b')) AS q(id, geom, label)
+) w
+WHERE buf IS NOT NULL;
+
+SELECT 'window_flip', count(buf)
+FROM (
+	SELECT ST_AsGeobuf(CASE WHEN i = 1 THEN ROW('POINT(0 0)'::geometry, 1) ELSE ROW('POINT(1 1)'::geometry, 'x'::text) END) OVER (ORDER BY i) AS buf
+	FROM generate_series(1, 2) i
+) w;
+
+SELECT 'geobuf_precision_window_eq',
+       (SELECT buf FROM (
+           SELECT q.id, ST_AsGeobuf(q, 'geom') OVER (ORDER BY q.id) AS buf
+           FROM (VALUES
+               (1, 'POINT ZM (1.1 2.22 3.333 4)'::geometry),
+               (2, 'POINT ZM (1.111111 2.222222 3.333333 4)'::geometry)
+           ) AS q(id, geom)
+       ) w WHERE id = 2)
+       = (SELECT ST_AsGeobuf(q, 'geom')
+          FROM (VALUES
+              (1, 'POINT ZM (1.1 2.22 3.333 4)'::geometry),
+              (2, 'POINT ZM (1.111111 2.222222 3.333333 4)'::geometry)
+          ) AS q(id, geom));

@@ -472,3 +472,25 @@ SELECT 'FG6', value FROM ST_FromFlatGeobuf(NULL::fgb_datetime_timestamp, (
 ));
 DROP TABLE fgb_datetime_date, fgb_datetime_time, fgb_datetime_timestamp;
 RESET TIME ZONE;
+
+-- Cumulative window aggregation must retain the first-row layout and prior buffers.
+SELECT 'fgb_window_ok', count(*)
+FROM (
+	SELECT ST_AsFlatGeobuf(q, false, 'geom') OVER (ORDER BY q.id) AS buf
+	FROM (VALUES (1, 'POINT(0 0)'::geometry, 'a'), (2, 'POINT(1 1)'::geometry, 'b')) AS q(id, geom, label)
+) w
+WHERE buf IS NOT NULL;
+
+SELECT 'fgb_window_flip', count(buf)
+FROM (
+	SELECT ST_AsFlatGeobuf(CASE WHEN i = 1 THEN ROW('POINT(0 0)'::geometry, 1) ELSE ROW('POINT(1 1)'::geometry, 'x'::text) END, false, 'f1') OVER (ORDER BY i) AS buf
+	FROM generate_series(1, 2) i
+) w;
+
+SELECT 'fgb_indexed_window_eq',
+       (SELECT buf FROM (
+           SELECT q.id, ST_AsFlatGeobuf(q, true, 'geom') OVER (ORDER BY q.id) AS buf
+           FROM (VALUES (1, 'POINT(0 0)'::geometry, 'a'), (2, 'POINT(1 1)'::geometry, 'b')) AS q(id, geom, label)
+       ) w WHERE id = 2)
+       = (SELECT ST_AsFlatGeobuf(q, true, 'geom')
+          FROM (VALUES (1, 'POINT(0 0)'::geometry, 'a'), (2, 'POINT(1 1)'::geometry, 'b')) AS q(id, geom, label));

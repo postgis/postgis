@@ -47,7 +47,7 @@ typedef struct flatgeobuf_agg_ctx {
 	flatgeobuf_ctx *ctx;
 	const char *geom_name;
 	uint32_t geom_index;
-	TupleDesc tupdesc;
+	PostGISRowTypeLayout layout;
 	HeapTupleHeader row;
 } flatgeobuf_agg_ctx;
 

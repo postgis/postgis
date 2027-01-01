@@ -419,7 +419,7 @@ ST_MaximumInscribedCircle(PG_FUNCTION_ARGS)
 		PG_RETURN_NULL();
 	}
 
-	return geos_circle_to_datum(fcinfo, gcircle, srid, is3d, "GEOSMaximumInscribedCircle");
+	return geos_circle_to_datum(fcinfo, gcircle, srid, is3d, funcname);
 }
 
 /* ST_LargestEmptyCircle(geom, boundary, tolerance) */

@@ -86,27 +86,36 @@ is_format_valid(const char *format)
 static int
 corner_to_subfield_sb(stringbuffer_t *sb, double decimal_degrees, const char *format, char subfield)
 {
+	char cardinal_direction = '\0';
+	char decimal_separator = '.';
+	int degrees;
+	double minutes;
+	double seconds;
+	int has_cardinal_direction = 0;
+	int num_decimals = 0;
+	size_t format_len;
+	char stack_buf[64];
+	size_t alloc_size;
+	char *res;
+	size_t buffer_size;
+	const char *sep;
+	size_t sep_off = 0;
+	int printed;
+
 	if (!isfinite(decimal_degrees) || fabs(decimal_degrees) > 360.0)
 	{
 		lwerror("MARC21 coordinate out of range: %g", decimal_degrees);
 		return LW_FAILURE;
 	}
 
-	char cardinal_direction = '\0';
-	char decimal_separator = '.';
-	int degrees = (int)decimal_degrees;
-	double minutes = fabs((decimal_degrees - degrees) * 60.0);
-	double seconds = fabs((minutes - (int)minutes) * 60.0);
-	int has_cardinal_direction = 0;
-	int num_decimals = 0;
-	size_t format_len = strlen(format);
-	char stack_buf[64];
-	size_t alloc_size = format_len + 2;
-	char *res = alloc_size <= sizeof(stack_buf) ? stack_buf : lwalloc(alloc_size);
-	size_t buffer_size = format_len + 1;
-	const char *sep = strpbrk(format, ".,");
-	size_t sep_off = 0;
-	int printed;
+	degrees = (int)decimal_degrees;
+	minutes = fabs((decimal_degrees - degrees) * 60.0);
+	seconds = fabs((minutes - (int)minutes) * 60.0);
+	format_len = strlen(format);
+	alloc_size = format_len + 2;
+	res = alloc_size <= sizeof(stack_buf) ? stack_buf : lwalloc(alloc_size);
+	buffer_size = format_len + 1;
+	sep = strpbrk(format, ".,");
 
 	if (degrees < 0)
 		buffer_size++;

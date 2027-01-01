@@ -63,21 +63,25 @@ test_marc21_out(void)
 	ASSERT_STRING_EQUAL(cu_error_msg, "lwgeom_to_marc21: invalid output format: \"badfmt\"");
 	cu_error_msg_reset();
 
-	const double bad_coords[] = {1e307, -361.0, 361.0, INFINITY, -INFINITY, NAN};
-	for (uint32_t i = 0; i < sizeof(bad_coords) / sizeof(bad_coords[0]); i++)
 	{
-		LWGEOM *bad = lwpoint_as_lwgeom(lwpoint_make2d(SRID_UNKNOWN, bad_coords[i], 0.0));
+		const double bad_coords[] = {1e307, -361.0, 361.0, INFINITY, -INFINITY, NAN};
+		LWGEOM *boundary;
+		lwvarlena_t *xml;
+		for (uint32_t i = 0; i < sizeof(bad_coords) / sizeof(bad_coords[0]); i++)
+		{
+			LWGEOM *bad = lwpoint_as_lwgeom(lwpoint_make2d(SRID_UNKNOWN, bad_coords[i], 0.0));
+			cu_error_msg_reset();
+			CU_ASSERT_PTR_NULL(lwgeom_to_marc21(bad, "hdddmmss"));
+			CU_ASSERT_PTR_NOT_NULL(strstr(cu_error_msg, "MARC21 coordinate out of range"));
+			lwgeom_free(bad);
+		}
+		boundary = lwgeom_from_wkt("LINESTRING(-180 -90, 360 90)", LW_PARSER_CHECK_NONE);
+		xml = lwgeom_to_marc21(boundary, "hddd.dd");
+		CU_ASSERT_PTR_NOT_NULL_FATAL(xml);
+		lwfree(xml);
+		lwgeom_free(boundary);
 		cu_error_msg_reset();
-		CU_ASSERT_PTR_NULL(lwgeom_to_marc21(bad, "hdddmmss"));
-		CU_ASSERT_PTR_NOT_NULL(strstr(cu_error_msg, "MARC21 coordinate out of range"));
-		lwgeom_free(bad);
 	}
-	LWGEOM *boundary = lwgeom_from_wkt("LINESTRING(-180 -90, 360 90)", LW_PARSER_CHECK_NONE);
-	lwvarlena_t *xml = lwgeom_to_marc21(boundary, "hddd.dd");
-	CU_ASSERT_PTR_NOT_NULL_FATAL(xml);
-	lwfree(xml);
-	lwgeom_free(boundary);
-	cu_error_msg_reset();
 
 	lwgeom_free(empty);
 	lwgeom_free(pt);

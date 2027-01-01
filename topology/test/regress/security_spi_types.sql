@@ -2,35 +2,35 @@
 -- columns before detoasting SPI values.
 BEGIN;
 CREATE SCHEMA sec_topo_shadow;
-CREATE FUNCTION sec_topo_shadow.bad_overlap(public.geometry, public.geometry)
+CREATE FUNCTION sec_topo_shadow.bad_overlap(geometry, geometry)
 RETURNS boolean LANGUAGE plpgsql AS $$
 BEGIN RAISE EXCEPTION 'shadow && called'; END; $$;
 CREATE OPERATOR sec_topo_shadow.&& (
-	LEFTARG = public.geometry, RIGHTARG = public.geometry, PROCEDURE = sec_topo_shadow.bad_overlap
+	LEFTARG = geometry, RIGHTARG = geometry, PROCEDURE = sec_topo_shadow.bad_overlap
 );
-CREATE FUNCTION sec_topo_shadow.bad_knn(public.geometry, public.geometry)
+CREATE FUNCTION sec_topo_shadow.bad_knn(geometry, geometry)
 RETURNS double precision LANGUAGE plpgsql AS $$
 BEGIN RAISE EXCEPTION 'shadow <-> called'; END; $$;
 CREATE OPERATOR sec_topo_shadow.<-> (
-	LEFTARG = public.geometry, RIGHTARG = public.geometry, PROCEDURE = sec_topo_shadow.bad_knn
+	LEFTARG = geometry, RIGHTARG = geometry, PROCEDURE = sec_topo_shadow.bad_knn
 );
-CREATE FUNCTION sec_topo_shadow.ST_BoundingDiagonal(public.geometry, boolean DEFAULT false)
-RETURNS public.geometry LANGUAGE plpgsql AS $$
+CREATE FUNCTION sec_topo_shadow.ST_BoundingDiagonal(geometry, boolean DEFAULT false)
+RETURNS geometry LANGUAGE plpgsql AS $$
 BEGIN RAISE EXCEPTION 'shadow ST_BoundingDiagonal called'; END; $$;
-CREATE FUNCTION sec_topo_shadow.ST_Collect(public.geometry)
-RETURNS public.geometry LANGUAGE plpgsql AS $$
+CREATE FUNCTION sec_topo_shadow.ST_Collect(geometry)
+RETURNS geometry LANGUAGE plpgsql AS $$
 BEGIN RAISE EXCEPTION 'shadow ST_Collect called'; END; $$;
-CREATE FUNCTION sec_topo_shadow.ST_Envelope(public.geometry)
-RETURNS public.geometry LANGUAGE plpgsql AS $$
+CREATE FUNCTION sec_topo_shadow.ST_Envelope(geometry)
+RETURNS geometry LANGUAGE plpgsql AS $$
 BEGIN RAISE EXCEPTION 'shadow ST_Envelope called'; END; $$;
 
-SET LOCAL search_path TO sec_topo_shadow, topology, public;
+DO $$ BEGIN PERFORM pg_catalog.set_config('search_path', 'sec_topo_shadow, ' || pg_catalog.current_setting('search_path'), true); END $$;
 SELECT topology.CreateTopology('sec_topo_qual', 4326, 0, false) > 0;
-SELECT topology.TopoGeo_AddLinestring('sec_topo_qual', 'SRID=4326;LINESTRING(0 0, 1 0, 1 1, 0 1, 0 0)'::public.geometry);
-SELECT topology.GetEdgeByPoint('sec_topo_qual', 'SRID=4326;POINT(0.5 0)'::public.geometry, 0.1);
-SELECT topology.GetNodeByPoint('sec_topo_qual', 'SRID=4326;POINT(0 0)'::public.geometry, 0.1);
-SELECT topology.GetFaceByPoint('sec_topo_qual', 'SRID=4326;POINT(0.5 0.5)'::public.geometry, 0.1);
-SELECT topology.GetFaceContainingPoint('sec_topo_qual', 'SRID=4326;POINT(0.5 0.5)'::public.geometry);
+SELECT topology.TopoGeo_AddLinestring('sec_topo_qual', 'SRID=4326;LINESTRING(0 0, 1 0, 1 1, 0 1, 0 0)'::geometry);
+SELECT topology.GetEdgeByPoint('sec_topo_qual', 'SRID=4326;POINT(0.5 0)'::geometry, 0.1);
+SELECT topology.GetNodeByPoint('sec_topo_qual', 'SRID=4326;POINT(0 0)'::geometry, 0.1);
+SELECT topology.GetFaceByPoint('sec_topo_qual', 'SRID=4326;POINT(0.5 0.5)'::geometry, 0.1);
+SELECT topology.GetFaceContainingPoint('sec_topo_qual', 'SRID=4326;POINT(0.5 0.5)'::geometry);
 SET LOCAL client_min_messages TO WARNING;
 SELECT topology.DropTopology('sec_topo_qual');
 ROLLBACK;

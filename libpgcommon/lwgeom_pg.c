@@ -661,38 +661,57 @@ postgis_guc_find_option(const char *name)
  * tuple through a cached descriptor: the number of attributes and, per
  * attribute, its name, its type and its physical placement.
  */
-bool
-pg_rowtype_layout_matches(TupleDesc expected, HeapTupleHeader row)
+void
+pg_rowtype_layout_init(PostGISRowTypeLayout *layout, HeapTupleHeader row)
 {
 	Oid typeid = HeapTupleHeaderGetTypeId(row);
 	int32 typmod = HeapTupleHeaderGetTypMod(row);
-	TupleDesc actual = lookup_rowtype_tupdesc(typeid, typmod);
-	bool matches = true;
+	TupleDesc td = lookup_rowtype_tupdesc(typeid, typmod);
 
-	if (actual == expected)
+	layout->typeid = typeid;
+	layout->typmod = typmod;
+	layout->tupdesc_id = 0;
+	if (typeid != RECORDOID)
 	{
-		ReleaseTupleDesc(actual);
-		return true;
+		TypeCacheEntry *tc = lookup_type_cache(typeid, TYPECACHE_TUPDESC);
+		layout->tupdesc_id = tc->tupDesc_identifier;
 	}
+	/* Copy with constraints/defaults so atthasmissing stays intact with zero pins. */
+	layout->tupdesc = CreateTupleDescCopyConstr(td);
+	ReleaseTupleDesc(td);
+}
+
+bool
+pg_rowtype_layout_matches(const PostGISRowTypeLayout *expected, HeapTupleHeader row)
+{
+	Oid typeid = HeapTupleHeaderGetTypeId(row);
+	int32 typmod = HeapTupleHeaderGetTypMod(row);
+	TupleDesc actual;
+	bool matches = true;
 
 	/*
 	 * A named composite type keeps its (typeid, typmod) across ALTER TYPE,
-	 * while the typcache replaces its TupleDesc pointer on invalidation.
-	 * Rejecting a replaced descriptor catches both a pending schema change
-	 * and a flip-and-flip-back sequence between rows.
+	 * while typcache increments tupDesc_identifier on every invalidation.
+	 * Checking the identifier catches both a pending schema change and a
+	 * flip-and-flip-back sequence between rows, including across cumulative
+	 * window frame finalizations.
 	 */
-	if (typeid != RECORDOID && typeid == expected->tdtypeid && typmod == expected->tdtypmod)
+	if (typeid != RECORDOID && typeid == expected->typeid && typmod == expected->typmod)
 	{
-		ReleaseTupleDesc(actual);
-		return false;
+		TypeCacheEntry *tc = lookup_type_cache(typeid, TYPECACHE_TUPDESC);
+		return tc->tupDesc_identifier == expected->tupdesc_id;
 	}
 
-	if (actual->natts != expected->natts)
+	if (typeid == expected->typeid && typmod == expected->typmod)
+		return true;
+
+	actual = lookup_rowtype_tupdesc(typeid, typmod);
+	if (actual->natts != expected->tupdesc->natts)
 		matches = false;
 
-	for (int i = 0; matches && i < expected->natts; i++)
+	for (int i = 0; matches && i < expected->tupdesc->natts; i++)
 	{
-		Form_pg_attribute att1 = TupleDescAttr(expected, i);
+		Form_pg_attribute att1 = TupleDescAttr(expected->tupdesc, i);
 		Form_pg_attribute att2 = TupleDescAttr(actual, i);
 
 		/* atttypmod and attcollation are deliberately not compared */
