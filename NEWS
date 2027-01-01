@@ -594,6 +594,10 @@ the docs (or explicitly with `make -C regress visual-examples`).
  - GH-894, [raster] Fix Float16 import, mixed nodata warping,
           band replacement cleanup, GDAL credential redaction, and Python
           GDAL compatibility (Darafei Praliaskouski)
+ - GT-868, GH-850, CVE-2026-38174, Quote identifiers when creating tables
+          from FlatGeobuf (reported by MPGODMATCH; fixed by Ariel Mashraki)
+ - GH-851, CVE-2026-38175, [raster] Use read-only SPI execution for
+          user-supplied expressions in ST_MapAlgebraExpr (Ariel Mashraki)
 
 
 PostGIS 3.7.0rc1
