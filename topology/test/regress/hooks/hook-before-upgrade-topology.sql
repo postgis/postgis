@@ -961,11 +961,28 @@ SELECT upgrade_test.assert_upgrade_refusal('upgrade_test_topogeometry_pub');
 DROP PUBLICATION upgrade_test_topogeometry_pub;
 \endif
 
--- Unprivileged owner checks: refuse mixed-owner inheritance trees and verify
--- user CHECK functions run as the table owner (non-superuser) on upgrade.
+-- Unprivileged owner checks: refuse mixed-owner inheritance trees, refuse
+-- missing owner schema USAGE/CREATE privileges, and verify user CHECK
+-- functions run as the table owner (non-superuser) on upgrade.
 DROP ROLE IF EXISTS upgrade_test_unpriv_owner;
 CREATE ROLE upgrade_test_unpriv_owner LOGIN;
 CREATE SCHEMA upgrade_test_unpriv AUTHORIZATION upgrade_test_unpriv_owner;
+
+CREATE SCHEMA upgrade_test_no_usage;
+CREATE TABLE upgrade_test_no_usage.carrier(k integer, tg topology.topogeometry);
+ALTER TABLE upgrade_test_no_usage.carrier OWNER TO upgrade_test_unpriv_owner;
+SELECT upgrade_test.assert_upgrade_refusal(
+	'GRANT USAGE ON SCHEMA upgrade_test_no_usage TO upgrade_test_unpriv_owner');
+DROP SCHEMA upgrade_test_no_usage CASCADE;
+
+CREATE SCHEMA upgrade_test_no_create;
+GRANT USAGE ON SCHEMA upgrade_test_no_create TO upgrade_test_unpriv_owner;
+CREATE TABLE upgrade_test_no_create.carrier(k integer, tg topology.topogeometry);
+CREATE INDEX carrier_tg_id_idx ON upgrade_test_no_create.carrier (id(tg));
+ALTER TABLE upgrade_test_no_create.carrier OWNER TO upgrade_test_unpriv_owner;
+SELECT upgrade_test.assert_upgrade_refusal(
+	'GRANT CREATE ON SCHEMA upgrade_test_no_create TO upgrade_test_unpriv_owner');
+DROP SCHEMA upgrade_test_no_create CASCADE;
 
 CREATE TABLE upgrade_test.mixed_owner_parent(k integer, tg topology.topogeometry);
 GRANT USAGE ON SCHEMA upgrade_test TO upgrade_test_unpriv_owner;
@@ -1049,12 +1066,122 @@ FROM pg_catalog.pg_attrdef AS ad
 WHERE ad.adrelid = 'upgrade_test.volatile_default_carrier'::regclass;
 INSERT INTO upgrade_test.volatile_default_carrier(k) VALUES (1);
 
+-- Revert topology.topoelement / topoelementarray to their pre-3.6 base types
+-- when upgrading from 3.6+, so domain_test and all constraint/index fixtures
+-- exercise the live integer[] -> bigint[] migration.
+DO $revert_domains$
+BEGIN
+	IF EXISTS (
+		SELECT 1 FROM pg_catalog.pg_type
+		WHERE typnamespace = 'topology'::regnamespace
+		  AND typname = 'topoelement'
+		  AND typbasetype = 'bigint[]'::regtype
+	) THEN
+		UPDATE pg_catalog.pg_type
+		SET typbasetype = 'integer[]'::regtype, typndims = 1
+		WHERE typnamespace = 'topology'::regnamespace AND typname = 'topoelement';
+		ALTER DOMAIN topology.topoelement DROP CONSTRAINT IF EXISTS DIMENSIONS;
+		ALTER DOMAIN topology.topoelement DROP CONSTRAINT IF EXISTS type_range;
+		ALTER DOMAIN topology.topoelement DROP CONSTRAINT IF EXISTS lower_dimension;
+		ALTER DOMAIN topology.topoelement ADD CONSTRAINT DIMENSIONS CHECK ( pg_catalog.array_upper(VALUE, 2) IS NULL AND pg_catalog.array_upper(VALUE, 1) = 2 );
+		ALTER DOMAIN topology.topoelement ADD CONSTRAINT type_range CHECK ( VALUE[2] > 0 );
+		ALTER DOMAIN topology.topoelement ADD CONSTRAINT lower_dimension CHECK ( pg_catalog.array_lower(VALUE, 1) = 1 );
+	END IF;
+
+	IF EXISTS (
+		SELECT 1 FROM pg_catalog.pg_type
+		WHERE typnamespace = 'topology'::regnamespace
+		  AND typname = 'topoelementarray'
+		  AND typbasetype = 'bigint[][]'::regtype
+	) THEN
+		UPDATE pg_catalog.pg_type
+		SET typbasetype = 'integer[][]'::regtype, typndims = 2
+		WHERE typnamespace = 'topology'::regnamespace AND typname = 'topoelementarray';
+		ALTER DOMAIN topology.topoelementarray DROP CONSTRAINT IF EXISTS type_range;
+		ALTER DOMAIN topology.topoelementarray ADD CONSTRAINT type_range CHECK ( pg_catalog.array_upper(VALUE, 2) = 2 AND pg_catalog.array_upper(VALUE, 3) IS NULL );
+	END IF;
+END
+$revert_domains$;
+
 -- Create some TopoGeometry domain data
 CREATE TABLE upgrade_test.domain_test(a topology.topoelement, b topology.topoelementarray);
 INSERT INTO upgrade_test.domain_test values (
   '{1,2}'::topology.topoelement,
   '{{2,3}}'::topology.topoelementarray
 );
+
+-- Domain indexes, UNIQUE/PRIMARY KEY/FK constraints, expression index, and
+-- unprivileged-owner UNIQUE table must survive integer[] -> bigint[] rewrite.
+CREATE TABLE upgrade_test.domain_uq_parent(
+  el topology.topoelement NOT NULL UNIQUE,
+  arr topology.topoelementarray NOT NULL UNIQUE,
+  CONSTRAINT domain_uq_composite UNIQUE (el, arr)
+);
+INSERT INTO upgrade_test.domain_uq_parent VALUES
+  ('{1,2}'::topology.topoelement, '{{2,3}}'::topology.topoelementarray),
+  ('{4,5}'::topology.topoelement, '{{6,7}}'::topology.topoelementarray);
+
+CREATE TABLE upgrade_test.domain_fk_child(
+  id integer PRIMARY KEY,
+  parent_el topology.topoelement NOT NULL
+    REFERENCES upgrade_test.domain_uq_parent(el)
+);
+INSERT INTO upgrade_test.domain_fk_child VALUES (1, '{1,2}'::topology.topoelement);
+
+CREATE TABLE upgrade_test.domain_pk_carrier(
+  el topology.topoelement PRIMARY KEY,
+  note text
+);
+INSERT INTO upgrade_test.domain_pk_carrier VALUES
+  ('{10,1}'::topology.topoelement, 'a'),
+  ('{20,2}'::topology.topoelement, 'b');
+CLUSTER upgrade_test.domain_pk_carrier USING domain_pk_carrier_pkey;
+COMMENT ON INDEX upgrade_test.domain_pk_carrier_pkey IS 'domain pk comment';
+
+CREATE TABLE upgrade_test.domain_idx_carrier(
+  el topology.topoelement NOT NULL
+);
+CREATE INDEX domain_idx_el ON upgrade_test.domain_idx_carrier (el);
+CREATE INDEX domain_idx_el_expr ON upgrade_test.domain_idx_carrier ((el[1]));
+INSERT INTO upgrade_test.domain_idx_carrier VALUES
+  ('{1,2}'::topology.topoelement),
+  ('{3,4}'::topology.topoelement);
+
+SET ROLE upgrade_test_unpriv_owner;
+CREATE TABLE upgrade_test_unpriv.domain_uq(
+  el topology.topoelement NOT NULL UNIQUE
+);
+INSERT INTO upgrade_test_unpriv.domain_uq VALUES
+  ('{7,1}'::topology.topoelement),
+  ('{8,2}'::topology.topoelement);
+RESET ROLE;
+
+CREATE TABLE upgrade_test.domain_standalone_uq_parent(
+  el topology.topoelement NOT NULL
+);
+CREATE UNIQUE INDEX domain_standalone_uq_idx
+  ON upgrade_test.domain_standalone_uq_parent (el);
+INSERT INTO upgrade_test.domain_standalone_uq_parent VALUES
+  ('{11,1}'::topology.topoelement),
+  ('{12,2}'::topology.topoelement);
+CREATE TABLE upgrade_test.domain_standalone_fk_child(
+  id integer PRIMARY KEY,
+  parent_el topology.topoelement NOT NULL
+    REFERENCES upgrade_test.domain_standalone_uq_parent(el)
+);
+INSERT INTO upgrade_test.domain_standalone_fk_child VALUES
+  (1, '{11,1}'::topology.topoelement);
+
+CREATE TABLE upgrade_test.domain_part_def(
+  k integer NOT NULL,
+  el topology.topoelement NOT NULL,
+  CONSTRAINT domain_part_def_uq UNIQUE (k, el) WITH (fillfactor=80) DEFERRABLE
+) PARTITION BY RANGE (k);
+CREATE TABLE upgrade_test.domain_part_def_p1
+  PARTITION OF upgrade_test.domain_part_def FOR VALUES FROM (0) TO (10);
+INSERT INTO upgrade_test.domain_part_def VALUES
+  (1, '{21,1}'::topology.topoelement),
+  (2, '{22,2}'::topology.topoelement);
 
 -- Rewriting domain columns during upgrade must not fire table-owned triggers.
 CREATE TABLE upgrade_test.domain_trigger_audit(fired boolean NOT NULL);
