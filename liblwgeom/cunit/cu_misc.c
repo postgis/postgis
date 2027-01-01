@@ -82,6 +82,12 @@ static void test_misc_startpoint(void)
 	CU_ASSERT_EQUAL(p.x, 100);
 	CU_ASSERT_EQUAL(p.y, 200);
 	lwgeom_free(geom);
+
+	geom = lwgeom_from_wkt("MULTIPOINT(EMPTY, (50 60))", LW_PARSER_CHECK_NONE);
+	CU_ASSERT(lwgeom_startpoint(geom, &p) == LW_SUCCESS);
+	CU_ASSERT_EQUAL(p.x, 50);
+	CU_ASSERT_EQUAL(p.y, 60);
+	lwgeom_free(geom);
 }
 
 static void test_misc_count_vertices(void)
