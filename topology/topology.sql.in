@@ -992,7 +992,7 @@ BEGIN
     RAISE EXCEPTION 'Layer % does not exist', layerid;
   END IF;
 
-  query = 'SELECT abs(element_id) as element_id, element_type FROM '
+  query = 'SELECT abs(element_id)::bigint as element_id, element_type FROM '
     || quote_ident(toponame) || '.relation WHERE '
        ' layer_id = ' || layerid
     || ' AND topogeo_id = ' || quote_literal(tgid)
