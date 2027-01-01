@@ -36,3 +36,9 @@ window_ok|2
 ERROR:  geobuf_agg_transfn: all rows must share the same column layout
 geobuf_precision_window_eq|t
 domain_type_dispatch|t
+row_inval_geobuf|t
+ERROR:  geobuf_agg_transfn: all rows must share the same column layout
+row_sp_geobuf|t
+row_sp_geobuf|t
+ERROR:  geobuf_agg_transfn: all rows must share the same column layout
+ERROR:  geobuf_agg_transfn: all rows must share the same column layout

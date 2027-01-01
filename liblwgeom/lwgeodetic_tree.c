@@ -1098,6 +1098,11 @@ lwcollection_calculate_circ_tree(const LWCOLLECTION *lwcol)
 		if (node)
 			nodes[j++] = node;
 	}
+	if (j == 0)
+	{
+		lwfree(nodes);
+		return NULL;
+	}
 	/* Put the trees into a spatially correlated order */
 	circ_nodes_sort(nodes, j);
 	/* Merge the trees pairwise up to a parent node and return */

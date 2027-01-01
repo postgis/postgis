@@ -28,6 +28,19 @@
 #include "lwgeom_log.h"
 #include "measures3d.h"
 
+static inline double
+interp_ord(double a, double b, double t)
+{
+	/* Stay exact on constant ordinates and collisions, and never escape [a, b]. */
+	if (a == b)
+		return a;
+	double d = b - a;
+	double r = isfinite(d) ? a + d * t : (1.0 - t) * a + t * b;
+	if (a < b)
+		return r < a ? a : (r > b ? b : r);
+	return r < b ? b : (r > a ? a : r);
+}
+
 static int
 segment_locate_along(const POINT4D *p1, const POINT4D *p2, double m, double offset, POINT4D *pn)
 {
@@ -53,16 +66,31 @@ segment_locate_along(const POINT4D *p1, const POINT4D *p2, double m, double offs
 		/* If the points are different we split the difference */
 		mprop = 0.5;
 	}
+	else if (m == m1)
+	{
+		*pn = *p1;
+		mprop = -1.0;
+	}
+	else if (m == m2)
+	{
+		*pn = *p2;
+		mprop = -1.0;
+	}
 	else
 	{
 		mprop = (m - m1) / (m2 - m1);
+		if (!isfinite(mprop) || mprop < 0.0 || mprop > 1.0)
+			return LW_FALSE;
 	}
 
-	/* M is in range, new point to be generated. */
-	pn->x = p1->x + (p2->x - p1->x) * mprop;
-	pn->y = p1->y + (p2->y - p1->y) * mprop;
-	pn->z = p1->z + (p2->z - p1->z) * mprop;
-	pn->m = m;
+	if (mprop >= 0.0)
+	{
+		/* Convex combination stays monotonic and exact on constant ordinates. */
+		pn->x = interp_ord(p1->x, p2->x, mprop);
+		pn->y = interp_ord(p1->y, p2->y, mprop);
+		pn->z = interp_ord(p1->z, p2->z, mprop);
+		pn->m = m;
+	}
 
 	/* Offset to the left or right, if necessary. */
 	if (offset != 0.0)
@@ -1091,54 +1119,64 @@ segments_tcpa(POINT4D *p0, const POINT4D *p1, POINT4D *q0, const POINT4D *q1, do
 	dv.z = pv.z - qv.z;
 	/*lwnotice("DV:  %g, %g, %g", dv.x, dv.y, dv.z);*/
 
-	double dv2 = DOT(dv, dv);
-	/*lwnotice("DOT: %g", dv2);*/
-
-	if (dv2 == 0.0)
-	{
-		/* Distance is the same at any time, we pick the earliest */
-		return t0;
-	}
-
 	/* Distance at any given time, with t0 */
 	w0.x = (p0->x - q0->x);
 	w0.y = (p0->y - q0->y);
 	w0.z = (p0->z - q0->z);
 
-	/*lwnotice("W0:  %g, %g, %g", w0.x, w0.y, w0.z);*/
+	double dscale = fmax(fmax(fabs(dv.x), fabs(dv.y)), fabs(dv.z));
+	double wscale = fmax(fmax(fabs(w0.x), fabs(w0.y)), fabs(w0.z));
+	if (dscale == 0.0 || wscale == 0.0)
+		return t0;
 
-	/* Check that at distance dt w0 is distance */
-
-	/* This is the fraction of measure difference */
-	double t = -DOT(w0, dv) / dv2;
+	/* Keep unscaled dot products in the safe magnitude range to avoid extra rounding. */
+	double t;
+	if (dscale >= 1e-150 && dscale < 1e150 && wscale >= 1e-150 && wscale < 1e150)
+	{
+		double dv2 = DOT(dv, dv);
+		if (dv2 == 0.0)
+			return t0;
+		t = -DOT(w0, dv) / dv2;
+	}
+	else if (isfinite(dscale) && isfinite(wscale))
+	{
+		/* Scale by exact powers of two so mantissas and exact orthogonality are preserved. */
+		int dexp = 0, wexp = 0;
+		frexp(dscale, &dexp);
+		frexp(wscale, &wexp);
+		VECTOR3D ds = {ldexp(dv.x, -dexp), ldexp(dv.y, -dexp), ldexp(dv.z, -dexp)};
+		VECTOR3D ws = {ldexp(w0.x, -wexp), ldexp(w0.y, -wexp), ldexp(w0.z, -wexp)};
+		double num = DOT(ws, ds);
+		if (num == 0.0)
+			return t0;
+		t = ldexp(-num / DOT(ds, ds), wexp - dexp);
+	}
+	else
+	{
+		double dv2 = DOT(dv, dv);
+		if (dv2 == 0.0)
+			return t0;
+		t = -DOT(w0, dv) / dv2;
+	}
 	/*lwnotice("CLOSEST TIME (fraction): %g", t);*/
 
-	if (t > 1.0)
+	if (isnan(t) || t <= 0.0)
+		return t0;
+	if (t >= 1.0)
 	{
-		/* Getting closer as we move to the end */
-		/*lwnotice("Converging");*/
-		t = 1;
-	}
-	else if (t < 0.0)
-	{
-		/*lwnotice("Diverging");*/
-		t = 0;
+		*p0 = *p1;
+		*q0 = *q1;
+		return t1;
 	}
 
-	/* Interpolate the actual points now */
-
-	p0->x += pv.x * t;
-	p0->y += pv.y * t;
-	p0->z += pv.z * t;
-
-	q0->x += qv.x * t;
-	q0->y += qv.y * t;
-	q0->z += qv.z * t;
-
-	t = t0 + (t1 - t0) * t;
-	/*lwnotice("CLOSEST TIME (real): %g", t);*/
-
-	return t;
+	/* Interpolate with convex weights while preserving constant ordinates. */
+	p0->x = interp_ord(p0->x, p1->x, t);
+	p0->y = interp_ord(p0->y, p1->y, t);
+	p0->z = interp_ord(p0->z, p1->z, t);
+	q0->x = interp_ord(q0->x, q1->x, t);
+	q0->y = interp_ord(q0->y, q1->y, t);
+	q0->z = interp_ord(q0->z, q1->z, t);
+	return interp_ord(t0, t1, t);
 }
 
 static int
@@ -1285,7 +1323,8 @@ lwgeom_tcpa(const LWGEOM *g1, const LWGEOM *g2, double *mindist)
 	double tmin;
 	int nmvals;
 	double mintime;
-	double mindist2 = FLT_MAX; /* minimum distance, squared */
+	double best_dist = DBL_MAX;
+	double best_dist2 = DBL_MAX;
 
 	if (!lwgeom_cpa_lines(g1, g2, &l1, &l2))
 		return -1;
@@ -1315,7 +1354,7 @@ lwgeom_tcpa(const LWGEOM *g1, const LWGEOM *g2, double *mindist)
 					lwerror("Could not find point with M=%g on second geom", t0);
 					return -1;
 				}
-				*mindist = distance3d_pt_pt((POINT3D *)&p0, (POINT3D *)&p1);
+				*mindist = lw_hypot3d(p1.x - p0.x, p1.y - p0.y, p1.z - p0.z);
 			}
 			lwfree(mvals);
 			return t0;
@@ -1334,7 +1373,6 @@ lwgeom_tcpa(const LWGEOM *g1, const LWGEOM *g2, double *mindist)
 		double t;
 		POINT4D p0, p1, q0, q1;
 		int seg;
-		double dist2;
 
 		// lwnotice("T %g-%g", t0, t1);
 
@@ -1366,10 +1404,19 @@ lwgeom_tcpa(const LWGEOM *g1, const LWGEOM *g2, double *mindist)
 		q0.x, q0.y, q0.z, t);
 		*/
 
-		dist2 = (q0.x - p0.x) * (q0.x - p0.x) + (q0.y - p0.y) * (q0.y - p0.y) + (q0.z - p0.z) * (q0.z - p0.z);
-		if (dist2 < mindist2)
+		double dx = q0.x - p0.x;
+		double dy = q0.y - p0.y;
+		double dz = q0.z - p0.z;
+		double ax = fabs(dx), ay = fabs(dy), az = fabs(dz);
+		double dist2 = (ax < 1e150 && ay < 1e150 && az < 1e150 &&
+				(ax >= 1e-150 || ay >= 1e-150 || az >= 1e-150 || (ax == 0.0 && ay == 0.0 && az == 0.0)))
+				   ? dx * dx + dy * dy + dz * dz
+				   : INFINITY;
+		double dist = isfinite(dist2) ? sqrt(dist2) : lw_hypot3d(dx, dy, dz);
+		if (dist < best_dist || (dist == best_dist && dist2 < best_dist2))
 		{
-			mindist2 = dist2;
+			best_dist = dist;
+			best_dist2 = dist2;
 			mintime = t;
 			// lwnotice("MINTIME: %g", mintime);
 		}
@@ -1383,7 +1430,7 @@ lwgeom_tcpa(const LWGEOM *g1, const LWGEOM *g2, double *mindist)
 
 	if (mindist)
 	{
-		*mindist = sqrt(mindist2);
+		*mindist = best_dist;
 	}
 	/*lwnotice("MINDIST: %g", sqrt(mindist2));*/
 
@@ -1397,7 +1444,7 @@ lwgeom_cpa_within(const LWGEOM *g1, const LWGEOM *g2, double maxdist)
 	int i;
 	double tmin;
 	int nmvals;
-	double maxdist2 = maxdist * maxdist;
+	double maxdist2 = (maxdist == 0.0 || (maxdist >= 1e-150 && maxdist < 1e150)) ? maxdist * maxdist : -1.0;
 	int within = LW_FALSE;
 
 	if (!lwgeom_cpa_lines(g1, g2, &l1, &l2))
@@ -1423,7 +1470,7 @@ lwgeom_cpa_within(const LWGEOM *g1, const LWGEOM *g2, double maxdist)
 			lwnotice("Could not find point with M=%g on second geom", t0);
 			return LW_FALSE;
 		}
-		if (distance3d_pt_pt((POINT3D *)&p0, (POINT3D *)&p1) <= maxdist)
+		if (lw_hypot3d(p1.x - p0.x, p1.y - p0.y, p1.z - p0.z) <= maxdist)
 			within = LW_TRUE;
 		lwfree(mvals);
 		return within;
@@ -1442,7 +1489,6 @@ lwgeom_cpa_within(const LWGEOM *g1, const LWGEOM *g2, double maxdist)
 #endif
 		POINT4D p0, p1, q0, q1;
 		int seg;
-		double dist2;
 
 		// lwnotice("T %g-%g", t0, t1);
 
@@ -1477,10 +1523,19 @@ lwgeom_cpa_within(const LWGEOM *g1, const LWGEOM *g2, double maxdist)
 		q0.x, q0.y, q0.z, t);
 		*/
 
-		dist2 = (q0.x - p0.x) * (q0.x - p0.x) + (q0.y - p0.y) * (q0.y - p0.y) + (q0.z - p0.z) * (q0.z - p0.z);
-		if (dist2 <= maxdist2)
+		double dx = q0.x - p0.x;
+		double dy = q0.y - p0.y;
+		double dz = q0.z - p0.z;
+		double ax = fabs(dx), ay = fabs(dy), az = fabs(dz);
+		int hit;
+		if (maxdist2 >= 0.0 && ax < 1e150 && ay < 1e150 && az < 1e150 &&
+		    (ax >= 1e-150 || ay >= 1e-150 || az >= 1e-150 || (ax == 0.0 && ay == 0.0 && az == 0.0)))
+			hit = (dx * dx + dy * dy + dz * dz <= maxdist2);
+		else
+			hit = (lw_hypot3d(dx, dy, dz) <= maxdist);
+		if (hit)
 		{
-			LWDEBUGF(1, "Within distance %g at time %g, breaking", sqrt(dist2), t);
+			LWDEBUGF(1, "Within distance %g at time %g, breaking", lw_hypot3d(dx, dy, dz), t);
 			within = LW_TRUE;
 			break;
 		}

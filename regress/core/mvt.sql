@@ -900,3 +900,82 @@ DROP TABLE mvt_md_out;
 DROP FUNCTION mvt_md_trg();
 RESET max_parallel_workers_per_gather;
 DROP FUNCTION mvt_md_rec(anyelement);
+
+-- Analyzing a table while its rows are aggregated does not change their layout.
+CREATE TABLE row_inval_mvt AS
+SELECT i AS id, ST_MakePoint(i, i) AS geom FROM generate_series(1, 300) i;
+CREATE FUNCTION row_inval_mvt_analyze(int) RETURNS bool LANGUAGE plpgsql VOLATILE
+AS $$ BEGIN IF $1 = 2 THEN ANALYZE row_inval_mvt; END IF; RETURN true; END $$;
+SELECT 'row_inval_mvt', ST_AsMVT(t) IS NOT NULL
+FROM row_inval_mvt t WHERE row_inval_mvt_analyze(id);
+DROP FUNCTION row_inval_mvt_analyze(int);
+DROP TABLE row_inval_mvt;
+
+-- Flip-and-flip-back on a temp table rowtype must still be rejected.
+CREATE TEMP TABLE row_flip_mvt (geom geometry, n int4);
+CREATE FUNCTION pg_temp.row_flip_mvt_make(i int) RETURNS pg_temp.row_flip_mvt
+LANGUAGE plpgsql VOLATILE AS $$
+DECLARE r record;
+BEGIN
+	IF i = 2 THEN
+		ALTER TABLE pg_temp.row_flip_mvt ALTER COLUMN geom TYPE int8 USING 1;
+		EXECUTE 'SELECT (280267669825::int8, 1::int4)::pg_temp.row_flip_mvt AS v' INTO r;
+		ALTER TABLE pg_temp.row_flip_mvt ALTER COLUMN geom TYPE geometry USING NULL;
+		RETURN r.v;
+	END IF;
+	RETURN ('POINT(0 0)'::geometry, i)::pg_temp.row_flip_mvt;
+END $$;
+SELECT length(ST_AsMVT(pg_temp.row_flip_mvt_make(i)))
+FROM generate_series(1, 2) i;
+DROP FUNCTION pg_temp.row_flip_mvt_make(int);
+DROP TABLE pg_temp.row_flip_mvt;
+
+-- Rolled-back DDL subtransaction restoring pg_attribute identities must still be rejected.
+CREATE TEMP TABLE row_rb_mvt (geom geometry, val int4);
+CREATE FUNCTION pg_temp.row_rb_mvt_make(i int) RETURNS pg_temp.row_rb_mvt
+LANGUAGE plpgsql VOLATILE AS $$
+DECLARE
+	r record;
+BEGIN
+	IF i = 2 THEN
+		BEGIN
+			ALTER TABLE pg_temp.row_rb_mvt ALTER COLUMN val TYPE float4 USING 1.5;
+			EXECUTE 'SELECT (''POINT(0 0)''::geometry, 1.5::float4)::pg_temp.row_rb_mvt AS v' INTO r;
+			RAISE EXCEPTION 'rollback ddl';
+		EXCEPTION WHEN OTHERS THEN
+			NULL;
+		END;
+		RETURN r.v;
+	END IF;
+	RETURN ('POINT(0 0)'::geometry, i)::pg_temp.row_rb_mvt;
+END $$;
+SELECT length(ST_AsMVT(pg_temp.row_rb_mvt_make(i)))
+FROM generate_series(1, 2) i;
+DROP FUNCTION pg_temp.row_rb_mvt_make(int);
+DROP TABLE pg_temp.row_rb_mvt;
+
+-- Mixed named rowtypes with matching (geom, val) and a rolled-back DDL subtransaction must still be rejected.
+CREATE TEMP TABLE row_rb_mix_a_mvt (geom geometry, val int4);
+CREATE TEMP TABLE row_rb_mix_mvt (geom geometry, val int4);
+CREATE FUNCTION pg_temp.row_rb_mix_mvt_make(i int) RETURNS record
+LANGUAGE plpgsql VOLATILE AS $$
+DECLARE
+	r record;
+BEGIN
+	IF i = 2 THEN
+		BEGIN
+			ALTER TABLE pg_temp.row_rb_mix_mvt ALTER COLUMN val TYPE float4 USING 1.5;
+			EXECUTE 'SELECT (''POINT(0 0)''::geometry, 1.5::float4)::pg_temp.row_rb_mix_mvt AS v' INTO r;
+			RAISE EXCEPTION 'rollback ddl';
+		EXCEPTION WHEN OTHERS THEN
+			NULL;
+		END;
+		RETURN r.v;
+	END IF;
+	RETURN ('POINT(0 0)'::geometry, i::int4)::pg_temp.row_rb_mix_a_mvt;
+END $$;
+SELECT length(ST_AsMVT(pg_temp.row_rb_mix_mvt_make(i)))
+FROM generate_series(1, 2) i;
+DROP FUNCTION pg_temp.row_rb_mix_mvt_make(int);
+DROP TABLE row_rb_mix_mvt;
+DROP TABLE row_rb_mix_a_mvt;

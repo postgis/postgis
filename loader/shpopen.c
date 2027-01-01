@@ -2051,6 +2051,20 @@ SHPReadObject( SHPHandle psSHP, int hEntity )
         psSHP->sHooks.Error( str );
         return SHPLIB_NULLPTR;
     }
+    else if (nEntitySize >= 16)
+    {
+	    /* Non-final record with an oversized .shx entry may read into the next
+	     * record header; bound decoding to the validated .shp record extent. */
+	    int nSHPContentLength;
+	    memcpy(&nSHPContentLength, psSHP->pabyRec + 4, 4);
+	    if (!bBigEndian)
+		    SwapWord(4, &(nSHPContentLength));
+	    if (nSHPContentLength >= 0 && nSHPContentLength <= INT_MAX / 2 - 4 &&
+		2 * nSHPContentLength + 8 == nEntitySize - 8)
+	    {
+		    nEntitySize = 2 * nSHPContentLength + 8;
+	    }
+    }
 
     if ( 8 + 4 > nEntitySize )
     {

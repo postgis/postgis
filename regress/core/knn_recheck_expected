@@ -115,3 +115,17 @@ distance_nd_empty_lhs|t
 distance_nd_empty_rhs|t
 knn_empty_nd_indexed_empty|t
 knn_nd_m_indexed|{15,16,17,18,19,20}
+knn_nd_ext_pts|{1,2,3}
+knn_nd_tiny3d|{1,2}
+knn_cpa_edge|{1,2,3}
+knn_cpa_const|1
+nd_pt_huge|t
+nd_mp_huge|t
+nd_mp3d_order|t|t|t|t
+intersects3d_const_z|t|t|t|t
+knn_cpa_const2|1
+cpa_cross_exact|t|t|t
+cpa_ordinary_exact|t|t|t
+cpa_sq_tie|t|t|t
+cpa_cross_extreme|t|t|t|t
+nd_pt_tiny|t
