@@ -82,8 +82,24 @@ static void out_geojson_test_precision(void)
 
 	/* small numbers */
 	do_geojson_test("POINT(1E-300 -2E-200)", "{\"type\":\"Point\",\"coordinates\":[1e-300,-2e-200]}", NULL, 300, 0);
+
+	/* Negative and huge precision are clamped cleanly. */
+	do_geojson_test("POINT(1.111 2.222)", "{\"type\":\"Point\",\"coordinates\":[1,2]}", NULL, -50, 0);
+	do_geojson_test("POINT(1.111 2.222)", "{\"type\":\"Point\",\"coordinates\":[1,2]}", NULL, -1000000, 0);
+	do_geojson_test("POINT(1.111 2.222)", "{\"type\":\"Point\",\"coordinates\":[1.111,2.222]}", NULL, 1000000, 0);
 }
 
+static void
+out_geojson_test_alloc_limit(void)
+{
+	lwvarlena_t *v;
+	CU_ASSERT_EQUAL(lw_size_add_sat(SIZE_MAX - 1, 2), SIZE_MAX);
+	CU_ASSERT_EQUAL(lw_size_mul_sat(SIZE_MAX / 2 + 1, 2), SIZE_MAX);
+	v = lwvarlena_alloc(LW_MAX_ALLOC_SIZE);
+	CU_ASSERT_PTR_NULL(v);
+	ASSERT_STRING_EQUAL(cu_error_msg, "output exceeds the maximum allocation size");
+	cu_error_msg_reset();
+}
 
 static void out_geojson_test_dims(void)
 {
@@ -284,4 +300,5 @@ void out_geojson_suite_setup(void)
 	PG_ADD_TEST(suite, out_geojson_test_srid);
 	PG_ADD_TEST(suite, out_geojson_test_bbox);
 	PG_ADD_TEST(suite, out_geojson_test_geoms);
+	PG_ADD_TEST(suite, out_geojson_test_alloc_limit);
 }
