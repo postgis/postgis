@@ -239,6 +239,10 @@ SET postgis.enable_outdb_rasters = False;
 
                 <programlisting>ALTER DATABASE gisdb SET postgis.enable_outdb_rasters = true;</programlisting>
 
+                <para>Limit the default to a single trusted role rather than enabling it for every role in a database. By default, this requires superuser access.</para>
+
+                <programlisting>ALTER ROLE raster_reader SET postgis.enable_outdb_rasters = true;</programlisting>
+
                 <para>Set the default for the whole database cluster. This requires superuser access.
                     Also note that database, session, and user settings override this.</para>
                 <para>This example writes the setting to postgres.auto.conf.</para>
