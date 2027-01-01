@@ -110,7 +110,7 @@ BEGIN
 	  RAISE DEBUG '% signature was deprecated in %. Please use %', oldname, version, newname;
 	END IF;
 END;
-$$ LANGUAGE 'plpgsql' IMMUTABLE STRICT _COST_MEDIUM;
+$$ LANGUAGE 'plpgsql' IMMUTABLE STRICT SET search_path = pg_catalog _COST_MEDIUM;
 
 -------------------------------------------------------------------
 --  SPHEROID TYPE
@@ -2154,14 +2154,14 @@ BEGIN
 	-- happens to be called 'geometry' is not ours, and probing it below runs
 	-- whatever cast its owner put between that type and this one.
 	SELECT count(DISTINCT c.oid) INTO probed
-	FROM pg_class c,
-		 pg_attribute a,
-		 pg_namespace n
+	FROM pg_catalog.pg_class c,
+		 pg_catalog.pg_attribute a,
+		 pg_catalog.pg_namespace n
 	WHERE c.relkind IN('r','v','f', 'p')
-		AND a.attisdropped = false
-		AND a.atttypid = '@extschema@.geometry'::regtype
-		AND a.attrelid = c.oid
-		AND c.relnamespace = n.oid
+		AND a.atttypid OPERATOR(pg_catalog.=) '@extschema@.geometry'::pg_catalog.regtype::pg_catalog.oid
+		AND NOT a.attisdropped
+		AND a.attrelid OPERATOR(pg_catalog.=) c.oid
+		AND c.relnamespace OPERATOR(pg_catalog.=) n.oid
 		AND n.nspname NOT ILIKE 'pg_temp%' AND c.relname != 'raster_columns' ;
 
 	-- Iterate through all non-dropped geometry columns
@@ -2169,14 +2169,14 @@ BEGIN
 
 	FOR gcs IN
 	SELECT DISTINCT ON (c.oid) c.oid, n.nspname, c.relname
-		FROM pg_class c,
-			 pg_attribute a,
-			 pg_namespace n
+		FROM pg_catalog.pg_class c,
+			 pg_catalog.pg_attribute a,
+			 pg_catalog.pg_namespace n
 		WHERE c.relkind IN( 'r', 'f', 'p')
-		AND a.attisdropped = false
-		AND a.atttypid = '@extschema@.geometry'::regtype
-		AND a.attrelid = c.oid
-		AND c.relnamespace = n.oid
+		AND a.atttypid OPERATOR(pg_catalog.=) '@extschema@.geometry'::pg_catalog.regtype::pg_catalog.oid
+		AND NOT a.attisdropped
+		AND a.attrelid OPERATOR(pg_catalog.=) c.oid
+		AND c.relnamespace OPERATOR(pg_catalog.=) n.oid
 		AND n.nspname NOT ILIKE 'pg_temp%' AND c.relname != 'raster_columns'
 	LOOP
 
@@ -2238,16 +2238,16 @@ BEGIN
 	-- Iterate through all geometry columns in this table
 	FOR gcs IN
 	SELECT n.nspname, c.relname, a.attname, c.relkind
-		FROM pg_class c,
-			 pg_attribute a,
-			 pg_namespace n
+		FROM pg_catalog.pg_class c,
+			 pg_catalog.pg_attribute a,
+			 pg_catalog.pg_namespace n
 		WHERE c.relkind IN('r', 'f', 'p')
-		AND a.attisdropped = false
-		AND a.atttypid = '@extschema@.geometry'::regtype
-		AND a.attrelid = c.oid
-		AND c.relnamespace = n.oid
+		AND a.atttypid OPERATOR(pg_catalog.=) '@extschema@.geometry'::pg_catalog.regtype::pg_catalog.oid
+		AND NOT a.attisdropped
+		AND a.attrelid OPERATOR(pg_catalog.=) c.oid
+		AND c.relnamespace OPERATOR(pg_catalog.=) n.oid
 		AND n.nspname NOT ILIKE 'pg_temp%'
-		AND c.oid = tbl_oid
+		AND c.oid OPERATOR(pg_catalog.=) tbl_oid
 	LOOP
 
 		RAISE DEBUG 'Processing column %.%.%', gcs.nspname, gcs.relname, gcs.attname;
@@ -3143,16 +3143,21 @@ BEGIN
 	-- cannot plant a decoy, while anyone holding CREATE on a schema could
 	-- define postgis_full_version() there and have the unpackaged branch below
 	-- install PostGIS into a schema of their choosing.
-	SELECT t.typnamespace, n.nspname
-	  FROM pg_catalog.pg_type t
-	  JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace
-	  JOIN pg_catalog.pg_proc i ON i.oid = t.typinput
-	  JOIN pg_catalog.pg_language l ON l.oid = i.prolang
-	 WHERE t.typname = 'geometry'
-	   AND t.typtype = 'b'
-	   AND l.lanname = 'c'
-	 ORDER BY pg_catalog.pg_type_is_visible(t.oid) DESC, t.oid
-	 LIMIT 1
+	SELECT n.oid, n.nspname
+	  FROM pg_catalog.pg_namespace n
+	 WHERE n.oid = COALESCE(
+		(SELECT e.extnamespace FROM pg_catalog.pg_extension e
+		  WHERE e.extname = 'postgis'),
+		(SELECT t.typnamespace
+		   FROM pg_catalog.pg_type t
+		   JOIN pg_catalog.pg_proc i ON i.oid = t.typinput
+		   JOIN pg_catalog.pg_language l ON l.oid = i.prolang
+		  WHERE t.typname = 'geometry'
+		    AND t.typtype = 'b'
+		    AND l.lanname = 'c'
+		  ORDER BY t.oid
+		  LIMIT 1)
+	 )
 	  INTO var_nsp, var_schema;
 
 	IF var_schema IS NULL THEN
@@ -3250,7 +3255,7 @@ BEGIN
 
 
 END
-$BODY$ LANGUAGE plpgsql VOLATILE;
+$BODY$ LANGUAGE plpgsql VOLATILE SET search_path = pg_catalog;
 
 -- Changed: 3.0.0
 -- Changed: 3.4.0 to include geos compiled version
@@ -3373,7 +3378,7 @@ BEGIN
 
 	IF  geosver IS NOT NULL THEN
 		fullver = fullver || ' GEOS="' || geosver || '"';
-		IF (pg_catalog.string_to_array(geosver, '.'))[1:2] != (pg_catalog.string_to_array(geosver_compiled, '.'))[1:2]
+		IF (pg_catalog.string_to_array(geosver, '.'))[1:2] OPERATOR(pg_catalog.<>) (pg_catalog.string_to_array(geosver_compiled, '.'))[1:2]
 		THEN
 			fullver = pg_catalog.format('%s (compiled against GEOS %s)', fullver, geosver_compiled);
 		END IF;
@@ -3385,9 +3390,6 @@ BEGIN
 
 	IF  projver IS NOT NULL THEN
 		fullver = fullver || ' PROJ="' || projver || '"';
-																						  
-	  
-																				
 	END IF;
 
 	IF  gdalver IS NOT NULL THEN
@@ -7090,5 +7092,7 @@ CREATE OR REPLACE FUNCTION ST_3DLineInterpolatePoint(geometry, float8)
 										  
 										   
 			  
+
+#include "common_type_check.sql.in"
 
 COMMIT;

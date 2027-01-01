@@ -17,12 +17,15 @@
 
 #include "postgres.h"
 #include "fmgr.h"
+#include "access/htup.h"
+#include "access/tupdesc.h"
 #include "catalog/namespace.h" /* For TypenameGetTypid */
 #include "catalog/pg_type_d.h" /* For TypenameGetTypid */
 #include "utils/geo_decls.h"
 #include "utils/lsyscache.h"
 #include "utils/memutils.h"
 #include "utils/syscache.h"
+#include "utils/typcache.h"
 
 #include "liblwgeom.h"
 
@@ -181,17 +184,18 @@ extern void pg_unparser_errhint(LWGEOM_UNPARSER_RESULT *lwg_unparser_result);
 	}
 
 /**
- * Do two record types describe the same column layout?
+ * Compare an incoming row's descriptor against the copied TupleDesc saved
+ * from the first row of an aggregate.
  *
  * A record Datum carries a (typeid, typmod) pair that identifies its row type,
  * but two different pairs can still describe the very same columns: the typmod
  * of a transient record type is assigned per RowExpr, and the equality behind
  * it also takes atttypmod and attcollation into account, neither of which says
- * anything about how the tuple is laid out or read.  Callers that cache a
- * TupleDesc taken from the first row of a set use this to decide whether a
- * later row may be deformed through it.
+ * anything about how the tuple is laid out or read.  Conversely, a named
+ * composite type keeps its (typeid, typmod) across ALTER TYPE, so callers must
+ * compare against the copied TupleDesc rather than re-looking up the first
+ * row's (typeid, typmod).
  */
-bool pg_rowtype_layout_matches(Oid typeid1, int32 typmod1, Oid typeid2, int32 typmod2);
 
 /**
  * Utility method to call the serialization and then set the
@@ -288,6 +292,17 @@ Datum LWGEOM_dropBBOX(PG_FUNCTION_ARGS);
 void lwpgerror(const char *fmt, ...);
 void lwpgnotice(const char *fmt, ...);
 void lwpgwarning(const char *fmt, ...);
+
+typedef struct PostGISRowTypeLayout
+{
+	TupleDesc tupdesc;
+	Oid typeid;
+	int32 typmod;
+	uint64 tupdesc_id;
+} PostGISRowTypeLayout;
+
+void pg_rowtype_layout_init(PostGISRowTypeLayout *layout, HeapTupleHeader row);
+bool pg_rowtype_layout_matches(const PostGISRowTypeLayout *expected, HeapTupleHeader row);
 
 Datum CallerFInfoFunctionCall3(PGFunction func, FmgrInfo *flinfo, Oid collation, Datum arg1, Datum arg2, Datum arg3);
 

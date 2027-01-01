@@ -317,17 +317,6 @@ encode_feature_geometry(struct feature_builder *feature, LWGEOM *lwgeom)
 	}
 }
 
-static TupleDesc
-get_tuple_desc(mvt_agg_context *ctx)
-{
-	Oid tupType = HeapTupleHeaderGetTypeId(ctx->row);
-	int32 tupTypmod = HeapTupleHeaderGetTypMod(ctx->row);
-	TupleDesc tupdesc = lookup_rowtype_tupdesc(tupType, tupTypmod);
-	ctx->column_cache.tuptype = tupType;
-	ctx->column_cache.tuptypmod = tupTypmod;
-	return tupdesc;
-}
-
 /*
  * The column layout is cached from the first row, but a record argument can
  * change shape between rows (UNION ALL of differently shaped ROW()s).
@@ -342,10 +331,7 @@ get_tuple_desc(mvt_agg_context *ctx)
 static void
 check_tuple_desc(mvt_agg_context *ctx)
 {
-	if (!pg_rowtype_layout_matches(ctx->column_cache.tuptype,
-				       ctx->column_cache.tuptypmod,
-				       HeapTupleHeaderGetTypeId(ctx->row),
-				       HeapTupleHeaderGetTypMod(ctx->row)))
+	if (!pg_rowtype_layout_matches(&ctx->column_cache.layout, ctx->row))
 		elog(ERROR, "mvt_agg_transfn: all rows must share the same column layout");
 }
 
@@ -379,8 +365,8 @@ parse_column_keys(mvt_agg_context *ctx)
 
 	POSTGIS_DEBUG(2, "parse_column_keys called");
 
-	ctx->column_cache.tupdesc = get_tuple_desc(ctx);
-	natts = ctx->column_cache.tupdesc->natts;
+	pg_rowtype_layout_init(&ctx->column_cache.layout, ctx->row);
+	natts = ctx->column_cache.layout.tupdesc->natts;
 
 	ctx->column_cache.column_keys_index = palloc(sizeof(uint32_t) * natts);
 	ctx->column_cache.column_oid = palloc(sizeof(uint32_t) * natts);
@@ -389,8 +375,8 @@ parse_column_keys(mvt_agg_context *ctx)
 
 	for (i = 0; i < natts; i++)
 	{
-		Oid typoid = getBaseType(TupleDescAttr(ctx->column_cache.tupdesc, i)->atttypid);
-		char *tkey = TupleDescAttr(ctx->column_cache.tupdesc, i)->attname.data;
+		Oid typoid = getBaseType(TupleDescAttr(ctx->column_cache.layout.tupdesc, i)->atttypid);
+		char *tkey = TupleDescAttr(ctx->column_cache.layout.tupdesc, i)->attname.data;
 
 		ctx->column_cache.column_oid[i] = typoid;
 
@@ -478,9 +464,6 @@ encode_values(mvt_agg_context *ctx)
 	ctx->layer->n_values = ctx->values_hash_i;
 	ctx->layer->values = values;
 
-	/* Since the tupdesc is part of Postgresql cache, we need to ensure we release it when we
-	 * are done with it */
-	ReleaseTupleDesc(ctx->column_cache.tupdesc);
 	memset(&ctx->column_cache, 0, sizeof(ctx->column_cache));
 }
 
@@ -712,11 +695,18 @@ parse_values(mvt_agg_context *ctx, struct feature_builder *feature)
 {
 	uint32_t i;
 	mvt_column_cache cc = ctx->column_cache;
-	uint32_t natts = (uint32_t)cc.tupdesc->natts;
+	uint32_t natts = (uint32_t)cc.layout.tupdesc->natts;
+	Oid row_typeid = HeapTupleHeaderGetTypeId(ctx->row);
+	int32 row_typmod = HeapTupleHeaderGetTypMod(ctx->row);
+	TupleDesc tupdesc = cc.layout.tupdesc;
 
 	HeapTupleData tuple;
 
 	POSTGIS_DEBUG(2, "parse_values called");
+
+	/* Deform with the incoming descriptor so short rows get their own missing defaults. */
+	if (row_typeid != cc.layout.typeid || row_typmod != cc.layout.typmod)
+		tupdesc = lookup_rowtype_tupdesc(row_typeid, row_typmod);
 
 	/* Build a temporary HeapTuple control structure */
 	tuple.t_len = HeapTupleHeaderGetDatumLength(ctx->row);
@@ -725,7 +715,7 @@ parse_values(mvt_agg_context *ctx, struct feature_builder *feature)
 	tuple.t_data = ctx->row;
 
 	/* We use heap_deform_tuple as it costs only O(N) vs O(N^2) of GetAttributeByNum */
-	heap_deform_tuple(&tuple, cc.tupdesc, cc.values, cc.nulls);
+	heap_deform_tuple(&tuple, tupdesc, cc.values, cc.nulls);
 
 	POSTGIS_DEBUGF(3, "parse_values natts: %d", natts);
 
@@ -751,7 +741,7 @@ parse_values(mvt_agg_context *ctx, struct feature_builder *feature)
 			continue;
 		}
 
-		key = TupleDescAttr(cc.tupdesc, i)->attname.data;
+		key = TupleDescAttr(cc.layout.tupdesc, i)->attname.data;
 		k = cc.column_keys_index[i];
 		typoid = cc.column_oid[i];
 
@@ -811,6 +801,9 @@ parse_values(mvt_agg_context *ctx, struct feature_builder *feature)
 			break;
 		}
 	}
+
+	if (tupdesc != cc.layout.tupdesc)
+		ReleaseTupleDesc(tupdesc);
 }
 
 /* For a given geometry, look for the highest dimensional basic type, that is,
@@ -1099,7 +1092,7 @@ mvt_agg_transfn(mvt_agg_context *ctx)
 		elog(ERROR,
 		     "%s: Column '%s' is not of geometry type",
 		     __func__,
-		     TupleDescAttr(ctx->column_cache.tupdesc, ctx->geom_index)->attname.data);
+		     TupleDescAttr(ctx->column_cache.layout.tupdesc, ctx->geom_index)->attname.data);
 
 	/* Allocate a new feature object */
 	feature_init(&feature_builder);

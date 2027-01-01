@@ -154,4 +154,12 @@ assert_string_equal_impl(const char *obtained, const char *expected, const char 
 /* Utility functions */
 void do_fn_test(LWGEOM* (*transfn)(LWGEOM*), char *input_wkt, char *expected_wkt);
 
+GSERIALIZED *cu_make_nested_gserialized(uint8_t gflags, size_t depth);
+void cu_test_gserialized_depth(uint8_t gflags,
+			       LWGEOM *(*decode)(const GSERIALIZED *),
+			       GSERIALIZED *(*encode)(LWGEOM *, size_t *),
+			       int (*is_empty)(const GSERIALIZED *),
+			       void (*assert_rejected)(GSERIALIZED *));
+
+
 #endif /* _CU_TESTER_H */
