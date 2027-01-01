@@ -30,6 +30,7 @@
 #include "utils/typcache.h"  /* for lookup_rowtype_tupdesc */
 #include "catalog/namespace.h" /* for get_namespace_oid, LookupExplicitNamespace */
 #include "catalog/pg_am_d.h"
+#include "catalog/pg_authid.h"
 #include "catalog/pg_class.h"
 #include "catalog/pg_operator_d.h"
 #include "catalog/pg_type.h"   /* for INT4OID, TEXTOID, REGCLASSOID */
@@ -12507,4 +12508,66 @@ TopoGeometry_interiors_intersect(PG_FUNCTION_ARGS)
 	SPI_finish();
 	PG_RETURN_BOOL(result);
 #endif
+}
+
+/*
+ * Execute a single SQL command as target_userid under
+ * SECURITY_RESTRICTED_OPERATION and an isolated GUC nest level so
+ * user-supplied CHECK constraints, generated column expressions, and index
+ * expressions run with the object owner's privileges and cannot RESET ROLE
+ * or leak session GUC changes.
+ */
+PG_FUNCTION_INFO_V1(_postgis_topology_upgrade_exec_as);
+Datum _postgis_topology_upgrade_exec_as(PG_FUNCTION_ARGS);
+Datum
+_postgis_topology_upgrade_exec_as(PG_FUNCTION_ARGS)
+{
+	Oid target_userid = PG_GETARG_OID(0);
+	char *sql = text_to_cstring(PG_GETARG_TEXT_PP(1));
+	Oid save_userid;
+	int save_sec_context;
+	int save_nestlevel;
+
+	GetUserIdAndSecContext(&save_userid, &save_sec_context);
+	if (save_sec_context & SECURITY_RESTRICTED_OPERATION)
+		ereport(ERROR,
+			(errcode(ERRCODE_INSUFFICIENT_PRIVILEGE),
+			 errmsg("cannot switch security context within a restricted operation")));
+
+	if (target_userid != save_userid)
+	{
+		if (!OidIsValid(target_userid) || !SearchSysCacheExists1(AUTHOID, ObjectIdGetDatum(target_userid)))
+			ereport(ERROR,
+				(errcode(ERRCODE_UNDEFINED_OBJECT),
+				 errmsg("role with OID %u does not exist", target_userid)));
+		if (!has_privs_of_role(save_userid, target_userid))
+			ereport(ERROR,
+				(errcode(ERRCODE_INSUFFICIENT_PRIVILEGE),
+				 errmsg("permission denied to execute as role %u", target_userid)));
+	}
+
+	if (SPI_connect() != SPI_OK_CONNECT)
+		elog(ERROR, "_postgis_topology_upgrade_exec_as: could not connect to SPI manager");
+
+	save_nestlevel = NewGUCNestLevel();
+	if (target_userid != save_userid)
+		SetUserIdAndSecContext(target_userid, save_sec_context | SECURITY_RESTRICTED_OPERATION);
+
+	PG_TRY();
+	{
+		int rc = SPI_execute(sql, false, 0);
+		if (rc < 0)
+			elog(ERROR, "_postgis_topology_upgrade_exec_as: SPI_execute failed (%d)", rc);
+	}
+	PG_FINALLY();
+	{
+		AtEOXact_GUC(false, save_nestlevel);
+		if (target_userid != save_userid)
+			SetUserIdAndSecContext(save_userid, save_sec_context);
+	}
+	PG_END_TRY();
+
+	SPI_finish();
+	pfree(sql);
+	PG_RETURN_VOID();
 }
