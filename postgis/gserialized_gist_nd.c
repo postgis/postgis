@@ -1392,6 +1392,10 @@ gserialized_gist_distance(PG_FUNCTION_ARGS)
 	/* Strategy 20 is |=| */
 	distance = gidx_distance(entry_box, query_box, strategy == 20);
 
+	/* The operator rounds differently and can come out a few ulps below the box */
+	/* distance, which PostgreSQL rejects: "index returned tuples in wrong order" */
+	distance *= 1.0 - 8 * DBL_EPSILON;
+
 	/* Treat leaf node tests different from internal nodes */
 	if (GIST_LEAF(entry))
 		*recheck = true;
