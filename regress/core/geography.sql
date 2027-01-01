@@ -594,3 +594,6 @@ SELECT '#6174.hole_boundary', n,
        ST_Intersects(g, p),
        _ST_DistanceTree(g, p)
 FROM pts, spoly ORDER BY n;
+
+-- One member left beside an EMPTY one keeps its own type in the distance tree
+SELECT 'distance_empty_last', round(ST_Distance('MULTIPOINT((50 50),EMPTY)'::geography, 'POLYGON((-1 -1,1 -1,1 1,-1 1,-1 -1))'::geography)::numeric, 2) = round(ST_Distance('POINT(50 50)'::geography, 'POLYGON((-1 -1,1 -1,1 1,-1 1,-1 -1))'::geography)::numeric, 2);
