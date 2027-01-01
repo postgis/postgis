@@ -252,6 +252,7 @@
 		<listitem>
 			<para>
 				<simplelist type="vert" columns="3">
+					<member>adrian1-dot</member>
 					<member>amorevosgeo</member>
 					<member><link xlink:href="https://github.com/amwps290">@amwps290</link> (GitHub user)</member>
 					<member><link xlink:href="https://gitea.osgeo.org/cymed">cymed</link></member>
@@ -514,6 +515,7 @@
 					<member>Vincent Bre</member>
 					<member>Vincent Mora</member>
 					<member>Vincent Picavet</member>
+					<member>Vinicius Akira Imaizumi</member>
 					<member>Volf Tomáš</member>
 					<member>Waniya Badar</member>
 					<member>Wenjing</member>

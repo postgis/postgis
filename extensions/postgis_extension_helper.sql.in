@@ -34,5 +34,5 @@ BEGIN
 	RETURN var_result;
 END;
 $$
-LANGUAGE 'plpgsql' VOLATILE;
+LANGUAGE 'plpgsql' VOLATILE SET search_path = pg_catalog;
 

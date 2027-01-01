@@ -278,7 +278,7 @@ BEGIN
       domain_name, indirect_carriers;
   END IF;
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql SET search_path = pg_catalog;
 
 
 -- Keep the current signature and its dependents. Only rename old versions
@@ -287,8 +287,8 @@ DO $$
 BEGIN
   IF EXISTS (
     SELECT 1 FROM pg_catalog.pg_proc
-    WHERE oid = pg_catalog.to_regprocedure('topology.toTopoGeom(geometry, varchar, integer, float8)')
-      AND proargnames IS DISTINCT FROM ARRAY['ageom', 'atopology', 'alayer', 'atolerance']::text[]
+    WHERE oid = pg_catalog.to_regprocedure('topology.toTopoGeom(geometry, varchar, integer, float8)')::pg_catalog.oid
+      AND COALESCE(proargnames, ARRAY[]::text[]) OPERATOR(pg_catalog.<>) ARRAY['ageom', 'atopology', 'alayer', 'atolerance']::text[]
   ) THEN
     PERFORM _postgis_drop_function_by_signature('topology.toTopoGeom(geometry, varchar, integer, float8)', 'xxx');
   END IF;
@@ -345,7 +345,7 @@ BEGIN
 	]
 	LOOP
 		BEGIN
-			old_result := pg_catalog.pg_get_function_result(sig::regprocedure);
+			old_result := pg_catalog.pg_get_function_result(sig::pg_catalog.regprocedure);
 			IF old_result ILIKE '%getfaceedges_returntype%' THEN
 				PERFORM _postgis_drop_function_by_signature(sig, '3.8.0');
 			END IF;
@@ -373,8 +373,8 @@ BEGIN
 	LOOP
 		IF EXISTS (
 			SELECT FROM pg_catalog.pg_proc
-			WHERE oid = pg_catalog.to_regprocedure(sig)
-			  AND prorettype = pg_catalog.to_regtype('topology.validatetopology_returntype')
+			WHERE oid = pg_catalog.to_regprocedure(sig)::pg_catalog.oid
+			  AND prorettype = pg_catalog.to_regtype('topology.validatetopology_returntype')::pg_catalog.oid
 		) THEN
 			PERFORM _postgis_drop_function_by_signature(sig, '3.8.0');
 			-- A view can keep the old function alive after the rename.
@@ -407,7 +407,7 @@ BEGIN
 	LOOP
 		IF EXISTS (
 			SELECT FROM pg_catalog.pg_proc
-			WHERE oid = pg_catalog.to_regprocedure(sig)
+			WHERE oid = pg_catalog.to_regprocedure(sig)::pg_catalog.oid
 		) THEN
 			PERFORM _postgis_drop_function_by_signature(sig, '3.8.0');
 		END IF;

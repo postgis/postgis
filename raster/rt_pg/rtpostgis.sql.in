@@ -113,8 +113,8 @@ BEGIN
     IF EXISTS (
         SELECT 1
         FROM pg_catalog.pg_type
-        WHERE oid = pg_catalog.pg_typeof(NULL::@extschema@.raster)
-          AND (typreceive = 0 OR typsend = 0)
+        WHERE oid = pg_catalog.pg_typeof(NULL::@extschema@.raster)::pg_catalog.oid
+          AND (typreceive::pg_catalog.oid = 0::pg_catalog.oid OR typsend::pg_catalog.oid = 0::pg_catalog.oid)
     ) THEN
         ALTER TYPE @extschema@.raster SET (
             receive = @extschema@.raster_recv,

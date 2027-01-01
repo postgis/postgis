@@ -348,39 +348,32 @@ DROP TYPE IF EXISTS geomvalxy;
 
 -- raster_columns and raster_overviews tables are deprecated
 SELECT _postgis_drop_function_by_signature('_rename_raster_tables()', 'xxx');
-CREATE OR REPLACE FUNCTION _rename_raster_tables()
+CREATE OR REPLACE FUNCTION _rename_raster_tables(target_schema name)
 	RETURNS void AS $$
 	DECLARE
-		cnt int;
+		tbl text;
 	BEGIN
-		SELECT count(*) INTO cnt
-		FROM pg_class c
-		JOIN pg_namespace n
-			ON c.relnamespace = n.oid
-		WHERE c.relname = 'raster_columns'
-			AND c.relkind = 'r'::char
-			AND NOT pg_is_other_temp_schema(c.relnamespace);
-
-		IF cnt > 0 THEN
-			EXECUTE 'ALTER TABLE raster_columns RENAME TO deprecated_raster_columns';
-		END IF;
-
-		SELECT count(*) INTO cnt
-		FROM pg_class c
-		JOIN pg_namespace n
-			ON c.relnamespace = n.oid
-		WHERE c.relname = 'raster_overviews'
-			AND c.relkind = 'r'::char
-			AND NOT pg_is_other_temp_schema(c.relnamespace);
-
-		IF cnt > 0 THEN
-			EXECUTE 'ALTER TABLE raster_overviews RENAME TO deprecated_raster_overviews';
-		END IF;
-
+		FOREACH tbl IN ARRAY ARRAY['raster_columns', 'raster_overviews']
+		LOOP
+			IF EXISTS (
+				SELECT 1
+				FROM pg_catalog.pg_class c
+				JOIN pg_catalog.pg_namespace n
+					ON c.relnamespace = n.oid
+				WHERE n.nspname = target_schema
+					AND c.relname = tbl
+					AND c.relkind = 'r'
+			) THEN
+				EXECUTE format(
+					'ALTER TABLE %I.%I RENAME TO %I',
+					target_schema, tbl, 'deprecated_' || tbl
+				);
+			END IF;
+		END LOOP;
 	END;
-	$$ LANGUAGE 'plpgsql' VOLATILE;
-SELECT _rename_raster_tables();
-DROP FUNCTION _rename_raster_tables();
+	$$ LANGUAGE 'plpgsql' VOLATILE SET search_path = pg_catalog;
+SELECT _rename_raster_tables(pg_catalog.current_schema());
+DROP FUNCTION _rename_raster_tables(name);
 
 -- inserted new column into view
 DROP VIEW IF EXISTS raster_columns;
@@ -403,28 +396,31 @@ SELECT _postgis_drop_function_by_signature('DropRasterConstraints(name, name, na
 SELECT _postgis_drop_function_by_signature('DropRasterConstraints(name, name, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean)', 'xxx');
 
 -- function parameters renamed
-CREATE OR REPLACE FUNCTION _drop_st_samealignment()
+CREATE OR REPLACE FUNCTION _drop_st_samealignment(target_schema name)
 	RETURNS void AS $$
-	DECLARE
-		cnt int;
 	BEGIN
-		SELECT count(*) INTO cnt
-		FROM pg_proc
-		WHERE lower(proname) = 'st_samealignment'
-			AND pronargs = 2
-			AND (
-				proargnames = '{rasta,rastb}'::text[] OR
-				proargnames = '{rastA,rastB}'::text[]
-			);
-
-		IF cnt > 0 THEN
+		IF EXISTS (
+			SELECT 1
+			FROM pg_catalog.pg_proc
+			WHERE lower(proname) = 'st_samealignment'
+				AND pronargs = 2
+				AND (
+					proargnames = '{rasta,rastb}'::text[] OR
+					proargnames = '{rastA,rastB}'::text[]
+				)
+		) THEN
 			RAISE NOTICE 'Dropping ST_SameAlignment(raster, raster) due to parameter name changes.  Unfortunately, this is a DROP ... CASCADE as the alignment raster constraint uses ST_SameAlignment(raster, raster).  You will need to reapply AddRasterConstraint(''SCHEMA'', ''TABLE'', ''COLUMN'', ''alignment'') to any raster column that requires this constraint.';
-			SELECT _postgis_drop_function_by_signature('st_samealignment(raster, raster) CASCADE', 'xxx');
+			EXECUTE format(
+				'SELECT %I._postgis_drop_function_by_signature(%L, %L)',
+				target_schema,
+				format('%I.st_samealignment(%I.raster, %I.raster) CASCADE', target_schema, target_schema, target_schema),
+				'xxx'
+			);
 		END IF;
 	END;
-	$$ LANGUAGE 'plpgsql' VOLATILE;
-SELECT _drop_st_samealignment();
-DROP FUNCTION _drop_st_samealignment();
+	$$ LANGUAGE 'plpgsql' VOLATILE SET search_path = pg_catalog;
+SELECT _drop_st_samealignment(pg_catalog.current_schema());
+DROP FUNCTION _drop_st_samealignment(name);
 
 --SELECT _postgis_drop_function_by_signature('_st_intersects(geometry, raster, integer)', 'xxx'); --------- sig1, not changed since 2.0.0, see ticket #5489
 --SELECT _postgis_drop_function_by_signature('_st_intersects(raster, integer, raster, integer)', 'xxx'); -- sig2, not changed since 2.0.0, see ticket #5489
@@ -562,10 +558,10 @@ DECLARE
 	cnt bigint;
 BEGIN
 	SELECT
-		count(*)
+		pg_catalog.count(*)
 	INTO cnt
-	FROM pg_proc f
-	JOIN pg_type t
+	FROM pg_catalog.pg_proc f
+	JOIN pg_catalog.pg_type t
 		ON f.prorettype = t.oid
 	WHERE pg_catalog.lower(f.proname) = '_raster_constraint_nodata_values'
 		AND f.pronargs = 1
@@ -591,8 +587,8 @@ DO $postgis_upgrade$
 BEGIN
 	IF EXISTS (
 		SELECT 1 FROM pg_catalog.pg_proc
-		WHERE oid = pg_catalog.to_regprocedure('postgis_noop(raster)')
-		  AND prorettype IS DISTINCT FROM pg_catalog.to_regtype('raster')
+		WHERE oid = pg_catalog.to_regprocedure('postgis_noop(raster)')::pg_catalog.oid
+		  AND prorettype IS DISTINCT FROM pg_catalog.to_regtype('raster')::pg_catalog.oid
 	) THEN
 		PERFORM _postgis_drop_function_by_signature('postgis_noop(raster)', '3.8.0');
 	END IF;

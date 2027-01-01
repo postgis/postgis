@@ -39,7 +39,9 @@ CREATE INDEX IF NOT EXISTS layer_topology_child_idx ON topology.layer(topology_i
 DO $BODY$
 DECLARE
   orphan_count bigint;
+  old_search_path text := pg_catalog.current_setting('search_path');
 BEGIN
+  PERFORM pg_catalog.set_config('search_path', 'pg_catalog', true);
   IF NOT EXISTS (
     SELECT 1
     FROM pg_catalog.pg_constraint
@@ -73,6 +75,7 @@ BEGIN
         REFERENCES topology.layer (topology_id, layer_id) NOT VALID;
     END IF;
   END IF;
+  PERFORM pg_catalog.set_config('search_path', old_search_path, true);
 END;
 $BODY$ LANGUAGE 'plpgsql';
 
@@ -84,7 +87,9 @@ DROP FUNCTION topology._postgis_topology_upgrade_exec_as(oid, text);
 DO $$
 DECLARE
   fk record;
+  old_search_path text := pg_catalog.current_setting('search_path');
 BEGIN
+  PERFORM pg_catalog.set_config('search_path', 'pg_catalog', true);
   FOR fk IN
     SELECT t.name AS topology_name, expected.table_name, c.conname
     FROM topology.topology AS t
@@ -115,6 +120,7 @@ BEGIN
       fk.topology_name, fk.table_name, fk.conname
     );
   END LOOP;
+  PERFORM pg_catalog.set_config('search_path', old_search_path, true);
 END;
 $$ LANGUAGE 'plpgsql';
 

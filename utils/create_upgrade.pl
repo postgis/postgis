@@ -523,7 +523,7 @@ BEGIN
 
         SELECT proargnames
         FROM pg_catalog.pg_proc
-        WHERE oid = '$name($argtypes)'::regprocedure
+        WHERE oid = '$name($argtypes)'::pg_catalog.regprocedure::pg_catalog.oid
         INTO argnames;
 
 EOF
@@ -680,11 +680,11 @@ EOF
                     my $attnum = $i + 1;
                     (my $aname = $attributes[$i]->{name}) =~ s/'/''/g;
                     (my $atype = $attributes[$i]->{type}) =~ s/'/''/g;
-                    push @cases, "              WHEN ${attnum} THEN a.attname = '${aname}' AND a.atttypid = pg_catalog.to_regtype('${atype}')";
+                    push @cases, "              WHEN ${attnum} THEN a.attname = '${aname}' AND a.atttypid = pg_catalog.to_regtype('${atype}')::pg_catalog.oid";
                 }
                 my $cases_sql = join("\n", @cases);
                 $attr_check = <<"EOF";
-       AND t.typrelid <> 0
+       AND t.typrelid <> 0::pg_catalog.oid
        AND (
            SELECT pg_catalog.count(*) = ${attr_count}
               AND pg_catalog.bool_and(
@@ -701,7 +701,7 @@ EOF
             print <<"EOF";
      OR (version_from_num IN (${missing}) AND NOT EXISTS (
          SELECT 1 FROM pg_catalog.pg_type t
-         WHERE t.oid = pg_catalog.to_regtype('${newtype}')
+         WHERE t.oid = pg_catalog.to_regtype('${newtype}')::pg_catalog.oid
            AND t.typisdefined${ns_check}
            AND (
                EXISTS (
@@ -714,9 +714,9 @@ EOF
                    FROM pg_catalog.pg_depend d
                    JOIN pg_catalog.pg_extension e ON e.oid = d.refobjid
                    JOIN pg_catalog.pg_roles r ON r.oid = e.extowner
-                   WHERE d.classid = 'pg_catalog.pg_type'::pg_catalog.regclass
+                   WHERE d.classid = 'pg_catalog.pg_type'::pg_catalog.regclass::pg_catalog.oid
                      AND d.objid = t.oid
-                     AND d.refclassid = 'pg_catalog.pg_extension'::pg_catalog.regclass
+                     AND d.refclassid = 'pg_catalog.pg_extension'::pg_catalog.regclass::pg_catalog.oid
                      AND d.deptype = 'e'
                      AND (r.rolname = current_user OR r.rolsuper)
                )
@@ -888,7 +888,7 @@ BEGIN
         WHERE
             o.oprleft = tl.oid AND
             o.oprright = tr.oid AND
-            o.oprcode != 0 AND
+            o.oprcode::pg_catalog.oid <> 0::pg_catalog.oid AND
             o.oprname = '$opbasename' AND
             tl.typname = '$opleft' AND
             tr.typname = '$opright'
@@ -1190,7 +1190,7 @@ BEGIN
             version_from_isdev := %L :: BOOLEAN;
             RETURN;
         END
-        $postgis_upgrade_info$ LANGUAGE 'plpgsql' IMMUTABLE;
+        $postgis_upgrade_info$ LANGUAGE 'plpgsql' IMMUTABLE SET search_path = pg_catalog;
         $func_code$,
         postgis_upgrade_info.scripts_upgraded,
         postgis_upgrade_info.scripts_installed,
