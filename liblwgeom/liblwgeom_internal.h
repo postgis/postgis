@@ -722,4 +722,26 @@ extern LWGEOM *lwgeom_from_collada_internal(const char *collada,
 					    lw_xml_set_cleanup_cb set_cleanup,
 					    void *userdata);
 
+static inline double
+lw_hypot2d(double dx, double dy)
+{
+	double ax = fabs(dx);
+	double ay = fabs(dy);
+	return (ax < 1e150 && ay < 1e150 && (ax >= 1e-150 || ay >= 1e-150 || (ax == 0.0 && ay == 0.0)))
+		   ? sqrt(dx * dx + dy * dy)
+		   : hypot(dx, dy);
+}
+
+static inline double
+lw_hypot3d(double dx, double dy, double dz)
+{
+	double ax = fabs(dx);
+	double ay = fabs(dy);
+	double az = fabs(dz);
+	return (ax < 1e150 && ay < 1e150 && az < 1e150 &&
+		(ax >= 1e-150 || ay >= 1e-150 || az >= 1e-150 || (ax == 0.0 && ay == 0.0 && az == 0.0)))
+		   ? sqrt(dx * dx + dy * dy + dz * dz)
+		   : hypot(hypot(dx, dy), dz);
+}
+
 #endif /* _LIBLWGEOM_INTERNAL_H */

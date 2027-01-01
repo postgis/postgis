@@ -224,3 +224,5 @@ ERROR:  edge_error_if_antipodal: Antipodal (180 degrees long) edge detected!
 ERROR:  geography_point_outside: Unable to generate outside point!
 distance_empty_first|MULTIPOINT(EMPTY,(50 50))|t
 distance_empty_first|MULTILINESTRING(EMPTY,(50 50,51 51))|t
+startpoint_nested_curve|POINT(1 2)
+startpoint_nested_surface|POINT(0 0)

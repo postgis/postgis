@@ -208,8 +208,8 @@ geography_distance_cache_tolerance(FunctionCallInfo fcinfo,
 		lwgeom = lwgeom_from_gserialized(g);
 		if (geomtype_cached == POLYGONTYPE || geomtype_cached == MULTIPOLYGONTYPE)
 		{
-			lwgeom_startpoint(lwgeom, &p4d);
-			if (CircTreePIP(circtree_cached, g_cached, &p4d))
+			if (lwgeom_startpoint(lwgeom, &p4d) == LW_SUCCESS &&
+			    CircTreePIP(circtree_cached, g_cached, &p4d))
 			{
 				*distance = 0.0;
 				lwgeom_free(lwgeom);
@@ -294,10 +294,8 @@ geography_tree_distance(const GSERIALIZED *g1,
 	lwgeom2 = lwgeom_from_gserialized(g2);
 	circ_tree1 = lwgeom_calculate_circ_tree(lwgeom1);
 	circ_tree2 = lwgeom_calculate_circ_tree(lwgeom2);
-	lwgeom_startpoint(lwgeom1, &pt1);
-	lwgeom_startpoint(lwgeom2, &pt2);
-
-	if (CircTreePIP(circ_tree1, g1, &pt2) || CircTreePIP(circ_tree2, g2, &pt1))
+	if ((lwgeom_startpoint(lwgeom2, &pt2) == LW_SUCCESS && CircTreePIP(circ_tree1, g1, &pt2)) ||
+	    (lwgeom_startpoint(lwgeom1, &pt1) == LW_SUCCESS && CircTreePIP(circ_tree2, g2, &pt1)))
 	{
 		*distance = 0.0;
 	}
