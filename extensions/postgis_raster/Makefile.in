@@ -90,8 +90,8 @@ unpackaged_check.sql: unpackaged_check.sql.in Makefile
 sql/rtpostgis.sql: sql/rtpostgis_for_extension.sql | sql
 	$(PERL) -pe 's/BEGIN\;//g ; s/COMMIT\;//g' $< > $@
 
-sql/rtpostgis_for_extension.sql: ../../raster/rt_pg/rtpostgis.sql.in ../../postgis_revision.h | sql
-	$(SQLPP) -I@builddir@/../../postgis/ -I../../ $< > $@.tmp
+sql/rtpostgis_for_extension.sql: ../../raster/rt_pg/rtpostgis.sql.in ../../postgis_revision.h @top_srcdir@/postgis/common_type_check.sql.in | sql
+	$(SQLPP) -I@builddir@/../../postgis/ -I@top_srcdir@/postgis -I../../ $< > $@.tmp
 	grep -v '^#' $@.tmp | \
 	$(PERL) -lpe "s'MODULE_PATHNAME'\$(MODULEPATH)'g" > $@
 	rm -f $@.tmp

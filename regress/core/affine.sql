@@ -64,3 +64,7 @@ select 'ST_Scale_bbox', box2d(ST_TransScale('LINESTRING(1 0, 2 1)'::geometry, 2,
 
 select 'ST_RotZ_bbox', box2d(ST_SnapToGrid(ST_RotateZ('LINESTRING(0 0, 1 0)'::geometry, pi()), 0.1));
 select 'ST_RotY_bbox', box2d(ST_SnapToGrid(ST_RotateY('LINESTRING(0 0, 1 0)'::geometry, pi()), 0.1));
+
+-- Empty point scale factor / origin must not read uninitialized stack memory
+select 'ST_Scale_empty_factor', ST_AsEWKT(ST_Scale('POINT ZM (1 1 1 1)'::geometry, 'POINT ZM EMPTY'::geometry));
+select 'ST_Scale_empty_origin', ST_AsEWKT(ST_Scale('POINT Z (1 2 3)'::geometry, 'POINT Z (2 3 4)'::geometry, 'POINT Z EMPTY'::geometry));
