@@ -5408,6 +5408,9 @@ TopoGeo_AddLinestring(PG_FUNCTION_ARGS)
 		{
 			lwgeom_free(lwgeom);
 			PG_FREE_IF_COPY(geom, 1);
+			/* Drop the multi-call state, or the next row of the same
+			 * query would take the per-call path without a user_fctx */
+			end_MultiFuncCall(fcinfo, funcctx);
 			PG_RETURN_NULL();
 		}
 
