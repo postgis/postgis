@@ -805,3 +805,5 @@ ERROR:  invalid output format: "hdddmm.ss"
 ERROR:  invalid output format: "hdddmm,ss"
 ERROR:  invalid output format: "ddd,mmmmm"
 null_01|
+ERROR:  MARC21 coordinate out of range: NaN
+ERROR:  MARC21 coordinate out of range: 400

@@ -16,9 +16,10 @@ DECLARE
 BEGIN
 	SELECT reset_val INTO var_cur_search_path FROM pg_catalog.pg_settings WHERE name = 'search_path';
 
-	EXECUTE 'SET search_path = ' || pg_catalog.quote_ident(a_schema_name) || ', ' || var_cur_search_path;
+	PERFORM pg_catalog.set_config('search_path', pg_catalog.quote_ident(a_schema_name) || ', ' || var_cur_search_path, false);
 	var_result := a_schema_name || ' has been made primary for install ';
   RETURN var_result;
 END
 $$
+SET search_path = pg_catalog, pg_temp
 LANGUAGE 'plpgsql' VOLATILE STRICT;

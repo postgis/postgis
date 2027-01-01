@@ -218,13 +218,13 @@ SELECT name, abbrev, true
         ('USFS RD', 'USFS Rd'),
         ('USFS ROAD', 'USFS Rd')
            ) t(name, abbrev)
-           WHERE t.name NOT IN(SELECT name FROM street_type_lookup);
+           WHERE t.name::text NOT IN (SELECT name::text FROM tiger.street_type_lookup);
 
 DELETE FROM street_type_lookup WHERE name IN(SELECT name FROM temp_types);
 INSERT INTO street_type_lookup (name, abbrev, is_hw)
 SELECT name, abbrev, true
     FROM temp_types As t
-           WHERE t.name NOT IN(SELECT name FROM street_type_lookup);
+           WHERE t.name::text NOT IN (SELECT name::text FROM tiger.street_type_lookup);
 DROP TABLE temp_types;
 DELETE FROM street_type_lookup WHERE name = 'FOREST';
 UPDATE street_type_lookup SET is_hw = false WHERE abbrev = 'Loop';
@@ -243,7 +243,7 @@ DELETE FROM street_type_lookup WHERE name IN(SELECT name FROM temp_types);
 INSERT INTO street_type_lookup (name, abbrev, is_hw)
 SELECT name, abbrev, false
     FROM temp_types As t
-           WHERE t.name NOT IN(SELECT name FROM street_type_lookup);
+           WHERE t.name::text NOT IN (SELECT name::text FROM tiger.street_type_lookup);
 
 SELECT tiger.SetSearchPathForInstall('tiger');
 \i geocode_settings.sql

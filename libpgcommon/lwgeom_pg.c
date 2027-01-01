@@ -469,6 +469,7 @@ pg_install_lwgeom_handlers(void)
 	lwgeom_set_handlers(NULL, NULL, NULL, pg_error, pg_notice);
 	*/
 	lwgeom_set_debuglogger(pg_debug);
+	lwgeom_register_stack_check_callback(check_stack_depth);
 }
 
 /**
@@ -635,26 +636,58 @@ postgis_guc_find_option(const char *name)
  * tuple through a cached descriptor: the number of attributes and, per
  * attribute, its name, its type and its physical placement.
  */
-bool
-pg_rowtype_layout_matches(Oid typeid1, int32 typmod1, Oid typeid2, int32 typmod2)
+void
+pg_rowtype_layout_init(PostGISRowTypeLayout *layout, HeapTupleHeader row)
 {
-	TupleDesc tupdesc1, tupdesc2;
-	bool matches = true;
-	int i;
+	Oid typeid = HeapTupleHeaderGetTypeId(row);
+	int32 typmod = HeapTupleHeaderGetTypMod(row);
+	TupleDesc td = lookup_rowtype_tupdesc(typeid, typmod);
 
-	if (typeid1 == typeid2 && typmod1 == typmod2)
+	layout->typeid = typeid;
+	layout->typmod = typmod;
+	layout->tupdesc_id = 0;
+	if (typeid != RECORDOID)
+	{
+		TypeCacheEntry *tc = lookup_type_cache(typeid, TYPECACHE_TUPDESC);
+		layout->tupdesc_id = tc->tupDesc_identifier;
+	}
+	/* Copy into the aggregate context so no ResourceOwner pin survives finalfn. */
+	layout->tupdesc = CreateTupleDescCopyConstr(td);
+	ReleaseTupleDesc(td);
+}
+
+bool
+pg_rowtype_layout_matches(const PostGISRowTypeLayout *expected, HeapTupleHeader row)
+{
+	Oid typeid = HeapTupleHeaderGetTypeId(row);
+	int32 typmod = HeapTupleHeaderGetTypMod(row);
+	TupleDesc actual;
+	bool matches = true;
+
+	/*
+	 * A named composite type keeps its (typeid, typmod) across ALTER TYPE,
+	 * while typcache increments tupDesc_identifier on every invalidation.
+	 * Checking the identifier catches both a pending schema change and a
+	 * flip-and-flip-back sequence between rows, including across cumulative
+	 * window frame finalizations.
+	 */
+	if (typeid != RECORDOID && typeid == expected->typeid && typmod == expected->typmod)
+	{
+		TypeCacheEntry *tc = lookup_type_cache(typeid, TYPECACHE_TUPDESC);
+		return tc->tupDesc_identifier == expected->tupdesc_id;
+	}
+
+	if (typeid == expected->typeid && typmod == expected->typmod)
 		return true;
 
-	tupdesc1 = lookup_rowtype_tupdesc(typeid1, typmod1);
-	tupdesc2 = lookup_rowtype_tupdesc(typeid2, typmod2);
-
-	if (tupdesc1->natts != tupdesc2->natts)
+	actual = lookup_rowtype_tupdesc(typeid, typmod);
+	if (actual->natts != expected->tupdesc->natts)
 		matches = false;
 
-	for (i = 0; matches && i < tupdesc1->natts; i++)
+	for (int i = 0; matches && i < expected->tupdesc->natts; i++)
 	{
-		Form_pg_attribute att1 = TupleDescAttr(tupdesc1, i);
-		Form_pg_attribute att2 = TupleDescAttr(tupdesc2, i);
+		Form_pg_attribute att1 = TupleDescAttr(expected->tupdesc, i);
+		Form_pg_attribute att2 = TupleDescAttr(actual, i);
 
 		/* atttypmod and attcollation are deliberately not compared */
 		if (att1->atttypid != att2->atttypid || att1->attisdropped != att2->attisdropped ||
@@ -664,8 +697,7 @@ pg_rowtype_layout_matches(Oid typeid1, int32 typmod1, Oid typeid2, int32 typmod2
 			matches = false;
 	}
 
-	ReleaseTupleDesc(tupdesc2);
-	ReleaseTupleDesc(tupdesc1);
+	ReleaseTupleDesc(actual);
 
 	return matches;
 }

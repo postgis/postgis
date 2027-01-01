@@ -310,3 +310,10 @@ ROLLBACK;
 CREATE TEMP TABLE valuecount_nonraster (i integer);
 INSERT INTO valuecount_nonraster VALUES (1);
 SELECT * FROM ST_ValueCount('valuecount_nonraster', 'i');
+
+CREATE DOMAIN pg_temp.valuecount_uuid AS pg_catalog.uuid;
+CREATE TEMP TABLE valuecount_domain_uuid (d pg_temp.valuecount_uuid);
+INSERT INTO valuecount_domain_uuid VALUES ('21000000-0000-0000-0000-000000000000'::pg_temp.valuecount_uuid);
+SELECT * FROM ST_ValueCount('valuecount_domain_uuid', 'd');
+DROP TABLE valuecount_domain_uuid;
+DROP DOMAIN pg_temp.valuecount_uuid;

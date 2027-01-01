@@ -777,7 +777,7 @@ SELECT name, abbrev, true
         ('USFS RD', 'USFS Rd'),
         ('USFS ROAD', 'USFS Rd')
            ) t(name, abbrev)
-           WHERE t.name NOT IN(SELECT name FROM tiger.street_type_lookup);
+           WHERE t.name::text NOT IN (SELECT name::text FROM tiger.street_type_lookup);
 CREATE INDEX street_type_lookup_abbrev_idx ON tiger.street_type_lookup (abbrev);
 
 -- Create place and countysub lookup tables

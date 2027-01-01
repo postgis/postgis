@@ -10,3 +10,6 @@ t
 t
 POINT EMPTY
 POLYGON EMPTY
+ERROR:  One of the geometries in the set could not be converted to GEOS: IllegalArgumentException: point array must contain 0 or >1 elements
+ERROR:  One of the geometries in the set could not be converted to GEOS: IllegalArgumentException: point array must contain 0 or >1 elements
+ERROR:  One of the geometries in the set could not be converted to GEOS: IllegalArgumentException: point array must contain 0 or >1 elements

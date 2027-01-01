@@ -925,3 +925,37 @@ SELECT (
 )::raster;
 
 DROP TABLE rt_io_test;
+
+
+-- postgis_noop(raster) must return a valid raster with intact varlena size
+WITH t AS MATERIALIZED (
+    SELECT postgis_noop(ST_MakeEmptyRaster(1, 1, 0, 0, 1, 1, 0, 0, 0)) AS a,
+           'first'::text AS b,
+           'second'::text AS c
+)
+SELECT 'noop_cte', b, pg_typeof(a)::text, ST_Width(a), ST_Height(a),
+       pg_column_size(postgis_noop(ST_MakeEmptyRaster(1, 1, 0, 0, 1, 1, 0, 0, 0)))
+         = pg_column_size(ST_MakeEmptyRaster(1, 1, 0, 0, 1, 1, 0, 0, 0))
+FROM t;
+
+SELECT 'noop_sort', a IS NULL, b
+FROM (
+    SELECT postgis_noop(ST_MakeEmptyRaster(1, 1, 0, 0, 1, 1, 0, 0, 0)) AS a,
+           'first'::text AS b,
+           g
+    FROM generate_series(1, 1) AS g
+    ORDER BY g
+) AS s;
+
+WITH r AS (
+    SELECT ST_AddBand(
+        ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 0, 1, -1, 0, 0, 4326), 1, '8BUI', 7, 0),
+        2, '16BSI', -42, 0
+    ) AS rast
+)
+SELECT 'noop_band',
+       ST_NumBands(postgis_noop(rast)),
+       ST_Value(postgis_noop(rast), 1, 1, 1),
+       ST_Value(postgis_noop(rast), 2, 2, 2),
+       pg_column_size(postgis_noop(rast)) = pg_column_size(rast)
+FROM r;

@@ -243,3 +243,20 @@ SET enable_seqscan to default;
 -- Empty M point distance_nd must return NULL rather than reading uninitialized stack
 SELECT 'distance_nd_empty_lhs', ('POINT M EMPTY'::geometry <<->> 'POINT M (0 0 0)'::geometry) IS NULL;
 SELECT 'distance_nd_empty_rhs', ('POINT M (0 0 0)'::geometry <<->> 'POINT M EMPTY'::geometry) IS NULL;
+
+-- Empty and NULL rows must sort after finite distances on a GiST <<->> scan.
+CREATE TABLE knn_empty_nd (id int, g geometry);
+INSERT INTO knn_empty_nd VALUES (1, NULL), (2, 'POINT M (0 0 1)'::geometry), (3, 'POINT M EMPTY'::geometry), (4, 'POINT M (0 0 5)'::geometry);
+CREATE INDEX knn_empty_nd_idx ON knn_empty_nd USING gist(g gist_geometry_ops_nd);
+SET enable_seqscan = off;
+SET enable_indexscan = on;
+SELECT 'knn_empty_nd_indexed_empty',
+       (ids[1:2] = ARRAY[2, 4] AND array_length(ids, 1) = 4)
+FROM (
+	SELECT array_agg(id) AS ids FROM (
+		SELECT id FROM knn_empty_nd ORDER BY g <<->> 'POINT M (0 0 0)'::geometry
+	) s
+) t;
+RESET enable_seqscan;
+RESET enable_indexscan;
+DROP TABLE knn_empty_nd;
