@@ -1872,28 +1872,27 @@ GSERIALIZED* gserialized1_drop_gbox(GSERIALIZED *g)
 {
 	int g_ndims = G1FLAGS_NDIMS_BOX(g->gflags);
 	size_t box_size = 2 * g_ndims * sizeof(float);
-	size_t g_out_size = LWSIZE_GET(g->size) - box_size;
-	GSERIALIZED *g_out = lwalloc(g_out_size);
+	size_t g_in_size = LWSIZE_GET(g->size);
+	size_t g_out_size;
+	GSERIALIZED *g_out;
 
-	/* Copy the contents while omitting the box */
-	if ( G1FLAGS_GET_BBOX(g->gflags) )
+	if (!G1FLAGS_GET_BBOX(g->gflags))
 	{
-		uint8_t *outptr = (uint8_t*)g_out;
-		uint8_t *inptr = (uint8_t*)g;
-		/* Copy the header (size+type) of g into place */
-		memcpy(outptr, inptr, 8);
-		outptr += 8;
-		inptr += 8 + box_size;
-		/* Copy parts after the box into place */
-		memcpy(outptr, inptr, g_out_size - 8);
-		G1FLAGS_SET_BBOX(g_out->gflags, 0);
-		LWSIZE_SET(g_out->size, g_out_size);
+		g_out = lwalloc(g_in_size);
+		memcpy(g_out, g, g_in_size);
+		return g_out;
 	}
-	/* No box? Nothing to do but copy and return. */
-	else
+	if (g_in_size < 8 + box_size)
 	{
-		memcpy(g_out, g, g_out_size);
+		lwerror("truncated GSERIALIZED input");
+		return NULL;
 	}
 
+	g_out_size = g_in_size - box_size;
+	g_out = lwalloc(g_out_size);
+	memcpy(g_out, g, 8);
+	memcpy((uint8_t *)g_out + 8, (const uint8_t *)g + 8 + box_size, g_out_size - 8);
+	G1FLAGS_SET_BBOX(g_out->gflags, 0);
+	LWSIZE_SET(g_out->size, g_out_size);
 	return g_out;
 }

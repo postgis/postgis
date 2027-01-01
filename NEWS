@@ -1199,6 +1199,11 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           in rt_raster_to_gdal() to prevent a use-after-free crash in
           ST_AsGDALRaster(..., 'VRT') (Midhush Karthic / Microsoft,
           Darafei Praliaskouski)
+ - GT-1762, [liblwgeom] Fix buffer overflow in gserialized2_drop_gbox and
+          extended-flags corruption in gserialized2_set_gbox on geometries with
+          extended flags, and reject truncated inputs in gserialized_drop_gbox
+          (reported by Alexey Kondratov / Databricks; fixed by Darafei
+          Praliaskouski)
  - GT-1766, [raster] Deregister temporary VRT GDAL driver before error paths in
           rt_raster_gdal_warp so aborted warps cannot leave VRT enabled
           (reported by Alexey Kondratov / Databricks; fixed by Darafei

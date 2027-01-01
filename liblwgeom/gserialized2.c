@@ -2612,7 +2612,7 @@ GSERIALIZED* gserialized2_set_gbox(GSERIALIZED *g, GBOX *gbox)
 	/* Move bounds to nearest float values */
 	gbox_float_round(gbox);
 	/* Now write the float box values into the memory segment */
-	fbox = (float*)(g_out->data);
+	fbox = (float *)(g_out->data + (G2FLAGS_GET_EXTENDED(g_out->gflags) ? 8 : 0));
 	/* Copy in X/Y */
 	fbox[fbox_pos++] = gbox->xmin;
 	fbox[fbox_pos++] = gbox->xmax;
@@ -2642,33 +2642,28 @@ GSERIALIZED* gserialized2_drop_gbox(GSERIALIZED *g)
 {
 	int g_ndims = G2FLAGS_NDIMS_BOX(g->gflags);
 	size_t box_size = 2 * g_ndims * sizeof(float);
-	size_t g_out_size = LWSIZE_GET(g->size) - box_size;
-	GSERIALIZED *g_out = lwalloc(g_out_size);
+	size_t header_size = 8 + (G2FLAGS_GET_EXTENDED(g->gflags) ? 8 : 0);
+	size_t g_in_size = LWSIZE_GET(g->size);
+	size_t g_out_size;
+	GSERIALIZED *g_out;
 
-	/* Copy the contents while omitting the box */
-	if (G2FLAGS_GET_BBOX(g->gflags))
+	if (!G2FLAGS_GET_BBOX(g->gflags))
 	{
-		uint8_t *outptr = (uint8_t*)g_out;
-		uint8_t *inptr = (uint8_t*)g;
-		/* Copy the header (size+type) of g into place */
-		memcpy(outptr, inptr, 8); outptr += 8; inptr += 8;
-		/* Copy extended flags, if there are any */
-		if (G2FLAGS_GET_EXTENDED(g->gflags))
-		{
-			memcpy(outptr, inptr, 8); outptr += 8; inptr += 8;
-		}
-		/* Advance past box */
-		inptr += box_size;
-		/* Copy parts after the box into place */
-		memcpy(outptr, inptr, g_out_size - 8);
-		G2FLAGS_SET_BBOX(g_out->gflags, 0);
-		LWSIZE_SET(g_out->size, g_out_size);
+		g_out = lwalloc(g_in_size);
+		memcpy(g_out, g, g_in_size);
+		return g_out;
 	}
-	/* No box? Nothing to do but copy and return. */
-	else
+	if (g_in_size < header_size + box_size)
 	{
-		memcpy(g_out, g, g_out_size);
+		lwerror("truncated GSERIALIZED input");
+		return NULL;
 	}
 
+	g_out_size = g_in_size - box_size;
+	g_out = lwalloc(g_out_size);
+	memcpy(g_out, g, header_size);
+	memcpy((uint8_t *)g_out + header_size, (const uint8_t *)g + header_size + box_size, g_out_size - header_size);
+	G2FLAGS_SET_BBOX(g_out->gflags, 0);
+	LWSIZE_SET(g_out->size, g_out_size);
 	return g_out;
 }
