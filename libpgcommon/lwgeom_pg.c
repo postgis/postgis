@@ -35,9 +35,13 @@
 #include <libxml/entities.h>
 #include <mb/pg_wchar.h>
 #include <catalog/namespace.h>
-#include <catalog/pg_class.h>
 #include <catalog/pg_extension.h>
 #include <commands/extension.h>
+#include <access/transam.h>
+#include <access/xact.h>
+#include <utils/catcache.h>
+#include <utils/syscache.h>
+#include <utils/inval.h>
 
 #include "../postgis_config.h"
 
@@ -629,6 +633,146 @@ postgis_guc_find_option(const char *name)
  * tuple through a cached descriptor: the number of attributes and, per
  * attribute, its name, its type and its physical placement.
  */
+static int
+pg_rowtype_attr_id_cmp(const void *a, const void *b)
+{
+	const PostGISRowTypeAttrId *aa = (const PostGISRowTypeAttrId *)a;
+	const PostGISRowTypeAttrId *bb = (const PostGISRowTypeAttrId *)b;
+	return (aa->attnum > bb->attnum) - (aa->attnum < bb->attnum);
+}
+
+/*
+ * Tracks aborted subtransactions in this backend so a rolled-back DDL
+ * subtransaction that restores pg_attribute tuple identities cannot
+ * refresh a cached PostGISRowTypeLayout against a surviving PL/pgSQL row.
+ */
+#define PG_ROWTYPE_SUBXACT_MAX_DEPTH 64
+static uint64 pg_rowtype_attnum_inval_count = 0;
+static uint64 pg_rowtype_ddl_subxact_abort_count = 0;
+static uint64 pg_rowtype_subxact_attnum_start[PG_ROWTYPE_SUBXACT_MAX_DEPTH];
+static int pg_rowtype_subxact_depth = 0;
+static bool pg_rowtype_cb_registered = false;
+
+static void
+#if POSTGIS_PGSQL_VERSION >= 190
+pg_rowtype_attnum_inval_callback(Datum arg, SysCacheIdentifier cacheid, uint32 hashvalue)
+#else
+pg_rowtype_attnum_inval_callback(Datum arg, int cacheid, uint32 hashvalue)
+#endif
+{
+	(void)arg;
+	(void)cacheid;
+	(void)hashvalue;
+	pg_rowtype_attnum_inval_count++;
+}
+
+static void
+pg_rowtype_xact_callback(XactEvent event, void *arg)
+{
+	(void)arg;
+	if (event == XACT_EVENT_COMMIT || event == XACT_EVENT_ABORT || event == XACT_EVENT_PARALLEL_COMMIT ||
+	    event == XACT_EVENT_PARALLEL_ABORT)
+		pg_rowtype_subxact_depth = 0;
+}
+
+static void
+pg_rowtype_subxact_callback(SubXactEvent event, SubTransactionId mySubid, SubTransactionId parentSubid, void *arg)
+{
+	(void)mySubid;
+	(void)parentSubid;
+	(void)arg;
+	if (event == SUBXACT_EVENT_START_SUB)
+	{
+		if (pg_rowtype_subxact_depth < PG_ROWTYPE_SUBXACT_MAX_DEPTH)
+			pg_rowtype_subxact_attnum_start[pg_rowtype_subxact_depth] = pg_rowtype_attnum_inval_count;
+		pg_rowtype_subxact_depth++;
+	}
+	else if (event == SUBXACT_EVENT_COMMIT_SUB)
+	{
+		if (pg_rowtype_subxact_depth > 0)
+			pg_rowtype_subxact_depth--;
+	}
+	else if (event == SUBXACT_EVENT_ABORT_SUB)
+	{
+		if (pg_rowtype_subxact_depth == 0)
+		{
+			/* Started before callback registration: fail closed. */
+			pg_rowtype_ddl_subxact_abort_count++;
+		}
+		else
+		{
+			pg_rowtype_subxact_depth--;
+			if (pg_rowtype_subxact_depth >= PG_ROWTYPE_SUBXACT_MAX_DEPTH ||
+			    pg_rowtype_attnum_inval_count != pg_rowtype_subxact_attnum_start[pg_rowtype_subxact_depth])
+				pg_rowtype_ddl_subxact_abort_count++;
+		}
+	}
+}
+
+static PostGISRowTypeAttrId *
+pg_rowtype_capture_attr_ids(Oid relid, int *out_count)
+{
+	CatCList *catlist;
+	PostGISRowTypeAttrId *ids;
+	int count = 0;
+
+	*out_count = 0;
+	if (!OidIsValid(relid))
+		return NULL;
+
+	catlist = SearchSysCacheList1(ATTNUM, ObjectIdGetDatum(relid));
+	ids = palloc(sizeof(PostGISRowTypeAttrId) * catlist->n_members);
+	for (int i = 0; i < catlist->n_members; i++)
+	{
+		HeapTuple tup = &catlist->members[i]->tuple;
+		Form_pg_attribute att = (Form_pg_attribute)GETSTRUCT(tup);
+		if (att->attnum <= 0)
+			continue;
+		ids[count].attnum = att->attnum;
+		ids[count].ctid = tup->t_self;
+		ids[count].raw_xmin = HeapTupleHeaderGetRawXmin(tup->t_data);
+		ids[count].has_cmin = TransactionIdIsCurrentTransactionId(ids[count].raw_xmin);
+		ids[count].raw_cmin =
+		    ids[count].has_cmin ? HeapTupleHeaderGetRawCommandId(tup->t_data) : InvalidCommandId;
+		count++;
+	}
+	ReleaseSysCacheList(catlist);
+
+	if (count > 1)
+		qsort(ids, count, sizeof(PostGISRowTypeAttrId), pg_rowtype_attr_id_cmp);
+	*out_count = count;
+	return ids;
+}
+
+static bool
+pg_rowtype_attr_ids_match(const PostGISRowTypeLayout *expected)
+{
+	int count = 0;
+	PostGISRowTypeAttrId *actual;
+	bool ok = true;
+
+	if (!OidIsValid(expected->typrelid) || expected->nattr_ids < 0)
+		return false;
+
+	actual = pg_rowtype_capture_attr_ids(expected->typrelid, &count);
+	if (count != expected->nattr_ids)
+		ok = false;
+	for (int i = 0; ok && i < count; i++)
+	{
+		/* PG < 19 declares ItemPointerEquals() with non-const parameters. */
+		PostGISRowTypeAttrId *e = &expected->attr_ids[i];
+		PostGISRowTypeAttrId *a = &actual[i];
+		if (e->attnum != a->attnum || !ItemPointerEquals(&e->ctid, &a->ctid) ||
+		    !TransactionIdEquals(e->raw_xmin, a->raw_xmin))
+			ok = false;
+		else if (e->has_cmin != a->has_cmin || (e->has_cmin && e->raw_cmin != a->raw_cmin))
+			ok = false;
+	}
+	if (actual)
+		pfree(actual);
+	return ok;
+}
+
 void
 pg_rowtype_layout_init(PostGISRowTypeLayout *layout, HeapTupleHeader row)
 {
@@ -636,13 +780,27 @@ pg_rowtype_layout_init(PostGISRowTypeLayout *layout, HeapTupleHeader row)
 	int32 typmod = HeapTupleHeaderGetTypMod(row);
 	TupleDesc td = lookup_rowtype_tupdesc(typeid, typmod);
 
+	if (!pg_rowtype_cb_registered)
+	{
+		RegisterXactCallback(pg_rowtype_xact_callback, NULL);
+		RegisterSubXactCallback(pg_rowtype_subxact_callback, NULL);
+		CacheRegisterSyscacheCallback(ATTNUM, pg_rowtype_attnum_inval_callback, (Datum)0);
+		pg_rowtype_cb_registered = true;
+	}
+
 	layout->typeid = typeid;
+	layout->typrelid = InvalidOid;
 	layout->typmod = typmod;
 	layout->tupdesc_id = 0;
+	layout->ddl_subxact_abort_count = pg_rowtype_ddl_subxact_abort_count;
+	layout->nattr_ids = 0;
+	layout->attr_ids = NULL;
 	if (typeid != RECORDOID)
 	{
 		TypeCacheEntry *tc = lookup_type_cache(typeid, TYPECACHE_TUPDESC);
 		layout->tupdesc_id = tc->tupDesc_identifier;
+		layout->typrelid = tc->typrelid;
+		layout->attr_ids = pg_rowtype_capture_attr_ids(tc->typrelid, &layout->nattr_ids);
 	}
 	/* Copy into the aggregate context so no ResourceOwner pin survives finalfn. */
 	layout->tupdesc = CreateTupleDescCopyConstr(td);
@@ -650,31 +808,37 @@ pg_rowtype_layout_init(PostGISRowTypeLayout *layout, HeapTupleHeader row)
 }
 
 bool
-pg_rowtype_layout_matches(const PostGISRowTypeLayout *expected, HeapTupleHeader row)
+pg_rowtype_layout_matches(PostGISRowTypeLayout *expected, HeapTupleHeader row)
 {
 	Oid typeid = HeapTupleHeaderGetTypeId(row);
 	int32 typmod = HeapTupleHeaderGetTypMod(row);
 	TupleDesc actual;
+	TypeCacheEntry *tc = NULL;
 	bool matches = true;
 
 	/*
-	 * A named composite type keeps its (typeid, typmod) across ALTER TYPE,
-	 * while typcache increments tupDesc_identifier on every invalidation.
-	 * Checking the identifier catches both a pending schema change and a
-	 * flip-and-flip-back sequence between rows, including across cumulative
-	 * window frame finalizations.
+	 * A named composite type (including table rowtypes) keeps its (typeid, typmod)
+	 * across ALTER TYPE / ALTER TABLE. tupDesc_identifier also changes on benign
+	 * relcache invalidations (ANALYZE, autovacuum, GRANT, CREATE INDEX CONCURRENTLY),
+	 * so on an identifier change verify that the underlying pg_attribute tuple
+	 * identities (ctid, raw_xmin, and same-tx raw_cmin) have not been rewritten
+	 * before comparing descriptors. This blocks flip-and-flip-back sequences on
+	 * every relkind while allowing benign maintenance to continue.
 	 */
 	if (typeid != RECORDOID && typeid == expected->typeid && typmod == expected->typmod)
 	{
-		TypeCacheEntry *tc = lookup_type_cache(typeid, TYPECACHE_TUPDESC);
+		tc = lookup_type_cache(typeid, TYPECACHE_TUPDESC);
 		if (tc->tupDesc_identifier == expected->tupdesc_id)
 			return true;
-		/*
-		 * The identifier also changes when ANALYZE, autovacuum, GRANT or a new
-		 * index invalidates the relcache entry of a table. That leaves the
-		 * layout alone, so compare the descriptors for the row type of a table.
-		 */
-		if (get_rel_relkind(tc->typrelid) == RELKIND_COMPOSITE_TYPE)
+		if (pg_rowtype_ddl_subxact_abort_count != expected->ddl_subxact_abort_count ||
+		    !OidIsValid(expected->typrelid) || tc->typrelid != expected->typrelid ||
+		    !pg_rowtype_attr_ids_match(expected))
+			return false;
+	}
+	else if (typeid != RECORDOID)
+	{
+		/* A different named rowtype may also have had its DDL rolled back. */
+		if (pg_rowtype_ddl_subxact_abort_count != expected->ddl_subxact_abort_count)
 			return false;
 	}
 	else if (typeid == expected->typeid && typmod == expected->typmod)
@@ -698,6 +862,9 @@ pg_rowtype_layout_matches(const PostGISRowTypeLayout *expected, HeapTupleHeader 
 	}
 
 	ReleaseTupleDesc(actual);
+
+	if (matches && tc)
+		expected->tupdesc_id = tc->tupDesc_identifier;
 
 	return matches;
 }

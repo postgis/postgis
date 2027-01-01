@@ -59,5 +59,8 @@ fgb_window_ok|2
 ERROR:  flatgeobuf_agg_transfn: all rows must share the same column layout
 fgb_indexed_window_eq|t
 row_inval_fgb|t
-row_inval_geobuf|t
-row_inval_mvt|t
+ERROR:  flatgeobuf_agg_transfn: all rows must share the same column layout
+row_sp_fgb|t
+row_sp_fgb|t
+ERROR:  flatgeobuf_agg_transfn: all rows must share the same column layout
+ERROR:  flatgeobuf_agg_transfn: all rows must share the same column layout
