@@ -97,7 +97,7 @@ lw_dist2d_distanceline(const LWGEOM *lw1, const LWGEOM *lw2, int32_t srid, int m
 {
 	double x1, x2, y1, y2;
 
-	double initdistance = (mode == DIST_MIN ? FLT_MAX : -1.0);
+	double initdistance = (mode == DIST_MIN ? DBL_MAX : -1.0);
 	DISTPTS thedl;
 	LWPOINT *lwpoints[2];
 	LWGEOM *result;
@@ -144,7 +144,7 @@ lw_dist2d_distancepoint(const LWGEOM *lw1, const LWGEOM *lw2, int32_t srid, int 
 {
 	double x, y;
 	DISTPTS thedl;
-	double initdistance = FLT_MAX;
+	double initdistance = (mode == DIST_MIN ? DBL_MAX : -1.0);
 	LWGEOM *result;
 
 	thedl.mode = mode;
@@ -2369,9 +2369,7 @@ lw_dist2d_pt_seg(const POINT2D *C, const POINT2D *A, const POINT2D *B, DISTPTS *
 int
 lw_dist2d_pt_pt(const POINT2D *thep1, const POINT2D *thep2, DISTPTS *dl)
 {
-	double hside = thep2->x - thep1->x;
-	double vside = thep2->y - thep1->y;
-	double dist = sqrt(hside * hside + vside * vside);
+	double dist = lw_hypot2d(thep2->x - thep1->x, thep2->y - thep1->y);
 
 	/*multiplication with mode to handle mindistance (mode=1) and maxdistance (mode = (-1)*/
 	if (((dl->distance - dist) * (dl->mode)) > 0)

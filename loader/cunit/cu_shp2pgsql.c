@@ -203,10 +203,21 @@ test_ShpLoaderDuplicateMappedFieldName(void)
  * SHPReadObject() tolerates. The record is then too short for the POINTZ it
  * claims to be, so it must be rejected and not read past the bytes on disk.
  */
+static const char *
+cu_test_tmpdir(void)
+{
+	const char *dir = getenv("TMPDIR");
+	if (!dir || !dir[0])
+		dir = getenv("TEMP");
+	if (!dir || !dir[0])
+		dir = getenv("TMP");
+	return (dir && dir[0]) ? dir : "/tmp";
+}
+
 static void
 test_SHPReadObjectShxLongerThanShp(void)
 {
-	char base[] = "/tmp/cu_shxlen_XXXXXX";
+	char base[512];
 	char path[sizeof(base) + 4];
 	unsigned char header[100] = {0};
 	/* big-endian: record 1, 10 words; little-endian: type 11 (POINTZ), x = 1, y = 2 */
@@ -216,7 +227,14 @@ test_SHPReadObjectShxLongerThanShp(void)
 	static const unsigned char index[8] = {0, 0, 0, 50, 0, 0, 0, 14};
 	SHPHandle shp;
 	FILE *f;
-	int fd = mkstemp(base);
+	int fd;
+	int n = snprintf(base, sizeof(base), "%s/cu_shxlen_XXXXXX", cu_test_tmpdir());
+	if (n < 0 || (size_t)n >= sizeof(base))
+	{
+		CU_FAIL("temp path too long");
+		return;
+	}
+	fd = mkstemp(base);
 
 	CU_ASSERT_FATAL(fd >= 0);
 	close(fd);
@@ -230,18 +248,24 @@ test_SHPReadObjectShxLongerThanShp(void)
 	header[27] = (sizeof(header) + sizeof(record)) / 2;
 	snprintf(path, sizeof(path), "%s.shp", base);
 	f = fopen(path, "wb");
-	CU_ASSERT_PTR_NOT_NULL_FATAL(f);
-	fwrite(header, 1, sizeof(header), f);
-	fwrite(record, 1, sizeof(record), f);
-	fclose(f);
+	CU_ASSERT_PTR_NOT_NULL(f);
+	if (f)
+	{
+		CU_ASSERT_EQUAL(fwrite(header, 1, sizeof(header), f), sizeof(header));
+		CU_ASSERT_EQUAL(fwrite(record, 1, sizeof(record), f), sizeof(record));
+		CU_ASSERT_EQUAL(fclose(f), 0);
+	}
 
 	header[27] = (sizeof(header) + sizeof(index)) / 2;
 	snprintf(path, sizeof(path), "%s.shx", base);
 	f = fopen(path, "wb");
-	CU_ASSERT_PTR_NOT_NULL_FATAL(f);
-	fwrite(header, 1, sizeof(header), f);
-	fwrite(index, 1, sizeof(index), f);
-	fclose(f);
+	CU_ASSERT_PTR_NOT_NULL(f);
+	if (f)
+	{
+		CU_ASSERT_EQUAL(fwrite(header, 1, sizeof(header), f), sizeof(header));
+		CU_ASSERT_EQUAL(fwrite(index, 1, sizeof(index), f), sizeof(index));
+		CU_ASSERT_EQUAL(fclose(f), 0);
+	}
 
 	shp = SHPOpen(base, "rb");
 	CU_ASSERT_PTR_NOT_NULL(shp);
@@ -258,4 +282,79 @@ test_SHPReadObjectShxLongerThanShp(void)
 	snprintf(path, sizeof(path), "%s.shp", base);
 	unlink(path);
 	unlink(base);
+
+	/* Non-final complete 36-byte POINTZ (no M) with oversized .shx must not read
+	 * into the following record header as an M value. */
+	{
+		static const unsigned char rec2[36] = {
+		    0,  0, 0, 1, 0, 0, 0,    14,                     /* rec 1, 14 words (28 bytes content) */
+		    11, 0, 0, 0, 0, 0, 0,    0,    0, 0, 0xf0, 0x3f, /* x = 1 */
+		    0,  0, 0, 0, 0, 0, 0,    0x40,                   /* y = 2 */
+		    0,  0, 0, 0, 0, 0, 0x08, 0x40                    /* z = 3 */
+		};
+		static const unsigned char rec2_b[36] = {
+		    0,  0, 0, 2, 0, 0, 0,    14,                     /* rec 2, 14 words */
+		    11, 0, 0, 0, 0, 0, 0,    0,    0, 0, 0x10, 0x40, /* x = 4 */
+		    0,  0, 0, 0, 0, 0, 0x14, 0x40,                   /* y = 5 */
+		    0,  0, 0, 0, 0, 0, 0x18, 0x40                    /* z = 6 */
+		};
+		/* rec 0: offset 50, oversized length 18 words; rec 1: offset 68, length 14 words */
+		static const unsigned char idx2[16] = {0, 0, 0, 50, 0, 0, 0, 18, 0, 0, 0, 68, 0, 0, 0, 14};
+		char base2[512];
+		char path2[sizeof(base2) + 4];
+		int fd2 = -1;
+		int n2 = snprintf(base2, sizeof(base2), "%s/cu_shxlen2_XXXXXX", cu_test_tmpdir());
+		if (n2 >= 0 && (size_t)n2 < sizeof(base2))
+			fd2 = mkstemp(base2);
+		CU_ASSERT(fd2 >= 0);
+		if (fd2 >= 0)
+		{
+			close(fd2);
+			header[27] = (sizeof(header) + sizeof(rec2) + sizeof(rec2_b)) / 2;
+			snprintf(path2, sizeof(path2), "%s.shp", base2);
+			f = fopen(path2, "wb");
+			CU_ASSERT_PTR_NOT_NULL(f);
+			if (f)
+			{
+				CU_ASSERT_EQUAL(fwrite(header, 1, sizeof(header), f), sizeof(header));
+				CU_ASSERT_EQUAL(fwrite(rec2, 1, sizeof(rec2), f), sizeof(rec2));
+				CU_ASSERT_EQUAL(fwrite(rec2_b, 1, sizeof(rec2_b), f), sizeof(rec2_b));
+				CU_ASSERT_EQUAL(fclose(f), 0);
+			}
+			header[27] = (sizeof(header) + sizeof(idx2)) / 2;
+			snprintf(path2, sizeof(path2), "%s.shx", base2);
+			f = fopen(path2, "wb");
+			CU_ASSERT_PTR_NOT_NULL(f);
+			if (f)
+			{
+				CU_ASSERT_EQUAL(fwrite(header, 1, sizeof(header), f), sizeof(header));
+				CU_ASSERT_EQUAL(fwrite(idx2, 1, sizeof(idx2), f), sizeof(idx2));
+				CU_ASSERT_EQUAL(fclose(f), 0);
+			}
+			shp = SHPOpen(base2, "rb");
+			CU_ASSERT_PTR_NOT_NULL(shp);
+			if (shp)
+			{
+				SHPObject *obj0 = SHPReadObject(shp, 0);
+				SHPObject *obj1 = SHPReadObject(shp, 1);
+				CU_ASSERT_PTR_NOT_NULL(obj0);
+				CU_ASSERT_PTR_NOT_NULL(obj1);
+				if (obj0)
+				{
+					CU_ASSERT_EQUAL(obj0->bMeasureIsUsed, 0);
+					SHPDestroyObject(obj0);
+				}
+				if (obj1)
+				{
+					CU_ASSERT_EQUAL(obj1->bMeasureIsUsed, 0);
+					SHPDestroyObject(obj1);
+				}
+				SHPClose(shp);
+			}
+			unlink(path2);
+			snprintf(path2, sizeof(path2), "%s.shp", base2);
+			unlink(path2);
+			unlink(base2);
+		}
+	}
 }
