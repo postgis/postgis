@@ -2,6 +2,9 @@ PostGIS 3.5.9dev
 xxxx-xx-xx
 * Bug Fixes and Enhancements *
 
+- GT-1781, GT-1045, [topology] Keep topology schemas out of search_path
+         (reported by Arunachalam TKS / Microsoft, Alexander Kukushkin,
+         Sven Klemm / Tiger Data; fixed by Darafei Praliaskouski)
 - GT-1774, GT-1771, [mvt,geobuf,flatgeobuf] Reject named composite types
          altered mid-aggregate by comparing incoming rows against the copied
          first-row TupleDesc (reported by Dawid Żak / Software Mansion; fixed
