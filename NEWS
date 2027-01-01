@@ -1180,6 +1180,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Security *
 
+ - GT-1757, [core] Prevent uninitialised heap reads and 7-byte over-reads in
+          ST_CombineBBox(box2d, geometry), BOX2D_union, BOX2D_intersects, and
+          box3d(box2d) (Mar Dominguez, Darafei Praliaskouski)
  - GT-1758, [liblwgeom,core] Zero output and require return-value checks in
           lwpoint_getPoint*_p() to prevent uninitialised stack reads on EMPTY
           points in ST_Scale, <<->>, ST_LineLocatePoint, ST_LocateBetween, and
