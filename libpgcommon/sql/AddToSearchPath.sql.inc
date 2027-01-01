@@ -52,13 +52,14 @@ BEGIN
 		var_result := a_schema_name || ' already in database search_path';
 	ELSE
 		var_cur_search_path := var_cur_search_path || ', '
-	                       || pg_catalog.quote_ident(a_schema_name);
+		                       || pg_catalog.quote_ident(a_schema_name);
+		PERFORM pg_catalog.set_config('search_path', var_cur_search_path, false);
 		EXECUTE 'ALTER DATABASE ' || pg_catalog.quote_ident(pg_catalog.current_database())
-                             || ' SET search_path = ' || var_cur_search_path;
+		        || ' SET search_path FROM CURRENT';
 		var_result := a_schema_name || ' has been added to end of database search_path ';
 	END IF;
 
-	EXECUTE 'SET search_path = ' || var_cur_search_path;
+	PERFORM pg_catalog.set_config('search_path', var_cur_search_path, false);
 
   RETURN var_result;
 END

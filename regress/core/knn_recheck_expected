@@ -107,3 +107,6 @@
 #3418|0.5500000|0.5500000
 #5782|A
 #5782|B
+distance_nd_empty_lhs|t
+distance_nd_empty_rhs|t
+knn_empty_nd_indexed_empty|t

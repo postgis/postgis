@@ -18,6 +18,8 @@
 
 BEGIN;
 
+#include "common_type_check.sql.in"
+
 CREATE OR REPLACE FUNCTION postgis_sfcgal_scripts_installed() RETURNS text
 	AS _POSTGIS_SQL_SELECT_POSTGIS_SCRIPTS_VERSION
 	LANGUAGE 'sql' IMMUTABLE;
@@ -185,5 +187,7 @@ CREATE OR REPLACE FUNCTION ST_OptimalAlphaShape(g1 geometry, allow_holes boolean
        AS 'MODULE_PATHNAME', 'sfcgal_optimalalphashape'
        LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
        COST 100;
+
+#include "common_type_check.sql.in"
 
 COMMIT;

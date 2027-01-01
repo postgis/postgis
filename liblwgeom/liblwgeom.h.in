@@ -291,6 +291,14 @@ extern void lwgeom_cancel_interrupt(void);
 typedef void (lwinterrupt_callback)(void);
 extern lwinterrupt_callback *lwgeom_register_interrupt_callback(lwinterrupt_callback *);
 
+/**
+ * Install a host stack-space check callback (for example PostgreSQL's
+ * check_stack_depth()) that aborts via the host error handler when exhausted.
+ * When NULL, liblwgeom falls back to a fixed nesting limit.
+ */
+typedef void (lwstack_check_callback)(void);
+extern lwstack_check_callback *lwgeom_register_stack_check_callback(lwstack_check_callback *);
+
 
 /******************************************************************
 * LWGEOM and GBOX both use LWFLAGS bit mask.
@@ -1132,10 +1140,10 @@ extern LWGEOM* lwgeom_force_sfs(LWGEOM *geom, int version);
 /*
  * convenience functions to hide the POINTARRAY
  */
-extern int lwpoint_getPoint2d_p(const LWPOINT *point, POINT2D *out);
-extern int lwpoint_getPoint3dz_p(const LWPOINT *point, POINT3DZ *out);
-extern int lwpoint_getPoint3dm_p(const LWPOINT *point, POINT3DM *out);
-extern int lwpoint_getPoint4d_p(const LWPOINT *point, POINT4D *out);
+extern int lwpoint_getPoint2d_p(const LWPOINT *point, POINT2D *out) __attribute__ (( warn_unused_result ));
+extern int lwpoint_getPoint3dz_p(const LWPOINT *point, POINT3DZ *out) __attribute__ (( warn_unused_result ));
+extern int lwpoint_getPoint3dm_p(const LWPOINT *point, POINT3DM *out) __attribute__ (( warn_unused_result ));
+extern int lwpoint_getPoint4d_p(const LWPOINT *point, POINT4D *out) __attribute__ (( warn_unused_result ));
 
 /******************************************************************
  * LWLINE functions

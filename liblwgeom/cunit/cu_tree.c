@@ -147,7 +147,7 @@ test_tree_circ_pip2(void)
 	p = lwgeom_as_lwpoly(g);
 	lwpt =
 	    (LWPOINT *)lwgeom_from_hexwkb("0101000020E610000057B89C28FEB320C09C8102CB3B2B4A40", LW_PARSER_CHECK_NONE);
-	lwpoint_getPoint2d_p(lwpt, &pt);
+	CU_ASSERT_TRUE(lwpoint_getPoint2d_p(lwpt, &pt));
 	lwgeom_calculate_gbox_geodetic(g, &gbox);
 	gbox_pt_outside(&gbox, &pt_outside);
 	// printf("OUTSIDE POINT(%g %g)\n", pt_outside.x, pt_outside.y);
@@ -164,7 +164,7 @@ test_tree_circ_pip2(void)
 	p = lwgeom_as_lwpoly(g);
 	lwpt =
 	    (LWPOINT *)lwgeom_from_hexwkb("0101000020E610000031B1F9B836A046C03C889D2974124E40", LW_PARSER_CHECK_NONE);
-	lwpoint_getPoint2d_p(lwpt, &pt);
+	CU_ASSERT_TRUE(lwpoint_getPoint2d_p(lwpt, &pt));
 	lwgeom_calculate_gbox_geodetic(g, &gbox);
 	gbox_pt_outside(&gbox, &pt_outside);
 	// printf("OUTSIDE POINT(%g %g)\n", pt_outside.x, pt_outside.y);
@@ -477,7 +477,7 @@ test_geography_tree_closestpoint(void)
 	lwg3 = geography_tree_closestpoint(lwg1, lwg2, 0.1);
 	lwpt = (LWPOINT *)lwg3;
 
-	lwpoint_getPoint2d_p(lwpt, &pt);
+	CU_ASSERT_TRUE(lwpoint_getPoint2d_p(lwpt, &pt));
 	CU_ASSERT_DOUBLE_EQUAL(pt.x, 18, 0.0001);
 	CU_ASSERT_DOUBLE_EQUAL(pt.y, 4.0024302, 0.0001);
 

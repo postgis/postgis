@@ -386,7 +386,8 @@ lwpoint_clip_to_ordinate_range(const LWPOINT *point, char ordinate, double from,
 	lwgeom_out = lwcollection_construct_empty(MULTIPOINTTYPE, point->srid, hasz, hasm);
 
 	/* Test if ordinate is in range */
-	lwpoint_getPoint4d_p(point, &p4d);
+	if (!lwpoint_getPoint4d_p(point, &p4d))
+		return lwgeom_out;
 	ordinate_value = lwpoint_get_ordinate(&p4d, ordinate);
 	if (from <= ordinate_value && to >= ordinate_value)
 	{
@@ -420,7 +421,8 @@ lwmpoint_clip_to_ordinate_range(const LWMPOINT *mpoint, char ordinate, double fr
 		POINT4D p4d;
 		double ordinate_value;
 
-		lwpoint_getPoint4d_p(mpoint->geoms[i], &p4d);
+		if (!lwpoint_getPoint4d_p(mpoint->geoms[i], &p4d))
+			continue;
 		ordinate_value = lwpoint_get_ordinate(&p4d, ordinate);
 
 		if (from <= ordinate_value && to >= ordinate_value)
@@ -948,10 +950,13 @@ lwgeom_interpolate_point(const LWGEOM *lwin, const LWPOINT *lwpt)
 	case LINETYPE:
 	{
 		LWLINE *lwline = lwgeom_as_lwline(lwin);
-		lwpoint_getPoint4d_p(lwpt, &p);
-		ret = ptarray_locate_point(lwline->points, &p, NULL, &p_proj);
-		ret = p_proj.m;
-		break;
+		if (!lwpoint_getPoint4d_p(lwpt, &p))
+		{
+			lwerror("Input geometry is empty");
+			return 0.0;
+		}
+		ptarray_locate_point(lwline->points, &p, NULL, &p_proj);
+		return p_proj.m;
 	}
 	default:
 		lwerror("This function does not accept %s geometries.", lwtype_name(lwin->type));

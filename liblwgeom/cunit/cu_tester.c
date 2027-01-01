@@ -9,6 +9,7 @@
  *
  **********************************************************************/
 
+#include <setjmp.h>
 #include <stdio.h>
 #include <string.h>
 #include "CUnit/Basic.h"
@@ -332,3 +333,147 @@ do_fn_test(LWGEOM* (*transfn)(LWGEOM*), char *input_wkt, char *expected_wkt)
 	lwgeom_free(observed);
 }
 
+static uint32_t cu_stack_checks = 0;
+static uint32_t cu_stack_abort_at = 0;
+static jmp_buf cu_stack_jmp;
+
+static void
+cu_stack_check_cb(void)
+{
+	cu_stack_checks++;
+	if (cu_stack_abort_at && cu_stack_checks >= cu_stack_abort_at)
+		longjmp(cu_stack_jmp, 1);
+}
+
+GSERIALIZED *
+cu_make_nested_gserialized(uint8_t gflags, size_t depth)
+{
+	uint32_t coll_hdr[2] = {COLLECTIONTYPE, 1};
+	uint32_t point_hdr[2] = {POINTTYPE, 0};
+	size_t sz = offsetof(GSERIALIZED, data) + (depth + 1) * sizeof(coll_hdr);
+	GSERIALIZED *g = lwalloc(sz);
+	uint8_t *p = g->data;
+
+	memset(g, 0, sz);
+	LWSIZE_SET(g->size, sz);
+	g->gflags = gflags;
+	for (size_t i = 0; i < depth; i++)
+	{
+		memcpy(p, coll_hdr, sizeof(coll_hdr));
+		p += sizeof(coll_hdr);
+	}
+	memcpy(p, point_hdr, sizeof(point_hdr));
+	return g;
+}
+
+static void
+cu_assert_homogenize_roundtrips(LWGEOM *geom, GSERIALIZED *(*encode)(LWGEOM *, size_t *))
+{
+	size_t sz = 0;
+	LWGEOM *flat = lwgeom_homogenize(geom);
+	GSERIALIZED *g;
+
+	CU_ASSERT_PTR_NOT_NULL(flat);
+	if (!flat)
+		return;
+	g = encode(flat, &sz);
+	CU_ASSERT_PTR_NOT_NULL(g);
+	lwfree(g);
+	lwgeom_free(flat);
+}
+
+void
+cu_test_gserialized_depth(uint8_t gflags,
+			  LWGEOM *(*decode)(const GSERIALIZED *),
+			  GSERIALIZED *(*encode)(LWGEOM *, size_t *),
+			  int (*is_empty)(const GSERIALIZED *),
+			  void (*assert_rejected)(GSERIALIZED *))
+{
+	const size_t bad_depths[] = {LW_GSERIALIZED_MAX_DEPTH + 1, 50000};
+	const uint32_t over_fallback = LW_GSERIALIZED_MAX_DEPTH + 50;
+	lwstack_check_callback *prev;
+	GSERIALIZED *g;
+	LWGEOM *geom;
+	LWGEOM *too_deep;
+	LWGEOM **geoms;
+	size_t sz = 0;
+
+	/* Exact encoder limit round-trips; one level deeper fails to encode. */
+	g = cu_make_nested_gserialized(gflags, LW_PARSER_MAX_DEPTH);
+	cu_error_msg_reset();
+	geom = decode(g);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(geom);
+	CU_ASSERT_EQUAL(strlen(cu_error_msg), 0);
+	CU_ASSERT_TRUE(is_empty(g));
+	CU_ASSERT_EQUAL(strlen(cu_error_msg), 0);
+	lwfree(g);
+
+	g = encode(geom, &sz);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(g);
+	lwfree(g);
+
+	geoms = lwalloc(sizeof(LWGEOM *));
+	geoms[0] = geom;
+	too_deep = lwcollection_as_lwgeom(lwcollection_construct(COLLECTIONTYPE, SRID_UNKNOWN, NULL, 1, geoms));
+	cu_error_msg_reset();
+	CU_ASSERT_PTR_NULL(encode(too_deep, &sz));
+	CU_ASSERT_PTR_NOT_NULL(strstr(cu_error_msg, "nested more than 200 levels deep"));
+	lwgeom_free(too_deep);
+
+	/* Standalone decode cap allows legacy 201..1000 rows to be flattened. */
+	g = cu_make_nested_gserialized(gflags, LW_GSERIALIZED_MAX_DEPTH);
+	cu_error_msg_reset();
+	geom = decode(g);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(geom);
+	CU_ASSERT_EQUAL(strlen(cu_error_msg), 0);
+	CU_ASSERT_TRUE(is_empty(g));
+	CU_ASSERT_EQUAL(strlen(cu_error_msg), 0);
+	lwfree(g);
+
+	cu_error_msg_reset();
+	CU_ASSERT_PTR_NULL(encode(geom, &sz));
+	CU_ASSERT_PTR_NOT_NULL(strstr(cu_error_msg, "nested more than 200 levels deep"));
+	cu_assert_homogenize_roundtrips(geom, encode);
+	lwgeom_free(geom);
+
+	for (size_t i = 0; i < sizeof(bad_depths) / sizeof(bad_depths[0]); i++)
+	{
+		g = cu_make_nested_gserialized(gflags, bad_depths[i]);
+		assert_rejected(g);
+		CU_ASSERT_PTR_NOT_NULL(strstr(cu_error_msg, "nested more than 1000 levels deep"));
+		lwfree(g);
+	}
+
+	/* Counting callback overrides the 1000-level standalone fallback. */
+	g = cu_make_nested_gserialized(gflags, over_fallback);
+	cu_stack_checks = 0;
+	cu_stack_abort_at = 0;
+	prev = lwgeom_register_stack_check_callback(cu_stack_check_cb);
+	cu_error_msg_reset();
+	geom = decode(g);
+	CU_ASSERT_PTR_NOT_NULL(geom);
+	CU_ASSERT_EQUAL(strlen(cu_error_msg), 0);
+	CU_ASSERT_TRUE(cu_stack_checks >= over_fallback);
+	lwfree(g);
+	if (geom)
+	{
+		cu_assert_homogenize_roundtrips(geom, encode);
+		lwgeom_free(geom);
+	}
+
+	/* Aborting callback unwinds cleanly on extreme nesting, like check_stack_depth(). */
+	g = cu_make_nested_gserialized(gflags, 50000);
+	cu_stack_checks = 0;
+	cu_stack_abort_at = 50;
+	if (!setjmp(cu_stack_jmp))
+	{
+		geom = decode(g);
+		if (geom)
+			lwgeom_free(geom);
+		CU_FAIL("expected stack-check callback to abort decoding");
+	}
+	else
+		CU_ASSERT_EQUAL(cu_stack_checks, 50);
+	lwgeom_register_stack_check_callback(prev);
+	lwfree(g);
+}
