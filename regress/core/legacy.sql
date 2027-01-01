@@ -129,6 +129,8 @@ ROLLBACK;
 SET search_path TO public, legacy_caller_path;
 BEGIN;
 CREATE TEMP TABLE geometry (id integer);
+CREATE TEMP TABLE "char" (id integer);
+CREATE TEMP TABLE text (id integer);
 \i legacy_minimal.sql
 SELECT 'legacy_minimal_pg_temp_shadow',
 	public.AsText(public.ST_Point(1, 2)) = 'POINT(1 2)'
@@ -669,6 +671,84 @@ SELECT 'b1_b2_b3_after_uninstall',
 
 DROP AGGREGATE public.memgeomunion(public.geometry);
 DROP FUNCTION public.srid(public.geometry);
+
+-- Planted operators in the PostGIS schema must never run during legacy script
+-- install or uninstall (legacy_search_path_begin, create_legacy_guards, and
+-- retained-wrapper repair).
+CREATE FUNCTION public.legacy_trap_oid_regproc(oid, regproc) RETURNS boolean
+LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'trap =(oid,regproc)'; END; $$;
+CREATE FUNCTION public.legacy_trap_regproc_oid(regproc, oid) RETURNS boolean
+LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'trap =(regproc,oid)'; END; $$;
+CREATE FUNCTION public.legacy_trap_regproc_int(regproc, integer) RETURNS boolean
+LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'trap =(regproc,integer)'; END; $$;
+CREATE FUNCTION public.legacy_trap_oid_regprocedure(oid, regprocedure) RETURNS boolean
+LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'trap =(oid,regprocedure)'; END; $$;
+CREATE FUNCTION public.legacy_trap_oid_regtype(oid, regtype) RETURNS boolean
+LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'trap =(oid,regtype)'; END; $$;
+CREATE FUNCTION public.legacy_trap_oid_regclass(oid, regclass) RETURNS boolean
+LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'trap =(oid,regclass)'; END; $$;
+CREATE FUNCTION public.legacy_trap_oid_regnamespace(oid, regnamespace) RETURNS boolean
+LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'trap =(oid,regnamespace)'; END; $$;
+CREATE FUNCTION public.legacy_trap_name_text(name, text) RETURNS boolean
+LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'trap =(name,text)'; END; $$;
+CREATE FUNCTION public.legacy_trap_text_name(text, name) RETURNS boolean
+LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'trap =(text,name)'; END; $$;
+CREATE FUNCTION public.legacy_trap_char_text("char", text) RETURNS boolean
+LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'trap =("char",text)'; END; $$;
+CREATE OPERATOR public.= (LEFTARG = oid, RIGHTARG = regproc, FUNCTION = public.legacy_trap_oid_regproc);
+CREATE OPERATOR public.= (LEFTARG = regproc, RIGHTARG = oid, FUNCTION = public.legacy_trap_regproc_oid);
+CREATE OPERATOR public.= (LEFTARG = regproc, RIGHTARG = integer, FUNCTION = public.legacy_trap_regproc_int);
+CREATE OPERATOR public.= (LEFTARG = oid, RIGHTARG = regprocedure, FUNCTION = public.legacy_trap_oid_regprocedure);
+CREATE OPERATOR public.= (LEFTARG = oid, RIGHTARG = regtype, FUNCTION = public.legacy_trap_oid_regtype);
+CREATE OPERATOR public.= (LEFTARG = oid, RIGHTARG = regclass, FUNCTION = public.legacy_trap_oid_regclass);
+CREATE OPERATOR public.= (LEFTARG = oid, RIGHTARG = regnamespace, FUNCTION = public.legacy_trap_oid_regnamespace);
+CREATE OPERATOR public.= (LEFTARG = name, RIGHTARG = text, FUNCTION = public.legacy_trap_name_text);
+CREATE OPERATOR public.= (LEFTARG = text, RIGHTARG = name, FUNCTION = public.legacy_trap_text_name);
+CREATE OPERATOR public.= (LEFTARG = "char", RIGHTARG = text, FUNCTION = public.legacy_trap_char_text);
+
+-- Exercise retained-wrapper repair and stock aggregate matching under traps.
+CREATE FUNCTION public."st_asgeojson_deprecated_by_postgis_3.0.0"(integer, public.geometry, integer, integer)
+RETURNS text LANGUAGE sql IMMUTABLE STRICT AS $$ SELECT ST_AsGeoJson($2::geometry,15,0); $$;
+CREATE AGGREGATE public.Extent(public.geometry) (
+	SFUNC = public.ST_CombineBbox,
+	STYPE = public.box3d,
+	FINALFUNC = public.box2d
+);
+
+-- Keep public on search_path so legacy_search_path_begin.sql.in's initial
+-- typinput lookup also runs with the decoy operators visible.
+SET search_path TO public, legacy_caller_path;
+\i legacy_minimal.sql
+\i legacy.sql
+\i uninstall_legacy.sql
+
+SELECT 'legacy_operator_traps_ok',
+	(SELECT proconfig OPERATOR(pg_catalog.=) ARRAY['search_path=pg_catalog, public, pg_temp']
+	 FROM pg_catalog.pg_proc
+	 WHERE oid OPERATOR(pg_catalog.=) 'public."st_asgeojson_deprecated_by_postgis_3.0.0"(integer, public.geometry, integer, integer)'::pg_catalog.regprocedure::pg_catalog.oid)
+	AND pg_catalog.to_regprocedure('public.extent(public.geometry)') IS NULL;
+
+DROP FUNCTION public."st_asgeojson_deprecated_by_postgis_3.0.0"(integer, public.geometry, integer, integer);
+DROP OPERATOR public.= (oid, regproc);
+DROP OPERATOR public.= (regproc, oid);
+DROP OPERATOR public.= (regproc, integer);
+DROP OPERATOR public.= (oid, regprocedure);
+DROP OPERATOR public.= (oid, regtype);
+DROP OPERATOR public.= (oid, regclass);
+DROP OPERATOR public.= (oid, regnamespace);
+DROP OPERATOR public.= (name, text);
+DROP OPERATOR public.= (text, name);
+DROP OPERATOR public.= ("char", text);
+DROP FUNCTION public.legacy_trap_oid_regproc(oid, regproc);
+DROP FUNCTION public.legacy_trap_regproc_oid(regproc, oid);
+DROP FUNCTION public.legacy_trap_regproc_int(regproc, integer);
+DROP FUNCTION public.legacy_trap_oid_regprocedure(oid, regprocedure);
+DROP FUNCTION public.legacy_trap_oid_regtype(oid, regtype);
+DROP FUNCTION public.legacy_trap_oid_regclass(oid, regclass);
+DROP FUNCTION public.legacy_trap_oid_regnamespace(oid, regnamespace);
+DROP FUNCTION public.legacy_trap_name_text(name, text);
+DROP FUNCTION public.legacy_trap_text_name(text, name);
+DROP FUNCTION public.legacy_trap_char_text("char", text);
 
 SET search_path TO public;
 DROP SCHEMA legacy_caller_path;

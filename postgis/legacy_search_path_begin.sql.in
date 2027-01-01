@@ -1,19 +1,21 @@
 DO $$
 DECLARE
-	original_search_path text := pg_catalog.current_setting('search_path');
-	postgis_schema text;
+	original_search_path pg_catalog.text := pg_catalog.current_setting('search_path');
+	postgis_schema pg_catalog.text;
 BEGIN
 	-- The type's input function identifies PostGIS in both extension and
 	-- unpackaged installations.
 	SELECT namespace.nspname INTO STRICT postgis_schema
 	FROM pg_catalog.pg_type AS type
-	JOIN pg_catalog.pg_namespace AS namespace ON namespace.oid = type.typnamespace
-	JOIN pg_catalog.pg_proc AS type_input ON type_input.oid = type.typinput
-	WHERE type.typname = 'geometry'
-		AND type.typtype = 'b'
-		AND type_input.pronamespace = type.typnamespace
-		AND type_input.proname = 'geometry_in'
-		AND type_input.prosrc = 'LWGEOM_in';
+	JOIN pg_catalog.pg_namespace AS namespace
+		ON namespace.oid OPERATOR(pg_catalog.=) type.typnamespace
+	JOIN pg_catalog.pg_proc AS type_input
+		ON type_input.oid OPERATOR(pg_catalog.=) type.typinput::pg_catalog.oid
+	WHERE type.typname OPERATOR(pg_catalog.=) 'geometry'::pg_catalog.name
+		AND type.typtype OPERATOR(pg_catalog.=) 'b'::pg_catalog."char"
+		AND type_input.pronamespace OPERATOR(pg_catalog.=) type.typnamespace
+		AND type_input.proname OPERATOR(pg_catalog.=) 'geometry_in'::pg_catalog.name
+		AND type_input.prosrc OPERATOR(pg_catalog.=) 'LWGEOM_in'::pg_catalog.text;
 	PERFORM pg_catalog.set_config(
 		'postgis.legacy_original_search_path',
 		original_search_path,
@@ -21,7 +23,7 @@ BEGIN
 	);
 	PERFORM pg_catalog.set_config(
 		'search_path',
-		'pg_catalog, ' || pg_catalog.quote_ident(postgis_schema) || ', pg_temp',
+		pg_catalog.concat('pg_catalog, ', pg_catalog.quote_ident(postgis_schema), ', pg_temp'),
 		false
 	);
 END;

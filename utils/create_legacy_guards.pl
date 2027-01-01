@@ -299,38 +299,38 @@ sub agg_match_sql {
 	my ($trans_ref, $final_fn, $stype_ref) = @$spec;
 	my $trans_list = join(', ', map { "'$_'" } @$trans_ref);
 	my $final_cond = defined($final_fn)
-		? "f.oid IS NOT NULL AND f.pronamespace = existing_proc.pronamespace AND f.proname = '$final_fn'"
-		: "a.aggfinalfn = 0";
+		? "f.oid IS NOT NULL AND f.pronamespace OPERATOR(pg_catalog.=) existing_proc.pronamespace AND f.proname OPERATOR(pg_catalog.=) '$final_fn'::pg_catalog.name"
+		: "a.aggfinalfn::pg_catalog.oid OPERATOR(pg_catalog.=) 0::pg_catalog.oid";
 	my @stype_conds = ();
 	for my $st (@$stype_ref) {
 		if ($st eq 'internal') {
-			push(@stype_conds, "(st.typnamespace = 'pg_catalog'::pg_catalog.regnamespace AND st.typname = 'internal')");
+			push(@stype_conds, "(st.typnamespace OPERATOR(pg_catalog.=) 'pg_catalog'::pg_catalog.regnamespace::pg_catalog.oid AND st.typname OPERATOR(pg_catalog.=) 'internal'::pg_catalog.name)");
 		} else {
-			push(@stype_conds, "(st.typnamespace = existing_proc.pronamespace AND st.typname = '$st')");
+			push(@stype_conds, "(st.typnamespace OPERATOR(pg_catalog.=) existing_proc.pronamespace AND st.typname OPERATOR(pg_catalog.=) '$st'::pg_catalog.name)");
 		}
 	}
 	my $stype_cond = join(' OR ', @stype_conds);
 	return <<SQL;
 		IF EXISTS (
 			SELECT 1 FROM pg_catalog.pg_depend AS d
-			JOIN pg_catalog.pg_extension AS e ON e.oid = d.refobjid
-			WHERE d.classid = 'pg_catalog.pg_proc'::pg_catalog.regclass
-			  AND d.objid = existing_proc.oid
-			  AND d.deptype = 'e'
-			  AND d.refclassid = 'pg_catalog.pg_extension'::pg_catalog.regclass
-			  AND e.extname = 'postgis'
+			JOIN pg_catalog.pg_extension AS e ON e.oid OPERATOR(pg_catalog.=) d.refobjid
+			WHERE d.classid OPERATOR(pg_catalog.=) 'pg_catalog.pg_proc'::pg_catalog.regclass::pg_catalog.oid
+			  AND d.objid OPERATOR(pg_catalog.=) existing_proc.oid
+			  AND d.deptype OPERATOR(pg_catalog.=) 'e'::"char"
+			  AND d.refclassid OPERATOR(pg_catalog.=) 'pg_catalog.pg_extension'::pg_catalog.regclass::pg_catalog.oid
+			  AND e.extname OPERATOR(pg_catalog.=) 'postgis'::pg_catalog.name
 		) THEN
 			is_postgis := true;
-		ELSIF existing_proc.prokind = 'a' AND EXISTS (
+		ELSIF existing_proc.prokind OPERATOR(pg_catalog.=) 'a'::"char" AND EXISTS (
 			SELECT 1
 			FROM pg_catalog.pg_aggregate AS a
-			JOIN pg_catalog.pg_proc AS t ON t.oid = a.aggtransfn
-			JOIN pg_catalog.pg_type AS st ON st.oid = a.aggtranstype
-			LEFT JOIN pg_catalog.pg_proc AS f ON f.oid = a.aggfinalfn
-			WHERE a.aggfnoid = existing_proc.oid
+			JOIN pg_catalog.pg_proc AS t ON t.oid OPERATOR(pg_catalog.=) a.aggtransfn::pg_catalog.oid
+			JOIN pg_catalog.pg_type AS st ON st.oid OPERATOR(pg_catalog.=) a.aggtranstype
+			LEFT JOIN pg_catalog.pg_proc AS f ON f.oid OPERATOR(pg_catalog.=) a.aggfinalfn::pg_catalog.oid
+			WHERE a.aggfnoid::pg_catalog.oid OPERATOR(pg_catalog.=) existing_proc.oid
 			  AND a.agginitval IS NULL
-			  AND t.pronamespace = existing_proc.pronamespace
-			  AND t.proname IN ($trans_list)
+			  AND t.pronamespace OPERATOR(pg_catalog.=) existing_proc.pronamespace
+			  AND t.proname OPERATOR(pg_catalog.=) ANY (ARRAY[$trans_list]::pg_catalog.name[])
 			  AND ($final_cond)
 			  AND ($stype_cond)
 		) THEN
@@ -351,28 +351,29 @@ sub func_match_sql {
 	if (@md5s) {
 		my $md5_list = join(', ', map { "'$_'" } @md5s);
 		$sql_cond = <<SQL;
-			ELSIF existing_lang IN ('sql', 'plpgsql')
+			ELSIF existing_lang OPERATOR(pg_catalog.=) ANY (ARRAY['sql', 'plpgsql']::pg_catalog.name[])
 			   AND pg_catalog.md5(pg_catalog.regexp_replace(pg_catalog.lower(existing_proc.prosrc), '[[:space:]]+', '', 'g'))
-			       IN ($md5_list) THEN
+			       OPERATOR(pg_catalog.=) ANY (ARRAY[$md5_list]::pg_catalog.text[]) THEN
 				is_postgis := true;
 SQL
 	}
 	return <<SQL;
 		IF EXISTS (
 			SELECT 1 FROM pg_catalog.pg_depend AS d
-			JOIN pg_catalog.pg_extension AS e ON e.oid = d.refobjid
-			WHERE d.classid = 'pg_catalog.pg_proc'::pg_catalog.regclass
-			  AND d.objid = existing_proc.oid
-			  AND d.deptype = 'e'
-			  AND d.refclassid = 'pg_catalog.pg_extension'::pg_catalog.regclass
-			  AND e.extname = 'postgis'
+			JOIN pg_catalog.pg_extension AS e ON e.oid OPERATOR(pg_catalog.=) d.refobjid
+			WHERE d.classid OPERATOR(pg_catalog.=) 'pg_catalog.pg_proc'::pg_catalog.regclass::pg_catalog.oid
+			  AND d.objid OPERATOR(pg_catalog.=) existing_proc.oid
+			  AND d.deptype OPERATOR(pg_catalog.=) 'e'::"char"
+			  AND d.refclassid OPERATOR(pg_catalog.=) 'pg_catalog.pg_extension'::pg_catalog.regclass::pg_catalog.oid
+			  AND e.extname OPERATOR(pg_catalog.=) 'postgis'::pg_catalog.name
 		) THEN
 			is_postgis := true;
-		ELSIF existing_proc.prokind = 'f' THEN
+		ELSIF existing_proc.prokind OPERATOR(pg_catalog.=) 'f'::"char" THEN
 			SELECT l.lanname INTO existing_lang
 			FROM pg_catalog.pg_language AS l
-			WHERE l.oid = existing_proc.prolang;
-			IF existing_lang = 'c' AND existing_proc.probin LIKE '%postgis%' THEN
+			WHERE l.oid OPERATOR(pg_catalog.=) existing_proc.prolang;
+			IF existing_lang OPERATOR(pg_catalog.=) 'c'::pg_catalog.name
+			   AND existing_proc.probin OPERATOR(pg_catalog.~~) '%postgis%'::pg_catalog.text THEN
 				is_postgis := true;
 $sql_cond			END IF;
 		END IF;
@@ -386,7 +387,7 @@ sub is_postgis_cond_sql {
 }
 
 sub postgis_schema_expr {
-	return "(pg_catalog.current_schemas(false))[CASE WHEN pg_catalog.current_schema() = 'pg_catalog' THEN 2 ELSE 1 END]";
+	return "(pg_catalog.current_schemas(false))[CASE WHEN pg_catalog.current_schema() OPERATOR(pg_catalog.=) 'pg_catalog'::pg_catalog.name THEN 2 ELSE 1 END]";
 }
 
 sub emit_install_guard {
@@ -411,16 +412,16 @@ DECLARE
 BEGIN
 	SELECT p.* INTO existing_proc
 	FROM pg_catalog.pg_proc AS p
-	WHERE p.oid = pg_catalog.to_regprocedure(
+	WHERE p.oid OPERATOR(pg_catalog.=) pg_catalog.to_regprocedure(
 		pg_catalog.format($sig_fmt, postgis_schema)
-	);
+	)::pg_catalog.oid;
 	IF existing_proc.oid IS NULL THEN
 		is_postgis := true;
 	ELSE
 $cond	END IF;
 	IF is_postgis THEN
-		EXECUTE pg_catalog.format($create_prefix_fmt, postgis_schema) || \$postgis_legacy_stmt\$$stmt_body
-		\$postgis_legacy_stmt\$;
+		EXECUTE pg_catalog.concat(pg_catalog.format($create_prefix_fmt, postgis_schema), \$postgis_legacy_stmt\$$stmt_body
+		\$postgis_legacy_stmt\$);
 	ELSE
 		RAISE NOTICE 'Preserving non-PostGIS object %', existing_proc.oid::pg_catalog.regprocedure;
 	END IF;
@@ -447,9 +448,9 @@ DECLARE
 BEGIN
 	SELECT p.* INTO existing_proc
 	FROM pg_catalog.pg_proc AS p
-	WHERE p.oid = pg_catalog.to_regprocedure(
+	WHERE p.oid OPERATOR(pg_catalog.=) pg_catalog.to_regprocedure(
 		pg_catalog.format($sig_fmt, postgis_schema)
-	);
+	)::pg_catalog.oid;
 	IF existing_proc.oid IS NOT NULL THEN
 $cond		IF is_postgis THEN
 			EXECUTE pg_catalog.format('$drop_verb %s', existing_proc.oid::pg_catalog.regprocedure);

@@ -148,3 +148,4 @@ WARNING:  fix_geometry_columns signature was deprecated in 2.0.0. Please use geo
 WARNING:  probe_geometry_columns signature was deprecated in 2.0.0. Please use geometry_columns
 b1_b2_b3_after_install|t
 b1_b2_b3_after_uninstall|t
+legacy_operator_traps_ok|t

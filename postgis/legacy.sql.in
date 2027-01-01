@@ -2644,7 +2644,7 @@ CREATE OR REPLACE FUNCTION ST_AsKML(version integer, geom geometry, maxdecimaldi
 DO $$
 DECLARE
     postgis_schema name := (pg_catalog.current_schemas(false))[
-        CASE WHEN pg_catalog.current_schema() = 'pg_catalog' THEN 2 ELSE 1 END
+        CASE WHEN pg_catalog.current_schema() OPERATOR(pg_catalog.=) 'pg_catalog'::pg_catalog.name THEN 2 ELSE 1 END
     ];
     retained pg_catalog.regprocedure;
 BEGIN
@@ -2656,18 +2656,22 @@ BEGIN
             ('st_askml', 'geometry', 'text', 'st_askml($2::geometry,$3,$4)'),
             ('st_askml', 'geography', 'text', 'st_askml($2::geometry,$3,$4)')
         ) AS legacy(name, input_type, last_type, body)
-        JOIN pg_catalog.pg_proc p ON p.oid = pg_catalog.to_regprocedure(
+        JOIN pg_catalog.pg_proc p ON p.oid OPERATOR(pg_catalog.=) pg_catalog.to_regprocedure(
             pg_catalog.format('%I.%I(integer,%I.%I,integer,%s)',
-                postgis_schema, legacy.name || '_deprecated_by_postgis_3.0.0',
-                postgis_schema, legacy.input_type, legacy.last_type))
-        JOIN pg_catalog.pg_language l ON l.oid = p.prolang
-        WHERE l.lanname = 'sql' AND p.prokind = 'f'
-          AND p.prorettype = 'pg_catalog.text'::pg_catalog.regtype AND NOT p.proretset
-          AND p.proisstrict AND p.provolatile = 'i' AND NOT p.prosecdef
-          AND pg_catalog.lower(pg_catalog.btrim(p.prosrc)) = 'select ' || legacy.body || ';'
+                postgis_schema, pg_catalog.concat(legacy.name, '_deprecated_by_postgis_3.0.0'),
+                postgis_schema, legacy.input_type, legacy.last_type))::pg_catalog.oid
+        JOIN pg_catalog.pg_language l ON l.oid OPERATOR(pg_catalog.=) p.prolang
+        WHERE l.lanname OPERATOR(pg_catalog.=) 'sql'::pg_catalog.name
+          AND p.prokind OPERATOR(pg_catalog.=) 'f'::"char"
+          AND p.prorettype OPERATOR(pg_catalog.=) 'pg_catalog.text'::pg_catalog.regtype::pg_catalog.oid
+          AND NOT p.proretset
+          AND p.proisstrict
+          AND p.provolatile OPERATOR(pg_catalog.=) 'i'::"char"
+          AND NOT p.prosecdef
+          AND pg_catalog.lower(pg_catalog.btrim(p.prosrc)) OPERATOR(pg_catalog.=) pg_catalog.concat('select ', legacy.body, ';')
           AND NOT EXISTS (
               SELECT 1 FROM pg_catalog.unnest(p.proconfig) AS setting
-              WHERE setting LIKE 'search_path=%'
+              WHERE setting OPERATOR(pg_catalog.~~) 'search_path=%'::pg_catalog.text
           )
     LOOP
         EXECUTE pg_catalog.format('ALTER FUNCTION %s SET search_path FROM CURRENT', retained);
