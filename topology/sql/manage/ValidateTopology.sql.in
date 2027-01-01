@@ -131,6 +131,7 @@ $BODY$ LANGUAGE 'plpgsql' STABLE; --}
 
 -- Changed: 3.6.0 uses bigint for IDs
 -- Replaces _validatetopologygetringedges(integer) deprecated in 3.6.0
+-- Replaces _validatetopologygetringedges(varchar, integer) deprecated in 3.6.0
 -- Changed: 3.8.0 takes the topology name
 -- Replaces _validatetopologygetringedges(bigint) deprecated in 3.8.0
 CREATE OR REPLACE FUNCTION topology._ValidateTopologyGetRingEdges(atopology varchar, starting_edge bigint)
