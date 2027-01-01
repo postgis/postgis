@@ -260,3 +260,14 @@ FROM (
 RESET enable_seqscan;
 RESET enable_indexscan;
 DROP TABLE knn_empty_nd;
+
+-- The index distance must not be above the operator's, not even by rounding
+CREATE TABLE knn_nd_m (id int, g geometry);
+INSERT INTO knn_nd_m SELECT i, ST_MakePointM(i, i, i) FROM generate_series(1, 20) AS i;
+CREATE INDEX knn_nd_m_idx ON knn_nd_m USING gist(g gist_geometry_ops_nd);
+SET enable_seqscan = off;
+SELECT 'knn_nd_m_indexed', array_agg(id ORDER BY d, id) FROM (
+	SELECT id, g <<->> 'POINT M (3 3 3)'::geometry AS d FROM knn_nd_m ORDER BY g <<->> 'POINT M (3 3 3)'::geometry
+) s WHERE d > 20;
+RESET enable_seqscan;
+DROP TABLE knn_nd_m;
