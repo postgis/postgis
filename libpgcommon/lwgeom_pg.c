@@ -36,6 +36,7 @@
 #include <libxml/entities.h>
 #include <mb/pg_wchar.h>
 #include <catalog/namespace.h>
+#include <catalog/pg_class.h>
 #include <catalog/pg_extension.h>
 #include <commands/extension.h>
 
@@ -699,10 +700,17 @@ pg_rowtype_layout_matches(const PostGISRowTypeLayout *expected, HeapTupleHeader 
 	if (typeid != RECORDOID && typeid == expected->typeid && typmod == expected->typmod)
 	{
 		TypeCacheEntry *tc = lookup_type_cache(typeid, TYPECACHE_TUPDESC);
-		return tc->tupDesc_identifier == expected->tupdesc_id;
+		if (tc->tupDesc_identifier == expected->tupdesc_id)
+			return true;
+		/*
+		 * The identifier also changes when ANALYZE, autovacuum, GRANT or a new
+		 * index invalidates the relcache entry of a table. That leaves the
+		 * layout alone, so compare the descriptors for the row type of a table.
+		 */
+		if (get_rel_relkind(tc->typrelid) == RELKIND_COMPOSITE_TYPE)
+			return false;
 	}
-
-	if (typeid == expected->typeid && typmod == expected->typmod)
+	else if (typeid == expected->typeid && typmod == expected->typmod)
 		return true;
 
 	actual = lookup_rowtype_tupdesc(typeid, typmod);
