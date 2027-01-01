@@ -477,3 +477,21 @@ SELECT 'fgb_indexed_window_eq',
        ) w WHERE id = 2)
        = (SELECT ST_AsFlatGeobuf(q, true, 'geom')
           FROM (VALUES (1, 'POINT(0 0)'::geometry, 'a'), (2, 'POINT(1 1)'::geometry, 'b')) AS q(id, geom, label));
+
+-- Analyzing a table while its rows are aggregated does not change their layout.
+CREATE TABLE row_inval AS
+SELECT i AS id, ST_MakePoint(i, i) AS geom FROM generate_series(1, 3) i;
+CREATE FUNCTION row_inval_analyze(int) RETURNS bool LANGUAGE plpgsql VOLATILE
+AS $$ BEGIN IF $1 = 2 THEN ANALYZE row_inval; END IF; RETURN true; END $$;
+SELECT 'row_inval_fgb', ST_AsFlatGeobuf(t) IS NOT NULL
+FROM row_inval t WHERE row_inval_analyze(id);
+TRUNCATE row_inval;
+INSERT INTO row_inval SELECT i, ST_MakePoint(i, i) FROM generate_series(1, 30) i;
+SELECT 'row_inval_geobuf', ST_AsGeobuf(t) IS NOT NULL
+FROM row_inval t WHERE row_inval_analyze(id);
+TRUNCATE row_inval;
+INSERT INTO row_inval SELECT i, ST_MakePoint(i, i) FROM generate_series(1, 300) i;
+SELECT 'row_inval_mvt', ST_AsMVT(t) IS NOT NULL
+FROM row_inval t WHERE row_inval_analyze(id);
+DROP FUNCTION row_inval_analyze(int);
+DROP TABLE row_inval;
