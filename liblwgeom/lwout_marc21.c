@@ -86,6 +86,12 @@ is_format_valid(const char *format)
 static int
 corner_to_subfield_sb(stringbuffer_t *sb, double decimal_degrees, const char *format, char subfield)
 {
+	if (!isfinite(decimal_degrees) || fabs(decimal_degrees) > 360.0)
+	{
+		lwerror("MARC21 coordinate out of range: %g", decimal_degrees);
+		return LW_FAILURE;
+	}
+
 	char cardinal_direction = '\0';
 	char decimal_separator = '.';
 	int degrees = (int)decimal_degrees;
@@ -275,9 +281,7 @@ lwgeom_to_marc21(const LWGEOM *geom, const char *format)
 		}
 		if (gbox_to_marc21_sb(box, format, sb) == LW_FAILURE)
 		{
-			const char *tname = lwtype_name(lwgeom_get_type(items[i]));
 			stringbuffer_destroy(sb);
-			lwerror("failed to create MARC21/XML for %s", tname);
 			return NULL;
 		}
 	}
