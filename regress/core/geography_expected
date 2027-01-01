@@ -136,3 +136,4 @@ lrs_sl_1|LINESTRING(25 42.79,25 40)
 #6174.hole_boundary|1|t|0
 #6174.hole_boundary|2|t|0
 #6174.hole_boundary|3|t|0
+distance_empty_last|t
