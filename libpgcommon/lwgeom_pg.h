@@ -21,6 +21,8 @@
 #include "postgres.h"
 #include "fmgr.h"
 #include "lib/stringinfo.h"
+#include "access/htup.h"
+#include "access/tupdesc.h"
 #include "catalog/namespace.h" /* For TypenameGetTypid */
 #include "catalog/pg_type_d.h" /* For TypenameGetTypid */
 #include "utils/geo_decls.h"
@@ -182,17 +184,19 @@ postgis_free_if_copy_p(void *ptrsrc, Datum ptrori)
 }
 
 /**
- * Do two record types describe the same column layout?
+ * Compare an incoming row's descriptor against the cached TupleDesc pinned
+ * from the first row of an aggregate.
  *
  * A record Datum carries a (typeid, typmod) pair that identifies its row type,
  * but two different pairs can still describe the very same columns: the typmod
  * of a transient record type is assigned per RowExpr, and the equality behind
  * it also takes atttypmod and attcollation into account, neither of which says
- * anything about how the tuple is laid out or read.  Callers that cache a
- * TupleDesc taken from the first row of a set use this to decide whether a
- * later row may be deformed through it.
+ * anything about how the tuple is laid out or read.  Conversely, a named
+ * composite type keeps its (typeid, typmod) across ALTER TYPE, so callers must
+ * compare against the pinned TupleDesc rather than re-looking up the first
+ * row's (typeid, typmod).
  */
-bool pg_rowtype_layout_matches(Oid typeid1, int32 typmod1, Oid typeid2, int32 typmod2);
+bool pg_rowtype_layout_matches(TupleDesc expected, HeapTupleHeader row);
 
 /**
  * Utility method to call the serialization and then set the

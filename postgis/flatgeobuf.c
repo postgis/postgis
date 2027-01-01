@@ -198,8 +198,6 @@ inspect_table(struct flatgeobuf_agg_ctx *ctx)
 
 	columns = palloc(sizeof(flatgeobuf_column *) * natts);
 	ctx->tupdesc = tupdesc;
-	ctx->tuptype = tupType;
-	ctx->tuptypmod = tupTypmod;
 
 	// inspect columns
 	// NOTE: last element will be unused if geom attr is found
@@ -807,19 +805,16 @@ flatgeobuf_agg_transfn(struct flatgeobuf_agg_ctx *ctx)
 	Datum datum;
 	GSERIALIZED *gs;
 
-	if (ctx->ctx->features_count == 0)
+	if (!ctx->tupdesc)
 		inspect_table(ctx);
 	/*
 	 * The column layout is cached from the first row, but a record argument
 	 * can change shape between rows (UNION ALL of differently shaped
-	 * ROW()s); reading a later row through it reinterprets its datums.
-	 * Row types that differ only in a column's typmod or collation describe
-	 * the same layout and are accepted.
+	 * ROW()s, or ALTER TYPE on a named composite type); reading a later row
+	 * through it reinterprets its datums.  Row types that differ only in a
+	 * column's typmod or collation describe the same layout and are accepted.
 	 */
-	else if (!pg_rowtype_layout_matches(ctx->tuptype,
-					    ctx->tuptypmod,
-					    HeapTupleHeaderGetTypeId(ctx->row),
-					    HeapTupleHeaderGetTypMod(ctx->row)))
+	else if (!pg_rowtype_layout_matches(ctx->tupdesc, ctx->row))
 		elog(ERROR, "flatgeobuf_agg_transfn: all rows must share the same column layout");
 
 	datum = GetAttributeByNum(ctx->row, ctx->geom_index + 1, &isnull);
@@ -860,8 +855,11 @@ flatgeobuf_agg_finalfn(struct flatgeobuf_agg_ctx *ctx)
 		ctx->ctx->index_node_size = 16;
 		flatgeobuf_create_index(ctx->ctx);
 	}
-	if (ctx->tupdesc != NULL)
+	if (ctx->tupdesc)
+	{
 		ReleaseTupleDesc(ctx->tupdesc);
+		ctx->tupdesc = NULL;
+	}
 	SET_VARSIZE(ctx->ctx->buf, ctx->ctx->offset);
 	return ctx->ctx->buf;
 }

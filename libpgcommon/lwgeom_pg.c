@@ -662,25 +662,38 @@ postgis_guc_find_option(const char *name)
  * attribute, its name, its type and its physical placement.
  */
 bool
-pg_rowtype_layout_matches(Oid typeid1, int32 typmod1, Oid typeid2, int32 typmod2)
+pg_rowtype_layout_matches(TupleDesc expected, HeapTupleHeader row)
 {
-	TupleDesc tupdesc1, tupdesc2;
+	Oid typeid = HeapTupleHeaderGetTypeId(row);
+	int32 typmod = HeapTupleHeaderGetTypMod(row);
+	TupleDesc actual = lookup_rowtype_tupdesc(typeid, typmod);
 	bool matches = true;
-	int i;
 
-	if (typeid1 == typeid2 && typmod1 == typmod2)
+	if (actual == expected)
+	{
+		ReleaseTupleDesc(actual);
 		return true;
+	}
 
-	tupdesc1 = lookup_rowtype_tupdesc(typeid1, typmod1);
-	tupdesc2 = lookup_rowtype_tupdesc(typeid2, typmod2);
+	/*
+	 * A named composite type keeps its (typeid, typmod) across ALTER TYPE,
+	 * while the typcache replaces its TupleDesc pointer on invalidation.
+	 * Rejecting a replaced descriptor catches both a pending schema change
+	 * and a flip-and-flip-back sequence between rows.
+	 */
+	if (typeid != RECORDOID && typeid == expected->tdtypeid && typmod == expected->tdtypmod)
+	{
+		ReleaseTupleDesc(actual);
+		return false;
+	}
 
-	if (tupdesc1->natts != tupdesc2->natts)
+	if (actual->natts != expected->natts)
 		matches = false;
 
-	for (i = 0; matches && i < tupdesc1->natts; i++)
+	for (int i = 0; matches && i < expected->natts; i++)
 	{
-		Form_pg_attribute att1 = TupleDescAttr(tupdesc1, i);
-		Form_pg_attribute att2 = TupleDescAttr(tupdesc2, i);
+		Form_pg_attribute att1 = TupleDescAttr(expected, i);
+		Form_pg_attribute att2 = TupleDescAttr(actual, i);
 
 		/* atttypmod and attcollation are deliberately not compared */
 		if (att1->atttypid != att2->atttypid || att1->attisdropped != att2->attisdropped ||
@@ -690,8 +703,7 @@ pg_rowtype_layout_matches(Oid typeid1, int32 typmod1, Oid typeid2, int32 typmod2
 			matches = false;
 	}
 
-	ReleaseTupleDesc(tupdesc2);
-	ReleaseTupleDesc(tupdesc1);
+	ReleaseTupleDesc(actual);
 
 	return matches;
 }
