@@ -58,3 +58,6 @@ FG6|2020-01-02 03:04:05
 fgb_window_ok|2
 ERROR:  flatgeobuf_agg_transfn: all rows must share the same column layout
 fgb_indexed_window_eq|t
+row_inval_fgb|t
+row_inval_geobuf|t
+row_inval_mvt|t
