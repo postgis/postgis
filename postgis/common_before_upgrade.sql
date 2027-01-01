@@ -52,15 +52,19 @@ BEGIN
 	-- of CREATE TYPE is superuser only, so an ordinary user cannot plant a
 	-- decoy, while anyone holding CREATE on a schema could define
 	-- postgis_full_version() there and have this pick their schema instead.
-	SELECT t.typnamespace
-	FROM pg_catalog.pg_type t
-	JOIN pg_catalog.pg_proc i ON i.oid = t.typinput
-	JOIN pg_catalog.pg_language l ON l.oid = i.prolang
-	WHERE t.typname = 'geometry'
-	  AND t.typtype = 'b'
-	  AND l.lanname = 'c'
-	ORDER BY pg_catalog.pg_type_is_visible(t.oid) DESC, t.oid
-	LIMIT 1
+	SELECT COALESCE(
+		(SELECT e.extnamespace FROM pg_catalog.pg_extension e
+		 WHERE e.extname = 'postgis'),
+		(SELECT t.typnamespace
+		 FROM pg_catalog.pg_type t
+		 JOIN pg_catalog.pg_proc i ON i.oid = t.typinput
+		 JOIN pg_catalog.pg_language l ON l.oid = i.prolang
+		 WHERE t.typname = 'geometry'
+		   AND t.typtype = 'b'
+		   AND l.lanname = 'c'
+		 ORDER BY t.oid
+		 LIMIT 1)
+	)
 	INTO postgis_namespace;
 
 	-- Find a function matching the given signature
@@ -68,7 +72,6 @@ BEGIN
 	FROM pg_catalog.pg_proc p
 	WHERE pronamespace = postgis_namespace
 	AND p.proname ILIKE function_name
-	AND pg_catalog.pg_function_is_visible(p.oid)
 	AND pg_catalog.pg_get_function_identity_arguments(p.oid) ILIKE function_arguments
 	INTO matching_function;
 
@@ -91,7 +94,7 @@ BEGIN
 	END IF;
 
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql SET search_path = pg_catalog;
 
 CREATE OR REPLACE FUNCTION _postgis_drop_cast_by_types(
   sourcetype text,
@@ -100,41 +103,41 @@ CREATE OR REPLACE FUNCTION _postgis_drop_cast_by_types(
 ) RETURNS void AS $$
 DECLARE
 	sql text;
-	detail TEXT;
+	src_oid oid;
+	tgt_oid oid;
 	cast_source TEXT;
 	cast_target TEXT;
-	new_name TEXT;
 BEGIN
+	src_oid := pg_catalog.to_regtype(pg_catalog.concat('topology.', sourcetype));
+	tgt_oid := pg_catalog.to_regtype(targettype);
+	IF src_oid IS NULL OR tgt_oid IS NULL THEN
+		RAISE DEBUG 'Deprecated cast (topology.% as %) does not exist', sourcetype, targettype;
+		RETURN;
+	END IF;
+
 	-- Check if the cast exists
 	BEGIN
 		SELECT castsource::pg_catalog.regtype::text, casttarget::pg_catalog.regtype::text
 		INTO STRICT cast_source, cast_target
 		FROM pg_catalog.pg_cast
-    WHERE castsource::pg_catalog.regtype::text ILIKE sourcetype
-		AND casttarget::pg_catalog.regtype::text ILIKE targettype;
+		WHERE castsource = src_oid
+		  AND casttarget = tgt_oid;
 	EXCEPTION
 	WHEN NO_DATA_FOUND THEN
 		RAISE DEBUG 'Deprecated cast (topology.% as %) does not exist', sourcetype, targettype;
 		RETURN;
-	WHEN others THEN
-		GET STACKED DIAGNOSTICS detail := PG_EXCEPTION_DETAIL;
-		RAISE WARNING 'Could not check deprecated cast (% as %) existence, got % (%), assuming it does not exist',
-			sourcetype, targettype, SQLERRM, SQLSTATE
-		USING DETAIL = detail;
-		RETURN;
 	END;
 
-	new_name := pg_catalog.concat(cast_source, '_', cast_target);
 	sql := pg_catalog.format(
-		'DROP CAST IF EXISTS (topology.%s AS %s)',
+		'DROP CAST IF EXISTS (%s AS %s)',
 		cast_source,
 		cast_target
 	);
-  RAISE DEBUG 'SQL: %', sql;
+	RAISE DEBUG 'SQL: %', sql;
 	EXECUTE sql;
 
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql SET search_path = pg_catalog;
 
 CREATE OR REPLACE FUNCTION _postgis_drop_function_by_signature(
   function_signature text,
@@ -154,7 +157,7 @@ BEGIN
 
 		SELECT *
 		FROM pg_catalog.pg_proc
-		WHERE oid = function_signature::regprocedure
+		WHERE oid = function_signature::pg_catalog.regprocedure::pg_catalog.oid
 		INTO STRICT proc;
 
 	EXCEPTION
@@ -171,7 +174,7 @@ BEGIN
 
 	sql := pg_catalog.format(
 		'ALTER FUNCTION %s RENAME TO %I',
-		proc.oid::regprocedure,
+		proc.oid::pg_catalog.regprocedure,
 		-- limit to 63 characters
 		pg_catalog.concat(pg_catalog.left(proc.proname,63-deprecated_suffix_len), deprecated_suffix)
 	);
@@ -280,10 +283,14 @@ DECLARE
 	prior_timezone text;
 	prior_intervalstyle text;
 	prior_xmloption text;
+	prior_search_path text;
 BEGIN
 	IF pg_catalog.to_regnamespace('topology') IS NULL THEN
 		RETURN;
 	END IF;
+
+	prior_search_path := pg_catalog.current_setting('search_path');
+	PERFORM pg_catalog.set_config('search_path', 'pg_catalog', true);
 
 	BEGIN
 		SELECT pg_type.oid AS type_oid, pg_type.typrelid AS attrelid,
@@ -302,6 +309,7 @@ BEGIN
 		INTO STRICT proc;
 	EXCEPTION
 		WHEN NO_DATA_FOUND THEN
+			PERFORM pg_catalog.set_config('search_path', prior_search_path, true);
 			RAISE DEBUG 'Deprecated type (topology.% with attribute %(%)) does not exist',
 				type_name, attr_name, old_attr_type;
 			RETURN;
@@ -314,6 +322,7 @@ BEGIN
 		EXECUTE pg_catalog.format(
 			'ALTER TYPE topology.%I ALTER ATTRIBUTE %I TYPE %s',
 			type_name, attr_name, new_attr_type);
+		PERFORM pg_catalog.set_config('search_path', prior_search_path, true);
 		RAISE INFO 'Upgraded %.% from % to %', type_name, attr_name, old_attr_type, new_attr_type;
 		RETURN;
 	END IF;
@@ -2518,6 +2527,7 @@ BEGIN
 	PERFORM pg_catalog.set_config('TimeZone', prior_timezone, true);
 	PERFORM pg_catalog.set_config('IntervalStyle', prior_intervalstyle, true);
 	PERFORM pg_catalog.set_config('xmloption', prior_xmloption, true);
+	PERFORM pg_catalog.set_config('search_path', prior_search_path, true);
 
 	RAISE INFO 'Upgraded %.% from % to %', type_name, attr_name, old_attr_type, new_attr_type;
 END;
@@ -2542,8 +2552,8 @@ DECLARE
 BEGIN
 	-- Check if the table exists and get its schema and name
 	SELECT n.nspname::text, c.relname::text INTO schemaname, tablename
-  FROM pg_class c
-  JOIN pg_namespace n ON c.relnamespace = n.oid
+  FROM pg_catalog.pg_class c
+  JOIN pg_catalog.pg_namespace n ON c.relnamespace = n.oid
   WHERE c.oid = tab;
 
   IF NOT EXISTS(SELECT 1 FROM information_schema.columns
@@ -2576,4 +2586,4 @@ BEGIN
 		RAISE INFO 'Modified % added %(%)', tab::text, columnname, data_type;
   END IF;
 END;
-$BODY$ LANGUAGE 'plpgsql';
+$BODY$ LANGUAGE 'plpgsql' SET search_path = pg_catalog;

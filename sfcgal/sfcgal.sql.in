@@ -40,7 +40,7 @@ BEGIN
 		RAISE DEBUG '% signature was deprecated in %. Please use %', oldname, version, newname;
 	END IF;
 END;
-$$ LANGUAGE 'plpgsql' IMMUTABLE STRICT;
+$$ LANGUAGE 'plpgsql' IMMUTABLE STRICT SET search_path = pg_catalog;
 
 -- Availability: 2.1.0
 CREATE OR REPLACE FUNCTION postgis_sfcgal_version() RETURNS text

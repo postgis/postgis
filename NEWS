@@ -1180,6 +1180,11 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Security *
 
+ - GT-1747, [core,raster,topology,sfcgal] Pin search_path = pg_catalog and
+          qualify operators across install, upgrade, and version helper
+          functions and DO blocks to prevent search-path operator/function
+          shadowing (reported by Vinicius Akira Imaizumi, adrian1-dot; fixed
+          by Darafei Praliaskouski)
  - GT-1746, [raster] Fix use-after-free and incorrect geometry return type in
           postgis_noop(raster) (reported by Rafael Scheel; fixed by Darafei
           Praliaskouski)

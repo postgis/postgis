@@ -5,7 +5,9 @@ DO $BODY$
 DECLARE
   postgis_schema name;
   signature text;
+  old_search_path text := pg_catalog.current_setting('search_path');
 BEGIN
+  PERFORM pg_catalog.set_config('search_path', 'pg_catalog', true);
   SELECT n.nspname
     INTO STRICT postgis_schema
     FROM pg_catalog.pg_proc p
@@ -32,5 +34,6 @@ BEGIN
       postgis_schema
     );
   END LOOP;
+  PERFORM pg_catalog.set_config('search_path', old_search_path, true);
 END;
 $BODY$ LANGUAGE 'plpgsql';

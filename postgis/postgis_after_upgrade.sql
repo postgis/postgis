@@ -25,14 +25,20 @@
 -- CASCADE would lose data or user objects; already-text installs need no work.
 DO $$
 DECLARE
+  srs_oid oid := pg_catalog.to_regclass('spatial_ref_sys');
+  old_search_path text := pg_catalog.current_setting('search_path');
   view_rec record;
   grant_rec record;
   saved_views jsonb;
 BEGIN
+  IF srs_oid IS NULL THEN
+    RETURN;
+  END IF;
+  PERFORM pg_catalog.set_config('search_path', 'pg_catalog', true);
   IF EXISTS (
     SELECT 1
     FROM pg_catalog.pg_attribute
-    WHERE attrelid = 'spatial_ref_sys'::pg_catalog.regclass
+    WHERE attrelid = srs_oid
       AND attname = 'srtext'
       AND atttypid <> 'pg_catalog.text'::pg_catalog.regtype
       AND NOT attisdropped
@@ -44,10 +50,10 @@ BEGIN
       FROM pg_catalog.pg_depend dependency
       JOIN pg_catalog.pg_rewrite rewrite ON rewrite.oid = dependency.objid
       WHERE dependency.refclassid = 'pg_catalog.pg_class'::pg_catalog.regclass
-        AND dependency.refobjid = 'spatial_ref_sys'::pg_catalog.regclass
+        AND dependency.refobjid = srs_oid
         AND dependency.refobjsubid = (
           SELECT attnum FROM pg_catalog.pg_attribute
-          WHERE attrelid = 'spatial_ref_sys'::pg_catalog.regclass
+          WHERE attrelid = srs_oid
             AND attname = 'srtext' AND NOT attisdropped
         )
       UNION ALL
@@ -99,8 +105,7 @@ BEGIN
       EXECUTE format('DROP VIEW %I.%I', view_rec.schema_name, view_rec.view_name);
     END LOOP;
 
-    ALTER TABLE spatial_ref_sys
-    ALTER COLUMN srtext TYPE text;
+    EXECUTE format('ALTER TABLE %s ALTER COLUMN srtext TYPE text', srs_oid::regclass);
 
     -- Restore in dependency order, then reinstate ownership, grants and comments.
     FOR view_rec IN
@@ -154,6 +159,7 @@ BEGIN
       END IF;
     END LOOP;
   END IF;
+  PERFORM pg_catalog.set_config('search_path', old_search_path, true);
 END;
 $$;
 
@@ -162,18 +168,22 @@ $$;
 DO $$
 DECLARE
     postgis_schema name;
+    cur_schema name := pg_catalog.current_schema();
+    old_search_path text := pg_catalog.current_setting('search_path');
 BEGIN
+    PERFORM pg_catalog.set_config('search_path', 'pg_catalog', true);
     SELECT n.nspname INTO postgis_schema
     FROM pg_extension e
     JOIN pg_namespace n ON n.oid = e.extnamespace
     WHERE e.extname = 'postgis';
-    postgis_schema := COALESCE(postgis_schema, current_schema());
+    postgis_schema := COALESCE(postgis_schema, cur_schema);
     IF to_regprocedure(format('%I.estimated_extent(text,text,text)', postgis_schema)) IS NOT NULL THEN
         EXECUTE format('ALTER FUNCTION %I.estimated_extent(text,text,text) SECURITY INVOKER', postgis_schema);
     END IF;
     IF to_regprocedure(format('%I.estimated_extent(text,text)', postgis_schema)) IS NOT NULL THEN
         EXECUTE format('ALTER FUNCTION %I.estimated_extent(text,text) SECURITY INVOKER', postgis_schema);
     END IF;
+    PERFORM pg_catalog.set_config('search_path', old_search_path, true);
 END;
 $$;
 
@@ -189,11 +199,11 @@ BEGIN
     INTO STRICT aggregate_signature
     FROM pg_catalog.pg_type t
     JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace
-    WHERE t.oid = 'geometry'::pg_catalog.regtype;
+    WHERE t.oid = 'geometry'::pg_catalog.regtype::pg_catalog.oid;
 
     SELECT p.oid INTO aggregate_oid
     FROM pg_catalog.pg_proc p
-    WHERE p.oid = pg_catalog.to_regprocedure(aggregate_signature)
+    WHERE p.oid = pg_catalog.to_regprocedure(aggregate_signature)::pg_catalog.oid
       AND p.prokind = 'a';
 
     IF aggregate_oid IS NULL THEN
@@ -204,9 +214,9 @@ BEGIN
         SELECT 1
         FROM pg_catalog.pg_depend d
         JOIN pg_catalog.pg_extension e ON e.oid = d.refobjid
-        WHERE d.classid = 'pg_catalog.pg_proc'::pg_catalog.regclass
+        WHERE d.classid = 'pg_catalog.pg_proc'::pg_catalog.regclass::pg_catalog.oid
           AND d.objid = aggregate_oid AND d.deptype = 'e'
-          AND d.refclassid = 'pg_catalog.pg_extension'::pg_catalog.regclass
+          AND d.refclassid = 'pg_catalog.pg_extension'::pg_catalog.regclass::pg_catalog.oid
           AND e.extname = 'postgis'
     ) THEN
         EXECUTE pg_catalog.format('ALTER EXTENSION postgis DROP AGGREGATE %s', aggregate_signature);
@@ -459,7 +469,9 @@ DO language plpgsql
 $$
 DECLARE
     n_schema oid;
+    old_search_path text := pg_catalog.current_setting('search_path');
 BEGIN
+    PERFORM pg_catalog.set_config('search_path', 'pg_catalog', true);
     n_schema := COALESCE(
         (SELECT e.extnamespace FROM pg_catalog.pg_extension e
          WHERE e.extname = 'postgis'),
@@ -468,7 +480,7 @@ BEGIN
          JOIN pg_catalog.pg_proc i ON i.oid = t.typinput
          JOIN pg_catalog.pg_language l ON l.oid = i.prolang
          WHERE t.typname = 'geometry' AND t.typtype = 'b' AND l.lanname = 'c'
-         ORDER BY pg_catalog.pg_type_is_visible(t.oid) DESC, t.oid
+         ORDER BY t.oid
          LIMIT 1)
     );
 
@@ -496,6 +508,7 @@ BEGIN
             RAISE WARNING 'Could not update oprcanhash/oprcanmerge on geometry = operator: %. Re-run SELECT postgis_extensions_upgrade(); (or the PostGIS upgrade script) as a superuser to apply this fix.', SQLERRM;
         END;
     END IF;
+    PERFORM pg_catalog.set_config('search_path', old_search_path, true);
 END;
 $$;
 
@@ -507,7 +520,7 @@ IF _postgis_scripts_pgsql_version()::integer >= 96 THEN
 -- mark ST_Union agg as parallel safe if it is not already
         BEGIN
             UPDATE pg_catalog.pg_proc SET proparallel = 's'
-            WHERE oid = 'st_union(geometry)'::regprocedure AND proparallel = 'u';
+            WHERE oid = 'st_union(geometry)'::pg_catalog.regprocedure::pg_catalog.oid AND proparallel = 'u';
         EXCEPTION WHEN OTHERS THEN
             RAISE DEBUG 'Could not update st_union(geometry): %', SQLERRM;
         END;
@@ -527,7 +540,9 @@ DECLARE
     n_proc_oid oid;
     v_temp_opclass text;
     n_brin_indexes bigint;
+    old_search_path text := pg_catalog.current_setting('search_path');
 BEGIN
+    PERFORM pg_catalog.set_config('search_path', 'pg_catalog', true);
     SELECT n.oid, n.nspname
     INTO n_schema_oid, v_schema_name
     FROM pg_catalog.pg_namespace n
@@ -539,7 +554,7 @@ BEGIN
          JOIN pg_catalog.pg_proc i ON i.oid = t.typinput
          JOIN pg_catalog.pg_language l ON l.oid = i.prolang
          WHERE t.typname = 'geometry' AND t.typtype = 'b' AND l.lanname = 'c'
-         ORDER BY pg_catalog.pg_type_is_visible(t.oid) DESC, t.oid
+         ORDER BY t.oid
          LIMIT 1)
     );
 
@@ -669,5 +684,6 @@ BEGIN
             END;
         END IF;
     END LOOP;
+    PERFORM pg_catalog.set_config('search_path', old_search_path, true);
 END;
 $$;

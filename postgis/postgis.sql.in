@@ -95,7 +95,7 @@ CREATE OR REPLACE FUNCTION _postgis_scripts_version_cmp_key(ver text)
 		RETURN NULL;
 	END
 	$$
-	LANGUAGE 'plpgsql' IMMUTABLE STRICT;
+	LANGUAGE 'plpgsql' IMMUTABLE STRICT SET search_path = pg_catalog;
 
 CREATE OR REPLACE FUNCTION postgis_lib_version() RETURNS text
 	AS 'MODULE_PATHNAME'
@@ -116,7 +116,7 @@ CREATE OR REPLACE FUNCTION _postgis_check_library_version(
 
 		-- Shared-library compatibility follows the major.minor release line.
 		-- Micro versions and postfixes do not establish C-symbol availability.
-		IF library_key[1:2] < scripts_key[1:2]
+		IF library_key[1:2] OPERATOR(pg_catalog.<) scripts_key[1:2]
 		THEN
 			RAISE EXCEPTION
 				'PostGIS extension scripts version % cannot use older library version %',
@@ -158,7 +158,7 @@ BEGIN
 	  RAISE DEBUG '% signature was deprecated in %. Please use %', oldname, version, newname;
 	END IF;
 END;
-$$ LANGUAGE 'plpgsql' IMMUTABLE STRICT _COST_MEDIUM;
+$$ LANGUAGE 'plpgsql' IMMUTABLE STRICT SET search_path = pg_catalog _COST_MEDIUM;
 
 -------------------------------------------------------------------
 --  SPHEROID TYPE
@@ -3614,10 +3614,18 @@ CREATE OR REPLACE FUNCTION _postgis_has_deprecated_functions()
 		JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
 		WHERE p.proname ~ '_deprecated_by_postgis_[0-9]+([._][0-9]+)*$'
 		  AND (
-			p.pronamespace = (
-				SELECT t.typnamespace
-				FROM pg_catalog.pg_type t
-				WHERE t.oid = '@extschema@.geometry'::pg_catalog.regtype
+			p.pronamespace = COALESCE(
+				(SELECT e.extnamespace FROM pg_catalog.pg_extension e
+				 WHERE e.extname = 'postgis'),
+				(SELECT t.typnamespace
+				 FROM pg_catalog.pg_type t
+				 JOIN pg_catalog.pg_proc i ON i.oid = t.typinput
+				 JOIN pg_catalog.pg_language l ON l.oid = i.prolang
+				 WHERE t.typname = 'geometry'
+				   AND t.typtype = 'b'
+				   AND l.lanname = 'c'
+				 ORDER BY t.oid
+				 LIMIT 1)
 			)
 			OR n.nspname = 'topology'
 			OR EXISTS (
@@ -3640,7 +3648,7 @@ CREATE OR REPLACE FUNCTION _postgis_has_deprecated_functions()
 		  )
 	);
 	$$
-	LANGUAGE 'sql' STABLE;
+	LANGUAGE 'sql' STABLE SET search_path = pg_catalog;
 
 -- Availability: 3.8.0
 CREATE OR REPLACE FUNCTION _postgis_proj_version_mismatch(
@@ -3780,7 +3788,7 @@ BEGIN
 	END IF;
 
 	IF geosver IS NOT NULL
-		AND (pg_catalog.string_to_array(geosver, '.'))[1:2] != (pg_catalog.string_to_array(geosver_compiled, '.'))[1:2]
+		AND (pg_catalog.string_to_array(geosver, '.'))[1:2] OPERATOR(pg_catalog.<>) (pg_catalog.string_to_array(geosver_compiled, '.'))[1:2]
 	THEN
 		warnings := warnings || pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object(
 			'code', 'geos_compiled_version_mismatch',
@@ -3805,7 +3813,7 @@ BEGIN
 
 	IF topo_scr_ver IS NOT NULL AND topo_scr_ver != relproc THEN
 		SELECT @extschema@._postgis_scripts_version_cmp_key(topo_scr_ver) INTO scr_ver_key;
-		IF scr_ver_key IS NOT NULL AND relproc_key IS NOT NULL AND scr_ver_key > relproc_key THEN
+		IF scr_ver_key IS NOT NULL AND relproc_key IS NOT NULL AND scr_ver_key OPERATOR(pg_catalog.>) relproc_key THEN
 			warnings := warnings || pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object(
 				'code', 'topology_procs_newer_than_core',
 				'message', pg_catalog.format('topology procs from "%s" are newer than core procs from "%s"', topo_scr_ver, relproc)
@@ -3851,7 +3859,7 @@ BEGIN
 			rast_scr_needs_upgrade := false;
 		ELSE
 			SELECT @extschema@._postgis_scripts_version_cmp_key(rast_scr_ver) INTO scr_ver_key;
-			IF scr_ver_key IS NOT NULL AND relproc_key IS NOT NULL AND scr_ver_key > relproc_key THEN
+			IF scr_ver_key IS NOT NULL AND relproc_key IS NOT NULL AND scr_ver_key OPERATOR(pg_catalog.>) relproc_key THEN
 				rast_scr_needs_upgrade := false;
 				warnings := warnings || pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object(
 					'code', 'raster_procs_newer_than_core',
@@ -3871,7 +3879,7 @@ BEGIN
 			sfcgal_needs_upgrade := false;
 		ELSE
 			SELECT @extschema@._postgis_scripts_version_cmp_key(sfcgal_scr_ver) INTO scr_ver_key;
-			IF scr_ver_key IS NOT NULL AND relproc_key IS NOT NULL AND scr_ver_key > relproc_key THEN
+			IF scr_ver_key IS NOT NULL AND relproc_key IS NOT NULL AND scr_ver_key OPERATOR(pg_catalog.>) relproc_key THEN
 				sfcgal_needs_upgrade := false;
 				warnings := warnings || pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object(
 					'code', 'sfcgal_procs_newer_than_core',
@@ -3972,16 +3980,21 @@ BEGIN
 	-- cannot plant a decoy, while anyone holding CREATE on a schema could
 	-- define postgis_full_version() there and have the unpackaged branch below
 	-- install PostGIS into a schema of their choosing.
-	SELECT t.typnamespace, n.nspname
-	  FROM pg_catalog.pg_type t
-	  JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace
-	  JOIN pg_catalog.pg_proc i ON i.oid = t.typinput
-	  JOIN pg_catalog.pg_language l ON l.oid = i.prolang
-	 WHERE t.typname = 'geometry'
-	   AND t.typtype = 'b'
-	   AND l.lanname = 'c'
-	 ORDER BY pg_catalog.pg_type_is_visible(t.oid) DESC, t.oid
-	 LIMIT 1
+	SELECT n.oid, n.nspname
+	  FROM pg_catalog.pg_namespace n
+	 WHERE n.oid = COALESCE(
+		(SELECT e.extnamespace FROM pg_catalog.pg_extension e
+		  WHERE e.extname = 'postgis'),
+		(SELECT t.typnamespace
+		   FROM pg_catalog.pg_type t
+		   JOIN pg_catalog.pg_proc i ON i.oid = t.typinput
+		   JOIN pg_catalog.pg_language l ON l.oid = i.prolang
+		  WHERE t.typname = 'geometry'
+		    AND t.typtype = 'b'
+		    AND l.lanname = 'c'
+		  ORDER BY t.oid
+		  LIMIT 1)
+	 )
 	  INTO var_nsp, var_schema;
 
 	IF var_schema IS NULL THEN
@@ -4079,7 +4092,7 @@ BEGIN
 
 
 END
-$BODY$ LANGUAGE plpgsql VOLATILE;
+$BODY$ LANGUAGE plpgsql VOLATILE SET search_path = pg_catalog;
 
 -- Changed: 3.0.0
 -- Changed: 3.4.0 to include geos compiled version
@@ -4205,7 +4218,7 @@ BEGIN
 
 	IF  geosver IS NOT NULL THEN
 		fullver = fullver || ' GEOS="' || geosver || '"';
-		IF (pg_catalog.string_to_array(geosver, '.'))[1:2] != (pg_catalog.string_to_array(geosver_compiled, '.'))[1:2]
+		IF (pg_catalog.string_to_array(geosver, '.'))[1:2] OPERATOR(pg_catalog.<>) (pg_catalog.string_to_array(geosver_compiled, '.'))[1:2]
 		THEN
 			fullver = pg_catalog.format('%s (compiled against GEOS %s)', fullver, geosver_compiled);
 		END IF;
@@ -4252,7 +4265,7 @@ BEGIN
 		IF topo_scr_ver != relproc THEN
 			SELECT @extschema@._postgis_scripts_version_cmp_key(topo_scr_ver) INTO scr_ver_int;
 
-			IF scr_ver_int IS NOT NULL AND relproc_int IS NOT NULL AND scr_ver_int > relproc_int THEN
+			IF scr_ver_int IS NOT NULL AND relproc_int IS NOT NULL AND scr_ver_int OPERATOR(pg_catalog.>) relproc_int THEN
 				fullver = pg_catalog.format(
 					'%s (topology procs from "%s" are newer than core procs from "%s")',
 					fullver,
@@ -4287,7 +4300,7 @@ BEGIN
 	IF rast_scr_ver IS NOT NULL AND rast_scr_ver != relproc THEN
 		SELECT @extschema@._postgis_scripts_version_cmp_key(rast_scr_ver) INTO scr_ver_int;
 
-		IF scr_ver_int IS NOT NULL AND relproc_int IS NOT NULL AND scr_ver_int > relproc_int THEN
+		IF scr_ver_int IS NOT NULL AND relproc_int IS NOT NULL AND scr_ver_int OPERATOR(pg_catalog.>) relproc_int THEN
 			fullver = pg_catalog.format(
 				'%s (raster procs from "%s" are newer than core procs from "%s")',
 				fullver,
@@ -4302,7 +4315,7 @@ BEGIN
 	IF sfcgal_scr_ver IS NOT NULL AND sfcgal_scr_ver != relproc THEN
 		SELECT @extschema@._postgis_scripts_version_cmp_key(sfcgal_scr_ver) INTO scr_ver_int;
 
-		IF scr_ver_int IS NOT NULL AND relproc_int IS NOT NULL AND scr_ver_int > relproc_int THEN
+		IF scr_ver_int IS NOT NULL AND relproc_int IS NOT NULL AND scr_ver_int OPERATOR(pg_catalog.>) relproc_int THEN
 			fullver = pg_catalog.format(
 				'%s (sfcgal procs from "%s" are newer than core procs from "%s")',
 				fullver,
