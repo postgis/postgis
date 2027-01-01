@@ -1180,6 +1180,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Security *
 
+ - GT-1755, [raster] Close the output GDAL dataset before the source MEM dataset
+          in rt_raster_to_gdal() to prevent a use-after-free crash in
+          ST_AsGDALRaster(..., 'VRT') (Midhush Karthic / Microsoft,
+          Darafei Praliaskouski)
  - GT-1747, [core,raster,topology,sfcgal] Pin search_path = pg_catalog and
           qualify operators across install, upgrade, and version helper
           functions and DO blocks to prevent search-path operator/function
