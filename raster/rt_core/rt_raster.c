@@ -1433,23 +1433,32 @@ rt_raster_to_gdal(rt_raster raster, const char *srs, char *format, char **option
 				NULL     /* progress data */
 	);
 
-	/* close source dataset */
-	GDALClose(src_ds);
-	if (destroy_src_drv)
-		GDALDestroyDriver(src_drv);
-	RASTER_DEBUG(3, "Closed GDAL MEM raster");
-
 	if (NULL == rtn_ds)
 	{
+		GDALClose(src_ds);
+		if (destroy_src_drv)
+			GDALDestroyDriver(src_drv);
 		rterror("rt_raster_to_gdal: Could not create the output GDAL dataset");
 		return 0;
 	}
 
 	RASTER_DEBUGF(4, "dataset SRS: %s", GDALGetProjectionRef(rtn_ds));
 
-	/* close dataset, this also flushes any pending writes */
+	/*
+	 * close dataset, this also flushes any pending writes
+	 *
+	 * must happen before closing the source dataset as some drivers
+	 * (e.g. VRT) keep pointers to the source bands and read them
+	 * while flushing
+	 */
 	GDALClose(rtn_ds);
 	RASTER_DEBUG(3, "Closed GDAL output raster");
+
+	/* close source dataset */
+	GDALClose(src_ds);
+	if (destroy_src_drv)
+		GDALDestroyDriver(src_drv);
+	RASTER_DEBUG(3, "Closed GDAL MEM raster");
 
 	RASTER_DEBUG(3, "Done copying GDAL MEM raster to memory file in output format");
 
