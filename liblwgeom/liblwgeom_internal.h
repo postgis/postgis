@@ -120,11 +120,54 @@ lw_size_add(size_t a, size_t b, size_t *out)
 #define LW_PARSER_MAX_DEPTH 200
 
 /**
+ * Fallback GSERIALIZED decode nesting cap when no stack-check callback is
+ * registered; higher than LW_PARSER_MAX_DEPTH so legacy rows remain readable
+ * for ST_CollectionHomogenize().
+ */
+#define LW_GSERIALIZED_MAX_DEPTH 1000
+
+/**
  * Return LW_TRUE if geom nests collections more than max_depth levels deep.
  * Recursion is bounded by max_depth, so this is safe to call on untrusted
  * geometries.
  */
 extern int lwgeom_depth_exceeds(const LWGEOM *geom, uint32_t max_depth);
+
+extern lwstack_check_callback *_lwgeom_stack_check_callback;
+
+static inline void
+lwgeom_check_stack(void)
+{
+	if (_lwgeom_stack_check_callback)
+		_lwgeom_stack_check_callback();
+}
+
+static inline int
+lwgeom_check_gserialized_depth(uint32_t depth)
+{
+	if (_lwgeom_stack_check_callback)
+	{
+		_lwgeom_stack_check_callback();
+		return LW_SUCCESS;
+	}
+	if (depth >= LW_GSERIALIZED_MAX_DEPTH)
+	{
+		lwerror("Geometry is nested more than %d levels deep", LW_GSERIALIZED_MAX_DEPTH);
+		return LW_FAILURE;
+	}
+	return LW_SUCCESS;
+}
+
+static inline int
+lwgeom_check_serialize_depth(const LWGEOM *geom)
+{
+	if (lwgeom_depth_exceeds(geom, LW_PARSER_MAX_DEPTH))
+	{
+		lwerror("Geometry is nested more than %d levels deep", LW_PARSER_MAX_DEPTH);
+		return LW_FAILURE;
+	}
+	return LW_SUCCESS;
+}
 
 /**
  * Well-Known Text (WKT) Output Variant Types

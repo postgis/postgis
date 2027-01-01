@@ -805,3 +805,5 @@ ERROR:  invalid output format: "hdddmm.ss"
 ERROR:  invalid output format: "hdddmm,ss"
 ERROR:  invalid output format: "ddd,mmmmm"
 null_01|
+NOTICE:  nan_comma_overflow: rejected
+ERROR:  MARC21 coordinate out of range: 400

@@ -96,6 +96,18 @@ Datum BOX2D_in(PG_FUNCTION_ARGS)
 }
 
 /*writer  "BOX(xmin ymin,xmax ymax)" */
+static void
+box2d_read_gbox(const void *datum, GBOX *out)
+{
+	/* box2d is 65 bytes (7 bytes short of sizeof(GBOX)) and purely 2D:
+	 * copy only the 2D header and clear Z/M flags so stale heap bytes
+	 * from older ST_CombineBBox results are never read. */
+	memset(out, 0, sizeof(*out));
+	memcpy(out, datum, offsetof(GBOX, zmin));
+	FLAGS_SET_Z(out->flags, 0);
+	FLAGS_SET_M(out->flags, 0);
+}
+
 PG_FUNCTION_INFO_V1(BOX2D_out);
 Datum BOX2D_out(PG_FUNCTION_ARGS)
 {
@@ -103,17 +115,9 @@ Datum BOX2D_out(PG_FUNCTION_ARGS)
 	static const int precision = 15;
 	char *result;
 	int size = 0;
-
-	GBOX *box = (GBOX *)PG_GETARG_POINTER(0);
-	/* Avoid unaligned access to the gbox struct.
-	 *
-	 * box2d can be 65 bytes, which is 7 bytes short of sizeof(GBOX) (72)
-	 * so just copy the required part (xy/min, xy/max) and zero the rest
-	 * (matches BOX2d_expand).
-	 */
 	GBOX box_aligned;
-	memset(&box_aligned, 0, sizeof(box_aligned));
-	memcpy(&box_aligned, box, offsetof(GBOX, zmin));
+
+	box2d_read_gbox(PG_GETARG_POINTER(0), &box_aligned);
 
 	size = 4;
 	size += lwprint_double(box_aligned.xmin, precision, &tmp[size]);
@@ -408,19 +412,19 @@ Datum BOX2D_contain(PG_FUNCTION_ARGS)
 PG_FUNCTION_INFO_V1(BOX2D_intersects);
 Datum BOX2D_intersects(PG_FUNCTION_ARGS)
 {
-	GBOX *a = (GBOX *) PG_GETARG_POINTER(0);
-	GBOX *b = (GBOX *) PG_GETARG_POINTER(1);
+	GBOX a, b;
 	GBOX *n;
 
+	box2d_read_gbox(PG_GETARG_POINTER(0), &a);
+	box2d_read_gbox(PG_GETARG_POINTER(1), &b);
 
 	/* box2d is 2D: zero flags and the Z/M part instead of returning stale heap */
-	n = (GBOX *) palloc0(sizeof(GBOX));
+	n = (GBOX *)palloc0(sizeof(GBOX));
 
-	n->xmax = Min(a->xmax, b->xmax);
-	n->ymax = Min(a->ymax, b->ymax);
-	n->xmin = Max(a->xmin, b->xmin);
-	n->ymin = Max(a->ymin, b->ymin);
-
+	n->xmax = Min(a.xmax, b.xmax);
+	n->ymax = Min(a.ymax, b.ymax);
+	n->xmin = Max(a.xmin, b.xmin);
+	n->ymin = Max(a.ymin, b.ymin);
 
 	if (n->xmax < n->xmin || n->ymax < n->ymin)
 	{
@@ -442,17 +446,12 @@ Datum BOX2D_union(PG_FUNCTION_ARGS)
 	GBOX a, b;
 	GBOX *n;
 
-	/* box2d is 65 bytes (7 bytes short of sizeof(GBOX)): copy only the 2D
-	 * header of each argument into zeroed local boxes (matches BOX2D_expand) */
-	memset(&a, 0, sizeof(a));
-	memset(&b, 0, sizeof(b));
-	memcpy(&a, PG_GETARG_POINTER(0), offsetof(GBOX, zmin));
-	memcpy(&b, PG_GETARG_POINTER(1), offsetof(GBOX, zmin));
-	FLAGS_SET_Z(a.flags, 0);
-	FLAGS_SET_M(a.flags, 0);
+	box2d_read_gbox(PG_GETARG_POINTER(0), &a);
+	box2d_read_gbox(PG_GETARG_POINTER(1), &b);
 
-	n = (GBOX *) palloc0(sizeof(GBOX));
-	if ( ! gbox_union(&a, &b, n) ) PG_RETURN_NULL();
+	n = (GBOX *)palloc0(sizeof(GBOX));
+	if (!gbox_union(&a, &b, n))
+		PG_RETURN_NULL();
 	PG_RETURN_POINTER(n);
 }
 
@@ -460,11 +459,8 @@ Datum BOX2D_union(PG_FUNCTION_ARGS)
 PG_FUNCTION_INFO_V1(BOX2D_expand);
 Datum BOX2D_expand(PG_FUNCTION_ARGS)
 {
-	GBOX *box = (GBOX *)PG_GETARG_POINTER(0);
-	/* box2d is 65 bytes (7 bytes short of sizeof(GBOX)) and is a purely
-	 * 2D box; copy only the 2D header */
-	GBOX *result = (GBOX *)palloc0(sizeof(GBOX));
-	memcpy(result, box, offsetof(GBOX, zmin));
+	GBOX *result = (GBOX *)palloc(sizeof(GBOX));
+	box2d_read_gbox(PG_GETARG_POINTER(0), result);
 
 	if (PG_NARGS() == 2)
 	{
@@ -485,17 +481,10 @@ Datum BOX2D_expand(PG_FUNCTION_ARGS)
 PG_FUNCTION_INFO_V1(BOX2D_to_BOX3D);
 Datum BOX2D_to_BOX3D(PG_FUNCTION_ARGS)
 {
-	/* box2d is 65 bytes (7 bytes short of sizeof(GBOX)) and is a purely 2D
-	 * box: copy only the 2D header and never trust a Z flag or zmin/zmax
-	 * found in the datum (older ST_CombineBBox results carry uninitialised
-	 * bytes there, including values already stored in tables) */
 	GBOX box_aligned;
 	BOX3D *result;
 
-	memset(&box_aligned, 0, sizeof(box_aligned));
-	memcpy(&box_aligned, PG_GETARG_POINTER(0), offsetof(GBOX, zmin));
-	FLAGS_SET_Z(box_aligned.flags, 0);
-	FLAGS_SET_M(box_aligned.flags, 0);
+	box2d_read_gbox(PG_GETARG_POINTER(0), &box_aligned);
 	result = box3d_from_gbox(&box_aligned);
 	PG_RETURN_POINTER(result);
 }
@@ -505,51 +494,34 @@ Datum BOX2D_combine(PG_FUNCTION_ARGS)
 {
 	static const uint32_t box2d_idx = 0;
 	static const uint32_t geom_idx = 1;
-	GBOX a, box, *result;
+	GBOX box, *result;
 
 	if (PG_ARGISNULL(box2d_idx) && PG_ARGISNULL(geom_idx))
-	{
-		PG_RETURN_NULL(); /* combine_box2d(null,null) => null */
-	}
+		PG_RETURN_NULL();
 
-	/* box2d is a purely 2D box: start from zeroed flags and Z/M so no
-	 * uninitialised heap bytes end up in the result */
-	result = (GBOX *)palloc0(sizeof(GBOX));
-	/* an empty geometry leaves box unset */
+	result = (GBOX *)palloc(sizeof(GBOX));
 	gbox_init(&box);
 
 	if (PG_ARGISNULL(box2d_idx))
 	{
-		/* empty geom would make getbox2d_p return NULL */
 		if (!gserialized_datum_get_gbox_p(PG_GETARG_DATUM(geom_idx), &box))
+		{
+			pfree(result);
 			PG_RETURN_NULL();
-		memcpy(result, &box, offsetof(GBOX, zmin));
-		FLAGS_SET_Z(result->flags, 0);
-		FLAGS_SET_M(result->flags, 0);
+		}
+		box2d_read_gbox(&box, result);
 		PG_RETURN_POINTER(result);
 	}
 
-	/* box2d is 65 bytes (7 bytes short of sizeof(GBOX)): copy only the 2D
-	 * header into an aligned local box (matches BOX2D_expand) */
-	memset(&a, 0, sizeof(a));
-	memcpy(&a, (char *)PG_GETARG_DATUM(box2d_idx), offsetof(GBOX, zmin));
-	FLAGS_SET_Z(a.flags, 0);
-	FLAGS_SET_M(a.flags, 0);
+	box2d_read_gbox(PG_GETARG_POINTER(box2d_idx), result);
 
-	/* combine_bbox(BOX2D, null) => BOX2D */
-	/* combine_bbox(BOX2D, empty) => BOX2D (empty geom has no box) */
-	if (PG_ARGISNULL(geom_idx) || !gserialized_datum_get_gbox_p(PG_GETARG_DATUM(geom_idx), &box))
+	if (!PG_ARGISNULL(geom_idx) && gserialized_datum_get_gbox_p(PG_GETARG_DATUM(geom_idx), &box))
 	{
-		memcpy(result, &a, sizeof(GBOX));
-		PG_RETURN_POINTER(result);
+		result->xmax = Max(result->xmax, box.xmax);
+		result->ymax = Max(result->ymax, box.ymax);
+		result->xmin = Min(result->xmin, box.xmin);
+		result->ymin = Min(result->ymin, box.ymin);
 	}
-
-	/* combine_bbox(BOX2D, geometry) => union(BOX2D, geometry->bvol) */
-	result->flags = a.flags;
-	result->xmax = Max(a.xmax, box.xmax);
-	result->ymax = Max(a.ymax, box.ymax);
-	result->xmin = Min(a.xmin, box.xmin);
-	result->ymin = Min(a.ymin, box.ymin);
 
 	PG_RETURN_POINTER(result);
 }

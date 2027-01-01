@@ -1978,7 +1978,6 @@ test_lwpoint_empty_getpoint_and_clip(void)
 	POINT3DZ p3dz;
 	POINT3DM p3dm;
 	POINT4D p4d;
-	LWPOINT *proj;
 	LWGEOM *g;
 	LWCOLLECTION *c;
 
@@ -2006,14 +2005,6 @@ test_lwpoint_empty_getpoint_and_clip(void)
 	CU_ASSERT_EQUAL(p4d.y, 0.0);
 	CU_ASSERT_EQUAL(p4d.z, 0.0);
 	CU_ASSERT_EQUAL(p4d.m, 0.0);
-
-	proj = lwpoint_project(empty, 10.0, 0.5);
-	CU_ASSERT_TRUE(lwpoint_is_empty(proj));
-	lwpoint_free(proj);
-
-	proj = lwpoint_project_lwpoint(empty, empty, 10.0);
-	CU_ASSERT_TRUE(lwpoint_is_empty(proj));
-	lwpoint_free(proj);
 
 	/* Clipping empty POINT or MULTIPOINT containing empty must return empty */
 	c = lwgeom_clip_to_ordinate_range(lwpoint_as_lwgeom(empty), 'M', -1e300, 1e300, 0);

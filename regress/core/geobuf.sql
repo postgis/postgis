@@ -65,6 +65,33 @@ BEGIN
 END;
 $$;
 
+-- Reject named composite types altered mid-aggregate.
+CREATE TYPE pg_temp.gb_mut AS (geom geometry, n int4);
+CREATE FUNCTION pg_temp.gb_flip() RETURNS int LANGUAGE sql VOLATILE
+    AS 'ALTER TYPE pg_temp.gb_mut ALTER ATTRIBUTE geom TYPE bigint; SELECT 1';
+DO $$
+DECLARE
+    error_message text;
+BEGIN
+    BEGIN
+        PERFORM ST_AsGeobuf(q.r) FROM (
+            SELECT CASE WHEN i = 2 THEN pg_temp.gb_flip() END AS a,
+                   ('(' || CASE WHEN i < 2 THEN '010100000000000000000000000000000000000000' ELSE '1' END || ',1)')::pg_temp.gb_mut AS r
+            FROM generate_series(1, 3) i OFFSET 0
+        ) q;
+    EXCEPTION WHEN SQLSTATE 'XX000' THEN
+        GET STACKED DIAGNOSTICS error_message = MESSAGE_TEXT;
+        IF error_message <> 'geobuf_agg_transfn: all rows must share the same column layout' THEN
+            RAISE;
+        END IF;
+        RETURN;
+    END;
+    RAISE EXCEPTION 'Geobuf accepted mid-aggregate ALTER TYPE';
+END;
+$$;
+DROP FUNCTION pg_temp.gb_flip();
+DROP TYPE pg_temp.gb_mut;
+
 -- Empty polygon rings from hex WKB must not underflow the encoded point count.
 WITH geom AS (
     SELECT '01030000000100000000000000'::geometry AS geom
@@ -107,3 +134,32 @@ FROM (SELECT 'MULTIPOINT ((1 2), (1 2))'::geometry AS geom) AS q;
 -- The most negative int8 property value must not overflow while taking its magnitude.
 SELECT 'int8_min_property', encode(ST_AsGeobuf(q, 'geom'), 'hex')
 FROM (SELECT 'POINT (1 2)'::geometry AS geom, (-9223372036854775807 - 1)::int8 AS v) AS q;
+
+-- Cumulative window aggregation must retain the first-row layout across frames.
+SELECT 'window_ok', count(*)
+FROM (
+	SELECT ST_AsGeobuf(q, 'geom') OVER (ORDER BY q.id) AS buf
+	FROM (VALUES (1, 'POINT(0 0)'::geometry, 'a'), (2, 'POINT(1 1)'::geometry, 'b')) AS q(id, geom, label)
+) w
+WHERE buf IS NOT NULL;
+
+SELECT 'window_flip', count(buf)
+FROM (
+	SELECT ST_AsGeobuf(CASE WHEN i = 1 THEN ROW('POINT(0 0)'::geometry, 1) ELSE ROW('POINT(1 1)'::geometry, 'x'::text) END) OVER (ORDER BY i) AS buf
+	FROM generate_series(1, 2) i
+) w;
+
+-- Precision must reset to default 6 across cumulative window frames.
+SELECT 'geobuf_precision_window_eq',
+       (SELECT buf FROM (
+           SELECT q.id, ST_AsGeobuf(q, 'geom') OVER (ORDER BY q.id) AS buf
+           FROM (VALUES
+               (1, 'POINT ZM (1.1 2.22 3.333 4)'::geometry),
+               (2, 'POINT ZM (1.111111 2.222222 3.333333 4)'::geometry)
+           ) AS q(id, geom)
+       ) w WHERE id = 2)
+       = (SELECT ST_AsGeobuf(q, 'geom')
+          FROM (VALUES
+              (1, 'POINT ZM (1.1 2.22 3.333 4)'::geometry),
+              (2, 'POINT ZM (1.111111 2.222222 3.333333 4)'::geometry)
+          ) AS q(id, geom));

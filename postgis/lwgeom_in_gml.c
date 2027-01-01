@@ -272,28 +272,35 @@ static xmlNodePtr get_xlink_node(xmlNodePtr xnode)
 		gml_lwpgerror("invalid GML representation", 2);
 
 	href = xmlGetNsProp(xnode, (xmlChar *)"href", (xmlChar *) XLINK_NS);
-	p = href;
-	p++; /* ignore '#' first char */
-
-	if (xnode->ns)
+	if (!href || href[0] != '#')
 	{
-		id = lwalloc((xmlStrlen(xnode->ns->prefix) * 2 + xmlStrlen(xnode->name) +
-		              xmlStrlen(href) + sizeof("//:[@:id='']") + 1));
+		if (href)
+			xmlFree(href);
+		return NULL;
+	}
+	p = href + 1; /* ignore '#' first char */
+
+	if (xnode->ns && xnode->ns->prefix)
+	{
+		size_t need = (size_t)xmlStrlen(xnode->ns->prefix) * 2 + (size_t)xmlStrlen(xnode->name) +
+		              (size_t)xmlStrlen(href) + sizeof("//:[@:id='']") + 1;
+		id = lwalloc(need);
 		/* XPath pattern look like: //gml:point[@gml:id='p1'] */
-		sprintf(id, "//%s:%s[@%s:id='%s']",
-		        (char *) xnode->ns->prefix,
-		        (char *) xnode->name,
-		        (char *) xnode->ns->prefix,
-		        (char *) p);
+		snprintf(id, need, "//%s:%s[@%s:id='%s']",
+		         (char *) xnode->ns->prefix,
+		         (char *) xnode->name,
+		         (char *) xnode->ns->prefix,
+		         (char *) p);
 	}
 	else
 	{
-		id = lwalloc((xmlStrlen(xnode->name) +
-		              xmlStrlen(href) + sizeof("//:[@:id='']") + 1));
+		size_t need = (size_t)xmlStrlen(xnode->name) +
+		              (size_t)xmlStrlen(href) + sizeof("//:[@:id='']") + 1;
+		id = lwalloc(need);
 		/* XPath pattern look like: //gml:point[@gml:id='p1'] */
-		sprintf(id, "//%s[@id='%s']",
-		        (char *) xnode->name,
-		        (char *) p);
+		snprintf(id, need, "//%s[@id='%s']",
+		         (char *) xnode->name,
+		         (char *) p);
 	}
 
 	ctx = xmlXPathNewContext(xnode->doc);

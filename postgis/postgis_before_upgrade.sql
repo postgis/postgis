@@ -38,29 +38,55 @@ CREATE OR REPLACE FUNCTION _postgis_drop_function_if_needed(
 	function_arguments text) RETURNS void AS $$
 DECLARE
 	postgis_namespace OID;
+	postgis_nspname pg_catalog.name;
 	matching_function REGPROCEDURE;
 BEGIN
 
-	-- Fetch install namespace for PostGIS
-	SELECT n.oid
-	FROM pg_catalog.pg_proc p
-	JOIN pg_catalog.pg_namespace n ON p.pronamespace = n.oid
-	WHERE proname = 'postgis_full_version'
+	-- Fetch install namespace for PostGIS.
+	SELECT COALESCE(
+		(SELECT e.extnamespace FROM pg_catalog.pg_extension e
+		 WHERE e.extname = 'postgis'),
+		(SELECT t.typnamespace
+		 FROM pg_catalog.pg_type t
+		 JOIN pg_catalog.pg_proc i ON i.oid = t.typinput
+		 JOIN pg_catalog.pg_language l ON l.oid = i.prolang
+		 WHERE t.typname = 'geometry'
+		   AND t.typtype = 'b'
+		   AND l.lanname = 'c'
+		 ORDER BY t.oid
+		 LIMIT 1)
+	)
 	INTO postgis_namespace;
 
-	-- Find a function matching the given signature
+	SELECT n.nspname
+	FROM pg_catalog.pg_namespace n
+	WHERE n.oid = postgis_namespace
+	INTO postgis_nspname;
+
+	-- Find a function matching the given signature. Under search_path = pg_catalog,
+	-- pg_get_function_identity_arguments() qualifies PostGIS types with the install
+	-- schema; normalize that prefix away so legacy unqualified callers still match.
 	SELECT oid
 	FROM pg_catalog.pg_proc p
 	WHERE pronamespace = postgis_namespace
 	AND pg_catalog.LOWER(p.proname) = pg_catalog.LOWER(function_name)
-	AND pg_catalog.pg_function_is_visible(p.oid)
-	AND pg_catalog.LOWER(pg_catalog.pg_get_function_identity_arguments(p.oid)) ~ pg_catalog.LOWER(function_arguments)
+	AND (
+		pg_catalog.LOWER(pg_catalog.pg_get_function_identity_arguments(p.oid)) ~ pg_catalog.LOWER(function_arguments)
+		OR pg_catalog.LOWER(pg_catalog.replace(
+			pg_catalog.pg_get_function_identity_arguments(p.oid),
+			pg_catalog.quote_ident(postgis_nspname) || '.',
+			''
+		)) ~ pg_catalog.LOWER(function_arguments)
+	)
 	INTO matching_function;
 
-	PERFORM _postgis_retire_upgrade_function(matching_function);
+	IF matching_function IS NOT NULL THEN
+		EXECUTE pg_catalog.format('SELECT %I._postgis_retire_upgrade_function($1)', postgis_nspname)
+			USING matching_function;
+	END IF;
 
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql SET search_path = pg_catalog;
 
 
 -- FUNCTION AddGeometryColumn signature dropped
@@ -98,24 +124,24 @@ SELECT _postgis_drop_function_if_needed
 DO  language 'plpgsql' $$
 BEGIN
 	-- fix geometry ops --
-	IF EXISTS(SELECT oprname from pg_operator where oprname = '&&' AND oprrest::text = 'geometry_gist_sel_2d') THEN
+	IF EXISTS(SELECT oprname from pg_catalog.pg_operator where oprname = '&&' AND oprrest::text = 'geometry_gist_sel_2d') THEN
 	--it is bound to old name, drop new, rename old to new, install will fix body of code
 		DROP FUNCTION IF EXISTS gserialized_gist_sel_2d(internal, oid, internal, int4) ;
 		ALTER FUNCTION geometry_gist_sel_2d(internal, oid, internal, int4) RENAME TO gserialized_gist_sel_2d;
 	END IF;
-	IF EXISTS(SELECT oprname from pg_operator where oprname = '&&' AND oprjoin::text = 'geometry_gist_joinsel_2d') THEN
+	IF EXISTS(SELECT oprname from pg_catalog.pg_operator where oprname = '&&' AND oprjoin::text = 'geometry_gist_joinsel_2d') THEN
 	--it is bound to old name, drop new, rename old to new,  install will fix body of code
 		DROP FUNCTION IF EXISTS gserialized_gist_joinsel_2d(internal, oid, internal, smallint) ;
 		ALTER FUNCTION geometry_gist_joinsel_2d(internal, oid, internal, smallint) RENAME TO gserialized_gist_joinsel_2d;
 	END IF;
 	-- fix geography ops --
-	IF EXISTS(SELECT oprname from pg_operator where oprname = '&&' AND oprrest::text = 'geography_gist_selectivity') THEN
+	IF EXISTS(SELECT oprname from pg_catalog.pg_operator where oprname = '&&' AND oprrest::text = 'geography_gist_selectivity') THEN
 	--it is bound to old name, drop new, rename old to new, install will fix body of code
 		DROP FUNCTION IF EXISTS gserialized_gist_sel_nd(internal, oid, internal, int4) ;
 		ALTER FUNCTION geography_gist_selectivity(internal, oid, internal, int4) RENAME TO gserialized_gist_sel_nd;
 	END IF;
 
-	IF EXISTS(SELECT oprname from pg_operator where oprname = '&&' AND oprjoin::text = 'geography_gist_join_selectivity') THEN
+	IF EXISTS(SELECT oprname from pg_catalog.pg_operator where oprname = '&&' AND oprjoin::text = 'geography_gist_join_selectivity') THEN
 	--it is bound to old name, drop new, rename old to new, install will fix body of code
 		DROP FUNCTION IF EXISTS gserialized_gist_joinsel_nd(internal, oid, internal, smallint) ;
 		ALTER FUNCTION geography_gist_join_selectivity(internal, oid, internal, smallint) RENAME TO gserialized_gist_joinsel_nd;

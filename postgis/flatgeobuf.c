@@ -185,18 +185,16 @@ inspect_table(struct flatgeobuf_agg_ctx *ctx)
 	flatgeobuf_column *c;
 	flatgeobuf_column **columns;
 	uint32_t columns_size = 0;
-	Oid tupType = HeapTupleHeaderGetTypeId(ctx->row);
-	int32 tupTypmod = HeapTupleHeaderGetTypMod(ctx->row);
-	TupleDesc tupdesc = lookup_rowtype_tupdesc(tupType, tupTypmod);
-	int natts = tupdesc->natts;
+	TupleDesc tupdesc;
+	int natts;
 	bool geom_found = false;
 
 	POSTGIS_DEBUG(2, "calling inspect_table");
 
+	pg_rowtype_layout_init(&ctx->layout, ctx->row);
+	tupdesc = ctx->layout.tupdesc;
+	natts = tupdesc->natts;
 	columns = palloc(sizeof(flatgeobuf_column *) * natts);
-	ctx->tupdesc = tupdesc;
-	ctx->tuptype = tupType;
-	ctx->tuptypmod = tupTypmod;
 
 	// inspect columns
 	// NOTE: last element will be unused if geom attr is found
@@ -303,7 +301,7 @@ encode_properties(flatgeobuf_agg_ctx *ctx)
 
 	// Jsonb *jb;
 
-	for (i = 0; i < (uint32_t)ctx->tupdesc->natts; i++)
+	for (i = 0; i < (uint32_t)ctx->layout.tupdesc->natts; i++)
 	{
 		if (ctx->geom_index == i)
 			continue;
@@ -314,7 +312,7 @@ encode_properties(flatgeobuf_agg_ctx *ctx)
 			ci++;
 			continue;
 		}
-		typoid = getBaseType(TupleDescAttr(ctx->tupdesc, i)->atttypid);
+		typoid = getBaseType(TupleDescAttr(ctx->layout.tupdesc, i)->atttypid);
 		ensure_properties_size(ctx, offset + sizeof(ci));
 		flatgeobuf_write_le16(ctx->ctx->properties + offset, ci);
 		offset += sizeof(ci);
@@ -738,7 +736,7 @@ flatgeobuf_agg_ctx_init(const char *geom_name, const bool create_index)
 	ctx->geom_index = 0;
 	ctx->ctx->features_count = 0;
 	ctx->ctx->offset = size;
-	ctx->tupdesc = NULL;
+	ctx->layout.tupdesc = NULL;
 	ctx->ctx->create_index = create_index;
 	return ctx;
 }
@@ -758,19 +756,16 @@ flatgeobuf_agg_transfn(struct flatgeobuf_agg_ctx *ctx)
 	Datum datum;
 	GSERIALIZED *gs;
 
-	if (ctx->ctx->features_count == 0)
+	if (!ctx->layout.tupdesc)
 		inspect_table(ctx);
 	/*
 	 * The column layout is cached from the first row, but a record argument
 	 * can change shape between rows (UNION ALL of differently shaped
-	 * ROW()s); reading a later row through it reinterprets its datums.
-	 * Row types that differ only in a column's typmod or collation describe
-	 * the same layout and are accepted.
+	 * ROW()s, or ALTER TYPE on a named composite type); reading a later row
+	 * through it reinterprets its datums.  Row types that differ only in a
+	 * column's typmod or collation describe the same layout and are accepted.
 	 */
-	else if (!pg_rowtype_layout_matches(ctx->tuptype,
-					    ctx->tuptypmod,
-					    HeapTupleHeaderGetTypeId(ctx->row),
-					    HeapTupleHeaderGetTypMod(ctx->row)))
+	else if (!pg_rowtype_layout_matches(&ctx->layout, ctx->row))
 		elog(ERROR, "flatgeobuf_agg_transfn: all rows must share the same column layout");
 
 	datum = GetAttributeByNum(ctx->row, ctx->geom_index + 1, &isnull);
@@ -804,15 +799,24 @@ flatgeobuf_agg_finalfn(struct flatgeobuf_agg_ctx *ctx)
 	// header only result
 	if (ctx->ctx->features_count == 0)
 	{
-		flatgeobuf_encode_header(ctx->ctx);
+		flatgeobuf_ctx final_ctx = *ctx->ctx;
+		final_ctx.buf = palloc(ctx->ctx->offset);
+		memcpy(final_ctx.buf, ctx->ctx->buf, ctx->ctx->offset);
+		flatgeobuf_encode_header(&final_ctx);
+		SET_VARSIZE(final_ctx.buf, final_ctx.offset);
+		return final_ctx.buf;
 	}
 	else if (ctx->ctx->create_index)
 	{
-		ctx->ctx->index_node_size = 16;
-		flatgeobuf_create_index(ctx->ctx);
+		/* Finalize on a scratch copy so cumulative window frames stay intact. */
+		flatgeobuf_ctx final_ctx = *ctx->ctx;
+		final_ctx.buf = palloc(ctx->ctx->offset);
+		memcpy(final_ctx.buf, ctx->ctx->buf, ctx->ctx->offset);
+		final_ctx.index_node_size = 16;
+		flatgeobuf_create_index(&final_ctx);
+		SET_VARSIZE(final_ctx.buf, final_ctx.offset);
+		return final_ctx.buf;
 	}
-	if (ctx->tupdesc != NULL)
-		ReleaseTupleDesc(ctx->tupdesc);
 	SET_VARSIZE(ctx->ctx->buf, ctx->ctx->offset);
 	return ctx->ctx->buf;
 }

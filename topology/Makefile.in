@@ -104,7 +104,7 @@ endif
 
 # Generate any .sql file from .sql.in files by running them through the SQL pre-processor
 %.sql: %.sql.in
-	$(SQLPP) -I@top_builddir@/postgis -I@top_srcdir@ $< > $@.tmp
+	$(SQLPP) -I@top_builddir@/postgis -I@top_srcdir@/postgis -I@top_srcdir@ $< > $@.tmp
 	grep -v '^#' $@.tmp | \
 	$(PERL) -lpe "s'MODULE_PATHNAME'\$(MODULEPATH)'g" > $@
 	rm -f $@.tmp
@@ -117,6 +117,8 @@ topology_upgrade.sql.in:  topology.sql
 
 topology_upgrade.sql: topology_before_upgrade.sql topology_upgrade.sql.in topology_after_upgrade.sql
 	cat $^ > $@
+
+topology.sql: @top_srcdir@/postgis/common_type_check.sql.in
 
 topology.sql: \
 	sql/cleanup/RemoveUnusedPrimitives.sql.in \
