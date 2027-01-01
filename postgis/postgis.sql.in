@@ -2599,14 +2599,14 @@ BEGIN
 
 	-- Count the number of geometry columns in all tables and views
 	SELECT count(DISTINCT c.oid) INTO probed
-	FROM pg_class c,
-		 pg_attribute a,
-		 pg_namespace n
+	FROM pg_catalog.pg_class c,
+		 pg_catalog.pg_attribute a,
+		 pg_catalog.pg_namespace n
 	WHERE c.relkind IN('r','v','f', 'p')
-		AND a.atttypid = '@extschema@.geometry'::regtype
-		AND a.attisdropped = false
-		AND a.attrelid = c.oid
-		AND c.relnamespace = n.oid
+		AND a.atttypid OPERATOR(pg_catalog.=) '@extschema@.geometry'::pg_catalog.regtype::pg_catalog.oid
+		AND NOT a.attisdropped
+		AND a.attrelid OPERATOR(pg_catalog.=) c.oid
+		AND c.relnamespace OPERATOR(pg_catalog.=) n.oid
 		AND n.nspname NOT ILIKE 'pg_temp%' AND c.relname != 'raster_columns' ;
 
 	-- Iterate through all non-dropped geometry columns
@@ -2614,14 +2614,14 @@ BEGIN
 
 	FOR gcs IN
 	SELECT DISTINCT ON (c.oid) c.oid, n.nspname, c.relname
-		FROM pg_class c,
-			 pg_attribute a,
-			 pg_namespace n
+		FROM pg_catalog.pg_class c,
+			 pg_catalog.pg_attribute a,
+			 pg_catalog.pg_namespace n
 		WHERE c.relkind IN( 'r', 'f', 'p')
-		AND a.atttypid = '@extschema@.geometry'::regtype
-		AND a.attisdropped = false
-		AND a.attrelid = c.oid
-		AND c.relnamespace = n.oid
+		AND a.atttypid OPERATOR(pg_catalog.=) '@extschema@.geometry'::pg_catalog.regtype::pg_catalog.oid
+		AND NOT a.attisdropped
+		AND a.attrelid OPERATOR(pg_catalog.=) c.oid
+		AND c.relnamespace OPERATOR(pg_catalog.=) n.oid
 		AND n.nspname NOT ILIKE 'pg_temp%' AND c.relname != 'raster_columns'
 	LOOP
 
@@ -2675,16 +2675,16 @@ BEGIN
 	-- Iterate through all geometry columns in this table
 	FOR gcs IN
 	SELECT n.nspname, c.relname, a.attname, c.relkind
-		FROM pg_class c,
-			 pg_attribute a,
-			 pg_namespace n
+		FROM pg_catalog.pg_class c,
+			 pg_catalog.pg_attribute a,
+			 pg_catalog.pg_namespace n
 		WHERE c.relkind IN('r', 'f', 'p')
-		AND a.atttypid = '@extschema@.geometry'::regtype
-		AND a.attisdropped = false
-		AND a.attrelid = c.oid
-		AND c.relnamespace = n.oid
+		AND a.atttypid OPERATOR(pg_catalog.=) '@extschema@.geometry'::pg_catalog.regtype::pg_catalog.oid
+		AND NOT a.attisdropped
+		AND a.attrelid OPERATOR(pg_catalog.=) c.oid
+		AND c.relnamespace OPERATOR(pg_catalog.=) n.oid
 		AND n.nspname NOT ILIKE 'pg_temp%'
-		AND c.oid = tbl_oid
+		AND c.oid OPERATOR(pg_catalog.=) tbl_oid
 	LOOP
 
 		RAISE DEBUG 'Processing column %.%.%', gcs.nspname, gcs.relname, gcs.attname;

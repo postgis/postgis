@@ -42,3 +42,23 @@ WHERE r_table_schema = 'public'
 	AND r_raster_column = 'rast';
 
 DROP TABLE issue008_raster_columns_source;
+
+-- Verify raster_columns and raster_overviews bind only pg_catalog operators
+-- even when public.=(oid, regtype) existed before extension install.
+SELECT v.relname, op_n.nspname, op.oprname
+FROM pg_catalog.pg_class AS v
+JOIN pg_catalog.pg_namespace AS n ON n.oid = v.relnamespace
+JOIN pg_catalog.pg_rewrite AS rw ON rw.ev_class = v.oid
+JOIN pg_catalog.pg_depend AS d
+	ON d.classid = 'pg_catalog.pg_rewrite'::pg_catalog.regclass
+	AND d.objid = rw.oid
+	AND d.refclassid = 'pg_catalog.pg_operator'::pg_catalog.regclass
+JOIN pg_catalog.pg_operator AS op ON op.oid = d.refobjid
+JOIN pg_catalog.pg_namespace AS op_n ON op_n.oid = op.oprnamespace
+WHERE n.nspname = 'public'
+	AND v.relname IN ('raster_columns', 'raster_overviews')
+	AND op_n.nspname <> 'pg_catalog';
+
+CREATE TABLE sec_geom_shadow_src (geom geometry(Point, 4326));
+SELECT populate_geometry_columns('public.sec_geom_shadow_src'::regclass);
+DROP TABLE sec_geom_shadow_src;
