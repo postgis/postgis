@@ -1199,6 +1199,10 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           in rt_raster_to_gdal() to prevent a use-after-free crash in
           ST_AsGDALRaster(..., 'VRT') (Midhush Karthic / Microsoft,
           Darafei Praliaskouski)
+ - GT-1764, [raster,core] Qualify operators and catalog references in
+          raster_columns, raster_overviews, and populate_geometry_columns to
+          prevent search-path operator shadowing (reported by Sang Nguyễn;
+          fixed by Darafei Praliaskouski)
  - GT-1763, [liblwgeom] Reject non-finite and out-of-range coordinates in
           ST_AsMARC21 before integer conversion (reported by Alexey Kondratov /
           Databricks; fixed by Darafei Praliaskouski)
