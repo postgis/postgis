@@ -98,3 +98,4 @@ lrs_sl_1|LINESTRING(25 42.79,25 40)
 #5895.distance|12391246.377
 #5895.closest|POINT(-93.75194 32.090847)
 #5895.county|10230919.837
+distance_empty_last|t
