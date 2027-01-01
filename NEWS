@@ -3,6 +3,8 @@ PostGIS 3.7.2dev
 
 * Bug Fixes *
 
+ - GT-1787, [topology] Preflight owner schema privileges and rebuild domain
+          indexes and constraints during pre-3.6 upgrades (Darafei Praliaskouski)
  - GT-1772, GT-1771, [mvt,geobuf,flatgeobuf] Reject named composite types
           altered mid-aggregate by comparing incoming rows against the copied
           first-row TupleDesc (reported by Dawid Żak / Software Mansion; fixed
