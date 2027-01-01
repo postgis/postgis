@@ -358,3 +358,6 @@ SELECT '#5895.county', round(ST_Distance(
     40.98603, -106.19494 40.986936, -106.195372 40.989938)))',
   geography 'POINT(-3.35196 10.18321)'
 )::numeric, 3);
+
+-- One member left beside an EMPTY one keeps its own type in the distance tree
+SELECT 'distance_empty_last', round(ST_Distance('MULTIPOINT((50 50),EMPTY)'::geography, 'POLYGON((-1 -1,1 -1,1 1,-1 1,-1 -1))'::geography)::numeric, 2) = round(ST_Distance('POINT(50 50)'::geography, 'POLYGON((-1 -1,1 -1,1 1,-1 1,-1 -1))'::geography)::numeric, 2);
