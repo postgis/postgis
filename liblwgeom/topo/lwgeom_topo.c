@@ -3541,8 +3541,9 @@ lwt_ChangeEdgeGeom(LWT_TOPOLOGY *topo, LWT_ELEMID edge_id, LWLINE *geom)
 	 */
 	if (oldedge->geom->points->npoints < 2)
 	{
+		LWT_ELEMID eid = oldedge->edge_id;
 		_lwt_release_edges(oldedge, 1);
-		lwerror("Corrupted topology: edge %" LWTFMT_ELEMID " has less than 2 vertices", oldedge->edge_id);
+		lwerror("Corrupted topology: edge %" LWTFMT_ELEMID " has less than 2 vertices", eid);
 		return -1;
 	}
 	getPoint2d_p(oldedge->geom->points, oldedge->geom->points->npoints - 1, &p2);
@@ -5226,7 +5227,6 @@ lwt_GetFaceByPoint(LWT_TOPOLOGY *topo, const LWPOINT *pt, double tol)
 
 		if (!e->geom)
 		{
-			_lwt_release_edges(elem, num);
 			lwnotice("Corrupted topology: edge %" LWTFMT_ELEMID " has null geometry", e->edge_id);
 			continue;
 		}

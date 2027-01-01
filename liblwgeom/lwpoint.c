@@ -39,24 +39,44 @@
 int
 lwpoint_getPoint2d_p(const LWPOINT *point, POINT2D *out)
 {
-	return lwpoint_is_empty(point) ? 0 : getPoint2d_p(point->point, 0, out);
+	if (lwpoint_is_empty(point))
+	{
+		memset(out, 0, sizeof(*out));
+		return 0;
+	}
+	return getPoint2d_p(point->point, 0, out);
 }
 
 /* convenience functions to hide the POINTARRAY */
 int
 lwpoint_getPoint3dz_p(const LWPOINT *point, POINT3DZ *out)
 {
-	return lwpoint_is_empty(point) ? 0 : getPoint3dz_p(point->point,0,out);
+	if (lwpoint_is_empty(point))
+	{
+		memset(out, 0, sizeof(*out));
+		return 0;
+	}
+	return getPoint3dz_p(point->point, 0, out);
 }
 int
 lwpoint_getPoint3dm_p(const LWPOINT *point, POINT3DM *out)
 {
-	return lwpoint_is_empty(point) ? 0 : getPoint3dm_p(point->point,0,out);
+	if (lwpoint_is_empty(point))
+	{
+		memset(out, 0, sizeof(*out));
+		return 0;
+	}
+	return getPoint3dm_p(point->point, 0, out);
 }
 int
 lwpoint_getPoint4d_p(const LWPOINT *point, POINT4D *out)
 {
-	return lwpoint_is_empty(point) ? 0 : getPoint4d_p(point->point,0,out);
+	if (lwpoint_is_empty(point))
+	{
+		memset(out, 0, sizeof(*out));
+		return 0;
+	}
+	return getPoint4d_p(point->point, 0, out);
 }
 
 double
@@ -280,8 +300,8 @@ lwpoint_project_lwpoint(const LWPOINT* lwpoint1, const LWPOINT* lwpoint2, double
 	int srid = lwgeom_get_srid((const LWGEOM*)lwpoint1);
 	int hasz = lwgeom_has_z((const LWGEOM*)lwpoint1);
 	int hasm = lwgeom_has_m((const LWGEOM*)lwpoint1);
-	lwpoint_getPoint4d_p(lwpoint1, &p1);
-	lwpoint_getPoint4d_p(lwpoint2, &p2);
+	if (!lwpoint_getPoint4d_p(lwpoint1, &p1) || !lwpoint_getPoint4d_p(lwpoint2, &p2))
+		return lwpoint_construct_empty(srid, hasz, hasm);
 	project_pt_pt(&p1, &p2, distance, &p3);
 	return lwpoint_make(srid, hasz, hasm, &p3);
 }
@@ -293,8 +313,9 @@ lwpoint_project(const LWPOINT* lwpoint1, double distance, double azimuth)
 	int srid = lwgeom_get_srid((const LWGEOM*)lwpoint1);
 	int hasz = lwgeom_has_z((const LWGEOM*)lwpoint1);
 	int hasm = lwgeom_has_m((const LWGEOM*)lwpoint1);
-	lwpoint_getPoint4d_p(lwpoint1, &p1);
-	lwpoint_getPoint4d_p(lwpoint1, &p2);
+	if (!lwpoint_getPoint4d_p(lwpoint1, &p1))
+		return lwpoint_construct_empty(srid, hasz, hasm);
+	p2 = p1;
 	project_pt((POINT2D*)&p1, distance, azimuth, (POINT2D*)&p2);
 	return lwpoint_make(srid, hasz, hasm, &p2);
 }

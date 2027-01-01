@@ -8,6 +8,12 @@
 --
 -- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
+CREATE OR REPLACE FUNCTION topology._postgis_topology_upgrade_exec_as(oid, text)
+RETURNS void
+AS 'MODULE_PATHNAME', '_postgis_topology_upgrade_exec_as'
+LANGUAGE 'c' VOLATILE STRICT;
+REVOKE ALL ON FUNCTION topology._postgis_topology_upgrade_exec_as(oid, text) FROM PUBLIC;
+
 CREATE OR REPLACE FUNCTION _postgis_topology_upgrade_domain_type(
   domain_name text,
   old_domain_type text,
@@ -19,8 +25,14 @@ DECLARE
   domain_array_oid oid;
   domain_base_type oid;
   domain_column record;
+  tbl_row record;
+  ddl_row record;
   generated_columns jsonb;
+  restore_ddl text[] := '{}';
+  i integer;
   indirect_carriers text;
+  unrefreshable_generated text;
+  other_temp_detail text;
   old_session_replication_role text;
 BEGIN
   SELECT t.oid, t.typarray, t.typbasetype
@@ -35,12 +47,31 @@ BEGIN
   END IF;
 
   IF domain_base_type = old_domain_type::regtype THEN
+    SELECT pg_catalog.string_agg(
+      pg_catalog.format('%I.%I', n.nspname, c.relname),
+      ', ' ORDER BY n.nspname, c.relname)
+    INTO other_temp_detail
+    FROM pg_catalog.pg_attribute AS a
+    JOIN pg_catalog.pg_class AS c ON c.oid = a.attrelid
+    JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
+    WHERE a.atttypid = domain_oid
+      AND a.attnum > 0 AND NOT a.attisdropped
+      AND c.relpersistence = 't'
+      AND c.relnamespace <> pg_catalog.pg_my_temp_schema();
+
+    IF other_temp_detail IS NOT NULL THEN
+      RAISE EXCEPTION 'Cannot upgrade topology.% while other-session temporary tables store it: %',
+        domain_name, other_temp_detail
+        USING ERRCODE = '55000';
+    END IF;
+
     SELECT COALESCE(
       pg_catalog.jsonb_agg(
         pg_catalog.jsonb_build_object(
           'schema_name', n.nspname,
           'relation_name', c.relname,
           'column_name', a.attname,
+          'owner_oid', c.relowner,
           'expression', pg_catalog.pg_get_expr(ad.adbin, ad.adrelid)
         ) ORDER BY a.attrelid, a.attnum
       ), '[]'::jsonb
@@ -54,7 +85,62 @@ BEGIN
     WHERE a.atttypid = domain_oid
       AND a.attnum > 0 AND NOT a.attisdropped
       AND a.attgenerated = 's'
-      AND c.relkind IN ('r', 'p');
+      AND c.relkind IN ('r', 'p')
+      AND (c.relpersistence <> 't'
+           OR c.relnamespace = pg_catalog.pg_my_temp_schema());
+
+    -- On PostgreSQL < 17, stored generated columns can only be refreshed by
+    -- self-assigning a referenced ordinary (non-identity-ALWAYS) column.
+    -- Refuse before mutating pg_type if any stored generated column lacks one.
+    IF pg_catalog.current_setting('server_version_num')::integer < 170000 THEN
+      SELECT pg_catalog.string_agg(
+        pg_catalog.format('%I.%I.%I', n.nspname, c.relname, a_gen.attname),
+        ', ' ORDER BY n.nspname, c.relname, a_gen.attnum
+      )
+      INTO unrefreshable_generated
+      FROM pg_catalog.pg_attribute AS a_gen
+      JOIN pg_catalog.pg_class AS c ON c.oid = a_gen.attrelid
+      JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
+      JOIN pg_catalog.pg_attrdef AS ad
+        ON ad.adrelid = a_gen.attrelid AND ad.adnum = a_gen.attnum
+      WHERE a_gen.atttypid = domain_oid
+        AND a_gen.attnum > 0 AND NOT a_gen.attisdropped
+        AND a_gen.attgenerated = 's'
+        AND c.relkind IN ('r', 'p')
+        AND (c.relpersistence <> 't'
+             OR c.relnamespace = pg_catalog.pg_my_temp_schema())
+        AND NOT (
+          -- Safe on PG < 17 only when the stored expression is a direct copy
+          -- of an updatable column of the same migrating domain (no
+          -- CoerceToDomain/Const or non-domain source baked with old_domain_type).
+          EXISTS (
+            SELECT 1
+            FROM pg_catalog.pg_depend AS d
+            JOIN pg_catalog.pg_attribute AS a_ref
+              ON a_ref.attrelid = d.refobjid
+             AND a_ref.attnum = d.refobjsubid
+            WHERE d.classid = 'pg_catalog.pg_attrdef'::pg_catalog.regclass::pg_catalog.oid
+              AND d.objid = ad.oid
+              AND d.refclassid = 'pg_catalog.pg_class'::pg_catalog.regclass::pg_catalog.oid
+              AND d.refobjid = c.oid
+              AND d.refobjsubid > 0
+              AND d.refobjsubid <> a_gen.attnum
+              AND NOT a_ref.attisdropped
+              AND a_ref.attgenerated = ''
+              AND a_ref.attidentity <> 'a'
+              AND a_ref.atttypid = domain_oid
+              AND pg_catalog.pg_get_expr(ad.adbin, ad.adrelid) = pg_catalog.quote_ident(a_ref.attname)
+          )
+          AND pg_catalog.strpos(ad.adbin::text, '{COERCETODOMAIN') = 0
+        );
+
+      IF unrefreshable_generated IS NOT NULL THEN
+        RAISE EXCEPTION
+          'Cannot upgrade topology.% on PostgreSQL < 17 with stored generated columns that cannot be safely refreshed: %',
+          domain_name, unrefreshable_generated
+          USING ERRCODE = '55000';
+      END IF;
+    END IF;
   END IF;
 
   UPDATE pg_catalog.pg_type
@@ -65,28 +151,100 @@ BEGIN
 
   -- Skip already-converted domains: even a no-op rewrite would fire table triggers.
   IF domain_base_type = old_domain_type::regtype THEN
-    -- Replica mode suppresses ordinary triggers but does not bypass row
-    -- security. The extension update runs as superuser, so RLS does not filter
-    -- these internal rewrites; event triggers remain governed by PostgreSQL.
+    -- Replica mode suppresses ordinary triggers but does not bypass ENABLE ALWAYS /
+    -- ENABLE REPLICA triggers, ON UPDATE rules, CHECK constraints, generated
+    -- columns, or FORCE RLS. Lock each affected leaf table, temporarily disable
+    -- FORCE RLS and ALWAYS/REPLICA triggers and rules, and execute every rewrite
+    -- as the table owner under SECURITY_RESTRICTED_OPERATION.
     old_session_replication_role :=
       pg_catalog.current_setting('session_replication_role');
     PERFORM pg_catalog.set_config('session_replication_role', 'replica', true);
 
-    FOR domain_column IN
-      SELECT a.attrelid, a.attname
+    FOR tbl_row IN
+      SELECT DISTINCT c.oid AS table_oid,
+        n.nspname AS schema_name,
+        c.relname AS relation_name,
+        c.relforcerowsecurity AS force_rls
       FROM pg_catalog.pg_attribute AS a
       JOIN pg_catalog.pg_class AS c ON c.oid = a.attrelid
+      JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
+      WHERE a.atttypid = domain_oid
+        AND a.attnum > 0 AND NOT a.attisdropped
+        AND a.attgenerated IN ('', 's')
+        AND c.relkind IN ('r', 'p')
+        AND (c.relpersistence <> 't'
+             OR c.relnamespace = pg_catalog.pg_my_temp_schema())
+      ORDER BY c.oid
+    LOOP
+      EXECUTE pg_catalog.format('LOCK TABLE ONLY %I.%I IN ACCESS EXCLUSIVE MODE',
+        tbl_row.schema_name, tbl_row.relation_name);
+
+      IF tbl_row.force_rls THEN
+        EXECUTE pg_catalog.format('ALTER TABLE ONLY %I.%I NO FORCE ROW LEVEL SECURITY',
+          tbl_row.schema_name, tbl_row.relation_name);
+        restore_ddl := pg_catalog.array_append(restore_ddl,
+          pg_catalog.format('ALTER TABLE ONLY %I.%I FORCE ROW LEVEL SECURITY',
+            tbl_row.schema_name, tbl_row.relation_name));
+      END IF;
+
+      FOR ddl_row IN
+        SELECT 1 AS ord, tg.oid,
+          pg_catalog.format('ALTER TABLE ONLY %I.%I DISABLE TRIGGER %I',
+            tbl_row.schema_name, tbl_row.relation_name, tg.tgname) AS disable_sql,
+          pg_catalog.format('ALTER TABLE ONLY %I.%I %s TRIGGER %I',
+            tbl_row.schema_name, tbl_row.relation_name,
+            CASE tg.tgenabled WHEN 'A' THEN 'ENABLE ALWAYS' ELSE 'ENABLE REPLICA' END,
+            tg.tgname) AS restore_sql
+        FROM pg_catalog.pg_trigger AS tg
+        WHERE tg.tgrelid = tbl_row.table_oid
+          AND NOT tg.tgisinternal
+          AND tg.tgenabled IN ('A', 'R')
+        UNION ALL
+        SELECT 2 AS ord, rw.oid,
+          pg_catalog.format('ALTER TABLE %I.%I DISABLE RULE %I',
+            tbl_row.schema_name, tbl_row.relation_name, rw.rulename) AS disable_sql,
+          pg_catalog.format('ALTER TABLE %I.%I %s RULE %I',
+            tbl_row.schema_name, tbl_row.relation_name,
+            CASE rw.ev_enabled WHEN 'A' THEN 'ENABLE ALWAYS' ELSE 'ENABLE REPLICA' END,
+            rw.rulename) AS restore_sql
+        FROM pg_catalog.pg_rewrite AS rw
+        WHERE rw.ev_class = tbl_row.table_oid
+          AND rw.ev_type = '2'
+          AND rw.ev_enabled IN ('A', 'R')
+        ORDER BY 1, 2
+      LOOP
+        EXECUTE ddl_row.disable_sql;
+        restore_ddl := pg_catalog.array_append(restore_ddl, ddl_row.restore_sql);
+      END LOOP;
+    END LOOP;
+
+    FOR domain_column IN
+      SELECT n.nspname AS schema_name,
+        c.relname AS relation_name,
+        c.relowner AS owner_oid,
+        pg_catalog.string_agg(
+          pg_catalog.format('%I = %I::text::topology.%I', a.attname, a.attname, domain_name),
+          ', ' ORDER BY a.attnum) AS set_clauses
+      FROM pg_catalog.pg_attribute AS a
+      JOIN pg_catalog.pg_class AS c ON c.oid = a.attrelid
+      JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
       WHERE a.atttypid = domain_oid
         AND a.attnum > 0 AND NOT a.attisdropped
         AND a.attgenerated = ''
-        AND c.relkind IN ('r', 'p')
+        AND c.relkind = 'r'
+        AND (c.relpersistence <> 't'
+             OR c.relnamespace = pg_catalog.pg_my_temp_schema())
+      GROUP BY c.oid, n.nspname, c.relname, c.relowner
+      ORDER BY c.oid
     LOOP
-      EXECUTE pg_catalog.format(
-        'UPDATE ONLY %s SET %I = %I::text::topology.%I',
-        domain_column.attrelid::regclass,
-        domain_column.attname,
-        domain_column.attname,
-        domain_name
+      PERFORM topology._postgis_topology_upgrade_exec_as(
+        domain_column.owner_oid,
+        pg_catalog.format(
+          'UPDATE ONLY %I.%I SET %s',
+          domain_column.schema_name,
+          domain_column.relation_name,
+          domain_column.set_clauses
+        )
       );
     END LOOP;
 
@@ -94,47 +252,85 @@ BEGIN
     -- Older versions recompute it when an ordinary column is updated.
     IF pg_catalog.current_setting('server_version_num')::integer >= 170000 THEN
       FOR domain_column IN
-        SELECT entry.value ->> 'schema_name' AS schema_name,
-          entry.value ->> 'relation_name' AS relation_name,
-          entry.value ->> 'column_name' AS column_name,
-          entry.value ->> 'expression' AS expression
-        FROM pg_catalog.jsonb_array_elements(generated_columns) AS entry(value)
+        SELECT * FROM pg_catalog.jsonb_to_recordset(generated_columns)
+        AS g(schema_name text, relation_name text, column_name text,
+             owner_oid oid, expression text)
       LOOP
-        EXECUTE pg_catalog.format(
-          'ALTER TABLE ONLY %I.%I ALTER COLUMN %I SET EXPRESSION AS (%s)',
-          domain_column.schema_name,
-          domain_column.relation_name,
-          domain_column.column_name,
-          domain_column.expression
+        PERFORM topology._postgis_topology_upgrade_exec_as(
+          domain_column.owner_oid,
+          pg_catalog.format(
+            'ALTER TABLE ONLY %I.%I ALTER COLUMN %I SET EXPRESSION AS (%s)',
+            domain_column.schema_name,
+            domain_column.relation_name,
+            domain_column.column_name,
+            domain_column.expression
+          )
         );
       END LOOP;
     ELSE
       -- PostgreSQL 13-16 cannot set the same generated expression explicitly;
-      -- updating an ordinary column to itself recomputes stored generated values.
+      -- self-assign each referenced updatable ordinary column (skipping
+      -- GENERATED ALWAYS AS IDENTITY columns, which reject direct assignment).
       FOR domain_column IN
-        SELECT DISTINCT n.nspname AS schema_name,
-          c.relname AS relation_name,
-          a.attname AS column_name
-        FROM pg_catalog.jsonb_array_elements(generated_columns) AS entry(value)
-        JOIN pg_catalog.pg_namespace AS n
-          ON n.nspname = entry.value ->> 'schema_name'
-        JOIN pg_catalog.pg_class AS c
-          ON c.relnamespace = n.oid
-         AND c.relname = entry.value ->> 'relation_name'
-        JOIN pg_catalog.pg_attribute AS a
-          ON a.attrelid = c.oid
-         AND a.attnum > 0 AND NOT a.attisdropped
-         AND a.attgenerated = ''
+        SELECT ref_cols.schema_name,
+          ref_cols.relation_name,
+          ref_cols.owner_oid,
+          pg_catalog.string_agg(
+            pg_catalog.format('%I = %I', ref_cols.attname, ref_cols.attname),
+            ', ' ORDER BY ref_cols.attnum
+          ) AS set_clause
+        FROM (
+          SELECT DISTINCT n.nspname AS schema_name,
+            c.relname AS relation_name,
+            c.relowner AS owner_oid,
+            a_ref.attnum,
+            a_ref.attname
+          FROM pg_catalog.jsonb_array_elements(generated_columns) AS entry(value)
+          JOIN pg_catalog.pg_namespace AS n
+            ON n.nspname = entry.value ->> 'schema_name'
+          JOIN pg_catalog.pg_class AS c
+            ON c.relnamespace = n.oid
+           AND c.relname = entry.value ->> 'relation_name'
+           AND c.relkind = 'r'
+          JOIN pg_catalog.pg_attribute AS a_gen
+            ON a_gen.attrelid = c.oid
+           AND a_gen.attname = entry.value ->> 'column_name'
+           AND a_gen.attnum > 0 AND NOT a_gen.attisdropped
+           AND a_gen.attgenerated = 's'
+          JOIN pg_catalog.pg_attrdef AS ad
+            ON ad.adrelid = a_gen.attrelid
+           AND ad.adnum = a_gen.attnum
+          JOIN pg_catalog.pg_depend AS d
+            ON d.classid = 'pg_catalog.pg_attrdef'::pg_catalog.regclass::pg_catalog.oid
+           AND d.objid = ad.oid
+           AND d.refclassid = 'pg_catalog.pg_class'::pg_catalog.regclass::pg_catalog.oid
+           AND d.refobjid = c.oid
+           AND d.refobjsubid > 0
+           AND d.refobjsubid <> a_gen.attnum
+          JOIN pg_catalog.pg_attribute AS a_ref
+            ON a_ref.attrelid = d.refobjid
+           AND a_ref.attnum = d.refobjsubid
+           AND NOT a_ref.attisdropped
+           AND a_ref.attgenerated = ''
+           AND a_ref.attidentity <> 'a'
+        ) AS ref_cols
+        GROUP BY ref_cols.schema_name, ref_cols.relation_name, ref_cols.owner_oid
       LOOP
-        EXECUTE pg_catalog.format(
-          'UPDATE ONLY %I.%I SET %I = %I',
-          domain_column.schema_name,
-          domain_column.relation_name,
-          domain_column.column_name,
-          domain_column.column_name
+        PERFORM topology._postgis_topology_upgrade_exec_as(
+          domain_column.owner_oid,
+          pg_catalog.format(
+            'UPDATE ONLY %I.%I SET %s',
+            domain_column.schema_name,
+            domain_column.relation_name,
+            domain_column.set_clause
+          )
         );
       END LOOP;
     END IF;
+
+    FOR i IN REVERSE pg_catalog.cardinality(restore_ddl)..1 LOOP
+      EXECUTE restore_ddl[i];
+    END LOOP;
 
     PERFORM pg_catalog.set_config(
       'session_replication_role', old_session_replication_role, true);
@@ -163,7 +359,7 @@ BEGIN
       domain_name, indirect_carriers;
   END IF;
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql SET search_path = pg_catalog;
 
 
 -- These are functions where the argument names may have changed  --

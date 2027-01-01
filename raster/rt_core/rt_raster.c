@@ -1372,37 +1372,30 @@ rt_raster_to_gdal(rt_raster raster, const char *srs, char *format, char **option
 		format = "GTiff";
 	RASTER_DEBUGF(3, "output format is %s", format);
 
-	/* load raster into a GDAL MEM raster */
-	src_ds = rt_raster_to_gdal_mem(raster, srs, NULL, NULL, 0, &src_drv, &destroy_src_drv);
-	if (NULL == src_ds)
-	{
-		rterror("rt_raster_to_gdal: Could not convert raster to GDAL MEM format");
-		return 0;
-	}
-
-	/* load driver */
+	/* load driver before allocating the MEM dataset (rterror longjmps in PostgreSQL) */
 	rtn_drv = GDALGetDriverByName(format);
-	if (NULL == rtn_drv)
+	if (!rtn_drv)
 	{
 		rterror("rt_raster_to_gdal: Could not load the output GDAL driver");
-		GDALClose(src_ds);
-		if (destroy_src_drv)
-			GDALDestroyDriver(src_drv);
 		return 0;
 	}
 	RASTER_DEBUG(3, "Output driver loaded");
 
-	/* CreateCopy support */
+	/* CreateCopy and VirtualIO support */
 	cc = GDALGetMetadataItem(rtn_drv, GDAL_DCAP_CREATECOPY, NULL);
-	/* VirtualIO support */
 	vio = GDALGetMetadataItem(rtn_drv, GDAL_DCAP_VIRTUALIO, NULL);
 
-	if (cc == NULL || vio == NULL)
+	if (!cc || !vio)
 	{
 		rterror("rt_raster_to_gdal: Output GDAL driver does not support CreateCopy and/or VirtualIO");
-		GDALClose(src_ds);
-		if (destroy_src_drv)
-			GDALDestroyDriver(src_drv);
+		return 0;
+	}
+
+	/* load raster into a GDAL MEM raster */
+	src_ds = rt_raster_to_gdal_mem(raster, srs, NULL, NULL, 0, &src_drv, &destroy_src_drv);
+	if (!src_ds)
+	{
+		rterror("rt_raster_to_gdal: Could not convert raster to GDAL MEM format");
 		return 0;
 	}
 
@@ -1417,23 +1410,32 @@ rt_raster_to_gdal(rt_raster raster, const char *srs, char *format, char **option
 				NULL     /* progress data */
 	);
 
-	/* close source dataset */
-	GDALClose(src_ds);
-	if (destroy_src_drv)
-		GDALDestroyDriver(src_drv);
-	RASTER_DEBUG(3, "Closed GDAL MEM raster");
-
 	if (NULL == rtn_ds)
 	{
+		GDALClose(src_ds);
+		if (destroy_src_drv)
+			GDALDestroyDriver(src_drv);
 		rterror("rt_raster_to_gdal: Could not create the output GDAL dataset");
 		return 0;
 	}
 
 	RASTER_DEBUGF(4, "dataset SRS: %s", GDALGetProjectionRef(rtn_ds));
 
-	/* close dataset, this also flushes any pending writes */
+	/*
+	 * close dataset, this also flushes any pending writes
+	 *
+	 * must happen before closing the source dataset as some drivers
+	 * (e.g. VRT) keep pointers to the source bands and read them
+	 * while flushing
+	 */
 	GDALClose(rtn_ds);
 	RASTER_DEBUG(3, "Closed GDAL output raster");
+
+	/* close source dataset */
+	GDALClose(src_ds);
+	if (destroy_src_drv)
+		GDALDestroyDriver(src_drv);
+	RASTER_DEBUG(3, "Closed GDAL MEM raster");
 
 	RASTER_DEBUG(3, "Done copying GDAL MEM raster to memory file in output format");
 
