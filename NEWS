@@ -1180,6 +1180,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Security *
 
+ - GT-1746, [raster] Fix use-after-free and incorrect geometry return type in
+          postgis_noop(raster) (reported by Rafael Scheel; fixed by Darafei
+          Praliaskouski)
  - GT-1745, [topology] Execute user-object DDL/DML during integer-to-bigint
           upgrades as the object owner under SECURITY_RESTRICTED_OPERATION with
           isolated GUCs, disable ALWAYS/REPLICA triggers, ON UPDATE rules, and
