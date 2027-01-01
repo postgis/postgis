@@ -303,7 +303,8 @@ PostGIS 3.3.10
  - #6055, Remove rare extension priv escalation case.
           Reported by Sven Klemm (Tiger Data), Allistair Ishmael Hakim (allistair.sh)
           and Daniel Bakker
- - GH-850 Use quote_identifier to build tables in pgis_tablefromflatgeobuf (Ariel Mashraki)
+ - GH-850, CVE-2026-38174, Use quote_identifier to build tables in pgis_tablefromflatgeobuf (Ariel Mashraki)
+ - GH-851, CVE-2026-38175, [raster] Use read-only SPI execution for user-supplied expressions in ST_MapAlgebraExpr (Ariel Mashraki)
  - #6060, fully quality calls to helper functions (Paul Ramsey)
  - #6026, KNN failure in rare IEEE double rounding case (Paul Ramsey)
  - #6061, WKT parser produces incorrect error locations (Paul Ramsey)
