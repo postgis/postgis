@@ -21,6 +21,7 @@ void test_ShpLoaderDestroy(void);
 static void test_ShpLoaderSimpleLineParts(void);
 static void test_FindPolygonsOnePointInnerRing(void);
 static void test_ShpLoaderDuplicateMappedFieldName(void);
+static void test_SHPReadObjectShxLongerThanShp(void);
 extern int GeneratePolygonGeometry(SHPLOADERSTATE *, SHPObject *, char **);
 
 SHPLOADERCONFIG *loader_config;
@@ -43,6 +44,7 @@ register_shp2pgsql_suite(void)
 	if ((NULL == CU_add_test(pSuite, "test_ShpLoaderCreate()", test_ShpLoaderCreate)) ||
 	    !CU_add_test(pSuite, "test_ShpLoaderSimpleLineParts()", test_ShpLoaderSimpleLineParts) ||
 	    !CU_add_test(pSuite, "test_FindPolygonsOnePointInnerRing()", test_FindPolygonsOnePointInnerRing) ||
+	    !CU_add_test(pSuite, "test_SHPReadObjectShxLongerThanShp()", test_SHPReadObjectShxLongerThanShp) ||
 	    !CU_add_test(pSuite, "test_ShpLoaderDuplicateMappedFieldName()", test_ShpLoaderDuplicateMappedFieldName) ||
 	    (NULL == CU_add_test(pSuite, "test_ShpLoaderDestroy()", test_ShpLoaderDestroy)))
 	{
@@ -194,4 +196,66 @@ test_ShpLoaderDuplicateMappedFieldName(void)
 		ShpLoaderDestroy(state);
 		free(config.encoding);
 	}
+}
+
+/*
+ * The .shx says the only record is 8 bytes longer than the .shp holds, which
+ * SHPReadObject() tolerates. The record is then too short for the POINTZ it
+ * claims to be, so it must be rejected and not read past the bytes on disk.
+ */
+static void
+test_SHPReadObjectShxLongerThanShp(void)
+{
+	char base[] = "/tmp/cu_shxlen_XXXXXX";
+	char path[sizeof(base) + 4];
+	unsigned char header[100] = {0};
+	/* big-endian: record 1, 10 words; little-endian: type 11 (POINTZ), x = 1, y = 2 */
+	static const unsigned char record[28] = {0, 0, 0, 1, 0, 0, 0, 10, 11, 0, 0, 0, 0,    0,
+						 0, 0, 0, 0, 0xf0, 0x3f, 0, 0, 0, 0, 0, 0, 0, 0x40};
+	/* big-endian: offset 50 words, 14 words instead of 10 */
+	static const unsigned char index[8] = {0, 0, 0, 50, 0, 0, 0, 14};
+	SHPHandle shp;
+	FILE *f;
+	int fd = mkstemp(base);
+
+	CU_ASSERT_FATAL(fd >= 0);
+	close(fd);
+
+	header[2] = 0x27; /* file code 9994, big-endian */
+	header[3] = 0x0a;
+	header[28] = 0xe8; /* version 1000, little-endian */
+	header[29] = 0x03;
+	header[32] = 11; /* POINTZ */
+
+	header[27] = (sizeof(header) + sizeof(record)) / 2;
+	snprintf(path, sizeof(path), "%s.shp", base);
+	f = fopen(path, "wb");
+	CU_ASSERT_PTR_NOT_NULL_FATAL(f);
+	fwrite(header, 1, sizeof(header), f);
+	fwrite(record, 1, sizeof(record), f);
+	fclose(f);
+
+	header[27] = (sizeof(header) + sizeof(index)) / 2;
+	snprintf(path, sizeof(path), "%s.shx", base);
+	f = fopen(path, "wb");
+	CU_ASSERT_PTR_NOT_NULL_FATAL(f);
+	fwrite(header, 1, sizeof(header), f);
+	fwrite(index, 1, sizeof(index), f);
+	fclose(f);
+
+	shp = SHPOpen(base, "rb");
+	CU_ASSERT_PTR_NOT_NULL(shp);
+	if (shp)
+	{
+		SHPObject *obj = SHPReadObject(shp, 0);
+		CU_ASSERT_PTR_NULL(obj);
+		if (obj)
+			SHPDestroyObject(obj);
+		SHPClose(shp);
+	}
+
+	unlink(path);
+	snprintf(path, sizeof(path), "%s.shp", base);
+	unlink(path);
+	unlink(base);
 }

@@ -2020,6 +2020,10 @@ SHPReadObject( SHPHandle psSHP, int hEntity )
             psSHP->sHooks.Error( str );
             return SHPLIB_NULLPTR;
         }
+
+        /* Only nBytesRead bytes of pabyRec are set: the size checks below */
+        /* must not use the larger size from the .shx */
+        nEntitySize = nBytesRead;
     }
     else if( nBytesRead != nEntitySize )
     {
