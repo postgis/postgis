@@ -61,10 +61,17 @@ lwgeom_to_svg(const LWGEOM *geom, int precision, int relative)
 	/* Empty varlena for empties */
 	if( lwgeom_is_empty(geom) )
 	{
-		lwvarlena_t *v = lwalloc(LWVARHDRSZ);
+		lwvarlena_t *v = lwvarlena_alloc(0);
+		if (!v)
+			return NULL;
 		LWSIZE_SET(v->size, LWVARHDRSZ);
 		return v;
 	}
+
+	if (precision < 0)
+		precision = 0;
+	if (precision > OUT_MAX_DIGITS)
+		precision = OUT_MAX_DIGITS;
 
 	switch (type)
 	{
@@ -108,9 +115,11 @@ assvg_point_size(__attribute__((__unused__)) const LWPOINT *point, int circle, i
 {
 	size_t size;
 
-	size = (OUT_MAX_BYTES_DOUBLE + precision) * 2;
-	if (circle) size += sizeof("cx='' cy=''");
-	else size += sizeof("x='' y=''");
+	size = lw_size_mul_sat(lw_size_add_sat(OUT_MAX_BYTES_DOUBLE, (size_t)FP_MAX(0, precision)), 2);
+	if (circle)
+		size = lw_size_add_sat(size, sizeof("cx='' cy=''"));
+	else
+		size = lw_size_add_sat(size, sizeof("x='' y=''"));
 
 	return size;
 }
@@ -138,7 +147,9 @@ static lwvarlena_t *
 assvg_point(const LWPOINT *point, int circle, int precision)
 {
 	size_t size = assvg_point_size(point, circle, precision);
-	lwvarlena_t *v = lwalloc(LWVARHDRSZ + size);
+	lwvarlena_t *v = lwvarlena_alloc(size);
+	if (!v)
+		return NULL;
 	size = assvg_point_buf(point, v->data, circle, precision);
 	LWSIZE_SET(v->size, LWVARHDRSZ + size);
 	return v;
@@ -155,7 +166,7 @@ assvg_line_size(const LWLINE *line, __attribute__((__unused__)) int relative, in
 	size_t size;
 
 	size = sizeof("M ");
-	size += pointArray_svg_size(line->points, precision);
+	size = lw_size_add_sat(size, pointArray_svg_size(line->points, precision));
 
 	return size;
 }
@@ -179,7 +190,9 @@ static lwvarlena_t *
 assvg_line(const LWLINE *line, int relative, int precision)
 {
 	size_t size = assvg_line_size(line, relative, precision);
-	lwvarlena_t *v = lwalloc(LWVARHDRSZ + size);
+	lwvarlena_t *v = lwvarlena_alloc(size);
+	if (!v)
+		return NULL;
 	size = assvg_line_buf(line, v->data, relative, precision);
 	LWSIZE_SET(v->size, LWVARHDRSZ + size);
 	return v;
@@ -194,11 +207,12 @@ static size_t
 assvg_polygon_size(const LWPOLY *poly, __attribute__((__unused__)) int relative, int precision)
 {
 	uint32_t i;
-	size_t size=0;
+	size_t size = 0;
 
-	for (i=0; i<poly->nrings; i++)
-		size += pointArray_svg_size(poly->rings[i], precision) + sizeof(" ");
-	size += sizeof("M  Z") * poly->nrings;
+	for (i = 0; i < poly->nrings; i++)
+		size =
+		    lw_size_add_sat(size, lw_size_add_sat(pointArray_svg_size(poly->rings[i], precision), sizeof(" ")));
+	size = lw_size_add_sat(size, lw_size_mul_sat(sizeof("M  Z"), poly->nrings));
 
 	return size;
 }
@@ -233,7 +247,9 @@ static lwvarlena_t *
 assvg_polygon(const LWPOLY *poly, int relative, int precision)
 {
 	size_t size = assvg_polygon_size(poly, relative, precision);
-	lwvarlena_t *v = lwalloc(LWVARHDRSZ + size);
+	lwvarlena_t *v = lwvarlena_alloc(size);
+	if (!v)
+		return NULL;
 	size = assvg_polygon_buf(poly, v->data, relative, precision);
 	LWSIZE_SET(v->size, LWVARHDRSZ + size);
 	return v;
@@ -248,15 +264,16 @@ static size_t
 assvg_multipoint_size(const LWMPOINT *mpoint, int relative, int precision)
 {
 	const LWPOINT *point;
-	size_t size=0;
+	size_t size = 0;
 	uint32_t i;
 
-	for (i=0 ; i<mpoint->ngeoms ; i++)
+	for (i = 0; i < mpoint->ngeoms; i++)
 	{
 		point = mpoint->geoms[i];
-		size += assvg_point_size(point, relative, precision);
+		size = lw_size_add_sat(size, assvg_point_size(point, relative, precision));
 	}
-	size += sizeof(",") * --i;  /* Arbitrary comma separator */
+	if (i)
+		size = lw_size_add_sat(size, lw_size_mul_sat(sizeof(","), i - 1)); /* Arbitrary comma separator */
 
 	return size;
 }
@@ -282,7 +299,9 @@ static lwvarlena_t *
 assvg_multipoint(const LWMPOINT *mpoint, int relative, int precision)
 {
 	size_t size = assvg_multipoint_size(mpoint, relative, precision);
-	lwvarlena_t *v = lwalloc(LWVARHDRSZ + size);
+	lwvarlena_t *v = lwvarlena_alloc(size);
+	if (!v)
+		return NULL;
 	size = assvg_multipoint_buf(mpoint, v->data, relative, precision);
 	LWSIZE_SET(v->size, LWVARHDRSZ + size);
 	return v;
@@ -297,15 +316,16 @@ static size_t
 assvg_multiline_size(const LWMLINE *mline, int relative, int precision)
 {
 	const LWLINE *line;
-	size_t size=0;
+	size_t size = 0;
 	uint32_t i;
 
-	for (i=0 ; i<mline->ngeoms ; i++)
+	for (i = 0; i < mline->ngeoms; i++)
 	{
 		line = mline->geoms[i];
-		size += assvg_line_size(line, relative, precision);
+		size = lw_size_add_sat(size, assvg_line_size(line, relative, precision));
 	}
-	size += sizeof(" ") * --i;   /* SVG whitespace Separator */
+	if (i)
+		size = lw_size_add_sat(size, lw_size_mul_sat(sizeof(" "), i - 1)); /* SVG whitespace Separator */
 
 	return size;
 }
@@ -334,7 +354,9 @@ static lwvarlena_t *
 assvg_multiline(const LWMLINE *mline, int relative, int precision)
 {
 	size_t size = assvg_multiline_size(mline, relative, precision);
-	lwvarlena_t *v = lwalloc(LWVARHDRSZ + size);
+	lwvarlena_t *v = lwvarlena_alloc(size);
+	if (!v)
+		return NULL;
 	size = assvg_multiline_buf(mline, v->data, relative, precision);
 	LWSIZE_SET(v->size, LWVARHDRSZ + size);
 	return v;
@@ -349,15 +371,16 @@ static size_t
 assvg_multipolygon_size(const LWMPOLY *mpoly, int relative, int precision)
 {
 	const LWPOLY *poly;
-	size_t size=0;
+	size_t size = 0;
 	uint32_t i;
 
-	for (i=0 ; i<mpoly->ngeoms ; i++)
+	for (i = 0; i < mpoly->ngeoms; i++)
 	{
 		poly = mpoly->geoms[i];
-		size += assvg_polygon_size(poly, relative, precision);
+		size = lw_size_add_sat(size, assvg_polygon_size(poly, relative, precision));
 	}
-	size += sizeof(" ") * --i;   /* SVG whitespace Separator */
+	if (i)
+		size = lw_size_add_sat(size, lw_size_mul_sat(sizeof(" "), i - 1)); /* SVG whitespace Separator */
 
 	return size;
 }
@@ -383,7 +406,9 @@ static lwvarlena_t *
 assvg_multipolygon(const LWMPOLY *mpoly, int relative, int precision)
 {
 	size_t size = assvg_multipolygon_size(mpoly, relative, precision);
-	lwvarlena_t *v = lwalloc(LWVARHDRSZ + size);
+	lwvarlena_t *v = lwvarlena_alloc(size);
+	if (!v)
+		return NULL;
 	size = assvg_multipolygon_buf(mpoly, v->data, relative, precision);
 	LWSIZE_SET(v->size, LWVARHDRSZ + size);
 	return v;
@@ -402,17 +427,17 @@ assvg_collection_size(const LWCOLLECTION *col, int relative, int precision)
 	size_t size=0;
 	const LWGEOM *subgeom;
 
-	for (i=0; i<col->ngeoms; i++)
+	for (i = 0; i < col->ngeoms; i++)
 	{
 		subgeom = col->geoms[i];
 		if (lwgeom_is_empty(subgeom))
 			continue;
-		size += assvg_geom_size(subgeom, relative, precision);
+		size = lw_size_add_sat(size, assvg_geom_size(subgeom, relative, precision));
 		n++;
 	}
 
 	if (n)
-		size += sizeof(";") * (n - 1);
+		size = lw_size_add_sat(size, lw_size_mul_sat(sizeof(";"), n - 1));
 
 	if (size == 0) size++; /* GEOMETRYCOLLECTION EMPTY, space for null terminator */
 
@@ -447,7 +472,9 @@ static lwvarlena_t *
 assvg_collection(const LWCOLLECTION *col, int relative, int precision)
 {
 	size_t size = assvg_collection_size(col, relative, precision);
-	lwvarlena_t *v = lwalloc(LWVARHDRSZ + size);
+	lwvarlena_t *v = lwvarlena_alloc(size);
+	if (!v)
+		return NULL;
 	size = assvg_collection_buf(col, v->data, relative, precision);
 	LWSIZE_SET(v->size, LWVARHDRSZ + size);
 	return v;
@@ -638,5 +665,7 @@ pointArray_svg_abs(POINTARRAY *pa, char *output, int close_ring, int precision)
 static size_t
 pointArray_svg_size(POINTARRAY *pa, int precision)
 {
-	return (OUT_MAX_BYTES_DOUBLE + precision + sizeof(" ")) * 2 * pa->npoints + sizeof(" L ");
+	size_t coord_size = lw_size_add_sat(OUT_MAX_BYTES_DOUBLE, (size_t)FP_MAX(0, precision));
+	return lw_size_add_sat(lw_size_mul_sat(lw_size_mul_sat(coord_size + sizeof(" "), 2), pa->npoints),
+			       sizeof(" L "));
 }

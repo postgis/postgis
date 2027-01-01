@@ -114,6 +114,11 @@ static void out_svg_test_precision(void)
 
 	/* huge data - with relative PointArray */
 	do_svg_test("LINESTRING(1E300 -1E300,1E301 -1E301)", "M 1e+300 1e+300 l 9e+300 9e+300", 0, 1);
+
+	/* Negative and huge precision are clamped to [0, OUT_MAX_DIGITS]. */
+	do_svg_test("POINT(1.111 2.222)", "cx=\"1\" cy=\"-2\"", -50, 0);
+	do_svg_test("POINT(1.111 2.222)", "cx=\"1\" cy=\"-2\"", -1000000, 0);
+	do_svg_test("POINT(1.111 2.222)", "cx=\"1.111\" cy=\"-2.222\"", 1000000, 0);
 }
 
 

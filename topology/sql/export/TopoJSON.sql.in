@@ -41,7 +41,6 @@ DECLARE
   ringtxt TEXT[];
   comptxt TEXT[];
   edges_found BOOLEAN;
-  old_search_path TEXT;
   all_faces int[];
   faces int[];
   shell_faces int[];
@@ -113,12 +112,6 @@ BEGIN
 
     json := '{ "type": "MultiPolygon", "arcs": [';
 
-    -- This setting is transaction-local. Restore it explicitly on normal
-    -- completion; transaction or savepoint rollback also restores plain SET.
-    old_search_path := pg_catalog.current_setting('search_path');
-    PERFORM pg_catalog.set_config(
-      'search_path', quote_ident(toponame) || ',' || old_search_path, true);
-
     SELECT array_agg(id) as f
     FROM ( SELECT (topology.GetTopoGeomElements(tg))[1] as id ) as f
     INTO all_faces;
@@ -132,6 +125,7 @@ BEGIN
     looking_for_holes := false;
     shell_faces := ARRAY[]::int[];
 
+    sql := format($sql$
     CREATE TEMP TABLE _postgis_topology_astopojson_tmp_edges
     ON COMMIT DROP
     AS
@@ -147,11 +141,12 @@ BEGIN
          e.right_face,
          e.next_right_edge,
          e.next_left_edge
-    FROM edge e
+    FROM %1$I.edge e
     WHERE
-         ( e.left_face = ANY ( all_faces ) OR
-           e.right_face = ANY ( all_faces ) )
-    ;
+         ( e.left_face = ANY ( $1 ) OR
+           e.right_face = ANY ( $1 ) )
+    $sql$, toponame);
+    EXECUTE sql USING all_faces;
     CREATE INDEX on _postgis_topology_astopojson_tmp_edges (edge_id);
 
     LOOP -- { until all edges were visited
@@ -320,7 +315,6 @@ FROM _edgepath
 
     json := json || array_to_string(comptxt, ',') || ']}';
 
-    PERFORM pg_catalog.set_config('search_path', old_search_path, true);
 
   ELSIF tg.type = 4 THEN -- collection
     RAISE EXCEPTION 'Collection TopoGeometries are not supported by AsTopoJSON';

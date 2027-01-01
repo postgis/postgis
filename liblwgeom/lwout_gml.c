@@ -105,21 +105,35 @@ static size_t pointArray_toGML3(POINTARRAY *pa, char *buf, int precision, int op
 
 static size_t pointArray_GMLsize(POINTARRAY *pa, int precision);
 
+static inline int
+gml_clamp_precision(int precision)
+{
+	if (precision < 0)
+		return 0;
+	if (precision > OUT_MAX_DIGITS)
+		return OUT_MAX_DIGITS;
+	return precision;
+}
+
 static lwvarlena_t *
 gbox_to_gml2(const GBOX *bbox, const char *srs, int precision, const char *prefix)
 {
-	int size;
+	size_t size;
 	POINT4D pt;
 	POINTARRAY *pa;
 	char *ptr, *output;
 	size_t prefixlen = strlen(prefix);
+	precision = gml_clamp_precision(precision);
 
 	if ( ! bbox )
 	{
-		size = ( sizeof("<Box>/") + (prefixlen*2) ) * 2;
-		if ( srs ) size += strlen(srs) + sizeof(" srsName=..");
+		size = lw_size_mul_sat(lw_size_add_sat(sizeof("<Box>/"), lw_size_mul_sat(prefixlen, 2)), 2);
+		if (srs)
+			size = lw_size_add_sat(size, lw_size_add_sat(strlen(srs), sizeof(" srsName=..")));
 
-		lwvarlena_t *v = lwalloc(size + LWVARHDRSZ);
+		lwvarlena_t *v = lwvarlena_alloc(size);
+		if (!v)
+			return NULL;
 		ptr = output = v->data;
 
 		ptr += sprintf(ptr, "<%sBox", prefix);
@@ -146,10 +160,17 @@ gbox_to_gml2(const GBOX *bbox, const char *srs, int precision, const char *prefi
 	ptarray_append_point(pa, &pt, LW_TRUE);
 
 	size = pointArray_GMLsize(pa, precision);
-	size += ( sizeof("<Box><coordinates>/") + (prefixlen*2) ) * 2;
-	if ( srs ) size += strlen(srs) + sizeof(" srsName=..");
+	size = lw_size_add_sat(
+	    size, lw_size_mul_sat(lw_size_add_sat(sizeof("<Box><coordinates>/"), lw_size_mul_sat(prefixlen, 2)), 2));
+	if (srs)
+		size = lw_size_add_sat(size, lw_size_add_sat(strlen(srs), sizeof(" srsName=..")));
 
-	lwvarlena_t *v = lwalloc(size + LWVARHDRSZ);
+	lwvarlena_t *v = lwvarlena_alloc(size);
+	if (!v)
+	{
+		ptarray_free(pa);
+		return NULL;
+	}
 	ptr = output = v->data;
 
 	if ( srs ) ptr += sprintf(ptr, "<%sBox srsName=\"%s\">", prefix, srs);
@@ -168,19 +189,23 @@ gbox_to_gml2(const GBOX *bbox, const char *srs, int precision, const char *prefi
 static lwvarlena_t *
 gbox_to_gml3(const GBOX *bbox, const char *srs, int precision, int opts, const char *prefix)
 {
-	int size;
+	size_t size;
 	POINT4D pt;
 	POINTARRAY *pa;
 	char *ptr, *output;
 	size_t prefixlen = strlen(prefix);
 	int dimension = 2;
+	precision = gml_clamp_precision(precision);
 
 	if ( ! bbox )
 	{
-		size = ( sizeof("<Envelope>/") + (prefixlen*2) ) * 2;
-		if ( srs ) size += strlen(srs) + sizeof(" srsName=..");
+		size = lw_size_mul_sat(lw_size_add_sat(sizeof("<Envelope>/"), lw_size_mul_sat(prefixlen, 2)), 2);
+		if (srs)
+			size = lw_size_add_sat(size, lw_size_add_sat(strlen(srs), sizeof(" srsName=..")));
 
-		lwvarlena_t *v = lwalloc(size + LWVARHDRSZ);
+		lwvarlena_t *v = lwvarlena_alloc(size);
+		if (!v)
+			return NULL;
 		ptr = output = v->data;
 
 		ptr += sprintf(ptr, "<%sEnvelope", prefix);
@@ -201,12 +226,22 @@ gbox_to_gml3(const GBOX *bbox, const char *srs, int precision, int opts, const c
 	if (FLAGS_GET_Z(bbox->flags)) pt.z = bbox->zmin;
 	ptarray_append_point(pa, &pt, LW_TRUE);
 
-	size = pointArray_GMLsize(pa, precision) * 2;
-	size += ( sizeof("<Envelope><lowerCorner><upperCorner>//") + (prefixlen*3) ) * 2;
-	if ( srs ) size += strlen(srs) + sizeof(" srsName=..");
-	if ( IS_DIMS(opts) ) size += sizeof(" srsDimension=. .");
+	size = lw_size_mul_sat(pointArray_GMLsize(pa, precision), 2);
+	size = lw_size_add_sat(
+	    size,
+	    lw_size_mul_sat(
+		lw_size_add_sat(sizeof("<Envelope><lowerCorner><upperCorner>//"), lw_size_mul_sat(prefixlen, 3)), 2));
+	if (srs)
+		size = lw_size_add_sat(size, lw_size_add_sat(strlen(srs), sizeof(" srsName=..")));
+	if (IS_DIMS(opts))
+		size = lw_size_add_sat(size, sizeof(" srsDimension=. ."));
 
-	lwvarlena_t *v = lwalloc(size + LWVARHDRSZ);
+	lwvarlena_t *v = lwvarlena_alloc(size);
+	if (!v)
+	{
+		ptarray_free(pa);
+		return NULL;
+	}
 	ptr = output = v->data;
 
 	ptr += sprintf(ptr, "<%sEnvelope", prefix);
@@ -240,14 +275,14 @@ extern lwvarlena_t *
 lwgeom_extent_to_gml2(const LWGEOM *geom, const char *srs, int precision, const char *prefix)
 {
 	const GBOX* bbox = lwgeom_get_bbox(geom);
-	return gbox_to_gml2(bbox, srs, precision, prefix);
+	return gbox_to_gml2(bbox, srs, gml_clamp_precision(precision), prefix);
 }
 
 extern lwvarlena_t *
 lwgeom_extent_to_gml3(const LWGEOM *geom, const char *srs, int precision, int opts, const char *prefix)
 {
 	const GBOX* bbox = lwgeom_get_bbox(geom);
-	return gbox_to_gml3(bbox, srs, precision, opts, prefix);
+	return gbox_to_gml3(bbox, srs, gml_clamp_precision(precision), opts, prefix);
 }
 
 
@@ -263,6 +298,8 @@ lwgeom_to_gml2(const LWGEOM *geom, const char *srs, int precision, const char *p
 	/* Return null for empty (#1377) */
 	if ( lwgeom_is_empty(geom) )
 		return NULL;
+
+	precision = gml_clamp_precision(precision);
 
 	switch (type)
 	{
@@ -298,12 +335,14 @@ lwgeom_to_gml2(const LWGEOM *geom, const char *srs, int precision, const char *p
 static size_t
 asgml2_point_size(const LWPOINT *point, const char *srs, int precision, const char* prefix)
 {
-	int size;
+	size_t size;
 	size_t prefixlen = strlen(prefix);
 
 	size = pointArray_GMLsize(point->point, precision);
-	size += ( sizeof("<point><coordinates>/") + (prefixlen*2) ) * 2;
-	if ( srs ) size += strlen(srs) + sizeof(" srsName=..");
+	size = lw_size_add_sat(
+	    size, lw_size_mul_sat(lw_size_add_sat(sizeof("<point><coordinates>/"), lw_size_mul_sat(prefixlen, 2)), 2));
+	if (srs)
+		size = lw_size_add_sat(size, lw_size_add_sat(strlen(srs), sizeof(" srsName=..")));
 	return size;
 }
 
@@ -330,8 +369,10 @@ asgml2_point_buf(const LWPOINT *point, const char *srs, char *output, int precis
 static lwvarlena_t *
 asgml2_point(const LWPOINT *point, const char *srs, int precision, const char *prefix)
 {
-	int size = asgml2_point_size(point, srs, precision, prefix);
-	lwvarlena_t *output = lwalloc(LWVARHDRSZ + size);
+	size_t size = asgml2_point_size(point, srs, precision, prefix);
+	lwvarlena_t *output = lwvarlena_alloc(size);
+	if (!output)
+		return NULL;
 	size = asgml2_point_buf(point, srs, output->data, precision, prefix);
 	LWSIZE_SET(output->size, size + LWVARHDRSZ);
 	return output;
@@ -340,12 +381,15 @@ asgml2_point(const LWPOINT *point, const char *srs, int precision, const char *p
 static size_t
 asgml2_line_size(const LWLINE *line, const char *srs, int precision, const char *prefix)
 {
-	int size;
+	size_t size;
 	size_t prefixlen = strlen(prefix);
 
 	size = pointArray_GMLsize(line->points, precision);
-	size += ( sizeof("<linestring><coordinates>/") + (prefixlen*2) ) * 2;
-	if ( srs ) size += strlen(srs) + sizeof(" srsName=..");
+	size = lw_size_add_sat(
+	    size,
+	    lw_size_mul_sat(lw_size_add_sat(sizeof("<linestring><coordinates>/"), lw_size_mul_sat(prefixlen, 2)), 2));
+	if (srs)
+		size = lw_size_add_sat(size, lw_size_add_sat(strlen(srs), sizeof(" srsName=..")));
 	return size;
 }
 
@@ -375,8 +419,10 @@ asgml2_line_buf(const LWLINE *line, const char *srs, char *output, int precision
 static lwvarlena_t *
 asgml2_line(const LWLINE *line, const char *srs, int precision, const char *prefix)
 {
-	int size = asgml2_line_size(line, srs, precision, prefix);
-	lwvarlena_t *output = lwalloc(LWVARHDRSZ + size);
+	size_t size = asgml2_line_size(line, srs, precision, prefix);
+	lwvarlena_t *output = lwvarlena_alloc(size);
+	if (!output)
+		return NULL;
 	size = asgml2_line_buf(line, srs, output->data, precision, prefix);
 	LWSIZE_SET(output->size, size + LWVARHDRSZ);
 	return output;
@@ -389,15 +435,24 @@ asgml2_poly_size(const LWPOLY *poly, const char *srs, int precision, const char 
 	uint32_t i;
 	size_t prefixlen = strlen(prefix);
 
-	size = sizeof("<polygon></polygon>") + prefixlen*2;
-	if ( srs ) size += strlen(srs) + sizeof(" srsName=..");
+	size = lw_size_add_sat(sizeof("<polygon></polygon>"), lw_size_mul_sat(prefixlen, 2));
+	if (srs)
+		size = lw_size_add_sat(size, lw_size_add_sat(strlen(srs), sizeof(" srsName=..")));
 	if ( lwpoly_is_empty(poly) )
 		return size;
-	size += ( sizeof("<outerboundaryis><linearring><coordinates>/") + ( prefixlen*3) ) * 2;
-	size += ( sizeof("<innerboundaryis><linearring><coordinates>/") + ( prefixlen*2) ) * 2 * poly->nrings;
+	size = lw_size_add_sat(size,
+			       lw_size_mul_sat(lw_size_add_sat(sizeof("<outerboundaryis><linearring><coordinates>/"),
+							       lw_size_mul_sat(prefixlen, 3)),
+					       2));
+	size = lw_size_add_sat(
+	    size,
+	    lw_size_mul_sat(lw_size_mul_sat(lw_size_add_sat(sizeof("<innerboundaryis><linearring><coordinates>/"),
+							    lw_size_mul_sat(prefixlen, 3)),
+					    2),
+			    poly->nrings));
 
-	for (i=0; i<poly->nrings; i++)
-		size += pointArray_GMLsize(poly->rings[i], precision);
+	for (i = 0; i < poly->nrings; i++)
+		size = lw_size_add_sat(size, pointArray_GMLsize(poly->rings[i], precision));
 
 	return size;
 }
@@ -435,8 +490,10 @@ asgml2_poly_buf(const LWPOLY *poly, const char *srs, char *output, int precision
 static lwvarlena_t *
 asgml2_poly(const LWPOLY *poly, const char *srs, int precision, const char *prefix)
 {
-	int size = asgml2_poly_size(poly, srs, precision, prefix);
-	lwvarlena_t *output = lwalloc(LWVARHDRSZ + size);
+	size_t size = asgml2_poly_size(poly, srs, precision, prefix);
+	lwvarlena_t *output = lwvarlena_alloc(size);
+	if (!output)
+		return NULL;
 	size = asgml2_poly_buf(poly, srs, output->data, precision, prefix);
 	LWSIZE_SET(output->size, size + LWVARHDRSZ);
 	return output;
@@ -457,28 +514,31 @@ asgml2_multi_size(const LWCOLLECTION *col, const char *srs, int precision,
 	LWGEOM *subgeom;
 
 	/* the longest possible multi version */
-	size = sizeof("<MultiLineString></MultiLineString>");
-	size += 2*prefixlen;
+	size = lw_size_add_sat(sizeof("<MultiLineString></MultiLineString>"), lw_size_mul_sat(prefixlen, 2));
 
-	if ( srs ) size += strlen(srs) + sizeof(" srsName=..");
+	if (srs)
+		size = lw_size_add_sat(size, lw_size_add_sat(strlen(srs), sizeof(" srsName=..")));
 
-	for (i=0; i<col->ngeoms; i++)
+	for (i = 0; i < col->ngeoms; i++)
 	{
 		subgeom = col->geoms[i];
 		if (subgeom->type == POINTTYPE)
 		{
-			size += ( sizeof("<pointMember>/") + prefixlen ) * 2;
-			size += asgml2_point_size((LWPOINT*)subgeom, 0, precision, prefix);
+			size = lw_size_add_sat(
+			    size, lw_size_mul_sat(lw_size_add_sat(sizeof("<pointMember>/"), prefixlen), 2));
+			size = lw_size_add_sat(size, asgml2_point_size((LWPOINT *)subgeom, 0, precision, prefix));
 		}
 		else if (subgeom->type == LINETYPE)
 		{
-			size += ( sizeof("<lineStringMember>/") + prefixlen ) * 2;
-			size += asgml2_line_size((LWLINE*)subgeom, 0, precision, prefix);
+			size = lw_size_add_sat(
+			    size, lw_size_mul_sat(lw_size_add_sat(sizeof("<lineStringMember>/"), prefixlen), 2));
+			size = lw_size_add_sat(size, asgml2_line_size((LWLINE *)subgeom, 0, precision, prefix));
 		}
 		else if (subgeom->type == POLYGONTYPE)
 		{
-			size += ( sizeof("<polygonMember>/") + prefixlen ) * 2;
-			size += asgml2_poly_size((LWPOLY*)subgeom, 0, precision, prefix);
+			size = lw_size_add_sat(
+			    size, lw_size_mul_sat(lw_size_add_sat(sizeof("<polygonMember>/"), prefixlen), 2));
+			size = lw_size_add_sat(size, asgml2_poly_size((LWPOLY *)subgeom, 0, precision, prefix));
 		}
 	}
 
@@ -550,8 +610,10 @@ asgml2_multi_buf(const LWCOLLECTION *col, const char *srs, char *output,
 static lwvarlena_t *
 asgml2_multi(const LWCOLLECTION *col, const char *srs, int precision, const char *prefix)
 {
-	int size = asgml2_multi_size(col, srs, precision, prefix);
-	lwvarlena_t *output = lwalloc(LWVARHDRSZ + size);
+	size_t size = asgml2_multi_size(col, srs, precision, prefix);
+	lwvarlena_t *output = lwvarlena_alloc(size);
+	if (!output)
+		return NULL;
 	size = asgml2_multi_buf(col, srs, output->data, precision, prefix);
 	LWSIZE_SET(output->size, size + LWVARHDRSZ);
 	return output;
@@ -570,31 +632,38 @@ asgml2_collection_size(const LWCOLLECTION *col, const char *srs, int precision,
 	size_t prefixlen = strlen(prefix);
 	LWGEOM *subgeom;
 
-	size = sizeof("<MultiGeometry></MultiGeometry>");
-	size += (prefixlen * 2);
+	size = lw_size_add_sat(sizeof("<MultiGeometry></MultiGeometry>"), lw_size_mul_sat(prefixlen, 2));
 
-	if ( srs ) size += strlen(srs) + sizeof(" srsName=..");
+	if (srs)
+		size = lw_size_add_sat(size, lw_size_add_sat(strlen(srs), sizeof(" srsName=..")));
 
-	for (i=0; i<col->ngeoms; i++)
+	for (i = 0; i < col->ngeoms; i++)
 	{
 		subgeom = col->geoms[i];
 
-		size += ( sizeof("<geometryMember>/") + prefixlen ) * 2;
+		size =
+		    lw_size_add_sat(size, lw_size_mul_sat(lw_size_add_sat(sizeof("<geometryMember>/"), prefixlen), 2));
 		if ( subgeom->type == POINTTYPE)
 		{
-			size += asgml2_point_size((LWPOINT*)subgeom, 0, precision, prefix);
+			size = lw_size_add_sat(size, asgml2_point_size((LWPOINT *)subgeom, 0, precision, prefix));
 		}
 		else if ( subgeom->type == LINETYPE)
 		{
-			size += asgml2_line_size((LWLINE*)subgeom, 0, precision, prefix);
+			size = lw_size_add_sat(size, asgml2_line_size((LWLINE *)subgeom, 0, precision, prefix));
 		}
 		else if ( subgeom->type == POLYGONTYPE)
 		{
-			size += asgml2_poly_size((LWPOLY*)subgeom, 0, precision, prefix);
+			size = lw_size_add_sat(size, asgml2_poly_size((LWPOLY *)subgeom, 0, precision, prefix));
 		}
-		else if ( lwgeom_is_collection(subgeom) )
+		else if (subgeom->type == COLLECTIONTYPE)
 		{
-			size += asgml2_collection_size((LWCOLLECTION*)subgeom, 0, precision, prefix);
+			size = lw_size_add_sat(size,
+					       asgml2_collection_size((LWCOLLECTION *)subgeom, 0, precision, prefix));
+		}
+		else if (subgeom->type == MULTIPOINTTYPE || subgeom->type == MULTILINETYPE ||
+			 subgeom->type == MULTIPOLYGONTYPE)
+		{
+			size = lw_size_add_sat(size, asgml2_multi_size((LWCOLLECTION *)subgeom, 0, precision, prefix));
 		}
 		else
 			lwerror("asgml2_collection_size: Unable to process geometry type!");
@@ -644,13 +713,17 @@ asgml2_collection_buf(const LWCOLLECTION *col, const char *srs, char *output, in
 		{
 			ptr += asgml2_poly_buf((LWPOLY*)subgeom, 0, ptr, precision, prefix);
 		}
-		else if (lwgeom_is_collection(subgeom))
+		else if (subgeom->type == COLLECTIONTYPE)
 		{
-			if (subgeom->type == COLLECTIONTYPE)
-				ptr += asgml2_collection_buf((LWCOLLECTION*)subgeom, 0, ptr, precision, prefix);
-			else
-				ptr += asgml2_multi_buf((LWCOLLECTION*)subgeom, 0, ptr, precision, prefix);
+			ptr += asgml2_collection_buf((LWCOLLECTION *)subgeom, 0, ptr, precision, prefix);
 		}
+		else if (subgeom->type == MULTIPOINTTYPE || subgeom->type == MULTILINETYPE ||
+			 subgeom->type == MULTIPOLYGONTYPE)
+		{
+			ptr += asgml2_multi_buf((LWCOLLECTION *)subgeom, 0, ptr, precision, prefix);
+		}
+		else
+			lwerror("asgml2_collection_buf: Unable to process geometry type!");
 		ptr += sprintf(ptr, "</%sgeometryMember>", prefix);
 	}
 
@@ -666,8 +739,10 @@ asgml2_collection_buf(const LWCOLLECTION *col, const char *srs, char *output, in
 static lwvarlena_t *
 asgml2_collection(const LWCOLLECTION *col, const char *srs, int precision, const char *prefix)
 {
-	int size = asgml2_collection_size(col, srs, precision, prefix);
-	lwvarlena_t *output = lwalloc(LWVARHDRSZ + size);
+	size_t size = asgml2_collection_size(col, srs, precision, prefix);
+	lwvarlena_t *output = lwvarlena_alloc(size);
+	if (!output)
+		return NULL;
 	size = asgml2_collection_buf(col, srs, output->data, precision, prefix);
 	LWSIZE_SET(output->size, size + LWVARHDRSZ);
 	return output;
@@ -732,6 +807,8 @@ lwgeom_to_gml3(const LWGEOM *geom, const char *srs, int precision, int opts, con
 	if ( lwgeom_is_empty(geom) )
 		return NULL;
 
+	precision = gml_clamp_precision(precision);
+
 	switch (type)
 	{
 	case POINTTYPE:
@@ -784,14 +861,18 @@ lwgeom_to_gml3(const LWGEOM *geom, const char *srs, int precision, int opts, con
 static size_t
 asgml3_point_size(const LWPOINT *point, const char *srs, int precision, int opts, const char *prefix, const char *id)
 {
-	int size;
+	size_t size;
 	size_t prefixlen = strlen(prefix);
 
 	size = pointArray_GMLsize(point->point, precision);
-	size += ( sizeof("<point><pos>/") + (prefixlen*2) ) * 2;
-	if (srs) size += strlen(srs) + sizeof(" srsName=..");
-	if (id)  size += strlen(id) + strlen(prefix) + sizeof(" id=..");
-	if (IS_DIMS(opts)) size += sizeof(" srsDimension='x'");
+	size = lw_size_add_sat(
+	    size, lw_size_mul_sat(lw_size_add_sat(sizeof("<point><pos>/"), lw_size_mul_sat(prefixlen, 2)), 2));
+	if (srs)
+		size = lw_size_add_sat(size, lw_size_add_sat(strlen(srs), sizeof(" srsName=..")));
+	if (id)
+		size = lw_size_add_sat(size, lw_size_add_sat(lw_size_add_sat(strlen(id), prefixlen), sizeof(" id=..")));
+	if (IS_DIMS(opts))
+		size = lw_size_add_sat(size, sizeof(" srsDimension='x'"));
 	return size;
 }
 
@@ -825,7 +906,9 @@ static lwvarlena_t *
 asgml3_point(const LWPOINT *point, const char *srs, int precision, int opts, const char *prefix, const char *id)
 {
 	size_t size = asgml3_point_size(point, srs, precision, opts, prefix, id);
-	lwvarlena_t *output = lwalloc(LWVARHDRSZ + size);
+	lwvarlena_t *output = lwvarlena_alloc(size);
+	if (!output)
+		return NULL;
 	size = asgml3_point_buf(point, srs, output->data, precision, opts, prefix, id);
 	LWSIZE_SET(output->size, size + LWVARHDRSZ);
 	return output;
@@ -835,27 +918,31 @@ asgml3_point(const LWPOINT *point, const char *srs, int precision, int opts, con
 static size_t
 asgml3_line_size(const LWLINE *line, const char *srs, int precision, int opts, const char *prefix, const char *id)
 {
-	int size;
+	size_t size;
 	size_t prefixlen = strlen(prefix);
 
 	size = pointArray_GMLsize(line->points, precision);
 	if ( opts & LW_GML_SHORTLINE )
 	{
-		size += (
-		            sizeof("<LineString><posList>/") +
-		            ( prefixlen * 2 )
-		        ) * 2;
+		size = lw_size_add_sat(
+		    size,
+		    lw_size_mul_sat(lw_size_add_sat(sizeof("<LineString><posList>/"), lw_size_mul_sat(prefixlen, 2)),
+				    2));
 	}
 	else
 	{
-		size += (
-		            sizeof("<Curve><segments><LineStringSegment><posList>/") +
-		            ( prefixlen * 4 )
-		        ) * 2;
+		size = lw_size_add_sat(
+		    size,
+		    lw_size_mul_sat(lw_size_add_sat(sizeof("<Curve><segments><LineStringSegment><posList>/"),
+						    lw_size_mul_sat(prefixlen, 4)),
+				    2));
 	}
-	if (srs) size += strlen(srs) + sizeof(" srsName=..");
-	if (id)  size += strlen(id) + strlen(prefix) + sizeof(" id=..");
-	if (IS_DIMS(opts)) size += sizeof(" srsDimension='x'");
+	if (srs)
+		size = lw_size_add_sat(size, lw_size_add_sat(strlen(srs), sizeof(" srsName=..")));
+	if (id)
+		size = lw_size_add_sat(size, lw_size_add_sat(lw_size_add_sat(strlen(id), prefixlen), sizeof(" id=..")));
+	if (IS_DIMS(opts))
+		size = lw_size_add_sat(size, sizeof(" srsDimension='x'"));
 	return size;
 }
 
@@ -925,7 +1012,9 @@ static lwvarlena_t *
 asgml3_line(const LWLINE *line, const char *srs, int precision, int opts, const char *prefix, const char *id)
 {
 	size_t size = asgml3_line_size(line, srs, precision, opts, prefix, id);
-	lwvarlena_t *output = lwalloc(LWVARHDRSZ + size);
+	lwvarlena_t *output = lwvarlena_alloc(size);
+	if (!output)
+		return NULL;
 	size = asgml3_line_buf(line, srs, output->data, precision, opts, prefix, id);
 	LWSIZE_SET(output->size, size + LWVARHDRSZ);
 	return output;
@@ -935,13 +1024,18 @@ asgml3_line(const LWLINE *line, const char *srs, int precision, int opts, const 
 static size_t
 asgml3_circstring_size(const LWCIRCSTRING *circ, const char *srs, int precision, int opts, const char *prefix, const char *id)
 {
-	int size = pointArray_GMLsize( circ->points, precision );
+	size_t size = pointArray_GMLsize(circ->points, precision);
 	size_t prefixlen = strlen(prefix);
-	size += 2 * ( sizeof( "<Curve><segments>/" ) + 2 * prefixlen );
-	size += 2 * ( sizeof( "<ArcString><posList>/" ) + 2 * prefixlen );
-	if (srs) size += strlen(srs) + sizeof(" srsName=..");
-	if (id)  size += strlen(id) + strlen(prefix) + sizeof(" id=..");
-	if (IS_DIMS(opts)) size += sizeof(" srsDimension='x'");
+	size = lw_size_add_sat(
+	    size, lw_size_mul_sat(lw_size_add_sat(sizeof("<Curve><segments>/"), lw_size_mul_sat(prefixlen, 2)), 2));
+	size = lw_size_add_sat(
+	    size, lw_size_mul_sat(lw_size_add_sat(sizeof("<ArcString><posList>/"), lw_size_mul_sat(prefixlen, 2)), 2));
+	if (srs)
+		size = lw_size_add_sat(size, lw_size_add_sat(strlen(srs), sizeof(" srsName=..")));
+	if (id)
+		size = lw_size_add_sat(size, lw_size_add_sat(lw_size_add_sat(strlen(id), prefixlen), sizeof(" id=..")));
+	if (IS_DIMS(opts))
+		size = lw_size_add_sat(size, sizeof(" srsDimension='x'"));
 	return size;
 }
 
@@ -993,7 +1087,9 @@ asgml3_circstring(const LWCIRCSTRING *circ,
 		  const char *id)
 {
 	size_t size = asgml3_circstring_size(circ, srs, precision, opts, prefix, id);
-	lwvarlena_t *output = lwalloc(LWVARHDRSZ + size);
+	lwvarlena_t *output = lwvarlena_alloc(size);
+	if (!output)
+		return NULL;
 	size = asgml3_circstring_buf(circ, srs, output->data, precision, opts, prefix, id);
 	LWSIZE_SET(output->size, size + LWVARHDRSZ);
 	return output;
@@ -1007,15 +1103,31 @@ asgml3_poly_size(const LWPOLY *poly, const char *srs, int precision, int opts, c
 	size_t prefixlen = strlen(prefix);
 	uint32_t i;
 
-	size = ( sizeof("<PolygonPatch><exterior><LinearRing>///") + (prefixlen*3) ) * 2;
-	size += ( sizeof("<interior><LinearRing>//") + (prefixlen*2) ) * 2 * (poly->nrings - 1);
-	size += ( sizeof("<posList></posList>") + (prefixlen*2) ) * poly->nrings;
-	if (srs) size += strlen(srs) + sizeof(" srsName=..");
-	if (id)  size += strlen(id) + strlen(prefix) + sizeof(" id=..");
-	if (IS_DIMS(opts)) size += sizeof(" srsDimension='x'") * poly->nrings;
+	size = lw_size_add_sat(sizeof("<PolygonPatch></PolygonPatch>"), lw_size_mul_sat(prefixlen, 2));
+	if (srs)
+		size = lw_size_add_sat(size, lw_size_add_sat(strlen(srs), sizeof(" srsName=..")));
+	if (id)
+		size = lw_size_add_sat(size, lw_size_add_sat(lw_size_add_sat(strlen(id), prefixlen), sizeof(" id=..")));
+	if (lwpoly_is_empty(poly))
+		return size;
 
-	for (i=0; i<poly->nrings; i++)
-		size += pointArray_GMLsize(poly->rings[i], precision);
+	size = lw_size_add_sat(
+	    size,
+	    lw_size_mul_sat(lw_size_add_sat(sizeof("<exterior><LinearRing>//"), lw_size_mul_sat(prefixlen, 2)), 2));
+	size = lw_size_add_sat(
+	    size,
+	    lw_size_mul_sat(
+		lw_size_mul_sat(lw_size_add_sat(sizeof("<interior><LinearRing>//"), lw_size_mul_sat(prefixlen, 2)), 2),
+		poly->nrings - 1));
+	size = lw_size_add_sat(
+	    size,
+	    lw_size_mul_sat(lw_size_add_sat(sizeof("<posList></posList>"), lw_size_mul_sat(prefixlen, 2)),
+			    poly->nrings));
+	if (IS_DIMS(opts))
+		size = lw_size_add_sat(size, lw_size_mul_sat(sizeof(" srsDimension='x'"), poly->nrings));
+
+	for (i = 0; i < poly->nrings; i++)
+		size = lw_size_add_sat(size, pointArray_GMLsize(poly->rings[i], precision));
 
 	return size;
 }
@@ -1080,7 +1192,9 @@ asgml3_poly(const LWPOLY *poly,
 	    const char *id)
 {
 	size_t size = asgml3_poly_size(poly, srs, precision, opts, prefix, id);
-	lwvarlena_t *output = lwalloc(LWVARHDRSZ + size);
+	lwvarlena_t *output = lwvarlena_alloc(size);
+	if (!output)
+		return NULL;
 	size = asgml3_poly_buf(poly, srs, output->data, precision, opts, is_patch, prefix, id);
 	LWSIZE_SET(output->size, size + LWVARHDRSZ);
 	return output;
@@ -1094,27 +1208,33 @@ asgml3_compound_size(const LWCOMPOUND *col, const char *srs, int precision, int 
 	LWGEOM *subgeom;
 	size_t prefixlen = strlen(prefix);
 
-	size = ( sizeof( "<Curve></Curve>" ) + 2 * prefixlen );
+	size = lw_size_add_sat(sizeof("<Curve></Curve>"), lw_size_mul_sat(prefixlen, 2));
 
-	if (srs) size += strlen(srs) + sizeof(" srsName=..");
-	if (id)  size += strlen(id) + strlen(prefix) + sizeof(" id=..");
+	if (srs)
+		size = lw_size_add_sat(size, lw_size_add_sat(strlen(srs), sizeof(" srsName=..")));
+	if (id)
+		size = lw_size_add_sat(size, lw_size_add_sat(lw_size_add_sat(strlen(id), prefixlen), sizeof(" id=..")));
 
-	size += ( sizeof("<segments></segments>") + 2 * prefixlen );
+	size = lw_size_add_sat(size, lw_size_add_sat(sizeof("<segments></segments>"), lw_size_mul_sat(prefixlen, 2)));
 
-	for(i= 0; i < col->ngeoms; ++i )
+	for (i = 0; i < col->ngeoms; ++i)
 	{
 		subgeom = col->geoms[i];
 		if ( subgeom->type == LINETYPE )
 		{
-
-			size += sizeof( "<LineStringSegment></LineStringSegment" ) + 2 * prefixlen;
-			size += sizeof( "<posList></posList" ) + 2 * prefixlen;
-			size += pointArray_GMLsize( ((LWLINE*)subgeom)->points, precision );
+			size = lw_size_add_sat(size,
+					       lw_size_add_sat(sizeof("<LineStringSegment></LineStringSegment"),
+							       lw_size_mul_sat(prefixlen, 2)));
+			size = lw_size_add_sat(
+			    size, lw_size_add_sat(sizeof("<posList></posList"), lw_size_mul_sat(prefixlen, 2)));
+			size = lw_size_add_sat(size, pointArray_GMLsize(((LWLINE *)subgeom)->points, precision));
 		}
 		else if( subgeom->type == CIRCSTRINGTYPE )
 		{
-			size += sizeof( "<ArcString><posList></ArcString></posList>") + 4 * prefixlen;
-			size += pointArray_GMLsize( ((LWCIRCSTRING*)subgeom)->points, precision );
+			size = lw_size_add_sat(size,
+					       lw_size_add_sat(sizeof("<ArcString><posList></ArcString></posList>"),
+							       lw_size_mul_sat(prefixlen, 4)));
+			size = lw_size_add_sat(size, pointArray_GMLsize(((LWCIRCSTRING *)subgeom)->points, precision));
 		}
 		else
 		{
@@ -1122,7 +1242,7 @@ asgml3_compound_size(const LWCOMPOUND *col, const char *srs, int precision, int 
 		}
 		if (IS_DIMS(opts))
 		{
-			size += sizeof(" srsDimension='x'");
+			size = lw_size_add_sat(size, sizeof(" srsDimension='x'"));
 		}
 	}
 	return size;
@@ -1194,7 +1314,9 @@ static lwvarlena_t *
 asgml3_compound(const LWCOMPOUND *col, const char *srs, int precision, int opts, const char *prefix, const char *id)
 {
 	size_t size = asgml3_compound_size(col, srs, precision, opts, prefix, id);
-	lwvarlena_t *output = lwalloc(LWVARHDRSZ + size);
+	lwvarlena_t *output = lwvarlena_alloc(size);
+	if (!output)
+		return NULL;
 	size = asgml3_compound_buf(col, srs, output->data, precision, opts, prefix, id);
 	LWSIZE_SET(output->size, size + LWVARHDRSZ);
 	return output;
@@ -1204,44 +1326,58 @@ static size_t asgml3_curvepoly_size(const LWCURVEPOLY* poly, const char *srs, in
 {
 	size_t prefixlen = strlen(prefix);
 	LWGEOM* subgeom;
-	size_t size = sizeof( "<Polygon></Polygon" ) + 2 * prefixlen;
-	if (srs) size += strlen(srs) + sizeof(" srsName=..");
-	if (id)  size += strlen(id) + strlen(prefix) + sizeof(" id=..");
+	size_t size = lw_size_add_sat(sizeof("<Polygon></Polygon"), lw_size_mul_sat(prefixlen, 2));
+	if (srs)
+		size = lw_size_add_sat(size, lw_size_add_sat(strlen(srs), sizeof(" srsName=..")));
+	if (id)
+		size = lw_size_add_sat(size, lw_size_add_sat(lw_size_add_sat(strlen(id), prefixlen), sizeof(" id=..")));
 	uint32_t i;
 
 	for( i = 0; i < poly->nrings; ++i )
 	{
 		if( i == 0 )
 		{
-			size += sizeof( "<exterior></exterior>" ) + 2 * prefixlen;
+			size = lw_size_add_sat(
+			    size, lw_size_add_sat(sizeof("<exterior></exterior>"), lw_size_mul_sat(prefixlen, 2)));
 		}
 		else
 		{
-			size += sizeof( "<interior></interior>" ) + 2 * prefixlen;
+			size = lw_size_add_sat(
+			    size, lw_size_add_sat(sizeof("<interior></interior>"), lw_size_mul_sat(prefixlen, 2)));
 		}
 		subgeom = poly->rings[i];
 
 		if ( subgeom->type == LINETYPE )
 		{
-			size += sizeof("<LinearRing></LinearRing>") + 2 * prefixlen;
-			size += sizeof("<posList></posList") + 2 * prefixlen;
+			size = lw_size_add_sat(
+			    size, lw_size_add_sat(sizeof("<LinearRing></LinearRing>"), lw_size_mul_sat(prefixlen, 2)));
+			size = lw_size_add_sat(
+			    size, lw_size_add_sat(sizeof("<posList></posList"), lw_size_mul_sat(prefixlen, 2)));
 			if (IS_DIMS(opts))
 			{
-				size += sizeof(" srsDimension='x'");
+				size = lw_size_add_sat(size, sizeof(" srsDimension='x'"));
 			}
-			size += pointArray_GMLsize( ((LWLINE*)subgeom)->points, precision );
+			size = lw_size_add_sat(size, pointArray_GMLsize(((LWLINE *)subgeom)->points, precision));
 		}
 		else if( subgeom->type == CIRCSTRINGTYPE )
 		{
-			size += sizeof("<Ring></Ring>") + 2 * prefixlen;
-			size += sizeof("<CurveMember></CurveMember>") + 2 * prefixlen;
-			size += asgml3_circstring_size((LWCIRCSTRING*)subgeom, srs, precision, opts, prefix, id);
+			size = lw_size_add_sat(size,
+					       lw_size_add_sat(sizeof("<Ring></Ring>"), lw_size_mul_sat(prefixlen, 2)));
+			size = lw_size_add_sat(
+			    size,
+			    lw_size_add_sat(sizeof("<CurveMember></CurveMember>"), lw_size_mul_sat(prefixlen, 2)));
+			size = lw_size_add_sat(
+			    size, asgml3_circstring_size((LWCIRCSTRING *)subgeom, srs, precision, opts, prefix, id));
 		}
 		else if( subgeom->type == COMPOUNDTYPE )
 		{
-			size += sizeof("<Ring></Ring>") + 2 * prefixlen;
-			size += sizeof("<curveMember></curveMember>") + 2 * prefixlen;
-			size += asgml3_compound_size( (LWCOMPOUND*)subgeom, srs, precision, opts, prefix, id );
+			size = lw_size_add_sat(size,
+					       lw_size_add_sat(sizeof("<Ring></Ring>"), lw_size_mul_sat(prefixlen, 2)));
+			size = lw_size_add_sat(
+			    size,
+			    lw_size_add_sat(sizeof("<curveMember></curveMember>"), lw_size_mul_sat(prefixlen, 2)));
+			size = lw_size_add_sat(
+			    size, asgml3_compound_size((LWCOMPOUND *)subgeom, srs, precision, opts, prefix, id));
 		}
 	}
 	return size;
@@ -1330,7 +1466,9 @@ static lwvarlena_t *
 asgml3_curvepoly(const LWCURVEPOLY *poly, const char *srs, int precision, int opts, const char *prefix, const char *id)
 {
 	size_t size = asgml3_curvepoly_size(poly, srs, precision, opts, prefix, id);
-	lwvarlena_t *output = lwalloc(LWVARHDRSZ + size);
+	lwvarlena_t *output = lwvarlena_alloc(size);
+	if (!output)
+		return NULL;
 	size = asgml3_curvepoly_buf(poly, srs, output->data, precision, opts, prefix, id);
 	LWSIZE_SET(output->size, size + LWVARHDRSZ);
 	return output;
@@ -1343,13 +1481,17 @@ asgml3_triangle_size(const LWTRIANGLE *triangle, const char *srs, int precision,
 	size_t size;
 	size_t prefixlen = strlen(prefix);
 
-	size =  ( sizeof("<Triangle><exterior><LinearRing>///") + (prefixlen*3) ) * 2;
-	size +=   sizeof("<posList></posList>") + (prefixlen*2);
-	if (srs) size += strlen(srs) + sizeof(" srsName=..");
-	if (id)  size += strlen(prefix) + strlen(id) + sizeof(" id=..");
-	if (IS_DIMS(opts)) size += sizeof(" srsDimension='x'");
+	size = lw_size_mul_sat(
+	    lw_size_add_sat(sizeof("<Triangle><exterior><LinearRing>///"), lw_size_mul_sat(prefixlen, 3)), 2);
+	size = lw_size_add_sat(size, lw_size_add_sat(sizeof("<posList></posList>"), lw_size_mul_sat(prefixlen, 2)));
+	if (srs)
+		size = lw_size_add_sat(size, lw_size_add_sat(strlen(srs), sizeof(" srsName=..")));
+	if (id)
+		size = lw_size_add_sat(size, lw_size_add_sat(lw_size_add_sat(prefixlen, strlen(id)), sizeof(" id=..")));
+	if (IS_DIMS(opts))
+		size = lw_size_add_sat(size, sizeof(" srsDimension='x'"));
 
-	size += pointArray_GMLsize(triangle->points, precision);
+	size = lw_size_add_sat(size, pointArray_GMLsize(triangle->points, precision));
 
 	return size;
 }
@@ -1388,7 +1530,9 @@ asgml3_triangle(const LWTRIANGLE *triangle,
 		const char *id)
 {
 	size_t size = asgml3_triangle_size(triangle, srs, precision, opts, prefix, id);
-	lwvarlena_t *output = lwalloc(LWVARHDRSZ + size);
+	lwvarlena_t *output = lwvarlena_alloc(size);
+	if (!output)
+		return NULL;
 	size = asgml3_triangle_buf(triangle, srs, output->data, precision, opts, prefix, id);
 	LWSIZE_SET(output->size, size + LWVARHDRSZ);
 	return output;
@@ -1409,28 +1553,36 @@ asgml3_multi_size(const LWCOLLECTION *col, const char *srs, int precision, int o
 	LWGEOM *subgeom;
 
 	/* the longest possible multi version */
-	size = sizeof("<MultiLineString></MultiLineString>") + prefixlen*2;
+	size = lw_size_add_sat(sizeof("<MultiLineString></MultiLineString>"), lw_size_mul_sat(prefixlen, 2));
 
-	if (srs) size += strlen(srs) + sizeof(" srsName=..");
-	if (id)  size += strlen(id) + strlen(prefix) + sizeof(" id=..");
+	if (srs)
+		size = lw_size_add_sat(size, lw_size_add_sat(strlen(srs), sizeof(" srsName=..")));
+	if (id)
+		size = lw_size_add_sat(size, lw_size_add_sat(lw_size_add_sat(strlen(id), prefixlen), sizeof(" id=..")));
 
-	for (i=0; i<col->ngeoms; i++)
+	for (i = 0; i < col->ngeoms; i++)
 	{
 		subgeom = col->geoms[i];
 		if (subgeom->type == POINTTYPE)
 		{
-			size += ( sizeof("<pointMember>/") + prefixlen ) * 2;
-			size += asgml3_point_size((LWPOINT*)subgeom, 0, precision, opts, prefix, id);
+			size = lw_size_add_sat(
+			    size, lw_size_mul_sat(lw_size_add_sat(sizeof("<pointMember>/"), prefixlen), 2));
+			size = lw_size_add_sat(size,
+					       asgml3_point_size((LWPOINT *)subgeom, 0, precision, opts, prefix, id));
 		}
 		else if (subgeom->type == LINETYPE)
 		{
-			size += ( sizeof("<curveMember>/") + prefixlen ) * 2;
-			size += asgml3_line_size((LWLINE*)subgeom, 0, precision, opts, prefix, id);
+			size = lw_size_add_sat(
+			    size, lw_size_mul_sat(lw_size_add_sat(sizeof("<curveMember>/"), prefixlen), 2));
+			size =
+			    lw_size_add_sat(size, asgml3_line_size((LWLINE *)subgeom, 0, precision, opts, prefix, id));
 		}
 		else if (subgeom->type == POLYGONTYPE)
 		{
-			size += ( sizeof("<surfaceMember>/") + prefixlen ) * 2;
-			size += asgml3_poly_size((LWPOLY*)subgeom, 0, precision, opts, prefix, id);
+			size = lw_size_add_sat(
+			    size, lw_size_mul_sat(lw_size_add_sat(sizeof("<surfaceMember>/"), prefixlen), 2));
+			size =
+			    lw_size_add_sat(size, asgml3_poly_size((LWPOLY *)subgeom, 0, precision, opts, prefix, id));
 		}
 	}
 
@@ -1503,7 +1655,9 @@ static lwvarlena_t *
 asgml3_multi(const LWCOLLECTION *col, const char *srs, int precision, int opts, const char *prefix, const char *id)
 {
 	size_t size = asgml3_multi_size(col, srs, precision, opts, prefix, id);
-	lwvarlena_t *output = lwalloc(LWVARHDRSZ + size);
+	lwvarlena_t *output = lwvarlena_alloc(size);
+	if (!output)
+		return NULL;
 	size = asgml3_multi_buf(col, srs, output->data, precision, opts, prefix, id);
 	LWSIZE_SET(output->size, size + LWVARHDRSZ);
 	return output;
@@ -1517,13 +1671,16 @@ asgml3_psurface_size(const LWPSURFACE *psur, const char *srs, int precision, int
 	size_t size;
 	size_t prefixlen = strlen(prefix);
 
-	size = (sizeof("<PolyhedralSurface><polygonPatches>/") + prefixlen*2) * 2;
-	if (srs) size += strlen(srs) + sizeof(" srsName=..");
-	if (id)  size += strlen(id) + strlen(prefix) + sizeof(" id=..");
+	size = lw_size_mul_sat(
+	    lw_size_add_sat(sizeof("<PolyhedralSurface><polygonPatches>/"), lw_size_mul_sat(prefixlen, 2)), 2);
+	if (srs)
+		size = lw_size_add_sat(size, lw_size_add_sat(strlen(srs), sizeof(" srsName=..")));
+	if (id)
+		size = lw_size_add_sat(size, lw_size_add_sat(lw_size_add_sat(strlen(id), prefixlen), sizeof(" id=..")));
 
-	for (i=0; i<psur->ngeoms; i++)
+	for (i = 0; i < psur->ngeoms; i++)
 	{
-		size += asgml3_poly_size(psur->geoms[i], 0, precision, opts, prefix, id);
+		size = lw_size_add_sat(size, asgml3_poly_size(psur->geoms[i], 0, precision, opts, prefix, id));
 	}
 
 	return size;
@@ -1566,7 +1723,9 @@ static lwvarlena_t *
 asgml3_psurface(const LWPSURFACE *psur, const char *srs, int precision, int opts, const char *prefix, const char *id)
 {
 	size_t size = asgml3_psurface_size(psur, srs, precision, opts, prefix, id);
-	lwvarlena_t *output = lwalloc(LWVARHDRSZ + size);
+	lwvarlena_t *output = lwvarlena_alloc(size);
+	if (!output)
+		return NULL;
 	size = asgml3_psurface_buf(psur, srs, output->data, precision, opts, prefix, id);
 	LWSIZE_SET(output->size, size + LWVARHDRSZ);
 	return output;
@@ -1580,13 +1739,15 @@ asgml3_tin_size(const LWTIN *tin, const char *srs, int precision, int opts, cons
 	size_t size;
 	size_t prefixlen = strlen(prefix);
 
-	size = (sizeof("<Tin><trianglePatches>/") + prefixlen*2) * 2;
-	if (srs) size += strlen(srs) + sizeof(" srsName=..");
-	if (id)  size += strlen(id) + strlen(prefix) + sizeof(" id=..");
+	size = lw_size_mul_sat(lw_size_add_sat(sizeof("<Tin><trianglePatches>/"), lw_size_mul_sat(prefixlen, 2)), 2);
+	if (srs)
+		size = lw_size_add_sat(size, lw_size_add_sat(strlen(srs), sizeof(" srsName=..")));
+	if (id)
+		size = lw_size_add_sat(size, lw_size_add_sat(lw_size_add_sat(strlen(id), prefixlen), sizeof(" id=..")));
 
-	for (i=0; i<tin->ngeoms; i++)
+	for (i = 0; i < tin->ngeoms; i++)
 	{
-		size += asgml3_triangle_size(tin->geoms[i], 0, precision, opts, prefix, id);
+		size = lw_size_add_sat(size, asgml3_triangle_size(tin->geoms[i], 0, precision, opts, prefix, id));
 	}
 
 	return size;
@@ -1629,7 +1790,9 @@ static lwvarlena_t *
 asgml3_tin(const LWTIN *tin, const char *srs, int precision, int opts, const char *prefix, const char *id)
 {
 	size_t size = asgml3_tin_size(tin, srs, precision, opts, prefix, id);
-	lwvarlena_t *output = lwalloc(LWVARHDRSZ + size);
+	lwvarlena_t *output = lwvarlena_alloc(size);
+	if (!output)
+		return NULL;
 	size = asgml3_tin_buf(tin, srs, output->data, precision, opts, prefix, id);
 	LWSIZE_SET(output->size, size + LWVARHDRSZ);
 	return output;
@@ -1643,30 +1806,43 @@ asgml3_collection_size(const LWCOLLECTION *col, const char *srs, int precision, 
 	size_t prefixlen = strlen(prefix);
 	LWGEOM *subgeom;
 
-	size = sizeof("<MultiGeometry></MultiGeometry>") + prefixlen*2;
+	size = lw_size_add_sat(sizeof("<MultiGeometry></MultiGeometry>"), lw_size_mul_sat(prefixlen, 2));
 
-	if (srs) size += strlen(srs) + sizeof(" srsName=..");
-	if (id)  size += strlen(id) + strlen(prefix) + sizeof(" id=..");
+	if (srs)
+		size = lw_size_add_sat(size, lw_size_add_sat(strlen(srs), sizeof(" srsName=..")));
+	if (id)
+		size = lw_size_add_sat(size, lw_size_add_sat(lw_size_add_sat(strlen(id), prefixlen), sizeof(" id=..")));
 
-	for (i=0; i<col->ngeoms; i++)
+	for (i = 0; i < col->ngeoms; i++)
 	{
 		subgeom = col->geoms[i];
-		size += ( sizeof("<geometryMember>/") + prefixlen ) * 2;
+		size =
+		    lw_size_add_sat(size, lw_size_mul_sat(lw_size_add_sat(sizeof("<geometryMember>/"), prefixlen), 2));
 		if ( subgeom->type == POINTTYPE )
 		{
-			size += asgml3_point_size((LWPOINT*)subgeom, 0, precision, opts, prefix, id);
+			size = lw_size_add_sat(size,
+					       asgml3_point_size((LWPOINT *)subgeom, 0, precision, opts, prefix, id));
 		}
 		else if ( subgeom->type == LINETYPE )
 		{
-			size += asgml3_line_size((LWLINE*)subgeom, 0, precision, opts, prefix, id);
+			size =
+			    lw_size_add_sat(size, asgml3_line_size((LWLINE *)subgeom, 0, precision, opts, prefix, id));
 		}
 		else if ( subgeom->type == POLYGONTYPE )
 		{
-			size += asgml3_poly_size((LWPOLY*)subgeom, 0, precision, opts, prefix, id);
+			size =
+			    lw_size_add_sat(size, asgml3_poly_size((LWPOLY *)subgeom, 0, precision, opts, prefix, id));
 		}
-		else if ( lwgeom_is_collection(subgeom) )
+		else if (subgeom->type == COLLECTIONTYPE)
 		{
-			size += asgml3_multi_size((LWCOLLECTION*)subgeom, 0, precision, opts, prefix, id);
+			size = lw_size_add_sat(
+			    size, asgml3_collection_size((LWCOLLECTION *)subgeom, 0, precision, opts, prefix, id));
+		}
+		else if (subgeom->type == MULTIPOINTTYPE || subgeom->type == MULTILINETYPE ||
+			 subgeom->type == MULTIPOLYGONTYPE)
+		{
+			size = lw_size_add_sat(
+			    size, asgml3_multi_size((LWCOLLECTION *)subgeom, 0, precision, opts, prefix, id));
 		}
 		else
 			lwerror("asgml3_collection_size: unknown geometry type");
@@ -1712,12 +1888,14 @@ asgml3_collection_buf(const LWCOLLECTION *col, const char *srs, char *output, in
 		{
 			ptr += asgml3_poly_buf((LWPOLY*)subgeom, 0, ptr, precision, opts, 0, prefix, id);
 		}
-		else if ( lwgeom_is_collection(subgeom) )
+		else if (subgeom->type == COLLECTIONTYPE)
 		{
-			if ( subgeom->type == COLLECTIONTYPE )
-				ptr += asgml3_collection_buf((LWCOLLECTION*)subgeom, 0, ptr, precision, opts, prefix, id);
-			else
-				ptr += asgml3_multi_buf((LWCOLLECTION*)subgeom, 0, ptr, precision, opts, prefix, id);
+			ptr += asgml3_collection_buf((LWCOLLECTION *)subgeom, 0, ptr, precision, opts, prefix, id);
+		}
+		else if (subgeom->type == MULTIPOINTTYPE || subgeom->type == MULTILINETYPE ||
+			 subgeom->type == MULTIPOLYGONTYPE)
+		{
+			ptr += asgml3_multi_buf((LWCOLLECTION *)subgeom, 0, ptr, precision, opts, prefix, id);
 		}
 		else
 			lwerror("asgml3_collection_buf: unknown geometry type");
@@ -1738,7 +1916,9 @@ static lwvarlena_t *
 asgml3_collection(const LWCOLLECTION *col, const char *srs, int precision, int opts, const char *prefix, const char *id)
 {
 	size_t size = asgml3_collection_size(col, srs, precision, opts, prefix, id);
-	lwvarlena_t *output = lwalloc(LWVARHDRSZ + size);
+	lwvarlena_t *output = lwvarlena_alloc(size);
+	if (!output)
+		return NULL;
 	size = asgml3_collection_buf(col, srs, output->data, precision, opts, prefix, id);
 	LWSIZE_SET(output->size, size + LWVARHDRSZ);
 	return output;
@@ -1747,27 +1927,33 @@ asgml3_collection(const LWCOLLECTION *col, const char *srs, int precision, int o
 static size_t asgml3_multicurve_size( const LWMCURVE* cur, const char *srs, int precision, int opts, const char *prefix, const char *id )
 {
 	size_t prefixlen = strlen(prefix);
-	size_t size = sizeof( "<MultiCurve></MultiCurve>" ) + 2 * prefixlen;
-	if (srs) size += strlen(srs) + sizeof(" srsName=..");
-	if (id)  size += strlen(id) + strlen(prefix) + sizeof(" id=..");
+	size_t size = lw_size_add_sat(sizeof("<MultiCurve></MultiCurve>"), lw_size_mul_sat(prefixlen, 2));
+	if (srs)
+		size = lw_size_add_sat(size, lw_size_add_sat(strlen(srs), sizeof(" srsName=..")));
+	if (id)
+		size = lw_size_add_sat(size, lw_size_add_sat(lw_size_add_sat(strlen(id), prefixlen), sizeof(" id=..")));
 	LWGEOM* subgeom;
 	uint32_t i;
 
 	for( i = 0; i < cur->ngeoms; ++i )
 	{
-		size += sizeof( "<curveMember></curveMember>" ) + 2 * prefixlen;
+		size = lw_size_add_sat(
+		    size, lw_size_add_sat(sizeof("<curveMember></curveMember>"), lw_size_mul_sat(prefixlen, 2)));
 		subgeom = cur->geoms[i];
 		if ( subgeom->type == LINETYPE )
 		{
-			size += asgml3_line_size( (LWLINE*)subgeom, srs, precision, opts, prefix, id );
+			size = lw_size_add_sat(size,
+					       asgml3_line_size((LWLINE *)subgeom, srs, precision, opts, prefix, id));
 		}
 		else if( subgeom->type == CIRCSTRINGTYPE )
 		{
-			size += asgml3_circstring_size( (LWCIRCSTRING*)subgeom, srs, precision, opts, prefix, id );
+			size = lw_size_add_sat(
+			    size, asgml3_circstring_size((LWCIRCSTRING *)subgeom, srs, precision, opts, prefix, id));
 		}
 		else if( subgeom->type == COMPOUNDTYPE )
 		{
-			size += asgml3_compound_size( (LWCOMPOUND*)subgeom, srs, precision, opts, prefix, id );
+			size = lw_size_add_sat(
+			    size, asgml3_compound_size((LWCOMPOUND *)subgeom, srs, precision, opts, prefix, id));
 		}
 	}
 	return size;
@@ -1816,7 +2002,9 @@ static lwvarlena_t *
 asgml3_multicurve(const LWMCURVE *cur, const char *srs, int precision, int opts, const char *prefix, const char *id)
 {
 	size_t size = asgml3_multicurve_size(cur, srs, precision, opts, prefix, id);
-	lwvarlena_t *output = lwalloc(LWVARHDRSZ + size);
+	lwvarlena_t *output = lwvarlena_alloc(size);
+	if (!output)
+		return NULL;
 	size = asgml3_multicurve_buf(cur, srs, output->data, precision, opts, prefix, id);
 	LWSIZE_SET(output->size, size + LWVARHDRSZ);
 	return output;
@@ -1825,9 +2013,11 @@ asgml3_multicurve(const LWMCURVE *cur, const char *srs, int precision, int opts,
 static size_t asgml3_multisurface_size(const LWMSURFACE *sur, const char *srs, int precision, int opts, const char *prefix, const char *id)
 {
 	size_t prefixlen = strlen(prefix);
-	size_t size = sizeof( "<MultiSurface></MultiSurface>" ) + 2 * prefixlen;
-	if (srs) size += strlen(srs) + sizeof(" srsName=..");
-	if (id)  size += strlen(id) + strlen(prefix) + sizeof(" id=..");
+	size_t size = lw_size_add_sat(sizeof("<MultiSurface></MultiSurface>"), lw_size_mul_sat(prefixlen, 2));
+	if (srs)
+		size = lw_size_add_sat(size, lw_size_add_sat(strlen(srs), sizeof(" srsName=..")));
+	if (id)
+		size = lw_size_add_sat(size, lw_size_add_sat(lw_size_add_sat(strlen(id), prefixlen), sizeof(" id=..")));
 	LWGEOM* subgeom;
 	uint32_t i;
 
@@ -1836,11 +2026,14 @@ static size_t asgml3_multisurface_size(const LWMSURFACE *sur, const char *srs, i
 		subgeom = sur->geoms[i];
 		if( subgeom->type == POLYGONTYPE )
 		{
-			size += asgml3_poly_size( (LWPOLY*)sur->geoms[i], srs, precision, opts, prefix, id );
+			size = lw_size_add_sat(
+			    size, asgml3_poly_size((LWPOLY *)sur->geoms[i], srs, precision, opts, prefix, id));
 		}
 		else if( subgeom->type == CURVEPOLYTYPE )
 		{
-			size += asgml3_curvepoly_size( (LWCURVEPOLY*)sur->geoms[i], srs, precision, opts, prefix, id );
+			size = lw_size_add_sat(
+			    size,
+			    asgml3_curvepoly_size((LWCURVEPOLY *)sur->geoms[i], srs, precision, opts, prefix, id));
 		}
 	}
 	return size;
@@ -1883,7 +2076,9 @@ static lwvarlena_t *
 asgml3_multisurface(const LWMSURFACE *sur, const char *srs, int precision, int opts, const char *prefix, const char *id)
 {
 	size_t size = asgml3_multisurface_size(sur, srs, precision, opts, prefix, id);
-	lwvarlena_t *output = lwalloc(LWVARHDRSZ + size);
+	lwvarlena_t *output = lwvarlena_alloc(size);
+	if (!output)
+		return NULL;
 	size = asgml3_multisurface_buf(sur, srs, output->data, precision, opts, prefix, id);
 	LWSIZE_SET(output->size, size + LWVARHDRSZ);
 	return output;
@@ -1949,8 +2144,10 @@ pointArray_toGML3(POINTARRAY *pa, char *output, int precision, int opts)
 static size_t
 pointArray_GMLsize(POINTARRAY *pa, int precision)
 {
+	size_t coord_size =
+	    lw_size_add_sat(OUT_MAX_BYTES_DOUBLE + sizeof(", "), (size_t)gml_clamp_precision(precision));
 	if (FLAGS_NDIMS(pa->flags) == 2)
-		return (OUT_MAX_BYTES_DOUBLE + precision + sizeof(", ")) * 2 * pa->npoints;
+		return lw_size_mul_sat(lw_size_mul_sat(coord_size, 2), pa->npoints);
 
-	return (OUT_MAX_BYTES_DOUBLE + precision + sizeof(", ")) * 3 * pa->npoints;
+	return lw_size_mul_sat(lw_size_mul_sat(coord_size, 3), pa->npoints);
 }

@@ -1013,6 +1013,115 @@ static void out_gml3_extent(void)
 
 }
 
+static void
+out_gml_test_buffer_safety(void)
+{
+	LWGEOM *g;
+	lwvarlena_t *v;
+	char prefix[129];
+	char *big_prefix;
+	size_t big_prefix_len = 700000;
+	LWMPOINT *mp;
+	POINT4D pt = {0, 0, 0, 0};
+
+	/* Negative and huge precision are clamped to [0, OUT_MAX_DIGITS]. */
+	do_gml2_test("POINT(1.111 2.222)", "<gml:Point><gml:coordinates>1,2</gml:coordinates></gml:Point>", NULL, -50);
+	do_gml2_test("POINT(1234567890.123456 9876543210.987654)",
+		     "<gml:Point><gml:coordinates>1234567890,9876543211</gml:coordinates></gml:Point>",
+		     NULL,
+		     -100);
+	do_gml2_test(
+	    "POINT(1.111 2.222)", "<gml:Point><gml:coordinates>1,2</gml:coordinates></gml:Point>", NULL, -1000000);
+	do_gml2_test("POINT(1.111 2.222)",
+		     "<gml:Point><gml:coordinates>1.111,2.222</gml:coordinates></gml:Point>",
+		     NULL,
+		     1000000);
+	do_gml3_test("POINT(1234567890.123456 9876543210.987654)",
+		     "<gml:Point><gml:pos srsDimension=\"2\">1234567890 9876543211</gml:pos></gml:Point>",
+		     NULL,
+		     -100,
+		     0);
+	do_gml3_test("POINT(1.111 2.222)",
+		     "<gml:Point><gml:pos srsDimension=\"2\">1.111 2.222</gml:pos></gml:Point>",
+		     NULL,
+		     1000000,
+		     0);
+
+	/* Nested collections, empty polygon members, and unsupported nested members. */
+	do_gml3_test_nodims(
+	    "GEOMETRYCOLLECTION(GEOMETRYCOLLECTION(GEOMETRYCOLLECTION(POINT(1 2),LINESTRING(0 0,1 1))))",
+	    "<MultiGeometry><geometryMember><MultiGeometry><geometryMember><MultiGeometry>"
+	    "<geometryMember><Point><pos>1 2</pos></Point></geometryMember>"
+	    "<geometryMember><Curve><segments><LineStringSegment><posList>0 0 1 1</posList>"
+	    "</LineStringSegment></segments></Curve></geometryMember>"
+	    "</MultiGeometry></geometryMember></MultiGeometry></geometryMember></MultiGeometry>",
+	    NULL,
+	    0,
+	    0,
+	    0,
+	    "");
+	do_gml2_test_prefix(
+	    "GEOMETRYCOLLECTION(MULTILINESTRING((0 0,1 1),(2 2,3 3)))",
+	    "<MultiGeometry><geometryMember><MultiLineString>"
+	    "<lineStringMember><LineString><coordinates>0,0 1,1</coordinates></LineString></lineStringMember>"
+	    "<lineStringMember><LineString><coordinates>2,2 3,3</coordinates></LineString></lineStringMember>"
+	    "</MultiLineString></geometryMember></MultiGeometry>",
+	    NULL,
+	    0,
+	    "");
+	do_gml3_test_nodims(
+	    "GEOMETRYCOLLECTION(POLYGON EMPTY,POINT(1 2))",
+	    "<MultiGeometry><geometryMember><Polygon/></geometryMember><geometryMember><Point><pos>1 2</pos></Point></geometryMember></MultiGeometry>",
+	    NULL,
+	    0,
+	    0,
+	    0,
+	    "");
+	do_gml2_unsupported("GEOMETRYCOLLECTION(TIN(((0 0,1 0,0 1,0 0))))",
+			    "asgml2_collection_buf: Unable to process geometry type!");
+	g = lwgeom_from_wkt("GEOMETRYCOLLECTION(TIN(((0 0,1 0,0 1,0 0))))", LW_PARSER_CHECK_NONE);
+	v = lwgeom_to_gml3(g, NULL, 0, 0, "", NULL);
+	ASSERT_STRING_EQUAL(cu_error_msg, "asgml3_collection_buf: unknown geometry type");
+	cu_error_msg_reset();
+	lwfree(v);
+	lwgeom_free(g);
+
+	/* GML2 polygon with >= 4 inner rings and long prefix exceeds the old 4*prefixlen estimate. */
+	memset(prefix, 'p', sizeof(prefix) - 1);
+	prefix[sizeof(prefix) - 1] = '\0';
+	g = lwgeom_from_wkt(
+	    "POLYGON((0 0,20 0,20 20,0 20,0 0),"
+	    "(1 1,2 1,2 2,1 2,1 1),"
+	    "(3 1,4 1,4 2,3 2,3 1),"
+	    "(5 1,6 1,6 2,5 2,5 1),"
+	    "(7 1,8 1,8 2,7 2,7 1),"
+	    "(9 1,10 1,10 2,9 2,9 1))",
+	    LW_PARSER_CHECK_NONE);
+	v = lwgeom_to_gml2(g, NULL, 0, prefix);
+	CU_ASSERT_PTR_NOT_NULL(v);
+	if (v)
+		CU_ASSERT_TRUE(LWSIZE_GET(v->size) > LWVARHDRSZ + 36 * (sizeof(prefix) - 1));
+	lwfree(v);
+	lwgeom_free(g);
+
+	/* Oversized GML2 output that would wrap 32-bit int must be rejected cleanly. */
+	big_prefix = lwalloc(big_prefix_len + 1);
+	memset(big_prefix, 'p', big_prefix_len);
+	big_prefix[big_prefix_len] = '\0';
+	mp = lwmpoint_construct_empty(0, 0, 0);
+	for (uint32_t i = 0; i < 1000; i++)
+	{
+		pt.x = i;
+		mp = lwmpoint_add_lwpoint(mp, lwpoint_make2d(0, pt.x, pt.y));
+	}
+	v = lwgeom_to_gml2((LWGEOM *)mp, NULL, 15, big_prefix);
+	CU_ASSERT_PTR_NULL(v);
+	ASSERT_STRING_EQUAL(cu_error_msg, "output exceeds the maximum allocation size");
+	cu_error_msg_reset();
+	lwmpoint_free(mp);
+	lwfree(big_prefix);
+}
+
 /*
 ** Used by test harness to register the tests in this file.
 */
@@ -1029,4 +1138,5 @@ void out_gml_suite_setup(void)
 	PG_ADD_TEST(suite, out_gml_test_geoms_nodims);
 	PG_ADD_TEST(suite, out_gml2_extent);
 	PG_ADD_TEST(suite, out_gml3_extent);
+	PG_ADD_TEST(suite, out_gml_test_buffer_safety);
 }

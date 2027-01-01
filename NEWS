@@ -2,6 +2,12 @@ PostGIS 3.3.12dev
 xxxx-xx-xx
 * Bug Fixes and Enhancements *
 
+- GT-1783, GT-1045, [topology] Keep topology schemas out of search_path
+         (reported by Arunachalam TKS / Microsoft, Alexander Kukushkin,
+         Sven Klemm / Tiger Data; fixed by Darafei Praliaskouski)
+- GT-1783, Clamp precision, check allocation sizes, and fix GML2/GML3 buffer
+         sizing in ST_AsGML, ST_AsGeoJSON, and ST_AsSVG (reported by Alexey
+         Kondratov / Databricks; fixed by Darafei Praliaskouski)
 - GT-1776, GT-1771, [mvt,geobuf,flatgeobuf] Reject named composite types
          altered mid-aggregate by comparing incoming rows against the copied
          first-row TupleDesc (reported by Dawid Żak / Software Mansion; fixed

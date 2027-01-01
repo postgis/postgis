@@ -179,7 +179,10 @@ BEGIN
 		'topology._ST_AddFaceSplit(varchar, integer, integer, boolean)',
 		'topology.validatetopology(varchar)',
 		'topology.AddNode(varchar, geometry)',
-		'topology.AddNode(varchar, geometry, boolean, boolean)'
+		'topology.AddNode(varchar, geometry, boolean, boolean)',
+		'topology._ValidateTopologyGetRingEdges(integer)',
+		'topology._ValidateTopologyEdgeLinking(geometry)',
+		'topology._ValidateTopologyRings(geometry)'
 	] LOOP
 		old_function := pg_catalog.to_regprocedure(signature);
 		IF old_function IS NULL THEN

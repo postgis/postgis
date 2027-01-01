@@ -80,6 +80,34 @@ lw_size_add(size_t a, size_t b, size_t *out)
 	return true;
 }
 
+/** Saturating size arithmetic: returns SIZE_MAX on overflow. */
+static inline size_t
+lw_size_mul_sat(size_t a, size_t b)
+{
+	size_t out;
+	return lw_size_mul(a, b, &out) ? out : SIZE_MAX;
+}
+
+/** Saturating size addition: returns SIZE_MAX on overflow. */
+static inline size_t
+lw_size_add_sat(size_t a, size_t b)
+{
+	size_t out;
+	return lw_size_add(a, b, &out) ? out : SIZE_MAX;
+}
+
+/** Allocate a varlena holding payload_size bytes, rejecting oversized outputs. */
+static inline lwvarlena_t *
+lwvarlena_alloc(size_t payload_size)
+{
+	if (payload_size > LW_MAX_ALLOC_SIZE - LWVARHDRSZ)
+	{
+		lwerror("output exceeds the maximum allocation size");
+		return NULL;
+	}
+	return (lwvarlena_t *)lwalloc(payload_size + LWVARHDRSZ);
+}
+
 /**
  * Floating point comparators.
  */
