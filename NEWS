@@ -695,6 +695,8 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
+ - GT-1786, [topology] Preflight owner schema privileges and rebuild domain
+          indexes and constraints during pre-3.6 upgrades (Darafei Praliaskouski)
  - GT-1720, [topology] Fix co-snap ordering, face retention, edge linking, and
           crossing separation during TopoGeo_AddLineString (reported by
           Lars Aksel Opsahl; fixed by Darafei Praliaskouski)
