@@ -272,8 +272,13 @@ PrepGeomCacheBuilder(const LWGEOM *lwgeom, GeomCache *cache)
 
 	prepcache->geom = LWGEOM2GEOS( lwgeom , 0);
 	if ( ! prepcache->geom ) return LW_FAILURE;
-	prepcache->prepared_geom = GEOSPrepare( prepcache->geom );
-	if ( ! prepcache->prepared_geom ) return LW_FAILURE;
+	prepcache->prepared_geom = GEOSPrepare(prepcache->geom);
+	if (!prepcache->prepared_geom)
+	{
+		GEOSGeom_destroy((GEOSGeometry *)prepcache->geom);
+		prepcache->geom = NULL;
+		return LW_FAILURE;
+	}
 	prepcache->gcache.argnum = cache->argnum;
 
 	/*

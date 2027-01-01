@@ -252,6 +252,17 @@
 		<listitem>
 			<para>
 				<simplelist type="vert" columns="3">
+					<member>adrian1-dot</member>
+					<member>Alexey Kondratov</member>
+					<member>Ilyes Abbas</member>
+					<member>Mar Dominguez</member>
+					<member>Midhush Karthic</member>
+					<member>Rafael Scheel</member>
+					<member>René Atencio Roa</member>
+					<member>Sang Nguyễn</member>
+					<member>Thomas Groeneveld</member>
+					<member>Vinicius Akira Imaizumi</member>
+					<member>Wujun Wang</member>
 					<member>amorevosgeo</member>
 					<member>dmyzl</member>
 					<member>fkcheng</member>
@@ -515,6 +526,7 @@
 				<listitem><simpara><link xlink:href="https://www.hel.fi">City of Helsinki</link></simpara></listitem>
 				<listitem><simpara><link xlink:href="https://blog.cleverelephant.ca">Clever Elephant Solutions</link></simpara></listitem>
 				<listitem><simpara><link xlink:href="https://www.alveo.coop">Cooperativa Alveo</link></simpara></listitem>
+				<listitem><simpara><link xlink:href="https://www.databricks.com/">Databricks</link></simpara></listitem>
 				<listitem><simpara><link xlink:href="http://www.elecnor-deimos.com">Deimos Space</link></simpara></listitem>
 				<listitem><simpara><link xlink:href="https://www.faunalia.eu">Faunalia</link></simpara></listitem>
 				<listitem><simpara><link xlink:href="https://gov.bc.ca">Geographic Data BC</link></simpara></listitem>

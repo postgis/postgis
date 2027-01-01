@@ -409,6 +409,12 @@ test_raster_to_gdal(void)
 	if (gdal)
 		CPLFree(gdal);
 
+	gdal = rt_raster_to_gdal(raster, srs, "VRT", NULL, &gdalSize);
+	CU_ASSERT_PTR_NOT_NULL(gdal);
+	CU_ASSERT(gdalSize > 0);
+	if (gdal)
+		CPLFree(gdal);
+
 	gdal = rt_raster_to_gdal(raster, srs, "PCIDSK", NULL, &gdalSize);
 	CU_ASSERT(gdal == NULL);
 
@@ -831,6 +837,32 @@ static void test_gdal_local_path_exists(void) {
 	CU_ASSERT(!rt_util_gdal_local_path_exists("PGX:host=x"));
 }
 
+static void
+test_gdal_warp_does_not_leak_vrt_driver(void)
+{
+	GDALDriverH saved_vrt = GDALGetDriverByName("VRT");
+	rt_raster src = rt_raster_new(4, 4);
+	int dw = 2, dh = 2;
+
+	CU_ASSERT_FATAL(src && cu_add_band(src, PT_8BUI, 0, 0));
+	rt_raster_set_offsets(src, 10.0, 20.0);
+	rt_raster_set_scale(src, 1.0, -1.0);
+	rt_raster_set_skews(src, 0.1, 0.1);
+	if (saved_vrt)
+		GDALDeregisterDriver(saved_vrt);
+	CU_ASSERT_FALSE(rt_util_gdal_driver_registered("VRT"));
+
+	rt_raster out = rt_raster_gdal_warp(
+	    src, NULL, NULL, NULL, NULL, &dw, &dh, NULL, NULL, NULL, NULL, NULL, NULL, GRA_Bilinear, 0.125);
+	CU_ASSERT_PTR_NOT_NULL(out);
+	CU_ASSERT_FALSE(rt_util_gdal_driver_registered("VRT"));
+	if (out)
+		cu_free_raster(out);
+	if (saved_vrt)
+		GDALRegisterDriver(saved_vrt);
+	cu_free_raster(src);
+}
+
 void gdal_suite_setup(void);
 void
 gdal_suite_setup(void)
@@ -849,4 +881,5 @@ gdal_suite_setup(void)
 	PG_ADD_TEST(suite, test_gdal_warp_preserves_data);
 	PG_ADD_TEST(suite, test_gdal_warp_callback_interrupt);
 	PG_ADD_TEST(suite, test_gdal_to_raster_interrupt);
+	PG_ADD_TEST(suite, test_gdal_warp_does_not_leak_vrt_driver);
 }

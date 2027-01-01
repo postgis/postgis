@@ -814,6 +814,82 @@ test_gserialized2_wkb_roundtrip_float_rounded_box(void)
 	lwfree(wkb);
 }
 
+static void
+test_gserialized2_max_nesting_depth(void)
+{
+	GSERIALIZED *g;
+	uint8_t *payload;
+	size_t sz = 0;
+	int isempty = LW_TRUE;
+
+	cu_test_gserialized_depth(G2FLAG_VER_0,
+				  lwgeom_from_gserialized2,
+				  gserialized2_from_lwgeom,
+				  gserialized2_is_empty,
+				  assert_gserialized2_malformed_rejected);
+
+	g = cu_make_nested_gserialized(G2FLAG_VER_0, LW_GSERIALIZED_MAX_DEPTH + 1);
+	payload = gserialized2_test_payload_p(g);
+	cu_error_msg_reset();
+	CU_ASSERT_PTR_NULL(lwgeom_from_gserialized2_buffer(payload, 0, &sz, SRID_UNKNOWN, 0));
+	CU_ASSERT_PTR_NOT_NULL(strstr(cu_error_msg, "nested more than 1000 levels deep"));
+	cu_error_msg_reset();
+	CU_ASSERT_EQUAL(gserialized2_is_empty_recurse(payload, &isempty, 0), 0);
+	CU_ASSERT_PTR_NOT_NULL(strstr(cu_error_msg, "nested more than 1000 levels deep"));
+	lwfree(g);
+}
+
+static void
+test_gserialized2_box_extended_flags(void)
+{
+	LWGEOM *lwg = lwgeom_from_wkt("LINESTRING(0 0, 1 2, 3 4)", LW_PARSER_CHECK_NONE);
+	GSERIALIZED *g, *stripped, *reboxed, *roundtrip, *unchanged;
+	uint8_t bad[16] = {0};
+	GBOX box, got;
+	LWGEOM *out;
+
+	CU_ASSERT_PTR_NOT_NULL_FATAL(lwg);
+	FLAGS_SET_SOLID(lwg->flags, 1);
+	g = gserialized2_from_lwgeom(lwg, NULL);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(g);
+	CU_ASSERT_TRUE(G2FLAGS_GET_BBOX(g->gflags) && G2FLAGS_GET_EXTENDED(g->gflags));
+
+	stripped = gserialized2_drop_gbox(g);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(stripped);
+	CU_ASSERT_TRUE(!G2FLAGS_GET_BBOX(stripped->gflags) && G2FLAGS_GET_EXTENDED(stripped->gflags));
+	unchanged = gserialized2_drop_gbox(stripped);
+	CU_ASSERT_EQUAL(LWSIZE_GET(stripped->size), LWSIZE_GET(unchanged->size));
+	CU_ASSERT_EQUAL(0, memcmp(stripped, unchanged, LWSIZE_GET(stripped->size)));
+
+	lwgeom_calculate_gbox(lwg, &box);
+	reboxed = gserialized2_set_gbox(stripped, &box);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(reboxed);
+	CU_ASSERT_TRUE(G2FLAGS_GET_BBOX(reboxed->gflags) && G2FLAGS_GET_EXTENDED(reboxed->gflags));
+	CU_ASSERT_EQUAL(LW_SUCCESS, gserialized2_get_gbox_p(reboxed, &got));
+	CU_ASSERT_DOUBLE_EQUAL(got.ymax, 4.0, 1e-6);
+
+	roundtrip = gserialized2_drop_gbox(reboxed);
+	CU_ASSERT_EQUAL(LWSIZE_GET(stripped->size), LWSIZE_GET(roundtrip->size));
+	CU_ASSERT_EQUAL(0, memcmp(stripped, roundtrip, LWSIZE_GET(stripped->size)));
+	out = lwgeom_from_gserialized2(roundtrip);
+	CU_ASSERT_TRUE(out && FLAGS_GET_SOLID(out->flags) && lwgeom_same(lwg, out));
+
+	LWSIZE_SET(((GSERIALIZED *)bad)->size, sizeof(bad));
+	((GSERIALIZED *)bad)->gflags = G2FLAG_BBOX | G2FLAG_EXTENDED;
+	cu_error_msg_reset();
+	CU_ASSERT_PTR_NULL(gserialized2_drop_gbox((GSERIALIZED *)bad));
+	CU_ASSERT_PTR_NOT_NULL(strstr(cu_error_msg, "truncated GSERIALIZED input"));
+	cu_error_msg_reset();
+
+	lwgeom_free(out);
+	lwfree(roundtrip);
+	lwfree(reboxed);
+	lwfree(unchanged);
+	lwfree(stripped);
+	lwfree(g);
+	lwgeom_free(lwg);
+}
+
 /*
 ** Used by test harness to register the tests in this file.
 */
@@ -842,4 +918,6 @@ gserialized2_suite_setup(void)
 	PG_ADD_TEST(suite, test_gserialized2_malformed_empty_polygon_ring);
 	PG_ADD_TEST(suite, test_gserialized2_malformed_short_allocation);
 	PG_ADD_TEST(suite, test_gserialized2_wkb_roundtrip_float_rounded_box);
+	PG_ADD_TEST(suite, test_gserialized2_max_nesting_depth);
+	PG_ADD_TEST(suite, test_gserialized2_box_extended_flags);
 }

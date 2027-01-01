@@ -961,6 +961,59 @@ SELECT upgrade_test.assert_upgrade_refusal('upgrade_test_topogeometry_pub');
 DROP PUBLICATION upgrade_test_topogeometry_pub;
 \endif
 
+-- Unprivileged owner checks: refuse mixed-owner inheritance trees and verify
+-- user CHECK functions run as the table owner (non-superuser) on upgrade.
+DROP ROLE IF EXISTS upgrade_test_unpriv_owner;
+CREATE ROLE upgrade_test_unpriv_owner LOGIN;
+CREATE SCHEMA upgrade_test_unpriv AUTHORIZATION upgrade_test_unpriv_owner;
+
+CREATE TABLE upgrade_test.mixed_owner_parent(k integer, tg topology.topogeometry);
+GRANT USAGE ON SCHEMA upgrade_test TO upgrade_test_unpriv_owner;
+CREATE TABLE upgrade_test_unpriv.mixed_owner_child(extra integer)
+	INHERITS (upgrade_test.mixed_owner_parent);
+ALTER TABLE upgrade_test_unpriv.mixed_owner_child OWNER TO upgrade_test_unpriv_owner;
+SELECT upgrade_test.assert_upgrade_refusal('upgrade_test_unpriv.mixed_owner_child');
+DROP TABLE upgrade_test_unpriv.mixed_owner_child;
+DROP TABLE upgrade_test.mixed_owner_parent;
+REVOKE USAGE ON SCHEMA upgrade_test FROM upgrade_test_unpriv_owner;
+
+SET ROLE upgrade_test_unpriv_owner;
+CREATE TABLE upgrade_test_unpriv.exec_log(
+	source text NOT NULL,
+	ran_as name NOT NULL,
+	is_super boolean NOT NULL
+);
+CREATE FUNCTION upgrade_test_unpriv.log_check(source text)
+RETURNS boolean LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+BEGIN
+	PERFORM pg_catalog.set_config('postgis.unpriv_leak_test', 'leaked', false);
+	INSERT INTO upgrade_test_unpriv.exec_log
+	SELECT source, rolname, rolsuper FROM pg_catalog.pg_roles WHERE rolname = current_user;
+	RETURN true;
+END;
+$$;
+CREATE FUNCTION upgrade_test_unpriv.imm_domain_check(topology.topogeometry)
+RETURNS boolean LANGUAGE plpgsql IMMUTABLE SET search_path = pg_catalog AS $$
+BEGIN
+	RAISE DEBUG 'imm_domain_check ran as %', current_user;
+	RETURN true;
+END;
+$$;
+CREATE DOMAIN upgrade_test_unpriv.checked_tg AS topology.topogeometry
+	CHECK (upgrade_test_unpriv.imm_domain_check(VALUE));
+CREATE TABLE upgrade_test_unpriv.carrier(
+	k integer CHECK (upgrade_test_unpriv.log_check('sibling_check') AND k > 0),
+	tg topology.topogeometry CHECK (upgrade_test_unpriv.log_check('topogeometry_check') AND tg IS NOT NULL),
+	dtg upgrade_test_unpriv.checked_tg
+);
+INSERT INTO upgrade_test_unpriv.carrier VALUES (
+	1,
+	(1, 1, 1, 1)::topology.topogeometry,
+	(1, 1, 2, 1)::topology.topogeometry
+);
+DELETE FROM upgrade_test_unpriv.exec_log;
+RESET ROLE;
+
 DROP FUNCTION upgrade_test.assert_upgrade_refusal(text, text);
 
 CREATE TABLE upgrade_test.force_rls_carrier(
@@ -1021,6 +1074,7 @@ FOR EACH ROW EXECUTE FUNCTION upgrade_test.record_domain_update();
 
 -- Stored generated domain columns must be refreshed without assigning to them.
 CREATE TABLE upgrade_test.domain_generated_carrier (
+  id integer GENERATED ALWAYS AS IDENTITY,
   source topology.topoelementarray,
   val topology.topoelementarray
     GENERATED ALWAYS AS (source) STORED
@@ -1052,6 +1106,19 @@ BEGIN
 END
 $domain_generated_refusal$;
 DROP TABLE upgrade_test.domain_generated_carrier;
+\endif
+
+-- Empty partitioned parents with stored generated domain columns must pass
+-- preflight only when safe (direct copy); unsafe ones are refused on PG < 17.
+SELECT pg_catalog.current_setting('server_version_num')::integer >= 150000
+	AS pg15plus_domain_generated_part \gset
+\if :pg15plus_domain_generated_part
+CREATE TABLE upgrade_test.domain_generated_part (
+  id integer GENERATED ALWAYS AS IDENTITY,
+  source topology.topoelementarray,
+  val topology.topoelementarray
+    GENERATED ALWAYS AS (source) STORED
+) PARTITION BY RANGE (id);
 \endif
 
 DROP FUNCTION _postgis_drop_function_by_identity(text, text, text);

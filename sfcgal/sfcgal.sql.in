@@ -18,9 +18,29 @@
 
 BEGIN;
 
+#include "common_type_check.sql.in"
+
 CREATE OR REPLACE FUNCTION postgis_sfcgal_scripts_installed() RETURNS text
 	AS _POSTGIS_SQL_SELECT_POSTGIS_SCRIPTS_VERSION
 	LANGUAGE 'sql' IMMUTABLE;
+
+-- Keep SFCGAL's deprecated aliases independent of the core uninstall helper.
+CREATE OR REPLACE FUNCTION _postgis_sfcgal_deprecate(oldname text, newname text, version text)
+RETURNS void AS
+$$
+DECLARE
+	curver_text text := POSTGIS_LIB_VERSION;
+BEGIN
+	IF pg_catalog.split_part(curver_text, '.', 1)::int > pg_catalog.split_part(version, '.', 1)::int OR
+	   ( pg_catalog.split_part(curver_text, '.', 1) = pg_catalog.split_part(version, '.', 1) AND
+		 pg_catalog.split_part(curver_text, '.', 2) != pg_catalog.split_part(version, '.', 2) )
+	THEN
+		RAISE WARNING '% signature was deprecated in %. Please use %', oldname, version, newname;
+	ELSE
+		RAISE DEBUG '% signature was deprecated in %. Please use %', oldname, version, newname;
+	END IF;
+END;
+$$ LANGUAGE 'plpgsql' IMMUTABLE STRICT;
 
 -- Availability: 2.1.0
 CREATE OR REPLACE FUNCTION postgis_sfcgal_version() RETURNS text
@@ -56,7 +76,7 @@ CREATE OR REPLACE FUNCTION CG_3DIntersection(geom1 geometry, geom2 geometry)
 -- Deprecation in 3.5.0
 CREATE OR REPLACE FUNCTION ST_3DIntersection(geom1 geometry, geom2 geometry)
 RETURNS geometry AS $$
-	SELECT @extschema@._postgis_deprecate(
+	SELECT @extschema@._postgis_sfcgal_deprecate(
 		'ST_3DIntersection', 'CG_3DIntersection', '3.5.0');
 	SELECT @extschema@.CG_3DIntersection($1, $2);
 $$
@@ -95,7 +115,7 @@ CREATE OR REPLACE FUNCTION CG_3DDifference(geom1 geometry, geom2 geometry)
 -- Deprecation in 3.5.0
 CREATE OR REPLACE FUNCTION ST_3DDifference(geom1 geometry, geom2 geometry)
 RETURNS geometry AS $$
-	SELECT @extschema@._postgis_deprecate(
+	SELECT @extschema@._postgis_sfcgal_deprecate(
 		'ST_3DDifference', 'CG_3DDifference', '3.5.0');
 	SELECT @extschema@.CG_3DDifference($1, $2);
 $$
@@ -134,7 +154,7 @@ CREATE AGGREGATE ST_3DUnion(geometry) (
 -- Deprecation in 3.5.0
 CREATE OR REPLACE FUNCTION ST_3DUnion(geom1 geometry, geom2 geometry)
 RETURNS geometry AS $$
-	SELECT @extschema@._postgis_deprecate(
+	SELECT @extschema@._postgis_sfcgal_deprecate(
 		'ST_3DUnion', 'CG_3DUnion', '3.5.0');
 	SELECT @extschema@.CG_3DUnion($1, $2);
 $$
@@ -165,7 +185,7 @@ CREATE OR REPLACE FUNCTION CG_Tesselate(geometry)
 -- Deprecation in 3.5.0
 CREATE OR REPLACE FUNCTION ST_Tesselate(geometry)
 RETURNS geometry AS $$
-	SELECT @extschema@._postgis_deprecate(
+	SELECT @extschema@._postgis_sfcgal_deprecate(
 		'ST_Tesselate', 'CG_Tesselate', '3.5.0');
 	SELECT @extschema@.CG_Tesselate($1);
 $$
@@ -189,7 +209,7 @@ CREATE OR REPLACE FUNCTION CG_3DArea(geometry)
 -- Deprecation in 3.5.0
 CREATE OR REPLACE FUNCTION ST_3DArea(geometry)
 RETURNS FLOAT8 AS $$
-	SELECT @extschema@._postgis_deprecate(
+	SELECT @extschema@._postgis_sfcgal_deprecate(
 		'ST_3DArea', 'CG_3DArea', '3.5.0');
 	SELECT @extschema@.CG_3DArea($1);
 $$
@@ -227,7 +247,7 @@ CREATE OR REPLACE FUNCTION CG_Extrude(geometry, float8, float8, float8)
 -- Deprecation in 3.5.0
 CREATE OR REPLACE FUNCTION ST_Extrude(geometry, float8, float8, float8)
 RETURNS geometry AS $$
-	SELECT @extschema@._postgis_deprecate(
+	SELECT @extschema@._postgis_sfcgal_deprecate(
 		'ST_Extrude', 'CG_Extrude', '3.5.0');
 	SELECT @extschema@.CG_Extrude($1, $2, $3, $4);
 $$
@@ -244,7 +264,7 @@ CREATE OR REPLACE FUNCTION CG_ForceLHR(geometry)
 -- Deprecation in 3.5.0
 CREATE OR REPLACE FUNCTION ST_ForceLHR(geometry)
 RETURNS geometry AS $$
-	SELECT @extschema@._postgis_deprecate(
+	SELECT @extschema@._postgis_sfcgal_deprecate(
 		'ST_ForceLHR', 'CG_ForceLHR', '3.5.0');
 	SELECT @extschema@.CG_ForceLHR($1);
 $$
@@ -261,7 +281,7 @@ CREATE OR REPLACE FUNCTION CG_Orientation(geometry)
 -- Deprecation in 3.5.0
 CREATE OR REPLACE FUNCTION ST_Orientation(geometry)
 RETURNS INT4 AS $$
-	SELECT @extschema@._postgis_deprecate(
+	SELECT @extschema@._postgis_sfcgal_deprecate(
 		'ST_Orientation', 'CG_Orientation', '3.5.0');
 	SELECT @extschema@.CG_Orientation($1);
 $$
@@ -278,7 +298,7 @@ CREATE OR REPLACE FUNCTION CG_MinkowskiSum(geometry, geometry)
 -- Deprecation in 3.5.0
 CREATE OR REPLACE FUNCTION ST_MinkowskiSum(geometry, geometry)
 RETURNS geometry AS $$
-	SELECT @extschema@._postgis_deprecate(
+	SELECT @extschema@._postgis_sfcgal_deprecate(
 		'ST_MinkowskiSum', 'CG_MinkowskiSum', '3.5.0');
 	SELECT @extschema@.CG_MinkowskiSum($1, $2);
 $$
@@ -295,7 +315,7 @@ CREATE OR REPLACE FUNCTION CG_StraightSkeleton(geometry, use_m_as_distance boole
 -- Deprecation in 3.1.0
 CREATE OR REPLACE FUNCTION ST_StraightSkeleton(geometry)
 RETURNS geometry AS $$
-	SELECT @extschema@._postgis_deprecate(
+	SELECT @extschema@._postgis_sfcgal_deprecate(
 		'ST_StraightSkeleton', 'CG_StraightSkeleton', '3.1.0');
 	SELECT @extschema@.CG_StraightSkeleton($1, false);
 $$
@@ -321,7 +341,7 @@ CREATE OR REPLACE FUNCTION CG_ApproximateMedialAxis(geom geometry, projected boo
 -- Deprecation in 3.5.0
 CREATE OR REPLACE FUNCTION ST_ApproximateMedialAxis(geometry)
 RETURNS geometry AS $$
-	SELECT @extschema@._postgis_deprecate(
+	SELECT @extschema@._postgis_sfcgal_deprecate(
 		'ST_ApproximateMedialAxis', 'CG_ApproximateMedialAxis', '3.5.0');
 	SELECT @extschema@.CG_ApproximateMedialAxis($1);
 $$
@@ -338,7 +358,7 @@ CREATE OR REPLACE FUNCTION CG_IsPlanar(geometry)
 -- Deprecation in 3.5.0
 CREATE OR REPLACE FUNCTION ST_IsPlanar(geometry)
 RETURNS boolean AS $$
-	SELECT @extschema@._postgis_deprecate(
+	SELECT @extschema@._postgis_sfcgal_deprecate(
 		'ST_IsPlanar', 'CG_IsPlanar', '3.5.0');
 	SELECT @extschema@.CG_IsPlanar($1);
 $$
@@ -355,7 +375,7 @@ CREATE OR REPLACE FUNCTION CG_Volume(geometry)
 -- Deprecation in 3.5.0
 CREATE OR REPLACE FUNCTION ST_Volume(geometry)
 RETURNS FLOAT8 AS $$
-	SELECT @extschema@._postgis_deprecate(
+	SELECT @extschema@._postgis_sfcgal_deprecate(
 		'ST_Volume', 'CG_Volume', '3.5.0');
 	SELECT @extschema@.CG_Volume($1);
 $$
@@ -372,7 +392,7 @@ CREATE OR REPLACE FUNCTION CG_MakeSolid(geometry)
 -- Deprecation in 3.5.0
 CREATE OR REPLACE FUNCTION ST_MakeSolid(geometry)
 RETURNS geometry AS $$
-	SELECT @extschema@._postgis_deprecate(
+	SELECT @extschema@._postgis_sfcgal_deprecate(
 		'ST_MakeSolid', 'CG_MakeSolid', '3.5.0');
 	SELECT @extschema@.CG_MakeSolid($1);
 $$
@@ -389,7 +409,7 @@ CREATE OR REPLACE FUNCTION CG_IsSolid(geometry)
 -- Deprecation in 3.5.0
 CREATE OR REPLACE FUNCTION ST_IsSolid(geometry)
 RETURNS boolean AS $$
-	SELECT @extschema@._postgis_deprecate(
+	SELECT @extschema@._postgis_sfcgal_deprecate(
 		'ST_IsSolid', 'CG_IsSolid', '3.5.0');
 	SELECT @extschema@.CG_IsSolid($1);
 $$
@@ -406,7 +426,7 @@ CREATE OR REPLACE FUNCTION CG_ConstrainedDelaunayTriangles(geometry)
 -- Deprecation in 3.5.0
 CREATE OR REPLACE FUNCTION ST_ConstrainedDelaunayTriangles(geometry)
 RETURNS geometry AS $$
-	SELECT @extschema@._postgis_deprecate(
+	SELECT @extschema@._postgis_sfcgal_deprecate(
 		'ST_ConstrainedDelaunayTriangles', 'CG_ConstrainedDelaunayTriangles', '3.5.0');
 	SELECT @extschema@.CG_ConstrainedDelaunayTriangles($1);
 $$
@@ -423,7 +443,7 @@ CREATE OR REPLACE FUNCTION CG_3DConvexHull(geometry)
 -- Deprecation in 3.5.0
 CREATE OR REPLACE FUNCTION ST_3DConvexHull(geometry)
 RETURNS geometry AS $$
-	SELECT @extschema@._postgis_deprecate(
+	SELECT @extschema@._postgis_sfcgal_deprecate(
 		'ST_3DConvexHull', 'CG_3DConvexHull', '3.5.0');
 	SELECT @extschema@.CG_3DConvexHull($1);
 $$
@@ -440,7 +460,7 @@ CREATE OR REPLACE FUNCTION CG_AlphaShape(g1 geometry, alpha float8 DEFAULT 1.0, 
 -- Deprecation in 3.5.0
 CREATE OR REPLACE FUNCTION ST_AlphaShape(g1 geometry, alpha float8 DEFAULT 1.0, allow_holes boolean DEFAULT false)
 RETURNS geometry AS $$
-	SELECT @extschema@._postgis_deprecate(
+	SELECT @extschema@._postgis_sfcgal_deprecate(
 		'ST_AlphaShape', 'CG_AlphaShape', '3.5.0');
 	SELECT @extschema@.CG_AlphaShape($1, $2, $3);
 $$
@@ -457,7 +477,7 @@ CREATE OR REPLACE FUNCTION CG_OptimalAlphaShape(g1 geometry, allow_holes boolean
 -- Deprecation in 3.5.0
 CREATE OR REPLACE FUNCTION ST_OptimalAlphaShape(g1 geometry, allow_holes boolean DEFAULT false, nb_components int DEFAULT 1)
 RETURNS geometry AS $$
-	SELECT @extschema@._postgis_deprecate(
+	SELECT @extschema@._postgis_sfcgal_deprecate(
 		'ST_OptimalAlphaShape', 'CG_OptimalAlphaShape', '3.5.0');
 	SELECT @extschema@.CG_OptimalAlphaShape($1, $2, $3);
 $$
@@ -682,5 +702,7 @@ RETURNS geometry
 AS 'MODULE_PATHNAME', 'sfcgal_postgis_nurbs_curve_approximate'
 LANGUAGE 'c' IMMUTABLE STRICT PARALLEL SAFE
 _COST_HIGH;
+
+#include "common_type_check.sql.in"
 
 COMMIT;

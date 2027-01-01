@@ -40,6 +40,7 @@ CREATE OR REPLACE FUNCTION _postgis_drop_function_by_identity(
 DECLARE
 	sql text;
 	postgis_namespace OID;
+	postgis_nspname text;
 	matching_function pg_catalog.pg_proc;
 	detail TEXT;
 	deprecated_suffix TEXT := pg_catalog.concat('_deprecated_by_postgis_', deprecated_in_version);
@@ -52,24 +53,41 @@ BEGIN
 	-- of CREATE TYPE is superuser only, so an ordinary user cannot plant a
 	-- decoy, while anyone holding CREATE on a schema could define
 	-- postgis_full_version() there and have this pick their schema instead.
-	SELECT t.typnamespace
-	FROM pg_catalog.pg_type t
-	JOIN pg_catalog.pg_proc i ON i.oid = t.typinput
-	JOIN pg_catalog.pg_language l ON l.oid = i.prolang
-	WHERE t.typname = 'geometry'
-	  AND t.typtype = 'b'
-	  AND l.lanname = 'c'
-	ORDER BY pg_catalog.pg_type_is_visible(t.oid) DESC, t.oid
-	LIMIT 1
+	SELECT COALESCE(
+		(SELECT e.extnamespace FROM pg_catalog.pg_extension e
+		 WHERE e.extname = 'postgis'),
+		(SELECT t.typnamespace
+		 FROM pg_catalog.pg_type t
+		 JOIN pg_catalog.pg_proc i ON i.oid = t.typinput
+		 JOIN pg_catalog.pg_language l ON l.oid = i.prolang
+		 WHERE t.typname = 'geometry'
+		   AND t.typtype = 'b'
+		   AND l.lanname = 'c'
+		 ORDER BY t.oid
+		 LIMIT 1)
+	)
 	INTO postgis_namespace;
 
-	-- Find a function matching the given signature
+	SELECT n.nspname
+	FROM pg_catalog.pg_namespace n
+	WHERE n.oid = postgis_namespace
+	INTO postgis_nspname;
+
+	-- Find a function matching the given signature. Under search_path = pg_catalog,
+	-- pg_get_function_identity_arguments() qualifies PostGIS types with the install
+	-- schema; normalize that prefix away so legacy unqualified callers still match.
 	SELECT *
 	FROM pg_catalog.pg_proc p
 	WHERE pronamespace = postgis_namespace
 	AND p.proname ILIKE function_name
-	AND pg_catalog.pg_function_is_visible(p.oid)
-	AND pg_catalog.pg_get_function_identity_arguments(p.oid) ILIKE function_arguments
+	AND (
+		pg_catalog.pg_get_function_identity_arguments(p.oid) ILIKE function_arguments
+		OR pg_catalog.replace(
+			pg_catalog.pg_get_function_identity_arguments(p.oid),
+			pg_catalog.quote_ident(postgis_nspname) || '.',
+			''
+		) ILIKE function_arguments
+	)
 	INTO matching_function;
 
 	IF matching_function.oid IS NOT NULL THEN
@@ -91,7 +109,7 @@ BEGIN
 	END IF;
 
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql SET search_path = pg_catalog;
 
 CREATE OR REPLACE FUNCTION _postgis_drop_cast_by_types(
   sourcetype text,
@@ -100,41 +118,41 @@ CREATE OR REPLACE FUNCTION _postgis_drop_cast_by_types(
 ) RETURNS void AS $$
 DECLARE
 	sql text;
-	detail TEXT;
+	src_oid oid;
+	tgt_oid oid;
 	cast_source TEXT;
 	cast_target TEXT;
-	new_name TEXT;
 BEGIN
+	src_oid := pg_catalog.to_regtype(pg_catalog.concat('topology.', sourcetype));
+	tgt_oid := pg_catalog.to_regtype(targettype);
+	IF src_oid IS NULL OR tgt_oid IS NULL THEN
+		RAISE DEBUG 'Deprecated cast (topology.% as %) does not exist', sourcetype, targettype;
+		RETURN;
+	END IF;
+
 	-- Check if the cast exists
 	BEGIN
 		SELECT castsource::pg_catalog.regtype::text, casttarget::pg_catalog.regtype::text
 		INTO STRICT cast_source, cast_target
 		FROM pg_catalog.pg_cast
-    WHERE castsource::pg_catalog.regtype::text ILIKE sourcetype
-		AND casttarget::pg_catalog.regtype::text ILIKE targettype;
+		WHERE castsource = src_oid
+		  AND casttarget = tgt_oid;
 	EXCEPTION
 	WHEN NO_DATA_FOUND THEN
 		RAISE DEBUG 'Deprecated cast (topology.% as %) does not exist', sourcetype, targettype;
 		RETURN;
-	WHEN others THEN
-		GET STACKED DIAGNOSTICS detail := PG_EXCEPTION_DETAIL;
-		RAISE WARNING 'Could not check deprecated cast (% as %) existence, got % (%), assuming it does not exist',
-			sourcetype, targettype, SQLERRM, SQLSTATE
-		USING DETAIL = detail;
-		RETURN;
 	END;
 
-	new_name := pg_catalog.concat(cast_source, '_', cast_target);
 	sql := pg_catalog.format(
-		'DROP CAST IF EXISTS (topology.%s AS %s)',
+		'DROP CAST IF EXISTS (%s AS %s)',
 		cast_source,
 		cast_target
 	);
-  RAISE DEBUG 'SQL: %', sql;
+	RAISE DEBUG 'SQL: %', sql;
 	EXECUTE sql;
 
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql SET search_path = pg_catalog;
 
 CREATE OR REPLACE FUNCTION _postgis_drop_function_by_signature(
   function_signature text,
@@ -154,7 +172,7 @@ BEGIN
 
 		SELECT *
 		FROM pg_catalog.pg_proc
-		WHERE oid = function_signature::regprocedure
+		WHERE oid = function_signature::pg_catalog.regprocedure::pg_catalog.oid
 		INTO STRICT proc;
 
 	EXCEPTION
@@ -171,7 +189,7 @@ BEGIN
 
 	sql := pg_catalog.format(
 		'ALTER FUNCTION %s RENAME TO %I',
-		proc.oid::regprocedure,
+		proc.oid::pg_catalog.regprocedure,
 		-- limit to 63 characters
 		pg_catalog.concat(pg_catalog.left(proc.proname,63-deprecated_suffix_len), deprecated_suffix)
 	);
@@ -280,10 +298,14 @@ DECLARE
 	prior_timezone text;
 	prior_intervalstyle text;
 	prior_xmloption text;
+	prior_search_path text;
 BEGIN
 	IF pg_catalog.to_regnamespace('topology') IS NULL THEN
 		RETURN;
 	END IF;
+
+	prior_search_path := pg_catalog.current_setting('search_path');
+	PERFORM pg_catalog.set_config('search_path', 'pg_catalog', true);
 
 	BEGIN
 		SELECT pg_type.oid AS type_oid, pg_type.typrelid AS attrelid,
@@ -302,6 +324,7 @@ BEGIN
 		INTO STRICT proc;
 	EXCEPTION
 		WHEN NO_DATA_FOUND THEN
+			PERFORM pg_catalog.set_config('search_path', prior_search_path, true);
 			RAISE DEBUG 'Deprecated type (topology.% with attribute %(%)) does not exist',
 				type_name, attr_name, old_attr_type;
 			RETURN;
@@ -314,6 +337,7 @@ BEGIN
 		EXECUTE pg_catalog.format(
 			'ALTER TYPE topology.%I ALTER ATTRIBUTE %I TYPE %s',
 			type_name, attr_name, new_attr_type);
+		PERFORM pg_catalog.set_config('search_path', prior_search_path, true);
 		RAISE INFO 'Upgraded %.% from % to %', type_name, attr_name, old_attr_type, new_attr_type;
 		RETURN;
 	END IF;
@@ -913,6 +937,23 @@ BEGIN
 				USING ERRCODE = '55000';
 		END IF;
 
+		-- Preflight 13: refuse carrier inheritance/partition trees with mixed
+		-- owners so each root alteration runs safely as one owner.
+		SELECT pg_catalog.string_agg(DISTINCT
+			pg_catalog.format('%I.%I', n.nspname, c.relname),
+			', ' ORDER BY pg_catalog.format('%I.%I', n.nspname, c.relname))
+		INTO detail
+		FROM pg_catalog.pg_inherits AS i
+		JOIN pg_catalog.pg_class AS p ON p.oid = i.inhparent
+		JOIN pg_catalog.pg_class AS c ON c.oid = i.inhrelid
+		JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
+		WHERE p.oid = ANY(carrier_relids)
+		  AND c.relowner <> p.relowner;
+		IF detail IS NOT NULL THEN
+			RAISE EXCEPTION 'Cannot upgrade TopoGeometry across mixed-owner inheritance or partition trees: %', detail
+				USING ERRCODE = '55000';
+		END IF;
+
 		-- Lock all affected carrier tables (and non-carrier tables holding
 		-- dependent constraints/indexes/triggers/defaults) in inheritance depth order.
 		FOR carrier IN
@@ -1074,6 +1115,7 @@ BEGIN
 	SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
 		'schema_name', ns.nspname,
 		'domain_name', typ.typname,
+		'owner_oid', typ.typowner,
 		'constraint_name', con.conname,
 		'constraint_definition', pg_catalog.pg_get_constraintdef(con.oid),
 		'convalidated', con.convalidated,
@@ -1193,6 +1235,7 @@ BEGIN
 			WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
 			ORDER BY a.attnum),
 		'owner_name', pg_catalog.pg_get_userbyid(c.relowner),
+		'owner_oid', c.relowner,
 		'acl', c.relacl::text,
 		'comment', pg_catalog.obj_description(c.oid, 'pg_class'),
 		'column_acls', (SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
@@ -1353,6 +1396,7 @@ BEGIN
 		'schema_name', ns.nspname,
 		'relation_name', c.relname,
 		'table_oid', c.oid,
+		'owner_oid', c.relowner,
 		'table_schema', ns.nspname,
 		'table_name', c.relname,
 		'constraint_name', con.conname,
@@ -1504,6 +1548,7 @@ BEGIN
 		'schema_name', ns.nspname,
 		'index_name', idx.relname,
 		'table_oid', ix.indrelid,
+		'table_owner_oid', tbl.relowner,
 		'table_schema', tbl_ns.nspname,
 		'table_name', tbl.relname,
 		'is_clustered', ix.indisclustered,
@@ -1555,6 +1600,7 @@ BEGIN
 			SELECT c.oid AS table_oid,
 			       n.nspname AS schema_name,
 			       c.relname AS table_name,
+			       c.relowner AS owner_oid,
 			       a.attnum,
 			       a.attname,
 			       a.atttypid,
@@ -1618,6 +1664,7 @@ BEGIN
 			SELECT rc.table_oid,
 			       rc.schema_name,
 			       rc.table_name,
+			       rc.owner_oid,
 			       pg_catalog.string_agg(
 				pg_catalog.format('ALTER COLUMN %I TYPE text USING (%I)::text', rc.attname, rc.attname),
 				', ' ORDER BY rc.attnum) AS to_text_clauses,
@@ -1626,23 +1673,25 @@ BEGIN
 					rc.attname, rc.orig_type, rc.attname, rc.orig_type),
 				', ' ORDER BY rc.attnum) AS to_orig_clauses
 			FROM root_cols AS rc
-			GROUP BY rc.table_oid, rc.schema_name, rc.table_name
+			GROUP BY rc.table_oid, rc.schema_name, rc.table_name, rc.owner_oid
 		), grouped_roots AS (
 			SELECT gc.table_oid,
 			       gc.schema_name,
 			       gc.table_name,
+			       gc.owner_oid,
 			       COALESCE(pg_catalog.count(DISTINCT te.parent_root), 0) AS rowtype_depth,
 			       gc.to_text_clauses,
 			       gc.to_orig_clauses
 			FROM grouped_cols AS gc
 			LEFT JOIN trans_edges AS te ON te.child_root = gc.table_oid
-			GROUP BY gc.table_oid, gc.schema_name, gc.table_name,
+			GROUP BY gc.table_oid, gc.schema_name, gc.table_name, gc.owner_oid,
 				 gc.to_text_clauses, gc.to_orig_clauses
 		)
 		SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
 			'table_oid', gr.table_oid,
 			'schema_name', gr.schema_name,
 			'table_name', gr.table_name,
+			'owner_oid', gr.owner_oid,
 			'rowtype_depth', gr.rowtype_depth,
 			'to_text_clauses', gr.to_text_clauses,
 			'to_orig_clauses', gr.to_orig_clauses)
@@ -1674,11 +1723,13 @@ BEGIN
 	-- Phase 1: convert all carrier columns to text.
 	FOR carrier IN
 		SELECT * FROM pg_catalog.jsonb_to_recordset(COALESCE(carrier_root_rows, '[]'::jsonb))
-		AS r(table_oid oid, schema_name text, table_name text, rowtype_depth integer, to_text_clauses text)
+		AS r(table_oid oid, schema_name text, table_name text, owner_oid oid, rowtype_depth integer, to_text_clauses text)
 		ORDER BY rowtype_depth DESC, table_oid
 	LOOP
-		EXECUTE pg_catalog.format('ALTER TABLE %I.%I %s',
-			carrier.schema_name, carrier.table_name, carrier.to_text_clauses);
+		PERFORM topology._postgis_topology_upgrade_exec_as(
+			carrier.owner_oid,
+			pg_catalog.format('ALTER TABLE %I.%I %s',
+				carrier.schema_name, carrier.table_name, carrier.to_text_clauses));
 	END LOOP;
 
 	-- Phase 2: alter topology.topogeometry.id to bigint natively.
@@ -1691,14 +1742,16 @@ BEGIN
 	FOR domain_constraint_row IN
 		SELECT * FROM pg_catalog.jsonb_to_recordset(
 			COALESCE(domain_constraint_rows, '[]'::jsonb))
-		AS d(schema_name text, domain_name text, constraint_name text,
+		AS d(schema_name text, domain_name text, owner_oid oid, constraint_name text,
 			constraint_definition text, convalidated boolean, comment text)
 		WHERE convalidated
 	LOOP
-		EXECUTE pg_catalog.format('ALTER DOMAIN %I.%I ADD CONSTRAINT %I %s',
-			domain_constraint_row.schema_name, domain_constraint_row.domain_name,
-			domain_constraint_row.constraint_name,
-			domain_constraint_row.constraint_definition);
+		PERFORM topology._postgis_topology_upgrade_exec_as(
+			domain_constraint_row.owner_oid,
+			pg_catalog.format('ALTER DOMAIN %I.%I ADD CONSTRAINT %I %s',
+				domain_constraint_row.schema_name, domain_constraint_row.domain_name,
+				domain_constraint_row.constraint_name,
+				domain_constraint_row.constraint_definition));
 		IF domain_constraint_row.comment IS NOT NULL THEN
 			EXECUTE pg_catalog.format('COMMENT ON CONSTRAINT %I ON DOMAIN %I.%I IS %L',
 				domain_constraint_row.constraint_name,
@@ -1710,11 +1763,13 @@ BEGIN
 	-- Phase 3: convert all carrier columns back to their exact original types.
 	FOR carrier IN
 		SELECT * FROM pg_catalog.jsonb_to_recordset(COALESCE(carrier_root_rows, '[]'::jsonb))
-		AS r(table_oid oid, schema_name text, table_name text, rowtype_depth integer, to_orig_clauses text)
+		AS r(table_oid oid, schema_name text, table_name text, owner_oid oid, rowtype_depth integer, to_orig_clauses text)
 		ORDER BY rowtype_depth ASC, table_oid
 	LOOP
-		EXECUTE pg_catalog.format('ALTER TABLE %I.%I %s',
-			carrier.schema_name, carrier.table_name, carrier.to_orig_clauses);
+		PERFORM topology._postgis_topology_upgrade_exec_as(
+			carrier.owner_oid,
+			pg_catalog.format('ALTER TABLE %I.%I %s',
+				carrier.schema_name, carrier.table_name, carrier.to_orig_clauses));
 	END LOOP;
 
 	-- Restore NOT VALID domain CHECK constraints after Phase 3 so unvalidated rows
@@ -1722,14 +1777,16 @@ BEGIN
 	FOR domain_constraint_row IN
 		SELECT * FROM pg_catalog.jsonb_to_recordset(
 			COALESCE(domain_constraint_rows, '[]'::jsonb))
-		AS d(schema_name text, domain_name text, constraint_name text,
+		AS d(schema_name text, domain_name text, owner_oid oid, constraint_name text,
 			constraint_definition text, convalidated boolean, comment text)
 		WHERE NOT convalidated
 	LOOP
-		EXECUTE pg_catalog.format('ALTER DOMAIN %I.%I ADD CONSTRAINT %I %s',
-			domain_constraint_row.schema_name, domain_constraint_row.domain_name,
-			domain_constraint_row.constraint_name,
-			domain_constraint_row.constraint_definition);
+		PERFORM topology._postgis_topology_upgrade_exec_as(
+			domain_constraint_row.owner_oid,
+			pg_catalog.format('ALTER DOMAIN %I.%I ADD CONSTRAINT %I %s',
+				domain_constraint_row.schema_name, domain_constraint_row.domain_name,
+				domain_constraint_row.constraint_name,
+				domain_constraint_row.constraint_definition));
 		IF domain_constraint_row.comment IS NOT NULL THEN
 			EXECUTE pg_catalog.format('COMMENT ON CONSTRAINT %I ON DOMAIN %I.%I IS %L',
 				domain_constraint_row.constraint_name,
@@ -1769,13 +1826,14 @@ BEGIN
 		SELECT * FROM pg_catalog.jsonb_to_recordset(
 			COALESCE(index_rows, '[]'::jsonb))
 		AS i(index_definition text, index_kind text, schema_name text, index_name text,
-			table_oid oid, table_schema text, table_name text, is_clustered boolean,
+			table_oid oid, table_owner_oid oid, table_schema text, table_name text, is_clustered boolean,
 			is_replica_identity boolean, index_tablespace text, index_options text[],
 			column_stats jsonb, parent_schema_name text, parent_index_name text,
 			depth integer, comment text)
 		ORDER BY depth, schema_name, index_name
 	LOOP
-		EXECUTE index_row.index_definition;
+		PERFORM topology._postgis_topology_upgrade_exec_as(
+			index_row.table_owner_oid, index_row.index_definition);
 		IF index_row.index_tablespace IS NOT NULL THEN
 			EXECUTE pg_catalog.format('ALTER INDEX %I.%I SET TABLESPACE %I',
 				index_row.schema_name, index_row.index_name, index_row.index_tablespace);
@@ -1835,7 +1893,7 @@ BEGIN
 	FOR constraint_row IN
 		SELECT * FROM pg_catalog.jsonb_to_recordset(
 			COALESCE(constraint_rows, '[]'::jsonb))
-		AS c(schema_name text, relation_name text, constraint_name text,
+		AS c(schema_name text, relation_name text, owner_oid oid, constraint_name text,
 			constraint_definition text, constraint_type text, index_kind text,
 			index_options text[], parent_id oid, is_local boolean, depth integer)
 		WHERE constraint_type <> 'f' AND parent_id = 0 AND is_local
@@ -1855,18 +1913,20 @@ BEGIN
 				sql := sql || ' WITH (' || opts_sql || ')';
 			END IF;
 		END IF;
-		EXECUTE pg_catalog.format('ALTER TABLE %I.%I ADD CONSTRAINT %I %s',
-			constraint_row.schema_name, constraint_row.relation_name,
-			constraint_row.constraint_name, sql);
+		PERFORM topology._postgis_topology_upgrade_exec_as(
+			constraint_row.owner_oid,
+			pg_catalog.format('ALTER TABLE %I.%I ADD CONSTRAINT %I %s',
+				constraint_row.schema_name, constraint_row.relation_name,
+				constraint_row.constraint_name, sql));
 	END LOOP;
 
 	-- An inherited CHECK can be validated (or enforced) in just
 	-- one subtree. Never validate the parent or its other children.
 	FOR constraint_row IN
-		SELECT c.schema_name, c.relation_name, c.constraint_name,
+		SELECT c.schema_name, c.relation_name, c.owner_oid, c.constraint_name,
 			pg_catalog.to_jsonb(con) ->> 'conenforced' = 'false' AS needs_enforcement
 		FROM pg_catalog.jsonb_to_recordset(constraint_rows) AS c(
-			schema_name text, relation_name text, table_oid oid, constraint_name text,
+			schema_name text, relation_name text, table_oid oid, owner_oid oid, constraint_name text,
 			constraint_type text, validated boolean, depth integer)
 		JOIN pg_catalog.pg_constraint AS con
 		  ON con.conrelid = c.table_oid AND con.conname = c.constraint_name
@@ -1875,11 +1935,15 @@ BEGIN
 	LOOP
 		IF constraint_row.needs_enforcement THEN
 			-- Switching to ENFORCED also validates the constraint.
-			EXECUTE pg_catalog.format('ALTER TABLE %I.%I ALTER CONSTRAINT %I ENFORCED',
-				constraint_row.schema_name, constraint_row.relation_name, constraint_row.constraint_name);
+			PERFORM topology._postgis_topology_upgrade_exec_as(
+				constraint_row.owner_oid,
+				pg_catalog.format('ALTER TABLE %I.%I ALTER CONSTRAINT %I ENFORCED',
+					constraint_row.schema_name, constraint_row.relation_name, constraint_row.constraint_name));
 		ELSE
-			EXECUTE pg_catalog.format('ALTER TABLE %I.%I VALIDATE CONSTRAINT %I',
-				constraint_row.schema_name, constraint_row.relation_name, constraint_row.constraint_name);
+			PERFORM topology._postgis_topology_upgrade_exec_as(
+				constraint_row.owner_oid,
+				pg_catalog.format('ALTER TABLE %I.%I VALIDATE CONSTRAINT %I',
+					constraint_row.schema_name, constraint_row.relation_name, constraint_row.constraint_name));
 		END IF;
 	END LOOP;
 
@@ -2007,14 +2071,16 @@ BEGIN
 	FOR constraint_row IN
 		SELECT * FROM pg_catalog.jsonb_to_recordset(
 			COALESCE(constraint_rows, '[]'::jsonb))
-		AS c(schema_name text, relation_name text, constraint_name text,
+		AS c(schema_name text, relation_name text, owner_oid oid, constraint_name text,
 			constraint_definition text, constraint_type text,
 			parent_id oid, inherit_count integer)
 		WHERE constraint_type = 'f' AND parent_id = 0 AND inherit_count = 0
 	LOOP
-		EXECUTE pg_catalog.format('ALTER TABLE %I.%I ADD CONSTRAINT %I %s',
-			constraint_row.schema_name, constraint_row.relation_name,
-			constraint_row.constraint_name, constraint_row.constraint_definition);
+		PERFORM topology._postgis_topology_upgrade_exec_as(
+			constraint_row.owner_oid,
+			pg_catalog.format('ALTER TABLE %I.%I ADD CONSTRAINT %I %s',
+				constraint_row.schema_name, constraint_row.relation_name,
+				constraint_row.constraint_name, constraint_row.constraint_definition));
 	END LOOP;
 
 	FOR constraint_row IN
@@ -2101,7 +2167,7 @@ BEGIN
 		SELECT * FROM pg_catalog.jsonb_to_recordset(
 			COALESCE(view_rows, '[]'::jsonb))
 		AS v(relkind text, schema_name text, view_name text, view_definition text,
-			column_names text[], owner_name text, acl text, comment text,
+			column_names text[], owner_name text, owner_oid oid, acl text, comment text,
 			column_acls jsonb, column_comments jsonb, options text[],
 			tablespace_name text, relispopulated boolean, matview_indexes jsonb,
 			depth integer)
@@ -2149,6 +2215,11 @@ BEGIN
 				owning_extension, relkind_word, view_row.schema_name, view_row.view_name);
 		END IF;
 
+		IF view_row.owner_name IS DISTINCT FROM current_user THEN
+			EXECUTE pg_catalog.format('ALTER %s %I.%I OWNER TO %I',
+				relkind_word, view_row.schema_name, view_row.view_name, view_row.owner_name);
+		END IF;
+
 		IF view_row.relkind = 'm' THEN
 			FOR mv_index_row IN
 				SELECT * FROM pg_catalog.jsonb_to_recordset(
@@ -2157,7 +2228,8 @@ BEGIN
 					index_tablespace text, index_options text[], is_clustered boolean,
 					comment text, column_stats jsonb)
 			LOOP
-				EXECUTE mv_index_row.index_definition;
+				PERFORM topology._postgis_topology_upgrade_exec_as(
+					view_row.owner_oid, mv_index_row.index_definition);
 				IF mv_index_row.index_tablespace IS NOT NULL THEN
 					EXECUTE pg_catalog.format('ALTER INDEX %I.%I SET TABLESPACE %I',
 						mv_index_row.index_schema, mv_index_row.index_name,
@@ -2188,11 +2260,6 @@ BEGIN
 						view_row.schema_name, view_row.view_name, mv_index_row.index_name);
 				END IF;
 			END LOOP;
-		END IF;
-
-		IF view_row.owner_name IS DISTINCT FROM current_user THEN
-			EXECUTE pg_catalog.format('ALTER %s %I.%I OWNER TO %I',
-				relkind_word, view_row.schema_name, view_row.view_name, view_row.owner_name);
 		END IF;
 
 		IF view_row.relkind = 'v' THEN
@@ -2475,6 +2542,7 @@ BEGIN
 	PERFORM pg_catalog.set_config('TimeZone', prior_timezone, true);
 	PERFORM pg_catalog.set_config('IntervalStyle', prior_intervalstyle, true);
 	PERFORM pg_catalog.set_config('xmloption', prior_xmloption, true);
+	PERFORM pg_catalog.set_config('search_path', prior_search_path, true);
 
 	RAISE INFO 'Upgraded %.% from % to %', type_name, attr_name, old_attr_type, new_attr_type;
 END;
@@ -2499,8 +2567,8 @@ DECLARE
 BEGIN
 	-- Check if the table exists and get its schema and name
 	SELECT n.nspname::text, c.relname::text INTO schemaname, tablename
-  FROM pg_class c
-  JOIN pg_namespace n ON c.relnamespace = n.oid
+  FROM pg_catalog.pg_class c
+  JOIN pg_catalog.pg_namespace n ON c.relnamespace = n.oid
   WHERE c.oid = tab;
 
   IF NOT EXISTS(SELECT 1 FROM information_schema.columns
@@ -2533,4 +2601,4 @@ BEGIN
 		RAISE INFO 'Modified % added %(%)', tab::text, columnname, data_type;
   END IF;
 END;
-$BODY$ LANGUAGE 'plpgsql';
+$BODY$ LANGUAGE 'plpgsql' SET search_path = pg_catalog;

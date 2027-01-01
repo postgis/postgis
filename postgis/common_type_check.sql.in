@@ -1,0 +1,120 @@
+/*
+ * Resolve PostGIS's canonical C base types dynamically and verify that
+ * unqualified type names and installed C function signatures bind to them.
+ *
+ * Optional macro:
+ *   POSTGIS_TYPE_CHECK_SAME_SCHEMA  SQL-quoted module name requiring
+ *                                   current_schema() = PostGIS schema
+ */
+DO $POSTGIS_TYPE_CHECK$
+DECLARE
+	geom_oid pg_catalog.oid;
+	postgis_nsp_oid pg_catalog.oid;
+	postgis_nsp pg_catalog.name;
+	geom_probin text;
+	geom_prefix text;
+	mod_prefix text := pg_catalog.regexp_replace('MODULE_PATHNAME', '-[^-]+$', '-');
+	rec RECORD;
+	bad_sig text;
+BEGIN
+	SELECT t.oid, n.oid, n.nspname, p.probin
+	INTO geom_oid, postgis_nsp_oid, postgis_nsp, geom_probin
+	FROM pg_catalog.pg_type t
+	JOIN pg_catalog.pg_proc p ON p.oid OPERATOR(pg_catalog.=) t.typinput
+	JOIN pg_catalog.pg_language l ON l.oid OPERATOR(pg_catalog.=) p.prolang
+	JOIN pg_catalog.pg_namespace n ON n.oid OPERATOR(pg_catalog.=) t.typnamespace
+	LEFT JOIN pg_catalog.pg_depend d
+	  ON d.classid OPERATOR(pg_catalog.=) 'pg_catalog.pg_type'::pg_catalog.regclass
+	 AND d.objid OPERATOR(pg_catalog.=) t.oid
+	 AND d.deptype OPERATOR(pg_catalog.=) 'e'
+	 AND d.refclassid OPERATOR(pg_catalog.=) 'pg_catalog.pg_extension'::pg_catalog.regclass
+	LEFT JOIN pg_catalog.pg_extension e
+	  ON e.oid OPERATOR(pg_catalog.=) d.refobjid
+	 AND e.extname OPERATOR(pg_catalog.=) 'postgis'
+	WHERE t.typname OPERATOR(pg_catalog.=) 'geometry'
+	  AND t.typtype OPERATOR(pg_catalog.=) 'b'
+	  AND l.lanname OPERATOR(pg_catalog.=) 'c'
+	  AND p.prosrc OPERATOR(pg_catalog.=) 'LWGEOM_in'
+	ORDER BY (e.oid IS NOT NULL) DESC, pg_catalog.pg_type_is_visible(t.oid) DESC, t.oid
+	LIMIT 1;
+
+	IF geom_oid IS NULL THEN
+		RAISE EXCEPTION 'PostGIS geometry type not found';
+	END IF;
+
+	geom_prefix := pg_catalog.regexp_replace(geom_probin, '-[^-]+$', '-');
+
+#ifdef POSTGIS_TYPE_CHECK_SAME_SCHEMA
+	IF pg_catalog.current_schema() IS DISTINCT FROM postgis_nsp THEN
+		RAISE EXCEPTION '% must be in the same schema as PostGIS (%)',
+			POSTGIS_TYPE_CHECK_SAME_SCHEMA, postgis_nsp;
+	END IF;
+#endif
+
+	FOR rec IN
+		SELECT ct.oid, ct.typname, cn.nspname
+		FROM pg_catalog.pg_type ct
+		JOIN pg_catalog.pg_proc cp ON cp.oid OPERATOR(pg_catalog.=) ct.typinput
+		JOIN pg_catalog.pg_language cl ON cl.oid OPERATOR(pg_catalog.=) cp.prolang
+		JOIN pg_catalog.pg_namespace cn ON cn.oid OPERATOR(pg_catalog.=) ct.typnamespace
+		WHERE ct.typtype OPERATOR(pg_catalog.=) 'b'
+		  AND cl.lanname OPERATOR(pg_catalog.=) 'c'
+		  AND (
+			(ct.typnamespace OPERATOR(pg_catalog.=) postgis_nsp_oid
+			 AND pg_catalog.strpos(cp.probin, geom_prefix) OPERATOR(pg_catalog.=) 1)
+			OR pg_catalog.strpos(cp.probin, mod_prefix) OPERATOR(pg_catalog.=) 1
+		  )
+		ORDER BY ct.typname
+	LOOP
+		IF pg_catalog.to_regtype(pg_catalog.quote_ident(rec.typname))::pg_catalog.oid
+			IS DISTINCT FROM rec.oid
+		THEN
+			RAISE EXCEPTION 'Unqualified % type does not resolve to PostGIS % (%)',
+				rec.typname, rec.typname, rec.nspname;
+		END IF;
+	END LOOP;
+
+	WITH canonical_types AS (
+		SELECT ct.oid, ct.typname
+		FROM pg_catalog.pg_type ct
+		JOIN pg_catalog.pg_proc cp ON cp.oid OPERATOR(pg_catalog.=) ct.typinput
+		JOIN pg_catalog.pg_language cl ON cl.oid OPERATOR(pg_catalog.=) cp.prolang
+		WHERE ct.typtype OPERATOR(pg_catalog.=) 'b'
+		  AND cl.lanname OPERATOR(pg_catalog.=) 'c'
+		  AND (
+			(ct.typnamespace OPERATOR(pg_catalog.=) postgis_nsp_oid
+			 AND pg_catalog.strpos(cp.probin, geom_prefix) OPERATOR(pg_catalog.=) 1)
+			OR pg_catalog.strpos(cp.probin, mod_prefix) OPERATOR(pg_catalog.=) 1
+		  )
+	)
+	SELECT pg_catalog.string_agg(p.oid::pg_catalog.regprocedure::text, ', ' ORDER BY p.proname)
+	INTO bad_sig
+	FROM pg_catalog.pg_proc p
+	JOIN pg_catalog.pg_language l ON l.oid OPERATOR(pg_catalog.=) p.prolang
+	WHERE l.lanname OPERATOR(pg_catalog.=) 'c'
+	  AND pg_catalog.strpos(p.probin, mod_prefix) OPERATOR(pg_catalog.=) 1
+	  AND EXISTS (
+		SELECT 1
+		FROM pg_catalog.unnest(
+			COALESCE(p.proallargtypes, p.proargtypes::pg_catalog.oid[])
+			OPERATOR(pg_catalog.||) p.prorettype
+		) AS sig(typid)
+		JOIN pg_catalog.pg_type st ON st.oid OPERATOR(pg_catalog.=) sig.typid
+		JOIN pg_catalog.pg_type t
+		  ON t.oid OPERATOR(pg_catalog.=)
+			CASE
+				WHEN st.typelem OPERATOR(pg_catalog.<>) 0::pg_catalog.oid THEN st.typelem
+				ELSE st.oid
+			END
+		JOIN canonical_types ct ON ct.typname OPERATOR(pg_catalog.=) t.typname
+		WHERE t.oid OPERATOR(pg_catalog.<>) ct.oid
+		   OR t.typtype OPERATOR(pg_catalog.<>) 'b'
+	  );
+
+	IF bad_sig IS NOT NULL THEN
+		RAISE EXCEPTION 'C functions bound to non-canonical PostGIS type: %', bad_sig;
+	END IF;
+END
+$POSTGIS_TYPE_CHECK$ LANGUAGE 'plpgsql';
+
+#undef POSTGIS_TYPE_CHECK_SAME_SCHEMA

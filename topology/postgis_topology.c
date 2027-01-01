@@ -18,6 +18,14 @@
 #include "utils/elog.h"
 #include "utils/memutils.h"  /* for transaction contexts */
 #include "utils/array.h"     /* for ArrayType */
+#include "miscadmin.h"
+#include "utils/acl.h"
+#include "utils/guc.h"
+#include "utils/lsyscache.h" /* for get_rel_relkind */
+#include "utils/syscache.h"
+#include "catalog/namespace.h" /* for get_namespace_oid, get_relname_relid */
+#include "catalog/pg_authid.h"
+#include "catalog/pg_class.h"
 #include "catalog/pg_type.h" /* for INT4OID, TEXTOID */
 #include "lib/stringinfo.h"
 #include "access/htup_details.h" /* for heap_form_tuple() */
@@ -91,7 +99,77 @@ struct LWT_BE_TOPOLOGY_T {
 	int hasZ;
 	bool usesLargeIDs;
 	Oid geometryOID;
+	char *postgis_schema;
+	const char *quoted_postgis_schema;
 };
+
+static void
+validate_topology_relations(const char *nspname)
+{
+	static const char *const relnames[] = {"edge_data", "node", "face", "relation"};
+	Oid nspoid = get_namespace_oid(nspname, true);
+	if (!OidIsValid(nspoid))
+		return;
+	for (size_t i = 0; i < lengthof(relnames); i++)
+	{
+		Oid relid = get_relname_relid(relnames[i], nspoid);
+		char relkind;
+		if (!OidIsValid(relid))
+			continue;
+		relkind = get_rel_relkind(relid);
+		if (relkind != RELKIND_RELATION && relkind != RELKIND_PARTITIONED_TABLE)
+			lwpgerror("Topology relation \"%s\".\"%s\" must be a table", nspname, relnames[i]);
+	}
+}
+
+static void
+topology_init_postgis_info(LWT_BE_TOPOLOGY *topo)
+{
+	Oid nspoid;
+	char *nspname;
+	MemoryContext oldctx;
+
+	postgis_initialize_cache();
+	topo->geometryOID = postgis_oid(GEOMETRYOID);
+	if (!OidIsValid(topo->geometryOID))
+		lwpgerror("Could not resolve PostGIS geometry type OID");
+	nspoid = postgis_oid(POSTGISNSPOID);
+	nspname = get_namespace_name(nspoid);
+	if (!nspname)
+		lwpgerror("Could not resolve PostGIS schema for geometry type OID %u", topo->geometryOID);
+	oldctx = CurrentMemoryContext;
+	MemoryContextSwitchTo(GetMemoryChunkContext(topo));
+	topo->postgis_schema = pstrdup(nspname);
+	topo->quoted_postgis_schema = quote_identifier(topo->postgis_schema);
+	MemoryContextSwitchTo(oldctx);
+	pfree(nspname);
+}
+
+static Oid
+tuple_col_type(TupleDesc desc, int col)
+{
+	if (col < 1 || col > desc->natts)
+		lwpgerror("Column index %d out of range (1..%d)", col, desc->natts);
+	return TupleDescAttr(desc, col - 1)->atttypid;
+}
+
+static void
+tuple_require_type(TupleDesc desc, int col, Oid expected_oid, const char *expected_name)
+{
+	Oid typid = tuple_col_type(desc, col);
+	if (!OidIsValid(expected_oid))
+		lwpgerror("Expected %s type OID is not initialized", expected_name);
+	if (typid != expected_oid)
+		lwpgerror("Unexpected type %u for column %d (expected %s)", typid, col, expected_name);
+}
+
+static GSERIALIZED *
+tuple_detoast_geometry(TupleDesc desc, int col, Datum dat)
+{
+	postgis_initialize_cache();
+	tuple_require_type(desc, col, postgis_oid(GEOMETRYOID), "geometry");
+	return (GSERIALIZED *)PG_DETOAST_DATUM(dat);
+}
 
 /* utility funx */
 
@@ -194,7 +272,7 @@ cb_loadTopologyByName(const LWT_BE_DATA *be, const char *name)
 
 	argtypes[0] = CSTRINGOID;
 	sql =
-	    "SELECT id,srid,precision,null::geometry,useslargeids "
+	    "SELECT id,srid,precision,useslargeids "
 	    "FROM topology.topology WHERE name = $1::varchar";
 	if (!plan) /* prepare on first call */
 	{
@@ -280,14 +358,14 @@ cb_loadTopologyByName(const LWT_BE_DATA *be, const char *name)
 		topo->precision = DatumGetFloat8(dat);
 	}
 
-	dat = SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 5, &isnull);
+	dat = SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 4, &isnull);
 	if (!isnull)
 	{
 		topo->usesLargeIDs = DatumGetBool(dat);
 	}
 
-	/* we're dynamically querying geometry type here */
-	topo->geometryOID = TupleDescAttr(SPI_tuptable->tupdesc, 3)->atttypid;
+	validate_topology_relations(name);
+	topology_init_postgis_info(topo);
 
 	POSTGIS_DEBUGF(1,
 		       "cb_loadTopologyByName: topo '%s' has "
@@ -325,6 +403,9 @@ cb_freeTopology(LWT_BE_TOPOLOGY *topo)
 {
 	if (topo->quoted_name != topo->name)
 		pfree((char *)topo->quoted_name);
+	if (topo->quoted_postgis_schema != topo->postgis_schema)
+		pfree((char *)topo->quoted_postgis_schema);
+	pfree(topo->postgis_schema);
 	pfree(topo->name);
 	pfree(topo);
 	return 1;
@@ -382,7 +463,7 @@ addEdgeFields(StringInfo str, int fields, int fullEdgeData)
 
 /* Add edge values in text form, include the parens */
 static void
-addEdgeValues(StringInfo str, const LWT_ISO_EDGE *edge, int fields, int fullEdgeData)
+addEdgeValues(StringInfo str, const LWT_ISO_EDGE *edge, int fields, int fullEdgeData, const char *pgis_schema)
 {
 	char *hexewkb;
 	const char *sep = "";
@@ -435,7 +516,7 @@ addEdgeValues(StringInfo str, const LWT_ISO_EDGE *edge, int fields, int fullEdge
 		if (edge->geom)
 		{
 			hexewkb = lwgeom_to_hexwkb_buffer(lwline_as_lwgeom(edge->geom), WKB_EXTENDED);
-			appendStringInfo(str, "%s'%s'::geometry", sep, hexewkb);
+			appendStringInfo(str, "%s'%s'::%s.geometry", sep, hexewkb, pgis_schema);
 			lwfree(hexewkb);
 		}
 		else
@@ -454,7 +535,7 @@ enum UpdateType
 };
 
 static void
-addEdgeUpdate(StringInfo str, const LWT_ISO_EDGE *edge, int fields, int fullEdgeData, enum UpdateType updType)
+addEdgeUpdate(StringInfo str, const LWT_ISO_EDGE *edge, int fields, int fullEdgeData, enum UpdateType updType, const char *pgis_schema)
 {
 	const char *sep = "";
 	const char *sep1;
@@ -534,13 +615,13 @@ addEdgeUpdate(StringInfo str, const LWT_ISO_EDGE *edge, int fields, int fullEdge
 	{
 		appendStringInfo(str, "%sgeom", sep);
 		hexewkb = lwgeom_to_hexwkb_buffer(lwline_as_lwgeom(edge->geom), WKB_EXTENDED);
-		appendStringInfo(str, "%s'%s'::geometry", op, hexewkb);
+		appendStringInfo(str, "%s'%s'::%s.geometry", op, hexewkb, pgis_schema);
 		lwfree(hexewkb);
 	}
 }
 
 static void
-addNodeUpdate(StringInfo str, const LWT_ISO_NODE *node, int fields, int fullNodeData, enum UpdateType updType)
+addNodeUpdate(StringInfo str, const LWT_ISO_NODE *node, int fields, int fullNodeData, enum UpdateType updType, const char *pgis_schema)
 {
 	const char *sep = "";
 	const char *sep1;
@@ -587,7 +668,7 @@ addNodeUpdate(StringInfo str, const LWT_ISO_NODE *node, int fields, int fullNode
 	{
 		appendStringInfo(str, "%sgeom", sep);
 		hexewkb = lwgeom_to_hexwkb_buffer(lwpoint_as_lwgeom(node->geom), WKB_EXTENDED);
-		appendStringInfo(str, "%s'%s'::geometry", op, hexewkb);
+		appendStringInfo(str, "%s'%s'::%s.geometry", op, hexewkb, pgis_schema);
 		lwfree(hexewkb);
 	}
 }
@@ -632,7 +713,7 @@ addFaceFields(StringInfo str, int fields)
 
 /* Add node values for an insert, in text form */
 static void
-addNodeValues(StringInfo str, const LWT_ISO_NODE *node, int fields)
+addNodeValues(StringInfo str, const LWT_ISO_NODE *node, int fields, const char *pgis_schema)
 {
 	char *hexewkb;
 	const char *sep = "";
@@ -661,12 +742,12 @@ addNodeValues(StringInfo str, const LWT_ISO_NODE *node, int fields)
 		if (node->geom)
 		{
 			hexewkb = lwgeom_to_hexwkb_buffer(lwpoint_as_lwgeom(node->geom), WKB_EXTENDED);
-			appendStringInfo(str, "%s'%s'::geometry", sep, hexewkb);
+			appendStringInfo(str, "%s'%s'::%s.geometry", sep, hexewkb, pgis_schema);
 			lwfree(hexewkb);
 		}
 		else
 		{
-			appendStringInfo(str, "%snull::geometry", sep);
+			appendStringInfo(str, "%snull::%s.geometry", sep, pgis_schema);
 		}
 	}
 
@@ -675,7 +756,7 @@ addNodeValues(StringInfo str, const LWT_ISO_NODE *node, int fields)
 
 /* Add face values for an insert, in text form */
 static void
-addFaceValues(StringInfo str, LWT_ISO_FACE *face, int32_t srid)
+addFaceValues(StringInfo str, LWT_ISO_FACE *face, int32_t srid, const char *pgis_schema)
 {
 	if (face->face_id != -1)
 		appendStringInfo(str, "(%" LWTFMT_ELEMID, face->face_id);
@@ -687,13 +768,13 @@ addFaceValues(StringInfo str, LWT_ISO_FACE *face, int32_t srid)
 		{
 			char *hexbox;
 			hexbox = _box2d_to_hexwkb(face->mbr, srid);
-			appendStringInfo(str, ",ST_Envelope('%s'::geometry))", hexbox);
+			appendStringInfo(str, ",%s.ST_Envelope('%s'::%s.geometry))", pgis_schema, hexbox, pgis_schema);
 			lwfree(hexbox);
 		}
 	}
 	else
 	{
-		appendStringInfoString(str, ",null::geometry)");
+		appendStringInfo(str, ",null::%s.geometry)", pgis_schema);
 	}
 }
 
@@ -873,7 +954,7 @@ fillEdgeFields(LWT_ISO_EDGE *edge, HeapTuple row, TupleDesc rowdesc, int fields)
 		if (!isnull)
 		{
 			{
-				geom = (GSERIALIZED *)PG_DETOAST_DATUM(dat);
+				geom = tuple_detoast_geometry(rowdesc, colno, dat);
 				lwg = lwgeom_from_gserialized(geom);
 				edge->geom = lwgeom_as_lwline(lwgeom_clone_deep(lwg));
 				lwgeom_free(lwg);
@@ -920,7 +1001,7 @@ fillNodeFields(LWT_ISO_NODE *node, HeapTuple row, TupleDesc rowdesc, int fields)
 		dat = SPI_getbinval(row, rowdesc, ++colno, &isnull);
 		if (!isnull)
 		{
-			geom = (GSERIALIZED *)PG_DETOAST_DATUM(dat);
+			geom = tuple_detoast_geometry(rowdesc, colno, dat);
 			lwg = lwgeom_from_gserialized(geom);
 			node->geom = lwgeom_as_lwpoint(lwgeom_clone_deep(lwg));
 			lwgeom_free(lwg);
@@ -956,7 +1037,7 @@ fillFaceFields(LWT_ISO_FACE *face, HeapTuple row, TupleDesc rowdesc, int fields)
 		if (!isnull)
 		{
 			/* NOTE: this is a geometry of which we want to take (and clone) the BBOX */
-			geom = (GSERIALIZED *)PG_DETOAST_DATUM(dat);
+			geom = tuple_detoast_geometry(rowdesc, colno, dat);
 			g = lwgeom_from_gserialized(geom);
 			lwgeom_refresh_bbox(g); /* Ensure we use a fit mbr, see #4941 */
 			box = lwgeom_get_bbox(g);
@@ -989,7 +1070,9 @@ static int
 getNotNullInt32(HeapTuple row, TupleDesc desc, int col, int32 *val)
 {
 	bool isnull;
-	Datum dat = SPI_getbinval(row, desc, col, &isnull);
+	Datum dat;
+	tuple_require_type(desc, col, INT4OID, "integer");
+	dat = SPI_getbinval(row, desc, col, &isnull);
 	if (isnull)
 		return 0;
 	*val = DatumGetInt32(dat);
@@ -1174,7 +1257,7 @@ cb_getEdgeByFace(const LWT_BE_TOPOLOGY *topo, const LWT_ELEMID *ids, uint64_t *n
 		LWGEOM *g = _box2d_to_lwgeom(box, topo->srid);
 		gser = geometry_serialize(g);
 		lwgeom_free(g);
-		appendStringInfo(sql, " AND geom && $2");
+		appendStringInfo(sql, " AND geom OPERATOR(%s.&&) $2", topo->quoted_postgis_schema);
 
 		values[1] = PointerGetDatum(gser);
 		argtypes[1] = topo->geometryOID;
@@ -1485,7 +1568,7 @@ cb_getNodeByFace(const LWT_BE_TOPOLOGY *topo, const LWT_ELEMID *ids, uint64_t *n
 	if (box)
 	{
 		hexbox = _box2d_to_hexwkb(box, topo->srid);
-		appendStringInfo(sql, " AND geom && '%s'::geometry", hexbox);
+		appendStringInfo(sql, " AND geom OPERATOR(%s.&&) '%s'::%s.geometry", topo->quoted_postgis_schema, hexbox, topo->quoted_postgis_schema);
 		lwfree(hexbox);
 	}
 	POSTGIS_DEBUGF(1, "cb_getNodeByFace query: %s", sql->data);
@@ -1552,11 +1635,11 @@ cb_getEdgeWithinDistance2D(const LWT_BE_TOPOLOGY *topo,
 	hexewkb = lwgeom_to_hexwkb_buffer(lwpoint_as_lwgeom(pt), WKB_EXTENDED);
 	if (dist)
 	{
-		appendStringInfo(sql, " WHERE ST_DWithin('%s'::geometry, geom, %g)", hexewkb, dist);
+		appendStringInfo(sql, " WHERE %s.ST_DWithin('%s'::%s.geometry, geom, %g)", topo->quoted_postgis_schema, hexewkb, topo->quoted_postgis_schema, dist);
 	}
 	else
 	{
-		appendStringInfo(sql, " WHERE ST_Within('%s'::geometry, geom)", hexewkb);
+		appendStringInfo(sql, " WHERE %s.ST_Within('%s'::%s.geometry, geom)", topo->quoted_postgis_schema, hexewkb, topo->quoted_postgis_schema);
 	}
 	lwfree(hexewkb);
 	if (elems_requested == -1)
@@ -1661,11 +1744,11 @@ cb_getNodeWithinDistance2D(const LWT_BE_TOPOLOGY *topo,
 	hexewkb = lwgeom_to_hexwkb_buffer(lwpoint_as_lwgeom(pt), WKB_EXTENDED);
 	if (dist)
 	{
-		appendStringInfo(sql, " WHERE ST_DWithin(geom, '%s'::geometry, %g)", hexewkb, dist);
+		appendStringInfo(sql, " WHERE %s.ST_DWithin(geom, '%s'::%s.geometry, %g)", topo->quoted_postgis_schema, hexewkb, topo->quoted_postgis_schema, dist);
 	}
 	else
 	{
-		appendStringInfo(sql, " WHERE ST_Equals(geom, '%s'::geometry)", hexewkb);
+		appendStringInfo(sql, " WHERE %s.ST_Equals(geom, '%s'::%s.geometry)", topo->quoted_postgis_schema, hexewkb, topo->quoted_postgis_schema);
 	}
 	lwfree(hexewkb);
 	if (elems_requested == -1)
@@ -1747,7 +1830,7 @@ cb_insertNodes(const LWT_BE_TOPOLOGY *topo, LWT_ISO_NODE *nodes, uint64_t numele
 		if (i)
 			appendStringInfoString(sql, ",");
 		// TODO: prepare and execute ?
-		addNodeValues(sql, &nodes[i], LWT_COL_NODE_ALL);
+		addNodeValues(sql, &nodes[i], LWT_COL_NODE_ALL, topo->quoted_postgis_schema);
 	}
 	appendStringInfoString(sql, " RETURNING node_id");
 
@@ -1811,7 +1894,7 @@ cb_insertEdges(const LWT_BE_TOPOLOGY *topo, LWT_ISO_EDGE *edges, uint64_t numele
 		if (i)
 			appendStringInfoString(sql, ",");
 		// TODO: prepare and execute ?
-		addEdgeValues(sql, &edges[i], LWT_COL_EDGE_ALL, 1);
+		addEdgeValues(sql, &edges[i], LWT_COL_EDGE_ALL, 1, topo->quoted_postgis_schema);
 		if (edges[i].edge_id == -1)
 			needsEdgeIdReturn = 1;
 	}
@@ -1877,7 +1960,7 @@ cb_insertFaces(const LWT_BE_TOPOLOGY *topo, LWT_ISO_FACE *faces, uint64_t numele
 		if (i)
 			appendStringInfoString(sql, ",");
 		// TODO: prepare and execute ?
-		addFaceValues(sql, &faces[i], topo->srid);
+		addFaceValues(sql, &faces[i], topo->srid, topo->quoted_postgis_schema);
 		if (faces[i].face_id == -1)
 			needsFaceIdReturn = 1;
 	}
@@ -1940,18 +2023,18 @@ cb_updateEdges(const LWT_BE_TOPOLOGY *topo,
 
 	initStringInfo(sql);
 	appendStringInfo(sql, "UPDATE %s.edge_data SET ", topo->quoted_name);
-	addEdgeUpdate(sql, upd_edge, upd_fields, 1, updSet);
+	addEdgeUpdate(sql, upd_edge, upd_fields, 1, updSet, topo->quoted_postgis_schema);
 	if (exc_edge || sel_edge)
 		appendStringInfoString(sql, " WHERE ");
 	if (sel_edge)
 	{
-		addEdgeUpdate(sql, sel_edge, sel_fields, 1, updSel);
+		addEdgeUpdate(sql, sel_edge, sel_fields, 1, updSel, topo->quoted_postgis_schema);
 		if (exc_edge)
 			appendStringInfoString(sql, " AND ");
 	}
 	if (exc_edge)
 	{
-		addEdgeUpdate(sql, exc_edge, exc_fields, 1, updNot);
+		addEdgeUpdate(sql, exc_edge, exc_fields, 1, updNot, topo->quoted_postgis_schema);
 	}
 
 	POSTGIS_DEBUGF(1, "cb_updateEdges query: %s", sql->data);
@@ -1990,18 +2073,18 @@ cb_updateNodes(const LWT_BE_TOPOLOGY *topo,
 
 	initStringInfo(sql);
 	appendStringInfo(sql, "UPDATE %s.node SET ", topo->quoted_name);
-	addNodeUpdate(sql, upd_node, upd_fields, 1, updSet);
+	addNodeUpdate(sql, upd_node, upd_fields, 1, updSet, topo->quoted_postgis_schema);
 	if (exc_node || sel_node)
 		appendStringInfoString(sql, " WHERE ");
 	if (sel_node)
 	{
-		addNodeUpdate(sql, sel_node, sel_fields, 1, updSel);
+		addNodeUpdate(sql, sel_node, sel_fields, 1, updSel, topo->quoted_postgis_schema);
 		if (exc_node)
 			appendStringInfoString(sql, " AND ");
 	}
 	if (exc_node)
 	{
-		addNodeUpdate(sql, exc_node, exc_fields, 1, updNot);
+		addNodeUpdate(sql, exc_node, exc_fields, 1, updNot, topo->quoted_postgis_schema);
 	}
 
 	POSTGIS_DEBUGF(1, "cb_updateNodes: %s", sql->data);
@@ -2057,7 +2140,7 @@ cb_updateNodesById(const LWT_BE_TOPOLOGY *topo, const LWT_ISO_NODE *nodes, uint6
 		const LWT_ISO_NODE *node = &(nodes[i]);
 		if (i)
 			appendStringInfoString(sql, ",");
-		addNodeValues(sql, node, LWT_COL_NODE_NODE_ID | fields);
+		addNodeValues(sql, node, LWT_COL_NODE_NODE_ID | fields, topo->quoted_postgis_schema);
 	}
 	appendStringInfo(sql, " ) UPDATE %s.node n SET ", topo->quoted_name);
 
@@ -2118,7 +2201,7 @@ cb_updateFacesById(const LWT_BE_TOPOLOGY *topo, const LWT_ISO_FACE *faces, uint6
 		if (i)
 			appendStringInfoChar(sql, ',');
 
-		appendStringInfo(sql, "(%" LWTFMT_ELEMID ", ST_Envelope('%s'::geometry))", face->face_id, hexbox);
+		appendStringInfo(sql, "(%" LWTFMT_ELEMID ", %s.ST_Envelope('%s'::%s.geometry))", face->face_id, topo->quoted_postgis_schema, hexbox, topo->quoted_postgis_schema);
 		lwfree(hexbox);
 	}
 	appendStringInfo(sql,
@@ -2172,7 +2255,7 @@ cb_updateEdgesById(const LWT_BE_TOPOLOGY *topo, const LWT_ISO_EDGE *edges, uint6
 		const LWT_ISO_EDGE *edge = &(edges[i]);
 		if (i)
 			appendStringInfoString(sql, ",");
-		addEdgeValues(sql, edge, fields | LWT_COL_EDGE_EDGE_ID, 0);
+		addEdgeValues(sql, edge, fields | LWT_COL_EDGE_EDGE_ID, 0, topo->quoted_postgis_schema);
 	}
 	appendStringInfo(sql, ") UPDATE %s.edge_data e SET ", topo->quoted_name);
 
@@ -2250,7 +2333,7 @@ cb_deleteEdges(const LWT_BE_TOPOLOGY *topo, const LWT_ISO_EDGE *sel_edge, int se
 
 	initStringInfo(sql);
 	appendStringInfo(sql, "DELETE FROM %s.edge_data WHERE ", topo->quoted_name);
-	addEdgeUpdate(sql, sel_edge, sel_fields, 0, updSel);
+	addEdgeUpdate(sql, sel_edge, sel_fields, 0, updSel, topo->quoted_postgis_schema);
 
 	POSTGIS_DEBUGF(1, "cb_deleteEdges: %s", sql->data);
 
@@ -3295,9 +3378,10 @@ cb_getClosestEdge(const LWT_BE_TOPOLOGY *topo, const LWPOINT *pt, uint64_t *nume
 	addEdgeFields(sql, fields, 0);
 	appendStringInfo(sql,
 			 " FROM %s.edge_data"
-			 " ORDER BY geom <-> $1 ASC, edge_id ASC"
+			 " ORDER BY geom OPERATOR(%s.<->) $1 ASC, edge_id ASC"
 			 " LIMIT 1",
-			 topo->quoted_name);
+			 topo->quoted_name,
+			 topo->quoted_postgis_schema);
 
 	POSTGIS_DEBUGF(1, "cb_getClosestEdge query: %s", sql->data);
 
@@ -3353,11 +3437,14 @@ cb_computeFaceMBR(const LWT_BE_TOPOLOGY *topo, LWT_ELEMID face)
 
 	initStringInfo(sql);
 	appendStringInfo(sql,
-			 "SELECT ST_BoundingDiagonal(ST_Collect("
-			 "ST_BoundingDiagonal(geom, true)"
+			 "SELECT %s.ST_BoundingDiagonal(%s.ST_Collect("
+			 "%s.ST_BoundingDiagonal(geom, true)"
 			 "), true) FROM %s.edge_data "
 			 "WHERE left_face != right_face AND "
 			 "( left_face = %" LWTFMT_ELEMID " OR right_face = %" LWTFMT_ELEMID ")",
+			 topo->quoted_postgis_schema,
+			 topo->quoted_postgis_schema,
+			 topo->quoted_postgis_schema,
 			 topo->quoted_name,
 			 face,
 			 face);
@@ -3396,7 +3483,7 @@ cb_computeFaceMBR(const LWT_BE_TOPOLOGY *topo, LWT_ELEMID face)
 		return NULL;
 	}
 
-	geom = (GSERIALIZED *)PG_DETOAST_DATUM(dat);
+	geom = tuple_detoast_geometry(SPI_tuptable->tupdesc, 1, dat);
 	lwg = lwgeom_from_gserialized(geom);
 
 	lwgeom_refresh_bbox(lwg); /* Ensure we use a fit mbr, see #4149 */
@@ -3520,7 +3607,7 @@ cb_getNodeWithinBox2D(const LWT_BE_TOPOLOGY *topo, const GBOX *box, uint64_t *nu
 		addNodeFields(sql, fields);
 	}
 	hexbox = _box2d_to_hexwkb(box, topo->srid);
-	appendStringInfo(sql, " FROM %s.node WHERE geom && '%s'::geometry", topo->quoted_name, hexbox);
+	appendStringInfo(sql, " FROM %s.node WHERE geom OPERATOR(%s.&&) '%s'::%s.geometry", topo->quoted_name, topo->quoted_postgis_schema, hexbox, topo->quoted_postgis_schema);
 	lwfree(hexbox);
 	if (elems_requested == -1)
 	{
@@ -3608,7 +3695,7 @@ cb_getEdgeWithinBox2D(const LWT_BE_TOPOLOGY *topo, const GBOX *box, uint64_t *nu
 	if (box)
 	{
 		hexbox = _box2d_to_hexwkb(box, topo->srid);
-		appendStringInfo(sql, " WHERE geom && '%s'::geometry", hexbox);
+		appendStringInfo(sql, " WHERE geom OPERATOR(%s.&&) '%s'::%s.geometry", topo->quoted_postgis_schema, hexbox, topo->quoted_postgis_schema);
 		lwfree(hexbox);
 	}
 
@@ -3694,7 +3781,7 @@ cb_getFaceWithinBox2D(const LWT_BE_TOPOLOGY *topo, const GBOX *box, uint64_t *nu
 		addFaceFields(sql, fields);
 	}
 	hexbox = _box2d_to_hexwkb(box, topo->srid);
-	appendStringInfo(sql, " FROM %s.face WHERE mbr && '%s'::geometry", topo->quoted_name, hexbox);
+	appendStringInfo(sql, " FROM %s.face WHERE mbr OPERATOR(%s.&&) '%s'::%s.geometry", topo->quoted_name, topo->quoted_postgis_schema, hexbox, topo->quoted_postgis_schema);
 	lwfree(hexbox);
 	if (elems_requested == -1)
 	{
@@ -6114,4 +6201,66 @@ TopoEdgesHaveInteriorIntersection(PG_FUNCTION_ARGS)
 	PG_FREE_IF_COPY(geom2, 1);
 
 	PG_RETURN_BOOL(ret);
+}
+
+/*
+ * Execute a single SQL command as target_userid under
+ * SECURITY_RESTRICTED_OPERATION and an isolated GUC nest level so
+ * user-supplied CHECK constraints, generated column expressions, and index
+ * expressions run with the object owner's privileges and cannot RESET ROLE
+ * or leak session GUC changes.
+ */
+PG_FUNCTION_INFO_V1(_postgis_topology_upgrade_exec_as);
+Datum _postgis_topology_upgrade_exec_as(PG_FUNCTION_ARGS);
+Datum
+_postgis_topology_upgrade_exec_as(PG_FUNCTION_ARGS)
+{
+	Oid target_userid = PG_GETARG_OID(0);
+	char *sql = text_to_cstring(PG_GETARG_TEXT_PP(1));
+	Oid save_userid;
+	int save_sec_context;
+	int save_nestlevel;
+
+	GetUserIdAndSecContext(&save_userid, &save_sec_context);
+	if (save_sec_context & SECURITY_RESTRICTED_OPERATION)
+		ereport(ERROR,
+			(errcode(ERRCODE_INSUFFICIENT_PRIVILEGE),
+			 errmsg("cannot switch security context within a restricted operation")));
+
+	if (target_userid != save_userid)
+	{
+		if (!OidIsValid(target_userid) || !SearchSysCacheExists1(AUTHOID, ObjectIdGetDatum(target_userid)))
+			ereport(ERROR,
+				(errcode(ERRCODE_UNDEFINED_OBJECT),
+				 errmsg("role with OID %u does not exist", target_userid)));
+		if (!has_privs_of_role(save_userid, target_userid))
+			ereport(ERROR,
+				(errcode(ERRCODE_INSUFFICIENT_PRIVILEGE),
+				 errmsg("permission denied to execute as role %u", target_userid)));
+	}
+
+	if (SPI_connect() != SPI_OK_CONNECT)
+		elog(ERROR, "_postgis_topology_upgrade_exec_as: could not connect to SPI manager");
+
+	save_nestlevel = NewGUCNestLevel();
+	if (target_userid != save_userid)
+		SetUserIdAndSecContext(target_userid, save_sec_context | SECURITY_RESTRICTED_OPERATION);
+
+	PG_TRY();
+	{
+		int rc = SPI_execute(sql, false, 0);
+		if (rc < 0)
+			elog(ERROR, "_postgis_topology_upgrade_exec_as: SPI_execute failed (%d)", rc);
+	}
+	PG_FINALLY();
+	{
+		AtEOXact_GUC(false, save_nestlevel);
+		if (target_userid != save_userid)
+			SetUserIdAndSecContext(save_userid, save_sec_context);
+	}
+	PG_END_TRY();
+
+	SPI_finish();
+	pfree(sql);
+	PG_RETURN_VOID();
 }

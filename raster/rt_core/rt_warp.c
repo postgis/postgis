@@ -138,11 +138,8 @@ _rti_warp_arg_destroy(_rti_warp_arg arg)
 	if (arg->dst.srs != NULL)
 		CPLFree(arg->dst.srs);
 
-	if (arg->dst.drv != NULL && arg->dst.destroy_drv)
-	{
-		GDALDeregisterDriver(arg->dst.drv);
+	if (arg->dst.drv && arg->dst.destroy_drv)
 		GDALDestroyDriver(arg->dst.drv);
-	}
 
 	if (arg->src.ds != NULL)
 		GDALClose(arg->src.ds);
@@ -866,10 +863,13 @@ rt_raster_gdal_warp(rt_raster raster,
 		_rti_warp_arg_destroy(arg);
 		return NULL;
 	}
-
 	/* create dst dataset */
 	arg->dst.ds = GDALCreate(arg->dst.drv, "", _dim[0], _dim[1], 0, GDT_Byte, dst_options);
-	if (NULL == arg->dst.ds)
+	/* VRTWarpedDataset GDALCreate re-registers VRT if absent; deregister right
+	 * afterward so subsequent rterror() longjmp paths cannot leave it enabled. */
+	if (arg->dst.destroy_drv)
+		GDALDeregisterDriver(arg->dst.drv);
+	if (!arg->dst.ds)
 	{
 		rterror("rt_raster_gdal_warp: Could not create GDAL VRT dataset");
 		_rti_warp_arg_destroy(arg);

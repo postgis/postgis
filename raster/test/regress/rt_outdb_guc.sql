@@ -138,6 +138,20 @@ SET postgis.enable_outdb_rasters = true;
 SELECT 'vrt_outdb_on', pg_temp.outdb_guc_vrt_result(vrt, source_pixel) FROM outdb_guc_vrt;
 SET postgis.gdal_enabled_drivers = 'GTiff';
 SELECT 'vrt_not_enabled', pg_temp.outdb_guc_vrt_result(vrt, source_pixel) FROM outdb_guc_vrt;
+DO $$
+BEGIN
+	PERFORM ST_Resize(
+		ST_AddBand(ST_MakeEmptyRaster(2, 2, 10, 20, 1, -1, 0.1, 0.1, 0), 1, '8BUI', 1, 0),
+		65536, 1, 'Bilinear'
+	);
+	RAISE EXCEPTION 'expected warp dimension error';
+EXCEPTION WHEN OTHERS THEN
+	IF SQLERRM NOT LIKE '%65535 x 65535%' THEN RAISE; END IF;
+END $$;
+SELECT 'vrt_not_leaked_after_warp_error',
+       NOT EXISTS (SELECT 1 FROM ST_GDALDrivers() WHERE short_name = 'VRT'),
+       pg_temp.outdb_guc_vrt_result(vrt, source_pixel)
+FROM outdb_guc_vrt;
 DROP TABLE outdb_guc_vrt;
 
 RESET ROLE;

@@ -24,18 +24,22 @@
 DO $$
 DECLARE
     postgis_schema name;
+    cur_schema name := pg_catalog.current_schema();
+    old_search_path text := pg_catalog.current_setting('search_path');
 BEGIN
+    PERFORM pg_catalog.set_config('search_path', 'pg_catalog', true);
     SELECT n.nspname INTO postgis_schema
     FROM pg_extension e
     JOIN pg_namespace n ON n.oid = e.extnamespace
     WHERE e.extname = 'postgis';
-    postgis_schema := COALESCE(postgis_schema, current_schema());
+    postgis_schema := COALESCE(postgis_schema, cur_schema);
     IF to_regprocedure(format('%I.estimated_extent(text,text,text)', postgis_schema)) IS NOT NULL THEN
         EXECUTE format('ALTER FUNCTION %I.estimated_extent(text,text,text) SECURITY INVOKER', postgis_schema);
     END IF;
     IF to_regprocedure(format('%I.estimated_extent(text,text)', postgis_schema)) IS NOT NULL THEN
         EXECUTE format('ALTER FUNCTION %I.estimated_extent(text,text) SECURITY INVOKER', postgis_schema);
     END IF;
+    PERFORM pg_catalog.set_config('search_path', old_search_path, true);
 END;
 $$;
 
@@ -284,7 +288,9 @@ DO language plpgsql
 $$
 DECLARE
     n_schema oid;
+    old_search_path text := pg_catalog.current_setting('search_path');
 BEGIN
+    PERFORM pg_catalog.set_config('search_path', 'pg_catalog', true);
     n_schema := COALESCE(
         (SELECT e.extnamespace FROM pg_catalog.pg_extension e
          WHERE e.extname = 'postgis'),
@@ -293,7 +299,7 @@ BEGIN
          JOIN pg_catalog.pg_proc i ON i.oid = t.typinput
          JOIN pg_catalog.pg_language l ON l.oid = i.prolang
          WHERE t.typname = 'geometry' AND t.typtype = 'b' AND l.lanname = 'c'
-         ORDER BY pg_catalog.pg_type_is_visible(t.oid) DESC, t.oid
+         ORDER BY t.oid
          LIMIT 1)
     );
 
@@ -321,6 +327,7 @@ BEGIN
             RAISE WARNING 'Could not update oprcanhash/oprcanmerge on geometry = operator: %. Re-run SELECT postgis_extensions_upgrade(); (or the PostGIS upgrade script) as a superuser to apply this fix.', SQLERRM;
         END;
     END IF;
+    PERFORM pg_catalog.set_config('search_path', old_search_path, true);
 END;
 $$;
 
@@ -332,7 +339,7 @@ IF _postgis_scripts_pgsql_version()::integer >= 96 THEN
 -- mark ST_Union agg as parallel safe if it is not already
         BEGIN
             UPDATE pg_catalog.pg_proc SET proparallel = 's'
-            WHERE oid = 'st_union(geometry)'::regprocedure AND proparallel = 'u';
+            WHERE oid = 'st_union(geometry)'::pg_catalog.regprocedure::pg_catalog.oid AND proparallel = 'u';
         EXCEPTION WHEN OTHERS THEN
             RAISE DEBUG 'Could not update st_union(geometry): %', SQLERRM;
         END;
@@ -352,7 +359,9 @@ DECLARE
     n_proc_oid oid;
     v_temp_opclass text;
     n_brin_indexes bigint;
+    old_search_path text := pg_catalog.current_setting('search_path');
 BEGIN
+    PERFORM pg_catalog.set_config('search_path', 'pg_catalog', true);
     SELECT n.oid, n.nspname
     INTO n_schema_oid, v_schema_name
     FROM pg_catalog.pg_namespace n
@@ -364,7 +373,7 @@ BEGIN
          JOIN pg_catalog.pg_proc i ON i.oid = t.typinput
          JOIN pg_catalog.pg_language l ON l.oid = i.prolang
          WHERE t.typname = 'geometry' AND t.typtype = 'b' AND l.lanname = 'c'
-         ORDER BY pg_catalog.pg_type_is_visible(t.oid) DESC, t.oid
+         ORDER BY t.oid
          LIMIT 1)
     );
 
@@ -494,5 +503,6 @@ BEGIN
             END;
         END IF;
     END LOOP;
+    PERFORM pg_catalog.set_config('search_path', old_search_path, true);
 END;
 $$;
