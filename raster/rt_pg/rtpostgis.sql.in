@@ -11549,8 +11549,9 @@ CREATE OR REPLACE FUNCTION st_makeemptycoverage(tilewidth int, tileheight int, w
 -------------------------------------------------------------------
 
 -- Availability: 2.2.0
+-- Changed: 3.8.0 returns raster instead of geometry
 CREATE OR REPLACE FUNCTION postgis_noop(raster)
-	RETURNS geometry
+	RETURNS raster
 	AS 'MODULE_PATHNAME', 'RASTER_noop'
 	LANGUAGE 'c' STABLE STRICT;
 

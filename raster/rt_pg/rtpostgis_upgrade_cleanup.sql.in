@@ -585,3 +585,16 @@ SELECT _postgis_drop_function_by_signature('st_bandmetadata(raster, int)', '2.5.
 
 -- removed 3.6.0, but was broken in prior versions
 SELECT _postgis_drop_function_by_signature('st_approxquantile(raster, double precision)', 'xxx');
+
+-- 3.8.0 postgis_noop(raster) return type fixed from geometry to raster
+DO $postgis_upgrade$
+BEGIN
+	IF EXISTS (
+		SELECT 1 FROM pg_catalog.pg_proc
+		WHERE oid = pg_catalog.to_regprocedure('postgis_noop(raster)')
+		  AND prorettype IS DISTINCT FROM pg_catalog.to_regtype('raster')
+	) THEN
+		PERFORM _postgis_drop_function_by_signature('postgis_noop(raster)', '3.8.0');
+	END IF;
+END
+$postgis_upgrade$;

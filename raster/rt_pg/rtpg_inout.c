@@ -237,10 +237,11 @@ RASTER_noop(PG_FUNCTION_ARGS)
 		PG_RETURN_NULL();
 	}
 	result = rt_raster_serialize(raster);
-	rt_raster_destroy(raster);
-	if (result == NULL)
+	rt_raster_destroy_with_bands(raster);
+	PG_FREE_IF_COPY(pgraster, 0);
+	if (!result)
 		PG_RETURN_NULL();
 
-	SET_VARSIZE(result, raster->size);
+	SET_VARSIZE(result, result->size);
 	PG_RETURN_POINTER(result);
 }
