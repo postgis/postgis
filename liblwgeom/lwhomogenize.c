@@ -80,6 +80,7 @@ lwcollection_build_buffer(const LWCOLLECTION *col, HomogenizeBuffer *buffer)
 	if (!col || lwcollection_is_empty(col))
 		return;
 
+	lwgeom_check_stack();
 	for (i = 0; i < col->ngeoms; i++)
 	{
 		LWGEOM *geom = col->geoms[i];

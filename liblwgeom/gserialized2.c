@@ -384,7 +384,11 @@ gserialized2_pointarray_payload_size(uint32_t npoints, lwflags_t lwflags, size_t
 }
 
 static int
-gserialized2_validate_geometry_buffer(uint8_t *data_ptr, uint8_t *data_end, lwflags_t lwflags, size_t *size)
+gserialized2_validate_geometry_buffer_depth(uint8_t *data_ptr,
+					    uint8_t *data_end,
+					    lwflags_t lwflags,
+					    size_t *size,
+					    uint32_t depth)
 {
 	uint32_t type, count;
 	size_t consumed = 0;
@@ -471,11 +475,12 @@ gserialized2_validate_geometry_buffer(uint8_t *data_ptr, uint8_t *data_end, lwfl
 	case POLYHEDRALSURFACETYPE:
 	case TINTYPE:
 	case COLLECTIONTYPE: {
-		uint32_t i;
 		uint8_t *subgeom_ptr = data_ptr + 2 * sizeof(uint32_t);
 		lwflags_t subflags = lwflags;
+		if (lwgeom_check_gserialized_depth(depth) == LW_FAILURE)
+			return LW_FAILURE;
 		FLAGS_SET_BBOX(subflags, 0);
-		for (i = 0; i < count; i++)
+		for (uint32_t i = 0; i < count; i++)
 		{
 			size_t subsize = 0;
 			uint32_t subtype =
@@ -487,8 +492,8 @@ gserialized2_validate_geometry_buffer(uint8_t *data_ptr, uint8_t *data_end, lwfl
 					lwtype_name(type));
 				return LW_FAILURE;
 			}
-			if (gserialized2_validate_geometry_buffer(subgeom_ptr, data_end, subflags, &subsize) ==
-			    LW_FAILURE)
+			if (gserialized2_validate_geometry_buffer_depth(
+				subgeom_ptr, data_end, subflags, &subsize, depth + 1) == LW_FAILURE)
 				return LW_FAILURE;
 			if (subsize == 0)
 			{
@@ -560,8 +565,13 @@ gserialized2_validate_geometry_buffer(uint8_t *data_ptr, uint8_t *data_end, lwfl
 	return LW_SUCCESS;
 }
 
-static size_t gserialized2_is_empty_recurse(const uint8_t *p, int *isempty);
-static size_t gserialized2_is_empty_recurse(const uint8_t *p, int *isempty)
+static int
+gserialized2_validate_geometry_buffer(uint8_t *data_ptr, uint8_t *data_end, lwflags_t lwflags, size_t *size)
+{ return gserialized2_validate_geometry_buffer_depth(data_ptr, data_end, lwflags, size, 0); }
+
+static size_t gserialized2_is_empty_recurse(const uint8_t *p, int *isempty, uint32_t depth);
+static size_t
+gserialized2_is_empty_recurse(const uint8_t *p, int *isempty, uint32_t depth)
 {
 	uint32_t type = 0, num = 0;
 
@@ -575,9 +585,17 @@ static size_t gserialized2_is_empty_recurse(const uint8_t *p, int *isempty)
 	{
 		/* Recurse into collections */
 		size_t lz = 8;
+		if (lwgeom_check_gserialized_depth(depth) == LW_FAILURE)
+		{
+			*isempty = LW_TRUE;
+			return 0;
+		}
 		for ( uint32_t i = 0; i < num; i++ )
 		{
-			lz += gserialized2_is_empty_recurse(p+lz, isempty);
+			size_t sub = gserialized2_is_empty_recurse(p + lz, isempty, depth + 1);
+			if (!sub)
+				return 0;
+			lz += sub;
 			if (!*isempty)
 				return lz;
 		}
@@ -639,7 +657,7 @@ int gserialized2_is_empty(const GSERIALIZED *g)
 	}
 	if (gserialized2_validate_geometry_buffer(p, end, gserialized2_get_lwflags(g), NULL) == LW_FAILURE)
 		return LW_TRUE;
-	gserialized2_is_empty_recurse(p, &isempty);
+	gserialized2_is_empty_recurse(p, &isempty, 0);
 	return isempty;
 }
 
@@ -1884,6 +1902,15 @@ GSERIALIZED* gserialized2_from_lwgeom(LWGEOM *geom, size_t *size)
 	assert(geom);
 
 	/*
+	 * Serialization, and everything that later reads the result back, walks
+	 * one stack frame per nesting level. Collections can also be built
+	 * without going through lwcollection_add_lwgeom(), so catch over-deep
+	 * nesting here rather than let a reader overflow its stack.
+	 */
+	if (lwgeom_check_serialize_depth(geom) == LW_FAILURE)
+		return NULL;
+
+	/*
 	** See if we need a bounding box, add one if we don't have one.
 	*/
 	if (!geom->bbox && lwgeom_needs_bbox(geom))
@@ -1942,7 +1969,8 @@ GSERIALIZED* gserialized2_from_lwgeom(LWGEOM *geom, size_t *size)
 * De-serialize GSERIALIZED into an LWGEOM.
 */
 
-static LWGEOM *lwgeom_from_gserialized2_buffer(uint8_t *data_ptr, lwflags_t lwflags, size_t *size, int32_t srid);
+static LWGEOM *
+lwgeom_from_gserialized2_buffer(uint8_t *data_ptr, lwflags_t lwflags, size_t *size, int32_t srid, uint32_t depth);
 
 static LWPOINT *
 lwpoint_from_gserialized2_buffer(uint8_t *data_ptr, lwflags_t lwflags, size_t *size, int32_t srid)
@@ -2156,15 +2184,17 @@ lwcircstring_from_gserialized2_buffer(uint8_t *data_ptr, lwflags_t lwflags, size
  *         or NULL on error (e.g., invalid subtype).
  */
 static LWCOLLECTION *
-lwcollection_from_gserialized2_buffer(uint8_t *data_ptr, lwflags_t lwflags, size_t *size, int32_t srid)
+lwcollection_from_gserialized2_buffer(uint8_t *data_ptr, lwflags_t lwflags, size_t *size, int32_t srid, uint32_t depth)
 {
 	uint32_t type;
 	uint8_t *start_ptr = data_ptr;
 	LWCOLLECTION *collection;
 	uint32_t ngeoms = 0;
-	uint32_t i = 0;
 
 	assert(data_ptr);
+
+	if (lwgeom_check_gserialized_depth(depth) == LW_FAILURE)
+		return NULL;
 
 	type = gserialized2_get_uint32_t(data_ptr);
 	data_ptr += 4; /* Skip past the type. */
@@ -2193,18 +2223,23 @@ lwcollection_from_gserialized2_buffer(uint8_t *data_ptr, lwflags_t lwflags, size
 	/* Sub-geometries are never de-serialized with boxes (#1254) */
 	FLAGS_SET_BBOX(lwflags, 0);
 
-	for (i = 0; i < ngeoms; i++)
+	for (uint32_t i = 0; i < ngeoms; i++)
 	{
 		uint32_t subtype = gserialized2_get_uint32_t(data_ptr);
 		size_t subsize = 0;
+		LWGEOM *subgeom = NULL;
 
 		if (!lwcollection_allows_subtype(type, subtype))
-		{
 			lwerror("Invalid subtype (%s) for collection type (%s)", lwtype_name(subtype), lwtype_name(type));
-			lwfree(collection);
+		else
+			subgeom = lwgeom_from_gserialized2_buffer(data_ptr, lwflags, &subsize, srid, depth + 1);
+		if (!subgeom)
+		{
+			collection->ngeoms = i;
+			lwcollection_free(collection);
 			return NULL;
 		}
-		collection->geoms[i] = lwgeom_from_gserialized2_buffer(data_ptr, lwflags, &subsize, srid);
+		collection->geoms[i] = subgeom;
 		data_ptr += subsize;
 	}
 
@@ -2417,7 +2452,7 @@ lwnurbscurve_from_gserialized2_buffer(uint8_t *data_ptr, lwflags_t lwflags, size
  *         is unknown or deserialization fails.
  */
 LWGEOM *
-lwgeom_from_gserialized2_buffer(uint8_t *data_ptr, lwflags_t lwflags, size_t *g_size, int32_t srid)
+lwgeom_from_gserialized2_buffer(uint8_t *data_ptr, lwflags_t lwflags, size_t *g_size, int32_t srid, uint32_t depth)
 {
 	uint32_t type;
 
@@ -2450,7 +2485,7 @@ lwgeom_from_gserialized2_buffer(uint8_t *data_ptr, lwflags_t lwflags, size_t *g_
 	case POLYHEDRALSURFACETYPE:
 	case TINTYPE:
 	case COLLECTIONTYPE:
-		return (LWGEOM *)lwcollection_from_gserialized2_buffer(data_ptr, lwflags, g_size, srid);
+		return (LWGEOM *)lwcollection_from_gserialized2_buffer(data_ptr, lwflags, g_size, srid, depth);
 	case NURBSCURVETYPE:
 		return (LWGEOM *)lwnurbscurve_from_gserialized2_buffer(data_ptr, lwflags, g_size, srid);
 	default:
@@ -2486,7 +2521,7 @@ LWGEOM* lwgeom_from_gserialized2(const GSERIALIZED *g)
 
 	LWDEBUGF(4, "Got type %d (%s), srid=%d", lwtype, lwtype_name(lwtype), srid);
 
-	lwgeom = lwgeom_from_gserialized2_buffer(data_ptr, lwflags, &size, srid);
+	lwgeom = lwgeom_from_gserialized2_buffer(data_ptr, lwflags, &size, srid, 0);
 
 	if (!lwgeom)
 	{
