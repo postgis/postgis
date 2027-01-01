@@ -480,6 +480,7 @@ pg_install_lwgeom_handlers(void)
 	lwgeom_set_handlers(NULL, NULL, NULL, pg_error, pg_notice);
 	*/
 	lwgeom_set_debuglogger(pg_debug);
+	lwgeom_register_stack_check_callback(check_stack_depth);
 }
 
 /**

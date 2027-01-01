@@ -200,6 +200,16 @@ Returns the simplest representation of a geometry collection.
             non-empty polygons. It does not repair invalid polygons. To merge
             overlapping areas use <xref linkend="ST_Union"/>.</para>
 
+            <note><para>New collections are capped at 200 nesting levels.
+            Reading stored <code>GSERIALIZED</code> values is bounded by
+            PostgreSQL's <code>max_stack_depth</code> (standalone
+            <code>liblwgeom</code> falls back to 1000 levels), so legacy rows
+            can be flattened with
+            <code>UPDATE my_table SET geom = ST_CollectionHomogenize(geom);</code>.
+            If a row hits <code>stack depth limit exceeded</code>, temporarily
+            raise <code>max_stack_depth</code> within the OS stack limit before
+            flattening it.</para></note>
+
             <para role="changed" conformance="3.8.0">Changed: 3.8.0 checks
             polygon groups before returning a MultiPolygon. Earlier versions
             could return an invalid MultiPolygon.</para>

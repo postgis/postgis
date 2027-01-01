@@ -3101,6 +3101,7 @@ lwcollection_calculate_gbox_geodetic(const LWCOLLECTION *coll, GBOX *gbox)
 	int result = LW_FAILURE;
 	int first = LW_TRUE;
 	assert(coll);
+	lwgeom_check_stack();
 	if (coll->ngeoms == 0)
 		return LW_FAILURE;
 

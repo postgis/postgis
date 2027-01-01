@@ -282,6 +282,13 @@ assert_point4d_equal(POINT4D o, POINT4D e, double eps, const char *file, int lin
 void do_fn_test(LWGEOM* (*transfn)(LWGEOM*), char *input_wkt, char *expected_wkt);
 LWGEOM *lwgeom_from_text(const char *str);
 
+GSERIALIZED *cu_make_nested_gserialized(uint8_t gflags, size_t depth);
+void cu_test_gserialized_depth(uint8_t gflags,
+			       LWGEOM *(*decode)(const GSERIALIZED *),
+			       GSERIALIZED *(*encode)(LWGEOM *, size_t *),
+			       int (*is_empty)(const GSERIALIZED *),
+			       void (*assert_rejected)(GSERIALIZED *));
+
 #include "cu_analyzer.h"
 
 #endif /* _CU_TESTER_H */

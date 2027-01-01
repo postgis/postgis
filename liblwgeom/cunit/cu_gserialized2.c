@@ -868,6 +868,31 @@ test_gserialized2_bbox_empty_collections(void)
 	}
 }
 
+static void
+test_gserialized2_max_nesting_depth(void)
+{
+	GSERIALIZED *g;
+	uint8_t *payload;
+	size_t sz = 0;
+	int isempty = LW_TRUE;
+
+	cu_test_gserialized_depth(G2FLAG_VER_0,
+				  lwgeom_from_gserialized2,
+				  gserialized2_from_lwgeom,
+				  gserialized2_is_empty,
+				  assert_gserialized2_malformed_rejected);
+
+	g = cu_make_nested_gserialized(G2FLAG_VER_0, LW_GSERIALIZED_MAX_DEPTH + 1);
+	payload = gserialized2_test_payload_p(g);
+	cu_error_msg_reset();
+	CU_ASSERT_PTR_NULL(lwgeom_from_gserialized2_buffer(payload, 0, &sz, SRID_UNKNOWN, 0));
+	CU_ASSERT_PTR_NOT_NULL(strstr(cu_error_msg, "nested more than 1000 levels deep"));
+	cu_error_msg_reset();
+	CU_ASSERT_EQUAL(gserialized2_is_empty_recurse(payload, &isempty, 0), 0);
+	CU_ASSERT_PTR_NOT_NULL(strstr(cu_error_msg, "nested more than 1000 levels deep"));
+	lwfree(g);
+}
+
 /*
 ** Used by test harness to register the tests in this file.
 */
@@ -897,4 +922,5 @@ gserialized2_suite_setup(void)
 	PG_ADD_TEST(suite, test_gserialized2_malformed_short_allocation);
 	PG_ADD_TEST(suite, test_gserialized2_wkb_roundtrip_float_rounded_box);
 	PG_ADD_TEST(suite, test_gserialized2_bbox_empty_collections);
+	PG_ADD_TEST(suite, test_gserialized2_max_nesting_depth);
 }

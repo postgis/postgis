@@ -1180,6 +1180,11 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Security *
 
+ - GT-1756, [liblwgeom] Enforce nesting depth limits in GSERIALIZED v1 and v2
+          readers using PostgreSQL check_stack_depth() (with a 1000-level
+          standalone fallback) while keeping the 200-level serialization cap,
+          so legacy rows can be flattened with ST_CollectionHomogenize()
+          (reported by Wujun Wang; fixed by Darafei Praliaskouski)
  - GT-1755, [raster] Close the output GDAL dataset before the source MEM dataset
           in rt_raster_to_gdal() to prevent a use-after-free crash in
           ST_AsGDALRaster(..., 'VRT') (Midhush Karthic / Microsoft,
