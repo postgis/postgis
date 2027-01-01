@@ -428,6 +428,12 @@ test_raster_to_gdal(void)
 	if (gdal)
 		CPLFree(gdal);
 
+	gdal = rt_raster_to_gdal(raster, srs, "VRT", NULL, &gdalSize);
+	CU_ASSERT_PTR_NOT_NULL(gdal);
+	CU_ASSERT(gdalSize > 0);
+	if (gdal)
+		CPLFree(gdal);
+
 	gdal = rt_raster_to_gdal(raster, srs, "PCIDSK", NULL, &gdalSize);
 	CU_ASSERT(gdal == NULL);
 

@@ -2,7 +2,7 @@ WITH foo AS (
 	SELECT postgis_raster_lib_version()
 )
 SELECT NULL FROM foo;
-SET postgis.gdal_enabled_drivers = 'GTiff PNG JPEG';
+SET postgis.gdal_enabled_drivers = 'GTiff PNG JPEG VRT';
 SELECT CASE
 	WHEN length(
 		ST_AsGDALRaster(
@@ -233,6 +233,16 @@ SELECT CASE
 			),
 			'JPEG',
 			ARRAY['QUALITY=90','PROGRESSIVE=ON']
+		)
+	) > 0
+		THEN 1
+	ELSE 0
+END;
+SELECT CASE
+	WHEN length(
+		ST_AsGDALRaster(
+			ST_AddBand(ST_MakeEmptyRaster(200, 200, 10, 10, 2, 2, 0, 0), 1, '8BUI', 1, 0),
+			'VRT'
 		)
 	) > 0
 		THEN 1
