@@ -3,7 +3,7 @@ SELECT * FROM topology.layer;
 
 DO $preflight_coverage_after_upgrade$
 DECLARE
-	expected_cases integer := 13;
+	expected_cases integer := 14;
 BEGIN
 	IF pg_catalog.current_setting('wal_level') = 'logical'
 		AND pg_catalog.has_database_privilege(current_user, pg_catalog.current_database(), 'CREATE') THEN
@@ -76,10 +76,27 @@ BEGIN
   IF pg_catalog.to_regclass('upgrade_test.domain_generated_carrier') IS NOT NULL THEN
     IF NOT EXISTS (
       SELECT 1 FROM upgrade_test.domain_generated_carrier
-      WHERE source::text = '{{2,3}}' AND val::text = '{{2,3}}'
+      WHERE source = '{{2,3}}'::bigint[][]
+        AND val = '{{2,3}}'::bigint[][]
+        AND pg_catalog.substring(pg_catalog.array_send(val), 9, 4) = E'\\x00000014'::bytea
     ) THEN
       RAISE EXCEPTION 'topology upgrade did not refresh a stored generated domain column';
     END IF;
+  END IF;
+  IF pg_catalog.to_regclass('upgrade_test.domain_generated_part') IS NOT NULL THEN
+    CREATE TABLE upgrade_test.domain_generated_part_p1
+      PARTITION OF upgrade_test.domain_generated_part FOR VALUES FROM (1) TO (100);
+    INSERT INTO upgrade_test.domain_generated_part (source)
+    VALUES ('{{2,3}}'::topology.topoelementarray);
+    IF NOT EXISTS (
+      SELECT 1 FROM upgrade_test.domain_generated_part
+      WHERE source = '{{2,3}}'::bigint[][]
+        AND val = '{{2,3}}'::bigint[][]
+        AND pg_catalog.substring(pg_catalog.array_send(val), 9, 4) = E'\\x00000014'::bytea
+    ) THEN
+      RAISE EXCEPTION 'topology upgrade corrupted partitioned stored generated domain column';
+    END IF;
+    DROP TABLE upgrade_test.domain_generated_part_p1;
   END IF;
 	IF (SELECT pg_catalog.count(*) FROM upgrade_test.topogeometry_upgrade_audit) <> 0 THEN
 		RAISE EXCEPTION 'application audit trigger fired during TopoGeometry migration';
@@ -1266,3 +1283,25 @@ SELECT EXISTS (
 \if :has_mv_ts
 DROP TABLESPACE upgrade_test_mv_ts;
 \endif
+
+DO $unpriv_exec_check$
+BEGIN
+	IF pg_catalog.to_regprocedure('topology._postgis_topology_upgrade_exec_as(oid, text)') IS NOT NULL THEN
+		RAISE EXCEPTION 'topology._postgis_topology_upgrade_exec_as was not dropped after upgrade';
+	END IF;
+	IF COALESCE(pg_catalog.current_setting('postgis.unpriv_leak_test', true), '') <> '' THEN
+		RAISE EXCEPTION 'Session GUC mutated inside restricted upgrade execution leaked';
+	END IF;
+	IF (SELECT pg_catalog.count(*) FROM upgrade_test_unpriv.exec_log) = 0 THEN
+		RAISE EXCEPTION 'Expected unprivileged CHECK callbacks to execute during TopoGeometry upgrade';
+	END IF;
+	IF EXISTS (
+		SELECT 1 FROM upgrade_test_unpriv.exec_log
+		WHERE ran_as <> 'upgrade_test_unpriv_owner' OR is_super
+	) THEN
+		RAISE EXCEPTION 'User CHECK callback ran with unexpected privileges during topology upgrade';
+	END IF;
+END
+$unpriv_exec_check$;
+DROP SCHEMA upgrade_test_unpriv CASCADE;
+DROP ROLE upgrade_test_unpriv_owner;

@@ -186,8 +186,8 @@ lwline_from_lwgeom_array(int32_t srid, uint32_t ngeoms, LWGEOM **geoms)
 
 		if (g->type == POINTTYPE)
 		{
-			lwpoint_getPoint4d_p((LWPOINT *)g, &pt);
-			ptarray_append_point(pa, &pt, LW_TRUE);
+			if (lwpoint_getPoint4d_p((LWPOINT *)g, &pt))
+				ptarray_append_point(pa, &pt, LW_TRUE);
 		}
 		else if (g->type == LINETYPE)
 		{
@@ -273,11 +273,8 @@ lwline_from_ptarray(int32_t srid, uint32_t npoints, LWPOINT **points)
 
 	for (i = 0; i < npoints; i++)
 	{
-		if (!lwpoint_is_empty(points[i]))
-		{
-			lwpoint_getPoint4d_p(points[i], &pt);
+		if (lwpoint_getPoint4d_p(points[i], &pt))
 			ptarray_append_point(pa, &pt, LW_TRUE);
-		}
 	}
 
 	if (pa->npoints > 0)

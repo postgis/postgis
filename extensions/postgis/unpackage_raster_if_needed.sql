@@ -3,8 +3,8 @@ BEGIN
 	IF EXISTS (
 		select t.typname from pg_catalog.pg_depend d, pg_catalog.pg_extension e, pg_catalog.pg_type t where
 		e.extname = 'postgis' and d.refclassid =
-		'pg_catalog.pg_extension'::pg_catalog.regclass and d.refobjid = e.oid
-		and d.classid = 'pg_catalog.pg_type'::pg_catalog.regclass and d.objid = t.oid
+		'pg_catalog.pg_extension'::pg_catalog.regclass::pg_catalog.oid and d.refobjid = e.oid
+		and d.classid = 'pg_catalog.pg_type'::pg_catalog.regclass::pg_catalog.oid and d.objid = t.oid
 		and t.typname = 'raster'
 	) THEN
 

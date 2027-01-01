@@ -217,6 +217,24 @@ while(<INPUT>)
     }
 
     #
+    # Preserve DO $POSTGIS_TYPE_CHECK$ blocks automatically so upgrades enforce
+    # the same canonical PostGIS type checks as fresh installs.
+    #
+    if ( /^DO \$POSTGIS_TYPE_CHECK\$\s*$/ )
+    {
+        print;
+        while ( !/\$POSTGIS_TYPE_CHECK\$.*;\s*$/ )
+        {
+            $_ = <INPUT>;
+            die "ERROR: unterminated POSTGIS_TYPE_CHECK block\n"
+              if !defined;
+            print;
+        }
+        $comment = '';
+        next;
+    }
+
+    #
     # Allow through deprecations from postgis_drop.sql
     #
     print if (/^drop function /i);
@@ -501,7 +519,7 @@ BEGIN
 
         SELECT proargnames
         FROM pg_catalog.pg_proc
-        WHERE oid = '$name($argtypes)'::regprocedure
+        WHERE oid = '$name($argtypes)'::pg_catalog.regprocedure::pg_catalog.oid
         INTO argnames;
 
 EOF
@@ -791,7 +809,7 @@ BEGIN
         WHERE
             o.oprleft = tl.oid AND
             o.oprright = tr.oid AND
-            o.oprcode != 0 AND
+            o.oprcode::pg_catalog.oid <> 0::pg_catalog.oid AND
             o.oprname = '$opname' AND
             tl.typname = '$opleft' AND
             tr.typname = '$opright'
@@ -1092,7 +1110,7 @@ BEGIN
             version_from_isdev := %L :: BOOLEAN;
             RETURN;
         END
-        $postgis_upgrade_info$ LANGUAGE 'plpgsql' IMMUTABLE;
+        $postgis_upgrade_info$ LANGUAGE 'plpgsql' IMMUTABLE SET search_path = pg_catalog;
         $func_code$,
         postgis_upgrade_info.scripts_upgraded,
         postgis_upgrade_info.scripts_installed,

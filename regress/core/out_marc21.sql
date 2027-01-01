@@ -891,3 +891,6 @@ SELECT 'null_01',
 
 DROP TABLE asmarc21_rt;
 
+-- Reject non-finite and out-of-range coordinates instead of underflowing buffer.
+SELECT 'nan_comma_overflow', ST_AsMARC21(ST_SetSRID(ST_MakePoint('NaN', 'NaN'), 4326), 'dddmm,' || repeat('m', 21));
+SELECT 'out_of_range', ST_AsMARC21('SRID=4326;POINT(400 0)'::geometry);

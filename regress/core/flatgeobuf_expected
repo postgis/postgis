@@ -57,3 +57,6 @@ FG3|t
 FG4|2020-01-02
 FG5|03:04:05
 FG6|2020-01-02 03:04:05
+fgb_window_ok|2
+ERROR:  flatgeobuf_agg_transfn: all rows must share the same column layout
+fgb_indexed_window_eq|t

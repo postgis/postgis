@@ -167,7 +167,8 @@ TESTS += \
 	$(top_srcdir)/regress/core/nurbs_eval \
 	$(top_srcdir)/regress/core/nurbs_wkt \
 	$(top_srcdir)/regress/core/nurbs_wkb \
-	$(top_srcdir)/regress/core/nurbs_bbox
+	$(top_srcdir)/regress/core/nurbs_bbox \
+	$(top_srcdir)/regress/core/security_search_path
 
 # Slow slow tests
 TESTS_SLOW = \

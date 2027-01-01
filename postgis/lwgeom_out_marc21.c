@@ -229,22 +229,31 @@ static int is_format_valid(const char* format){
 }
 
 static int corner_to_subfield_sb(stringbuffer_t *sb, double decimal_degrees, const char*format, char subfield) {
-
-	char cardinal_direction;
-	char decimal_separator;
-
-	int degrees = (int) decimal_degrees;
-	double minutes = fabs((decimal_degrees-degrees)*60);
-	double seconds = fabs((minutes-(int)minutes) *60);
-
+	char cardinal_direction = '\0';
+	char decimal_separator = '.';
+	int degrees;
+	double minutes;
+	double seconds;
 	int has_cardinal_direction = 0;
 	int num_decimals = 0;
-	char* res = palloc(sizeof(char)*strlen(format)+2);
+	char* res;
+	size_t buffer_size;
+
+	if (!isfinite(decimal_degrees) || fabs(decimal_degrees) > 360.0)
+	{
+		lwpgerror("MARC21 coordinate out of range: %g", decimal_degrees);
+		return LW_FAILURE;
+	}
+
+	degrees = (int) decimal_degrees;
+	minutes = fabs((decimal_degrees-degrees)*60);
+	seconds = fabs((minutes-(int)minutes) *60);
+	res = palloc(sizeof(char)*strlen(format)+2);
 
 	/* size of the buffer for the output snprintf calls.
 	 * the output strings must have the same length as the format.
 	 * +1 to make room for the null character '\0' */
-	size_t buffer_size = strlen(format)+1;
+	buffer_size = strlen(format)+1;
 
 	/* +1 one digit to the buffer size in case of negative
 	 * numbers to account for the "-" sign */
@@ -359,10 +368,11 @@ static int corner_to_subfield_sb(stringbuffer_t *sb, double decimal_degrees, con
 	}
 
 
-	if(decimal_separator==','){
-
-		res[strlen(res)-num_decimals-1] = ',';
-
+	if (decimal_separator == ',')
+	{
+		char *dot = strchr(res, '.');
+		if (dot)
+			*dot = ',';
 	}
 
 	if(has_cardinal_direction){

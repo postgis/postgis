@@ -1362,3 +1362,6 @@ DO $$ BEGIN
   END LOOP;
   PERFORM ST_GeomFromGML('<gml:Point><gml:coordinates>1,2</gml:coordinates></gml:Point>');
 END $$;
+
+-- Default-namespace XLink with a long href must not overflow via NULL prefix.
+SELECT 'default_ns_xlink', ST_GeomFromGML('<Point xmlns="http://www.opengis.net/gml" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="#' || repeat('A', 9005) || '"/>');
