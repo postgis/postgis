@@ -1652,7 +1652,15 @@ rtpg_transform_geom(GSERIALIZED *gser, int32_t target_srid)
 
 	{
 		bool isnull = false;
-		Datum d = SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 1, &isnull);
+		Datum d;
+		postgis_initialize_cache();
+		if (SPI_gettypeid(SPI_tuptable->tupdesc, 1) != postgis_oid(GEOMETRYOID))
+		{
+			SPI_freetuptable(SPI_tuptable);
+			SPI_finish();
+			elog(ERROR, "rtpg_transform_geom: Expected geometry result");
+		}
+		d = SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 1, &isnull);
 		if (!isnull)
 		{
 			MemoryContext old_ctx = MemoryContextSwitchTo(caller_ctx);

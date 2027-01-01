@@ -395,6 +395,7 @@ Datum RASTER_summaryStatsCoverage(PG_FUNCTION_ARGS)
 	double cQ = 0;
 	rt_bandstats stats = NULL;
 	rt_bandstats rtn = NULL;
+	Oid raster_type_oid;
 
 	Datum values[VALUES_LENGTH];
 	bool nulls[VALUES_LENGTH];
@@ -476,10 +477,26 @@ Datum RASTER_summaryStatsCoverage(PG_FUNCTION_ARGS)
 	);
 	pfree(sql);
 
+	postgis_initialize_cache();
+	raster_type_oid = postgis_oid(RASTEROID);
+
 	/* process resultset */
 	SPI_cursor_fetch(portal, TRUE, 1);
 	while (SPI_processed == 1 && SPI_tuptable != NULL) {
 		tupdesc = SPI_tuptable->tupdesc;
+		if (!OidIsValid(raster_type_oid) || getBaseType(SPI_gettypeid(tupdesc, 1)) != raster_type_oid)
+		{
+			SPI_freetuptable(SPI_tuptable);
+			SPI_cursor_close(portal);
+			SPI_finish();
+			if (rtn)
+				pfree(rtn);
+			elog(ERROR,
+			     "RASTER_summaryStatsCoverage: Column \"%s\" of table \"%s\" is not of type raster",
+			     colname,
+			     tablename);
+			PG_RETURN_NULL();
+		}
 		tuple = SPI_tuptable->vals[0];
 
 		datum = SPI_getbinval(tuple, tupdesc, 1, &isNull);
