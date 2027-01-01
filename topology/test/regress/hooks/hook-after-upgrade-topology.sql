@@ -3,7 +3,7 @@ SELECT * FROM topology.layer;
 
 DO $preflight_coverage_after_upgrade$
 DECLARE
-	expected_cases integer := 13;
+	expected_cases integer := 15;
 BEGIN
 	IF pg_catalog.current_setting('wal_level') = 'logical'
 		AND pg_catalog.has_database_privilege(current_user, pg_catalog.current_database(), 'CREATE') THEN
@@ -689,6 +689,119 @@ END
 $replident_part_update_check$;
 \endif
 \endif
+DO $domain_index_constraint_check$
+DECLARE
+	has_amcheck boolean := EXISTS (
+		SELECT 1 FROM pg_catalog.pg_extension WHERE extname = 'amcheck');
+BEGIN
+	IF EXISTS (
+		SELECT 1 FROM upgrade_test.domain_uq_parent
+		WHERE pg_catalog.substring(pg_catalog.array_send(el), 9, 4) <> E'\\x00000014'::bytea
+		   OR pg_catalog.substring(pg_catalog.array_send(arr), 9, 4) <> E'\\x00000014'::bytea
+	) OR (SELECT count(*) FROM upgrade_test.domain_uq_parent) <> 2 THEN
+		RAISE EXCEPTION 'domain_uq_parent rows were not rewritten to bigint arrays';
+	END IF;
+	IF EXISTS (
+		SELECT 1 FROM upgrade_test.domain_fk_child
+		WHERE pg_catalog.substring(pg_catalog.array_send(parent_el), 9, 4) <> E'\\x00000014'::bytea
+	) THEN
+		RAISE EXCEPTION 'domain_fk_child rows were not rewritten to bigint arrays';
+	END IF;
+	IF EXISTS (
+		SELECT 1 FROM upgrade_test.domain_pk_carrier
+		WHERE pg_catalog.substring(pg_catalog.array_send(el), 9, 4) <> E'\\x00000014'::bytea
+	) OR NOT EXISTS (
+		SELECT 1 FROM pg_catalog.pg_index
+		WHERE indexrelid = 'upgrade_test.domain_pk_carrier_pkey'::regclass
+		  AND indisclustered AND indisvalid AND indisready
+	) OR pg_catalog.obj_description('upgrade_test.domain_pk_carrier_pkey'::regclass, 'pg_class')
+		IS DISTINCT FROM 'domain pk comment' THEN
+		RAISE EXCEPTION 'domain_pk_carrier index metadata or bigint array data was lost';
+	END IF;
+	IF (SELECT count(*) FROM upgrade_test.domain_idx_carrier) <> 2
+	   OR NOT EXISTS (
+		SELECT 1 FROM pg_catalog.pg_index
+		WHERE indexrelid = 'upgrade_test.domain_idx_el'::regclass
+		  AND indisvalid AND indisready
+	   ) OR NOT EXISTS (
+		SELECT 1 FROM pg_catalog.pg_index
+		WHERE indexrelid = 'upgrade_test.domain_idx_el_expr'::regclass
+		  AND indisvalid AND indisready
+	   ) THEN
+		RAISE EXCEPTION 'standalone domain indexes were not restored cleanly';
+	END IF;
+	IF EXISTS (
+		SELECT 1 FROM upgrade_test_unpriv.domain_uq
+		WHERE pg_catalog.substring(pg_catalog.array_send(el), 9, 4) <> E'\\x00000014'::bytea
+	) OR (SELECT count(*) FROM upgrade_test_unpriv.domain_uq) <> 2 THEN
+		RAISE EXCEPTION 'unprivileged domain_uq rows were not rewritten to bigint arrays';
+	END IF;
+
+	BEGIN
+		INSERT INTO upgrade_test.domain_uq_parent VALUES
+			('{1,2}'::topology.topoelement, '{{9,9}}'::topology.topoelementarray);
+		RAISE EXCEPTION 'duplicate topoelement UNIQUE insert was not rejected';
+	EXCEPTION WHEN unique_violation THEN NULL;
+	END;
+	BEGIN
+		INSERT INTO upgrade_test.domain_uq_parent VALUES
+			('{9,9}'::topology.topoelement, '{{2,3}}'::topology.topoelementarray);
+		RAISE EXCEPTION 'duplicate topoelementarray UNIQUE insert was not rejected';
+	EXCEPTION WHEN unique_violation THEN NULL;
+	END;
+	BEGIN
+		INSERT INTO upgrade_test.domain_pk_carrier VALUES ('{10,1}'::topology.topoelement, 'dup');
+		RAISE EXCEPTION 'duplicate topoelement PRIMARY KEY insert was not rejected';
+	EXCEPTION WHEN unique_violation THEN NULL;
+	END;
+	BEGIN
+		INSERT INTO upgrade_test_unpriv.domain_uq VALUES ('{7,1}'::topology.topoelement);
+		RAISE EXCEPTION 'duplicate unprivileged topoelement UNIQUE insert was not rejected';
+	EXCEPTION WHEN unique_violation THEN NULL;
+	END;
+	BEGIN
+		INSERT INTO upgrade_test.domain_fk_child VALUES (2, '{99,99}'::topology.topoelement);
+		RAISE EXCEPTION 'invalid topoelement FK insert was not rejected';
+	EXCEPTION WHEN foreign_key_violation THEN NULL;
+	END;
+
+	IF has_amcheck THEN
+		PERFORM public.bt_index_check('upgrade_test.domain_uq_parent_el_key'::regclass, true);
+		PERFORM public.bt_index_check('upgrade_test.domain_uq_parent_arr_key'::regclass, true);
+		PERFORM public.bt_index_check('upgrade_test.domain_uq_composite'::regclass, true);
+		PERFORM public.bt_index_check('upgrade_test.domain_pk_carrier_pkey'::regclass, true);
+		PERFORM public.bt_index_check('upgrade_test.domain_idx_el'::regclass, true);
+		PERFORM public.bt_index_check('upgrade_test.domain_standalone_uq_idx'::regclass, true);
+		PERFORM public.bt_index_check('upgrade_test_unpriv.domain_uq_el_key'::regclass, true);
+	END IF;
+	IF EXISTS (
+		SELECT 1 FROM upgrade_test.domain_standalone_uq_parent
+		WHERE pg_catalog.substring(pg_catalog.array_send(el), 9, 4) <> E'\\x00000014'::bytea
+	) OR (SELECT count(*) FROM upgrade_test.domain_standalone_uq_parent) <> 2
+	  OR EXISTS (
+		SELECT 1 FROM upgrade_test.domain_standalone_fk_child
+		WHERE pg_catalog.substring(pg_catalog.array_send(parent_el), 9, 4) <> E'\\x00000014'::bytea
+	) THEN
+		RAISE EXCEPTION 'standalone UNIQUE index + FK domain fixtures were not rewritten cleanly';
+	END IF;
+	IF NOT EXISTS (
+		SELECT 1 FROM pg_catalog.pg_constraint
+		WHERE conrelid = 'upgrade_test.domain_part_def'::regclass
+		  AND conname = 'domain_part_def_uq'
+		  AND condeferrable
+	) OR NOT EXISTS (
+		SELECT 1 FROM pg_catalog.pg_class
+		WHERE oid = 'upgrade_test.domain_part_def_uq'::regclass
+		  AND reloptions @> ARRAY['fillfactor=80']
+	) OR EXISTS (
+		SELECT 1 FROM upgrade_test.domain_part_def
+		WHERE pg_catalog.substring(pg_catalog.array_send(el), 9, 4) <> E'\\x00000014'::bytea
+	) THEN
+		RAISE EXCEPTION 'partitioned DEFERRABLE WITH (fillfactor=80) domain UNIQUE was not restored';
+	END IF;
+END
+$domain_index_constraint_check$;
+
 \if :has_amcheck
 DROP EXTENSION amcheck;
 \endif
@@ -1270,6 +1383,8 @@ DROP TABLESPACE upgrade_test_mv_ts;
 
 SET search_path = topology, public;
 \i :regdir/hooks/issue-009-signature-helper-after.sql
+
+
 
 DO $unpriv_exec_check$
 BEGIN
