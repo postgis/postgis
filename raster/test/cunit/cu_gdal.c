@@ -1736,6 +1736,32 @@ test_gdal_warp_rasterio_interrupt(void)
 	cu_free_raster(rast_in);
 }
 
+static void
+test_gdal_warp_does_not_leak_vrt_driver(void)
+{
+	GDALDriverH saved_vrt = GDALGetDriverByName("VRT");
+	rt_raster src = rt_raster_new(4, 4);
+	int dw = 2, dh = 2;
+
+	CU_ASSERT_FATAL(src && cu_add_band(src, PT_8BUI, 0, 0));
+	rt_raster_set_offsets(src, 10.0, 20.0);
+	rt_raster_set_scale(src, 1.0, -1.0);
+	rt_raster_set_skews(src, 0.1, 0.1);
+	if (saved_vrt)
+		GDALDeregisterDriver(saved_vrt);
+	CU_ASSERT_FALSE(rt_util_gdal_driver_registered("VRT"));
+
+	rt_raster out = rt_raster_gdal_warp(
+	    src, NULL, NULL, NULL, NULL, &dw, &dh, NULL, NULL, NULL, NULL, NULL, NULL, GRA_Bilinear, 0.125);
+	CU_ASSERT_PTR_NOT_NULL(out);
+	CU_ASSERT_FALSE(rt_util_gdal_driver_registered("VRT"));
+	if (out)
+		cu_free_raster(out);
+	if (saved_vrt)
+		GDALRegisterDriver(saved_vrt);
+	cu_free_raster(src);
+}
+
 /* register tests */
 static void test_gdal_local_path_exists(void) {
 	/* Database connection strings name no file and go to GDAL */
@@ -2263,6 +2289,7 @@ gdal_suite_setup(void)
 	PG_ADD_TEST(suite, test_gdal_resample_alg_names);
 	PG_ADD_TEST(suite, test_gdal_warp_rasterio_fastpath);
 	PG_ADD_TEST(suite, test_gdal_warp_rasterio_interrupt);
+	PG_ADD_TEST(suite, test_gdal_warp_does_not_leak_vrt_driver);
 	PG_ADD_TEST(suite, test_raster_burn_geom);
 	PG_ADD_TEST(suite, test_raster_burn_geom_blend);
 }
