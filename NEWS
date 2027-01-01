@@ -1180,6 +1180,11 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Security *
 
+ - GT-1745, [topology] Execute user-object DDL/DML during integer-to-bigint
+          upgrades as the object owner under SECURITY_RESTRICTED_OPERATION with
+          isolated GUCs, disable ALWAYS/REPLICA triggers, ON UPDATE rules, and
+          FORCE RLS across domain rewrites, and refuse mixed-owner carrier
+          trees (reported by René Atencio Roa; fixed by Darafei Praliaskouski)
  - GT-1744, [topology,raster] Verify SPI column type OIDs before detoasting or
           converting values across topology callbacks and raster coverage and
           transform functions, and require topology primitive relations
