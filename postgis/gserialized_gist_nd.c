@@ -628,10 +628,20 @@ gserialized_distance_nd(PG_FUNCTION_ARGS)
 	/* Feature-to-feature distance */
 	GSERIALIZED *geom1 = PG_GETARG_GSERIALIZED_P(0);
 	GSERIALIZED *geom2 = PG_GETARG_GSERIALIZED_P(1);
-	LWGEOM *lw1 = lwgeom_from_gserialized(geom1);
-	LWGEOM *lw2 = lwgeom_from_gserialized(geom2);
+	LWGEOM *lw1;
+	LWGEOM *lw2;
 	LWGEOM *closest;
 	double distance;
+
+	if (gserialized_is_empty(geom1) || gserialized_is_empty(geom2))
+	{
+		PG_FREE_IF_COPY(geom1, 0);
+		PG_FREE_IF_COPY(geom2, 1);
+		PG_RETURN_NULL();
+	}
+
+	lw1 = lwgeom_from_gserialized(geom1);
+	lw2 = lwgeom_from_gserialized(geom2);
 
 	/* Find an exact shortest line w/ the dimensions we support */
 	if (lwgeom_has_z(lw1) && lwgeom_has_z(lw2))
@@ -656,8 +666,8 @@ gserialized_distance_nd(PG_FUNCTION_ARGS)
 		if (lwgeom_get_type(lw1) == POINTTYPE)
 		{
 			POINT4D p;
-			lwpoint_getPoint4d_p((LWPOINT *)lw1, &p);
-			m1 = p.m;
+			if (lwpoint_getPoint4d_p((LWPOINT *)lw1, &p))
+				m1 = p.m;
 		}
 		else if (lwgeom_get_type(lw1) == LINETYPE)
 		{
@@ -671,8 +681,8 @@ gserialized_distance_nd(PG_FUNCTION_ARGS)
 		if (lwgeom_get_type(lw2) == POINTTYPE)
 		{
 			POINT4D p;
-			lwpoint_getPoint4d_p((LWPOINT *)lw2, &p);
-			m2 = p.m;
+			if (lwpoint_getPoint4d_p((LWPOINT *)lw2, &p))
+				m2 = p.m;
 		}
 		else if (lwgeom_get_type(lw2) == LINETYPE)
 		{

@@ -79,7 +79,7 @@ test_lwpoint_from_latlon_assert(const char *input, double expected_x, double exp
 
 	CU_ASSERT_PTR_NOT_NULL_FATAL(actual);
 	CU_ASSERT_EQUAL(actual->srid, 4326);
-	lwpoint_getPoint2d_p(actual, &pt);
+	CU_ASSERT_TRUE(lwpoint_getPoint2d_p(actual, &pt));
 	CU_ASSERT_DOUBLE_EQUAL(pt.x, expected_x, 1e-9);
 	CU_ASSERT_DOUBLE_EQUAL(pt.y, expected_y, 1e-9);
 	lwpoint_free(actual);
@@ -102,7 +102,7 @@ test_lwpoint_from_latlon_parts_assert(const char *lat, const char *lon, double e
 
 	CU_ASSERT_PTR_NOT_NULL_FATAL(actual);
 	CU_ASSERT_EQUAL(actual->srid, 4326);
-	lwpoint_getPoint2d_p(actual, &pt);
+	CU_ASSERT_TRUE(lwpoint_getPoint2d_p(actual, &pt));
 	CU_ASSERT_DOUBLE_EQUAL(pt.x, expected_x, 1e-9);
 	CU_ASSERT_DOUBLE_EQUAL(pt.y, expected_y, 1e-9);
 	lwpoint_free(actual);
@@ -152,13 +152,13 @@ test_lwpoint_from_latlon_template(void)
 	cu_error_msg_reset();
 	point = lwpoint_from_latlon_template("4812.2321 12043.1234", NULL, "DDMM.MMMM");
 	CU_ASSERT_PTR_NOT_NULL_FATAL(point);
-	lwpoint_getPoint2d_p(point, &pt);
+	CU_ASSERT_TRUE(lwpoint_getPoint2d_p(point, &pt));
 	CU_ASSERT_DOUBLE_EQUAL(pt.x, 120 + 43.1234 / 60, 1e-9);
 	CU_ASSERT_DOUBLE_EQUAL(pt.y, 48 + 12.2321 / 60, 1e-9);
 	lwpoint_free(point);
 	point = lwpoint_from_latlon_template("481232.132", "1202314.123", "DDMMSS.SSS");
 	CU_ASSERT_PTR_NOT_NULL_FATAL(point);
-	lwpoint_getPoint2d_p(point, &pt);
+	CU_ASSERT_TRUE(lwpoint_getPoint2d_p(point, &pt));
 	CU_ASSERT_DOUBLE_EQUAL(pt.x, 120 + 23.0 / 60 + 14.123 / 3600, 1e-9);
 	CU_ASSERT_DOUBLE_EQUAL(pt.y, 48 + 12.0 / 60 + 32.132 / 3600, 1e-9);
 	lwpoint_free(point);
@@ -167,7 +167,7 @@ test_lwpoint_from_latlon_template(void)
 	lwpoint_free(point);
 	point = lwpoint_from_latlon_template(formatted, NULL, "D.DDDDDDDDDDDDDDDC");
 	CU_ASSERT_PTR_NOT_NULL_FATAL(point);
-	lwpoint_getPoint2d_p(point, &pt);
+	CU_ASSERT_TRUE(lwpoint_getPoint2d_p(point, &pt));
 	CU_ASSERT_EQUAL(pt.x, -171.42857142857142);
 	CU_ASSERT_EQUAL(pt.y, -85.71428571428571);
 	lwpoint_free(point);
@@ -177,14 +177,14 @@ test_lwpoint_from_latlon_template(void)
 	lwpoint_free(point);
 	point = lwpoint_from_latlon_template(formatted, NULL, "D°M.MMMMMMMMMMMMMMM'C");
 	CU_ASSERT_PTR_NOT_NULL_FATAL(point);
-	lwpoint_getPoint2d_p(point, &pt);
+	CU_ASSERT_TRUE(lwpoint_getPoint2d_p(point, &pt));
 	CU_ASSERT_EQUAL(pt.y, 0.0632);
 	lwpoint_free(point);
 	lwfree(formatted);
 	point = lwpoint_from_latlon_template(
 	    "0°31'0.000000000000000\"N 40°7'30.000000000000000\"E", NULL, "D°M'S.SSSSSSSSSSSSSSS\"C");
 	CU_ASSERT_PTR_NOT_NULL_FATAL(point);
-	lwpoint_getPoint2d_p(point, &pt);
+	CU_ASSERT_TRUE(lwpoint_getPoint2d_p(point, &pt));
 	CU_ASSERT_EQUAL(pt.y, 31.0 / 60);
 	CU_ASSERT_EQUAL(pt.x, 40.125);
 	lwpoint_free(point);
@@ -196,7 +196,7 @@ test_lwpoint_from_latlon_template(void)
 	lwpoint_free(point);
 	point = lwpoint_from_latlon_template(formatted, NULL, boundary_format);
 	CU_ASSERT_PTR_NOT_NULL_FATAL(point);
-	lwpoint_getPoint2d_p(point, &pt);
+	CU_ASSERT_TRUE(lwpoint_getPoint2d_p(point, &pt));
 	CU_ASSERT_EQUAL(pt.x, -61.0 / 60);
 	CU_ASSERT_EQUAL(pt.y, 61.0 / 60);
 	char *again = lwpoint_to_latlon(point, boundary_format);
@@ -321,7 +321,7 @@ test_lwpoint_from_latlon_locale(void)
 		CU_ASSERT_PTR_NOT_NULL(parsed);
 		if (parsed)
 		{
-			lwpoint_getPoint2d_p(parsed, &pt);
+			CU_ASSERT_TRUE(lwpoint_getPoint2d_p(parsed, &pt));
 			CU_ASSERT_DOUBLE_EQUAL(pt.x, 45.123456789, 1e-9);
 			CU_ASSERT_DOUBLE_EQUAL(pt.y, -12.345678901, 1e-9);
 			lwpoint_free(parsed);

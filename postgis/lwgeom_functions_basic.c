@@ -3966,7 +3966,15 @@ ST_Scale(PG_FUNCTION_ARGS)
 
 	/* Once we read the scale data into local static point, we can */
 	/* free the lwgeom */
-	lwpoint_getPoint4d_p(lwpt_scale, &factors);
+	if (!lwpoint_getPoint4d_p(lwpt_scale, &factors))
+	{
+		lwgeom_free(lwg_scale);
+		lwgeom_free(lwg);
+		PG_FREE_IF_COPY(geom, 0);
+		PG_FREE_IF_COPY(geom_scale, 1);
+		lwpgerror("Scale factor geometry parameter must be a non-empty point");
+		PG_RETURN_NULL();
+	}
 	if (!lwgeom_has_z(lwg_scale))
 		factors.z = 1.0;
 	if (!lwgeom_has_m(lwg_scale))
@@ -3979,9 +3987,8 @@ ST_Scale(PG_FUNCTION_ARGS)
 		geom_origin = PG_GETARG_GSERIALIZED_P(2);
 		lwg_origin = lwgeom_from_gserialized(geom_origin);
 		lwpt_origin = lwgeom_as_lwpoint(lwg_origin);
-		if (lwpt_origin)
+		if (lwpt_origin && lwpoint_getPoint4d_p(lwpt_origin, &origin))
 		{
-			lwpoint_getPoint4d_p(lwpt_origin, &origin);
 			translate = true;
 		}
 		/* Free the false origin inputs */
