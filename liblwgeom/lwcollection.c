@@ -583,10 +583,13 @@ int lwcollection_allows_subtype(int collectiontype, int subtype)
 int
 lwcollection_startpoint(const LWCOLLECTION* col, POINT4D* pt)
 {
-	if ( col->ngeoms < 1 )
-		return LW_FAILURE;
-
-	return lwgeom_startpoint(col->geoms[0], pt);
+	/* The first members can be empty */
+	for (uint32_t i = 0; i < col->ngeoms; i++)
+	{
+		if (lwgeom_startpoint(col->geoms[i], pt) == LW_SUCCESS)
+			return LW_SUCCESS;
+	}
+	return LW_FAILURE;
 }
 
 
