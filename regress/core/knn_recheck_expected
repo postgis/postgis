@@ -129,3 +129,4 @@ cpa_ordinary_exact|t|t|t
 cpa_sq_tie|t|t|t
 cpa_cross_extreme|t|t|t|t
 nd_pt_tiny|t
+nd_no_closest_line|t|t

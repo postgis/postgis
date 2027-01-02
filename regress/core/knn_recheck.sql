@@ -396,3 +396,7 @@ SELECT 'cpa_cross_extreme',
 	ST_DistanceCPA('LINESTRING M (0 0 0, 1e-200 0 1)'::geometry, 'LINESTRING M (1e-200 0 0, 0 0 1)'::geometry) = 0,
 	ST_ClosestPointOfApproach('LINESTRING M (0 0 0, 1e-200 0 1)'::geometry, 'LINESTRING M (1e-200 0 0, 0 0 1)'::geometry) = 0.5;
 SELECT 'nd_pt_tiny', ('POINT(0 0)'::geometry <<->> 'POINT(1e-200 0)'::geometry) > 0;
+-- No closest line to take M from
+SELECT 'nd_no_closest_line',
+	(ST_MakePointM('NaN', 1, 1) <<->> 'LINESTRING M (1 1 1, 2 2 2)'::geometry) IS NOT NULL,
+	('LINESTRING ZM (1e160 0 0 1, 0 1e160 0 2)'::geometry <<->> 'LINESTRING ZM (-1e160 0 0 1, 0 -1e160 0 2)'::geometry) IS NOT NULL;
