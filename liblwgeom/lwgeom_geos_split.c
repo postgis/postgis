@@ -396,6 +396,15 @@ lwline_split_by_point_to_segment(const LWLINE *lwline_in,
 			 * off the line. Recover the incidence test in that case. */
 			if (!isfinite(dist))
 				dist = lw_pt_seg_project_2d(&pt, &a, &b, NULL, NULL);
+			/*
+			 * A point can be off the segment by less than the rounding of its
+			 * coordinates, as the result of ST_ClosestPoint() usually is. Use the
+			 * test of ptarray_contains_point_partial() too, or TopoGeo_AddPoint()
+			 * finds such a point on the edge and then cannot split the edge there.
+			 */
+			if (dist > 0.0 && lw_segment_side((POINT2D *)&a, (POINT2D *)&b, (POINT2D *)&pt) == 0 &&
+			    lw_pt_in_seg((POINT2D *)&pt, (POINT2D *)&a, (POINT2D *)&b))
+				dist = 0.0;
 			if (dist == 0.0)
 			{
 				seg = i;
