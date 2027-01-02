@@ -2,6 +2,13 @@ PostGIS 3.5.9dev
 xxxx-xx-xx
 * Bug Fixes and Enhancements *
 
+- GT-1813, GT-1810, #5563, Preserve ST_Split on rounding-collinear
+         points (fixing #5722 TopoGeo_AddLineString) and speed up 2D
+         ST_Distance, ST_DWithin, and ST_ShortestLine with segment-box
+         pruning (Mar Dominguez, Darafei Praliaskouski)
+- GT-1813, GT-1498, Fix 2D ST_Distance, ST_DWithin, and ST_ShortestLine
+         returning 0 for disjoint triangle-polygon pairs
+         (Darafei Praliaskouski, Mar Dominguez)
 - GT-1804, GT-1801, #5563, Fix 2D point-to-segment and
          segment-to-segment distance returning 0 on collinear disjoint
          or sub-ULP off-line inputs; REINDEX expression/partial
