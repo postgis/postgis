@@ -21,10 +21,14 @@
  * Copyright 2001-2006 Refractions Research Inc.
  * Copyright 2010 Nicklas Avén
  * Copyright 2012 Paul Ramsey
- * Copyright 2019 Darafei Praliaskouski
+ * Copyright 2019-2026 Darafei Praliaskouski <me@komzpa.net>
  *
  **********************************************************************/
 
+#include <float.h>
+#include <limits.h>
+#include <math.h>
+#include <stdbool.h>
 #include <string.h>
 #include <stdlib.h>
 
@@ -33,6 +37,344 @@
 
 #include "measures.h"
 #include "lwgeom_log.h"
+
+/*
+ * Fast-filtered exact 2x2 bilinear expansion arithmetic (FMA + Shewchuk) for 2D
+ * point-segment and segment-segment fallback when ordinary double arithmetic
+ * cancels heavily, underflows, or overflows.
+ */
+static inline void
+lw_two_sum(double a, double b, double *s, double *e)
+{
+	double x = a + b;
+	double bv = x - a;
+	double av = x - bv;
+	*s = x;
+	*e = (a - av) + (b - bv);
+}
+
+/*
+ * Exact difference a - b = (s + e) * 2^shift for all finite IEEE-754 doubles
+ * without overflow (shift is 0 or 1).
+ */
+static inline void
+lw_two_diff_scaled(double a, double b, double *s, double *e, int *shift)
+{
+	if (fabs(a) > 0x1p1021 || fabs(b) > 0x1p1021)
+	{
+		if (fabs(a) > 0x1p900 && fabs(b) > 0x1p900)
+		{
+			a *= 0.5;
+			b *= 0.5;
+			*shift = 1;
+			lw_two_sum(a, -b, s, e);
+			return;
+		}
+		*shift = 0;
+		if (fabs(a) >= fabs(b))
+		{
+			*s = a;
+			*e = -b;
+		}
+		else
+		{
+			*s = -b;
+			*e = a;
+		}
+		return;
+	}
+	*shift = 0;
+	lw_two_sum(a, -b, s, e);
+}
+
+static int
+lw_grow_expansion(double *e, int elen, double b)
+{
+	double q = b;
+	int hidx = 0;
+	for (int i = 0; i < elen; i++)
+	{
+		double sum, hh;
+		lw_two_sum(q, e[i], &sum, &hh);
+		q = sum;
+		if (hh != 0.0)
+			e[hidx++] = hh;
+	}
+	if (q != 0.0 || hidx == 0)
+		e[hidx++] = q;
+	return hidx;
+}
+
+static int
+lw_compress_expansion(double *e, int elen)
+{
+	double h[32];
+	double Q;
+	int bottom;
+	int top = 0;
+
+	if (elen <= 1)
+		return elen;
+
+	Q = e[elen - 1];
+	bottom = elen - 1;
+
+	for (int i = elen - 2; i >= 0; i--)
+	{
+		double q, hh;
+		lw_two_sum(Q, e[i], &q, &hh);
+		if (hh != 0.0)
+		{
+			h[bottom--] = q;
+			Q = hh;
+		}
+		else
+		{
+			Q = q;
+		}
+	}
+	h[bottom] = Q;
+
+	Q = h[bottom];
+	for (int i = bottom + 1; i < elen; i++)
+	{
+		double q, hh;
+		lw_two_sum(h[i], Q, &q, &hh);
+		if (hh != 0.0)
+			e[top++] = hh;
+		Q = q;
+	}
+	if (Q != 0.0 || top == 0)
+		e[top++] = Q;
+	return top;
+}
+
+typedef struct {
+	double m;
+	int e;
+} lw_exp_term;
+
+static inline void
+lw_push_exact_prod(lw_exp_term *terms, int *n, double x, double y, int base_e)
+{
+	if (x == 0.0 || y == 0.0)
+		return;
+	int ex, ey, ep;
+	double mx = frexp(x, &ex);
+	double my = frexp(y, &ey);
+	double p = mx * my;
+	double err = fma(mx, my, -p);
+	double mp = frexp(p, &ep);
+	terms[(*n)++] = (lw_exp_term){mp, ex + ey + base_e + ep};
+	if (err != 0.0)
+	{
+		int ee;
+		double me = frexp(err, &ee);
+		terms[(*n)++] = (lw_exp_term){me, ex + ey + base_e + ee};
+	}
+}
+
+/*
+ * Evaluate exact bilinear form:
+ *   F = (a1 - a0) * (b1 - b0) + sign_cd * (c1 - c0) * (d1 - d0)
+ * returned as normalized val_out * 2^exp_out (val_out in [0.5, 1) or exact 0.0).
+ * Exponent-windowed Shewchuk expansion avoids subnormal/overflow loss for all
+ * finite binary64 inputs, including >106-bit cancellation and lo*lo products.
+ */
+static void
+lw_bilinear_exact(double a1,
+		  double a0,
+		  double b1,
+		  double b0,
+		  double c1,
+		  double c0,
+		  double d1,
+		  double d0,
+		  double sign_cd,
+		  double *val_out,
+		  int *exp_out)
+{
+	if (!isfinite(a1) || !isfinite(a0) || !isfinite(b1) || !isfinite(b0) || !isfinite(c1) || !isfinite(c0) ||
+	    !isfinite(d1) || !isfinite(d0))
+	{
+		*val_out = NAN;
+		*exp_out = 0;
+		return;
+	}
+
+	double ah, al, bh, bl, ch, cl, dh, dl;
+	int sa, sb, sc, sd;
+	lw_two_diff_scaled(a1, a0, &ah, &al, &sa);
+	lw_two_diff_scaled(b1, b0, &bh, &bl, &sb);
+	lw_two_diff_scaled(c1, c0, &ch, &cl, &sc);
+	lw_two_diff_scaled(d1, d0, &dh, &dl, &sd);
+	ch *= sign_cd;
+	cl *= sign_cd;
+
+	lw_exp_term terms[16];
+	int n = 0;
+	int sab = sa + sb;
+	int scd = sc + sd;
+	lw_push_exact_prod(terms, &n, ah, bh, sab);
+	lw_push_exact_prod(terms, &n, ah, bl, sab);
+	lw_push_exact_prod(terms, &n, al, bh, sab);
+	lw_push_exact_prod(terms, &n, al, bl, sab);
+	lw_push_exact_prod(terms, &n, ch, dh, scd);
+	lw_push_exact_prod(terms, &n, ch, dl, scd);
+	lw_push_exact_prod(terms, &n, cl, dh, scd);
+	lw_push_exact_prod(terms, &n, cl, dl, scd);
+
+	while (n > 0)
+	{
+		int top_e = terms[0].e;
+		for (int i = 1; i < n; i++)
+		{
+			if (terms[i].e > top_e)
+				top_e = terms[i].e;
+		}
+
+		double exp_buf[32];
+		int elen = 0;
+		int rem = 0;
+		for (int i = 0; i < n; i++)
+		{
+			int de = terms[i].e - top_e;
+			if (de >= -900)
+				elen = lw_grow_expansion(exp_buf, elen, ldexp(terms[i].m, de));
+			else
+				terms[rem++] = terms[i];
+		}
+
+		elen = lw_compress_expansion(exp_buf, elen);
+		if (elen == 0 || exp_buf[elen - 1] == 0.0)
+		{
+			n = rem;
+			continue;
+		}
+
+		int lead_e;
+		frexp(exp_buf[elen - 1], &lead_e);
+		if (rem == 0 || lead_e > -830)
+		{
+			double sum = 0.0;
+			int sum_e;
+			for (int i = 0; i < elen; i++)
+				sum += exp_buf[i];
+			*val_out = frexp(sum, &sum_e);
+			*exp_out = top_e + sum_e;
+			return;
+		}
+
+		for (int i = 0; i < elen; i++)
+		{
+			if (exp_buf[i] != 0.0)
+			{
+				int te;
+				double mt = frexp(exp_buf[i], &te);
+				terms[rem++] = (lw_exp_term){mt, top_e + te};
+			}
+		}
+		n = rem;
+	}
+
+	*val_out = 0.0;
+	*exp_out = 0;
+}
+
+static int
+lw_bilinear_sign(double a1, double a0, double b1, double b0, double c1, double c0, double d1, double d0, double sign_cd)
+{
+	double val;
+	int exp;
+	lw_bilinear_exact(a1, a0, b1, b0, c1, c0, d1, d0, sign_cd, &val, &exp);
+	return (val > 0.0) - (val < 0.0);
+}
+
+/*
+ * Exact sign of (b - a) x (c - a) = (bx - ax)(cy - ay) - (by - ay)(cx - ax).
+ * Fast filter error bound: with u = 2^-53 = DBL_EPSILON / 2, each difference and
+ * product adds at most u relative error plus <= DBL_TRUE_MIN/2 on underflow,
+ * so |det_fp - det_exact| <= 4.01*u*(|detleft| + |detright|) + 4*DBL_MIN;
+ * 4*DBL_EPSILON (= 8*u) is strictly conservative.
+ */
+int
+lw_cross_sign_exact(const POINT2D *a, const POINT2D *b, const POINT2D *c)
+{
+	double ax = b->x - a->x;
+	double by = c->y - a->y;
+	double ay = b->y - a->y;
+	double bx = c->x - a->x;
+	if (fabs(ax) < 1e150 && fabs(by) < 1e150 && fabs(ay) < 1e150 && fabs(bx) < 1e150)
+	{
+		double detleft = ax * by;
+		double detright = ay * bx;
+		double det = detleft - detright;
+		double err = (4.0 * DBL_EPSILON) * (fabs(detleft) + fabs(detright)) + 4.0 * DBL_MIN;
+		if (isfinite(det) && isfinite(err) && fabs(det) > err)
+			return (det > 0.0) - (det < 0.0);
+	}
+	return lw_bilinear_sign(b->x, a->x, c->y, a->y, b->y, a->y, c->x, a->x, -1.0);
+}
+
+/*
+ * Exact perpendicular distance from C to infinite line AB (A != B).
+ * Endpoints are canonicalized by the caller so (C, A, B) and (C, B, A) are bit-identical.
+ */
+static double
+lw_pt_seg_perp_dist_exact(const POINT2D *C, const POINT2D *A, const POINT2D *B)
+{
+	double det_v;
+	int det_e;
+	lw_bilinear_exact(A->y, C->y, B->x, A->x, A->x, C->x, B->y, A->y, -1.0, &det_v, &det_e);
+	if (det_v == 0.0)
+		return 0.0;
+	if (!isfinite(det_v))
+		return det_v;
+
+	double dxh, dxl, dyh, dyl;
+	int sx, sy;
+	lw_two_diff_scaled(B->x, A->x, &dxh, &dxl, &sx);
+	lw_two_diff_scaled(B->y, A->y, &dyh, &dyl, &sy);
+	int ex = (dxh != 0.0) ? (ilogb(dxh) + sx) : INT_MIN;
+	int ey = (dyh != 0.0) ? (ilogb(dyh) + sy) : INT_MIN;
+	int max_e = (ex > ey) ? ex : ey;
+	double nx = ldexp(dxh, sx - max_e) + ldexp(dxl, sx - max_e);
+	double ny = ldexp(dyh, sy - max_e) + ldexp(dyl, sy - max_e);
+	double len_m = hypot(nx, ny);
+	return ldexp(fabs(det_v) / len_m, det_e - max_e);
+}
+
+/*
+ * Exact projection region of C onto segment AB:
+ *   -1 if dot(C - A, B - A) <= 0 (closest to A)
+ *    1 if dot(C - B, B - A) >= 0 (closest to B)
+ *    0 if strictly interior, with exact r in (0, 1) via dot_a / (dot_a - dot_b).
+ */
+static int
+lw_pt_seg_proj_region_exact(const POINT2D *C, const POINT2D *A, const POINT2D *B, double *t_near_out, bool *near_b_out)
+{
+	double va, vb;
+	int ea, eb;
+	lw_bilinear_exact(C->x, A->x, B->x, A->x, C->y, A->y, B->y, A->y, 1.0, &va, &ea);
+	if (va <= 0.0)
+		return -1;
+
+	lw_bilinear_exact(C->x, B->x, B->x, A->x, C->y, B->y, B->y, A->y, 1.0, &vb, &eb);
+	if (vb >= 0.0)
+		return 1;
+
+	if (t_near_out && isfinite(va) && isfinite(vb))
+	{
+		bool near_b = (eb < ea) || (eb == ea && -vb < va);
+		int me = (ea > eb) ? ea : eb;
+		double da = ldexp(va, ea - me);
+		double db = ldexp(-vb, eb - me);
+		*t_near_out = (near_b ? db : da) / (da + db);
+		if (near_b_out)
+			*near_b_out = near_b;
+	}
+	return 0;
+}
 
 /*------------------------------------------------------------------------------------------------------------
 Initializing functions
@@ -1835,10 +2177,31 @@ Finds the shortest distance between two segments.
 This function is changed so it is not doing any comparison of distance
 but just sending every possible combination further to lw_dist2d_pt_seg
 */
+static inline bool
+lw_pt_in_seg_bbox(const POINT2D *P, const POINT2D *A, const POINT2D *B)
+{ return P->x >= fmin(A->x, B->x) && P->x <= fmax(A->x, B->x) && P->y >= fmin(A->y, B->y) && P->y <= fmax(A->y, B->y); }
+
+static int
+lw_dist2d_seg_seg_endpoints(const POINT2D *A, const POINT2D *B, const POINT2D *C, const POINT2D *D, DISTPTS *dl)
+{
+	if ((lw_dist2d_pt_seg(A, C, D, dl)) && (lw_dist2d_pt_seg(B, C, D, dl)))
+	{
+		/* Change the order of inputted geometries and reflect it in dl->twisted. */
+		dl->twisted *= -1;
+		return ((lw_dist2d_pt_seg(C, A, B, dl)) && (lw_dist2d_pt_seg(D, A, B, dl)));
+	}
+	return LW_FALSE;
+}
+
+/**
+Finds the shortest distance between two segments.
+This function is changed so it is not doing any comparison of distance
+but just sending every possible combination further to lw_dist2d_pt_seg
+*/
 int
 lw_dist2d_seg_seg(const POINT2D *A, const POINT2D *B, const POINT2D *C, const POINT2D *D, DISTPTS *dl)
 {
-	double s_top, s_bot, s;
+	double s_top;
 	double r_top, r_bot, r;
 
 	/*A and B are the same point */
@@ -1876,65 +2239,191 @@ lw_dist2d_seg_seg(const POINT2D *A, const POINT2D *B, const POINT2D *C, const PO
 		If the numerator in eqn 1 is also zero, AB & CD are collinear.
 
 	*/
-	r_top = (A->y - C->y) * (D->x - C->x) - (A->x - C->x) * (D->y - C->y);
-	r_bot = (B->x - A->x) * (D->y - C->y) - (B->y - A->y) * (D->x - C->x);
+	if (dl->mode == DIST_MAX || fmax(A->x, B->x) < fmin(C->x, D->x) || fmax(C->x, D->x) < fmin(A->x, B->x) ||
+	    fmax(A->y, B->y) < fmin(C->y, D->y) || fmax(C->y, D->y) < fmin(A->y, B->y))
+		return lw_dist2d_seg_seg_endpoints(A, B, C, D, dl);
 
-	s_top = (A->y - C->y) * (B->x - A->x) - (A->x - C->x) * (B->y - A->y);
-	s_bot = (B->x - A->x) * (D->y - C->y) - (B->y - A->y) * (D->x - C->x);
+	double dx1 = B->x - A->x, dy1 = B->y - A->y;
+	double dx2 = D->x - C->x, dy2 = D->y - C->y;
+	double acx = A->x - C->x, acy = A->y - C->y;
+	double r_p1 = acy * dx2, r_p2 = acx * dy2;
+	double b_p1 = dx1 * dy2, b_p2 = dy1 * dx2;
+	double s_p1 = acy * dx1, s_p2 = acx * dy1;
+	r_top = r_p1 - r_p2;
+	r_bot = b_p1 - b_p2;
+	s_top = s_p1 - s_p2;
+	double r_sum = fabs(r_p1) + fabs(r_p2);
+	double bot_sum = fabs(b_p1) + fabs(b_p2);
+	double s_sum = fabs(s_p1) + fabs(s_p2);
 
-	if ((r_bot == 0) || (s_bot == 0))
+	bool intersects = false;
+	POINT2D theP = *A;
+
+	/*
+	 * Fast path when r_bot is well-conditioned and both numerators clear their
+	 * cancellation error bounds with margin inside (0, 1); boundary, extreme
+	 * scales, and near-parallel/near-collinear cases use exact bilinear signs.
+	 */
+	if (isfinite(dx1) && isfinite(dy1) && isfinite(dx2) && isfinite(dy2) && isfinite(acx) && isfinite(acy) &&
+	    isfinite(r_bot) && isfinite(r_top) && isfinite(s_top) && isfinite(bot_sum) && isfinite(r_sum) &&
+	    isfinite(s_sum) && bot_sum >= 0x1p-900 && fabs(r_bot) > bot_sum * 1e-4)
 	{
-		if ((lw_dist2d_pt_seg(A, C, D, dl)) && (lw_dist2d_pt_seg(B, C, D, dl)))
+		double abs_bot = fabs(r_bot);
+		double err_bot = 16.0 * DBL_EPSILON * bot_sum + 16.0 * DBL_MIN;
+		double err_r = 16.0 * DBL_EPSILON * r_sum + 16.0 * DBL_MIN;
+		double err_s = 16.0 * DBL_EPSILON * s_sum + 16.0 * DBL_MIN;
+		double r_sig = (r_bot > 0.0) ? r_top : -r_top;
+		double s_sig = (r_bot > 0.0) ? s_top : -s_top;
+
+		if (abs_bot > err_bot && r_sig > err_r && (abs_bot - r_sig) > (err_bot + err_r) && s_sig > err_s &&
+		    (abs_bot - s_sig) > (err_bot + err_s))
 		{
-			/* change the order of inputted geometries and that we notice by changing sign on dl->twisted*/
-			dl->twisted *= -1;
-			return ((lw_dist2d_pt_seg(C, A, B, dl)) && (lw_dist2d_pt_seg(D, A, B, dl)));
+			r = r_top / r_bot;
+			if (r < 0.0)
+				r = 0.0;
+			if (r > 1.0)
+				r = 1.0;
+			intersects = true;
+			theP.x = A->x + r * dx1;
+			theP.y = A->y + r * dy1;
 		}
+	}
+
+	if (!intersects)
+	{
+		int pq1 = lw_cross_sign_exact(A, B, C);
+		int pq2 = lw_cross_sign_exact(A, B, D);
+		int qp1 = (pq1 * pq2 <= 0) ? lw_cross_sign_exact(C, D, A) : 1;
+		int qp2 = (pq1 * pq2 <= 0) ? lw_cross_sign_exact(C, D, B) : 1;
+		if (pq1 * pq2 > 0 || qp1 * qp2 > 0)
+			return lw_dist2d_seg_seg_endpoints(A, B, C, D, dl);
+
+		if (((A->x == C->x) && (A->y == C->y)) || ((A->x == D->x) && (A->y == D->y)))
+			theP = *A;
+		else if (((B->x == C->x) && (B->y == C->y)) || ((B->x == D->x) && (B->y == D->y)))
+			theP = *B;
+		else if (pq1 == 0 && lw_pt_in_seg_bbox(C, A, B))
+			theP = *C;
+		else if (pq2 == 0 && lw_pt_in_seg_bbox(D, A, B))
+			theP = *D;
+		else if (qp1 == 0 && lw_pt_in_seg_bbox(A, C, D))
+			theP = *A;
+		else if (qp2 == 0 && lw_pt_in_seg_bbox(B, C, D))
+			theP = *B;
 		else
-			return LW_FALSE; /* if any of the calls to lw_dist2d_pt_seg goes wrong we return false*/
-	}
-
-	s = s_top / s_bot;
-	r = r_top / r_bot;
-
-	if (((r < 0) || (r > 1) || (s < 0) || (s > 1)) || (dl->mode == DIST_MAX))
-	{
-		if ((lw_dist2d_pt_seg(A, C, D, dl)) && (lw_dist2d_pt_seg(B, C, D, dl)))
 		{
-			/* change the order of inputted geometries and that we notice by changing sign on dl->twisted*/
-			dl->twisted *= -1;
-			return ((lw_dist2d_pt_seg(C, A, B, dl)) && (lw_dist2d_pt_seg(D, A, B, dl)));
+			/*
+			 * Never interpolate using cancelled floating-point r_top / r_bot;
+			 * compute the exact ratio on the shorter segment (avoiding overflow)
+			 * and clamp to the overlap of both segment bounding boxes.
+			 */
+			bool ab_overflow = !isfinite(dx1) || !isfinite(dy1);
+			bool cd_overflow = !isfinite(dx2) || !isfinite(dy2);
+			double span1 = ab_overflow
+					   ? fmax(fabs(0.25 * B->x - 0.25 * A->x), fabs(0.25 * B->y - 0.25 * A->y))
+					   : fmax(fabs(dx1), fabs(dy1));
+			double span2 = cd_overflow
+					   ? fmax(fabs(0.25 * D->x - 0.25 * C->x), fabs(0.25 * D->y - 0.25 * C->y))
+					   : fmax(fabs(dx2), fabs(dy2));
+			const POINT2D *p0 = A, *p1 = B, *q0 = C, *q1 = D;
+			if ((ab_overflow && !cd_overflow) || (ab_overflow == cd_overflow && span2 < span1))
+			{
+				p0 = C;
+				p1 = D;
+				q0 = A;
+				q1 = B;
+			}
+			if (p0->x > p1->x || (p0->x == p1->x && p0->y > p1->y))
+			{
+				const POINT2D *tmp = p0;
+				p0 = p1;
+				p1 = tmp;
+			}
+			if (q0->x > q1->x || (q0->x == q1->x && q0->y > q1->y))
+			{
+				const POINT2D *tmp = q0;
+				q0 = q1;
+				q1 = tmp;
+			}
+			double rt, rb;
+			int ert, erb;
+			lw_bilinear_exact(p0->y, q0->y, q1->x, q0->x, p0->x, q0->x, q1->y, q0->y, -1.0, &rt, &ert);
+			lw_bilinear_exact(p1->x, p0->x, q1->y, q0->y, p1->y, p0->y, q1->x, q0->x, -1.0, &rb, &erb);
+			if (rb != 0.0)
+			{
+				double t = ldexp(rt / rb, ert - erb);
+				if (t < 0.0)
+					t = 0.0;
+				else if (t > 1.0)
+					t = 1.0;
+				double pdx = p1->x - p0->x, pdy = p1->y - p0->y;
+				if (t <= 0.5)
+				{
+					if (isfinite(pdx) && isfinite(pdy))
+					{
+						theP.x = fma(t, pdx, p0->x);
+						theP.y = fma(t, pdy, p0->y);
+					}
+					else
+					{
+						theP.x = fma(1.0 - t, p0->x, t * p1->x);
+						theP.y = fma(1.0 - t, p0->y, t * p1->y);
+					}
+				}
+				else
+				{
+					double rt1;
+					int ert1;
+					lw_bilinear_exact(
+					    p1->y, q0->y, q1->x, q0->x, p1->x, q0->x, q1->y, q0->y, -1.0, &rt1, &ert1);
+					double s1 = ldexp(-rt1 / rb, ert1 - erb);
+					if (s1 < 0.0)
+						s1 = 0.0;
+					else if (s1 > 0.5)
+						s1 = 0.5;
+					if (isfinite(pdx) && isfinite(pdy))
+					{
+						theP.x = fma(s1, -pdx, p1->x);
+						theP.y = fma(s1, -pdy, p1->y);
+					}
+					else
+					{
+						theP.x = fma(1.0 - s1, p1->x, s1 * p0->x);
+						theP.y = fma(1.0 - s1, p1->y, s1 * p0->y);
+					}
+				}
+				/* One Newton refinement step using exact residuals fixes rounded t/s1 amplification. */
+				double rq, rp;
+				int erq, erp;
+				lw_bilinear_exact(theP.y, q0->y, q1->x, q0->x, theP.x, q0->x, q1->y, q0->y, -1.0, &rq, &erq);
+				lw_bilinear_exact(theP.x, p0->x, p1->y, p0->y, theP.y, p0->y, p1->x, p0->x, -1.0, &rp, &erp);
+				double dtp = ldexp(rq / rb, erq - erb);
+				double dtq = ldexp(rp / rb, erp - erb);
+				double qdx = q1->x - q0->x, qdy = q1->y - q0->y;
+				if (isfinite(pdx) && isfinite(pdy) && isfinite(qdx) && isfinite(qdy) && isfinite(dtp) &&
+				    isfinite(dtq))
+				{
+					theP.x = fma(dtq, qdx, fma(dtp, pdx, theP.x));
+					theP.y = fma(dtq, qdy, fma(dtp, pdy, theP.y));
+				}
+				double minx = fmax(fmin(A->x, B->x), fmin(C->x, D->x));
+				double maxx = fmin(fmax(A->x, B->x), fmax(C->x, D->x));
+				double miny = fmax(fmin(A->y, B->y), fmin(C->y, D->y));
+				double maxy = fmin(fmax(A->y, B->y), fmax(C->y, D->y));
+				if (theP.x < minx)
+					theP.x = minx;
+				else if (theP.x > maxx)
+					theP.x = maxx;
+				if (theP.y < miny)
+					theP.y = miny;
+				else if (theP.y > maxy)
+					theP.y = maxy;
+			}
 		}
-		else
-			return LW_FALSE; /* if any of the calls to lw_dist2d_pt_seg goes wrong we return false*/
 	}
-	else
-	{
-		/* If there is intersection we identify the intersection point and return it but only if we are looking
-		 * for mindistance */
-		if (dl->mode == DIST_MIN)
-		{
-			POINT2D theP;
 
-			if (((A->x == C->x) && (A->y == C->y)) || ((A->x == D->x) && (A->y == D->y)))
-			{
-				theP.x = A->x;
-				theP.y = A->y;
-			}
-			else if (((B->x == C->x) && (B->y == C->y)) || ((B->x == D->x) && (B->y == D->y)))
-			{
-				theP.x = B->x;
-				theP.y = B->y;
-			}
-			else
-			{
-				theP.x = A->x + r * (B->x - A->x);
-				theP.y = A->y + r * (B->y - A->y);
-			}
-			lw_dist2d_distpts_set(dl, 0, &theP, &theP);
-		}
-		return LW_TRUE;
-	}
+	lw_dist2d_distpts_set(dl, 0, &theP, &theP);
+	return LW_TRUE;
 }
 
 /*------------------------------------------------------------------------------------------------------------
@@ -2223,6 +2712,126 @@ End of New faster distance calculations
 Functions in common for Brute force and new calculation
 --------------------------------------------------------------------------------------------------------------*/
 
+static int
+lw_pt_seg_proj_region(const POINT2D *C,
+		      const POINT2D *A,
+		      const POINT2D *B,
+		      double dx,
+		      double dy,
+		      double L2,
+		      double *t_near_out,
+		      bool *near_b_out)
+{
+	/* Canonicalize endpoints so fast and fallback paths are reversal-invariant. */
+	bool swapped = (A->x > B->x || (A->x == B->x && A->y > B->y));
+	const POINT2D *pa = swapped ? B : A;
+	const POINT2D *pb = swapped ? A : B;
+	double cdx = swapped ? -dx : dx;
+	double cdy = swapped ? -dy : dy;
+	double ca_x = C->x - pa->x, ca_y = C->y - pa->y;
+	if (fabs(cdx) < 1e150 && fabs(cdy) < 1e150 && fabs(ca_x) < 1e150 && fabs(ca_y) < 1e150 && isfinite(L2) &&
+	    L2 >= 0x1p-900)
+	{
+		double dot = ca_x * cdx + ca_y * cdy;
+		/*
+		 * Classic semi-static dot bound (~8*u = 4*DBL_EPSILON); 1e-12 + 8*DBL_MIN
+		 * covers subtraction/product/sum rounding and subnormal underflow safely.
+		 */
+		double dot_err = 1e-12 * (fabs(ca_x * cdx) + fabs(ca_y * cdy) + L2) + 8.0 * DBL_MIN;
+		if (isfinite(dot) && isfinite(dot_err))
+		{
+			if (dot < -dot_err)
+				return swapped ? 1 : -1;
+			if (dot > L2 + dot_err)
+				return swapped ? -1 : 1;
+			if (dot > dot_err && dot < L2 - dot_err)
+			{
+				if (!t_near_out)
+					return 0;
+				if (dot > 0.5 * L2)
+				{
+					double bc_x = pb->x - C->x, bc_y = pb->y - C->y;
+					double dot_b = bc_x * cdx + bc_y * cdy;
+					double dot_b_err =
+					    1e-12 * (fabs(bc_x * cdx) + fabs(bc_y * cdy) + L2) + 8.0 * DBL_MIN;
+					if (fabs(bc_x) < 1e150 && fabs(bc_y) < 1e150 && isfinite(dot_b) &&
+					    isfinite(dot_b_err) && dot_b > dot_b_err)
+					{
+						*t_near_out = dot_b / L2;
+						if (near_b_out)
+							*near_b_out = !swapped;
+						return 0;
+					}
+				}
+				else
+				{
+					*t_near_out = dot / L2;
+					if (near_b_out)
+						*near_b_out = swapped;
+					return 0;
+				}
+			}
+		}
+	}
+
+	bool near_pb = false;
+	int reg = lw_pt_seg_proj_region_exact(C, pa, pb, t_near_out, near_b_out ? &near_pb : NULL);
+	if (near_b_out)
+		*near_b_out = swapped ? !near_pb : near_pb;
+	return swapped ? -reg : reg;
+}
+
+/*
+ * Perpendicular distance (or squared distance when squared=true) from C to line AB.
+ * Canonicalizes segment endpoints so (C, A, B) and (C, B, A) take identical paths,
+ * and falls back to exact FMA-Shewchuk expansion on cancellation, underflow, or overflow.
+ */
+static double
+lw_pt_seg_perp_dist_2d(const POINT2D *C, const POINT2D *A, const POINT2D *B, bool squared)
+{
+	if (A->x > B->x || (A->x == B->x && A->y > B->y))
+	{
+		const POINT2D *tmp = A;
+		A = B;
+		B = tmp;
+	}
+	if (A->x == B->x)
+	{
+		double d = fabs(C->x - A->x);
+		return squared ? d * d : d;
+	}
+	if (A->y == B->y)
+	{
+		double d = fabs(C->y - A->y);
+		return squared ? d * d : d;
+	}
+
+	double dx = B->x - A->x;
+	double dy = B->y - A->y;
+	double ay = A->y - C->y;
+	double ax = A->x - C->x;
+	if (fabs(dx) < 1e150 && fabs(dy) < 1e150 && fabs(ax) < 1e150 && fabs(ay) < 1e150)
+	{
+		double L2 = dx * dx + dy * dy;
+		double detleft = ay * dx;
+		double detright = ax * dy;
+		double det = detleft - detright;
+		double detsum = fabs(detleft) + fabs(detright);
+
+		/* Require > ~4 bits above cancellation before trusting double cross product. */
+		if (isfinite(det) && isfinite(L2) && L2 >= 0x1p-900 && fabs(det) >= 0x1p-900 &&
+		    fabs(det) > detsum * 0.05)
+		{
+			double s_num = lw_diff_of_products(ay, dx, ax, dy);
+			double dist = fabs(s_num) / sqrt(L2);
+			return squared ? dist * dist : dist;
+		}
+	}
+
+	double dist = lw_pt_seg_perp_dist_exact(C, A, B);
+	return squared ? dist * dist : dist;
+}
+
 int
 lw_dist2d_pt_seg(const POINT2D *C, const POINT2D *A, const POINT2D *B, DISTPTS *dl)
 {
@@ -2236,43 +2845,9 @@ lw_dist2d_pt_seg(const POINT2D *C, const POINT2D *A, const POINT2D *B, DISTPTS *
 	if (is_vertical && is_horizontal)
 		return lw_dist2d_pt_pt(C, A, dl);
 
-	/*
-	 * We use comp.graphics.algorithms Frequently Asked Questions method
-	 *
-	 *  Let the point be C (Cx,Cy) and the line be AB (Ax,Ay) to (Bx,By).
-	 *  Let P be the point of perpendicular projection of C on AB.  The parameter
-	 *  r, which indicates P's position along AB, is computed by the dot product
-	 *  of AC and AB divided by the square of the length of AB:
-	 *
-	 *  (1)     AC dot AB
-	 *      r = ---------
-	 *          ||AB||^2
-	 *
-	 *  The length of a line segment
-	 *
-	 *      L = sqrt( (Bx-Ax)^2 + (By-Ay)^2 )
-	 *
-	 *  So (1) expands to:
-	 *
-	 *          (Cx-Ax)(Bx-Ax) + (Cy-Ay)(By-Ay)
-	 *      r = -------------------------------
-	 *                        L^2
-	 *
-	 *  r has the following meaning:
-	 *
-	 *      r=0      P = A
-	 *      r=1      P = B
-	 *      r<0      P is on the backward extension of AB
-	 *      r>1      P is on the forward extension of AB
-	 *      0<r<1    P is interior to AB
-	 *
-	 */
-
 	double dx = B->x - A->x;
 	double dy = B->y - A->y;
 	double L2 = (dx * dx) + (dy * dy);
-
-	double r = ((C->x - A->x) * dx + (C->y - A->y) * dy) / L2;
 
 	/*
 	 * This is for finding the maxdistance.
@@ -2281,87 +2856,119 @@ lw_dist2d_pt_seg(const POINT2D *C, const POINT2D *A, const POINT2D *B, DISTPTS *
 	 */
 	if (dl->mode == DIST_MAX)
 	{
+		double r = ((C->x - A->x) * dx + (C->y - A->y) * dy) / L2;
 		if (r >= 0.5)
 			return lw_dist2d_pt_pt(C, A, dl);
 		else /* (r < 0.5) */
 			return lw_dist2d_pt_pt(C, B, dl);
 	}
 
-	/*
-	 * If projected point P is outside point A
-	 */
-	if (r < 0)
+	double t_near = 0.0;
+	bool near_b = false;
+	int region = lw_pt_seg_proj_region(C, A, B, dx, dy, L2, &t_near, &near_b);
+	if (region < 0)
 		return lw_dist2d_pt_pt(C, A, dl);
-
-	/*
-	 * If projected point P is is outside
-	 * point B or on point B
-	 */
-	if (r >= 1)
+	if (region > 0)
 		return lw_dist2d_pt_pt(C, B, dl);
-
-	/*
-	 * If point C is on the segment AB then
-	 * distance is zero and nearest point is C
-	 */
-	if ((A->y - C->y) * dx == (A->x - C->x) * dy)
-	{
-		lw_dist2d_distpts_set(dl, 0.0, C, C);
-	}
-
-	/*
-	 *  The point P can then be found:
-	 *
-	 *      Px = Ax + r(Bx-Ax)
-	 *      Py = Ay + r(By-Ay)
-	 *
-	 *  And the distance from A to P = r*L.
-	 */
 
 	/*
 	 * If the projection of point C on the segment is
 	 * between A and B then we find that "point on segment"
 	 * and send it to lw_dist2d_pt_pt
 	 */
-	if (is_horizontal || is_vertical)
+	if (is_horizontal)
 	{
-		P.x = A->x + r * dx;
-		P.y = A->y + r * dy;
+		P.x = C->x;
+		P.y = A->y;
+		return lw_dist2d_pt_pt(C, &P, dl);
+	}
+	if (is_vertical)
+	{
+		P.x = A->x;
+		P.y = C->y;
 		return lw_dist2d_pt_pt(C, &P, dl);
 	}
 
-	/*
-	 *
-	 *  Use another parameter s to indicate the location along PC, with the
-	 *  following meaning:
-	 *         s<0      C is left of AB
-	 *         s>0      C is right of AB
-	 *         s=0      C is on AB
-	 *
-	 *  Compute s as follows:
-	 *
-	 *          (Ay-Cy)(Bx-Ax)-(Ax-Cx)(By-Ay)
-	 *      s = -----------------------------
-	 *                      L^2
-	 *
-	 *
-	 *  Then the distance from C to P = s*L.
-	 */
-
-	/*
-	 * Calculate distance without reference to the
-	 * projected point P.
-	 */
-	double s = ((A->y - C->y) * dx - (A->x - C->x) * dy) / L2;
-
-	double dist = fabs(s) * sqrt(L2);
-	// double dist = fabs(s) * hypot(dx, dy);
+	double dist = lw_pt_seg_perp_dist_2d(C, A, B, false);
+	if (dist == 0.0)
+	{
+		lw_dist2d_distpts_set(dl, 0.0, C, C);
+		return LW_TRUE;
+	}
 	if (dist < dl->distance)
 	{
 		dl->distance = dist;
 		{
-			P.x = A->x + r * dx;
-			P.y = A->y + r * dy;
+			/*
+			 * Use a translation- and reversal-invariant criterion: when the
+			 * perpendicular distance is orders of magnitude smaller than the
+			 * distance along the segment from the nearer endpoint, stepping from C
+			 * along the canonical normal avoids amplifying rounding in t_near by
+			 * |B - A|. Otherwise project from the nearer endpoint with explicit
+			 * fma() so normal segments match 1af7806154 bit-for-bit.
+			 */
+			const POINT2D *pa = A, *pb = B;
+			if (pa->x > pb->x || (pa->x == pb->x && pa->y > pb->y))
+			{
+				const POINT2D *tmp = pa;
+				pa = pb;
+				pb = tmp;
+			}
+			double cdx = pb->x - pa->x;
+			double cdy = pb->y - pa->y;
+			double len = lw_hypot2d(cdx, cdy);
+			double len_scale = 1.0;
+			if (!isfinite(cdx) || !isfinite(cdy) || !isfinite(len))
+			{
+				cdx = 0.25 * pb->x - 0.25 * pa->x;
+				cdy = 0.25 * pb->y - 0.25 * pa->y;
+				len = lw_hypot2d(cdx, cdy);
+				len_scale = 4.0;
+			}
+			if (len > 0.0 && isfinite(len) && dist < t_near * (1e-4 * len_scale * len))
+			{
+				int side = lw_cross_sign_exact(pa, pb, C);
+				if (side != 0)
+				{
+					P.x = C->x + side * dist * (cdy / len);
+					P.y = C->y - side * dist * (cdx / len);
+					double minx = fmin(pa->x, pb->x), maxx = fmax(pa->x, pb->x);
+					double miny = fmin(pa->y, pb->y), maxy = fmax(pa->y, pb->y);
+					if (P.x < minx)
+						P.x = minx;
+					else if (P.x > maxx)
+						P.x = maxx;
+					if (P.y < miny)
+						P.y = miny;
+					else if (P.y > maxy)
+						P.y = maxy;
+				}
+				else
+					P = *C;
+			}
+			else if (isfinite(dx) && isfinite(dy))
+			{
+				if (!near_b)
+				{
+					P.x = fma(t_near, dx, A->x);
+					P.y = fma(t_near, dy, A->y);
+				}
+				else
+				{
+					P.x = fma(t_near, -dx, B->x);
+					P.y = fma(t_near, -dy, B->y);
+				}
+			}
+			else if (!near_b)
+			{
+				P.x = fma(1.0 - t_near, A->x, t_near * B->x);
+				P.y = fma(1.0 - t_near, A->y, t_near * B->y);
+			}
+			else
+			{
+				P.x = fma(1.0 - t_near, B->x, t_near * A->x);
+				P.y = fma(1.0 - t_near, B->y, t_near * A->y);
+			}
 			if (dl->twisted > 0)
 			{
 				dl->p1 = *C;
@@ -2426,47 +3033,28 @@ distance2d_sqr_pt_seg(const POINT2D *C, const POINT2D *A, const POINT2D *B)
 	if ((A->x == B->x) && (A->y == B->y))
 		return distance2d_sqr_pt_pt(C, A);
 
-	/*
-	 * otherwise, we use comp.graphics.algorithms
-	 * Frequently Asked Questions method
-	 *
-	 *  (1)     	AC dot AB
-	 *         r = ---------
-	 *              ||AB||^2
-	 *	r has the following meaning:
-	 *	r=0 P = A
-	 *	r=1 P = B
-	 *	r<0 P is on the backward extension of AB
-	 *	r>1 P is on the forward extension of AB
-	 *	0<r<1 P is interior to AB
-	 */
-
 	double ba_x = (B->x - A->x);
 	double ba_y = (B->y - A->y);
 	double ab_length_sqr = (ba_x * ba_x + ba_y * ba_y);
-	double ca_x = (C->x - A->x);
-	double ca_y = (C->y - A->y);
-	double dot_ac_ab = (ca_x * ba_x + ca_y * ba_y);
 
-	if (dot_ac_ab <= 0)
+	int region = lw_pt_seg_proj_region(C, A, B, ba_x, ba_y, ab_length_sqr, NULL, NULL);
+	if (region < 0)
 		return distance2d_sqr_pt_pt(C, A);
-	if (dot_ac_ab >= ab_length_sqr)
+	if (region > 0)
 		return distance2d_sqr_pt_pt(C, B);
 
-	/*
-	 * (2)
-	 *	     (Ay-Cy)(Bx-Ax)-(Ax-Cx)(By-Ay)
-	 *	s = -----------------------------
-	 *	             	L^2
-	 *
-	 *	Then the distance from C to P = |s|*L.
-	 *
-	 */
+	if (A->x == B->x)
+	{
+		double d = C->x - A->x;
+		return d * d;
+	}
+	if (A->y == B->y)
+	{
+		double d = C->y - A->y;
+		return d * d;
+	}
 
-	double s_numerator = ca_x * ba_y - ca_y * ba_x;
-
-	/* Distance = (s_num / ab) * (s_num / ab) * ab == s_num * s_num / ab) */
-	return s_numerator * s_numerator / ab_length_sqr;
+	return lw_pt_seg_perp_dist_2d(C, A, B, true);
 }
 
 /**
