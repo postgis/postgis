@@ -274,6 +274,15 @@ lwline_split_by_point_to(const LWLINE *lwline_in, const LWPOINT *blade_in, LWMLI
 			 p2.x,
 			 p2.y,
 			 dist_sqr);
+		/*
+		 * A point can be off the segment by less than the rounding of its
+		 * coordinates, as the result of ST_ClosestPoint() usually is. Use the
+		 * test of ptarray_contains_point_partial() too, or TopoGeo_AddPoint()
+		 * finds such a point on the edge and then cannot split the edge there.
+		 */
+		if (dist_sqr > 0.0 && lw_segment_side((POINT2D *)&p1, (POINT2D *)&p2, (POINT2D *)&pt) == 0 &&
+		    lw_pt_in_seg((POINT2D *)&pt, (POINT2D *)&p1, (POINT2D *)&p2))
+			dist_sqr = 0.0;
 		if (i == 0 || dist_sqr < mindist_sqr)
 		{
 			mindist_sqr = dist_sqr;
