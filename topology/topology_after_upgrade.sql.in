@@ -34,4 +34,4 @@ END;
 $BODY$ LANGUAGE 'plpgsql';
 
 DROP FUNCTION _postgis_topology_upgrade_domain_type(text, text, text, text);
-DROP FUNCTION topology._postgis_topology_upgrade_exec_as(oid, text);
+DROP FUNCTION IF EXISTS topology._postgis_topology_upgrade_exec_as(oid, text);

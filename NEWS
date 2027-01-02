@@ -3,6 +3,13 @@ PostGIS 3.6.6dev
 
 * Fixes *
 
+- GT-1812, GT-1810, #5563, Preserve ST_Split on rounding-collinear
+         points (fixing #5722 TopoGeo_AddLineString) and speed up 2D
+         ST_Distance, ST_DWithin, and ST_ShortestLine with segment-box
+         pruning (Mar Dominguez, Darafei Praliaskouski)
+- GT-1812, GT-1498, Fix 2D ST_Distance, ST_DWithin, and ST_ShortestLine
+         returning 0 for disjoint triangle-polygon pairs
+         (Darafei Praliaskouski, Mar Dominguez)
 - GT-1809, GT-1807, [topology] Allow upgrade user-object DDL/DML to run
          under pgextwlist during extension upgrades while blocking
          nested calls (Darafei Praliaskouski)
