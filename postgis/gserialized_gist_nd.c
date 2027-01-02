@@ -655,6 +655,16 @@ nd_hypot4d(double dx, double dy, double dz, double dm)
 }
 
 PG_FUNCTION_INFO_V1(gserialized_distance_nd);
+static double
+gbox_axis_gap(double min1, double max1, double min2, double max2)
+{
+	if (min1 > max2)
+		return min1 - max2;
+	if (min2 > max1)
+		return min2 - max1;
+	return 0.0;
+}
+
 Datum
 gserialized_distance_nd(PG_FUNCTION_ARGS)
 {
@@ -701,9 +711,21 @@ gserialized_distance_nd(PG_FUNCTION_ARGS)
 		distance = lwgeom_length_2d(closest);
 	}
 
-	/* Can only add the M term if both objects have M, and there is a closest line: */
-	/* it is empty when a coordinate is NaN or too large */
-	if (closest && !lwgeom_is_empty(closest) && lwgeom_has_m(lw1) && lwgeom_has_m(lw2))
+	/* Fall back to 4D GBOX bounds if closest line is empty (NaN or overflow). */
+	if (closest && lwgeom_is_empty(closest))
+	{
+		GBOX b1, b2;
+		if (gserialized_get_gbox_p(geom1, &b1) && gserialized_get_gbox_p(geom2, &b2))
+		{
+			distance = nd_hypot4d(
+			    gbox_axis_gap(b1.xmin, b1.xmax, b2.xmin, b2.xmax),
+			    gbox_axis_gap(b1.ymin, b1.ymax, b2.ymin, b2.ymax),
+			    (lwgeom_has_z(lw1) && lwgeom_has_z(lw2)) ? gbox_axis_gap(b1.zmin, b1.zmax, b2.zmin, b2.zmax) : 0.0,
+			    (lwgeom_has_m(lw1) && lwgeom_has_m(lw2)) ? gbox_axis_gap(b1.mmin, b1.mmax, b2.mmin, b2.mmax) : 0.0);
+		}
+	}
+	/* Can only add the M term if both objects have M */
+	else if (closest && lwgeom_has_m(lw1) && lwgeom_has_m(lw2))
 	{
 		double m1 = 0, m2 = 0;
 		int usebox = false;
@@ -743,17 +765,7 @@ gserialized_distance_nd(PG_FUNCTION_ARGS)
 			GBOX b1, b2;
 			if (gserialized_get_gbox_p(geom1, &b1) && gserialized_get_gbox_p(geom2, &b2))
 			{
-				double d;
-				/* Disjoint left */
-				if (b1.mmin > b2.mmax)
-					d = b1.mmin - b2.mmax;
-				/* Disjoint right */
-				else if (b2.mmin > b1.mmax)
-					d = b2.mmin - b1.mmax;
-				/* Not Disjoint */
-				else
-					d = 0;
-				distance = nd_hypot4d(distance, d, 0.0, 0.0);
+				distance = nd_hypot4d(distance, gbox_axis_gap(b1.mmin, b1.mmax, b2.mmin, b2.mmax), 0.0, 0.0);
 			}
 		}
 		else
