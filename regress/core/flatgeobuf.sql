@@ -486,6 +486,13 @@ AS $$ BEGIN IF $1 = 2 THEN ANALYZE row_inval_fgb; END IF; RETURN true; END $$;
 SELECT 'row_inval_fgb', ST_AsFlatGeobuf(t) IS NOT NULL
 FROM row_inval_fgb t WHERE row_inval_fgb_analyze(id);
 DROP FUNCTION row_inval_fgb_analyze(int);
+
+-- Neither does a GRANT on one of its columns, which rewrites the pg_attribute tuple.
+CREATE FUNCTION row_inval_fgb_grant(int) RETURNS bool LANGUAGE plpgsql VOLATILE
+AS $$ BEGIN IF $1 = 2 THEN GRANT SELECT (id) ON row_inval_fgb TO PUBLIC; END IF; RETURN true; END $$;
+SELECT 'row_grant_fgb', ST_AsFlatGeobuf(t) IS NOT NULL
+FROM row_inval_fgb t WHERE row_inval_fgb_grant(id);
+DROP FUNCTION row_inval_fgb_grant(int);
 DROP TABLE row_inval_fgb;
 
 -- Flip-and-flip-back on a temp table rowtype must still be rejected.
