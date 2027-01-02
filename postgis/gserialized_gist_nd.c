@@ -701,8 +701,9 @@ gserialized_distance_nd(PG_FUNCTION_ARGS)
 		distance = lwgeom_length_2d(closest);
 	}
 
-	/* Can only add the M term if both objects have M */
-	if (closest && lwgeom_has_m(lw1) && lwgeom_has_m(lw2))
+	/* Can only add the M term if both objects have M, and there is a closest line: */
+	/* it is empty when a coordinate is NaN or too large */
+	if (closest && !lwgeom_is_empty(closest) && lwgeom_has_m(lw1) && lwgeom_has_m(lw2))
 	{
 		double m1 = 0, m2 = 0;
 		int usebox = false;
