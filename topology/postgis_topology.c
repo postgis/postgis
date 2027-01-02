@@ -8306,15 +8306,27 @@ TopoGeo_AddLinestring_common(PG_FUNCTION_ARGS, bool topology_record, bool allow_
 
 		if (!topogeo_addlinestring_run(
 			fcinfo, newcontext, NULL, topology_record, allow_snap_edges, allow_automatic, &elems, &nelems))
-			PG_RETURN_NULL();
-
-		oldcontext = MemoryContextSwitchTo(newcontext);
-		state = lwalloc(sizeof(FACEEDGESSTATE));
-		state->elems = elems;
-		state->nelems = nelems;
-		state->curr = 0;
-		funcctx->user_fctx = state;
-		MemoryContextSwitchTo(oldcontext);
+		{
+			/* Yield a single SQL NULL through the SRF protocol so sibling
+			 * target-list SRFs cannot re-enter this call and emit extra NULL rows. */
+			oldcontext = MemoryContextSwitchTo(newcontext);
+			state = lwalloc(sizeof(FACEEDGESSTATE));
+			state->elems = NULL;
+			state->nelems = 1;
+			state->curr = 0;
+			funcctx->user_fctx = state;
+			MemoryContextSwitchTo(oldcontext);
+		}
+		else
+		{
+			oldcontext = MemoryContextSwitchTo(newcontext);
+			state = lwalloc(sizeof(FACEEDGESSTATE));
+			state->elems = elems;
+			state->nelems = nelems;
+			state->curr = 0;
+			funcctx->user_fctx = state;
+			MemoryContextSwitchTo(oldcontext);
+		}
 	}
 
 	POSTGIS_DEBUG(1, "Per-call invocation");
@@ -8329,10 +8341,16 @@ TopoGeo_AddLinestring_common(PG_FUNCTION_ARGS, bool topology_record, bool allow_
 	{
 		POSTGIS_DEBUG(1, "We're done, cleaning up all");
 
-		if (state->nelems)
+		if (state->elems)
 			lwfree(state->elems);
 		lwfree(state);
 		SRF_RETURN_DONE(funcctx);
+	}
+
+	if (!state->elems)
+	{
+		state->curr++;
+		SRF_RETURN_NEXT_NULL(funcctx);
 	}
 
 	id = state->elems[state->curr++];

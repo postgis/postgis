@@ -59,6 +59,8 @@ SELECT 'invalid', TopoGeo_addLineString('city_data', 'SRID=4326;MULTILINESTRING(
 SELECT 'invalid', TopoGeo_addLineString('city_data', 'SRID=4326;POINT(36 26)');
 SELECT 'invalid', TopoGeo_addLineString('invalid', 'SRID=4326;LINESTRING(36 26, 0 0)');
 SELECT 'empty', TopoGeo_addLineString('city_data', 'SRID=4326;LINESTRING EMPTY');
+SELECT 'empty_rows', i, TopoGeo_addLineString('city_data', 'SRID=4326;LINESTRING EMPTY') FROM generate_series(1, 2) i;
+SELECT 'empty_multi_srf', generate_series(1, 2), TopoGeo_addLineString('city_data', 'SRID=4326;LINESTRING EMPTY');
 SELECT 'empty_srid_mismatch', TopoGeo_addLineString('city_data', 'LINESTRING EMPTY');
 SELECT 'srid_mismatch', TopoGeo_addLineString('city_data', 'LINESTRING(36 26, 38 30)');
 
@@ -1588,3 +1590,8 @@ SELECT 't6095.bad', count(*) FROM topology.TopoGeo_AddLineString('t6095_bad', 'L
 SELECT 't6095.bad.incident', count(*) FROM t6095_bad.edge_data WHERE edge_id <> 1 AND (start_node = 1 OR end_node = 1);
 SELECT 't6095.bad.invalid', count(*) FROM topology.ValidateTopology('t6095_bad');
 SELECT NULL FROM topology.DropTopology('t6095_bad');
+
+SELECT NULL FROM topology.CreateTopology('empty_seq_topo');
+SELECT 'empty_then_nonempty', ST_IsEmpty(g), TopoGeo_AddLinestring('empty_seq_topo', g)
+FROM (VALUES ('LINESTRING EMPTY'::geometry), ('LINESTRING(0 0, 1 1)'::geometry)) v(g);
+SELECT NULL FROM topology.DropTopology('empty_seq_topo');

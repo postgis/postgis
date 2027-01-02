@@ -588,9 +588,9 @@ gidx_distance(const GIDX *a, const GIDX *b, int m_is_time)
 			/* overlaps */
 			d = 0;
 		}
-		else if (i == 4 && m_is_time)
+		else if (i == 3 && m_is_time)
 		{
-			return FLT_MAX;
+			return DBL_MAX;
 		}
 		else if (bmax < amin)
 		{
@@ -621,6 +621,20 @@ gidx_distance(const GIDX *a, const GIDX *b, int m_is_time)
 /*
  * do "real" n-d distance
  */
+static inline double
+nd_hypot4d(double dx, double dy, double dz, double dm)
+{
+	double ax = fabs(dx);
+	double ay = fabs(dy);
+	double az = fabs(dz);
+	double am = fabs(dm);
+	return (ax < 1e150 && ay < 1e150 && az < 1e150 && am < 1e150 &&
+		(ax >= 1e-150 || ay >= 1e-150 || az >= 1e-150 || am >= 1e-150 ||
+		 (ax == 0.0 && ay == 0.0 && az == 0.0 && am == 0.0)))
+		   ? sqrt(dx * dx + dy * dy + dz * dz + dm * dm)
+		   : hypot(hypot(hypot(dx, dy), dz), dm);
+}
+
 PG_FUNCTION_INFO_V1(gserialized_distance_nd);
 Datum
 gserialized_distance_nd(PG_FUNCTION_ARGS)
@@ -644,7 +658,21 @@ gserialized_distance_nd(PG_FUNCTION_ARGS)
 	lw2 = lwgeom_from_gserialized(geom2);
 
 	/* Find an exact shortest line w/ the dimensions we support */
-	if (lwgeom_has_z(lw1) && lwgeom_has_z(lw2))
+	if (lwgeom_get_type(lw1) == POINTTYPE && lwgeom_get_type(lw2) == POINTTYPE)
+	{
+		POINT4D p1, p2;
+		closest = NULL;
+		if (lwpoint_getPoint4d_p((LWPOINT *)lw1, &p1) && lwpoint_getPoint4d_p((LWPOINT *)lw2, &p2))
+		{
+			distance = nd_hypot4d(p2.x - p1.x,
+					      p2.y - p1.y,
+					      (lwgeom_has_z(lw1) && lwgeom_has_z(lw2)) ? p2.z - p1.z : 0.0,
+					      (lwgeom_has_m(lw1) && lwgeom_has_m(lw2)) ? p2.m - p1.m : 0.0);
+		}
+		else
+			distance = 0.0;
+	}
+	else if (lwgeom_has_z(lw1) && lwgeom_has_z(lw2))
 	{
 		closest = lwgeom_closest_line_3d(lw1, lw2);
 		distance = lwgeom_length(closest);
@@ -656,12 +684,10 @@ gserialized_distance_nd(PG_FUNCTION_ARGS)
 	}
 
 	/* Can only add the M term if both objects have M */
-	if (lwgeom_has_m(lw1) && lwgeom_has_m(lw2))
+	if (closest && lwgeom_has_m(lw1) && lwgeom_has_m(lw2))
 	{
 		double m1 = 0, m2 = 0;
 		int usebox = false;
-		/* Un-sqrt the distance so we can add extra terms */
-		distance = distance * distance;
 
 		if (lwgeom_get_type(lw1) == POINTTYPE)
 		{
@@ -708,16 +734,16 @@ gserialized_distance_nd(PG_FUNCTION_ARGS)
 				/* Not Disjoint */
 				else
 					d = 0;
-				distance += d * d;
+				distance = nd_hypot4d(distance, d, 0.0, 0.0);
 			}
 		}
 		else
-			distance += (m2 - m1) * (m2 - m1);
-
-		distance = sqrt(distance);
+			distance = nd_hypot4d(distance, m2 - m1, 0.0, 0.0);
 	}
 
 	lwgeom_free(closest);
+	lwgeom_free(lw1);
+	lwgeom_free(lw2);
 
 	PG_FREE_IF_COPY(geom1, 0);
 	PG_FREE_IF_COPY(geom2, 1);
@@ -1340,6 +1366,11 @@ gserialized_gist_distance(PG_FUNCTION_ARGS)
 
 	/* Strategy 20 is |=| */
 	distance = gidx_distance(entry_box, query_box, strategy == 20);
+
+	/* The operator rounds differently and can come out a few ulps below the box */
+	/* distance, which PostgreSQL rejects: "index returned tuples in wrong order" */
+	if (isfinite(distance))
+		distance *= 1.0 - 8 * DBL_EPSILON;
 
 	/* Treat leaf node tests different from internal nodes */
 	if (GIST_LEAF(entry))

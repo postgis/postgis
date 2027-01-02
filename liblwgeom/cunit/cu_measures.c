@@ -2396,6 +2396,26 @@ test_lwgeom_add_measure_3d_exact_tie(void)
 	lwgeom_free(line);
 }
 
+static void
+test_lwgeom_furthest_point_extreme(void)
+{
+	const char *rhs_cases[] = {"POINT(2 2)", "POINT(1e39 2)"};
+	LWGEOM *g1 = lwgeom_from_wkt("POINT(1 2)", LW_PARSER_CHECK_NONE);
+	for (size_t i = 0; i < sizeof(rhs_cases) / sizeof(rhs_cases[0]); i++)
+	{
+		LWGEOM *g2 = lwgeom_from_wkt(rhs_cases[i], LW_PARSER_CHECK_NONE);
+		LWGEOM *out = lwgeom_furthest_point(g1, g2);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(out);
+		CU_ASSERT_FALSE(lwgeom_is_empty(out));
+		CU_ASSERT_EQUAL(lwgeom_get_type(out), POINTTYPE);
+		CU_ASSERT_DOUBLE_EQUAL(lwpoint_get_x(lwgeom_as_lwpoint(out)), 1.0, 0.0);
+		CU_ASSERT_DOUBLE_EQUAL(lwpoint_get_y(lwgeom_as_lwpoint(out)), 2.0, 0.0);
+		lwgeom_free(out);
+		lwgeom_free(g2);
+	}
+	lwgeom_free(g1);
+}
+
 /*
 ** Used by test harness to register the tests in this file.
 */
@@ -2425,6 +2445,7 @@ void measures_suite_setup(void)
 	PG_ADD_TEST(suite, test_lw_dist2d_ptarray_ptarrayarc);
 	PG_ADD_TEST(suite, test_lw_dist2d_ptarrayarc_ptarrayarc_rejects_even_point_count);
 	PG_ADD_TEST(suite, test_lwgeom_tcpa);
+	PG_ADD_TEST(suite, test_lwgeom_furthest_point_extreme);
 	PG_ADD_TEST(suite, test_lwgeom_is_trajectory);
 	PG_ADD_TEST(suite, test_rect_tree_distance_tree);
 	PG_ADD_TEST(suite, test_poly_curvepoly_containment_distance);

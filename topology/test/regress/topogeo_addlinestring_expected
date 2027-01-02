@@ -4,6 +4,10 @@ ERROR:  Invalid geometry type (MULTILINESTRING) passed to TopoGeo_AddLinestring,
 ERROR:  Invalid geometry type (POINT) passed to TopoGeo_AddLinestring, expected LINESTRING
 ERROR:  lwt_LoadTopology: No topology with name "invalid" in topology.topology
 empty|
+empty_rows|1|
+empty_rows|2|
+empty_multi_srf|1|
+empty_multi_srf|2|
 ERROR:  Geometry SRID (0) does not match topology SRID (4326)
 ERROR:  Geometry SRID (0) does not match topology SRID (4326)
 iso_uni|27
@@ -528,3 +532,5 @@ t6095.far.after|isolated node has null containing_face|1|
 t6095.bad|1
 t6095.bad.incident|0
 t6095.bad.invalid|2
+empty_then_nonempty|t|
+empty_then_nonempty|f|1
