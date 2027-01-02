@@ -59,6 +59,8 @@ SELECT 'invalid', TopoGeo_addLineString('city_data', 'SRID=4326;MULTILINESTRING(
 SELECT 'invalid', TopoGeo_addLineString('city_data', 'SRID=4326;POINT(36 26)');
 SELECT 'invalid', TopoGeo_addLineString('invalid', 'SRID=4326;LINESTRING(36 26, 0 0)');
 SELECT 'empty', TopoGeo_addLineString('city_data', 'SRID=4326;LINESTRING EMPTY');
+SELECT 'empty_rows', i, TopoGeo_addLineString('city_data', 'SRID=4326;LINESTRING EMPTY') FROM generate_series(1, 2) i;
+SELECT 'empty_multi_srf', generate_series(1, 2), TopoGeo_addLineString('city_data', 'SRID=4326;LINESTRING EMPTY');
 
 -- Isolated edge in universal face
 SELECT 'iso_uni', TopoGeo_addLineString('city_data', 'SRID=4326;LINESTRING(36 26, 38 30)');
@@ -677,3 +679,8 @@ SELECT 'r2.b.insert', count(*) FROM TopoGeo_AddLineString('r2_b',
   'LINESTRING(5 1.2,5 0.5,10 1.2)', tolerance => 1);
 SELECT 'r2.b.edges', count(*), string_agg(ST_AsText(geom), '|' ORDER BY edge_id) FROM r2_b.edge;
 SELECT DropTopology('r2_b');
+
+SELECT NULL FROM topology.CreateTopology('empty_seq_topo');
+SELECT 'empty_then_nonempty', ST_IsEmpty(g), TopoGeo_AddLinestring('empty_seq_topo', g)
+FROM (VALUES ('LINESTRING EMPTY'::geometry), ('LINESTRING(0 0, 1 1)'::geometry)) v(g);
+SELECT NULL FROM topology.DropTopology('empty_seq_topo');

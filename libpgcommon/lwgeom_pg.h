@@ -298,16 +298,29 @@ void lwpgwarning(const char *fmt, ...);
 Datum CallerFInfoFunctionCall1(PGFunction func, FmgrInfo *flinfo, Oid collation, Datum arg1);
 Datum CallerFInfoFunctionCall2(PGFunction func, FmgrInfo *flinfo, Oid collation, Datum arg1, Datum arg2);
 #endif
+
+typedef struct PostGISRowTypeAttrId {
+	int16 attnum;
+	ItemPointerData ctid;
+	TransactionId raw_xmin;
+	CommandId raw_cmin;
+	bool has_cmin;
+} PostGISRowTypeAttrId;
+
 typedef struct PostGISRowTypeLayout
 {
 	TupleDesc tupdesc;
 	Oid typeid;
+	Oid typrelid;
 	int32 typmod;
 	uint64 tupdesc_id;
+	uint64 ddl_subxact_abort_count;
+	int nattr_ids;
+	PostGISRowTypeAttrId *attr_ids;
 } PostGISRowTypeLayout;
 
 void pg_rowtype_layout_init(PostGISRowTypeLayout *layout, HeapTupleHeader row);
-bool pg_rowtype_layout_matches(const PostGISRowTypeLayout *expected, HeapTupleHeader row);
+bool pg_rowtype_layout_matches(PostGISRowTypeLayout *expected, HeapTupleHeader row);
 
 Datum CallerFInfoFunctionCall3(PGFunction func, FmgrInfo *flinfo, Oid collation, Datum arg1, Datum arg2, Datum arg3);
 
