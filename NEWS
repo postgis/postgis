@@ -2,6 +2,13 @@ PostGIS 3.4.8dev
 xxxx-xx-xx
 * Bug Fixes and Enhancements *
 
+- GT-1799, GT-1795, GT-1771, [mvt,geobuf,flatgeobuf] Allow concurrent
+         column GRANT/REVOKE and ALTER COLUMN SET STATISTICS during row
+         aggregates on tables without virtual generated columns if
+         storage is unchanged (Mar Dominguez, Darafei Praliaskouski)
+- GT-1799, GT-1795, Fix backend crash in <<->> with M coordinates when
+         no closest line exists, falling back to 4D box bounds on
+         overflow (Mar Dominguez, Darafei Praliaskouski)
 - GT-1793, GT-1789, GT-1771, [mvt,geobuf,flatgeobuf] Compare table
          row-type descriptors after relcache invalidations so concurrent
          ANALYZE/autovacuum does not abort row aggregates (Mar Dominguez,
