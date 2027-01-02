@@ -27,6 +27,7 @@
 #include "catalog/pg_authid.h"
 #include "catalog/pg_class.h"
 #include "catalog/pg_type.h" /* for INT4OID, TEXTOID */
+#include "commands/extension.h" /* for creating_extension */
 #include "lib/stringinfo.h"
 #include "access/htup_details.h" /* for heap_form_tuple() */
 #include "access/xact.h"         /* for RegisterXactCallback */
@@ -6225,7 +6226,14 @@ TopoEdgesHaveInteriorIntersection(PG_FUNCTION_ARGS)
  * user-supplied CHECK constraints, generated column expressions, and index
  * expressions run with the object owner's privileges and cannot RESET ROLE
  * or leak session GUC changes.
+ *
+ * Extension elevators such as pgextwlist invoke extension scripts as a
+ * superuser with SECURITY_RESTRICTED_OPERATION already set. Allow entering
+ * from that state only while creating_extension && superuser_arg(save_userid),
+ * and reject nested calls outright.
  */
+static bool in_topology_upgrade_exec_as = false;
+
 PG_FUNCTION_INFO_V1(_postgis_topology_upgrade_exec_as);
 Datum _postgis_topology_upgrade_exec_as(PG_FUNCTION_ARGS);
 Datum
@@ -6237,8 +6245,13 @@ _postgis_topology_upgrade_exec_as(PG_FUNCTION_ARGS)
 	int save_sec_context;
 	int save_nestlevel;
 
+	if (in_topology_upgrade_exec_as)
+		ereport(ERROR,
+			(errcode(ERRCODE_INSUFFICIENT_PRIVILEGE),
+			 errmsg("cannot nest _postgis_topology_upgrade_exec_as calls")));
+
 	GetUserIdAndSecContext(&save_userid, &save_sec_context);
-	if (save_sec_context & SECURITY_RESTRICTED_OPERATION)
+	if ((save_sec_context & SECURITY_RESTRICTED_OPERATION) && !(creating_extension && superuser_arg(save_userid)))
 		ereport(ERROR,
 			(errcode(ERRCODE_INSUFFICIENT_PRIVILEGE),
 			 errmsg("cannot switch security context within a restricted operation")));
@@ -6264,12 +6277,15 @@ _postgis_topology_upgrade_exec_as(PG_FUNCTION_ARGS)
 
 	PG_TRY();
 	{
-		int rc = SPI_execute(sql, false, 0);
+		int rc;
+		in_topology_upgrade_exec_as = true;
+		rc = SPI_execute(sql, false, 0);
 		if (rc < 0)
 			elog(ERROR, "_postgis_topology_upgrade_exec_as: SPI_execute failed (%d)", rc);
 	}
 	PG_FINALLY();
 	{
+		in_topology_upgrade_exec_as = false;
 		AtEOXact_GUC(false, save_nestlevel);
 		if (target_userid != save_userid)
 			SetUserIdAndSecContext(save_userid, save_sec_context);
