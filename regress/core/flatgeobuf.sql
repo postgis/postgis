@@ -495,3 +495,97 @@ SELECT 'fgb_indexed_window_eq',
        ) w WHERE id = 2)
        = (SELECT ST_AsFlatGeobuf(q, true, 'geom')
           FROM (VALUES (1, 'POINT(0 0)'::geometry, 'a'), (2, 'POINT(1 1)'::geometry, 'b')) AS q(id, geom, label));
+
+-- Analyzing a table while its rows are aggregated does not change their layout.
+CREATE TABLE row_inval_fgb AS
+SELECT i AS id, ST_MakePoint(i, i) AS geom FROM generate_series(1, 3) i;
+CREATE FUNCTION row_inval_fgb_analyze(int) RETURNS bool LANGUAGE plpgsql VOLATILE
+AS $$ BEGIN IF $1 = 2 THEN ANALYZE row_inval_fgb; END IF; RETURN true; END $$;
+SELECT 'row_inval_fgb', ST_AsFlatGeobuf(t) IS NOT NULL
+FROM row_inval_fgb t WHERE row_inval_fgb_analyze(id);
+DROP FUNCTION row_inval_fgb_analyze(int);
+DROP TABLE row_inval_fgb;
+
+-- Flip-and-flip-back on a temp table rowtype must still be rejected.
+CREATE TEMP TABLE row_flip_fgb (geom geometry, n int4);
+CREATE FUNCTION pg_temp.row_flip_fgb_make(i int) RETURNS pg_temp.row_flip_fgb
+LANGUAGE plpgsql VOLATILE AS $$
+DECLARE r record;
+BEGIN
+	IF i = 2 THEN
+		ALTER TABLE pg_temp.row_flip_fgb ALTER COLUMN geom TYPE int8 USING 1;
+		EXECUTE 'SELECT (280267669825::int8, 1::int4)::pg_temp.row_flip_fgb AS v' INTO r;
+		ALTER TABLE pg_temp.row_flip_fgb ALTER COLUMN geom TYPE geometry USING NULL;
+		RETURN r.v;
+	END IF;
+	RETURN ('POINT(0 0)'::geometry, i)::pg_temp.row_flip_fgb;
+END $$;
+SELECT length(ST_AsFlatGeobuf(pg_temp.row_flip_fgb_make(i)))
+FROM generate_series(1, 2) i;
+DROP FUNCTION pg_temp.row_flip_fgb_make(int);
+DROP TABLE pg_temp.row_flip_fgb;
+
+-- Savepoint + ANALYZE in a window aggregate cursor must keep matching unchanged attributes.
+BEGIN;
+CREATE TEMP TABLE row_sp_fgb (id int, geom geometry);
+INSERT INTO row_sp_fgb VALUES (1, ST_MakePoint(1, 1)), (2, ST_MakePoint(2, 2));
+DECLARE c_sp_fgb NO SCROLL CURSOR FOR
+	SELECT 'row_sp_fgb', ST_AsFlatGeobuf(t, false, 'geom') OVER (ORDER BY id ROWS UNBOUNDED PRECEDING) IS NOT NULL
+	FROM row_sp_fgb t;
+FETCH 1 FROM c_sp_fgb;
+CREATE TEMP TABLE row_sp_fgb_other (n int);
+SAVEPOINT s_sp_fgb;
+ROLLBACK TO SAVEPOINT s_sp_fgb;
+ANALYZE row_sp_fgb;
+FETCH 1 FROM c_sp_fgb;
+ROLLBACK;
+
+-- Rolled-back DDL subtransaction restoring pg_attribute identities must still be rejected.
+CREATE TEMP TABLE row_rb_fgb (geom geometry, val int4);
+CREATE FUNCTION pg_temp.row_rb_fgb_make(i int) RETURNS pg_temp.row_rb_fgb
+LANGUAGE plpgsql VOLATILE AS $$
+DECLARE
+	r record;
+BEGIN
+	IF i = 2 THEN
+		BEGIN
+			ALTER TABLE pg_temp.row_rb_fgb ALTER COLUMN val TYPE float4 USING 1.5;
+			EXECUTE 'SELECT (''POINT(0 0)''::geometry, 1.5::float4)::pg_temp.row_rb_fgb AS v' INTO r;
+			RAISE EXCEPTION 'rollback ddl';
+		EXCEPTION WHEN OTHERS THEN
+			NULL;
+		END;
+		RETURN r.v;
+	END IF;
+	RETURN ('POINT(0 0)'::geometry, i)::pg_temp.row_rb_fgb;
+END $$;
+SELECT length(ST_AsFlatGeobuf(pg_temp.row_rb_fgb_make(i)))
+FROM generate_series(1, 2) i;
+DROP FUNCTION pg_temp.row_rb_fgb_make(int);
+DROP TABLE pg_temp.row_rb_fgb;
+
+-- Mixed named rowtypes with matching (geom, val) and a rolled-back DDL subtransaction must still be rejected.
+CREATE TEMP TABLE row_rb_mix_a_fgb (geom geometry, val int4);
+CREATE TEMP TABLE row_rb_mix_fgb (geom geometry, val int4);
+CREATE FUNCTION pg_temp.row_rb_mix_fgb_make(i int) RETURNS record
+LANGUAGE plpgsql VOLATILE AS $$
+DECLARE
+	r record;
+BEGIN
+	IF i = 2 THEN
+		BEGIN
+			ALTER TABLE pg_temp.row_rb_mix_fgb ALTER COLUMN val TYPE float4 USING 1.5;
+			EXECUTE 'SELECT (''POINT(0 0)''::geometry, 1.5::float4)::pg_temp.row_rb_mix_fgb AS v' INTO r;
+			RAISE EXCEPTION 'rollback ddl';
+		EXCEPTION WHEN OTHERS THEN
+			NULL;
+		END;
+		RETURN r.v;
+	END IF;
+	RETURN ('POINT(0 0)'::geometry, i::int4)::pg_temp.row_rb_mix_a_fgb;
+END $$;
+SELECT length(ST_AsFlatGeobuf(pg_temp.row_rb_mix_fgb_make(i)))
+FROM generate_series(1, 2) i;
+DROP FUNCTION pg_temp.row_rb_mix_fgb_make(int);
+DROP TABLE row_rb_mix_fgb;
+DROP TABLE row_rb_mix_a_fgb;

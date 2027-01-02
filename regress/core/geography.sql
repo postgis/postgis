@@ -594,3 +594,11 @@ SELECT '#6174.hole_boundary', n,
        ST_Intersects(g, p),
        _ST_DistanceTree(g, p)
 FROM pts, spoly ORDER BY n;
+
+-- One member left beside an EMPTY one keeps its own type in the distance tree
+SELECT 'distance_empty_last', round(ST_Distance('MULTIPOINT((50 50),EMPTY)'::geography, 'POLYGON((-1 -1,1 -1,1 1,-1 1,-1 -1))'::geography)::numeric, 2) = round(ST_Distance('POINT(50 50)'::geography, 'POLYGON((-1 -1,1 -1,1 1,-1 1,-1 -1))'::geography)::numeric, 2);
+-- An empty first member has no start point to test against the polygon
+SELECT 'distance_empty_first', g, round(ST_Distance(g::geography, 'POLYGON((-1 -1,1 -1,1 1,-1 1,-1 -1))'::geography)::numeric, 2) = round(ST_Distance('POINT(50 50)'::geography, 'POLYGON((-1 -1,1 -1,1 1,-1 1,-1 -1))'::geography)::numeric, 2)
+FROM (VALUES ('MULTIPOINT(EMPTY,(50 50))'), ('MULTILINESTRING(EMPTY,(50 50,51 51))')) AS v(g);
+SELECT 'startpoint_nested_curve', ST_AsText(ST_StartPoint('GEOMETRYCOLLECTION(POINT EMPTY,MULTICURVE((1 2,3 4)))'::geometry));
+SELECT 'startpoint_nested_surface', ST_AsText(ST_StartPoint('GEOMETRYCOLLECTION(POINT EMPTY,MULTISURFACE(((0 0,1 0,0 1,0 0))))'::geometry));
