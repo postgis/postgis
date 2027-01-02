@@ -62,20 +62,24 @@ project_point_on_plane(const POINT3DZ *p, PLANE3D *pl, POINT3DZ *p0)
 	*/
 
 	VECTOR3D v1;
-	double f;
+	double f, pv2;
 
-	if (!get_3dvector_from_points(&(pl->pop), p, &v1))
-		return 0.0;
+	v1.x = p->x - pl->pop.x;
+	v1.y = p->y - pl->pop.y;
+	v1.z = p->z - pl->pop.z;
 
+	/* Axis-aligned planes have a single non-zero normal term with no cancellation
+	 * roundoff, so test exact zero there; keep FP_IS_ZERO on tilted planes. */
+	int axis_aligned = ((pl->pv.x == 0.0) + (pl->pv.y == 0.0) + (pl->pv.z == 0.0) == 2);
 	f = DOT(pl->pv, v1);
-	if (FP_IS_ZERO(f))
+	pv2 = DOT(pl->pv, pl->pv);
+	if ((axis_aligned ? f == 0.0 : FP_IS_ZERO(f)) || pv2 == 0.0)
 	{
-		/* Point is in the plane */
 		*p0 = *p;
-		return 0;
+		return 0.0;
 	}
 
-	f = -f / DOT(pl->pv, pl->pv);
+	f = -f / pv2;
 
 	p0->x = p->x + pl->pv.x * f;
 	p0->y = p->y + pl->pv.y * f;
@@ -1072,12 +1076,7 @@ lw_dist3d_pt_seg(const POINT3DZ *p, const POINT3DZ *A, const POINT3DZ *B, DISTPT
 
 double
 distance3d_pt_pt(const POINT3D *p1, const POINT3D *p2)
-{
-	double dx = p2->x - p1->x;
-	double dy = p2->y - p1->y;
-	double dz = p2->z - p1->z;
-	return sqrt(dx * dx + dy * dy + dz * dz);
-}
+{ return lw_hypot3d(p2->x - p1->x, p2->y - p1->y, p2->z - p1->z); }
 
 /**
 
@@ -1092,7 +1091,7 @@ lw_dist3d_pt_pt(const POINT3DZ *thep1, const POINT3DZ *thep2, DISTPTS3D *dl)
 	double dx = thep2->x - thep1->x;
 	double dy = thep2->y - thep1->y;
 	double dz = thep2->z - thep1->z;
-	double dist = sqrt(dx * dx + dy * dy + dz * dz);
+	double dist = lw_hypot3d(dx, dy, dz);
 	LWDEBUGF(2,
 		 "lw_dist3d_pt_pt called (with points: p1.x=%f, p1.y=%f,p1.z=%f,p2.x=%f, p2.y=%f,p2.z=%f)",
 		 thep1->x,
@@ -1511,22 +1510,32 @@ define_plane(const POINTARRAY *pa, PLANE3D *pl)
 	if (pa->npoints < 3)
 		return LW_FALSE;
 
-	/* Calculate the average point */
-	pl->pop.x = 0.0;
-	pl->pop.y = 0.0;
-	pl->pop.z = 0.0;
-	for (i = 0; i < unique_points; i++)
+	POINT3DZ first;
+	int same_x = LW_TRUE, same_y = LW_TRUE, same_z = LW_TRUE;
+	getPoint3dz_p(pa, 0, &first);
+
+	/* Calculate the average point, keeping constant ordinates bit-exact. */
+	pl->pop.x = first.x;
+	pl->pop.y = first.y;
+	pl->pop.z = first.z;
+	for (i = 1; i < unique_points; i++)
 	{
 		POINT3DZ p;
 		getPoint3dz_p(pa, i, &p);
+		if (p.x != first.x)
+			same_x = LW_FALSE;
+		if (p.y != first.y)
+			same_y = LW_FALSE;
+		if (p.z != first.z)
+			same_z = LW_FALSE;
 		pl->pop.x += p.x;
 		pl->pop.y += p.y;
 		pl->pop.z += p.z;
 	}
 
-	pl->pop.x /= unique_points;
-	pl->pop.y /= unique_points;
-	pl->pop.z /= unique_points;
+	pl->pop.x = same_x ? first.x : pl->pop.x / unique_points;
+	pl->pop.y = same_y ? first.y : pl->pop.y / unique_points;
+	pl->pop.z = same_z ? first.z : pl->pop.z / unique_points;
 
 	pl->pv.x = 0.0;
 	pl->pv.y = 0.0;

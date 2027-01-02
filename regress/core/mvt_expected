@@ -157,3 +157,7 @@ EL1|t
 cstring ownership|179
 mvt_missing_default|t
 mvt_missing_default_compat_eq|t|t
+row_inval_mvt|t
+ERROR:  mvt_agg_transfn: all rows must share the same column layout
+ERROR:  mvt_agg_transfn: all rows must share the same column layout
+ERROR:  mvt_agg_transfn: all rows must share the same column layout
