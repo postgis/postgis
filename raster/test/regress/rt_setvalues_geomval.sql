@@ -77,5 +77,19 @@ SELECT
 FROM raster_setvalues_rast t1
 CROSS JOIN foo t2;
 
+-- Empty member inside MULTIPOINT must not reuse previous point coordinates
+SELECT
+	'multipoint_empty_member',
+	ST_DumpValues(
+		ST_SetValues(
+			rast, 1,
+			ARRAY[
+				ROW('SRID=0;MULTIPOINT((0.5 -0.5))'::geometry, 11),
+				ROW('SRID=0;MULTIPOINT(EMPTY,(1.5 -1.5))'::geometry, 22)
+			]::geomval[]
+		)
+	)
+FROM raster_setvalues_rast;
+
 DROP TABLE IF EXISTS raster_setvalues_rast;
 DROP TABLE IF EXISTS raster_setvalues_geom;

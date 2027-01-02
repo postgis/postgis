@@ -1060,6 +1060,16 @@ lwpoly_calculate_circ_tree(const LWPOLY *lwpoly)
 	return node;
 }
 
+static void
+circ_node_set_collection_type(CIRC_NODE *node, uint8_t geom_type)
+{
+	if (!node || node->geom_type != 0)
+		return;
+	node->geom_type = geom_type;
+	for (uint32_t i = 0; i < node->num_nodes; i++)
+		circ_node_set_collection_type(node->nodes[i], geom_type);
+}
+
 static CIRC_NODE *
 lwcollection_calculate_circ_tree(const LWCOLLECTION *lwcol)
 {
@@ -1079,13 +1089,19 @@ lwcollection_calculate_circ_tree(const LWCOLLECTION *lwcol)
 		if (node)
 			nodes[j++] = node;
 	}
+	if (j == 0)
+	{
+		lwfree(nodes);
+		return NULL;
+	}
 	/* Put the trees into a spatially correlated order */
 	circ_nodes_sort(nodes, j);
 	/* Merge the trees pairwise up to a parent node and return */
 	node = circ_nodes_merge(nodes, j);
 	/* Don't need the working list any more */
 	lwfree(nodes);
-	node->geom_type = lwgeom_get_type((LWGEOM *)lwcol);
+	/* Tag only untyped merge nodes so singleton child trees keep their own geom_type. */
+	circ_node_set_collection_type(node, lwgeom_get_type((LWGEOM *)lwcol));
 	return node;
 }
 

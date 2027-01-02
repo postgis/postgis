@@ -5352,65 +5352,75 @@ TopoGeo_AddLinestring(PG_FUNCTION_ARGS)
 		{
 			lwgeom_free(lwgeom);
 			PG_FREE_IF_COPY(geom, 1);
-			PG_RETURN_NULL();
+			/* Yield a single SQL NULL through the SRF protocol so sibling
+			 * target-list SRFs cannot re-enter this call and emit extra NULL rows. */
+			oldcontext = MemoryContextSwitchTo(newcontext);
+			state = lwalloc(sizeof(FACEEDGESSTATE));
+			state->elems = NULL;
+			state->nelems = 1;
+			state->curr = 0;
+			funcctx->user_fctx = state;
+			MemoryContextSwitchTo(oldcontext);
 		}
-
-		tol = PG_GETARG_FLOAT8(2);
-		if (tol < 0 && tol != -1)
+		else
 		{
+			tol = PG_GETARG_FLOAT8(2);
+			if (tol < 0 && tol != -1)
+			{
+				PG_FREE_IF_COPY(geom, 1);
+				lwpgerror("Tolerance must be -1 or >=0 ");
+				PG_RETURN_NULL();
+			}
+			if (tol == -1)
+				tol = 0;
+
+			if (SPI_OK_CONNECT != SPI_connect())
+			{
+				lwpgerror("Could not connect to SPI");
+				PG_RETURN_NULL();
+			}
+
+			{
+				int pre = be_data.topoLoadFailMessageFlavor;
+				be_data.topoLoadFailMessageFlavor = 1;
+				topo = lwt_LoadTopology(be_iface, toponame);
+				be_data.topoLoadFailMessageFlavor = pre;
+			}
+			oldcontext = MemoryContextSwitchTo(newcontext);
+			pfree(toponame);
+			if (!topo)
+			{
+				/* should never reach this point, as lwerror would raise an exception */
+				SPI_finish();
+				PG_RETURN_NULL();
+			}
+
+			POSTGIS_DEBUG(1, "Calling lwt_AddLine");
+			elems = lwt_AddLine(topo, ln, tol, &nelems);
+			POSTGIS_DEBUG(1, "lwt_AddLine returned");
+			lwgeom_free(lwgeom);
 			PG_FREE_IF_COPY(geom, 1);
-			lwpgerror("Tolerance must be -1 or >=0 ");
-			PG_RETURN_NULL();
-		}
-		if (tol == -1)
-			tol = 0;
+			lwt_FreeTopology(topo);
 
-		if (SPI_OK_CONNECT != SPI_connect())
-		{
-			lwpgerror("Could not connect to SPI");
-			PG_RETURN_NULL();
-		}
+			if (nelems < 0)
+			{
+				/* should never reach this point, as lwerror would raise an exception */
+				elems = NULL;
+				nelems = 1;
+			}
 
-		{
-			int pre = be_data.topoLoadFailMessageFlavor;
-			be_data.topoLoadFailMessageFlavor = 1;
-			topo = lwt_LoadTopology(be_iface, toponame);
-			be_data.topoLoadFailMessageFlavor = pre;
-		}
-		oldcontext = MemoryContextSwitchTo(newcontext);
-		pfree(toponame);
-		if (!topo)
-		{
-			/* should never reach this point, as lwerror would raise an exception */
+			state = lwalloc(sizeof(FACEEDGESSTATE));
+			state->elems = elems;
+			state->nelems = nelems;
+			state->curr = 0;
+			funcctx->user_fctx = state;
+
+			POSTGIS_DEBUG(1, "TopoGeo_AddLinestring calling SPI_finish");
+
+			MemoryContextSwitchTo(oldcontext);
+
 			SPI_finish();
-			PG_RETURN_NULL();
 		}
-
-		POSTGIS_DEBUG(1, "Calling lwt_AddLine");
-		elems = lwt_AddLine(topo, ln, tol, &nelems);
-		POSTGIS_DEBUG(1, "lwt_AddLine returned");
-		lwgeom_free(lwgeom);
-		PG_FREE_IF_COPY(geom, 1);
-		lwt_FreeTopology(topo);
-
-		if (nelems < 0)
-		{
-			/* should never reach this point, as lwerror would raise an exception */
-			SPI_finish();
-			PG_RETURN_NULL();
-		}
-
-		state = lwalloc(sizeof(FACEEDGESSTATE));
-		state->elems = elems;
-		state->nelems = nelems;
-		state->curr = 0;
-		funcctx->user_fctx = state;
-
-		POSTGIS_DEBUG(1, "TopoGeo_AddLinestring calling SPI_finish");
-
-		MemoryContextSwitchTo(oldcontext);
-
-		SPI_finish();
 	}
 
 	POSTGIS_DEBUG(1, "Per-call invocation");
@@ -5424,7 +5434,17 @@ TopoGeo_AddLinestring(PG_FUNCTION_ARGS)
 	if (state->curr == state->nelems)
 	{
 		POSTGIS_DEBUG(1, "We're done, cleaning up all");
+
+		if (state->elems)
+			lwfree(state->elems);
+		lwfree(state);
 		SRF_RETURN_DONE(funcctx);
+	}
+
+	if (!state->elems)
+	{
+		state->curr++;
+		SRF_RETURN_NEXT_NULL(funcctx);
 	}
 
 	id = state->elems[state->curr++];
