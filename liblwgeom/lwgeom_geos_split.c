@@ -29,6 +29,8 @@
 
 #include <string.h>
 #include <assert.h>
+#include <float.h>
+#include <math.h>
 
 static LWGEOM *lwline_split_by_line(const LWLINE *lwgeom_in, const LWGEOM *blade_in);
 static LWGEOM *lwline_split_by_point(const LWLINE *lwgeom_in, const LWPOINT *blade_in);
@@ -274,6 +276,21 @@ lwline_split_by_point_to(const LWLINE *lwline_in, const LWPOINT *blade_in, LWMLI
 			 p2.x,
 			 p2.y,
 			 dist_sqr);
+		/*
+		 * A point can be off the segment by less than the rounding of its
+		 * coordinates, as the result of ST_ClosestPoint() usually is. Use the
+		 * test of ptarray_contains_point_partial() too, or TopoGeo_AddPoint()
+		 * finds such a point on the edge and then cannot split the edge there.
+		 * Require finite normal products so overflow (Inf == Inf) and
+		 * underflow (0.0 == 0.0) do not trigger false splits.
+		 */
+		if (dist_sqr > 0.0 && lw_pt_in_seg((POINT2D *)&pt, (POINT2D *)&p1, (POINT2D *)&p2))
+		{
+			double left = (pt.x - p1.x) * (p2.y - p1.y);
+			double right = (p2.x - p1.x) * (pt.y - p1.y);
+			if (left == right && isfinite(left) && fabs(left) >= DBL_MIN)
+				dist_sqr = 0.0;
+		}
 		if (i == 0 || dist_sqr < mindist_sqr)
 		{
 			mindist_sqr = dist_sqr;
