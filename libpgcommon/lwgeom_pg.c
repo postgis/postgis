@@ -35,6 +35,7 @@
 #include <libxml/entities.h>
 #include <mb/pg_wchar.h>
 #include <catalog/namespace.h>
+#include <catalog/pg_class.h>
 #include <catalog/pg_extension.h>
 #include <commands/extension.h>
 #include <access/transam.h>
@@ -796,6 +797,20 @@ pg_rowtype_attr_ids_match(const PostGISRowTypeLayout *expected)
 	return ok;
 }
 
+/* Storage of a table; InvalidOid for composite types, views and partitioned tables. */
+static Oid
+pg_rowtype_relfilenode(Oid relid)
+{
+	Oid relfilenode = InvalidOid;
+	HeapTuple tup = SearchSysCache1(RELOID, ObjectIdGetDatum(relid));
+	if (HeapTupleIsValid(tup))
+	{
+		relfilenode = ((Form_pg_class)GETSTRUCT(tup))->relfilenode;
+		ReleaseSysCache(tup);
+	}
+	return relfilenode;
+}
+
 void
 pg_rowtype_layout_init(PostGISRowTypeLayout *layout, HeapTupleHeader row)
 {
@@ -813,6 +828,7 @@ pg_rowtype_layout_init(PostGISRowTypeLayout *layout, HeapTupleHeader row)
 
 	layout->typeid = typeid;
 	layout->typrelid = InvalidOid;
+	layout->relfilenode = InvalidOid;
 	layout->typmod = typmod;
 	layout->tupdesc_id = 0;
 	layout->ddl_subxact_abort_count = pg_rowtype_ddl_subxact_abort_count;
@@ -823,6 +839,7 @@ pg_rowtype_layout_init(PostGISRowTypeLayout *layout, HeapTupleHeader row)
 		TypeCacheEntry *tc = lookup_type_cache(typeid, TYPECACHE_TUPDESC);
 		layout->tupdesc_id = tc->tupDesc_identifier;
 		layout->typrelid = tc->typrelid;
+		layout->relfilenode = pg_rowtype_relfilenode(tc->typrelid);
 		layout->attr_ids = pg_rowtype_capture_attr_ids(tc->typrelid, &layout->nattr_ids);
 	}
 	/* Copy into the aggregate context so no ResourceOwner pin survives finalfn. */
@@ -854,8 +871,17 @@ pg_rowtype_layout_matches(PostGISRowTypeLayout *expected, HeapTupleHeader row)
 		if (tc->tupDesc_identifier == expected->tupdesc_id)
 			return true;
 		if (pg_rowtype_ddl_subxact_abort_count != expected->ddl_subxact_abort_count ||
-		    !OidIsValid(expected->typrelid) || tc->typrelid != expected->typrelid ||
-		    !pg_rowtype_attr_ids_match(expected))
+		    !OidIsValid(expected->typrelid) || tc->typrelid != expected->typrelid)
+			return false;
+		/*
+		 * GRANT on a column and ALTER COLUMN ... SET STATISTICS rewrite the
+		 * pg_attribute tuple too, and do not wait for readers of the table. They
+		 * keep the storage of a table, which a change of a column's physical type
+		 * replaces.
+		 */
+		if (!pg_rowtype_attr_ids_match(expected) &&
+		    (!OidIsValid(expected->relfilenode) ||
+		     pg_rowtype_relfilenode(expected->typrelid) != expected->relfilenode))
 			return false;
 	}
 	else if (typeid != RECORDOID)
