@@ -695,6 +695,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
 
 * Bug Fixes *
 
+ - GT-1810, #5563, Preserve ST_Split on rounding-collinear points and
+          speed up 2D ST_Distance, ST_DWithin, and ST_ShortestLine with
+          segment-box pruning (Mar Dominguez, Darafei Praliaskouski)
  - GT-1807, [topology] Allow upgrade user-object DDL/DML to run under
           pgextwlist during extension upgrades while blocking nested
           calls (Darafei Praliaskouski)
@@ -729,8 +732,9 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
  - GT-1789, [loader] Use bytes actually read in SHPReadObject() when
           .shx and .shp record lengths differ (Mar Dominguez,
           Darafei Praliaskouski)
- - GT-1786, [topology] Preflight owner schema privileges and rebuild domain
-          indexes and constraints during pre-3.6 upgrades (Darafei Praliaskouski)
+ - GT-1786, [topology] Preflight owner schema privileges and rebuild
+          domain indexes and constraints during pre-3.6 upgrades
+          (Darafei Praliaskouski)
  - GT-1720, [topology] Fix co-snap ordering, face retention, edge linking, and
           crossing separation during TopoGeo_AddLineString (reported by
           Lars Aksel Opsahl; fixed by Darafei Praliaskouski)
@@ -1231,10 +1235,11 @@ than 3.6 these three functions need VSICURL for every /vsi path other than
           mid-aggregate by comparing incoming rows against the copied first-row
           TupleDesc (reported by Dawid Żak / Software Mansion; fixed by Darafei
           Praliaskouski)
- - GT-1759, [geobuf] Fix uninitialised heap reads and dropped Z coordinates for 4D
-          geometries in ST_AsGeobuf, skip EMPTY multipoint members, and avoid
-          llabs(INT64_MIN) overflow (reported by Dawid Żak / Software Mansion,
-          Mar Dominguez; fixed by Mar Dominguez)
+ - GT-1759, [geobuf] Fix uninitialised heap reads and dropped Z
+          coordinates for 4D geometries in ST_AsGeobuf, skip EMPTY
+          multipoint members, and avoid llabs(INT64_MIN) overflow
+          (reported by Dawid Żak / Software Mansion; fixed by Mar
+          Dominguez, Darafei Praliaskouski)
  - GT-1756, [liblwgeom] Enforce nesting depth limits in GSERIALIZED v1 and v2
           readers using PostgreSQL check_stack_depth() (with a 1000-level
           standalone fallback) while keeping the 200-level serialization cap,

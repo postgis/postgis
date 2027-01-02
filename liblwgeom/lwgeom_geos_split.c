@@ -30,6 +30,7 @@
 
 #include <string.h>
 #include <assert.h>
+#include <float.h>
 #include <math.h>
 #include <stdlib.h>
 
@@ -401,10 +402,16 @@ lwline_split_by_point_to_segment(const LWLINE *lwline_in,
 			 * coordinates, as the result of ST_ClosestPoint() usually is. Use the
 			 * test of ptarray_contains_point_partial() too, or TopoGeo_AddPoint()
 			 * finds such a point on the edge and then cannot split the edge there.
+			 * Require finite normal products so overflow (Inf == Inf) and
+			 * underflow (0.0 == 0.0) do not trigger false splits.
 			 */
-			if (dist > 0.0 && lw_segment_side((POINT2D *)&a, (POINT2D *)&b, (POINT2D *)&pt) == 0 &&
-			    lw_pt_in_seg((POINT2D *)&pt, (POINT2D *)&a, (POINT2D *)&b))
-				dist = 0.0;
+			if (dist > 0.0 && lw_pt_in_seg((POINT2D *)&pt, (POINT2D *)&a, (POINT2D *)&b))
+			{
+				double left = (pt.x - a.x) * (b.y - a.y);
+				double right = (b.x - a.x) * (pt.y - a.y);
+				if (left == right && isfinite(left) && fabs(left) >= DBL_MIN)
+					dist = 0.0;
+			}
 			if (dist == 0.0)
 			{
 				seg = i;

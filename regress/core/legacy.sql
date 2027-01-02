@@ -695,6 +695,23 @@ CREATE FUNCTION public.legacy_trap_text_name(text, name) RETURNS boolean
 LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'trap =(text,name)'; END; $$;
 CREATE FUNCTION public.legacy_trap_char_text("char", text) RETURNS boolean
 LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'trap =("char",text)'; END; $$;
+CREATE TEMP TABLE legacy_saved_op AS
+SELECT pg_catalog.format('%I.%I', pn.nspname, p.proname) AS oprcode
+FROM pg_catalog.pg_operator AS o
+JOIN pg_catalog.pg_namespace AS n ON n.oid OPERATOR(pg_catalog.=) o.oprnamespace
+JOIN pg_catalog.pg_proc AS p ON p.oid OPERATOR(pg_catalog.=) o.oprcode
+JOIN pg_catalog.pg_namespace AS pn ON pn.oid OPERATOR(pg_catalog.=) p.pronamespace
+WHERE n.nspname OPERATOR(pg_catalog.=) 'public'::pg_catalog.name
+  AND o.oprname OPERATOR(pg_catalog.=) '='::pg_catalog.name
+  AND o.oprleft OPERATOR(pg_catalog.=) 'pg_catalog.oid'::pg_catalog.regtype::pg_catalog.oid
+  AND o.oprright OPERATOR(pg_catalog.=) 'pg_catalog.regtype'::pg_catalog.regtype::pg_catalog.oid;
+DO $$
+BEGIN
+	IF EXISTS (SELECT 1 FROM legacy_saved_op) THEN
+		DROP OPERATOR public.= (pg_catalog.oid, pg_catalog.regtype);
+	END IF;
+END;
+$$;
 CREATE OPERATOR public.= (LEFTARG = oid, RIGHTARG = regproc, FUNCTION = public.legacy_trap_oid_regproc);
 CREATE OPERATOR public.= (LEFTARG = regproc, RIGHTARG = oid, FUNCTION = public.legacy_trap_regproc_oid);
 CREATE OPERATOR public.= (LEFTARG = regproc, RIGHTARG = integer, FUNCTION = public.legacy_trap_regproc_int);
@@ -739,6 +756,20 @@ DROP OPERATOR public.= (oid, regnamespace);
 DROP OPERATOR public.= (name, text);
 DROP OPERATOR public.= (text, name);
 DROP OPERATOR public.= ("char", text);
+DO $$
+DECLARE
+	saved_proc text;
+BEGIN
+	SELECT oprcode INTO saved_proc FROM legacy_saved_op;
+	IF saved_proc IS NOT NULL THEN
+		EXECUTE pg_catalog.format(
+			'CREATE OPERATOR public.= (LEFTARG = pg_catalog.oid, RIGHTARG = pg_catalog.regtype, PROCEDURE = %s)',
+			saved_proc
+		);
+	END IF;
+END;
+$$;
+DROP TABLE legacy_saved_op;
 DROP FUNCTION public.legacy_trap_oid_regproc(oid, regproc);
 DROP FUNCTION public.legacy_trap_regproc_oid(regproc, oid);
 DROP FUNCTION public.legacy_trap_regproc_int(regproc, integer);
