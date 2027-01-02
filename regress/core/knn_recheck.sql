@@ -445,3 +445,35 @@ SELECT 'cpa_cross_extreme',
 	ST_DistanceCPA('LINESTRING M (0 0 0, 1e-200 0 1)'::geometry, 'LINESTRING M (1e-200 0 0, 0 0 1)'::geometry) = 0,
 	ST_ClosestPointOfApproach('LINESTRING M (0 0 0, 1e-200 0 1)'::geometry, 'LINESTRING M (1e-200 0 0, 0 0 1)'::geometry) = 0.5;
 SELECT 'nd_pt_tiny', ('POINT(0 0)'::geometry <<->> 'POINT(1e-200 0)'::geometry) > 0;
+-- No closest line to take M from
+SELECT 'nd_no_closest_line',
+	(ST_MakePointM('NaN', 1, 1) <<->> 'LINESTRING M (1 1 1, 2 2 2)'::geometry) IS NOT NULL,
+	('LINESTRING ZM (1e160 0 0 1, 0 1e160 0 2)'::geometry <<->> 'LINESTRING ZM (-1e160 0 0 1, 0 -1e160 0 2)'::geometry) IS NOT NULL;
+-- Overflowing closest line still uses M-box fallback and preserves GiST KNN order
+SELECT 'nd_overflow_m_box',
+	('MULTILINESTRING ZM ((1e160 0 0 0, 0 0 0 0))'::geometry <<->> 'POINT ZM (0 0 0 10)'::geometry) = 10,
+	('LINESTRING ZM (1e160 0 0 0, 0 0 0 0)'::geometry <<->> 'POINT ZM (0 0 0 10)'::geometry) = 10;
+CREATE TEMP TABLE knn_overflow_m(g geometry);
+INSERT INTO knn_overflow_m VALUES
+	('MULTILINESTRING ZM ((1e160 0 0 0, 0 0 0 0))'),
+	('LINESTRING ZM (1e160 0 0 0, 0 0 0 0)');
+SELECT 'nd_overflow_4d_box',
+	('LINESTRING ZM (1e160 0 0 0, 0 0 0 0)'::geometry <<->> 'POINT ZM (0 24 0 10)'::geometry) = 26,
+	('POINT ZM (0 24 0 10)'::geometry <<->> 'LINESTRING ZM (1e160 0 0 0, 0 0 0 0)'::geometry) = 26,
+	('MULTILINESTRING ZM ((1e160 0 0 0, 0 0 0 0))'::geometry <<->> 'POINT ZM (0 24 0 10)'::geometry) = 26,
+	('POINT ZM (0 24 0 10)'::geometry <<->> 'MULTILINESTRING ZM ((1e160 0 0 0, 0 0 0 0))'::geometry) = 26;
+ALTER TABLE knn_overflow_m ADD COLUMN id int;
+UPDATE knn_overflow_m SET id = CASE WHEN GeometryType(g) = 'MULTILINESTRING' THEN 1 ELSE 2 END;
+INSERT INTO knn_overflow_m (id, g) VALUES (0, 'POINT ZM (0 24 0 10)'::geometry);
+CREATE INDEX ON knn_overflow_m USING gist (g gist_geometry_ops_nd);
+SET enable_seqscan = off;
+SELECT 'nd_overflow_m_idx', count(*) FROM (
+	SELECT g FROM knn_overflow_m ORDER BY g <<->> 'POINT ZM (0 0 0 10)'::geometry
+) q;
+SELECT 'nd_overflow_4d_idx', ids[1] = 0 AND array_length(ids, 1) = 3 FROM (
+	SELECT array_agg(id) AS ids FROM (
+		SELECT id FROM knn_overflow_m ORDER BY g <<->> 'POINT ZM (0 24 0 10)'::geometry
+	) s
+) q;
+RESET enable_seqscan;
+DROP TABLE knn_overflow_m;

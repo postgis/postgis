@@ -309,6 +309,7 @@ typedef struct PostGISRowTypeLayout
 	TupleDesc tupdesc;
 	Oid typeid;
 	Oid typrelid;
+	Oid relfilenode;
 	int32 typmod;
 	uint64 tupdesc_id;
 	uint64 ddl_subxact_abort_count;

@@ -136,3 +136,8 @@ cpa_ordinary_exact|t|t|t
 cpa_sq_tie|t|t|t
 cpa_cross_extreme|t|t|t|t
 nd_pt_tiny|t
+nd_no_closest_line|t|t
+nd_overflow_m_box|t|t
+nd_overflow_4d_box|t|t|t|t
+nd_overflow_m_idx|3
+nd_overflow_4d_idx|t
