@@ -519,3 +519,7 @@ makepolygon-null-holes|4
 #6128|north|t
 #6128|west|f
 #6128|east|f
+#5563|f|f|f|f|t|t|t|t
+#5563.collinear_poly|0.421348129906
+#5563.collinear_line|4890320.724317
+#5563.arc_proj|t|t

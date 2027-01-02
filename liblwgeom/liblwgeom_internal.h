@@ -597,6 +597,20 @@ POINT4D *lwmpoint_extract_points_4d(const LWMPOINT *g, uint32_t *npoints, int *i
 char *lwstrdup(const char *a);
 void *lwalloc0(size_t sz);
 
+/**
+ * Compute a*b - c*d with Kahan's two-FMA algorithm so the result is accurate to
+ * ~1.5 ULP, exact zero when a*b == c*d, and immune to asymmetric compiler FMA
+ * contraction under -ffp-contract=fast.
+ */
+static inline double
+lw_diff_of_products(double a, double b, double c, double d)
+{
+	double cd = c * d;
+	double dop = fma(a, b, -cd);
+	double err = fma(-c, d, cd);
+	return isfinite(cd) ? (dop + err) : (a * b - cd);
+}
+
 static inline double
 lw_hypot2d(double dx, double dy)
 {
