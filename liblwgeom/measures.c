@@ -2094,6 +2094,21 @@ lw_dist2d_arc_arc(const POINT2D *A1,
 	return LW_TRUE;
 }
 
+/*
+ * True when the boxes of segments AB and CD are further apart than the minimum
+ * distance found so far, so that the pair cannot change it. The margins are far
+ * above the rounding of both sides, also where the squares underflow.
+ */
+static inline bool
+lw_dist2d_seg_boxes_beyond(const POINT2D *A, const POINT2D *B, const POINT2D *C, const POINT2D *D, const DISTPTS *dl)
+{
+	double x1 = FP_MIN(C->x, D->x) - FP_MAX(A->x, B->x), x2 = FP_MIN(A->x, B->x) - FP_MAX(C->x, D->x);
+	double y1 = FP_MIN(C->y, D->y) - FP_MAX(A->y, B->y), y2 = FP_MIN(A->y, B->y) - FP_MAX(C->y, D->y);
+	double gx = x1 > 0.0 ? x1 : (x2 > 0.0 ? x2 : 0.0);
+	double gy = y1 > 0.0 ? y1 : (y2 > 0.0 ? y2 : 0.0);
+	return dl->mode == DIST_MIN && gx * gx + gy * gy > dl->distance * dl->distance * (1.0 + 1e-12) + DBL_MIN;
+}
+
 static inline bool
 lw_pt_in_seg_bbox(const POINT2D *P, const POINT2D *A, const POINT2D *B)
 { return P->x >= fmin(A->x, B->x) && P->x <= fmax(A->x, B->x) && P->y >= fmin(A->y, B->y) && P->y <= fmax(A->y, B->y); }
@@ -2120,6 +2135,9 @@ lw_dist2d_seg_seg(const POINT2D *A, const POINT2D *B, const POINT2D *C, const PO
 {
 	double s_top;
 	double r_top, r_bot, r;
+
+	if (lw_dist2d_seg_boxes_beyond(A, B, C, D, dl))
+		return LW_TRUE;
 
 	/*A and B are the same point */
 	if ((A->x == B->x) && (A->y == B->y))
@@ -2598,6 +2616,9 @@ lw_dist2d_pre_seg_seg(POINTARRAY *l1, POINTARRAY *l2, LISTSTRUCT *list1, LISTSTR
 int
 lw_dist2d_selected_seg_seg(const POINT2D *A, const POINT2D *B, const POINT2D *C, const POINT2D *D, DISTPTS *dl)
 {
+	if (lw_dist2d_seg_boxes_beyond(A, B, C, D, dl))
+		return LW_TRUE;
+
 	/*A and B are the same point */
 	if ((A->x == B->x) && (A->y == B->y))
 	{
@@ -2753,6 +2774,10 @@ int
 lw_dist2d_pt_seg(const POINT2D *C, const POINT2D *A, const POINT2D *B, DISTPTS *dl)
 {
 	POINT2D P;
+
+	if (lw_dist2d_seg_boxes_beyond(C, C, A, B, dl))
+		return LW_TRUE;
+
 	int is_vertical = (A->x == B->x);
 	int is_horizontal = (A->y == B->y);
 
