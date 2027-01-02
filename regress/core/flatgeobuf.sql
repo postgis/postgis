@@ -514,6 +514,51 @@ FROM generate_series(1, 2) i;
 DROP FUNCTION pg_temp.row_flip_fgb_make(int);
 DROP TABLE pg_temp.row_flip_fgb;
 
+-- Flip-and-flip-back on a virtual generated column (PG 18+) must also be rejected.
+CREATE TABLE row_virtual_flip_res (ok bool);
+DO $$
+DECLARE
+	old_ctm text;
+	rejected bool := false;
+BEGIN
+	IF current_setting('server_version_num')::int < 180000 THEN
+		INSERT INTO row_virtual_flip_res VALUES (true);
+		RETURN;
+	END IF;
+	IF EXISTS (SELECT 1 FROM pg_settings WHERE name = 'composite_type_mismatch') THEN
+		old_ctm := current_setting('composite_type_mismatch');
+		PERFORM set_config('composite_type_mismatch', 'disabled', true);
+	END IF;
+	EXECUTE 'CREATE TEMP TABLE row_vflip_fgb (geom geometry, n int GENERATED ALWAYS AS (1) VIRTUAL)';
+	EXECUTE $ddl$
+		CREATE FUNCTION pg_temp.row_vflip_fgb_make(i int) RETURNS pg_temp.row_vflip_fgb
+		LANGUAGE plpgsql VOLATILE AS $fn$
+		DECLARE r record;
+		BEGIN
+			IF i = 2 THEN
+				ALTER TABLE pg_temp.row_vflip_fgb ALTER COLUMN n TYPE bigint;
+				EXECUTE 'SELECT (ST_Point(0,0), 2::bigint)::pg_temp.row_vflip_fgb AS v' INTO r;
+				ALTER TABLE pg_temp.row_vflip_fgb ALTER COLUMN n TYPE int;
+				RETURN r.v;
+			END IF;
+			RETURN (ST_Point(0,0), i)::pg_temp.row_vflip_fgb;
+		END $fn$
+	$ddl$;
+	BEGIN
+		EXECUTE 'SELECT length(ST_AsFlatGeobuf(pg_temp.row_vflip_fgb_make(i))) FROM generate_series(1, 2) i';
+	EXCEPTION WHEN others THEN
+		rejected := SQLERRM LIKE '%all rows must share the same column layout%';
+	END;
+	IF old_ctm IS NOT NULL THEN
+		PERFORM set_config('composite_type_mismatch', old_ctm, true);
+	END IF;
+	EXECUTE 'DROP FUNCTION pg_temp.row_vflip_fgb_make(int)';
+	EXECUTE 'DROP TABLE pg_temp.row_vflip_fgb';
+	INSERT INTO row_virtual_flip_res VALUES (rejected);
+END $$;
+SELECT 'row_virtual_flip_fgb', ok FROM row_virtual_flip_res;
+DROP TABLE row_virtual_flip_res;
+
 -- Savepoint + ANALYZE in a window aggregate cursor must keep matching unchanged attributes.
 BEGIN;
 CREATE TEMP TABLE row_sp_fgb (id int, geom geometry);
