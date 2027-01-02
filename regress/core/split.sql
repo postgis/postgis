@@ -106,6 +106,9 @@ select '86', ST_AsEWKT(ST_Split(
 -- See http://trac.osgeo.org/postgis/ticket/5152
 select '87', ST_AsEWKT(ST_Split('SRID=4326;LINESTRING EMPTY', 'SRID=4326;POINT(0 1)'));
 
+-- Split line by a point that is on it within rounding (0.1 has no exact binary form)
+select '88', ST_AsEWKT(ST_Split('LINESTRING(0 0,10 1)'::geometry, 'POINT(1 0.1)'::geometry));
+
 
 -- https://trac.osgeo.org/postgis/ticket/5635 (split by nan input)
 SELECT '#5635a', ST_Split('LINESTRING Z (1 2 NaN,3 4 10,5 6 NaN)'::geometry
