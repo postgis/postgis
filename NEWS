@@ -3,6 +3,9 @@ PostGIS 3.7.2dev
 
 * Bug Fixes *
 
+ - GT-1808, GT-1807, [topology] Allow upgrade user-object DDL/DML to run
+          under pgextwlist during extension upgrades while blocking
+          nested calls (Darafei Praliaskouski)
  - GT-1802, GT-1801, #5563, Fix 2D point-to-segment and
           segment-to-segment distance returning 0 on collinear disjoint
           or sub-ULP off-line inputs; REINDEX expression/partial
