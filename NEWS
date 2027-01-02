@@ -2,6 +2,38 @@ PostGIS 3.5.9dev
 xxxx-xx-xx
 * Bug Fixes and Enhancements *
 
+- GT-1792, GT-1789, GT-1771, [mvt,geobuf,flatgeobuf] Compare table
+         row-type descriptors after relcache invalidations so concurrent
+         ANALYZE/autovacuum does not abort row aggregates (Mar Dominguez,
+         Darafei Praliaskouski)
+- GT-1792, GT-1789, [topology] Release SRF multi-call state when
+         TopoGeo_AddLinestring receives an empty linestring (Mar Dominguez,
+         Darafei Praliaskouski)
+- GT-1792, GT-1789, GT-1528, Fix ST_StartPoint and geography ST_Distance
+         on collections with EMPTY first or last members; REINDEX affected
+         indexes, refresh materialized views and rebuild stored generated
+         columns (Mar Dominguez, Darafei Praliaskouski)
+- GT-1792, GT-1789, Avoid "index returned tuples in wrong order" on
+         n-d GiST KNN scans with M coordinates; REINDEX affected indexes,
+         refresh materialized views and rebuild stored generated columns
+         using <<->> (Mar Dominguez, Darafei Praliaskouski)
+- GT-1792, GT-1789, Fix extreme-range distance bounds and interpolation
+         in ST_ShortestLine, ST_3DDistance, ST_DistanceCPA, <<->> and |=|;
+         REINDEX affected indexes, refresh materialized views and rebuild
+         stored generated columns (Darafei Praliaskouski)
+- GT-1792, GT-1789, [geobuf] Skip Data__Value allocation for NULL
+         properties (Darafei Praliaskouski)
+- GT-1792, GT-1789, [loader] Use bytes actually read in SHPReadObject()
+         when .shx and .shp record lengths differ (Mar Dominguez,
+         Darafei Praliaskouski)
+- GT-1792, GT-941, [geobuf] Dispatch property values by base type OID
+         in ST_AsGeobuf (Aleksander Alekseev / Tiger Data, Darafei
+         Praliaskouski)
+- GT-1792, GT-1652, [raster] Skip empty MULTIPOINT members in
+         ST_SetValues; REINDEX affected expression/partial indexes and
+         refresh dependent materialized views (Darafei Praliaskouski)
+- GT-1792, GT-1649, [raster] Fix crash in ST_SetGeoTransform on
+         rasters with bands (Darafei Praliaskouski)
 - GT-1781, GT-1045, [topology] Keep topology schemas out of search_path
          (reported by Arunachalam TKS / Microsoft, Alexander Kukushkin,
          Sven Klemm / Tiger Data; fixed by Darafei Praliaskouski)

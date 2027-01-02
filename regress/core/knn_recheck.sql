@@ -260,3 +260,112 @@ FROM (
 RESET enable_seqscan;
 RESET enable_indexscan;
 DROP TABLE knn_empty_nd;
+
+-- The index distance must not be above the operator's, not even by rounding
+CREATE TABLE knn_nd_m (id int, g geometry);
+INSERT INTO knn_nd_m SELECT i, ST_MakePointM(i, i, i) FROM generate_series(1, 20) AS i;
+CREATE INDEX knn_nd_m_idx ON knn_nd_m USING gist(g gist_geometry_ops_nd);
+SET enable_seqscan = off;
+SELECT 'knn_nd_m_indexed', array_agg(id ORDER BY d, id) FROM (
+	SELECT id, g <<->> 'POINT M (3 3 3)'::geometry AS d FROM knn_nd_m ORDER BY g <<->> 'POINT M (3 3 3)'::geometry
+) s WHERE d > 20;
+RESET enable_seqscan;
+DROP TABLE knn_nd_m;
+
+-- Extreme-range <<->> (strategy 13): points and non-point geometries at X = +-2e38
+CREATE TABLE knn_nd_ext (id int, g geometry);
+INSERT INTO knn_nd_ext VALUES
+	(1, 'POINT M (-2e38 0 0)'::geometry),
+	(2, 'POINT M (2e38 0 0)'::geometry),
+	(3, 'LINESTRING M (2e38 0 0, 2e38 1 0)'::geometry);
+CREATE INDEX knn_nd_ext_idx ON knn_nd_ext USING gist(g gist_geometry_ops_nd);
+SET enable_seqscan = off;
+SELECT 'knn_nd_ext_pts', array_agg(id ORDER BY d, id) FROM (
+	SELECT id, g <<->> 'POINT M (-2e38 0 0)'::geometry AS d
+	FROM knn_nd_ext ORDER BY g <<->> 'POINT M (-2e38 0 0)'::geometry
+) s;
+RESET enable_seqscan;
+DROP TABLE knn_nd_ext;
+
+-- Small 3D offset above a horizontal polygon must not snap to zero in project_point_on_plane()
+CREATE TABLE knn_nd_tiny3d (id int, g geometry);
+INSERT INTO knn_nd_tiny3d VALUES
+	(1, 'POLYGON Z ((0 0 0, 10 0 0, 10 10 0, 0 10 0, 0 0 0))'::geometry),
+	(2, 'POINT Z (5 5 0)'::geometry);
+CREATE INDEX knn_nd_tiny3d_idx ON knn_nd_tiny3d USING gist(g gist_geometry_ops_nd);
+SET enable_seqscan = off;
+SELECT 'knn_nd_tiny3d', array_agg(id ORDER BY d, id) FROM (
+	SELECT id, g <<->> 'POINT Z (5 5 1e-14)'::geometry AS d
+	FROM knn_nd_tiny3d ORDER BY g <<->> 'POINT Z (5 5 1e-14)'::geometry
+) s WHERE d > 0;
+RESET enable_seqscan;
+DROP TABLE knn_nd_tiny3d;
+
+-- Strategy 20 (|=|): converging trajectories, 2^65 separation, and disjoint time (M)
+CREATE TABLE knn_cpa_edge (id int, g geometry);
+INSERT INTO knn_cpa_edge VALUES
+	(1, 'LINESTRING M (0 0 0, 1000 0 10)'::geometry),
+	(2, 'LINESTRING M (0 3.6893488147419103e19 0, 1000 3.6893488147419103e19 10)'::geometry),
+	(3, 'LINESTRING M (0 0 100, 1000 0 110)'::geometry);
+CREATE INDEX knn_cpa_edge_idx ON knn_cpa_edge USING gist(g gist_geometry_ops_nd);
+SET enable_seqscan = off;
+SELECT 'knn_cpa_edge', array_agg(id ORDER BY d NULLS LAST, id) FROM (
+	SELECT id, g |=| 'LINESTRING M (0 0.0001 0, 1000 0.0001 10)'::geometry AS d
+	FROM knn_cpa_edge ORDER BY g |=| 'LINESTRING M (0 0.0001 0, 1000 0.0001 10)'::geometry
+) s;
+RESET enable_seqscan;
+DROP TABLE knn_cpa_edge;
+
+-- Constant ordinate must not drift below the GiST bound during convex interpolation
+CREATE TABLE knn_cpa_const (id int, g geometry);
+INSERT INTO knn_cpa_const VALUES (1, 'LINESTRING M (0 30 0, 1 30 1)'::geometry);
+CREATE INDEX knn_cpa_const_idx ON knn_cpa_const USING gist(g gist_geometry_ops_nd);
+SET enable_seqscan = off;
+SELECT 'knn_cpa_const', count(*) FROM (
+	SELECT g |=| 'LINESTRING M (-1 31 0, 3 31 1)'::geometry AS d
+	FROM knn_cpa_const ORDER BY g |=| 'LINESTRING M (-1 31 0, 3 31 1)'::geometry
+) s WHERE d = 1;
+RESET enable_seqscan;
+DROP TABLE knn_cpa_const;
+
+-- Direct point-to-point distance must not overflow at 1e200 or underflow at 1e-200
+SELECT 'nd_pt_huge', ('POINT(0 0)'::geometry <<->> 'POINT(1e200 0)'::geometry) = 1e200;
+SELECT 'nd_mp_huge', ('MULTIPOINT((1e200 0))'::geometry <<->> 'POINT(0 0)'::geometry) = 1e200;
+SELECT 'nd_mp3d_order',
+	('MULTIPOINT Z ((1e-200 0 0), (0 0 0))'::geometry <<->> 'POINT Z (0 0 0)'::geometry) = 0,
+	('MULTIPOINT Z ((0 0 0), (1e-200 0 0))'::geometry <<->> 'POINT Z (0 0 0)'::geometry) = 0,
+	('MULTIPOINT Z ((1e200 0 0))'::geometry <<->> 'POINT Z (0 0 0)'::geometry) = 1e200,
+	('POINT Z (61 62 2)'::geometry <<->> 'POINT Z (0 0 0)'::geometry) = 87;
+SELECT 'intersects3d_const_z',
+	ST_3DIntersects('POINT Z (1 1 0.1)'::geometry, 'POLYGON Z ((0 0 0.1, 6 0 0.1, 0 6 0.1, 0 0 0.1))'::geometry),
+	ST_3DIntersects('POINT Z (1 1 2)'::geometry, 'POLYGON Z ((0 0 0, 3 0 3, 0 4 4, 0 0 0))'::geometry),
+	ST_3DIntersects('POINT Z (33 1 34)'::geometry, 'POLYGON Z ((32 0 32, 35 0 35, 32 4 36, 32 0 32))'::geometry),
+	NOT ST_3DIntersects('POINT Z (0 0.0005 5e-14)'::geometry, 'POLYGON Z ((0 0 0, 100 0 -50, 0 0.001 0, 0 0 0))'::geometry);
+CREATE TABLE knn_cpa_const2 (id int, g geometry);
+INSERT INTO knn_cpa_const2 VALUES (1, 'LINESTRING M (0 30 0, 1 30 1)'::geometry);
+CREATE INDEX knn_cpa_const2_idx ON knn_cpa_const2 USING gist(g gist_geometry_ops_nd);
+SET enable_seqscan = off;
+SELECT 'knn_cpa_const2', count(*) FROM (
+	SELECT g |=| 'LINESTRING M (-4 31 0, 45 31.000000000000004 1)'::geometry AS d
+	FROM knn_cpa_const2 ORDER BY g |=| 'LINESTRING M (-4 31 0, 45 31.000000000000004 1)'::geometry
+) s WHERE d >= 1;
+RESET enable_seqscan;
+DROP TABLE knn_cpa_const2;
+SELECT 'cpa_cross_exact',
+	ST_CPAWithin('LINESTRING M (0 0 0, 2 0 2)'::geometry, 'LINESTRING M (2 0 0, 0 0 2)'::geometry, 0),
+	ST_CPAWithin('LINESTRING M (0 0 0, 3 0 3)'::geometry, 'LINESTRING M (2 0 0, -1 0 3)'::geometry, 1e-12),
+	ST_CPAWithin('LINESTRING M (0 0 0, 3 0 3)'::geometry, 'LINESTRING M (1 -1 0, 1 2 3)'::geometry, 1e-12);
+SELECT 'cpa_ordinary_exact',
+	ST_CPAWithin('LINESTRING M (1 7 0, 7 3 2)'::geometry, 'LINESTRING M (0 0 0, 0 4 2)'::geometry, 5),
+	ST_DistanceCPA('LINESTRING M (-9 13 -1, 20 -4 1)'::geometry, 'LINESTRING M (0 0 -1, 5 1 1)'::geometry) = 5,
+	ST_CPAWithin('LINESTRING ZM (0 0 0 0, 1 0 0 1)'::geometry, 'LINESTRING ZM (61 62 2 0, 62 62 2 1)'::geometry, 87);
+SELECT 'cpa_sq_tie',
+	ST_ClosestPointOfApproach('LINESTRING M (1 1.5e-8 -1, 2 1.5e-8 0, 3 0 1)'::geometry, 'LINESTRING M (0 0 -1, 2 0 1)'::geometry) = 1,
+	NOT ST_CPAWithin('LINESTRING M (0 0 0, 1 0 1)'::geometry, 'LINESTRING M (1 1.5e-8 0, 2 1.5e-8 1)'::geometry, 1),
+	ST_ClosestPointOfApproach('LINESTRING ZM (1 1 1 0, 1 1 1 1)'::geometry, 'LINESTRING ZM (0 0 0 0, 4e-160 -5e-160 1e-160 1)'::geometry) = 0;
+SELECT 'cpa_cross_extreme',
+	ST_DistanceCPA('LINESTRING M (0 0 0, 1e200 0 1)'::geometry, 'LINESTRING M (1e200 0 0, 0 0 1)'::geometry) = 0,
+	ST_ClosestPointOfApproach('LINESTRING M (0 0 0, 1e200 0 1)'::geometry, 'LINESTRING M (1e200 0 0, 0 0 1)'::geometry) = 0.5,
+	ST_DistanceCPA('LINESTRING M (0 0 0, 1e-200 0 1)'::geometry, 'LINESTRING M (1e-200 0 0, 0 0 1)'::geometry) = 0,
+	ST_ClosestPointOfApproach('LINESTRING M (0 0 0, 1e-200 0 1)'::geometry, 'LINESTRING M (1e-200 0 0, 0 0 1)'::geometry) = 0.5;
+SELECT 'nd_pt_tiny', ('POINT(0 0)'::geometry <<->> 'POINT(1e-200 0)'::geometry) > 0;
