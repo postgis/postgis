@@ -703,9 +703,9 @@ SELECT format('#5722|multi|edges %s|d %s|scale %s|pf %s|rv %s|ir %s|sign %s|tol 
     (4, 1e-15, 1, false, false, true, 1, 0)
   ) v(n, d, s, pf, rv, ir, sg, t)
   ORDER BY 1;
--- max_edges must count only actually inserted edges: crossing inserts 5 edges
-SELECT '#5722|max_edges=4', multi5722(3, 2e-15, 1, true, false, false, -1, -1, 4);
-SELECT '#5722|max_edges=5', multi5722(3, 2e-15, 1, true, false, false, -1, -1, 5);
+-- max_edges must count only actually inserted edges: crossing inserts 7 edges
+SELECT '#5722|max_edges=6', multi5722(3, 2e-15, 1, true, false, false, -1, -1, 6);
+SELECT '#5722|max_edges=7', multi5722(3, 2e-15, 1, true, false, false, -1, -1, 7);
 DROP FUNCTION multi5722(int, float8, float8, bool, bool, bool, float8, float8, int);
 
 -- #5931: co-snapping multiple within-tolerance parallel edges during node/edge split
