@@ -2,6 +2,13 @@ PostGIS 3.5.9dev
 xxxx-xx-xx
 * Bug Fixes and Enhancements *
 
+- GT-1804, GT-1801, #5563, Fix 2D point-to-segment and
+         segment-to-segment distance returning 0 on collinear disjoint
+         or sub-ULP off-line inputs; REINDEX expression/partial
+         indexes, refresh materialized views and rebuild stored
+         generated columns using ST_Distance or ST_DWithin
+         (reported by Wenjing, Maxime Schoemans; fixed by
+         Darafei Praliaskouski)
 - GT-1798, GT-1795, GT-1771, [mvt,geobuf,flatgeobuf] Allow concurrent
          column GRANT/REVOKE and ALTER COLUMN SET STATISTICS during row
          aggregates on tables without virtual generated columns if

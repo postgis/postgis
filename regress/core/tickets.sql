@@ -1774,3 +1774,27 @@ WITH polygons(name, geog) AS (VALUES
   ('east', geography 'POLYGON((180 -15.1725999559,175 -10,170 -10,170 -40,175 -40,180 -35.4101725284,180 -15.1725999559))')
 )
 SELECT '#6128', name, ST_Intersects(geog, geography 'POINT(0 25)') FROM polygons;
+-- #5563: sub-ULP off-line binary64 point-segment distance must match ST_Intersects/ST_DWithin(0)
+SELECT '#5563',
+  ST_Equals('LINESTRING(2 0, 0 1)'::geometry, 'LINESTRING(2 0, 0.2 0.9, 0 1)'::geometry),
+  ST_Intersects('LINESTRING(2 0, 0 1)'::geometry, 'POINT(0.2 0.9)'::geometry),
+  ST_DWithin('LINESTRING(2 0, 0 1)'::geometry, 'POINT(0.2 0.9)'::geometry, 0),
+  ST_DWithin('LINESTRING(0 1, 2 0)'::geometry, 'POINT(0.2 0.9)'::geometry, 0),
+  ST_Distance('LINESTRING(2 0, 0 1)'::geometry, 'POINT(0.2 0.9)'::geometry) =
+    ST_Distance('LINESTRING(0 1, 2 0)'::geometry, 'POINT(0.2 0.9)'::geometry),
+  ST_Distance('LINESTRING(2 0, 0 1)'::geometry, 'POINT(0.2 0.9)'::geometry) > 0,
+  ST_Distance('LINESTRING(2 0, 0 1)'::geometry, 'LINESTRING(0.2 0.9, 0.2 2)'::geometry) =
+    ST_Distance('LINESTRING(0 1, 2 0)'::geometry, 'LINESTRING(0.2 0.9, 0.2 2)'::geometry),
+  ST_Distance('LINESTRING(2 0, 0 1)'::geometry, 'LINESTRING(0.2 0.9, 0.2 2)'::geometry) > 0;
+-- #5563 comment:10: collinear disjoint edges must not trigger 0/0 false intersection
+SELECT '#5563.collinear_poly',
+  round(ST_Distance('POLYGON((2 0,1.1 0.6,0.5 2.2,2 0))'::geometry,
+                    'POLYGON((0.5 1,0.2 1.2,0 2.3,0.5 1))'::geometry)::numeric, 12);
+SELECT '#5563.collinear_line',
+  round(ST_Distance('LINESTRING(7.8 8.6,0.6 6.8)'::geometry,
+                    'LINESTRING(100 -5000000,-10799999.4 -2699993.2,-10800010.2 -2699995.9,-11000000 100)'::geometry)::numeric, 6);
+SELECT '#5563.arc_proj',
+  ST_DWithin('LINESTRING(-4503599627370496 -4503599627370496,9007199254740992 9007199254740992)'::geometry,
+             'CIRCULARSTRING(4 1,-1 -4,4 -9)'::geometry, 0.66),
+  ST_DWithin('LINESTRING(9007199254740992 9007199254740992,-4503599627370496 -4503599627370496)'::geometry,
+             'CIRCULARSTRING(4 1,-1 -4,4 -9)'::geometry, 0.66);
