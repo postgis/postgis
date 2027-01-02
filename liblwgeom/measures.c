@@ -163,11 +163,13 @@ lw_push_exact_prod(lw_exp_term *terms, int *n, double x, double y, int base_e)
 	double my = frexp(y, &ey);
 	double p = mx * my;
 	double err = fma(mx, my, -p);
-	terms[(*n)++] = (lw_exp_term){frexp(p, &ep), ex + ey + base_e + ep};
+	double mp = frexp(p, &ep);
+	terms[(*n)++] = (lw_exp_term){mp, ex + ey + base_e + ep};
 	if (err != 0.0)
 	{
 		int ee;
-		terms[(*n)++] = (lw_exp_term){frexp(err, &ee), ex + ey + base_e + ee};
+		double me = frexp(err, &ee);
+		terms[(*n)++] = (lw_exp_term){me, ex + ey + base_e + ee};
 	}
 }
 
@@ -267,7 +269,8 @@ lw_bilinear_exact(double a1,
 			if (exp_buf[i] != 0.0)
 			{
 				int te;
-				terms[rem++] = (lw_exp_term){frexp(exp_buf[i], &te), top_e + te};
+				double mt = frexp(exp_buf[i], &te);
+				terms[rem++] = (lw_exp_term){mt, top_e + te};
 			}
 		}
 		n = rem;
@@ -347,7 +350,7 @@ lw_pt_seg_perp_dist_exact(const POINT2D *C, const POINT2D *A, const POINT2D *B)
  *    0 if strictly interior, with exact r in (0, 1) via dot_a / (dot_a - dot_b).
  */
 static int
-lw_pt_seg_proj_region_exact(const POINT2D *C, const POINT2D *A, const POINT2D *B, double *r_out)
+lw_pt_seg_proj_region_exact(const POINT2D *C, const POINT2D *A, const POINT2D *B, double *t_near_out, bool *near_b_out)
 {
 	double va, vb;
 	int ea, eb;
@@ -359,12 +362,15 @@ lw_pt_seg_proj_region_exact(const POINT2D *C, const POINT2D *A, const POINT2D *B
 	if (vb >= 0.0)
 		return 1;
 
-	if (r_out && isfinite(va) && isfinite(vb))
+	if (t_near_out && isfinite(va) && isfinite(vb))
 	{
+		bool near_b = (eb < ea) || (eb == ea && -vb < va);
 		int me = (ea > eb) ? ea : eb;
 		double da = ldexp(va, ea - me);
 		double db = ldexp(-vb, eb - me);
-		*r_out = da / (da + db);
+		*t_near_out = (near_b ? db : da) / (da + db);
+		if (near_b_out)
+			*near_b_out = near_b;
 	}
 	return 0;
 }
@@ -2221,15 +2227,115 @@ lw_dist2d_seg_seg(const POINT2D *A, const POINT2D *B, const POINT2D *C, const PO
 			theP = *A;
 		else if (qp2 == 0 && lw_pt_in_seg_bbox(B, C, D))
 			theP = *B;
-		else if (r_bot != 0.0 && isfinite(r_top / r_bot))
+		else
 		{
-			r = r_top / r_bot;
-			if (r < 0.0)
-				r = 0.0;
-			if (r > 1.0)
-				r = 1.0;
-			theP.x = A->x + r * dx1;
-			theP.y = A->y + r * dy1;
+			/*
+			 * Never interpolate using cancelled floating-point r_top / r_bot;
+			 * compute the exact ratio on the shorter segment (avoiding overflow)
+			 * and clamp to the overlap of both segment bounding boxes.
+			 */
+			bool ab_overflow = !isfinite(dx1) || !isfinite(dy1);
+			bool cd_overflow = !isfinite(dx2) || !isfinite(dy2);
+			double span1 = ab_overflow
+					   ? fmax(fabs(0.25 * B->x - 0.25 * A->x), fabs(0.25 * B->y - 0.25 * A->y))
+					   : fmax(fabs(dx1), fabs(dy1));
+			double span2 = cd_overflow
+					   ? fmax(fabs(0.25 * D->x - 0.25 * C->x), fabs(0.25 * D->y - 0.25 * C->y))
+					   : fmax(fabs(dx2), fabs(dy2));
+			const POINT2D *p0 = A, *p1 = B, *q0 = C, *q1 = D;
+			if ((ab_overflow && !cd_overflow) || (ab_overflow == cd_overflow && span2 < span1))
+			{
+				p0 = C;
+				p1 = D;
+				q0 = A;
+				q1 = B;
+			}
+			if (p0->x > p1->x || (p0->x == p1->x && p0->y > p1->y))
+			{
+				const POINT2D *tmp = p0;
+				p0 = p1;
+				p1 = tmp;
+			}
+			if (q0->x > q1->x || (q0->x == q1->x && q0->y > q1->y))
+			{
+				const POINT2D *tmp = q0;
+				q0 = q1;
+				q1 = tmp;
+			}
+			double rt, rb;
+			int ert, erb;
+			lw_bilinear_exact(p0->y, q0->y, q1->x, q0->x, p0->x, q0->x, q1->y, q0->y, -1.0, &rt, &ert);
+			lw_bilinear_exact(p1->x, p0->x, q1->y, q0->y, p1->y, p0->y, q1->x, q0->x, -1.0, &rb, &erb);
+			if (rb != 0.0)
+			{
+				double t = ldexp(rt / rb, ert - erb);
+				if (t < 0.0)
+					t = 0.0;
+				else if (t > 1.0)
+					t = 1.0;
+				double pdx = p1->x - p0->x, pdy = p1->y - p0->y;
+				if (t <= 0.5)
+				{
+					if (isfinite(pdx) && isfinite(pdy))
+					{
+						theP.x = fma(t, pdx, p0->x);
+						theP.y = fma(t, pdy, p0->y);
+					}
+					else
+					{
+						theP.x = fma(1.0 - t, p0->x, t * p1->x);
+						theP.y = fma(1.0 - t, p0->y, t * p1->y);
+					}
+				}
+				else
+				{
+					double rt1;
+					int ert1;
+					lw_bilinear_exact(
+					    p1->y, q0->y, q1->x, q0->x, p1->x, q0->x, q1->y, q0->y, -1.0, &rt1, &ert1);
+					double s1 = ldexp(-rt1 / rb, ert1 - erb);
+					if (s1 < 0.0)
+						s1 = 0.0;
+					else if (s1 > 0.5)
+						s1 = 0.5;
+					if (isfinite(pdx) && isfinite(pdy))
+					{
+						theP.x = fma(s1, -pdx, p1->x);
+						theP.y = fma(s1, -pdy, p1->y);
+					}
+					else
+					{
+						theP.x = fma(1.0 - s1, p1->x, s1 * p0->x);
+						theP.y = fma(1.0 - s1, p1->y, s1 * p0->y);
+					}
+				}
+				/* One Newton refinement step using exact residuals fixes rounded t/s1 amplification. */
+				double rq, rp;
+				int erq, erp;
+				lw_bilinear_exact(theP.y, q0->y, q1->x, q0->x, theP.x, q0->x, q1->y, q0->y, -1.0, &rq, &erq);
+				lw_bilinear_exact(theP.x, p0->x, p1->y, p0->y, theP.y, p0->y, p1->x, p0->x, -1.0, &rp, &erp);
+				double dtp = ldexp(rq / rb, erq - erb);
+				double dtq = ldexp(rp / rb, erp - erb);
+				double qdx = q1->x - q0->x, qdy = q1->y - q0->y;
+				if (isfinite(pdx) && isfinite(pdy) && isfinite(qdx) && isfinite(qdy) && isfinite(dtp) &&
+				    isfinite(dtq))
+				{
+					theP.x = fma(dtq, qdx, fma(dtp, pdx, theP.x));
+					theP.y = fma(dtq, qdy, fma(dtp, pdy, theP.y));
+				}
+				double minx = fmax(fmin(A->x, B->x), fmin(C->x, D->x));
+				double maxx = fmin(fmax(A->x, B->x), fmax(C->x, D->x));
+				double miny = fmax(fmin(A->y, B->y), fmin(C->y, D->y));
+				double maxy = fmin(fmax(A->y, B->y), fmax(C->y, D->y));
+				if (theP.x < minx)
+					theP.x = minx;
+				else if (theP.x > maxx)
+					theP.x = maxx;
+				if (theP.y < miny)
+					theP.y = miny;
+				else if (theP.y > maxy)
+					theP.y = maxy;
+			}
 		}
 	}
 
@@ -2530,34 +2636,66 @@ lw_pt_seg_proj_region(const POINT2D *C,
 		      double dx,
 		      double dy,
 		      double L2,
-		      double *r_out)
+		      double *t_near_out,
+		      bool *near_b_out)
 {
-	double ca_x = C->x - A->x, ca_y = C->y - A->y;
-	if (fabs(dx) < 1e150 && fabs(dy) < 1e150 && fabs(ca_x) < 1e150 && fabs(ca_y) < 1e150 && isfinite(L2) &&
+	/* Canonicalize endpoints so fast and fallback paths are reversal-invariant. */
+	bool swapped = (A->x > B->x || (A->x == B->x && A->y > B->y));
+	const POINT2D *pa = swapped ? B : A;
+	const POINT2D *pb = swapped ? A : B;
+	double cdx = swapped ? -dx : dx;
+	double cdy = swapped ? -dy : dy;
+	double ca_x = C->x - pa->x, ca_y = C->y - pa->y;
+	if (fabs(cdx) < 1e150 && fabs(cdy) < 1e150 && fabs(ca_x) < 1e150 && fabs(ca_y) < 1e150 && isfinite(L2) &&
 	    L2 >= 0x1p-900)
 	{
-		double dot = ca_x * dx + ca_y * dy;
+		double dot = ca_x * cdx + ca_y * cdy;
 		/*
 		 * Classic semi-static dot bound (~8*u = 4*DBL_EPSILON); 1e-12 + 8*DBL_MIN
 		 * covers subtraction/product/sum rounding and subnormal underflow safely.
 		 */
-		double dot_err = 1e-12 * (fabs(ca_x * dx) + fabs(ca_y * dy) + L2) + 8.0 * DBL_MIN;
+		double dot_err = 1e-12 * (fabs(ca_x * cdx) + fabs(ca_y * cdy) + L2) + 8.0 * DBL_MIN;
 		if (isfinite(dot) && isfinite(dot_err))
 		{
 			if (dot < -dot_err)
-				return -1;
+				return swapped ? 1 : -1;
 			if (dot > L2 + dot_err)
-				return 1;
+				return swapped ? -1 : 1;
 			if (dot > dot_err && dot < L2 - dot_err)
 			{
-				if (r_out)
-					*r_out = dot / L2;
-				return 0;
+				if (!t_near_out)
+					return 0;
+				if (dot > 0.5 * L2)
+				{
+					double bc_x = pb->x - C->x, bc_y = pb->y - C->y;
+					double dot_b = bc_x * cdx + bc_y * cdy;
+					double dot_b_err =
+					    1e-12 * (fabs(bc_x * cdx) + fabs(bc_y * cdy) + L2) + 8.0 * DBL_MIN;
+					if (fabs(bc_x) < 1e150 && fabs(bc_y) < 1e150 && isfinite(dot_b) &&
+					    isfinite(dot_b_err) && dot_b > dot_b_err)
+					{
+						*t_near_out = dot_b / L2;
+						if (near_b_out)
+							*near_b_out = !swapped;
+						return 0;
+					}
+				}
+				else
+				{
+					*t_near_out = dot / L2;
+					if (near_b_out)
+						*near_b_out = swapped;
+					return 0;
+				}
 			}
 		}
 	}
 
-	return lw_pt_seg_proj_region_exact(C, A, B, r_out);
+	bool near_pb = false;
+	int reg = lw_pt_seg_proj_region_exact(C, pa, pb, t_near_out, near_b_out ? &near_pb : NULL);
+	if (near_b_out)
+		*near_b_out = swapped ? !near_pb : near_pb;
+	return swapped ? -reg : reg;
 }
 
 /*
@@ -2642,8 +2780,9 @@ lw_dist2d_pt_seg(const POINT2D *C, const POINT2D *A, const POINT2D *B, DISTPTS *
 			return lw_dist2d_pt_pt(C, B, dl);
 	}
 
-	double r = 0.0;
-	int region = lw_pt_seg_proj_region(C, A, B, dx, dy, L2, &r);
+	double t_near = 0.0;
+	bool near_b = false;
+	int region = lw_pt_seg_proj_region(C, A, B, dx, dy, L2, &t_near, &near_b);
 	if (region < 0)
 		return lw_dist2d_pt_pt(C, A, dl);
 	if (region > 0)
@@ -2678,20 +2817,74 @@ lw_dist2d_pt_seg(const POINT2D *C, const POINT2D *A, const POINT2D *B, DISTPTS *
 		dl->distance = dist;
 		{
 			/*
-			 * Project from the nearer endpoint with explicit fma() so the
-			 * witness point stays accurate near B (1 - r is exact for r >= 0.5)
-			 * and bit-identical across compiler FP contraction modes.
+			 * Use a translation- and reversal-invariant criterion: when the
+			 * perpendicular distance is orders of magnitude smaller than the
+			 * distance along the segment from the nearer endpoint, stepping from C
+			 * along the canonical normal avoids amplifying rounding in t_near by
+			 * |B - A|. Otherwise project from the nearer endpoint with explicit
+			 * fma() so normal segments match 1af7806154 bit-for-bit.
 			 */
-			if (r <= 0.5)
+			const POINT2D *pa = A, *pb = B;
+			if (pa->x > pb->x || (pa->x == pb->x && pa->y > pb->y))
 			{
-				P.x = fma(r, dx, A->x);
-				P.y = fma(r, dy, A->y);
+				const POINT2D *tmp = pa;
+				pa = pb;
+				pb = tmp;
+			}
+			double cdx = pb->x - pa->x;
+			double cdy = pb->y - pa->y;
+			double len = lw_hypot2d(cdx, cdy);
+			double len_scale = 1.0;
+			if (!isfinite(cdx) || !isfinite(cdy) || !isfinite(len))
+			{
+				cdx = 0.25 * pb->x - 0.25 * pa->x;
+				cdy = 0.25 * pb->y - 0.25 * pa->y;
+				len = lw_hypot2d(cdx, cdy);
+				len_scale = 4.0;
+			}
+			if (len > 0.0 && isfinite(len) && dist < t_near * (1e-4 * len_scale * len))
+			{
+				int side = lw_cross_sign_exact(pa, pb, C);
+				if (side != 0)
+				{
+					P.x = C->x + side * dist * (cdy / len);
+					P.y = C->y - side * dist * (cdx / len);
+					double minx = fmin(pa->x, pb->x), maxx = fmax(pa->x, pb->x);
+					double miny = fmin(pa->y, pb->y), maxy = fmax(pa->y, pb->y);
+					if (P.x < minx)
+						P.x = minx;
+					else if (P.x > maxx)
+						P.x = maxx;
+					if (P.y < miny)
+						P.y = miny;
+					else if (P.y > maxy)
+						P.y = maxy;
+				}
+				else
+					P = *C;
+			}
+			else if (isfinite(dx) && isfinite(dy))
+			{
+				if (!near_b)
+				{
+					P.x = fma(t_near, dx, A->x);
+					P.y = fma(t_near, dy, A->y);
+				}
+				else
+				{
+					P.x = fma(t_near, -dx, B->x);
+					P.y = fma(t_near, -dy, B->y);
+				}
+			}
+			else if (!near_b)
+			{
+				P.x = fma(1.0 - t_near, A->x, t_near * B->x);
+				P.y = fma(1.0 - t_near, A->y, t_near * B->y);
 			}
 			else
 			{
-				double s1 = 1.0 - r;
-				P.x = fma(s1, -dx, B->x);
-				P.y = fma(s1, -dy, B->y);
+				P.x = fma(1.0 - t_near, B->x, t_near * A->x);
+				P.y = fma(1.0 - t_near, B->y, t_near * A->y);
 			}
 			if (dl->twisted > 0)
 			{
@@ -2767,7 +2960,7 @@ distance2d_sqr_pt_seg(const POINT2D *C, const POINT2D *A, const POINT2D *B)
 	double ba_y = (B->y - A->y);
 	double ab_length_sqr = (ba_x * ba_x + ba_y * ba_y);
 
-	int region = lw_pt_seg_proj_region(C, A, B, ba_x, ba_y, ab_length_sqr, NULL);
+	int region = lw_pt_seg_proj_region(C, A, B, ba_x, ba_y, ab_length_sqr, NULL, NULL);
 	if (region < 0)
 		return distance2d_sqr_pt_pt(C, A);
 	if (region > 0)

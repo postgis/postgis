@@ -261,6 +261,188 @@ test_distance2d_near_collinear_exact(void)
 		CU_ASSERT_EQUAL(dl0.distance, dl3.distance);
 		CU_ASSERT_DOUBLE_EQUAL(dl0.distance, 3.2099680188259887e-154, 1e-165);
 	}
+
+	/*
+	 * Trac #5563 comment 10: disjoint collinear edges must not hit 0/0 false intersection.
+	 */
+	{
+		const POINT2D ca = {2.0, 0.0};
+		const POINT2D cb = {1.1, 0.6};
+		const POINT2D cc = {0.5, 1.0};
+		const POINT2D cd = {0.2, 1.2};
+		lw_dist2d_distpts_init(&dl, DIST_MIN);
+		CU_ASSERT_EQUAL(lw_dist2d_seg_seg(&ca, &cb, &cc, &cd, &dl), LW_TRUE);
+		CU_ASSERT_DOUBLE_EQUAL(dl.distance, 0.7211102550927979, 1e-12);
+	}
+
+	/*
+	 * Exact intersection witness point when rounded r_bot == 0.0.
+	 */
+	{
+		const POINT2D ia = {-1.0, -1.0};
+		const POINT2D ib = {1.0, 1.0};
+		const POINT2D ic = {-0.35, -0.3499999999999999};
+		const POINT2D id = {0.7, 0.6999999999999998};
+		lw_dist2d_distpts_init(&dl, DIST_MIN);
+		lw_dist2d_distpts_init(&dl_rev, DIST_MIN);
+		CU_ASSERT_EQUAL(lw_dist2d_seg_seg(&ia, &ib, &ic, &id, &dl), LW_TRUE);
+		CU_ASSERT_EQUAL(lw_dist2d_seg_seg(&ib, &ia, &ic, &id, &dl_rev), LW_TRUE);
+		CU_ASSERT_DOUBLE_EQUAL(dl.distance, 0.0, 0.0);
+		CU_ASSERT_DOUBLE_EQUAL(dl_rev.distance, 0.0, 0.0);
+		CU_ASSERT_DOUBLE_EQUAL(dl.p1.x, 0.0, 1e-12);
+		CU_ASSERT_DOUBLE_EQUAL(dl.p1.y, 0.0, 1e-12);
+		CU_ASSERT_DOUBLE_EQUAL(dl_rev.p1.x, 0.0, 1e-12);
+		CU_ASSERT_DOUBLE_EQUAL(dl_rev.p1.y, 0.0, 1e-12);
+	}
+
+	/*
+	 * Crossing witness refinement prevents FMA amplification of rounded t/s1.
+	 */
+	{
+		const POINT2D wa = {-64.0, 64.0};
+		const POINT2D wb = {72057594037927872.0, -72057594037927872.0};
+		const POINT2D wc = {-18014398509481984.0, -18014398509481984.0};
+		const POINT2D wd = {36028797018963968.0, 36028797018963968.0};
+		lw_dist2d_distpts_init(&dl, DIST_MIN);
+		lw_dist2d_distpts_init(&dl_rev, DIST_MIN);
+		CU_ASSERT_EQUAL(lw_dist2d_seg_seg(&wa, &wb, &wc, &wd, &dl), LW_TRUE);
+		CU_ASSERT_EQUAL(lw_dist2d_seg_seg(&wb, &wa, &wd, &wc, &dl_rev), LW_TRUE);
+		CU_ASSERT_DOUBLE_EQUAL(dl.distance, 0.0, 0.0);
+		CU_ASSERT_DOUBLE_EQUAL(dl_rev.distance, 0.0, 0.0);
+		CU_ASSERT_DOUBLE_EQUAL(dl.p1.x, 0.0, 1e-12);
+		CU_ASSERT_DOUBLE_EQUAL(dl.p1.y, 0.0, 1e-12);
+		CU_ASSERT_DOUBLE_EQUAL(dl_rev.p1.x, 0.0, 1e-12);
+		CU_ASSERT_DOUBLE_EQUAL(dl_rev.p1.y, 0.0, 1e-12);
+	}
+
+	/*
+	 * Reversal-invariant projection near B prevents t_near = 1.0 - r cancellation.
+	 */
+	{
+		const POINT2D ra = {0.0, 0.0};
+		const POINT2D rb = {11258999068426240.0, 11258999068426240.0};
+		const POINT2D rc = {23648.0, 23645.0};
+		lw_dist2d_distpts_init(&dl, DIST_MIN);
+		lw_dist2d_distpts_init(&dl_rev, DIST_MIN);
+		CU_ASSERT_EQUAL(lw_dist2d_pt_seg(&rc, &ra, &rb, &dl), LW_TRUE);
+		CU_ASSERT_EQUAL(lw_dist2d_pt_seg(&rc, &rb, &ra, &dl_rev), LW_TRUE);
+		CU_ASSERT_EQUAL(dl.distance, dl_rev.distance);
+		CU_ASSERT_EQUAL(dl.p1.x, dl_rev.p1.x);
+		CU_ASSERT_EQUAL(dl.p1.y, dl_rev.p1.y);
+		CU_ASSERT_DOUBLE_EQUAL(dl.p1.x, 23646.5, 1e-9);
+		CU_ASSERT_DOUBLE_EQUAL(dl.p1.y, 23646.5, 1e-9);
+	}
+
+	/*
+	 * Symmetric witness point projection on a large diagonal segment.
+	 */
+	{
+		const POINT2D la = {-4503599627370496.0, -4503599627370496.0};
+		const POINT2D lb = {9007199254740992.0, 9007199254740992.0};
+		const POINT2D lc = {4.0, -4.0};
+		lw_dist2d_distpts_init(&dl, DIST_MIN);
+		lw_dist2d_distpts_init(&dl_rev, DIST_MIN);
+		CU_ASSERT_EQUAL(lw_dist2d_pt_seg(&lc, &la, &lb, &dl), LW_TRUE);
+		CU_ASSERT_EQUAL(lw_dist2d_pt_seg(&lc, &lb, &la, &dl_rev), LW_TRUE);
+		CU_ASSERT_EQUAL(dl.p1.x, dl_rev.p1.x);
+		CU_ASSERT_EQUAL(dl.p1.y, dl_rev.p1.y);
+		CU_ASSERT_DOUBLE_EQUAL(dl.p1.x, 0.0, 1e-12);
+		CU_ASSERT_DOUBLE_EQUAL(dl.p1.y, 0.0, 1e-12);
+	}
+
+	/*
+	 * Translated large diagonal projections remain accurate and symmetric.
+	 */
+	{
+		const POINT2D offsets[2] = {{0.0, 17592186044416.0}, {2e12, 2e12}};
+		for (int i = 0; i < 2; i++)
+		{
+			const POINT2D la = {-4503599627370496.0 + offsets[i].x, -4503599627370496.0 + offsets[i].y};
+			const POINT2D lb = {9007199254740992.0 + offsets[i].x, 9007199254740992.0 + offsets[i].y};
+			const POINT2D lc = {4.0 + offsets[i].x, -4.0 + offsets[i].y};
+			lw_dist2d_distpts_init(&dl, DIST_MIN);
+			lw_dist2d_distpts_init(&dl_rev, DIST_MIN);
+			CU_ASSERT_EQUAL(lw_dist2d_pt_seg(&lc, &la, &lb, &dl), LW_TRUE);
+			CU_ASSERT_EQUAL(lw_dist2d_pt_seg(&lc, &lb, &la, &dl_rev), LW_TRUE);
+			CU_ASSERT_EQUAL(dl.p1.x, dl_rev.p1.x);
+			CU_ASSERT_EQUAL(dl.p1.y, dl_rev.p1.y);
+			CU_ASSERT_DOUBLE_EQUAL(dl.p1.x, offsets[i].x, 1e-9);
+			CU_ASSERT_DOUBLE_EQUAL(dl.p1.y, offsets[i].y, 1e-9);
+		}
+	}
+
+	/*
+	 * Near-endpoint huge-distance projection stays interior (not clamped to A).
+	 */
+	{
+		const POINT2D na = {-15.0, -16.0};
+		const POINT2D nb = {ldexp(15.0, 69), ldexp(16.0, 69)};
+		const POINT2D nc = {ldexp(464.0, 49), ldexp(-435.0, 49)};
+		lw_dist2d_distpts_init(&dl, DIST_MIN);
+		lw_dist2d_distpts_init(&dl_rev, DIST_MIN);
+		CU_ASSERT_EQUAL(lw_dist2d_pt_seg(&nc, &na, &nb, &dl), LW_TRUE);
+		CU_ASSERT_EQUAL(lw_dist2d_pt_seg(&nc, &nb, &na, &dl_rev), LW_TRUE);
+		CU_ASSERT_DOUBLE_EQUAL(dl.p1.x, 0.0, 1e-12);
+		CU_ASSERT_DOUBLE_EQUAL(dl.p1.y, 0.0, 1e-12);
+		CU_ASSERT_DOUBLE_EQUAL(dl_rev.p1.x, 0.0, 1e-12);
+		CU_ASSERT_DOUBLE_EQUAL(dl_rev.p1.y, 0.0, 1e-12);
+	}
+
+	/*
+	 * Extreme-overflow segment projection stays finite and accurate.
+	 */
+	{
+		const POINT2D oa = {-1.5e308, -1.5e308};
+		const POINT2D ob = {1.5e308, 1.5e308};
+		const POINT2D oc = {1.0, -1.0};
+		lw_dist2d_distpts_init(&dl, DIST_MIN);
+		lw_dist2d_distpts_init(&dl_rev, DIST_MIN);
+		CU_ASSERT_EQUAL(lw_dist2d_pt_seg(&oc, &oa, &ob, &dl), LW_TRUE);
+		CU_ASSERT_EQUAL(lw_dist2d_pt_seg(&oc, &ob, &oa, &dl_rev), LW_TRUE);
+		CU_ASSERT_DOUBLE_EQUAL(dl.distance, sqrt(2.0), 1e-12);
+		CU_ASSERT_DOUBLE_EQUAL(dl_rev.distance, sqrt(2.0), 1e-12);
+		CU_ASSERT_TRUE(isfinite(dl.p1.x) && isfinite(dl.p1.y));
+		CU_ASSERT_TRUE(isfinite(dl_rev.p1.x) && isfinite(dl_rev.p1.y));
+		CU_ASSERT_DOUBLE_EQUAL(dl.p1.x, 0.0, 1e-12);
+		CU_ASSERT_DOUBLE_EQUAL(dl.p1.y, 0.0, 1e-12);
+		CU_ASSERT_DOUBLE_EQUAL(dl_rev.p1.x, 0.0, 1e-12);
+		CU_ASSERT_DOUBLE_EQUAL(dl_rev.p1.y, 0.0, 1e-12);
+	}
+
+	/*
+	 * Cancelled nonzero-r_bot, huge-vs-short, and overflowing crossings.
+	 */
+	{
+		const struct {
+			POINT2D a, b, c, d, expect;
+		} cases[] = {
+		    {{-1.0, -1.0}, {1.0, 1.0}, {0.25, 0.24999999999999997}, {-0.25, -0.24999999999999997}, {0.0, 0.0}},
+		    {{2.0, 2.0}, {0.0, 0.0}, {0.13, 0.13000000000000003}, {0.14, 0.13999999999999999}, {0.135, 0.135}},
+		    {{-ldexp(1.0, 56), -ldexp(1.0, 56)},
+		     {ldexp(1.0, 57), ldexp(1.0, 57)},
+		     {-0.021, -0.020999999999999998},
+		     {0.042, 0.041999999999999996},
+		     {0.0, 0.0}},
+		    {{-1e308, 0.0}, {1e308, 0.0}, {0.0, -1.0}, {0.0, 1.0}, {0.0, 0.0}},
+		};
+		for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
+		{
+			lw_dist2d_distpts_init(&dl, DIST_MIN);
+			lw_dist2d_distpts_init(&dl_rev, DIST_MIN);
+			CU_ASSERT_EQUAL(lw_dist2d_seg_seg(&cases[i].a, &cases[i].b, &cases[i].c, &cases[i].d, &dl),
+					LW_TRUE);
+			CU_ASSERT_EQUAL(lw_dist2d_seg_seg(&cases[i].b, &cases[i].a, &cases[i].d, &cases[i].c, &dl_rev),
+					LW_TRUE);
+			CU_ASSERT_DOUBLE_EQUAL(dl.distance, 0.0, 0.0);
+			CU_ASSERT_DOUBLE_EQUAL(dl_rev.distance, 0.0, 0.0);
+			CU_ASSERT_TRUE(isfinite(dl.p1.x) && isfinite(dl.p1.y));
+			CU_ASSERT_TRUE(isfinite(dl_rev.p1.x) && isfinite(dl_rev.p1.y));
+			CU_ASSERT_DOUBLE_EQUAL(dl.p1.x, cases[i].expect.x, 1e-12);
+			CU_ASSERT_DOUBLE_EQUAL(dl.p1.y, cases[i].expect.y, 1e-12);
+			CU_ASSERT_DOUBLE_EQUAL(dl_rev.p1.x, cases[i].expect.x, 1e-12);
+			CU_ASSERT_DOUBLE_EQUAL(dl_rev.p1.y, cases[i].expect.y, 1e-12);
+		}
+	}
 }
 
 static void

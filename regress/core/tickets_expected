@@ -756,3 +756,6 @@ makepolygon-null-holes|4
 #4688.invalid_diff2|lwgeom_difference_prec: GEOS Error:TopologyException
 #4688.invalid_symdiff|lwgeom_symdifference_prec: GEOS Error:TopologyException
 #5563|f|f|f|f|t|t|t|t
+#5563.collinear_poly|0.421348129906
+#5563.collinear_line|4890320.724317
+#5563.arc_proj|t|t
