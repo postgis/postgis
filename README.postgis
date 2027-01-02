@@ -120,7 +120,7 @@ below dependencies:
 
     http://github.com/json-c/json-c/wiki
 
-* GDAL (Required for raster, Version 2.4 or higher 3+ is strongly recommended)
+* GDAL (Required for raster, Version 3.5 or higher)
 
   GDAL (https://gdal.org) is *required* if you want to compile PostGIS
   with raster support. To compile without raster support you

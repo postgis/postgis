@@ -1646,9 +1646,10 @@ if test "x$with_raster" != "xno"; then
 	LIBGDAL_DEPLIBS_LDFLAGS=""
 
 	dnl GDAL version constants, update here
-	GDAL_MIN_VERSION=2.4.0
+	dnl 3.5.0 is required for GDT_UInt64 used by the raster loader
+	GDAL_MIN_VERSION=3.5.0
 	dnl Compare to POSTGIS_GDAL_VERSION
-	GDAL_MIN_VERSION_NUMBER=20400
+	GDAL_MIN_VERSION_NUMBER=30500
 
 	AC_ARG_WITH(
 		[gdalconfig],
