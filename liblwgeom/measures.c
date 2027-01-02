@@ -1169,50 +1169,15 @@ lw_dist2d_tri_tri(LWTRIANGLE *tri1, LWTRIANGLE *tri2, DISTPTS *dl)
 int
 lw_dist2d_tri_poly(LWTRIANGLE *tri, LWPOLY *poly, DISTPTS *dl)
 {
-	POINTARRAY *pa = tri->points;
-	const POINT2D *pt = getPoint2d_cp(pa, 0);
-
-	/* If we are looking for maxdistance, just check the outer rings.*/
-	if (dl->mode == DIST_MAX)
-		return lw_dist2d_ptarray_ptarray(pa, poly->rings[0], dl);
-
-	/* Triangle has a point outside poly. Check distance to outer ring only. */
-	if (ptarray_contains_point(poly->rings[0], pt) == LW_OUTSIDE)
-	{
-		if (!lw_dist2d_ptarray_ptarray(pa, poly->rings[0], dl))
-			return LW_FALSE;
-
-		/* just a check if the answer is already given */
-		if (dl->distance <= dl->tolerance)
-			return LW_TRUE;
-
-		/* Maybe poly is inside triangle? */
-		const POINT2D *pt2 = getPoint2d_cp(poly->rings[0], 0);
-		if (ptarray_contains_point(pa, pt2) != LW_OUTSIDE)
-		{
-			lw_dist2d_distpts_set(dl, 0.0, pt2, pt2);
-			return LW_TRUE;
-		}
-	}
-
-	for (uint32_t i = 1; i < poly->nrings; i++)
-	{
-		if (!lw_dist2d_ptarray_ptarray(pa, poly->rings[i], dl))
-			return LW_FALSE;
-
-		/* just a check if the answer is already given */
-		if (dl->distance <= dl->tolerance && dl->mode == DIST_MIN)
-			return LW_TRUE;
-	}
-
-	/* It's inside a hole, then the actual distance is the min ring distance */
-	for (uint32_t i = 1; i < poly->nrings; i++)
-		if (ptarray_contains_point(poly->rings[i], pt) != LW_OUTSIDE)
-			return LW_TRUE;
-
-	/* Not in hole, so inside polygon */
-	lw_dist2d_distpts_set(dl, 0.0, pt, pt);
-	return LW_TRUE;
+	/* Borrow the triangle ring for the duration of the distance calculation. */
+	LWPOLY view = {.bbox = tri->bbox,
+		       .rings = &tri->points,
+		       .srid = tri->srid,
+		       .flags = tri->flags,
+		       .type = POLYGONTYPE,
+		       .nrings = 1,
+		       .maxrings = 1};
+	return lw_dist2d_poly_poly(&view, poly, dl);
 }
 static const POINT2D *
 lw_curvering_getfirstpoint2d_cp(LWGEOM *geom)
@@ -2164,6 +2129,21 @@ Finds the shortest distance between two segments.
 This function is changed so it is not doing any comparison of distance
 but just sending every possible combination further to lw_dist2d_pt_seg
 */
+/*
+ * True when the boxes of segments AB and CD are further apart than the minimum
+ * distance found so far, so that the pair cannot change it. The margins are far
+ * above the rounding of both sides, also where the squares underflow.
+ */
+static inline bool
+lw_dist2d_seg_boxes_beyond(const POINT2D *A, const POINT2D *B, const POINT2D *C, const POINT2D *D, const DISTPTS *dl)
+{
+	double x1 = FP_MIN(C->x, D->x) - FP_MAX(A->x, B->x), x2 = FP_MIN(A->x, B->x) - FP_MAX(C->x, D->x);
+	double y1 = FP_MIN(C->y, D->y) - FP_MAX(A->y, B->y), y2 = FP_MIN(A->y, B->y) - FP_MAX(C->y, D->y);
+	double gx = x1 > 0.0 ? x1 : (x2 > 0.0 ? x2 : 0.0);
+	double gy = y1 > 0.0 ? y1 : (y2 > 0.0 ? y2 : 0.0);
+	return dl->mode == DIST_MIN && gx * gx + gy * gy > dl->distance * dl->distance * (1.0 + 1e-12) + DBL_MIN;
+}
+
 static inline bool
 lw_pt_in_seg_bbox(const POINT2D *P, const POINT2D *A, const POINT2D *B)
 { return P->x >= fmin(A->x, B->x) && P->x <= fmax(A->x, B->x) && P->y >= fmin(A->y, B->y) && P->y <= fmax(A->y, B->y); }
@@ -2190,6 +2170,9 @@ lw_dist2d_seg_seg(const POINT2D *A, const POINT2D *B, const POINT2D *C, const PO
 {
 	double s_top;
 	double r_top, r_bot, r;
+
+	if (lw_dist2d_seg_boxes_beyond(A, B, C, D, dl))
+		return LW_TRUE;
 
 	/*A and B are the same point */
 	if ((A->x == B->x) && (A->y == B->y))
@@ -2668,6 +2651,9 @@ lw_dist2d_pre_seg_seg(POINTARRAY *l1, POINTARRAY *l2, LISTSTRUCT *list1, LISTSTR
 int
 lw_dist2d_selected_seg_seg(const POINT2D *A, const POINT2D *B, const POINT2D *C, const POINT2D *D, DISTPTS *dl)
 {
+	if (lw_dist2d_seg_boxes_beyond(A, B, C, D, dl))
+		return LW_TRUE;
+
 	/*A and B are the same point */
 	if ((A->x == B->x) && (A->y == B->y))
 	{
@@ -2823,6 +2809,10 @@ int
 lw_dist2d_pt_seg(const POINT2D *C, const POINT2D *A, const POINT2D *B, DISTPTS *dl)
 {
 	POINT2D P;
+
+	if (lw_dist2d_seg_boxes_beyond(C, C, A, B, dl))
+		return LW_TRUE;
+
 	int is_vertical = (A->x == B->x);
 	int is_horizontal = (A->y == B->y);
 

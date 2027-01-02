@@ -53,22 +53,22 @@ CREATE TEMP TABLE raster_test AS
 		'0100000100000000000000F03F000000000000F03F00000000000020C000000000000020C000000000000000000000000000000000110F000010001000440000000000000101010101010000000000000000010101010101010101010000000000010101010101010101010101000000010101010101010101010101010100000101010101010101010101010101000101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010001010101010101010101010101010000010101010101010101010101010100000001010101010101010101010100000000000101010101010101010100000000000000000101010101010000000000'::raster AS r
 ;
 
-SELECT count(convert_from(ST_AsGDALRaster(r, 'EHDR')::bytea, 'LATIN1')) as passwd from raster_test where lbl = 'passwd';
+SELECT count(convert_from(ST_AsGDALRaster(r, 'GTiff')::bytea, 'LATIN1')) as passwd from raster_test where lbl = 'passwd';
 SELECT short_name FROM st_gdaldrivers() WHERE upper(short_name) = 'VRT';
 
-SELECT count(convert_from(ST_AsGDALRaster(r, 'EHDR')::bytea, 'LATIN1')) as passwd from raster_test where lbl = 'passwd';
-SELECT short_name FROM st_gdaldrivers() WHERE upper(short_name) = 'VRT';
-
-SELECT st_srid(st_transform(r, 4326)) from raster_test where lbl = 'inline';
+SELECT count(convert_from(ST_AsGDALRaster(r, 'GTiff')::bytea, 'LATIN1')) as passwd from raster_test where lbl = 'passwd';
 SELECT short_name FROM st_gdaldrivers() WHERE upper(short_name) = 'VRT';
 
 SELECT st_srid(st_transform(r, 4326)) from raster_test where lbl = 'inline';
 SELECT short_name FROM st_gdaldrivers() WHERE upper(short_name) = 'VRT';
 
-SELECT count(convert_from(ST_AsGDALRaster(r, 'EHDR')::bytea, 'LATIN1')) as passwd from raster_test where lbl = 'passwd';
+SELECT st_srid(st_transform(r, 4326)) from raster_test where lbl = 'inline';
 SELECT short_name FROM st_gdaldrivers() WHERE upper(short_name) = 'VRT';
 
-SELECT count(convert_from(ST_AsGDALRaster(r, 'EHDR')::bytea, 'LATIN1')) as passwd from raster_test where lbl = 'passwd';
+SELECT count(convert_from(ST_AsGDALRaster(r, 'GTiff')::bytea, 'LATIN1')) as passwd from raster_test where lbl = 'passwd';
+SELECT short_name FROM st_gdaldrivers() WHERE upper(short_name) = 'VRT';
+
+SELECT count(convert_from(ST_AsGDALRaster(r, 'GTiff')::bytea, 'LATIN1')) as passwd from raster_test where lbl = 'passwd';
 SELECT short_name FROM st_gdaldrivers() WHERE upper(short_name) = 'VRT';
 
 SELECT st_srid(st_transform(r, 4326)) from raster_test where lbl = 'inline';
